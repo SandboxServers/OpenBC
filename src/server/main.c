@@ -779,6 +779,7 @@ int main(int argc, char **argv)
         }
     }
     printf("Press Ctrl+C to stop.\n\n");
+    fflush(stdout);     /* only bc_log() does it by itself */
 
     /* Initialize event bus and load modules */
     obc_event_bus_init();
