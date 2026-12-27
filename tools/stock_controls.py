@@ -82,6 +82,26 @@ def digest(*paths):
     return mark.hexdigest()[:12]
 
 
+# What a person is asked to do for each step, when one plays in the pilot's place
+ASK = {"target Beta": "make Beta your target",
+       "fire primary 1": "start your phasers and keep firing",
+       "fire primary 0": "stop your phasers",
+       "fire secondary 1": "start your torpedoes and keep firing",
+       "fire secondary 0": "stop your torpedoes",
+       "fly 50": "set your impulse to half",
+       "fly 0": "set your impulse to zero"}
+
+
+def ask(what, seconds, ready=5):
+    """Tell the person at Alpha's window what to do, and when."""
+    print(f"\nNEXT: {ASK[what]}", end="", flush=True)
+    for left in range(ready, 0, -1):
+        print(f" {left}", end="", flush=True)
+        time.sleep(1)
+    print(f"  NOW\a  ({seconds} s)", flush=True)
+    return "done"
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -94,7 +114,7 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": a.link, "minimized": a.minimize,
+            "link": a.link, "minimized": a.minimize, "manual": a.manual,
             "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
                                              for x in copies})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
@@ -268,6 +288,8 @@ def run(a):
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
+            elif a.manual:
+                answer = ask(what, seconds)
             else:
                 answer = alpha.act(what)
             watch(seconds)
@@ -709,8 +731,9 @@ def grade(rules, tolerance, runs, players, names):
         yield events, numbers, path, evidence
 
 
-def compare(one, two, more=(), name=None):
-    """Hold a run on our server against one on the original, and more of the original's."""
+def compare(one, two, more=(), name=None, calibrate=False):
+    """Hold a run on our server against one on the original, and more of the original's.
+    To calibrate, the second is a run on the original too, made under other conditions."""
     names = [one, *more, two]
     try:
         runs, about = zip(*map(load, names))
@@ -734,9 +757,10 @@ def compare(one, two, more=(), name=None):
         if unfinished:
             return refuse("the run did not finish, or wrote no record: " + ", ".join(unfinished))
     if about[0]:
-        if [x.get("server") for x in about] != ["stock"] * (len(names) - 1) + ["ours"]:
+        second = "stock" if calibrate else "ours"
+        if [x.get("server") for x in about] != ["stock"] * (len(names) - 1) + [second]:
             return refuse("the first and the --scatter runs have to be the original's, "
-                          "the second ours")
+                          f"the second {'the original too' if calibrate else 'ours'}")
         if name and about[0]["scene"].split()[0] != name:
             return refuse(f"these are runs of {about[0]['scene']}")
         try:
@@ -833,16 +857,25 @@ def main():
                     help="default controls; for --compare, of runs without a run.json")
     ap.add_argument("--build", default="", help="a name for this build, as its commit")
     ap.add_argument("--copy", default="client", help="the copy of the game Alpha uses")
+    ap.add_argument("--manual", action="store_true",
+                    help="a person plays Alpha and is told what to do (scene manual)")
+    ap.add_argument("--calibrate", action="store_true",
+                    help="with --compare: the second run is the original's too")
     ap.add_argument("--out")
     ap.add_argument("--compare", nargs=2, metavar="RESULTS")
     ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
                     help="more runs on the first server, to see what it does alike every time")
     a = ap.parse_args()
     if a.compare:
-        return 0 if compare(*a.compare, a.scatter, a.scene) == MATCHED else 1
+        return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
     a.scene = a.scene or "controls"
+    if a.manual:
+        other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
+        if other or a.minimize:
+            ap.error(f"a person cannot be asked to: {other}" if other else
+                     "a person needs the window: leave --minimize out")
     run(a)
     return 0
 

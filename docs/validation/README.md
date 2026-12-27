@@ -67,6 +67,21 @@ build in `build`:
 
 The text says what was wrong in the past tense once it is fixed, and what is still to do.
 
+## A person in the pilot's place (LAB-04)
+
+Three runs with the pilot, then one with a person at Alpha's window, all on the original
+server, not minimized and shortly after a restart of the PC:
+
+```
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --manual --out m1
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --out p1
+python tools/stock_controls.py --compare p1 m1 --scatter p2 p3 --calibrate
+```
+
+The first takes `--manual`: the terminal says what to do and when, the person does it as
+they usually would. Without `--launcher` the last part, the clock helper's influence, can
+be tried the same way. `run_timing.py` does not apply to this scene.
+
 ## What counts as evidence
 
 In order of weight:
