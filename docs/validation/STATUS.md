@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 99 runs are on record.
+**3 of 340 checks are closed.** 100 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 15 | 2 | 13 |  |  |  |  |  |
+| M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
 | M2 World consistency | 102 | 94 | 6 |  | 2 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **280** | **52** | **1** | **4** | **1** |  | **2** |
+| **All** | **340** | **279** | **53** | **1** | **4** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -67,13 +67,14 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | The original against itself: controls 28 of 34 steps the same at first, 1749 to 1790 points for a kill. In the recorded scenes ships at rest are in the same place in every run of the original, flying ones up to 9 units apart. To do: the record of builds, client files, locale and seed, and how much each scene's numbers vary |  |
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes. As on the original: time, controls (z), deaths (a). The kill limit gives the points of the original now (a-frags: 11204 to 11239, 11181 to 11254 there). Team games are the same but for points on which the original itself varies. A leaving player is to be run again (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py fails or calls inconclusive: empty, cut or unfinished runs, a missing player, a pilot error, skipped actions, no kills, other maps, a log that stops, a field or ship that is missing or old, a ship in the wrong place and another original server or client |  |
-| LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls. To do as well: a person and the pilot, both with the original clock |  |
-| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops in the second round, three times out of three (k1-frags-bots9 to -bots11): a script error of the original (see original-defects.md), set off because the replay leaves old ships behind that only our server had destroyed. To do: replays that keep to one ship a player. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
+| LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (Steve), and the same within hours of a restart |  |
+| LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py --cut writes the recording up to the first lasting difference: of the replayed team game, 3100 of 11043 messages, ending where Beta's system 25 parts at 30.9 s. To do: fly such a cut on both servers, and clocks and object lifetimes |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
 | LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | Each scene's verdict holds the run, the events, the numbers, the paths of the ships and the evidence each by itself. Astra's alterations of copies no longer match. The 30 ledger pairs with run.json keep their verdicts, as do all 84 recorded pairs. To do: a run against a server of ours built wrong has to come out different |  |
-| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. Synthetic sets of three different ones are refused. To do: the first check closed by it |  |
+| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. END-16 is closed by three such pairs and opens again when one is swapped for an older pair or one of another client, server, build or map (tests/test_validation.py) |  |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
+| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, quiet PC, 13.9 days up, with the clock helper (fights-20261227-lab11). Alone, normal and minimized: 10.0 reports a second, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 94.1 to 94.9. Six at once, normal: the same rates and starts, hull 93.7 to 94.9; up to a 5.5 s pause while the second player loads. To do: six minimized and twelve (cut off when the PC was needed) |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -116,7 +117,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| z2-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
 | z3-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The client kept the beam to itself, so the server does not know of it, the same as in all three originals |
 | a1-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
 | a1-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
@@ -136,3 +136,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | m0-q1-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | m0-q2-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| lab11-1 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
