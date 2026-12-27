@@ -268,8 +268,8 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
              * (HP is initialized from the flat array in bc_ship_init, so the
              * serializer must use the same denominator). */
             parent_max = ship->subsystems[parent_hp].max_condition;
-            /* The data files call the shield generator "base" because it draws
-             * no power, but on the wire it has a layout of its own. */
+            /* The data files call the shield generator "base", but on the wire
+             * it has a layout of its own. */
             if (format == BC_SS_FORMAT_BASE &&
                 strcmp(ship->subsystems[parent_hp].type, "shield") == 0)
                 format = BC_SS_FORMAT_SHIELD;

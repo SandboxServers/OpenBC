@@ -75,8 +75,8 @@ typedef struct {
  * and optionally children that are serialized recursively. */
 /* Power draw modes for powered subsystems */
 #define BC_POWER_MODE_MAIN_FIRST   0  /* Draw from main conduit, fallback to backup */
-#define BC_POWER_MODE_BACKUP_FIRST 1  /* Draw from backup conduit, fallback to main */
-#define BC_POWER_MODE_BACKUP_ONLY  2  /* Draw only from backup conduit */
+#define BC_POWER_MODE_BACKUP_FIRST 1  /* Tractors: both batteries, the main one first */
+#define BC_POWER_MODE_BACKUP_ONLY  2  /* Cloaks: the backup battery alone */
 
 typedef struct {
     u8  format;                               /* BC_SS_FORMAT_* */

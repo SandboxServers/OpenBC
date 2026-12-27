@@ -131,8 +131,8 @@ TEST(affected_ships_spawn_full_warp_core)
             ASSERT(fabsf(condition_pct - 1.0f) < 0.001f);
         }
 
-        /* Battery should be at limit after one tick */
-        ASSERT(fabsf(ship.main_battery - cls->main_battery_limit) < 0.01f);
+        /* A whole reactor keeps up: the battery is short by a second of use at most */
+        ASSERT(ship.main_battery >= cls->main_battery_limit - cls->main_conduit_capacity);
     }
 }
 

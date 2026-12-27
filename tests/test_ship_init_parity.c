@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/ship_power.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include <string.h>
@@ -63,6 +64,46 @@ TEST(power_init_allocations)
             ASSERT(fabsf(ship.efficiency[j] - 1.0f) < 0.01f);
         }
     }
+}
+
+/* === Batteries === */
+
+static void run_for(bc_ship_state_t *ship, const bc_ship_class_t *cls, int seconds)
+{
+    for (int i = 0; i < seconds * 32; i++) bc_ship_power_tick(ship, cls, 1.0f / 32.0f);
+}
+
+/* A Vor'cha makes 800 a second and its systems use 801, or 1001 with every slider at
+ * 125%. The main battery gives 900 a second at most, the backup 200. */
+TEST(batteries_drain_with_use)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 7);
+    static bc_ship_state_t ship;
+    ASSERT(cls != NULL);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    run_for(&ship, cls, 60);
+    ASSERT(ship.main_battery > 99000.0f && ship.main_battery < 100000.0f);
+    ASSERT(ship.backup_battery > 99900.0f);
+
+    for (int i = 0; i < cls->ser_list.count; i++) ship.power_pct[i] = 125;
+    run_for(&ship, cls, 60);
+    ASSERT(fabsf(ship.main_battery - 94000.0f) < 1500.0f);
+    ASSERT(fabsf(ship.backup_battery - 93925.0f) < 1500.0f);
+}
+
+/* The cloak runs on the backup battery alone, 700 a second. */
+TEST(a_cloak_drains_the_backup_battery)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 7);
+    static bc_ship_state_t ship;
+    ASSERT(cls != NULL);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    ship.cloak_requested = true;
+    run_for(&ship, cls, 60);
+    ASSERT(fabsf(ship.backup_battery - 58000.0f) < 1000.0f);
+    ASSERT(ship.main_battery > 99000.0f);
+    run_for(&ship, cls, 120);
+    ASSERT(ship.backup_battery >= 0.0f && ship.backup_battery < 800.0f);
 }
 
 /* === Object ID round-trip === */
@@ -238,6 +279,8 @@ TEST_MAIN_BEGIN()
     RUN(power_init_batteries);
     RUN(power_init_conduits);
     RUN(power_init_allocations);
+    RUN(batteries_drain_with_use);
+    RUN(a_cloak_drains_the_backup_battery);
     RUN(object_id_round_trip);
     RUN(subsystem_ids_all_assigned);
     RUN(subsystem_ids_have_no_gaps_or_doubles);

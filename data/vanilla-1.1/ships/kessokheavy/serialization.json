@@ -123,7 +123,8 @@
     "format": "base",
     "name": "Shield Generator",
     "max_condition": 12000,
-    "part": 14
+    "part": 14,
+    "normal_power": 500
   },
   {
     "format": "powered",

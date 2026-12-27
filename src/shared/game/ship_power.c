@@ -1,5 +1,6 @@
 #include "openbc/ship_power.h"
 #include <string.h>
+#include <math.h>
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
@@ -343,6 +344,50 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
 
 /* --- Reactor / power simulation --- */
 
+/* Take power from the batteries. Tractors and cloaks tap them directly, everything else
+ * gets no more than the conduits carry in a second. */
+static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
+{
+    if (mode == BC_POWER_MODE_MAIN_FIRST) {
+        f32 from_main = fminf(amount, ship->main_conduit_remaining);
+        ship->main_conduit_remaining -= from_main;
+        ship->main_battery -= from_main;
+        f32 rest = amount - from_main;
+        if (rest <= ship->backup_conduit_remaining) {
+            ship->backup_conduit_remaining -= rest;
+            ship->backup_battery -= rest;
+        } else {
+            /* The original takes the last of the conduit without charging for it */
+            ship->backup_conduit_remaining = 0.0f;
+        }
+    } else {
+        if (mode != BC_POWER_MODE_BACKUP_ONLY) {
+            f32 from_main = fminf(amount, ship->main_battery);
+            ship->main_battery -= from_main;
+            amount -= from_main;
+        }
+        ship->backup_battery -= amount;
+    }
+    if (ship->main_battery < 0.0f) ship->main_battery = 0.0f;
+    if (ship->backup_battery < 0.0f) ship->backup_battery = 0.0f;
+}
+
+/* A cloak needs power while it is on, a tractor beam while it holds something. */
+static bool idle(const bc_ship_state_t *ship, const bc_ss_entry_t *e)
+{
+    if (e->power_mode == BC_POWER_MODE_BACKUP_ONLY) return !ship->cloak_requested;
+    if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) return ship->tractor_target_id < 0;
+    return false;
+}
+
+static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                           const bc_ss_entry_t *e)
+{
+    if (e->hp_index < 0 || e->hp_index >= cls->subsystem_count) return false;
+    const bc_subsystem_def_t *ss = &cls->subsystems[e->hp_index];
+    return ship->subsystem_hp[e->hp_index] <= ss->max_condition * ss->disabled_pct;
+}
+
 void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
                         f32 dt)
@@ -367,7 +412,9 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             if (condition_pct > 1.0f) condition_pct = 1.0f;
         }
 
-        f32 generated = cls->power_output * condition_pct;
+        bool working = sl->reactor_entry_idx < 0 ||
+                       !entry_disabled(ship, cls, &sl->entries[sl->reactor_entry_idx]);
+        f32 generated = working ? cls->power_output * condition_pct : 0.0f;
 
         /* Fill main battery first, overflow to backup */
         f32 main_before = ship->main_battery;
@@ -392,59 +439,20 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             ship->backup_conduit_remaining = ship->backup_battery;
     }
 
-    /* --- Per-frame efficiency estimate (no drain) ---
-     * Stock BC dedi doesn't run a power simulation -- batteries always
-     * report 0xFF (100%).  We compute efficiency from conduit capacity
-     * vs demand so server-side mechanics (movement, weapons) can use it,
-     * but we never deduct from battery/conduit state. */
-    f32 main_avail  = ship->main_conduit_remaining;
-    f32 backup_avail = ship->backup_conduit_remaining;
-
+    /* What the systems use comes out of the batteries, but the host never leaves
+     * another player's ship short: whatever it asks for counts as received, and the
+     * player's own game decides what an empty battery means. */
     for (int i = 0; i < sl->count; i++) {
         const bc_ss_entry_t *e = &sl->entries[i];
-        if (e->format != BC_SS_FORMAT_POWERED) {
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) {
             ship->efficiency[i] = 1.0f;
             continue;
         }
-
-        if (!ship->subsys_enabled[i] || e->normal_power <= 0.0f) {
-            ship->efficiency[i] = 0.0f;
-            continue;
-        }
-
-        f32 demand = e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt;
-        if (demand <= 0.0f) {
-            ship->efficiency[i] = 1.0f;
-            continue;
-        }
-
-        /* Draw from conduits according to power mode:
-         *   0 = main-first (fallback to backup)
-         *   1 = backup-first (fallback to main)
-         *   2 = backup-only (never touches main) */
-        f32 from_primary = 0.0f, from_secondary = 0.0f;
-        f32 *primary, *secondary;
-        if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) {
-            primary = &backup_avail;
-            secondary = &main_avail;
-        } else if (e->power_mode == BC_POWER_MODE_BACKUP_ONLY) {
-            primary = &backup_avail;
-            secondary = NULL;
-        } else { /* BC_POWER_MODE_MAIN_FIRST (default) */
-            primary = &main_avail;
-            secondary = &backup_avail;
-        }
-
-        from_primary = (demand < *primary) ? demand : *primary;
-        *primary -= from_primary;
-
-        f32 remaining = demand - from_primary;
-        if (remaining > 0.0f && secondary) {
-            from_secondary = (remaining < *secondary) ? remaining : *secondary;
-            *secondary -= from_secondary;
-        }
-
-        ship->efficiency[i] = (from_primary + from_secondary) / demand;
+        bool on = ship->subsys_enabled[i] && e->normal_power > 0.0f;
+        ship->efficiency[i] = on || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
+        if (on && !idle(ship, e) && !entry_disabled(ship, cls, e))
+            use_power(ship, e->power_mode,
+                      e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt);
     }
 }
 
