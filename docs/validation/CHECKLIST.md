@@ -16,7 +16,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Three pairs of the same variant and build close a check. Mixed variants or builds do not, and one row never stands for three pairs | [validation.py](../../tools/validation.py) | In progress |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | A failing script fails the command, and a script that is not on its list is reported |  | In progress |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | None on any system, also after a test that fails | [test_smoke_modules.c](../../tests/test_smoke_modules.c) | In progress |
-| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Steps a second, time between shots, recharge and results stay within the scatter of runs made alone |  | Open |
+| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Steps a second, time between shots, recharge and results stay within the scatter of runs made alone |  | In progress |
 
 ## Headless launch and discovery
 

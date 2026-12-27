@@ -84,7 +84,7 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -100,7 +100,7 @@ def compare(name, original, ours, *more, about=None, said=None):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
-                                             None if about else name)
+                                             None if about else name, calibrate)
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[-1])
         return verdict
@@ -456,6 +456,14 @@ def main():
                 if undone(run, i)[i]["alpha"] != run[i]["alpha"]
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]
         check(f"{name}: no step may come to nothing on both", idle, [])
+    # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
+    for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
+        check(f"calibrating against a run of {server}",
+              compare("shields", SHIELDS, SHIELDS, about=record(server=server), calibrate=True),
+              want)
+    check("a person can be asked every step of the manual scene",
+          [r["do"] for r in scenes.SCENES["manual"][-1]["steps"]
+           if r["do"] not in stock_controls.ASK], [])
     # A run whose runner died leaves logs and no records
     died = lambda i: {} if i == 1 else record()(i)
     check("a run that did not finish", compare("shields", SHIELDS, [], about=died), NO_COMPARISON)
