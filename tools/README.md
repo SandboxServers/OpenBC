@@ -93,6 +93,10 @@ python tools/compare_tracks.py --runs openbc.tsv stock.tsv   # two games: how ha
 
 `trace_to_track.py` works on a trace from any host, stock or OpenBC, and reports how many messages it could not read. That number should be 0; one cut-off message at the end of a session is normal.
 
+`run_timing.py RUN...` says how fast a recorded run's game went: ticks a second, the longest
+pause, shots, how fast the phasers drain and fill and how evenly the target moved. It is for
+holding runs made normal, minimized or many at once against each other (LAB-11).
+
 ## Replaying a recorded battle
 
 A packet trace of a battle on an original server can be played into OpenBC, and what
