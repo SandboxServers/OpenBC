@@ -13,8 +13,11 @@ A line of runs.csv that is to close a check stands for one pair of runs. It has
               scenes.json. Without a scene they are filled in here
   openbc_build, data, pilot, helper, records
               from its run.json as well
-  reference_build, client_version
-              which original server and client; with run.json's digests of them
+  reference_build, client_build
+              which original server and client, with run.json's digests of them
+
+A check that showed a difference says how far that has got, see FINDINGS, and with
+which build (columns finding and build of checks.csv).
 Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
@@ -46,12 +49,17 @@ MILESTONES = {
 REPEATS = 3
 # What has to be the same for them: what was run, against what and where.
 SETUP = ("inputs", "expected", "tolerance")
-ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "mission",
+ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "client_build",
+         "mission",
          "system", "ships", "peers", "network", "scene", "data", "pilot", "helper",
          "records") + SETUP
 # What run.json has to hold for a pair with a scene to close a check, see
 # stock_controls.RECORDS.
 RECORDS = 2
+FINDINGS = {"seen": "Seen on a build, not fixed",
+            "fixed": "Fix in place, not yet checked against the original",
+            "checked": "Fixed, and checked against the original"}
+DIGEST = r"\b[0-9a-f]{12}\b"
 
 
 def load(name):
@@ -77,6 +85,9 @@ def lacking(run):
         return "has no scene, nor inputs, expected result and tolerance of its own"
     if field(run, "scene") and field(run, "records") != str(RECORDS):
         return "was recorded without the age of what was seen"
+    if field(run, "scene") and not all(re.search(DIGEST, field(run, x))
+                                       for x in ("reference_build", "client_build")):
+        return "does not give the digests of the original server and client"
     return None
 
 
@@ -123,6 +134,15 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{c['id']}: unknown status {c['status']!r}")
         if c["milestone"] not in MILESTONES:
             out.append(f"{c['id']}: unknown milestone {c['milestone']!r}")
+        finding, build = field(c, "finding"), field(c, "build")
+        if finding and finding not in FINDINGS:
+            out.append(f"{c['id']}: unknown finding {finding!r}")
+        if bool(finding) != bool(build):
+            out.append(f"{c['id']}: a finding and its build come together")
+        if c["status"] == "Different" and finding != "seen":
+            out.append(f"{c['id']}: Different is a finding seen; once fixed it is In progress")
+        if finding == "seen" and c["status"] == "Matched":
+            out.append(f"{c['id']}: a difference not fixed cannot be Matched")
         if c["hook"] and not exists(os.path.join(ROOT, c["hook"])):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
@@ -161,11 +181,19 @@ def status_page(checks, runs):
              f"closed.** {len(runs)} runs are on record.", "", "## By milestone", ""]
     lines += count_table(checks, "milestone",
                          [(m, f"{m} {t}") for m, t in MILESTONES.items()])
-    for status, title in (("Different", "Confirmed differences"),
-                          ("Inconclusive", "Could not be settled yet"),
+    for finding, title in FINDINGS.items():
+        some = [c for c in checks if field(c, "finding") == finding]
+        if some:
+            lines += ["", f"## {title}", "", "| Check | | Build | What is known | Issue |",
+                      "|---|---|---|---|---|"]
+            lines += [f"| {c['id']} | {cell(c['action'])} | {cell(c['build'])} | "
+                      f"{cell(c['evidence'])} | {'#' + c['issue'] if c['issue'] else ''} |"
+                      for c in some]
+    for status, title in (("Inconclusive", "Could not be settled yet"),
                           ("In progress", "Under way"), ("Matched", "Matched"),
                           ("Deviation", "Different on purpose"), ("Excluded", "Excluded")):
-        some = [c for c in checks if c["status"] == status]
+        some = [c for c in checks
+                if c["status"] == status and not field(c, "finding")]
         if not some:
             continue
         lines += ["", f"## {title}", "", "| Check | | What is known | Issue |",
