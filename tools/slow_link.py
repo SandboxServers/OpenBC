@@ -28,7 +28,9 @@ class Link:
         self.late = []
         self.passed = self.lost = 0
         self.lose = lose
-        self.record = open(record, "w", encoding="ascii", newline="\n") if record else None
+        # line by line: a run that is cut short keeps what was seen up to then
+        self.record = open(record, "w", buffering=1, encoding="ascii",
+                           newline="\n") if record else None
         self.on = True
         self.thread = threading.Thread(target=self.run, daemon=True)
 
