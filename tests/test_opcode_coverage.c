@@ -253,6 +253,11 @@ static void team_message_relay(bc_test_client_t *cA, bc_test_client_t *cB)
     CHECK(msg != NULL);
     CHECK_EQ(recv_len, len);
     CHECK(memcmp(msg, payload, (size_t)len) == 0);
+
+    /* The first player cannot choose for the second. */
+    len = bc_build_team_message(payload, sizeof(payload), 3, 0);
+    CHECK(test_client_send_reliable(cA, payload, len));
+    CHECK(test_client_expect_opcode(cB, BC_MSG_TEAM_MESSAGE, &recv_len, 700) == NULL);
 }
 
 /* ======================================================================
