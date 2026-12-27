@@ -141,14 +141,15 @@ class Asteroid(Placed):
     def __init__(self, game):
         super().__init__(game, "asteroid")
         self.surface, self.bound = game.asteroid_size
-        self.scale = 1.0
-
-    @property
-    def extent(self):
-        return self.scale * self.bound
+        self.scale, self.extent = 1.0, self.bound
 
     def SetScale(self, scale):
         self.scale = single(scale)
+
+    def UpdateNodeOnly(self):
+        """Only now does the game work out the new size. The scripts look for a free
+        place before this, so they look for one that fits an asteroid of scale 1."""
+        self.extent = self.scale * self.bound
 
     def GetRadius(self):
         return single(self.extent)

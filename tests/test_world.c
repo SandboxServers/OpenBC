@@ -88,6 +88,15 @@ TEST(asteroids_are_where_stock_ships_hit_them)
     }
 }
 
+/* From a list of the objects on a running original. These two lie so close to others
+ * that they would have been moved, had the game asked for room for their full size. */
+TEST(two_asteroids_of_multi6_lie_close_to_others)
+{
+    const bc_vec3_t a = { -12, -36, -32 }, b = { 97, -34, -18 };
+    ASSERT(bc_vec3_dist(g_maps[6].bodies[29].pos, a) < 0.001f);
+    ASSERT(bc_vec3_dist(g_maps[6].bodies[35].pos, b) < 0.001f);
+}
+
 TEST(touching_a_planet_or_sun_counts_from_hull_to_surface)
 {
     one_sun();
@@ -439,6 +448,7 @@ TEST_MAIN_BEGIN()
     RUN(data_loads);
     RUN(a_map_without_data_is_empty);
     RUN(asteroids_are_where_stock_ships_hit_them);
+    RUN(two_asteroids_of_multi6_lie_close_to_others);
     RUN(touching_a_planet_or_sun_counts_from_hull_to_surface);
     RUN(an_atmosphere_burns_by_depth_and_speed);
     RUN(only_the_suns_of_multi4_burn);

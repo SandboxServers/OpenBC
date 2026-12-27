@@ -66,8 +66,8 @@ random generator, started with a number in the script.
   takes the damage; so does another ship in between.
 - **Ramming an asteroid** is reported by the ship's own client, like any collision.
 
-Not proven on the running original: the places on Multi2, Multi4 and Multi6 (those of Multi1
-agree with where recorded ships hit its asteroids), and that the nebula goes on hurting.
+All places and sizes were compared with a list of the objects on the running original
+(2026-12-27) and agree. Not proven there: that the nebula goes on hurting.
 The asteroids of Multi7's fields are not in the data: the game fills the fields itself.
 A map without a file simply has nothing on it.
 
