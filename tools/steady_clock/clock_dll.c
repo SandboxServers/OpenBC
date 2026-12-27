@@ -206,6 +206,11 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(self);
 
+    /* For tests: how is the game with Windows' own clocks? */
+    char own[4];
+    if (GetEnvironmentVariableA("OPENBC_CLOCK_KEEP_ALL", own, sizeof(own)) == 1)
+        return use_other_port();
+
     HMODULE ntdll = GetModuleHandleA("ntdll.dll");
     FARPROC raw = ntdll ? GetProcAddress(ntdll, "RtlQueryPerformanceCounter") : NULL;
     LARGE_INTEGER v;

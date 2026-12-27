@@ -9,9 +9,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Record builds, client files, locale, map, pilots, timings, seed and stock variance before setting tolerances | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Keep both clients' tracks and actual actions, scene names, required outcomes and failures for every run | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | Each must fail the relevant assertion or be explicitly inconclusive | [stock_controls.py](../../tools/stock_controls.py) | In progress |
-| LAB-04 | Compare pilot with manual play and clock assistance off | Show timing and outcomes remain representative, isolate any harness effect | [stock_controls.py](../../tools/stock_controls.py) | Open |
+| LAB-04 | Compare pilot with manual play and clock assistance off | Show timing and outcomes remain representative, isolate any harness effect | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-05 | Replay the first differing shot from a clean spawn | Align clocks and object lifetimes, identify earliest differing input, simulation or delivery, use reactive pilots after divergence | [stock_controls.py](../../tools/stock_controls.py) | In progress |
-| LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Archive every reachable option, value, default and dependency. Add an ID for each unmatched branch before release | [stock_controls.py](../../tools/stock_controls.py) | Open |
+| LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Archive every reachable option, value, default and dependency. Add an ID for each unmatched branch before release | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 
 ## Headless launch and discovery
 
@@ -289,7 +289,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|---|
 | AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | Every reachable dedicated branch links to a case or new ID. Record proof for local, unreachable or duplicate paths | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
 | AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | Inventory unknowns separately. Resolve alternate names, directions and wrappers before closing | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
-| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | Retain references, contradictory traces, stock version, outcome and explicit decision per discrepancy | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
+| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | Retain references, contradictory traces, stock version, outcome and explicit decision per discrepancy | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | In progress |
 | AUDIT-04 | Diff reference and server revisions, gameplay data, menus and changed tests before release | Reopen affected cases. Archive a versioned ledger, exact accepted exclusions and remaining deviations | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
 
 ## Ship roster

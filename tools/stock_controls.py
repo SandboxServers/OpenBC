@@ -172,6 +172,9 @@ def run(a):
     if a.port != PORT:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
     stock_lab.FIRST_WINDOW = 2 * a.lane
+    os.environ.pop("OPENBC_CLOCK_KEEP_ALL", None)
+    if a.own_clock:
+        os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs = [], []
 
     def start(game, own="127.0.0.1"):
@@ -512,6 +515,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lab", nargs="?")
     ap.add_argument("--launcher")
+    ap.add_argument("--own-clock", action="store_true",
+                    help="let the games have Windows' own clocks (needs --launcher)")
     ap.add_argument("--port", type=int, default=PORT,
                     help="for tests side by side: each its own port and its own LAB")
     ap.add_argument("--lane", type=int, default=0, help="where its windows go: 0, 1, 2...")

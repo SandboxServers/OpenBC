@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 26 runs are on record.
+**0 of 298 checks are closed.** 27 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 10 | 6 | 4 |  |  |  |  |  |
+| M0 Trust the laboratory | 10 | 3 | 7 |  |  |  |  |  |
 | M1 Host compatibility | 24 | 20 | 3 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
 | M5 Multiplayer completeness | 31 | 25 | 4 |  | 1 | 1 |  |  |
 | M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **266** | **20** |  | **11** | **1** |  |  |
+| **All** | **298** | **263** | **23** |  | **11** | **1** |  |  |
 
 ## Confirmed differences
 
@@ -46,7 +46,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
+| LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
+| LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -63,12 +65,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
+| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
 
 ## Latest runs
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| f-teams | MODE-03 | 2026-12-27 | before b143b03 | Inconclusive | No client got a ship on the original |
 | valentine-trace | POWER-02 | 2026-12-27 | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
 | f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
@@ -88,3 +90,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | k-teams, k-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | Everything but the points for the kill the same every time: sides, kills, deaths, team points and team kills, the loss for hurting a teammate |
 | k-teams, k-mates | DAMAGE-01 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
 | k-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 11 of 13 steps the same, the same two differences as in g2-late every time |
+| own1, own2 | LAB-04 | 2026-12-27 | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |

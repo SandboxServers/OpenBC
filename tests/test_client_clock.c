@@ -108,6 +108,14 @@ TEST(performance_counter_can_be_left_alone)
     ASSERT(fresh != 99 && fresh != 98);
 }
 
+TEST(all_clocks_can_be_left_alone)
+{
+    SetEnvironmentVariableA("OPENBC_CLOCK_KEEP_ALL", "1");
+    int fresh = launch("", "--as-game");
+    SetEnvironmentVariableA("OPENBC_CLOCK_KEEP_ALL", NULL);
+    ASSERT_EQ_INT(fresh, 0);
+}
+
 TEST(game_options_and_exit_code_pass_through)
 {
     ASSERT_EQ_INT(launch("", "--exit-with \"4 2\""), 42);
@@ -131,6 +139,7 @@ int main(int argc, char **argv)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
     RUN(clocks_start_near_zero_and_keep_time);
     RUN(performance_counter_can_be_left_alone);
+    RUN(all_clocks_can_be_left_alone);
     RUN(game_options_and_exit_code_pass_through);
     RUN(the_game_can_have_another_port);
     printf("%d/%d passed\n", test_pass, test_count);
