@@ -91,7 +91,12 @@ class StockGame:
         return self
 
     def __exit__(self, *_):
-        self.poll()
+        try:
+            self.poll()         # what was reported last
+        finally:                # whatever that brings, the game is not left running
+            self.end()
+
+    def end(self):
         # The launcher waits for the game: end it with everything it started.
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
                        capture_output=True, check=False)
@@ -168,7 +173,8 @@ class StockGame:
         except OSError:
             return []
         found = {}
-        for line in text.partition("[Pilot Log]")[2].split("\n"):
+        # The game may be writing the file just now: a line without its end waits.
+        for line in text.partition("[Pilot Log]")[2].split("\n")[:-1]:
             if line.startswith("["):
                 break
             fields = line.partition("=")[2].split("\t")
