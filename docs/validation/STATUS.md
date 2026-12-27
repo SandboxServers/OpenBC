@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**1 of 338 checks are closed.** 45 runs are on record.
+**1 of 338 checks are closed.** 54 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 2 | 13 |  |  |  |  |  |
-| M1 Host compatibility | 34 | 30 | 3 |  | 1 |  |  |  |
+| M1 Host compatibility | 34 | 29 | 4 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 4 |  | 2 |  |  |  |
 | M4 Combat simulation | 83 | 73 | 3 |  | 7 |  |  |  |
 | M5 Multiplayer completeness | 35 | 25 | 7 |  | 1 | 1 |  | 1 |
-| M6 Release qualification | 32 | 30 | 2 |  |  |  |  |  |
-| **All** | **338** | **286** | **35** |  | **15** | **1** |  | **1** |
+| M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
+| **All** | **338** | **283** | **38** |  | **15** | **1** |  | **1** |
 
 ## Confirmed differences
 
@@ -58,8 +58,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
-| JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
+| JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | A refusal is transport message 4 with a reason and the player's ID; no row covers it, and ours sends game message 0x04, which no original reads. A full server matches in three pairs: same text, same time. The other reasons are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | Two players, one on each side and both on one: three pairs each, all but the points of a kill the same (runs k-teams, k-mates). Three players, changing sides and the winner are to do | #200 |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
@@ -77,6 +78,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | First kill of the kill limit scene: 1596, 1595, 1608 points on the original, 1497, 1581, 1581 on ours. Lower every time, too few runs to call it a rule. Our own test only shows what we meant |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
+| NET-08 | Silence a client for 25, 35, 44 and 46 s in a match; then let it send but never acknowledge for 60 s; also stop one before it has an ID | NET-06 names timeout only in general after a short outage. No check has the limits or the case of one-way loss. 36 s of silence match in three pairs. 44 and 46 s, and a client that never acknowledges, are still to do | #221 |
+| NET-10 | Stop the server in lobby, combat and results, with 0 and 30 percent loss | NET-07 names shutdown only as part of a soak; nothing checks what the clients see. Stopping during a game matches in three pairs, without loss on the line. Lobby, results and loss are still to do | #221 |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
 | AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
@@ -93,15 +96,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| k1-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 1507 points for the kill, 1585 to 1615 on the original. All else the same |
-| k2-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | All the same; 1580 points |
-| k3-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | All the same; 1590 points |
-| k1-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 10909 points when the round ends, 11186 to 11235 on the original |
-| k2-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 10825 points when the round ends, 11186 to 11235 on the original; last kill 1497, 1600 to 1610 there |
-| k3-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Deaths 8 and 8 instead of 6 and 7, three more score messages; last kill 1497 points |
-| k1-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
-| k2-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
-| k3-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
 | k1-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
 | k2-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
 | k3-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
@@ -113,3 +107,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | sh4-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
 | sh5-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
 | sh6-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
+| d2-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
+| d2-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
+| d2-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
+| d3-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
+| d3-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
+| d3-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
+| d4-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
+| d4-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
+| d4-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
