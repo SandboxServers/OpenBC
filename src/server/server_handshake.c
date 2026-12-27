@@ -1,8 +1,8 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/server_door.h"
 #include "openbc/transport.h"
-#include "openbc/cipher.h"
 #include "openbc/opcodes.h"
 #include "openbc/handshake.h"
 #include "openbc/reliable.h"
@@ -157,45 +157,32 @@ static void send_checksum_request(int peer_slot, int round)
     }
 }
 
-/* Bring a joining client up to date: current scores, then every ship already
- * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
-/* Identity messages share a sequence with the connect answer, which is 0, and
- * the echo of the player's own identity, which is 1. */
-#define FIRST_IDENTITY_SEQ 2
-
-static void queue_identity(int to, const u8 *body, int len)
+void bc_start_checksums(int slot)
 {
-    bc_outbox_t *outbox = &g_peers.peers[to].outbox;
-    if (bc_outbox_add_keepalive_data(outbox, body, len)) return;
-    bc_flush_peer(to);
-    bc_outbox_add_keepalive_data(outbox, body, len);
+    g_peers.peers[slot].state = PEER_CHECKSUMMING;
+    g_peers.peers[slot].checksum_round = 0;
+    send_checksum_request(slot, 0);
 }
+
+/* Identities are kept as they came: three bytes of flags and number, then
+ * [wire slot][ip:4][name utf-16, ends with a zero]. */
+#define IDENTITY_HEAD 3
 
 static void introduce(int to, int about)
 {
-    bc_peer_t *peer = &g_peers.peers[to];
     const bc_peer_t *who = &g_peers.peers[about];
-    u8 body[sizeof(who->keepalive_data) + 2];
-    int len = who->keepalive_len;
-    u16 seq = (u16)(FIRST_IDENTITY_SEQ + peer->identities_sent++);
+    u8 body[sizeof(who->keepalive_data)];
+    int len = who->keepalive_len - IDENTITY_HEAD;
 
-    /* [flags][seq:u16][wire slot][ip:4][name utf-16, ends with a zero] */
-    memcpy(body, who->keepalive_data, (size_t)len);
-    body[0] = 0xC0;
-    body[1] = (u8)seq;
-    body[2] = (u8)(seq >> 8);
-    body[3] = (u8)(about + 1);
+    memcpy(body, who->keepalive_data + IDENTITY_HEAD, (size_t)len);
+    body[0] = (u8)(about + 1);
     if (body[len - 2] != 0 || body[len - 1] != 0) {
         body[len++] = 0;
         body[len++] = 0;
     }
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
-    if (!bc_reliable_add(&peer->identity_out, body, len, seq,
-                         bc_ms_now()))
-        LOG_WARN("handshake", "slot=%d introduction of slot %d sent only once",
-                 to, about);
-    queue_identity(to, body, len);
+    bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
 }
 
 /* A stock client knows only the players it has been introduced to.  Our server
@@ -209,6 +196,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     const int room = (int)sizeof(peer->keepalive_data);
     bool first = peer->keepalive_len == 0;
 
+    if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
         int n = len < room ? len : room;
@@ -242,9 +230,10 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         peer->keepalive_len = 8 + 2 * n + 2;
     }
 
-    queue_identity(slot, peer->keepalive_data, peer->keepalive_len);
+    bc_queue_system(slot, BC_TRANSPORT_KEEPALIVE, peer->keepalive_data + IDENTITY_HEAD,
+                    peer->keepalive_len - IDENTITY_HEAD);
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        if (i == slot || g_peers.peers[i].state < PEER_CHECKSUMMING ||
+        if (i == slot || g_peers.peers[i].state < PEER_WAITING ||
             g_peers.peers[i].keepalive_len == 0)
             continue;
         introduce(slot, i);
@@ -252,23 +241,8 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     }
 }
 
-void bc_resend_identities(int slot, u32 now_ms)
-{
-    bc_reliable_queue_t *q = &g_peers.peers[slot].identity_out;
-    int idx;
-    while ((idx = bc_reliable_check_retransmit(q, now_ms)) >= 0) {
-        const bc_reliable_entry_t *e = &q->entries[idx];
-        if (e->retries >= BC_RELIABLE_MAX_RETRIES) {
-            LOG_WARN("handshake", "slot=%d never acknowledged who slot %d is",
-                     slot, e->payload[3] - 1);
-            bc_reliable_ack(q, e->seq);
-            continue;
-        }
-        g_stats.reliable_retransmits++;
-        queue_identity(slot, e->payload, e->payload_len);
-    }
-}
-
+/* Bring a joining client up to date: current scores, then every ship already
+ * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
 void bc_send_late_join_state(int peer_slot)
 {
     /* Send join score sync.
@@ -545,7 +519,7 @@ void bc_handle_peer_disconnect(int slot)
              addr_str, slot, g_peers.count - 1);
 }
 
-void bc_handle_connect(const bc_addr_t *from, int len)
+void bc_handle_connect(const bc_addr_t *from, u32 key)
 {
     char addr_str[32];
     bc_addr_to_string(from, addr_str, sizeof(addr_str));
@@ -566,26 +540,12 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         return;
     }
 
-    if (!g_accept_new_players) {
-        LOG_INFO("net", "Rejecting connect from %s (game ended)", addr_str);
-        u8 boot_payload[4];
-        int boot_len = bc_bootplayer_build(boot_payload, sizeof(boot_payload),
-                                            BC_BOOT_GENERIC);
-        if (boot_len > 0) bc_send_unreliable_direct(from, boot_payload, boot_len);
-        return;
-    }
-
     /* The seats the server list shows are the seats there are. */
     slot = g_peers.count - 1 >= g_info.maxplayers ? -1 : bc_peers_add(&g_peers, from);
     if (slot < 0) {
-        LOG_WARN("net", "Server full, sending BootPlayer to %s", addr_str);
+        LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
-        u8 boot_payload[4];
-        int boot_len = bc_bootplayer_build(boot_payload, sizeof(boot_payload),
-                                            BC_BOOT_SERVER_FULL);
-        if (boot_len > 0) {
-            bc_send_unreliable_direct(from, boot_payload, boot_len);
-        }
+        bc_refuse_at_door(from, key, BC_BOOT_SERVER_FULL);
         return;
     }
 
@@ -603,6 +563,7 @@ void bc_handle_connect(const bc_addr_t *from, int len)
     clear_slot_score_state(slot);
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
+    g_peers.peers[slot].connect_key = key;
     g_peers.peers[slot].score = 0;
     g_peers.peers[slot].kills = 0;
     g_peers.peers[slot].deaths = 0;
@@ -634,78 +595,34 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
     }
 
-    /* Send Connect response + first ChecksumReq batched in one packet.
-     * Stock dedi always batches these (msgs=2).  This reduces round-trip
-     * latency and matches trace behavior exactly.
-     *
-     * Connect response (type 0x03):
-     *   [0x03][0x06][0xC0][0x00][0x00][slot]
-     *   flags/len = 0xC006 = reliable+priority, totalLen=6.
-     *   Payload = 1 byte peer slot number (wire_slot = array index + 1).
-     *
-     * ChecksumReq round 0: wrapped in Reliable (0x32). */
-    g_peers.peers[slot].state = PEER_CHECKSUMMING;
-    g_peers.peers[slot].checksum_round = 0;
-    {
-        u8 pkt[BC_MAX_PACKET_SIZE];
-        int pos = 0;
-
-        /* Packet header */
-        pkt[pos++] = BC_DIR_SERVER;        /* direction */
-        pkt[pos++] = 2;                    /* msg_count = 2 */
-
-        /* Message 0: Connect response */
-        pkt[pos++] = BC_TRANSPORT_CONNECT; /* 0x03 */
-        pkt[pos++] = 0x06;                /* totalLen = 6 */
-        pkt[pos++] = 0xC0;                /* flags = reliable + priority */
-        pkt[pos++] = 0x00;                /* seq hi */
-        pkt[pos++] = 0x00;                /* seq lo */
-        pkt[pos++] = (u8)(slot + 1);      /* wire slot */
-
-        /* Message 1: Reliable-wrapped ChecksumReq round 0 */
-        u8 cs_payload[256];
-        int cs_len = bc_checksum_request_build(cs_payload, sizeof(cs_payload), 0);
-        if (cs_len > 0) {
-            u16 seq = g_peers.peers[slot].reliable_seq_out++;
-            bc_reliable_add(&g_peers.peers[slot].reliable_out,
-                            cs_payload, cs_len, seq, bc_ms_now());
-            int msg_total = 5 + cs_len;
-            pkt[pos++] = BC_TRANSPORT_RELIABLE;
-            pkt[pos++] = (u8)msg_total;
-            pkt[pos++] = 0x80;                    /* reliable flags */
-            pkt[pos++] = (u8)(seq & 0xFF);
-            pkt[pos++] = (u8)(seq >> 8);
-            memcpy(pkt + pos, cs_payload, (size_t)cs_len);
-            pos += cs_len;
-            LOG_DEBUG("handshake", "slot=%d sending checksum request round 0",
-                      slot);
-        }
-
-        /* Trace-log before encryption */
-        {
-            bc_packet_t trace;
-            if (bc_transport_parse(pkt, pos, &trace))
-                bc_log_packet_trace(&trace, slot, "SEND");
-        }
-        alby_cipher_encrypt(pkt, (size_t)pos);
-        bc_socket_send(&g_socket, from, pkt, pos);
+    /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
+     * Between two rounds only the answer: the player waits, see bc_waiting_tick(). */
+    const u8 wire_slot = (u8)(slot + 1);
+    bc_queue_system(slot, BC_TRANSPORT_CONNECT, &wire_slot, 1);
+    if (g_accept_new_players) {
+        bc_start_checksums(slot);
+    } else {
+        LOG_INFO("net", "slot=%d waits for the next round", slot);
+        g_peers.peers[slot].state = PEER_WAITING;
+        g_peers.peers[slot].state_time = bc_ms_now();
+        bc_flush_peer(slot);
     }
-
-    (void)len;
 }
 
-/* Tell the player their scripts were refused, then drop them. The message has
- * to leave before the slot is cleared, or the client waits forever. */
-static void reject_checksum(int peer_slot)
+/* Tell the player which file is wrong, or our version. The client shows it and leaves by
+ * itself, so the seat stays taken until its goodbye. */
+static void reject_checksum(int peer_slot, u8 opcode, const char *text)
 {
+    u8 msg[256];
+    int len = bc_file_refusal_build(msg, sizeof(msg), opcode, text);
+
     g_stats.boots_checksum++;
-    u8 boot[4];
-    int len = bc_bootplayer_build(boot, sizeof(boot), BC_BOOT_CHECKSUM);
-    if (len > 0) {
-        bc_queue_reliable(peer_slot, boot, len);
-        bc_flush_peer(peer_slot);
-    }
-    bc_handle_peer_disconnect(peer_slot);
+    LOG_INFO("handshake", "slot=%d refused: %s %s", peer_slot,
+             opcode == BC_OP_VERSION_MISMATCH ? "not version" : "wrong file", text);
+    if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+    bc_flush_peer(peer_slot);
+    g_peers.peers[peer_slot].state = PEER_REFUSED;
+    g_peers.peers[peer_slot].state_time = bc_ms_now();
 }
 
 void bc_handle_checksum_response(int peer_slot,
@@ -731,7 +648,7 @@ void bc_handle_checksum_response(int peer_slot,
             LOG_WARN("handshake", "slot=%d round 0xFF parse error (len=%d)",
                      peer_slot, msg->payload_len);
             LOG_WARN("handshake", "  hex=[%s]", hex);
-            reject_checksum(peer_slot);
+            reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, "Scripts/Multiplayer");
             return;
         }
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
@@ -761,7 +678,12 @@ void bc_handle_checksum_response(int peer_slot,
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);
-            reject_checksum(peer_slot);
+            reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL,
+                            g_manifest.dirs[round].path);
+            return;
+        }
+        if (round == 0 && resp.ref_hash != g_manifest.version_hash) {
+            reject_checksum(peer_slot, BC_OP_VERSION_MISMATCH, g_manifest.version);
             return;
         }
 
@@ -773,7 +695,9 @@ void bc_handle_checksum_response(int peer_slot,
                      "(dir=0x%08X, %d files)",
                      peer_slot, round, bc_checksum_result_name(result),
                      resp.dir_hash, resp.file_count);
-            reject_checksum(peer_slot);
+            char path[3 * BC_MANIFEST_MAX_NAME];
+            bc_checksum_wrong_path(&resp, &g_manifest.dirs[round], path, sizeof(path));
+            reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, path);
             return;
         }
 

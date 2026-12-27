@@ -9,7 +9,6 @@ const char *bc_opcode_name(int opcode)
     case BC_OP_GAME_INIT:          return "GameInit";
     case BC_OP_OBJ_CREATE:         return "ObjCreate";
     case BC_OP_OBJ_CREATE_TEAM:    return "ObjCreateTeam";
-    case BC_OP_BOOT_PLAYER:        return "BootPlayer";
     case BC_OP_PYTHON_EVENT:       return "PythonEvent";
     case BC_OP_START_FIRING:       return "StartFiring";
     case BC_OP_STOP_FIRING:        return "StopFiring";
@@ -67,7 +66,7 @@ const char *bc_transport_type_name(int type)
     case 0x00: return "Keepalive";
     case 0x01: return "ACK";
     case 0x03: return "Connect";
-    case 0x04: return "ConnectData";
+    case 0x04: return "Boot";
     case 0x05: return "ConnectACK";
     case 0x06: return "Disconnect";
     case 0x32: return "Reliable";

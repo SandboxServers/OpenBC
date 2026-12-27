@@ -7,6 +7,7 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
@@ -45,6 +46,11 @@ static obc_module_loader_t g_module_loader;
 
 /* --- Signal handler --- */
 
+/* How long to wait for the players' goodbyes. A second Ctrl+C ends it at once, and
+ * Windows gives a closing window 5 seconds. */
+#define CLOSING_WINDOW_LIMIT_MS 4000
+static volatile u32 g_leave_limit_ms = BC_LEAVE_LIMIT_MS;
+
 #ifdef _WIN32
 static BOOL WINAPI console_handler(DWORD type)
 {
@@ -52,6 +58,7 @@ static BOOL WINAPI console_handler(DWORD type)
     case CTRL_C_EVENT:
     case CTRL_BREAK_EVENT:
         /* Console stays open -- main thread will run cleanup normally */
+        if (!g_running) g_leave_limit_ms = 0;
         g_running = false;
         return TRUE;
     case CTRL_CLOSE_EVENT:
@@ -60,6 +67,7 @@ static BOOL WINAPI console_handler(DWORD type)
         /* Console is closing -- Windows will force-kill us after handler returns.
          * Signal main thread to stop, then wait for it to finish cleanup so
          * sockets are closed and the process exits cleanly. */
+        g_leave_limit_ms = CLOSING_WINDOW_LIMIT_MS;
         g_running = false;
         WaitForSingleObject(g_shutdown_done, 5000);
         return TRUE;
@@ -71,6 +79,7 @@ static BOOL WINAPI console_handler(DWORD type)
 static void posix_signal_handler(int sig)
 {
     (void)sig;
+    if (!g_running) g_leave_limit_ms = 0;
     g_running = false;
 }
 #endif
@@ -217,12 +226,13 @@ static int build_mixed_stateupdate_remote(const bc_ship_state_t *ship,
                                  dirty, fields, (int)fb.pos);
 }
 
-/* Anyone connected, joining included (slot 0 is the server itself) */
+/* Anyone connected, joining included (slot 0 is the server itself), but not those who
+ * only wait for the next round: it need not wait for them. */
 static int players_present(void)
 {
     int n = 0;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state != PEER_EMPTY) n++;
+        if (g_peers.peers[i].state > PEER_WAITING) n++;
     return n;
 }
 
@@ -925,48 +935,14 @@ int main(int argc, char **argv)
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             tick_counter++;
 
-            /* Every 30 ticks (~1 second): retransmit, timeout, master heartbeat */
+            /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
-                /* Retransmit unACKed reliable messages (skip slot 0 = dedi) */
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *peer = &g_peers.peers[i];
-                    if (peer->state == PEER_EMPTY) continue;
-
-                    /* Check for dead peers (max retries exceeded) */
-                    if (bc_reliable_check_timeout(&peer->reliable_out)) {
-                        char addr_str[32];
-                        bc_addr_to_string(&peer->addr, addr_str, sizeof(addr_str));
-                        LOG_INFO("net", "Peer %s (slot %d) timed out (no ACK)",
-                                 addr_str, i);
-                        bc_handle_peer_disconnect(i);
-                        continue;
-                    }
-
-                    bc_resend_identities(i, now);
-
-                    /* Retransmit overdue messages (direct send, not via outbox) */
-                    int idx;
-                    while ((idx = bc_reliable_check_retransmit(
-                                &peer->reliable_out, now)) >= 0) {
-                        g_stats.reliable_retransmits++;
-                        bc_reliable_entry_t *e = &peer->reliable_out.entries[idx];
-                        u8 pkt[BC_MAX_PACKET_SIZE];
-                        int len = bc_transport_build_reliable(
-                            pkt, sizeof(pkt), e->payload, e->payload_len, e->seq);
-                        if (len > 0) {
-                            bc_packet_t trace;
-                            if (bc_transport_parse(pkt, len, &trace))
-                                bc_log_packet_trace(&trace, i, "RTXM");
-                            alby_cipher_encrypt(pkt, (size_t)len);
-                            bc_socket_send(&g_socket, &peer->addr, pkt, len);
-                        }
-                    }
-                }
+                bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     if (g_peers.peers[i].state == PEER_EMPTY) continue;
-                    if (now - g_peers.peers[i].last_recv_time > 30000) {
+                    if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i);
@@ -1221,7 +1197,7 @@ int main(int argc, char **argv)
                      *   16-19: pos_y
                      *   20-23: pos_z
                      */
-                    u8 cpkt[256];
+                    u8 cpkt[sizeof(rp->spawn_payload)];
                     int clen = rp->spawn_len;
                     if (clen > (int)sizeof(cpkt)) clen = (int)sizeof(cpkt);
                     memcpy(cpkt, rp->spawn_payload, (size_t)clen);
@@ -1267,11 +1243,14 @@ int main(int argc, char **argv)
                 }
             }
 
-            /* Flush all peer outboxes (skip slot 0 = dedi) */
+            /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
+             * acknowledged in time */
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 if (g_peers.peers[i].state == PEER_EMPTY) continue;
                 bc_flush_peer(i);
+                bc_resend_overdue(i, now);
             }
+            bc_door_tick(now);
 
             if (now - last_track >= BC_TRACK_INTERVAL_MS) {
                 bc_track_all_peers();
@@ -1302,38 +1281,30 @@ int main(int argc, char **argv)
     /* Log session summary before tearing down */
     bc_log_session_summary();
 
+    /* Unregister from master servers (sends exit heartbeat) */
+    bc_master_shutdown(&g_masters, &g_socket);
+
     /* Flush all pending outbox data before sending shutdown (skip slot 0 = dedi) */
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (g_peers.peers[i].state == PEER_EMPTY) continue;
         bc_flush_peer(i);
     }
 
-    /* Send ConnectAck shutdown notification to all connected peers.
-     * Real BC server sends ConnectAck (0x05) to each peer on shutdown,
-     * NOT BootPlayer or DeletePlayer. (skip slot 0 = dedi) */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        bc_peer_t *peer = &g_peers.peers[i];
-        if (peer->state == PEER_EMPTY) continue;
-
-        u8 pkt[16];
-        int len = bc_transport_build_shutdown_notify(
-            pkt, sizeof(pkt), (u8)(i + 1), peer->addr.ip);
-        if (len > 0) {
-            bc_packet_t trace;
-            if (bc_transport_parse(pkt, len, &trace))
-                bc_log_packet_trace(&trace, i, "SEND");
-            alby_cipher_encrypt(pkt, (size_t)len);
-            bc_socket_send(&g_socket, &peer->addr, pkt, len);
-            LOG_INFO("shutdown", "Sent shutdown to slot %d", i);
+    /* Tell the players, and stay until they have answered: a client that is told goes
+     * back to its menu at once, one that is not stands still for 45 seconds. */
+    {
+        u32 start = bc_ms_now();
+        bc_goodbye_start(start);
+        while (!bc_goodbye_step(bc_ms_now()) &&
+               bc_ms_now() - start < g_leave_limit_ms) {
+#ifdef _WIN32
+            Sleep(1);
+#else
+            usleep(1000);
+#endif
         }
-
-        /* Clear peer state */
-        peer->state = PEER_EMPTY;
     }
-    g_peers.count = 0;
-
-    /* Unregister from master servers (sends exit heartbeat) */
-    bc_master_shutdown(&g_masters, &g_socket);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
 
     /* Close all sockets */
     if (g_query_socket_open) {

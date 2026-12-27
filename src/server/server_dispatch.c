@@ -1,6 +1,7 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -704,7 +705,7 @@ void bc_next_round_tick(f32 dt)
 static int host_slot(void)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state != PEER_EMPTY) return i;
+        if (g_peers.peers[i].state > PEER_WAITING) return i;
     return -1;
 }
 
@@ -2122,28 +2123,39 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     /* Trace-log incoming packet after decryption */
     bc_log_packet_trace(&pkt, slot, "RECV");
 
+    if (slot < 0 && bc_door_packet(from, &pkt)) return;
+
     /* Handle connection requests (direction 0xFF) */
     if (pkt.direction == BC_DIR_INIT) {
-        if (slot < 0) {
-            /* Unknown peer with init direction -- new connection */
-            bc_handle_connect(from, len);
-            return;
-        }
         /* Known peer still using init direction (hasn't received ConnectAck yet).
          * Check if this is a Connect retry or a regular message (e.g. ACK).
          * Connect retries have transport type 0x03; other messages should
          * be processed normally. */
         bool has_connect = false;
+        u32 key = 0;
         for (int i = 0; i < pkt.msg_count; i++) {
             if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT) {
                 has_connect = true;
+                key = bc_connect_key(&pkt.msgs[i]);
                 break;
             }
+        }
+        if (slot < 0) {
+            if (has_connect) bc_handle_connect(from, key);
+            return;
+        }
+        if (has_connect && key != g_peers.peers[slot].connect_key) {
+            /* The game was started again before we missed it. The old player goes, as
+             * in the original; the client asks again until it is let in. */
+            LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
+            bc_handle_peer_disconnect(slot);
+            bc_handle_connect(from, key);
+            return;
         }
         if (has_connect) {
             char dup_addr[32];
             bc_addr_to_string(from, dup_addr, sizeof(dup_addr));
-            LOG_WARN("net", "Duplicate connect from %s (slot %d), resending Connect response",
+            LOG_WARN("net", "Duplicate connect from %s (slot %d)",
                      dup_addr, slot);
 
             /* ACK the reliable Connect so the client drains its retransmit
@@ -2160,23 +2172,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
             }
             bc_flush_peer(slot);
 
-            /* Resend Connect response with same wire slot */
-            u8 resp[8];
-            resp[0] = BC_DIR_SERVER;
-            resp[1] = 1;
-            resp[2] = BC_TRANSPORT_CONNECT;
-            resp[3] = 0x06;
-            resp[4] = 0xC0;
-            resp[5] = 0x00;
-            resp[6] = 0x00;
-            resp[7] = (u8)(slot + 1);  /* wire_slot = array index + 1 */
-            {
-                bc_packet_t trace;
-                if (bc_transport_parse(resp, (int)sizeof(resp), &trace))
-                    bc_log_packet_trace(&trace, slot, "SEND");
-            }
-            alby_cipher_encrypt(resp, sizeof(resp));
-            bc_socket_send(&g_socket, from, resp, sizeof(resp));
+            /* Our answer is repeated until acknowledged, like any other message. */
             return;
         }
         /* Fall through to process ACKs and other messages normally */
@@ -2204,9 +2200,9 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
             /* Flag bit 1: this acknowledges a message below type 0x32, which
              * are numbered separately from game messages. */
             bc_peer_t *peer = &g_peers.peers[slot];
-            bc_reliable_ack((tmsg->flags & 0x02) ? &peer->identity_out
+            bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
-                            tmsg->seq);
+                            tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
             continue;
         }
 
@@ -2243,7 +2239,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
          * response yet.  Safe to ignore; ACK handled by the generic
          * below-0x32 reliable ACK above. */
         if (tmsg->type == BC_TRANSPORT_CONNECT ||
-            tmsg->type == BC_TRANSPORT_CONNECT_DATA) {
+            tmsg->type == BC_TRANSPORT_BOOT) {
             continue;
         }
 
@@ -2325,6 +2321,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     /* Deferred disconnect: flush queued ACK, then tear down the peer. */
     if (disconnect_pending) {
         bc_flush_peer(slot);
+        bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot);
     }
 }

@@ -89,7 +89,8 @@ TEST(folder_hash_covers_the_whole_path)
 
 typedef struct {
     int  asked;      /* Last round the server asked for, -1 for none */
-    int  boot;       /* Reason in BootPlayer, -1 for none */
+    int  refused;    /* 0x22 or 0x23, -1 for none */
+    char why[64];    /* the file or version it names */
     bool settings;
     bool game_init;
 } sc_seen_t;
@@ -99,7 +100,10 @@ static void on_message(void *ctx, const u8 *p, int len)
     sc_seen_t *s = (sc_seen_t *)ctx;
     if (len < 1) return;
     if (p[0] == BC_OP_CHECKSUM_REQ && len > 1) s->asked = p[1];
-    if (p[0] == BC_OP_BOOT_PLAYER && len > 1) s->boot = p[1];
+    if ((p[0] == 0x22 || p[0] == 0x23) && len >= 3 && len - 3 == (p[1] | (p[2] << 8))) {
+        s->refused = p[0];
+        snprintf(s->why, sizeof(s->why), "%.*s", len - 3, (const char *)p + 3);
+    }
     if (p[0] == BC_OP_SETTINGS) s->settings = true;
     if (p[0] == BC_OP_GAME_INIT) s->game_init = true;
 }
@@ -140,10 +144,12 @@ static void send_answer(bc_test_client_t *c, const u8 *data, int len)
 }
 
 /* Join as the stock client did. With spoil >= 0, that answer is changed first:
- * cut > 0 shortens it by that many bytes, otherwise its last hash byte flips. */
+ * cut > 0 shortens it by that many bytes, WRONG_VERSION changes the version's hash,
+ * otherwise its last hash byte flips. */
+#define WRONG_VERSION -1
 static sc_seen_t join(u16 port, int spoil, int cut)
 {
-    sc_seen_t seen = { -1, -1, false, false };
+    sc_seen_t seen = { -1, -1, "", false, false };
     bc_test_client_t c;
     memset(&c, 0, sizeof(c));
     c.on_msg = on_message;
@@ -161,7 +167,7 @@ static sc_seen_t join(u16 port, int spoil, int cut)
     u32 start = bc_ms_now();
     while ((int)(bc_ms_now() - start) < 5000) {
         (void)test_client_recv_msg(&c, &len, 50);
-        if (seen.boot >= 0 || (seen.settings && seen.game_init)) break;
+        if (seen.refused >= 0 || (seen.settings && seen.game_init)) break;
         if (answered >= SC_ROUNDS || seen.asked != g_answers[answered].round)
             continue;
 
@@ -171,6 +177,7 @@ static sc_seen_t join(u16 port, int spoil, int cut)
         memcpy(data, a->data, (size_t)size);
         if (answered == spoil) {
             if (cut > 0) size -= cut;
+            else if (cut == WRONG_VERSION) data[2] ^= 0x01;
             else data[size - 2] ^= 0x01;   /* the last byte counts subfolders */
         }
         if (answered == 0) {
@@ -204,7 +211,7 @@ TEST(server_admits_a_stock_client)
 {
     sc_seen_t s;
     ASSERT(run_case(0, -1, 0, &s));
-    ASSERT_EQ_INT(s.boot, -1);
+    ASSERT_EQ_INT(s.refused, -1);
     ASSERT_EQ_INT(s.asked, 0xFF);
     ASSERT(s.settings);
     ASSERT(s.game_init);
@@ -216,7 +223,8 @@ TEST(refused_player_is_told_wrong_file)
 {
     sc_seen_t s;
     ASSERT(run_case(1, 0, 0, &s));
-    ASSERT_EQ_INT(s.boot, BC_BOOT_CHECKSUM);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strcmp(s.why, "scripts/App.pyc") == 0);
     ASSERT(!s.settings);
 }
 
@@ -225,14 +233,26 @@ TEST(refused_player_is_told_wrong_file_in_fragments)
     sc_seen_t s;
     ASSERT(run_case(2, 2, 0, &s));
     ASSERT_EQ_INT(s.asked, 2);
-    ASSERT_EQ_INT(s.boot, BC_BOOT_CHECKSUM);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strncmp(s.why, "scripts/ships/", 14) == 0);
+    ASSERT(strstr(s.why, ".pyc") != NULL);
 }
 
 TEST(refused_player_is_told_unreadable_answer)
 {
     sc_seen_t s;
     ASSERT(run_case(3, 1, 6, &s));
-    ASSERT_EQ_INT(s.boot, BC_BOOT_CHECKSUM);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strcmp(s.why, "scripts") == 0);
+}
+
+TEST(refused_player_is_told_our_version)
+{
+    sc_seen_t s;
+    ASSERT(run_case(5, 0, WRONG_VERSION, &s));
+    ASSERT_EQ_INT(s.refused, 0x23);
+    ASSERT(strcmp(s.why, "60") == 0);
+    ASSERT(!s.settings);
 }
 
 TEST(refused_player_is_told_unreadable_last_answer)
@@ -240,7 +260,7 @@ TEST(refused_player_is_told_unreadable_last_answer)
     sc_seen_t s;
     ASSERT(run_case(4, 4, 6, &s));
     ASSERT_EQ_INT(s.asked, 0xFF);
-    ASSERT_EQ_INT(s.boot, BC_BOOT_CHECKSUM);
+    ASSERT_EQ_INT(s.refused, 0x22);
     ASSERT(!s.settings);
 }
 
@@ -252,4 +272,5 @@ TEST_MAIN_BEGIN()
     RUN(refused_player_is_told_wrong_file_in_fragments);
     RUN(refused_player_is_told_unreadable_answer);
     RUN(refused_player_is_told_unreadable_last_answer);
+    RUN(refused_player_is_told_our_version);
 TEST_MAIN_END()

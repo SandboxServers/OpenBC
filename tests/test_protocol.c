@@ -995,22 +995,18 @@ TEST(ui_collision_build)
 
 /* === BootPlayer and disconnect tests === */
 
-TEST(bootplayer_build_server_full)
+TEST(file_refusals_name_the_file_or_the_version)
 {
-    u8 buf[16];
-    int len = bc_bootplayer_build(buf, sizeof(buf), BC_BOOT_SERVER_FULL);
-    ASSERT_EQ_INT(len, 2);
-    ASSERT_EQ(buf[0], BC_OP_BOOT_PLAYER);
-    ASSERT_EQ(buf[1], BC_BOOT_SERVER_FULL);
-}
-
-TEST(bootplayer_build_checksum_fail)
-{
-    u8 buf[16];
-    int len = bc_bootplayer_build(buf, sizeof(buf), BC_BOOT_CHECKSUM);
-    ASSERT_EQ_INT(len, 2);
-    ASSERT_EQ(buf[0], BC_OP_BOOT_PLAYER);
-    ASSERT_EQ(buf[1], BC_BOOT_CHECKSUM);
+    u8 buf[32];
+    const u8 file[] = { 0x22, 5, 0, 'a', '/', 'b', '.', 'c' };
+    const u8 version[] = { 0x23, 2, 0, '6', '0' };
+    ASSERT_EQ_INT(bc_file_refusal_build(buf, sizeof(buf), BC_OP_SYS_CHECKSUM_FAIL,
+                                        "a/b.c"), (int)sizeof(file));
+    ASSERT(memcmp(buf, file, sizeof(file)) == 0);
+    ASSERT_EQ_INT(bc_file_refusal_build(buf, sizeof(buf), BC_OP_VERSION_MISMATCH, "60"),
+                  (int)sizeof(version));
+    ASSERT(memcmp(buf, version, sizeof(version)) == 0);
+    ASSERT_EQ_INT(bc_file_refusal_build(buf, 4, BC_OP_SYS_CHECKSUM_FAIL, "a/b.c"), -1);
 }
 
 TEST(delete_player_build)
@@ -1070,49 +1066,92 @@ TEST(delete_player_build)
 
 /* === Reliable delivery tests === */
 
-/* A dying ship is told in one burst: the explosion, the score and one repair
- * event for each system at zero. A Galaxy has 34 numbered parts. */
-TEST(reliable_queue_holds_the_burst_of_a_death)
+TEST(reliable_queue_outlasts_a_silent_player)
 {
+    /* 45 seconds without an answer, with far more messages than a fight has. */
     static bc_reliable_queue_t q;
     bc_reliable_init(&q);
-    u8 payload[17] = {0x06};
-    for (u16 i = 0; i < 2 + 34; i++)
-        ASSERT(bc_reliable_add(&q, payload, (int)sizeof(payload), i, 1000));
-}
-
-TEST(reliable_queue_full)
-{
-    /* bc_reliable_add returns false when all BC_RELIABLE_QUEUE_SIZE slots
-     * are occupied -- verified to surface the LOG_WARN path in bc_queue_reliable */
-    static bc_reliable_queue_t q;
-    bc_reliable_init(&q);
-
-    u8 payload[] = { 0x20, 0x01 };
-    for (int i = 0; i < BC_RELIABLE_QUEUE_SIZE; i++) {
-        ASSERT(bc_reliable_add(&q, payload, 2, (u16)i, 1000));
-    }
-    ASSERT_EQ_INT(q.count, BC_RELIABLE_QUEUE_SIZE);
-
-    /* One more should fail -- queue is full */
-    ASSERT(!bc_reliable_add(&q, payload, 2, BC_RELIABLE_QUEUE_SIZE, 1000));
-    ASSERT_EQ_INT(q.count, BC_RELIABLE_QUEUE_SIZE);  /* count unchanged */
-}
-
-TEST(reliable_oversized_payload)
-{
-    /* bc_reliable_add rejects payloads > BC_RELIABLE_MAX_PAYLOAD */
-    static bc_reliable_queue_t q;
-    bc_reliable_init(&q);
-
-    u8 big[BC_RELIABLE_MAX_PAYLOAD + 1];
-    memset(big, 0xBB, sizeof(big));
-    ASSERT(!bc_reliable_add(&q, big, BC_RELIABLE_MAX_PAYLOAD + 1, 0, 1000));
+    u8 payload[40] = {0x06};
+    for (int i = 0; i < 45 * 60; i++)
+        ASSERT(bc_reliable_add(&q, 0x32, payload, (int)sizeof(payload), 1000));
+    ASSERT_EQ_INT(q.count, 45 * 60);
+    bc_reliable_clear(&q);
     ASSERT_EQ_INT(q.count, 0);
+    ASSERT(q.first == NULL);
+}
 
-    /* Exactly at the limit should succeed */
-    ASSERT(bc_reliable_add(&q, big, BC_RELIABLE_MAX_PAYLOAD, 1, 1000));
-    ASSERT_EQ_INT(q.count, 1);
+TEST(reliable_queue_full_uses_no_number)
+{
+    static bc_reliable_queue_t q;
+    bc_reliable_init(&q);
+    u8 small[2] = {0x20}, big[400] = {0x20};
+    int n = 0;
+    while (n <= BC_RELIABLE_MAX_ENTRIES && bc_reliable_add(&q, 0x32, small, 2, 1000)) n++;
+    ASSERT_EQ_INT(n, BC_RELIABLE_MAX_ENTRIES);
+    ASSERT_EQ(q.next_seq, BC_RELIABLE_MAX_ENTRIES);
+    ASSERT(bc_reliable_ack(&q, 7, -1));
+    const bc_reliable_entry_t *e = bc_reliable_add(&q, 0x32, small, 2, 1000);
+    ASSERT(e != NULL);
+    ASSERT_EQ(e->seq, BC_RELIABLE_MAX_ENTRIES);
+    bc_reliable_clear(&q);
+
+    bc_reliable_init(&q);
+    while (bc_reliable_add(&q, 0x32, big, (int)sizeof(big), 1000)) { }
+    ASSERT(q.bytes <= BC_RELIABLE_MAX_BYTES);
+    ASSERT_EQ_INT(q.count, q.next_seq);
+    bc_reliable_clear(&q);
+}
+
+/* What a stock client makes of a message in parts, through our copy of its rules. */
+TEST(reliable_long_message_goes_in_parts)
+{
+    static bc_reliable_queue_t q;
+    static bc_inbox_t inbox;
+    static u8 msg[2000];
+    static const int lengths[] = { 0, 250, 251, 407, 408, 811, 812, 1217, 1218, 2000 };
+    static const int parts[]   = { 1,   1,   1,   1,   2,   2,   3,    3,    4,    5 };
+    for (int i = 0; i < (int)sizeof(msg); i++) msg[i] = (u8)(i * 7 + 1);
+    bc_reliable_init(&q);
+    memset(&inbox, 0, sizeof(inbox));
+
+    for (int c = 1; c < (int)(sizeof(lengths) / sizeof(lengths[0])); c++) {
+        inbox.next = q.next_seq;
+        const bc_reliable_entry_t *e =
+            bc_reliable_add(&q, 0x32, msg, lengths[c], 1000);
+        ASSERT(e != NULL);
+        ASSERT_EQ_INT(q.count, parts[c]);
+        int part = 0;
+        for (; e; e = e->next, part++) {
+            u8 pkt[BC_MAX_PACKET_SIZE];
+            bc_packet_t parsed;
+            bc_outbox_t outbox;
+            bc_outbox_init(&outbox);
+            ASSERT(e->len <= 412);
+            ASSERT_EQ_INT(e->part, parts[c] > 1 ? part : -1);
+            ASSERT(bc_outbox_add_message(&outbox, e->data, e->len));
+            int n = bc_outbox_flush_to_buf(&outbox, pkt, sizeof(pkt));
+            ASSERT(bc_transport_parse(pkt, n, &parsed));
+            ASSERT_EQ_INT(parsed.msg_count, 1);
+            ASSERT_EQ((parsed.msgs[0].flags & 0x20) != 0, parts[c] > 1);
+            if (parts[c] > 1) {
+                ASSERT_EQ(parsed.msgs[0].payload[0], part);
+                if (part == 0) ASSERT_EQ(parsed.msgs[0].payload[1], parts[c]);
+            }
+            ASSERT(bc_inbox_put(&inbox, &parsed.msgs[0]));
+        }
+        int len = 0;
+        const u8 *whole = bc_inbox_next(&inbox, &len);
+        ASSERT(whole != NULL);
+        ASSERT_EQ_INT(len, lengths[c]);
+        ASSERT(memcmp(whole, msg, (size_t)len) == 0);
+
+        /* Each part is acknowledged on its own. */
+        for (int p = 0; parts[c] > 1 && p < parts[c]; p++)
+            ASSERT(bc_reliable_ack(&q, (u16)(inbox.next - 1), p));
+        if (parts[c] == 1) ASSERT(bc_reliable_ack(&q, (u16)(inbox.next - 1), -1));
+        ASSERT_EQ_INT(q.count, 0);
+        ASSERT(q.last == NULL);
+    }
 }
 
 TEST(reliable_add_and_ack)
@@ -1121,49 +1160,56 @@ TEST(reliable_add_and_ack)
     bc_reliable_init(&q);
 
     u8 payload[] = { 0x20, 0x01 };  /* Checksum request */
-    ASSERT(bc_reliable_add(&q, payload, 2, 0x0001, 1000));
+    const u8 wire[] = { 0x32, 0x07, 0x80, 0x00, 0x00, 0x20, 0x01 };
+    const bc_reliable_entry_t *e = bc_reliable_add(&q, 0x32, payload, 2, 1000);
+    ASSERT(e != NULL);
+    ASSERT_EQ_INT(e->len, (int)sizeof(wire));
+    ASSERT(memcmp(e->data, wire, sizeof(wire)) == 0);
     ASSERT_EQ_INT(q.count, 1);
 
-    /* ACK it */
-    ASSERT(bc_reliable_ack(&q, 0x0001));
+    ASSERT(!bc_reliable_ack(&q, 0, 0));    /* a part of it: no */
+    ASSERT(bc_reliable_ack(&q, 0, -1));
     ASSERT_EQ_INT(q.count, 0);
-
-    /* Double ACK returns false */
-    ASSERT(!bc_reliable_ack(&q, 0x0001));
+    ASSERT(!bc_reliable_ack(&q, 0, -1));   /* twice */
 }
 
-TEST(reliable_timeout_detection)
+/* A boot as the original's: [04][length|C000:u16][number:u16][reason][player]. */
+TEST(boot_message_format)
 {
     static bc_reliable_queue_t q;
     bc_reliable_init(&q);
-
-    u8 payload[] = { 0x00 };
-    bc_reliable_add(&q, payload, 1, 0x0001, 1000);
-
-    /* Not timed out initially */
-    ASSERT(!bc_reliable_check_timeout(&q));
-
-    /* Simulate max retries */
-    q.entries[0].retries = BC_RELIABLE_MAX_RETRIES;
-    ASSERT(bc_reliable_check_timeout(&q));
+    const u8 body[2] = { BC_BOOT_SERVER_FULL, 9 };
+    const u8 wire[] = { 0x04, 0x07, 0xC0, 0x01, 0x00, 3, 9 };
+    bc_reliable_add(&q, BC_TRANSPORT_CONNECT, body, 1, 1000);
+    const bc_reliable_entry_t *e = bc_reliable_add(&q, BC_TRANSPORT_BOOT, body, 2, 1000);
+    ASSERT(e != NULL);
+    ASSERT_EQ_INT(e->len, (int)sizeof(wire));
+    ASSERT(memcmp(e->data, wire, sizeof(wire)) == 0);
+    bc_reliable_clear(&q);
 }
 
-TEST(reliable_retransmit)
+/* Sent again after 1 s, then 2, 3, 4 and 5 more, then 1 again; gone after 360 s. */
+TEST(reliable_retransmit_spacing)
 {
     static bc_reliable_queue_t q;
+    static const int waits[] = { 1, 2, 3, 4, 5, 1, 2 };
     bc_reliable_init(&q);
-
     u8 payload[] = { 0x20, 0x00 };
-    bc_reliable_add(&q, payload, 2, 0x0005, 1000);
+    u32 t = 0xFFFFF000u;    /* across the end of the clock */
+    u32 start = t;
+    ASSERT(bc_reliable_add(&q, 0x32, payload, 2, t) != NULL);
 
-    /* No retransmit needed yet */
-    ASSERT_EQ_INT(bc_reliable_check_retransmit(&q, 1500), -1);
-
-    /* After 2 seconds, should trigger retransmit */
-    int idx = bc_reliable_check_retransmit(&q, 3001);
-    ASSERT(idx >= 0);
-    ASSERT_EQ(q.entries[idx].seq, 0x0005);
-    ASSERT_EQ_INT(q.entries[idx].retries, 1);
+    ASSERT(bc_reliable_due(&q, NULL, t - 5) == NULL);
+    for (int i = 0; i < (int)(sizeof(waits) / sizeof(waits[0])); i++) {
+        t += (u32)waits[i] * 1000;
+        ASSERT(bc_reliable_due(&q, NULL, t - 1) == NULL);
+        bc_reliable_entry_t *e = bc_reliable_due(&q, NULL, t);
+        ASSERT(e != NULL);
+        bc_reliable_resent(e, t);
+    }
+    ASSERT_EQ_INT(bc_reliable_give_up(&q, start + 360000), 0);
+    ASSERT_EQ_INT(bc_reliable_give_up(&q, start + 360001), 1);
+    ASSERT_EQ_INT(q.count, 0);
 }
 
 /* === Fragment reassembly error-path tests === */
@@ -1430,32 +1476,28 @@ TEST(outbox_flush_resets_for_retry)
     ASSERT(bc_outbox_add_unreliable(&outbox, payload, 200));
 }
 
-TEST(outbox_oversized_payload_rejected)
+TEST(outbox_message_over_255_bytes)
 {
-    /* The wire format stores totalLen as a u8, so msg_len > 255 is rejected
-     * regardless of available outbox space.  For unreliable: 3 + len > 255
-     * means len > 252.  For reliable: 5 + len > 255 means len > 250. */
+    /* The length takes 13 bits. Only the packet, 512 bytes, sets a limit. */
     bc_outbox_t outbox;
-    bc_outbox_init(&outbox);
-
-    u8 big[256];
+    u8 big[512], pkt[BC_MAX_PACKET_SIZE];
+    bc_packet_t parsed;
     memset(big, 0xBB, sizeof(big));
 
-    /* Unreliable: 253 bytes → msg_len=256 > 255 → rejected */
-    ASSERT(!bc_outbox_add_unreliable(&outbox, big, 253));
-    ASSERT(!bc_outbox_pending(&outbox));
+    bc_outbox_init(&outbox);
+    ASSERT(!bc_outbox_add_unreliable(&outbox, big, 508));
+    ASSERT(bc_outbox_add_unreliable(&outbox, big, 507));
+    int n = bc_outbox_flush_to_buf(&outbox, pkt, sizeof(pkt));
+    ASSERT(bc_transport_parse(pkt, n, &parsed));
+    ASSERT_EQ_INT(parsed.msgs[0].payload_len, 507);
+    ASSERT_EQ(parsed.msgs[0].flags & 0x80, 0);
 
-    /* Unreliable: 252 bytes → msg_len=255 → accepted */
-    ASSERT(bc_outbox_add_unreliable(&outbox, big, 252));
-
-    bc_outbox_init(&outbox);  /* reset */
-
-    /* Reliable: 251 bytes → msg_len=256 > 255 → rejected */
-    ASSERT(!bc_outbox_add_reliable(&outbox, big, 251, 0));
-    ASSERT(!bc_outbox_pending(&outbox));
-
-    /* Reliable: 250 bytes → msg_len=255 → accepted */
-    ASSERT(bc_outbox_add_reliable(&outbox, big, 250, 0));
+    ASSERT(!bc_outbox_add_reliable(&outbox, big, 506, 0));
+    ASSERT(bc_outbox_add_reliable(&outbox, big, 253, 0x0102));
+    n = bc_outbox_flush_to_buf(&outbox, pkt, sizeof(pkt));
+    ASSERT(bc_transport_parse(pkt, n, &parsed));
+    ASSERT_EQ_INT(parsed.msgs[0].payload_len, 253);
+    ASSERT_EQ(parsed.msgs[0].seq, 0x0102);
 }
 
 TEST(outbox_empty_flush)
@@ -1490,46 +1532,6 @@ TEST(outbox_reliable_seq_format)
     ASSERT_EQ(parsed.msgs[0].flags, 0x80);
     ASSERT_EQ_INT(parsed.msgs[0].payload_len, 2);
     ASSERT_EQ(parsed.msgs[0].payload[0], 0x20);
-}
-
-/* === Shutdown notify tests === */
-
-TEST(shutdown_notify_format)
-{
-    u8 pkt[16];
-    /* Slot 1, IP 10.10.10.239 = 0x0A0A0AEF in host order,
-     * but bc_addr_t.ip is network byte order: 0xEF0A0A0A */
-    int len = bc_transport_build_shutdown_notify(pkt, sizeof(pkt), 1, 0xEF0A0A0A);
-    ASSERT_EQ_INT(len, 12);
-    ASSERT_EQ(pkt[0], BC_DIR_SERVER);    /* direction */
-    ASSERT_EQ(pkt[1], 1);                /* msg count */
-    ASSERT_EQ(pkt[2], BC_TRANSPORT_CONNECT_ACK);  /* 0x05 */
-    ASSERT_EQ(pkt[3], 0x0A);             /* totalLen */
-    ASSERT_EQ(pkt[4], 0xC0);             /* flags */
-    ASSERT_EQ(pkt[7], 1);                /* slot */
-    /* IP bytes in network order */
-    ASSERT_EQ(pkt[8],  0x0A);            /* 10 */
-    ASSERT_EQ(pkt[9],  0x0A);            /* 10 */
-    ASSERT_EQ(pkt[10], 0x0A);            /* 10 */
-    ASSERT_EQ(pkt[11], 0xEF);            /* 239 */
-}
-
-TEST(shutdown_notify_ip_encoding)
-{
-    u8 pkt[16];
-    /* IP 192.168.0.196 = network byte order 0xC4A8C0 ... wait.
-     * network byte order for 192.168.0.196 is bytes: C0 A8 00 C4
-     * stored as u32: depends on endianness. On x86 (little-endian),
-     * u32 = 0xC400A8C0 stores as bytes C0 A8 00 C4 in memory.
-     * Our bc_addr_t.ip is in network byte order already. */
-    u32 ip_be = 0xC400A8C0;  /* 192.168.0.196 on little-endian */
-    int len = bc_transport_build_shutdown_notify(pkt, sizeof(pkt), 3, ip_be);
-    ASSERT_EQ_INT(len, 12);
-    ASSERT_EQ(pkt[7], 3);   /* slot */
-    ASSERT_EQ(pkt[8],  0xC0);  /* 192 */
-    ASSERT_EQ(pkt[9],  0xA8);  /* 168 */
-    ASSERT_EQ(pkt[10], 0x00);  /* 0 */
-    ASSERT_EQ(pkt[11], 0xC4);  /* 196 */
 }
 
 TEST(outbox_keepalive)
@@ -1721,17 +1723,16 @@ TEST_MAIN_BEGIN()
     RUN(ui_collision_build);
 
     /* BootPlayer and disconnect */
-    RUN(bootplayer_build_server_full);
-    RUN(bootplayer_build_checksum_fail);
+    RUN(file_refusals_name_the_file_or_the_version);
     RUN(delete_player_build);
 
     /* Reliable delivery */
-    RUN(reliable_queue_holds_the_burst_of_a_death);
-    RUN(reliable_queue_full);
-    RUN(reliable_oversized_payload);
+    RUN(reliable_queue_outlasts_a_silent_player);
+    RUN(reliable_queue_full_uses_no_number);
+    RUN(reliable_long_message_goes_in_parts);
     RUN(reliable_add_and_ack);
-    RUN(reliable_timeout_detection);
-    RUN(reliable_retransmit);
+    RUN(boot_message_format);
+    RUN(reliable_retransmit_spacing);
 
     /* Transport wire format */
     RUN(transport_reliable_seq_wire_format);
@@ -1743,15 +1744,13 @@ TEST_MAIN_BEGIN()
     RUN(outbox_multi_message);
     RUN(outbox_overflow);
     RUN(outbox_flush_resets_for_retry);
-    RUN(outbox_oversized_payload_rejected);
+    RUN(outbox_message_over_255_bytes);
     RUN(outbox_empty_flush);
     RUN(outbox_reliable_seq_format);
     RUN(outbox_keepalive);
     RUN(outbox_keepalive_echo);
 
     /* Shutdown notify */
-    RUN(shutdown_notify_format);
-    RUN(shutdown_notify_ip_encoding);
 
     /* Direction byte */
     RUN(direction_byte_client_encoding);

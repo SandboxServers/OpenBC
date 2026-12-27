@@ -37,7 +37,7 @@ Complete table of observed game-level opcodes. Frequency data from the "Battle o
 | 0x01 | GameInit | S->C | reliable | at join | Trigger, no payload |
 | 0x02 | ObjectCreate | S->C | reliable | rare | Non-team object creation |
 | 0x03 | ObjCreateTeam | S->C | reliable | 42 | Ship creation (see Section 6.2) |
-| 0x04 | BootPlayer | S->C | reliable | 0 | Player kick (see Section 6.13) |
+| 0x04 | (dead) | -- | -- | 0 | No client handles it; a kick is a transport message (see Section 6.13) |
 | 0x05 | (dead) | -- | -- | 0 | Never observed on wire |
 | 0x06 | PythonEvent | any | reliable | 3,825 | Primary script event forwarding |
 | 0x07 | StartFiring | C->S->all | reliable | 2,918 | Weapon fire begin |
@@ -279,24 +279,30 @@ nameLen           u16 LE     2      Player name string length
 name              bytes      N      Player name (ASCII, not null-terminated)
 ```
 
-### 6.13 BootPlayer (Opcode 0x04)
+### 6.13 Boot (Transport Type 0x04)
 
-Kicks a player from the game. Sent by the host to the target player.
+Puts a player out. Not a game opcode: a message of the transport itself, reliable, numbered with the others below type 0x32.
 
 ```
 Field             Type       Size   Notes
 -----             ----       ----   -----
-opcode            u8         1      0x04
+type              u8         1      0x04
+flags_len         u16 LE     2      0xC007
+seq               u16 LE     2
 reason            u8         1      Reason code (see below)
+player            u8         1      Player's ID; 0xFF = whoever reads this
 ```
 
 | Code | Meaning |
 |------|---------|
-| 0 | Generic kick |
-| 1 | Version mismatch |
-| 2 | Server full |
-| 3 | Banned |
-| 4 | Checksum validation failed |
+| 0 | No reason given |
+| 1 | Timed out |
+| 2 | Wrong password |
+| 3 | Too many players |
+| 4 | Booted by the host |
+| 5 | Banned |
+
+A failed file check is not a boot, see [join-flow.md](../network-flows/join-flow.md).
 
 ### 6.14 Keepalive Wire Format
 

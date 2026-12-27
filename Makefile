@@ -54,7 +54,7 @@ MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c \
+                src/server/server_track.c src/server/server_door.c \
                 $(MODULE_LOADER_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c
@@ -226,6 +226,11 @@ $(BUILD)/tests/test_client_clock$(EXE): tests/test_client_clock.c $(PLAY_BIN)
 $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
+
+# Runs the server's own code in the test, all but its main()
+$(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ)) $(BUILD)/openbc-server$(EXE)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # Each test binary links against all library objects.
 # Tests use -O1 to avoid i686-w64-mingw32-gcc -O2 dead-store bugs that occur

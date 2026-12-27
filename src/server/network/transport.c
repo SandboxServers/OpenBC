@@ -3,6 +3,21 @@
 #include "openbc/log.h"
 #include <string.h>
 
+/* Header of a game message: [0x32][flags and length:u16 LE][seq:u16 LE if reliable].
+ * The length takes 13 bits, so it reaches into the byte with the flags. */
+static int put_game_header(u8 *out, bool reliable, int msg_len, u16 seq)
+{
+    int n = 0;
+    out[n++] = BC_TRANSPORT_RELIABLE;    /* the same type for both */
+    out[n++] = (u8)(msg_len & 0xFF);
+    out[n++] = (u8)((reliable ? 0x80 : 0x00) | (msg_len >> 8));
+    if (reliable) {
+        out[n++] = (u8)(seq & 0xFF);
+        out[n++] = (u8)(seq >> 8);
+    }
+    return n;
+}
+
 bool bc_transport_parse(const u8 *data, int len, bc_packet_t *pkt)
 {
     if (len < 2) return false;
@@ -92,21 +107,18 @@ bool bc_transport_parse(const u8 *data, int len, bc_packet_t *pkt)
 int bc_transport_build_unreliable(u8 *out, int out_size,
                                   const u8 *payload, int payload_len)
 {
-    /* Format: [direction=0x01][count=1][0x32][totalLen][0x00][payload]
-     * Trace-verified: clients send unreliable data as type 0x32 with
+    /* Trace-verified: clients send unreliable data as type 0x32 with
      * flags=0x00.  For multi-player relay, receiving clients expect
      * this format (not the bare type 0x00 keepalive format). */
-    int total_msg_len = 3 + payload_len;  /* type + totalLen + flags + payload */
+    int total_msg_len = 3 + payload_len;
     int packet_len = 2 + total_msg_len;   /* direction + count + msg */
 
-    if (packet_len > out_size || total_msg_len > 255) return -1;
+    if (packet_len > out_size || packet_len > BC_MAX_PACKET_SIZE) return -1;
 
     out[0] = BC_DIR_SERVER;
     out[1] = 1;  /* 1 message */
-    out[2] = BC_TRANSPORT_RELIABLE;  /* 0x32 -- same type byte, flags distinguish */
-    out[3] = (u8)total_msg_len;
-    out[4] = 0x00;  /* flags = unreliable */
-    memcpy(out + 5, payload, (size_t)payload_len);
+    int n = 2 + put_game_header(out + 2, false, total_msg_len, 0);
+    memcpy(out + n, payload, (size_t)payload_len);
 
     return packet_len;
 }
@@ -115,20 +127,15 @@ int bc_transport_build_reliable(u8 *out, int out_size,
                                 const u8 *payload, int payload_len,
                                 u16 seq)
 {
-    /* Format: [direction=0x01][count=1][0x32][totalLen][flags][seq:u16 LE][payload] */
-    int total_msg_len = 5 + payload_len;  /* type(1) + totalLen(1) + flags(1) + seq(2) + payload */
+    int total_msg_len = 5 + payload_len;
     int packet_len = 2 + total_msg_len;   /* direction + count + msg */
 
-    if (packet_len > out_size || total_msg_len > 255) return -1;
+    if (packet_len > out_size || packet_len > BC_MAX_PACKET_SIZE) return -1;
 
     out[0] = BC_DIR_SERVER;
     out[1] = 1;
-    out[2] = BC_TRANSPORT_RELIABLE;
-    out[3] = (u8)total_msg_len;
-    out[4] = 0x80;  /* reliable flag */
-    out[5] = (u8)(seq & 0xFF);
-    out[6] = (u8)(seq >> 8);
-    memcpy(out + 7, payload, (size_t)payload_len);
+    int n = 2 + put_game_header(out + 2, true, total_msg_len, seq);
+    memcpy(out + n, payload, (size_t)payload_len);
 
     return packet_len;
 }
@@ -173,28 +180,6 @@ int bc_transport_build_connect_ack(u8 *out, int out_size, u8 slot, u32 ip_be)
     return 12;
 }
 
-int bc_transport_build_shutdown_notify(u8 *out, int out_size, u8 slot, u32 ip_be)
-{
-    /* Shutdown uses same type 0x05 but with status=0x00 (disconnect).
-     * [0x01][0x01][0x05][0x0A][0xC0][0x00][0x00][slot][ip:4] */
-    if (out_size < 12) return -1;
-
-    out[0]  = BC_DIR_SERVER;
-    out[1]  = 1;                          /* 1 message */
-    out[2]  = BC_TRANSPORT_CONNECT_ACK;   /* 0x05 */
-    out[3]  = 0x0A;                       /* totalLen = 10 */
-    out[4]  = 0xC0;                       /* flags */
-    out[5]  = 0x00;                       /* status: disconnect */
-    out[6]  = 0x00;                       /* padding */
-    out[7]  = slot;                       /* player slot (1-based) */
-    out[8]  = (u8)(ip_be & 0xFF);         /* IP byte 0 (network order) */
-    out[9]  = (u8)((ip_be >> 8) & 0xFF);  /* IP byte 1 */
-    out[10] = (u8)((ip_be >> 16) & 0xFF); /* IP byte 2 */
-    out[11] = (u8)((ip_be >> 24) & 0xFF); /* IP byte 3 */
-
-    return 12;
-}
-
 /* --- Outbox --- */
 
 void bc_outbox_init(bc_outbox_t *outbox)
@@ -205,16 +190,12 @@ void bc_outbox_init(bc_outbox_t *outbox)
 
 bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len)
 {
-    /* Format: [0x32][totalLen][0x00][payload...]
-     * Same type byte as reliable, but flags=0x00 means no seq bytes.
+    /* Same type byte as reliable, but flags=0x00 means no seq bytes.
      * Matches the format clients use for unreliable StateUpdate sends. */
-    int msg_len = 3 + len;  /* type + totalLen + flags + payload */
+    int msg_len = 3 + len;
     if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return false;
-    if (msg_len > 255) return false;
 
-    outbox->buf[outbox->pos++] = BC_TRANSPORT_RELIABLE;  /* 0x32 */
-    outbox->buf[outbox->pos++] = (u8)msg_len;            /* totalLen */
-    outbox->buf[outbox->pos++] = 0x00;                   /* flags = unreliable */
+    outbox->pos += put_game_header(outbox->buf + outbox->pos, false, msg_len, 0);
     memcpy(outbox->buf + outbox->pos, payload, (size_t)len);
     outbox->pos += len;
     outbox->msg_count++;
@@ -223,17 +204,21 @@ bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len)
 
 bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16 seq)
 {
-    /* Format: [0x32][totalLen][flags=0x80][seq:u16 LE][payload...] */
-    int msg_len = 5 + len;  /* type + totalLen + flags + seq(2) + payload */
+    int msg_len = 5 + len;
     if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return false;
-    if (msg_len > 255) return false;
 
-    outbox->buf[outbox->pos++] = BC_TRANSPORT_RELIABLE;
-    outbox->buf[outbox->pos++] = (u8)msg_len;
-    outbox->buf[outbox->pos++] = 0x80;              /* reliable flag */
-    outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
-    outbox->buf[outbox->pos++] = (u8)(seq >> 8);
+    outbox->pos += put_game_header(outbox->buf + outbox->pos, true, msg_len, seq);
     memcpy(outbox->buf + outbox->pos, payload, (size_t)len);
+    outbox->pos += len;
+    outbox->msg_count++;
+    return true;
+}
+
+bool bc_outbox_add_message(bc_outbox_t *outbox, const u8 *msg, int len)
+{
+    if (len < 1 || outbox->pos + len > BC_MAX_PACKET_SIZE) return false;
+
+    memcpy(outbox->buf + outbox->pos, msg, (size_t)len);
     outbox->pos += len;
     outbox->msg_count++;
     return true;

@@ -168,7 +168,7 @@ Deliberately skips bytes 4-7 (.pyc modification timestamp) so that the same byte
    - File name hashes compared (sorted order)
    - File content hashes compared
 4. All match any active manifest --> fire ChecksumComplete, send Settings (0x00) + GameInit (0x01)
-5. Mismatch --> send opcode 0x22 (file mismatch) or 0x23 (version mismatch) with failing filename
+5. Mismatch --> send opcode 0x22 (file mismatch, with the file's path) or 0x23 (version mismatch, with our version)
 
 ---
 

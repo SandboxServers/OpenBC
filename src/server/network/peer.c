@@ -71,6 +71,9 @@ void bc_peers_remove(bc_peer_mgr_t *mgr, int slot)
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
     if (mgr->peers[slot].state == PEER_EMPTY) return;
 
+    bc_reliable_clear(&mgr->peers[slot].reliable_out);
+    bc_reliable_clear(&mgr->peers[slot].system_out);
+
     /* Zero the entire struct to prevent stale data (last_recv_time, reliable
      * queue, etc.) from triggering spurious timeouts if the slot is reused.
      * Use volatile to prevent the -O2 dead-store elimination bug. */
@@ -91,7 +94,7 @@ int bc_peers_timeout(bc_peer_mgr_t *mgr, u32 now_ms, u32 timeout_ms)
     int removed = 0;
     for (int i = 0; i < BC_MAX_PLAYERS; i++) {
         if (mgr->peers[i].state == PEER_EMPTY) continue;
-        if (now_ms - mgr->peers[i].last_recv_time > timeout_ms) {
+        if ((i32)(now_ms - mgr->peers[i].last_recv_time) > (i32)timeout_ms) {
             bc_peers_remove(mgr, i);
             removed++;
         }

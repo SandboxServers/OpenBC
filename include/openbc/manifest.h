@@ -19,14 +19,18 @@
 #define BC_MANIFEST_MAX_SUBDIRS    8
 #define BC_MANIFEST_MAX_SUB_FILES 128
 
+#define BC_MANIFEST_MAX_NAME      64
+
 /* A single file entry: name hash + content hash */
 typedef struct {
+    char name[BC_MANIFEST_MAX_NAME];   /* to tell a refused player */
     u32 name_hash;
     u32 content_hash;
 } bc_manifest_file_t;
 
 /* A subdirectory within a checksum directory */
 typedef struct {
+    char                name[BC_MANIFEST_MAX_NAME];
     u32                 name_hash;
     bc_manifest_file_t  files[BC_MANIFEST_MAX_SUB_FILES];
     int                 file_count;
@@ -34,6 +38,7 @@ typedef struct {
 
 /* A top-level checksum directory (one per round) */
 typedef struct {
+    char                  path[BC_MANIFEST_MAX_NAME];
     u32                   dir_name_hash;
     bool                  recursive;
     bc_manifest_file_t    files[BC_MANIFEST_MAX_FILES];
@@ -44,6 +49,7 @@ typedef struct {
 
 /* Complete manifest */
 typedef struct {
+    char              version[16];
     u32               version_hash;
     bc_manifest_dir_t dirs[BC_MANIFEST_MAX_DIRS];
     int               dir_count;
