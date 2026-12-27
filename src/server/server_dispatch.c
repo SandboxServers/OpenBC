@@ -769,6 +769,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
     f32 hull_before = target->ship.hull_hp;
 
     bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
+    bc_hits_t hits;
     if (target_cls->hull.known) {
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
@@ -777,7 +778,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
             damage_radius, kind == WEAPON_TORPEDO,
             kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
-        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot)) return;
+        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
     } else if (kind == WEAPON_TORPEDO)
         bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
                                 from_dir, local_hit);
@@ -785,14 +786,18 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
                                from_dir, local_hit);
 
-    f32 shield_delta = shield_before - total_shields(&target->ship);
-    f32 hull_delta = hull_before - target->ship.hull_hp;
-    if (shield_delta < 0.0f) shield_delta = 0.0f;
-    if (hull_delta < 0.0f) hull_delta = 0.0f;
+    /* Points are for the full strength of every hit, not for the health it cost: what
+     * gets through a shield counts there and again at the hull, and so does what only
+     * hurts a system or is more than the ship had left. Without a hull shape the
+     * health lost has to do. */
+    if (!target_cls->hull.known) {
+        hits.shields = fmaxf(shield_before - total_shields(&target->ship), 0.0f);
+        hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
+    }
 
     record_damage_ledger(shooter_slot, target_slot,
                          shooter_cls, target_cls,
-                         shield_delta, hull_delta);
+                         hits.shields, hits.hull);
 
     /* A lost ship gets its events below, after the explosion and the score. */
     if (target->ship.alive)

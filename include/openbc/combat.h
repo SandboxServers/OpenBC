@@ -179,6 +179,9 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
  * through on to the hull, where it hurts the systems around the point it hits. False if
  * it misses. */
 typedef struct {
+    f32 shields, hull;        /* strength of the hits, which is what earns points */
+} bc_hits_t;
+typedef struct {
     bc_vec3_t from, to;       /* world space; to is past what is aimed at */
     f32       damage;
     f32       damage_radius;
@@ -186,7 +189,7 @@ typedef struct {
     bool      spare_hull;     /* phasers at low power, when they hit a system */
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
-                          const bc_shot_t *shot);
+                          const bc_shot_t *shot, bc_hits_t *hits);
 
 /* Where a phaser bank is, in world space. */
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,

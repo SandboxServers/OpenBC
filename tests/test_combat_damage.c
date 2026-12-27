@@ -380,11 +380,12 @@ TEST(shots_stop_at_the_hull)
     int sensors = part_named(cls, "Sensor Array");
     ASSERT(sensors >= 0);
     bc_ship_state_t ship;
+    bc_hits_t hits;
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, 60.0f }, { aim.x, aim.y, aim.z - 10.0f },
                        100.0f, 0.15f, false, false };
-    ASSERT(bc_combat_apply_shot(&ship, cls, &shot));    /* from above */
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));    /* from above */
     ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
     ASSERT(ship.subsystem_hp[sensors] == cls->subsystems[sensors].max_condition);
 
@@ -393,13 +394,48 @@ TEST(shots_stop_at_the_hull)
     shot.to = (bc_vec3_t){ aim.x, aim.y, 10.0f };
     shot.spare_hull = true;
     f32 hull = ship.hull_hp;
-    ASSERT(bc_combat_apply_shot(&ship, cls, &shot));
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] < cls->subsystems[sensors].max_condition);
     ASSERT(ship.hull_hp == hull);
 
     shot.from = (bc_vec3_t){ 0.0f, 60.0f, 9.0f };
     shot.to = (bc_vec3_t){ 0.0f, -60.0f, 9.0f };
-    ASSERT(!bc_combat_apply_shot(&ship, cls, &shot));
+    ASSERT(!bc_combat_apply_shot(&ship, cls, &shot, &hits));
+}
+
+/* The original's points: all of a hit at the shield, and what came through again. */
+TEST(hits_count_with_their_full_strength)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int sensors = part_named(cls, "Sensor Array");
+    ASSERT(sensors >= 0);
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       100.0f, 0.15f, false, true };
+
+    /* No shields, and only a system hurt: it counts all the same. */
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(ship.hull_hp == cls->hull_hp);
+    ASSERT(hits.shields == 0.0f && hits.hull == 100.0f);
+
+    /* A shield at half strength lets 12 % through. */
+    int below = BC_SHIELD_BOTTOM;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.shield_hp[below] = cls->shield_hp[below] * 0.5f;
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(hits.shields == 100.0f);
+    ASSERT(fabsf(hits.hull - 12.0f) < 0.01f);
+
+    /* More than the ship had left */
+    bare_galaxy(&ship, cls);
+    bc_ship_set_hull_hp(&ship, cls, 10.0f);
+    shot.spare_hull = false;
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(!ship.alive && hits.hull == 100.0f);
 }
 
 /* A cell says only that the hull is somewhere in it: the middle is the best guess. */
@@ -429,12 +465,13 @@ TEST(damage_left_over_hits_again)
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
     int sensors = part_named(cls, "Sensor Array");
     bc_ship_state_t ship;
+    bc_hits_t hits;
     bare_galaxy(&ship, cls);
     ship.subsystem_hp[sensors] = 30.0f;
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
                        100.0f, 0.15f, false, false };
-    ASSERT(bc_combat_apply_shot(&ship, cls, &shot));
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] == 0.0f);
     ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
 }
@@ -454,6 +491,7 @@ TEST_MAIN_BEGIN()
     RUN(pulse_weapons_have_a_projectile);
     RUN(low_shots_from_ahead_meet_the_bottom_shield);
     RUN(shots_stop_at_the_hull);
+    RUN(hits_count_with_their_full_strength);
     RUN(hull_hits_are_in_the_middle_of_a_cell);
     RUN(damage_left_over_hits_again);
 TEST_MAIN_END()

@@ -701,8 +701,9 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
 }
 
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
-                          const bc_shot_t *shot)
+                          const bc_shot_t *shot, bc_hits_t *hits)
 {
+    memset(hits, 0, sizeof(*hits));
     int facing = -1;
     bc_vec3_t at;
     f32 damage = shot->damage, radius = shot->damage_radius;
@@ -712,6 +713,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     if (strike == BC_STRIKE_NONE) return false;
     if (strike == BC_STRIKE_SHIELD) {
         /* What gets through goes on to the hull, if that is in its way. */
+        hits->shields = damage;
         f32 through = shield_weapon(target, cls, damage, facing);
         if (shot->shrinks) radius *= through / damage;
         damage = through;
@@ -719,11 +721,13 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
         if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
     }
+    hits->hull = damage;
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
 
     /* What lost systems had no health for hits once more, unless the shot already
      * spent its second hit on getting through a shield. */
     if (strike == BC_STRIKE_HULL && left > 0.0f && target->alive) {
+        hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
         hurt_ship(target, cls, left, radius, at, 1.0f, shot->spare_hull);
     }
