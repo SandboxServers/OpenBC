@@ -229,7 +229,7 @@ $(BUILD)/tests/test_smoke_modules$(EXE): tests/test_smoke_modules.c
 # Starts itself through the launcher
 $(BUILD)/tests/test_client_clock$(EXE): tests/test_client_clock.c $(PLAY_BIN)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(if $(PLAY_BIN),-lwinmm -lwsock32) $(LDLIBS)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(if $(PLAY_BIN),-lddraw -ldxguid -lwinmm -lwsock32) $(LDLIBS)
 
 # The bot test also builds spawn messages with the bot's own code
 $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)

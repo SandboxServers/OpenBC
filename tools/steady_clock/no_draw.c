@@ -173,13 +173,6 @@ static HRESULT WINAPI counted_create(GUID *driver, void **out, REFIID iid, IUnkn
 typedef FARPROC (WINAPI *find_fn)(HMODULE, LPCSTR);
 static find_fn g_find;
 
-static FARPROC as_function(const void *p)
-{
-    FARPROC f;
-    memcpy(&f, &p, sizeof(f));
-    return f;
-}
-
 static FARPROC WINAPI find_function(HMODULE module, LPCSTR name)
 {
     FARPROC theirs = g_find(module, name);
@@ -187,7 +180,8 @@ static FARPROC WINAPI find_function(HMODULE module, LPCSTR name)
     if (strcmp(name, "DirectDrawCreateEx") == 0) {
         create_fn ours = g_stand_in ? stand_in_create : counted_create;
         memcpy(&g_real_create, &theirs, sizeof(g_real_create));
-        return as_function(&ours) ? (FARPROC)ours : theirs;
+        memcpy(&theirs, &ours, sizeof(theirs));
+        return theirs;
     }
     /* The game asks for this first, and without it uses the plain one */
     if (g_stand_in && strcmp(name, "DirectDrawEnumerateExA") == 0) return NULL;
