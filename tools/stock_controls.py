@@ -103,6 +103,29 @@ def facts(a, data):
             "pilot": digest(stock_lab.PILOT), "helper": helper}
 
 
+def end(program):
+    program.terminate()
+    try:
+        program.wait(20)
+    except subprocess.TimeoutExpired:
+        program.kill()
+        program.wait()
+
+
+def close_all(closers):
+    """Run each of these, whatever the others do: a game or a server left behind holds
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
+    stopped = None
+    for close in closers:
+        try:
+            close()
+        except BaseException as error:
+            print(f"closing failed: {error!r}")
+            if not isinstance(error, Exception):
+                stopped = stopped or error
+    return stopped
+
+
 def run(a):
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -280,14 +303,9 @@ def run(a):
         crashes = sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
-        for g in reversed(games):
-            try:
-                g.__exit__()
-            except Exception as error:      # the others still have to be closed
-                print(f"closing a game failed: {error!r}")
-        for p in programs:
-            p.terminate()
-            p.wait()
+        stopped = close_all([g.__exit__ for g in reversed(games)]
+                            + [lambda p=p: end(p) for p in programs]
+                            + [link.__exit__ for link in links])
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
         # The pilot makes the original's host step over errors of its scripts.
@@ -295,6 +313,8 @@ def run(a):
                                 for f in g.lines if f[2] == "error"]
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
+        if stopped:
+            raise stopped
 
 
 # Grading. Three things have to be right, and each is judged by itself: the run is valid,

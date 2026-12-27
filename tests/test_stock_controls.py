@@ -469,6 +469,33 @@ def main():
     check("each player has the ship and place of the scene",
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
+    # A game or server that does not close must not keep the others open (LAB-10)
+    closed = []
+
+    def broken(error):
+        def close():
+            raise error
+        return close
+    with contextlib.redirect_stdout(io.StringIO()):
+        stopped = stock_controls.close_all([
+            broken(IndexError("cut line")), lambda: closed.append(1),
+            broken(KeyboardInterrupt()), lambda: closed.append(2)])
+    check("all are closed, whatever the others do", closed, [1, 2])
+    check("and an interrupt is not lost", type(stopped), KeyboardInterrupt)
+    kept = Game.__exit__
+    closed = []
+
+    def leave(self, *_):
+        closed.append(self.role)
+        if len(closed) == 1:
+            raise IndexError("cut line")
+    Game.__exit__ = leave
+    try:
+        done, about, _ = recorded()
+    finally:
+        Game.__exit__ = kept
+    check("a run whose first game fails to close ends the others", len(closed), 3)
+    check("and is still recorded", [len(done), bool(about)], [len(SHIELDS), True])
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

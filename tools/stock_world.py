@@ -19,6 +19,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stock_controls                                       # noqa: E402
 import stock_lab                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,15 +71,15 @@ class Table:
         return self
 
     def __exit__(self, *_):
-        for g in reversed(self.games):
-            g.__exit__()
-        if self.server:
-            self.server.kill()
-            self.server.wait()
+        stopped = stock_controls.close_all(
+            [g.__exit__ for g in reversed(self.games)]
+            + ([self.server.kill, self.server.wait] if self.server else []))
         with open(self.path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(self.found, f, indent=1)
         for what, came in self.found.items():
             print(f"{what}: {came}")
+        if stopped:
+            raise stopped
 
     def player(self, name, ship, at, copy="client", own="127.0.0.1", lab=None):
         game = self.start(stock_lab.client(
