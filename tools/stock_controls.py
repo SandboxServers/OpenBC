@@ -90,9 +90,13 @@ def facts(a, data):
                                                      "openbc-clock.dll")))
         helper += ", own clock" if a.own_clock else ""
     ours = a.server == "ours"
+    copies = {a.copy, *(["client2"] if a.other == "client" else [])}
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
-            "server": a.server, "other": a.other,
+            "server": a.server, "other": a.other, "records": RECORDS,
+            "link": a.link, "minimized": a.minimize,
+            "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
+                                             for x in copies})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
             "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
             "data": digest(data) if ours else None,
@@ -250,11 +254,17 @@ def run(a):
                 ships = {}
                 for name in ("Alpha", "Beta"):
                     gear, ship = g.last("gear", name), g.last("ship", name)
+                    if ship and len(ship) < SHIP_ROW:
+                        ship = None         # cut off: none of it can be trusted
+                    # A row stays the last one when no more come: how old it is, and
+                    # whose ship it was, tell whether it says anything about now.
                     ships[name] = {"gear": gear[4] if gear else None,
                                    "hull": ship[12] if ship else None,
                                    "shields": ship[13] if ship else None,
                                    "at": [float(x) for x in ship[6:9]] if ship else None,
                                    "id": ship[4] if ship else None,
+                                   "player": ship[5] if ship else None,
+                                   "age": time.time() - float(ship[1]) if ship else None,
                                    "dead": ship[14] if ship else None}
                 scores, place = g.last("scores"), g.last("map")
                 state, players = g.last("state"), g.last("players")
@@ -271,7 +281,10 @@ def run(a):
         print(f"{crashes} crash reports")
     finally:
         for g in reversed(games):
-            g.__exit__()
+            try:
+                g.__exit__()
+            except Exception as error:      # the others still have to be closed
+                print(f"closing a game failed: {error!r}")
         for p in programs:
             p.terminate()
             p.wait()
@@ -292,6 +305,15 @@ SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 SCREENS = ("alpha", "beta")
 ORIGINALS = 3       # runs of the original it takes to know what it does alike every time
 SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
+# A ship's row is older than this only when no more come: in the recordings up to
+# 27 December 2026 the rows of a live ship were never 3 s apart.
+FRESH = 5.0
+RECORDS = 2         # what run.json and steps.json hold; 2: the age and owner of each row
+FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+SHIP_ROW = 16       # the columns of a pilot's row about a ship
+# How far the same ship may be from where an original had it: at rest, and under way
+# (see together). The original's own runs of a scene put a ship at rest in one place.
+AT_REST, UNDER_WAY, A_SECOND = 3.0, 7.3, 7.0
 
 
 def health(s):
@@ -321,6 +343,125 @@ def number(s, name):
         if who == name:
             return int(n)
     return None
+
+
+def present(scene):
+    """The players who are in the game at each step of a scene."""
+    there = set(scene["players"])
+    for rule in scene["steps"]:
+        words = rule["do"].split()
+        if words[0] == "join":
+            there.add(words[1])
+        elif words[0] == "leave":
+            there.discard(words[1])
+        yield frozenset(there)
+
+
+def sound(steps, scene):
+    """A copy of a run without what does not say anything about the step it is recorded
+    at: the row of a ship that stopped coming, or that was another player's."""
+    steps = json.loads(json.dumps(steps))
+    for step, there in zip(steps, present(scene)):
+        for side in SCREENS:
+            s = step.get(side)
+            if not s:
+                continue
+            for name in ("Alpha", "Beta"):
+                ship = s["ships"].setdefault(name, {})
+                for key in FIELDS:
+                    ship.setdefault(key, None)
+                if name not in there:
+                    continue        # what is left of a player who left stays as seen
+                old = (ship.get("age") or 0.0) > FRESH and ship["dead"] != "1"
+                other = (ship.get("player") is not None and number(s, name) is not None
+                         and int(ship["player"]) != number(s, name))
+                if old or other:
+                    ship.update(dict.fromkeys(FIELDS))
+    return steps
+
+
+def needed(event, side):
+    """Of which ship, and what of it, has to be known on a screen to say whether an event
+    happened: (name, field), and whether also at the step before."""
+    name, _, what = event.partition(" ")
+    words = what.split()
+    if name == "round" or what in ("here", "gone") or words[0] in (
+            "hears", "misses", "kills", "deaths", "points"):
+        return []
+    if what == "alive":
+        return [(name, "dead", False)]
+    if what == "new ship":
+        return [(name, "id", True), (name, "dead", False)]
+    if words[0] in ("hull", "shield"):
+        return [(name, "hull" if words[0] == "hull" else "shields", True)]
+    if side != name.lower():        # only a player's own screen says what they set
+        return []
+    return [(name, "at", True) if what == "moves" else (name, "gear", False)]
+
+
+def missing(rules, there, runs, i):
+    """What a step needs and a run does not have: {(side, name, field): run numbers}."""
+    out = {}
+    look = rules[i]["look"].split()
+    for side in [x for x in SCREENS if runs[0][i].get(x)]:
+        want = [(name, field, False) for name in there[i] for field, needs in
+                (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
+                 ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
+        want += [w for event in rules[i]["events"] for w in needed(event, side)
+                 if w[0] in there[i]]
+        for name, field, before in want:
+            for j in [i] + ([i - 1] if before and i and name in there[i - 1] else []):
+                for n, run in enumerate(runs):
+                    if run[j][side]["ships"][name][field] in (None, "", "-"):
+                        out.setdefault((side, name, field), set()).add(n)
+    return out
+
+
+def about_field(key):
+    """The ship and field that a compared value is made from, None if from no ship."""
+    name, found, what = key.partition("'s ")
+    if not found:
+        return None
+    if key.endswith(SAME_PLACE):
+        return name, "at"
+    if "shield" in what:
+        return name, "shields"
+    return name, "hull" if what == "hull" else "gear"
+
+
+def known_of(values, side, lacking):
+    """These values without the ones made from something a run does not have."""
+    gone = {(name, field) for s, name, field in lacking
+            if s == side or field == "at"}      # a place is compared across the screens
+    return {k: v for k, v in values.items() if about_field(k) not in gone and not (
+        k == "ships there" and any(field == "dead" for _, field in gone))}
+
+
+def apart(p, q):
+    return sum((a - b) ** 2 for a, b in zip(p, q)) ** 0.5
+
+
+def paths(runs, i, side, name):
+    """Whether our ship is where the original's runs had it: None, or what is wrong and
+    whether that is certain. Both screens agreeing with each other does not show that."""
+    *known, ours = [run[i][side] for run in runs]
+    at = ours["ships"][name]["at"]
+    spread = max(apart(a["ships"][name]["at"], b["ships"][name]["at"])
+                 for a in known for b in known)
+    far = []
+    for run, s in zip(runs, known):
+        there = s["ships"][name]["at"]
+        then = run[i - 1][side]["ships"][name]["at"] if i and run[i - 1].get(side) else None
+        room = AT_REST
+        if then and apart(then, there) > 0.5:
+            room = UNDER_WAY + A_SECOND * abs((s.get("silent") or 0.0) -
+                                              (ours.get("silent") or 0.0))
+        off = apart(at, there)
+        if off <= room:
+            return None
+        far.append((off, off > spread + room))
+    return (f"{side} sees {name}'s path {min(far)[0]:.0f} from the original's: {at}",
+            all(sure for _, sure in far))
 
 
 def happened(event, before, s, side):
@@ -362,10 +503,12 @@ def happened(event, before, s, side):
 
 
 def announced(steps, kind):
-    """Whether the others were told that the system went off."""
+    """Whether the others were told that the system went off, None if that is not known."""
     for step in steps:
         if step["what"] == kind["do"]:
             gear = step[kind["screen"]]["ships"][kind["of"]]["gear"]
+            if not gear:
+                return None
             power = dict(w.split("=", 1) for w in gear.split())["power"].split(",")
             return power[kind["power"]].startswith("-")
     return None
@@ -451,13 +594,8 @@ def invalid(steps, scene, bot=False):
             return f"step {i + 1} of {len(rules)} is not '{rule['do']}'"
     if len(steps) != len(rules):
         return f"{len(steps)} steps instead of {len(rules)}"
-    there = set(scene["players"])
-    for step, rule in zip(steps, rules):
-        what, words = rule["do"], rule["do"].split()
-        if words[0] == "join":
-            there.add(words[1])
-        elif words[0] == "leave":
-            there.discard(words[1])
+    for step, rule, there in zip(steps, rules, present(scene)):
+        what = rule["do"]
         for side in SCREENS:
             s = step.get(side)
             if bool(s) != (side.capitalize() in there and not (bot and side == "beta")):
@@ -493,22 +631,34 @@ def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
 
-def grade(rules, tolerance, runs):
+def grade(rules, tolerance, runs, players, names):
     """Hold the last of these runs against the others, which are the original's. Gives for
-    each step (events that are wrong, and unclear), (numbers that are wrong, and unclear)."""
+    each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
+    the ships and the evidence that is not there."""
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
-        events, numbers = ([], []), ([], [])
+        events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
+        lacking = missing(rules, players, runs, i)
+        for (side, name, field), who in sorted(lacking.items()):
+            evidence[1].append(f"insufficient evidence: {side} has no {name}'s {field} in "
+                               + ", ".join(names[n] for n in sorted(who)))
         for side in [x for x in SCREENS if steps[0].get(x)]:
+            for name in sorted(players[i]):
+                if (side, name, "at") not in lacking:
+                    found = paths(runs, i, side, name)
+                    if found:
+                        path[0 if found[1] else 1].append(found[0])
             for event in rule["events"]:
+                if any((side, n, f) in lacking for n, f, _ in needed(event, side)):
+                    continue
                 there = [happened(event, run[i - 1].get(side) if i else None, run[i][side],
                                   side) for run in runs]
                 if not all(there[:-1]):
                     events[1].append(f"{side}: '{event}' did not happen on the original")
                 elif not there[-1]:
                     events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [seen(step, side, rule["look"], run[i - 1] if i else None)
-                      for step, run in zip(steps, runs)]
+            values = [known_of(seen(step, side, rule["look"], run[i - 1] if i else None),
+                               side, lacking) for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: {either(known)} | {ours}"
@@ -518,7 +668,8 @@ def grade(rules, tolerance, runs):
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
                     numbers[0].append(line)
-            values = [measured(step, side, rule["look"]) for step in steps]
+            values = [known_of(measured(step, side, rule["look"]), side, lacking)
+                      for step in steps]
             for key in dict.fromkeys(k for v in values for k in v):
                 have = [key in v for v in values]
                 if not all(have):
@@ -535,13 +686,17 @@ def grade(rules, tolerance, runs):
                 elif max(amounts) - min(amounts) > room:
                     # Like one of them, and which one it is, is by chance.
                     numbers[1].append("the original's own runs are too far apart: " + line)
-        yield events, numbers
+        yield events, numbers, path, evidence
 
 
 def compare(one, two, more=(), name=None):
     """Hold a run on our server against one on the original, and more of the original's."""
     names = [one, *more, two]
-    runs, about = zip(*map(load, names))
+    try:
+        runs, about = zip(*map(load, names))
+    except ValueError as error:
+        print(f"valid run:    no\nNO COMPARISON: a record cannot be read: {error}")
+        return NO_COMPARISON
 
     def refuse(why):
         print(f"valid run:    no\nNO COMPARISON: {why} ({one} | {two})")
@@ -549,10 +704,15 @@ def compare(one, two, more=(), name=None):
 
     if len(set(map(os.path.abspath, names))) < len(names):
         return refuse("a run is given twice")
-    for key in ("scene", "pilot", "helper", "other"):
+    for key in ("scene", "pilot", "helper", "other", "reference_build", "client_build",
+                "link"):
         values = {str(x.get(key)) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    if any(about):
+        unfinished = [n for n, x, steps in zip(names, about, runs) if not x or not steps]
+        if unfinished:
+            return refuse("the run did not finish, or wrote no record: " + ", ".join(unfinished))
     if about[0]:
         if [x.get("server") for x in about] != ["stock"] * (len(names) - 1) + ["ours"]:
             return refuse("the first and the --scatter runs have to be the original's, "
@@ -575,9 +735,15 @@ def compare(one, two, more=(), name=None):
     if maps != {f"Multi{scene['setup']['map']}"}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
+    runs = [sound(steps, scene) for steps in runs]
+    there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     if kind:
         told = [announced(steps, kind) for steps in runs]
+        if told[-1] is None:
+            print(f"insufficient evidence: whether '{kind['do']}' was announced on ours")
+            print(f"{INCONCLUSIVE}: ({one} | {two})")
+            return INCONCLUSIVE
         same = [i for i, x in enumerate(told) if x == told[-1]]
         what = "announced" if told[-1] else "kept back"
         print(f"'{kind['do']}' was {what} on ours, and in {len(same) - 1} of "
@@ -593,8 +759,9 @@ def compare(one, two, more=(), name=None):
             rules.append(rule)
 
     first = None
-    count = {"right event": [0, 0], "right number": [0, 0]}
-    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs)):
+    count = {x: [0, 0] for x in ("right event", "right number", "right path",
+                                 "all evidence")}
+    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -612,9 +779,16 @@ def compare(one, two, more=(), name=None):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    notes = []
+    helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
+    if helped:
+        notes.append(f"assisted: the original's host stepped over {helped} script errors")
+    if any(x.get("records", 1) < RECORDS for x in about):
+        notes.append("older recording: how old each ship's row was is not known")
     print(f"{verdict}: {len(scene['steps'])} steps"
           + (f", the first that differs is '{first}'" if first else "")
-          + f", {len(names) - 1} runs of the original ({one} | {two})")
+          + f", {len(names) - 1} runs of the original ({one} | {two})"
+          + "".join(f"; {x}" for x in notes))
     return verdict
 
 
