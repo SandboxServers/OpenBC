@@ -198,8 +198,8 @@ void bc_ship_turn_toward(bc_ship_state_t *ship,
 
     if (angle < 1e-5f) return; /* already facing target */
 
-    /* Max turn this tick (tractor_drag reduces angular velocity) */
-    f32 max_turn = cls->max_angular_velocity * ship->tractor_drag * dt;
+    /* Max turn this tick */
+    f32 max_turn = cls->max_angular_velocity * dt;
     if (max_turn <= 0.0f) return;
 
     f32 t = (angle <= max_turn) ? 1.0f : (max_turn / angle);

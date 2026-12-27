@@ -46,6 +46,7 @@ typedef struct {
      * rest are its children in order. */
     bool entry_seen[RC_MAX_ENTRIES];
     u8   entry_cond[RC_MAX_ENTRIES][1 + RC_MAX_CHILDREN];
+    u8   batteries[2];            /* main and backup, with the entry that has them */
     bool shields_seen;
     u8   shields[6];              /* front, rear, top, bottom, left, right */
     bool exploding;               /* death event seen; the wreck may linger */
@@ -268,7 +269,8 @@ RC_FN void rc_state_update(rc_world_t *w, rc_rd_t *r)
             char format = layout[2 * e];
             int children = layout[2 * e + 1] - '0';
             for (int c = 0; c <= children; c++) s.entry_cond[e][c] = rc_u8(r);
-            if (format == 'R') { (void)rc_u8(r); (void)rc_u8(r); }  /* batteries */
+            if (format == 'R')
+                for (int b = 0; b < 2; b++) s.batteries[b] = rc_u8(r);
             if ((format == 'P' || format == 'S') && rc_bit(r))
                 (void)rc_u8(r);                                     /* power % */
             if (format == 'S') {

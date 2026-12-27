@@ -15,6 +15,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/combat.h"
+#include "openbc/tractor.h"
 #include "openbc/movement.h"
 #include "openbc/torpedo_tracker.h"
 #include "openbc/reliable.h"
@@ -925,6 +926,76 @@ static void release_phasers(int shooter_slot)
     if (target) apply_phaser_hits(shooter_slot, target_slot, hits);
 }
 
+/* --- Tractor beams held on a target --- */
+
+static void note_tractor_start(int peer_slot, const bc_ship_class_t *cls,
+                               const bc_firing_event_t *ev)
+{
+    bc_ship_state_t *ship = &g_peers.peers[peer_slot].ship;
+    int target_slot = find_peer_by_object(ev->target_id);
+    if (target_slot < 0 || target_slot == peer_slot) return;
+    const bc_ship_class_t *target_cls =
+        bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    bool known = ship->tractor_target_id == ev->target_id;
+    if (!target_cls || !bc_tractor_hold(ship, cls, ev->target_id,
+                                        hull_point(target_cls, &ev->aim))) return;
+    if (!known)
+        LOG_INFO("combat", "%s holds a tractor beam on %s",
+                 peer_name(peer_slot), peer_name(target_slot));
+}
+
+static void note_tractor_stop(int peer_slot)
+{
+    bc_ship_state_t *ship = &g_peers.peers[peer_slot].ship;
+    if (ship->tractor_target_id < 0) return;
+    bc_tractor_release(ship);
+    LOG_INFO("combat", "%s releases the tractor beam", peer_name(peer_slot));
+}
+
+typedef struct { int holder_slot; i32 target_id; } tractor_line_t;
+
+/* Another ship in the way ends a beam for as long as it is there. */
+static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
+{
+    const tractor_line_t *line = user_data;
+    i32 met;
+    bc_vec3_t point;
+    return bc_torpedo_meet(line->holder_slot, from, to, &met, &point, NULL) &&
+           met != line->target_id;
+}
+
+void bc_tractor_hold_step(int slot, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (ship->tractor_target_id < 0) return;
+
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
+    if (!cls) return;
+
+    /* The original's host tells everyone when a beam ends this way. */
+    if (!bc_tractor_works(ship, cls)) {
+        u8 msg[24];
+        int len = bc_build_stop_firing(msg, sizeof(msg), bc_tractor_system_id(ship, cls));
+        if (len > 0) bc_send_to_all(msg, len, true);
+        note_tractor_stop(slot);
+        return;
+    }
+
+    tractor_line_t line = { slot, ship->tractor_target_id };
+    int target_slot = find_peer_by_object(line.target_id);
+    bc_peer_t *target = target_slot >= 0 ? &g_peers.peers[target_slot] : NULL;
+    const bc_ship_class_t *target_cls =
+        target ? bc_registry_get_ship(&g_registry, target->class_index) : NULL;
+    /* A target that cloaks is forgotten: the beam does not come back with it. */
+    if (!target_cls || !target->ship.alive ||
+        target->ship.object_id != line.target_id || !bc_cloak_can_fire(&target->ship)) {
+        note_tractor_stop(slot);
+        return;
+    }
+    bc_tractor_tick(ship, cls, &target->ship, target_cls, dt, tractor_blocked, &line);
+}
+
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
  * used for the tractor beam. */
 static void note_start_firing(int peer_slot, const u8 *payload, int len)
@@ -936,6 +1007,10 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, peer->class_index);
+    if (cls && ev.weapon_id == bc_tractor_system_id(&peer->ship, cls)) {
+        note_tractor_start(peer_slot, cls, &ev);
+        return;
+    }
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
 
@@ -962,11 +1037,15 @@ static void note_stop_firing(int peer_slot, const u8 *payload, int len)
     bc_peer_t *peer = &g_peers.peers[peer_slot];
     bc_firing_event_t ev;
     if (!g_registry_loaded || !peer->has_ship) return;
-    if (peer->ship.phaser_target_id < 0) return;
     if (!bc_parse_stop_firing(payload, len, &ev)) return;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, peer->class_index);
+    if (cls && ev.weapon_id == bc_tractor_system_id(&peer->ship, cls)) {
+        note_tractor_stop(peer_slot);
+        return;
+    }
+    if (peer->ship.phaser_target_id < 0) return;
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
     release_phasers(peer_slot);

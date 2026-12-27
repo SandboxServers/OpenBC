@@ -994,80 +994,6 @@ TEST(cloak_disabled_subsystem_prevents_cloak)
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKED);
 }
 
-/* === Tractor beam tests === */
-
-TEST(tractor_engage_disengage)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3); /* Galaxy */
-    ASSERT(cls->has_tractor);
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-
-    ASSERT(bc_combat_can_tractor(&ship, cls, 0));
-    int ss = bc_combat_tractor_engage(&ship, cls, 0, 42);
-    ASSERT(ss >= 0);
-    ASSERT_EQ(ship.tractor_target_id, 42);
-
-    /* Can't engage again while locked */
-    ASSERT(!bc_combat_can_tractor(&ship, cls, 0));
-
-    bc_combat_tractor_disengage(&ship);
-    ASSERT_EQ(ship.tractor_target_id, -1);
-    ASSERT(bc_combat_can_tractor(&ship, cls, 0));
-}
-
-TEST(tractor_applies_drag)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    bc_ship_state_t ship, target;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-    bc_ship_init(&target, cls, 2, bc_make_ship_id(1), 1, 1);
-
-    /* Place target within tractor range */
-    ship.pos = (bc_vec3_t){0, 0, 0};
-    target.pos = (bc_vec3_t){10, 0, 0};
-    bc_ship_set_speed(&ship, cls, cls->max_speed);
-
-    bc_combat_tractor_engage(&ship, cls, 0, target.object_id);
-    f32 orig_speed = ship.speed; /* == cls->max_speed */
-    bc_combat_tractor_tick(&ship, &target, cls, 1.0f);
-    ASSERT(ship.speed < orig_speed * 0.999f); /* meaningful speed reduction */
-    ASSERT(ship.tractor_drag < 1.0f);         /* angular velocity reduced */
-
-    /* Tractor drag only applies to the SOURCE ship; target is read-only
-     * (only target->pos is used for range checking). */
-    ASSERT(target.tractor_drag == 1.0f);
-}
-
-TEST(tractor_auto_releases_out_of_range)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    bc_ship_state_t ship, target;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-    bc_ship_init(&target, cls, 2, bc_make_ship_id(1), 1, 1);
-
-    ship.pos = (bc_vec3_t){0, 0, 0};
-    target.pos = (bc_vec3_t){200, 0, 0}; /* beyond max_damage_distance (100) */
-
-    bc_combat_tractor_engage(&ship, cls, 0, target.object_id);
-    bc_combat_tractor_tick(&ship, &target, cls, 1.0f);
-    ASSERT_EQ(ship.tractor_target_id, -1); /* auto-released */
-}
-
-TEST(no_tractor_when_cloaked)
-{
-    /* BOP has both tractor and cloak */
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
-
-    if (cls->has_tractor) {
-        ASSERT(bc_combat_can_tractor(&ship, cls, 0));
-        bc_cloak_start(&ship, cls);
-        ASSERT(!bc_combat_can_tractor(&ship, cls, 0));
-    }
-}
-
 /* === Repair system tests === */
 
 TEST(repair_heals_subsystem)
@@ -1248,10 +1174,6 @@ TEST_MAIN_BEGIN()
     RUN(cloak_prevents_phaser_fire);
     RUN(phasers_charge_while_cloaked);
     RUN(cloak_disabled_subsystem_prevents_cloak);
-    RUN(tractor_engage_disengage);
-    RUN(tractor_applies_drag);
-    RUN(tractor_auto_releases_out_of_range);
-    RUN(no_tractor_when_cloaked);
     RUN(repair_heals_subsystem);
     RUN(repair_removes_when_full);
     RUN(repair_clicks_reorder_the_queue);

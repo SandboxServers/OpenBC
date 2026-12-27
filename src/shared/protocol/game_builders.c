@@ -249,6 +249,20 @@ int bc_build_python_subsystem_event(u8 *buf, int buf_size,
     return (int)b.pos;
 }
 
+int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id)
+{
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+
+    if (!bc_buf_write_u8(&b, BC_OP_STOP_FIRING)) return -1;
+    if (!bc_buf_write_i32(&b, BC_FACTORY_SUBSYSTEM_EVENT)) return -1;
+    if (!bc_buf_write_i32(&b, BC_EVENT_STOP_FIRING_NOTIFY)) return -1;
+    if (!bc_buf_write_i32(&b, 0)) return -1;
+    if (!bc_buf_write_i32(&b, weapon_id)) return -1;
+
+    return (int)b.pos;
+}
+
 int bc_build_python_obj_ptr_event(u8 *buf, int buf_size,
                                    i32 event_type,
                                    i32 source_obj_id,

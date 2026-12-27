@@ -353,11 +353,11 @@ static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
     if (ship->backup_battery < 0.0f) ship->backup_battery = 0.0f;
 }
 
-/* A cloak needs power while it is on, a tractor beam while it holds something. */
+/* A cloak and a tractor beam need power while they are on. */
 static bool idle(const bc_ship_state_t *ship, const bc_ss_entry_t *e)
 {
     if (e->power_mode == BC_POWER_MODE_BACKUP_ONLY) return !ship->cloak_requested;
-    if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) return ship->tractor_target_id < 0;
+    if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) return ship->tractor_beam < 0;
     return false;
 }
 

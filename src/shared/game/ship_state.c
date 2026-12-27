@@ -19,7 +19,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->alive = true;
     ship->phaser_target_id = -1;
     ship->tractor_target_id = -1;
-    ship->tractor_drag = 1.0f;
+    ship->tractor_beam = -1;
 
     /* Spawn decloaked with shields active. shield_delay_timer = 0 (no pending
      * change), so bc_cloak_shields_active() returns shield_active_now. */

@@ -1028,18 +1028,7 @@ int main(int argc, char **argv)
                     }
                     bc_queue_repairs(i);
 
-                    /* Tractor beam physics: drag target if engaged */
-                    if (p->ship.tractor_target_id >= 0) {
-                        int tgt = find_peer_by_object(p->ship.tractor_target_id);
-                        if (tgt >= 0 && g_peers.peers[tgt].has_ship &&
-                            g_peers.peers[tgt].ship.alive) {
-                            bc_combat_tractor_tick(&p->ship,
-                                                    &g_peers.peers[tgt].ship,
-                                                    cls, dt);
-                        } else {
-                            bc_combat_tractor_disengage(&p->ship);
-                        }
-                    }
+                    bc_tractor_hold_step(i, dt);
                 }
 
                 /* Torpedo tracker tick */

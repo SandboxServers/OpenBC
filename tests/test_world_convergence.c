@@ -35,6 +35,8 @@
 #define SPECIES_GALAXY       3
 #define SPECIES_NEBULA       4
 #define SPECIES_BIRD_OF_PREY 6
+#define SPECIES_MARAUDER     9
+#define SPECIES_SHUTTLE      15
 
 typedef struct {
     bool             net_up, srv_up;
@@ -56,12 +58,16 @@ static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
 
+/* The weapon each player was last told, by StopFiring, that somebody let go of. */
+static i32 g_let_go[WC_CLIENTS];
+
 /* Updates of ship 0 each player got, by how they gave its position. */
 static struct { int whole, offset; } g_moves[WC_CLIENTS];
 
 static void on_message(void *ctx, const u8 *msg, int len)
 {
     int i = (int)((rc_world_t *)ctx - g_lab.w);
+    if (len == 17 && msg[0] == 0x08) memcpy(&g_let_go[i], msg + 13, 4);
     if (len == 17 && msg[0] == 0x06 && msg[5] == 0xDF && g_repairs[i].n < 64) {
         memcpy(&g_repairs[i].system[g_repairs[i].n], msg + 9, 4);
         memcpy(&g_repairs[i].repair[g_repairs[i].n++], msg + 13, 4);
@@ -90,6 +96,7 @@ static bool lab_start(void)
     memset(&g_lab, 0, sizeof(g_lab));
     memset(g_story, 0, sizeof(g_story));
     memset(g_repairs, 0, sizeof(g_repairs));
+    memset(g_let_go, 0, sizeof(g_let_go));
     g_lab.net_up = bc_net_init();
     if (!g_lab.net_up) return false;
     g_lab.srv_up = test_server_start(&g_lab.srv, WC_PORT, WC_MANIFEST);
@@ -235,6 +242,8 @@ static bool send_collision(int i, i32 other_id, f32 force)
 #define PART_TUBE     6
 #define PART_PHASERS  12
 #define PART_TRACTORS 28
+#define PART_MARAUDER_TRACTORS 11
+#define PART_SHUTTLE_TRACTORS 14
 
 /* Where a stock client aims when it targets a Galaxy's hull or its bridge */
 typedef struct { u8 b[4]; } aim_t;
@@ -790,6 +799,62 @@ cleanup:
     FINISH();
 }
 
+/* A client leaves its batteries to the host: without this a beam costs nothing and
+ * never ends. A ship between the two breaks the beam while it is there. */
+TEST(tractor_beam_drains_the_battery)
+{
+    bool failed = false;
+    CHECK(lab_start());
+    for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_spawn(0, SPECIES_MARAUDER, 0.0f, 0.0f, 0.0f) &&
+          send_spawn(1, SPECIES_GALAXY, 0.0f, 36.0f, 48.0f) &&
+          send_spawn(2, SPECIES_GALAXY, 0.0f, 18.0f, 24.0f) &&
+          send_absolute(0, 0.0f, 0.0f, 0.0f) &&
+          send_absolute(1, 0.0f, 36.0f, 48.0f) &&
+          send_absolute(2, 0.0f, 18.0f, 24.0f));
+    EVENTUALLY(seen(1, 0) && seen(1, 0)->batteries[0] > 0 && sees_ship_at(1, 2, 0, 18, 24));
+
+    CHECK(send_start_firing(0, PART_MARAUDER_TRACTORS, bc_make_ship_id(1), AIM_HULL));
+    lab_pump(4000);
+    CHECK(seen(1, 0)->batteries[0] >= 253);
+
+    CHECK(send_absolute(2, 200.0f, 18.0f, 24.0f));
+    lab_pump(6000);
+    {
+        int left = seen(1, 0)->batteries[0];
+        CHECK(left < 249 && left > 200);        /* 2000 a second out of 140000 */
+        CHECK(seen(1, 0)->batteries[1] >= 253);
+        CHECK(send_stop_firing(0, PART_MARAUDER_TRACTORS));
+        lab_pump(3000);
+        CHECK(seen(1, 0)->batteries[0] >= left - 6);
+    }
+    CHECK(clean_decode());
+cleanup:
+    FINISH();
+}
+
+/* A bump breaks a shuttle's only projector. The host tells everyone, the player with
+ * the beam included. */
+TEST(tractor_beam_ends_for_everyone_with_its_system)
+{
+    bool failed = false;
+    i32 tractors = bc_make_ship_id(0) + PART_SHUTTLE_TRACTORS;
+    CHECK(lab_start());
+    for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_spawn(0, SPECIES_SHUTTLE, 0.0f, 0.0f, 0.0f) &&
+          send_spawn(1, SPECIES_GALAXY, 0.0f, 36.0f, 48.0f));
+    EVENTUALLY(seen(1, 0) && seen(2, 0));
+    CHECK(send_start_firing(0, PART_SHUTTLE_TRACTORS, bc_make_ship_id(1), AIM_HULL));
+    lab_pump(500);
+    for (int i = 0; i < 3; i++) CHECK(g_let_go[i] == 0);
+    CHECK(send_collision(0, 0, 2.0f));
+    EVENTUALLY(g_let_go[0] == tractors && g_let_go[1] == tractors &&
+               g_let_go[2] == tractors);
+    CHECK(clean_decode());
+cleanup:
+    FINISH();
+}
+
 /* 500 damage out of a Galaxy's 4000 stern shield is 32 of 255, whoever fires. */
 TEST(torpedo_hits_its_target)
 {
@@ -1066,6 +1131,8 @@ TEST_MAIN_BEGIN()
     RUN(collision_death_is_told_like_stock);
     RUN(damaged_systems_go_on_the_repair_list);
     RUN(held_phasers_hurt_until_released);
+    RUN(tractor_beam_drains_the_battery);
+    RUN(tractor_beam_ends_for_everyone_with_its_system);
     RUN(torpedo_hits_its_target);
     RUN(torpedoes_that_arrive_together_all_hit);
     RUN(both_pulses_of_a_pair_hit);

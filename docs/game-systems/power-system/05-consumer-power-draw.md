@@ -46,13 +46,13 @@ Each subsystem type has a fixed power draw mode assigned at construction time:
 | Torpedoes | 0 (main-first) | Standard draw |
 | Pulse weapons | 0 (main-first) | Standard draw |
 | Repair | 0 (main-first) | Standard draw |
-| **Tractor beams** | **1 (backup-first)** | Draws from backup battery first, then main as fallback |
+| **Tractor beams** | **1 (both)** | Draws from the main battery first, then from the backup |
 | **Cloaking device** | **2 (backup-only)** | Draws exclusively from backup battery; never touches main |
 
 Only **2 of 11** subsystem types override the default power mode. This creates a power priority hierarchy:
 
 1. **Main battery** (mode 0): Reserved for combat-critical systems (weapons, shields, engines, sensors). These get first access to the primary power reservoir.
-2. **Backup battery** (mode 1): Tractor beams draw from backup first. This prevents tractor operations from draining combat power unless the backup battery is exhausted.
+2. **Both batteries** (mode 1): Tractor beams draw from main first and go on with the backup once main is empty. A beam ends below 1% of main all the same, so the backup is hardly touched.
 3. **Backup-only** (mode 2): The cloaking device is completely isolated from the main power grid. It can only operate while the backup battery has charge, creating a natural time limit on cloak duration and making it impossible for cloaking to starve combat systems.
 
 This is consistent with Star Trek engineering: backup/auxiliary power for stealth and utility systems, primary power for weapons and shields.
