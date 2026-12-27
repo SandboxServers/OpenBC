@@ -219,7 +219,7 @@ These are accessible in collision event handlers registered through the standard
 | 0x15 | CollisionEffect | This message (client reports collision) |
 | 0x14 | DestroyObject | Not sent when a collision destroys a ship |
 | 0x29 | Explosion | Not sent for collisions |
-| 0x0A | SubsysStatus | Subsystem state changes from damage |
+| 0x0A | SubsysStatus | A player switched a system; not from damage |
 | 0x06 | PythonEvent | Ship exploding, and systems added to the repair list |
 
 ## Open Questions

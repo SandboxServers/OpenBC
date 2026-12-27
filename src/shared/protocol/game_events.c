@@ -108,6 +108,27 @@ bool bc_parse_stop_firing(const u8 *payload, int len, bc_firing_event_t *out)
 }
 
 /*
+ * SubsysStatus (opcode 0x0A), 18 bytes
+ *
+ * Wire format:
+ *   [0x0A][class_id:i32][code:i32][source:i32=0][system_id:i32][on:u8]
+ */
+bool bc_parse_system_switch(const u8 *payload, int len, i32 *system_id, bool *on)
+{
+    bc_buffer_t buf;
+    bc_buf_init(&buf, (u8 *)payload, (size_t)len);
+
+    u8 value;
+    i32 skip32;
+    if (!bc_buf_read_u8(&buf, &value) || value != BC_OP_SUBSYS_STATUS) return false;
+    for (int i = 0; i < 3; i++)
+        if (!bc_buf_read_i32(&buf, &skip32)) return false;
+    if (!bc_buf_read_i32(&buf, system_id) || !bc_buf_read_u8(&buf, &value)) return false;
+    *on = value != 0;
+    return true;
+}
+
+/*
  * PulseFire (opcode 0x1A)
  *
  * Wire format:

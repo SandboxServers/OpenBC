@@ -132,6 +132,8 @@ bool bc_parse_torpedo_type_change(const u8 *payload, int len, u8 *slot);
 bool bc_parse_pulse_fire(const u8 *payload, int len, bc_pulse_event_t *out);
 bool bc_parse_start_firing(const u8 *payload, int len, bc_firing_event_t *out);
 bool bc_parse_stop_firing(const u8 *payload, int len, bc_firing_event_t *out);
+/* SubsysStatus (0x0A): a player switched the system with this object ID on or off. */
+bool bc_parse_system_switch(const u8 *payload, int len, i32 *system_id, bool *on);
 bool bc_parse_explosion(const u8 *payload, int len, bc_explosion_event_t *out);
 bool bc_parse_destroy_obj(const u8 *payload, int len, bc_destroy_event_t *out);
 bool bc_parse_object_create_header(const u8 *payload, int len,

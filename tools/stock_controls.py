@@ -127,7 +127,20 @@ LATE = [
     ("chat to nobody", 2, "messages"),
     ("join Beta", 8, "gear scores place lost players"),
 ]
-SCENES = {"controls": CONTROLS, "deaths": DEATHS, "frags": FRAGS, "time": TIME,
+# Beta lowers its shields, is shot at, and raises them again.
+SHIELDS = [
+    ("target Beta", 1, "gear"),
+    ("beta alert 0", 3, "gear"),
+    ("fire primary 1", 4, "hurt"),
+    ("fire primary 0", 3, "gear hurt"),
+    ("beta alert 2", 3, "gear hurt"),
+    ("fire primary 1", 4, "hurt"),
+    ("fire primary 0", 3, "gear hurt"),
+    ("beta power Shield_Generator 0", 3, "gear"),
+    ("fire secondary 1", 1, ""),
+    ("fire secondary 0", 5, "gear hurt"),
+]
+SCENES = {"shields": SHIELDS, "controls": CONTROLS, "deaths": DEATHS, "frags": FRAGS, "time": TIME,
           "teams": TEAMS, "mates": TEAMS, "late": LATE}
 # How the game is set up for a scene, where it is not free for all without limits:
 # mission, minutes, kills, Beta's team.
@@ -296,6 +309,8 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "beta":
+                answer = beta.act(" ".join(words[1:]))
             else:
                 answer = alpha.act(what)
             watch(seconds)

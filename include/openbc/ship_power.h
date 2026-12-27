@@ -35,7 +35,8 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
 /* Apply remote power allocation values from an incoming StateUpdate (0x1C)
  * subsystem block (dirty flag 0x20) to server ship state.
  *
- * This reads only the power allocation/on-off intent for Powered entries.
+ * This reads only the power percentage of Powered entries; a system that is off is
+ * announced by 0x0A instead.
  * Health bytes are consumed for stream alignment but not applied.
  *
  * Returns number of powered entries updated, or 0 if no applicable 0x20 block
@@ -60,5 +61,12 @@ f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls
  * False if it has no power setting. */
 bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int index, u8 percent);
+
+/* The owner switched the system with this object ID on or off: shields that are off
+ * stop nothing, weapons that are off do not charge. Returns its place in the
+ * serialization list, or -1 if the ship has no such system or it is the cloak, which
+ * goes by the ship's own updates. */
+int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          i32 system_id, bool on);
 
 #endif /* OPENBC_SHIP_POWER_H */

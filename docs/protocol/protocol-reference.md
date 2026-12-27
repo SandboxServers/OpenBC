@@ -43,7 +43,7 @@ Complete table of observed game-level opcodes. Frequency data from the "Battle o
 | 0x07 | StartFiring | C->S->all | reliable | 2,918 | Weapon fire begin |
 | 0x08 | StopFiring | C->S->all | reliable | 1,448 | Weapon fire end |
 | 0x09 | StopFiringAtTarget | any | reliable | 0 | Stop firing at specific target |
-| 0x0A | SubsysStatus | any | reliable | 63 | Subsystem toggle (shields, etc.) |
+| 0x0A | SubsysStatus | any | reliable | 63 | A player switched a system on or off (shields, weapons with the alert level); the host applies it |
 | 0x0B | AddToRepairList | any | reliable | 0 | Crew repair assignment |
 | 0x0C | ClientEvent | any | reliable | 0 | Generic event forward |
 | 0x0D | PythonEvent2 | C->S only | reliable | 75 | Client→server only, **NOT relayed**. Server processes locally. See [tgmessage-routing.md](tgmessage-routing.md#pythonevent-dispatch-0x06-vs-0x0d) |

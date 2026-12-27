@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 326 checks are closed.** 27 runs are on record.
+**0 of 326 checks are closed.** 28 runs are on record.
 
 ## By milestone
 
@@ -49,7 +49,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls |  |
-| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host went silent for its last 72 s without a crash; to be repeated. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
+| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops at the same place in both tries (k1-frags-bots9, -bots10), after the round is over: a script error opens its console and it waits there. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
@@ -60,7 +60,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
-| SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | From the source: our server passes on message 0x0A but does not apply it, so shields the player lowered still stop hits. To do: a run on both. | #217 |
+| SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | Scene shields, three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again: the same at every step. Before, our server never applied message 0x0A. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator loss | #217 |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | From the source: on the original's host a planet or sun destroys a ship that touches it (Planet.cpp#L334, ShipClass.cpp#L2634). Our server has neither. To do: a run on both | #218 |
@@ -77,7 +77,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| valentine-trace | POWER-02 | 2026-12-27 | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
 | f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
 | team-bots | MODE-03 | 2026-12-27 | bot of 9270a89 or earlier | Inconclusive | Joined, got a ship on team 1 and was seen by the host in both |
@@ -97,3 +96,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | k-teams, k-mates | DAMAGE-01 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
 | k-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 11 of 13 steps the same, the same two differences as in g2-late every time |
 | own1, own2 | LAB-04 | 2026-12-27 | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |
+| sh4 to sh6 | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same in each pair. In sh1 the client did not announce its switch and the shields stayed up on ours |

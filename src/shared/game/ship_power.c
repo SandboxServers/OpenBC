@@ -138,16 +138,12 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
                 /* The owner's client has its own power state: no pct follows. */
                 bc_buf_write_bit(&fb, false);
             } else {
-                /* Remote observers need the power allocation data.
-                 * Sign-bit encoding: positive = ON, negative = OFF.
-                 * Disabled subsystem at pct%: write -(i8)pct so the
-                 * client recovers both the slider position and the
-                 * off state.  See power-system.md §Sign Bit. */
+                /* The others get the slider's position. Not whether the system
+                 * is off: 0x0A says that, and only the state a ship is
+                 * introduced with has a negative for it. A client takes a
+                 * negative here as the percentage itself. */
                 bc_buf_write_bit(&fb, true);
-                u8 pct = ship->power_pct[cursor];
-                if (!ship->subsys_enabled[cursor])
-                    pct = (u8)(-(i8)pct);
-                bc_buf_write_u8(&fb, pct);
+                bc_buf_write_u8(&fb, ship->power_pct[cursor]);
             }
             /* Strength of each shield facing. Without these bytes a stock
              * client reads every later value in the window as another system. */
@@ -298,23 +294,8 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
                 if (!bc_buf_read_u8(&buf, &raw_pct))
                     return updated;
 
-                i8 signed_pct = (i8)raw_pct;
-                bool enabled = signed_pct > 0;
-                u8 pct = enabled ? raw_pct : (u8)(-signed_pct);
-
-                if (signed_pct == 0) {
-                    enabled = false;
-                    pct = 0;
-                }
-
-                /* Clamp wire-supplied percentage to the valid 0..100 range:
-                 * the magnitude of a signed byte can reach 128, which would
-                 * over-drive the power demand math downstream. */
-                if (pct > 100)
-                    pct = 100;
-
-                ship->power_pct[cursor] = pct;
-                ship->subsys_enabled[cursor] = enabled;
+                /* A slider goes to 125. */
+                ship->power_pct[cursor] = raw_pct > 125 ? 125 : raw_pct;
                 updated++;
             }
             /* Shield strength is the server's own; read past the sender's. */
@@ -500,4 +481,21 @@ bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (format != BC_SS_FORMAT_POWERED && format != BC_SS_FORMAT_SHIELD) return false;
     ship->power_pct[index] = percent > 125 ? 125 : percent;
     return true;
+}
+
+int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          i32 system_id, bool on)
+{
+    if (system_id == 0) return -1;
+    for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (e->hp_index < 0 || e->hp_index >= BC_MAX_SUBSYSTEMS) continue;
+        if (ship->subsys_obj_id[e->hp_index] != system_id) continue;
+        if (e->format != BC_SS_FORMAT_POWERED && strcmp(entry_type(cls, e), "shield") != 0)
+            return -1;
+        if (strcmp(entry_type(cls, e), "cloak") == 0) return -1;
+        ship->subsys_enabled[i] = on;
+        return i;
+    }
+    return -1;
 }

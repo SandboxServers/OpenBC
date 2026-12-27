@@ -940,6 +940,30 @@ static void note_stop_firing(int peer_slot, const u8 *payload, int len)
     LOG_INFO("combat", "%s releases phasers", peer_name(peer_slot));
 }
 
+/* A player lowered or raised the shields, by hand or with the alert level, or
+ * switched another system. */
+static void note_system_switch(int peer_slot, const u8 *payload, int len)
+{
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    i32 id;
+    bool on;
+    if (!g_registry_loaded || !peer->has_ship ||
+        !bc_parse_system_switch(payload, len, &id, &on)) return;
+
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, peer->class_index);
+    int entry = cls ? bc_ship_switch_system(&peer->ship, cls, id, on) : -1;
+    if (entry < 0) return;
+    if (!on && peer->ship.phaser_target_id >= 0 &&
+        bc_combat_is_phaser_group(&peer->ship, cls, id))
+        release_phasers(peer_slot);
+    /* A weapon group has no name of its own: use its first weapon's. */
+    const bc_ss_entry_t *e = &cls->ser_list.entries[entry];
+    int named = e->hp_index < cls->subsystem_count ? e->hp_index : e->child_hp_index[0];
+    LOG_INFO("combat", "%s switches %s %s", peer_name(peer_slot),
+             cls->subsystems[named].name, on ? "on" : "off");
+}
+
 void bc_phaser_hold_step(int shooter_slot, f32 dt)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
@@ -1556,8 +1580,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         note_stop_firing(peer_slot, payload, payload_len);
         break;
 
-    case BC_OP_STOP_FIRING_AT:
     case BC_OP_SUBSYS_STATUS:
+        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        note_system_switch(peer_slot, payload, payload_len);
+        break;
+
+    case BC_OP_STOP_FIRING_AT:
     case BC_OP_ADD_REPAIR_LIST:
     case BC_OP_CLIENT_EVENT:
         bc_relay_to_others(peer_slot, payload, payload_len, true);

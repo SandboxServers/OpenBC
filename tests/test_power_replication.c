@@ -91,33 +91,28 @@ TEST(remote_power_state_updates_percentage)
     ASSERT(ship.subsys_enabled[entry_idx]);
 }
 
-TEST(remote_power_state_applies_sign_bit_disable)
+/* As the original sends it: a system that is off keeps its percentage in updates. A
+ * negative made other players' games set its power to minus 100 percent. */
+TEST(a_system_that_is_off_keeps_its_percentage_in_updates)
 {
-    bc_game_registry_t reg;
-    memset(&reg, 0, sizeof(reg));
+    static bc_game_registry_t reg;
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
-
-    int entry_idx = -1;
-    const bc_ship_class_t *cls = pick_ship_with_power(&reg, &entry_idx);
+    const bc_ship_class_t *cls = bc_registry_find_ship(&reg, 3);
     ASSERT(cls != NULL);
-    ASSERT(entry_idx >= 0);
 
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 1, 0);
-
-    u8 pkt[256];
-    u8 off_40 = (u8)(-(i8)40);
-    int len = build_single_entry_power_update(&ship, cls, entry_idx, off_40,
-                                              pkt, sizeof(pkt));
-    ASSERT(len > 0);
-
-    ship.power_pct[entry_idx] = 100;
-    ship.subsys_enabled[entry_idx] = true;
-
-    int updated = bc_ship_apply_remote_power_state(pkt, len, cls, &ship);
-    ASSERT_EQ_INT(updated, 1);
-    ASSERT_EQ_INT(ship.power_pct[entry_idx], 40);
-    ASSERT(!ship.subsys_enabled[entry_idx]);
+    for (int start = 0; start < cls->ser_list.count; start++) {
+        u8 on[256], off[256], next;
+        int len = bc_ship_build_health_update(&ship, cls, 7.0f, (u8)start, &next, false,
+                                              on, sizeof(on));
+        for (int i = 0; i < cls->ser_list.count; i++) ship.subsys_enabled[i] = false;
+        ASSERT(len > 0);
+        ASSERT_EQ_INT(bc_ship_build_health_update(&ship, cls, 7.0f, (u8)start, &next,
+                                                  false, off, sizeof(off)), len);
+        ASSERT(memcmp(on, off, (size_t)len) == 0);
+        for (int i = 0; i < cls->ser_list.count; i++) ship.subsys_enabled[i] = true;
+    }
 }
 
 TEST(remote_power_state_ignores_non_subsystem_updates)
@@ -306,7 +301,7 @@ TEST(power_sliders_of_a_stock_client)
 
 TEST_MAIN_BEGIN()
     RUN(remote_power_state_updates_percentage);
-    RUN(remote_power_state_applies_sign_bit_disable);
+    RUN(a_system_that_is_off_keeps_its_percentage_in_updates);
     RUN(remote_power_state_ignores_non_subsystem_updates);
     RUN(power_bits_share_one_byte);
     RUN(whole_cycle_round_trips);
