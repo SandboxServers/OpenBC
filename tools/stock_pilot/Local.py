@@ -94,6 +94,24 @@ def State(sNew):
         Log("state", sNew)
 
 
+# How the connection stands, whenever that changes. A client that never gets into a
+# game has nothing else to show for it.
+g_sLink = ""
+
+
+def Link():
+    global g_sLink
+    pNetwork = App.g_kUtopiaModule.GetNetwork()
+    if pNetwork is None or App.IsNull(pNetwork):
+        sNew = "none"
+    else:
+        sNew = "status %d, boot reason %d, host %d" % (
+            pNetwork.GetConnectStatus(), pNetwork.GetBootReason(), pNetwork.GetHostID())
+    if sNew != g_sLink:
+        g_sLink = sNew
+        Log("network", sNew)
+
+
 def ReadOrders():
     global g_dOrders
     App.g_kConfigMapping.LoadConfigFile("orders.cfg")
@@ -219,6 +237,10 @@ def MissionMenus():
 
 def Pilot():
     global g_bPlaced
+    try:
+        Link()
+    except:
+        Error()
     pGame = App.Game_GetCurrentGame()
     if pGame is None or App.IsNull(pGame):
         State("no game")

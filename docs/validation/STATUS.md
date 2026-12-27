@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 10 runs are on record.
+**0 of 298 checks are closed.** 11 runs are on record.
 
 ## By milestone
 
@@ -35,7 +35,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original turns our lab clients away in Mission2 ("no game"); cause unknown. Ours runs the scene | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original takes our bot into Mission2 and Mission3, and it flies there. Original clients join team games on ours, but twice got no answer from an original team host in the lab; the next runs write down the connection | #200 |
 | MODE-04 | Mission3 faction selection with each side and ship class | As MODE-03, in Mission3 |  |
 
 ## Under way
@@ -77,3 +77,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | valentine-trace | POWER-02 | 2026-12-27 | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
 | f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
+| team-bots | MODE-03 | 2026-12-27 | bot of 9270a89 or earlier | Inconclusive | Joined, got a ship on team 1 and was seen by the host in both |
