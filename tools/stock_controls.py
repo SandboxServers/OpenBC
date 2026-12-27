@@ -308,7 +308,8 @@ def run(a):
                                    "dead": ship[14] if ship else None}
                 scores, place = g.last("scores"), g.last("map")
                 state, players = g.last("state"), g.last("players")
-                step[n] = {"ships": ships, "scores": scores[3] if scores else None,
+                step[n] = {"silent": time.time() - float(g.lines[-1][1]) if g.lines else None,
+                           "ships": ships, "scores": scores[3] if scores else None,
                            "state": state[3] if state else None,
                            "map": place[3] if place else None,
                            "players": players[3] if players else None,
@@ -409,7 +410,22 @@ def usual(values, value, measured, slack=0.0):
 
 def load(folder):
     with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
-        return json.load(f)
+        text = f.read()
+    return json.loads(text) if text.strip() else []
+
+
+SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
+
+
+def blind(steps):
+    """The first step after which a game had written nothing, or nothing for a while: what
+    is known of it then is old. Runs from before this was kept only show the former."""
+    for step in steps:
+        for side in ("alpha", "beta"):
+            s = step.get(side)
+            if s and (s["state"] is None or (s.get("silent") or 0.0) > SILENCE):
+                return f"{side} wrote nothing at '{step['what']}'"
+    return None
 
 
 def compare(one, two, more=()):
@@ -425,6 +441,10 @@ def compare(one, two, more=()):
         print(f"NO COMPARISON: {len(first)} and {len(second)} steps, or not the same ones"
               f" ({one} | {two})")
         return 1
+    for steps, name in zip((first, second, *others), (one, two, *more)):
+        if blind(steps):
+            print(f"NO COMPARISON: {blind(steps)} in {name}")
+            return 1
     maps = [{s[x].get("map") for s in steps for x in ("alpha", "beta") if s.get(x)}
             for steps in (first, second, *others)]
     if any(m != maps[0] for m in maps) or len(maps[0] - {None}) > 1:

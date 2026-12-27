@@ -29,6 +29,12 @@ def without_beta():
     return s
 
 
+def silent(seconds, state="flying"):
+    s = step()
+    s["alpha"].update(silent=seconds, state=state)
+    return s
+
+
 CASES = [       # name, first run, second run, do they differ?
     ("same", [step()], [step()], False),
     ("a little scatter", [step()], [step(hull="91")], False),
@@ -39,6 +45,9 @@ CASES = [       # name, first run, second run, do they differ?
     ("a step was skipped", [step(), step("fly 0")], [step()], True),
     ("a player was missing", [step()], [without_beta()], True),
     ("nothing happened", [], [], True),
+    ("both logs were empty", [silent(None, None)], [silent(None, None)], True),
+    ("both logs stopped", [silent(30.0)], [silent(30.0)], True),
+    ("a log one second old", [silent(1.0)], [silent(1.0)], False),
     ("neither round ended", [step(answer="never over")], [step(answer="never over")], True),
     ("nobody was killed", [step(answer="never lost")], [step(answer="never lost")], True),
 ]

@@ -2,25 +2,26 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 18 runs are on record.
+**0 of 298 checks are closed.** 19 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 10 | 6 | 4 |  |  |  |  |  |
-| M1 Host compatibility | 24 | 21 | 3 |  |  |  |  |  |
+| M1 Host compatibility | 24 | 20 | 3 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
 | M5 Multiplayer completeness | 31 | 25 | 3 |  | 1 | 2 |  |  |
 | M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **267** | **19** |  | **10** | **2** |  |  |
+| **All** | **298** | **266** | **19** |  | **11** | **2** |  |  |
 
 ## Confirmed differences
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| JOIN-12 | Lose host or one client during combat and reconnect after timeout | A leaving player stays on the list, no explosion or death, and the number is used again. Losing the host is not tried yet | #216 |
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 is now known as a team mode, with its rule for lost attackers; it has no starbase yet. The data for Mission4, which the game does not have, is gone | #215 |
 | SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | Ours does not tell a late joiner of torpedoes in flight; the reference sends them | #211 |
 | SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
@@ -44,8 +45,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | All scenes so far had map 3 on the original and map 1 on ours. Fixed; three pairs of each are queued on one map. Teams and mates fail on the original, see MODE-03 |  |
-| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 23 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, and more than the original's own scatter all fail, and so do different maps. An empty log from the game itself is not covered |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Teams, mates and late have run on one map on both servers: 2 of 7, 2 of 7 and 2 of 13 steps differ. Three pairs of controls, deaths, frags and time are running |  |
+| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
@@ -85,3 +86,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | g2-teams | MODE-03 | 2026-12-27 | e4d2dc3 (bin16) | Different | 5 of 7 steps the same. The same two differences as in g-mates: a kill given for a self-destruct, and the team choice not sent back |
 | g2-teams | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
 | fine-test | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
+| g2-late | JOIN-12 | 2026-12-27 | fe7caec (bin17) | Different | 11 of 13 steps the same. On ours the leaver stays on the list, the ship vanishes without an explosion or a death, and the number is used again |
