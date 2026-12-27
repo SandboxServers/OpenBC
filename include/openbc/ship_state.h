@@ -57,7 +57,8 @@ typedef struct {
     f32        hull_hp;          /* same value as the "hull" subsystem_hp slot;
                                   * change it with bc_ship_set_hull_hp() */
     f32        shield_hp[BC_MAX_SHIELD_FACINGS];
-    f32        shield_step_accum; /* seconds since shields that are off last charged */
+    f32        shield_step_accum; /* seconds since the shields last charged */
+    f32        shield_gathered;   /* power they were given since then, in seconds of it */
     f32        subsystem_hp[BC_MAX_SUBSYSTEMS]; /* current HP per subsystem */
 
     /* Cloak */
@@ -110,6 +111,7 @@ typedef struct {
     f32        main_conduit_remaining;
     f32        backup_conduit_remaining;
     f32        power_tick_accum;        /* 1-second interval accumulator */
+    f32        repair_tick_accum;       /* the same for repairs */
     f32        weapon_tick_accum;       /* 0.33s (3 Hz) interval accumulator for weapon charge/cooldown */
 
     /* Power efficiency (computed per-frame by reactor tick) */

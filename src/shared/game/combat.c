@@ -863,22 +863,27 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
     }
 
     ship->shield_step_accum += dt;
-    bool step = ship->shield_step_accum >= BC_SHIELD_OFF_STEP;
-    if (step) ship->shield_step_accum = fmodf(ship->shield_step_accum, BC_SHIELD_OFF_STEP);
+    bool step = ship->shield_step_accum >= BC_SHIELD_STEP;
+    if (step) ship->shield_step_accum = fmodf(ship->shield_step_accum, BC_SHIELD_STEP);
+
+    /* The power is gathered all the time, and charges the facings in one go. */
+    ship->shield_gathered +=
+        dt * power_level * bc_ship_power_to(ship, cls, find_subsys_by_type(cls, "shield"));
+    if (!step) return;
+    f32 gathered = ship->shield_gathered;
+    ship->shield_gathered = 0.0f;
 
     /* A cloak switches the shields off from its start until a second after its end. */
     if (!generator_on(ship, cls) || ship->cloak_state != BC_CLOAK_DECLOAKED ||
         !bc_cloak_shields_active(ship)) {
-        if (step) charge_lowered_shields(ship, cls);
+        charge_lowered_shields(ship, cls);
         return;
     }
 
     /* Each facing charges by itself, and what a full one has no use for is lost. */
-    power_level *= bc_ship_power_to(ship, cls, find_subsys_by_type(cls, "shield"));
     for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
         f32 room = cls->shield_hp[i] - ship->shield_hp[i];
-        f32 gain = cls->shield_recharge[i] * dt * power_level *
-                   BC_SHIELD_CHARGE_EFFICIENCY;
+        f32 gain = cls->shield_recharge[i] * gathered * BC_SHIELD_CHARGE_EFFICIENCY;
         if (gain > room) gain = room;
         if (gain > 0.0f) ship->shield_hp[i] += gain;
     }

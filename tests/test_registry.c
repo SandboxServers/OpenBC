@@ -695,9 +695,13 @@ TEST(shield_recharge_tick)
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
 
+    /* In steps of 0.66 s, with the power of all the time since the last one */
     ship.shield_hp[0] = 0.0f;
-    bc_combat_shield_tick(&ship, cls, 1.0f, 1.0f);
-    ASSERT(ship.shield_hp[0] > 0.0f); /* recharging */
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.5f);
+    ASSERT(ship.shield_hp[0] == 0.0f);
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.5f);
+    ASSERT(fabsf(ship.shield_hp[0] - cls->shield_recharge[0] *
+                                     BC_SHIELD_CHARGE_EFFICIENCY) < 0.01f);
     ASSERT(ship.shield_hp[0] <= cls->shield_hp[0]); /* not over max */
 }
 

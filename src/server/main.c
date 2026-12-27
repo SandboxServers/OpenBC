@@ -925,7 +925,8 @@ int main(int argc, char **argv)
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
 
-                    /* Repair.
+                    /* Repair, three times a second like the weapons: a ship that burns is
+                     * hurt all the time, and would be repaired and reported as often.
                      * Queue transitions (subsystem fully repaired, or destroyed
                      * while queued) must be announced to clients so their
                      * Engineering panel state stays in sync. Stock emits these
@@ -934,10 +935,12 @@ int main(int argc, char **argv)
                      *   - REPAIR_CANNOT_BE_COMPLETED (0x00800075)
                      * from the repair system, to the ship, naming the system.
                      * Host-only: only the simulating server emits these. */
-                    {
+                    p->ship.repair_tick_accum += dt;
+                    while (p->ship.repair_tick_accum >= BC_WEAPON_TICK_INTERVAL) {
+                        p->ship.repair_tick_accum -= BC_WEAPON_TICK_INTERVAL;
                         bc_repair_event_t rq_evts[BC_MAX_SUBSYSTEMS];
                         int rq_count = 0;
-                        bc_repair_tick(&p->ship, cls, dt,
+                        bc_repair_tick(&p->ship, cls, BC_WEAPON_TICK_INTERVAL,
                                        rq_evts, BC_MAX_SUBSYSTEMS, &rq_count);
                         bc_send_repair_events(i, rq_evts, rq_count);
                     }

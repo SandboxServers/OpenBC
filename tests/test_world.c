@@ -287,7 +287,8 @@ static bool spawn_at(int slot, bc_vec3_t at)
 }
 
 /* What the second player hears about the first one's end */
-static int g_explosions, g_scores;
+static int g_explosions, g_scores, g_repairs;
+static bool g_lowered;      /* the first ship has its shields off in the next game */
 
 static void hear(void *ctx, const u8 *msg, int len)
 {
@@ -297,6 +298,8 @@ static void hear(void *ctx, const u8 *msg, int len)
         memcpy(head, msg + 1, sizeof(head));     /* factory, event, source, ship, killer */
         if (head[1] == BC_EVENT_OBJECT_EXPLODING && head[3] == bc_make_ship_id(0) &&
             head[4] == 0) g_explosions++;
+        if (head[1] == BC_EVENT_REPAIR_COMPLETED && head[3] == bc_make_ship_id(0))
+            g_repairs++;
     }
     if (len >= 5 && msg[0] == BC_MSG_SCORE_CHANGE) {
         memcpy(head, msg + 1, 4);
@@ -323,9 +326,25 @@ static bool play(int port, const char *system, const bc_vec3_t *places, int ship
     for (; ok && joined < ships; joined++)
         ok = test_client_connect(&g_cli[joined], (u16)port, names[joined], (u8)joined,
                                  GAME_DIR);
-    g_explosions = g_scores = 0;
+    g_explosions = g_scores = g_repairs = 0;
     g_cli[1].on_msg = hear;
     for (int i = 0; ok && i < ships; i++) ok = spawn_at(i, places[i]);
+    if (ok && g_lowered) {
+        const bc_ship_class_t *akira = bc_registry_find_ship(&g_reg, 1);
+        bc_ship_init(&g_ship, akira, 0, bc_make_ship_id(0), 0, 0);
+        bc_ship_assign_subsystem_ids(&g_ship, akira);
+        int shields = 0;
+        while (shields < akira->subsystem_count &&
+               strcmp(akira->subsystems[shields].type, "shield") != 0) shields++;
+        u8 msg[24];
+        bc_buffer_t b;
+        bc_buf_init(&b, msg, sizeof(msg));
+        ok = shields < akira->subsystem_count &&
+             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+             bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
+             bc_buf_write_i32(&b, g_ship.subsys_obj_id[shields]) &&
+             bc_buf_write_u8(&b, 0) && test_client_send_reliable(&g_cli[0], msg, (int)b.pos);
+    }
     if (ok && fire) {
         Sleep(300);
         i32 shooter = bc_make_ship_id(0), target = bc_make_ship_id(1);
@@ -444,6 +463,19 @@ TEST(what_is_in_between_takes_the_shot)
     ASSERT(cat >= 0.0f && cat < 99.0f);
 }
 
+/* The hull burns all the time, but is repaired, and that announced, three times a
+ * second as in the original. */
+TEST(a_burning_hull_is_not_announced_at_every_tick)
+{
+    const bc_vec3_t places[2] = { { 50, 0, 0 }, { 50, 2000, 0 } };
+    g_lowered = true;
+    bool ok = play(PORT + 6, "6", places, 2, false, 5);
+    g_lowered = false;
+    ASSERT(ok);
+    printf("    %d repairs in 5 s\n", g_repairs);
+    ASSERT(g_repairs >= 9 && g_repairs <= 17);
+}
+
 TEST_MAIN_BEGIN()
     RUN(data_loads);
     RUN(a_map_without_data_is_empty);
@@ -460,4 +492,5 @@ TEST_MAIN_BEGIN()
     RUN(a_planet_ends_a_ship_and_nobody_gets_points);
     RUN(a_planet_stops_beams_and_torpedoes);
     RUN(what_is_in_between_takes_the_shot);
+    RUN(a_burning_hull_is_not_announced_at_every_tick);
 TEST_MAIN_END()
