@@ -57,22 +57,11 @@ Only **2 of 11** subsystem types override the default power mode. This creates a
 
 This is consistent with Star Trek engineering: backup/auxiliary power for stealth and utility systems, primary power for weapons and shields.
 
-### Shield Recharge Special Path
+### Shields That Are Off
 
-When the shield subsystem itself is destroyed (condition = 0), individual shield facings that are still intact need recharge power. In this scenario, the shield system draws directly from the **backup battery** using a hardcoded path that bypasses the normal power mode switch.
+Shields that are switched off, by the player, the alert level or the cloak, still charge as long as the generator is not disabled. This does not go through the power mode: every 0.66 s each facing takes a sixth of the shields' normal power straight from the batteries, main first and then backup, whatever the slider and the conduits say. What a facing has no room for goes back to the batteries.
 
-This is NOT driven by the shield's power mode (which remains mode 0). It is a separate code path specifically for the dead-shield recovery state:
-
-```
-Shield Update:
-  if shield subsystem is alive AND enabled:
-    → Normal path: recharge facings using power from mode 0 (main-first)
-  else (shield subsystem destroyed OR disabled):
-    → Recovery path: for each surviving facing, draw from backup battery directly
-    → Excess power returned to backup battery after recharge
-```
-
-This design means damaged shields preferentially consume backup batteries during recovery, preserving main battery charge for active combat systems during the vulnerable period when shields are down.
+On a host, a player's ship gets the full amount even when the batteries hold less, so with empty batteries the charge is free. See [shield-system.md](../shield-system.md#recharge-while-the-shields-are-off).
 
 ---
 

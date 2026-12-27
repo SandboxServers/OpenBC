@@ -57,6 +57,7 @@ typedef struct {
     f32        hull_hp;          /* same value as the "hull" subsystem_hp slot;
                                   * change it with bc_ship_set_hull_hp() */
     f32        shield_hp[BC_MAX_SHIELD_FACINGS];
+    f32        shield_step_accum; /* seconds since shields that are off last charged */
     f32        subsystem_hp[BC_MAX_SUBSYSTEMS]; /* current HP per subsystem */
 
     /* Cloak */
@@ -139,6 +140,11 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z);
 
 /* Index of the class's "hull" subsystem, or -1 if it has none. */
 int bc_ship_hull_index(const bc_ship_class_t *cls);
+
+/* The HP slots in the order in which one hit hurts them, and so the order in which they
+ * go on the repair list: as in the serialization list, each system followed by its parts,
+ * and the hull after all others. Returns how many there are. */
+int bc_ship_hit_order(const bc_ship_class_t *cls, u8 out[BC_MAX_SUBSYSTEMS]);
 
 /* Set hull health. The hull is also a subsystem, and that copy is the one
  * clients are shown, so both are always written together. */

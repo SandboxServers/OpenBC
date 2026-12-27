@@ -816,39 +816,55 @@ f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
 
 /* --- Shield recharge --- */
 
+/* Shields that are off fill as well, though they stop nothing. Each facing takes its
+ * share of a second's normal power, wherever the slider is, turns it into a second's
+ * charge without loss, and gives back what it has no room for. */
+static void charge_lowered_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "shield"));
+    if (entry < 0) return;
+    f32 share = cls->ser_list.entries[entry].normal_power / (f32)BC_MAX_SHIELD_FACINGS;
+    if (share <= 0.0f) return;
+
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        bc_ship_take_power(ship, share);
+        f32 charge = cls->shield_recharge[i];
+        if (charge <= 0.0f) continue;
+        f32 room = fmaxf(cls->shield_hp[i] - ship->shield_hp[i], 0.0f);
+        f32 gain = fminf(charge, room);
+        ship->shield_hp[i] += gain;
+        bc_ship_return_power(ship, cls, share * (charge - gain) / charge);
+    }
+}
+
 void bc_combat_shield_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt)
 {
     if (!ship->alive || dt <= 0.0f) return;
-    /* Issue #192: no shield recharge while cloaking/cloaked/decloaking. The
-     * cloak-up vulnerability window keeps shields UP for absorption (via
-     * bc_cloak_shields_active() in apply_damage) but they must NOT recharge
-     * once cloak is engaged. Recharge resumes only when the ship is fully
-     * decloaked AND the post-decloak grace timer has expired (shield_active_now
-     * back to true). */
-    if (ship->cloak_state != BC_CLOAK_DECLOAKED) return;
-    if (!bc_cloak_shields_active(ship)) return;
-
     if (generator_disabled(ship, cls)) {
         memset(ship->shield_hp, 0, sizeof(ship->shield_hp));
         return;
     }
 
-    /* Switched on, each facing charges by itself, and what a full one has no use
-     * for is lost. Switched off, they still charge, from the backup battery and
-     * twice as fast, though they stop nothing. */
-    bool on = generator_on(ship, cls);
+    ship->shield_step_accum += dt;
+    bool step = ship->shield_step_accum >= BC_SHIELD_OFF_STEP;
+    if (step) ship->shield_step_accum = fmodf(ship->shield_step_accum, BC_SHIELD_OFF_STEP);
+
+    /* A cloak switches the shields off from its start until a second after its end. */
+    if (!generator_on(ship, cls) || ship->cloak_state != BC_CLOAK_DECLOAKED ||
+        !bc_cloak_shields_active(ship)) {
+        if (step) charge_lowered_shields(ship, cls);
+        return;
+    }
+
+    /* Each facing charges by itself, and what a full one has no use for is lost. */
     power_level *= bc_ship_power_to(ship, cls, find_subsys_by_type(cls, "shield"));
     for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
         f32 room = cls->shield_hp[i] - ship->shield_hp[i];
-        f32 gain = cls->shield_recharge[i] * dt *
-                   (on ? power_level * BC_SHIELD_CHARGE_EFFICIENCY : 2.0f);
+        f32 gain = cls->shield_recharge[i] * dt * power_level *
+                   BC_SHIELD_CHARGE_EFFICIENCY;
         if (gain > room) gain = room;
-        if (!on) {
-            if (gain > ship->backup_battery) gain = ship->backup_battery;
-            if (gain > 0.0f) ship->backup_battery -= gain;
-        }
         if (gain > 0.0f) ship->shield_hp[i] += gain;
     }
 }
@@ -1193,6 +1209,10 @@ void bc_repair_tick(bc_ship_state_t *ship,
     if (ship->repair_count == 0) return;
     if (cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0) return;
 
+    /* Switched off, the teams rest and the list stays as it is. */
+    int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "repair"));
+    if (entry >= 0 && entry < BC_SS_MAX_ENTRIES && !ship->subsys_enabled[entry]) return;
+
     /* Find the repair subsystem and its health ratio */
     f32 repair_sys_hp_pct = 1.0f;
     for (int i = 0; i < cls->subsystem_count; i++) {
@@ -1260,7 +1280,10 @@ void bc_repair_tick(bc_ship_state_t *ship,
 void bc_repair_auto_queue(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls)
 {
-    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+    u8 order[BC_MAX_SUBSYSTEMS];
+    int count = bc_ship_hit_order(cls, order);
+    for (int n = 0; n < count; n++) {
+        int i = order[n];
         f32 max_hp = 0.0f;
         if (!bc_ship_part(cls, i, &max_hp)) continue;
         if (ship->subsystem_hp[i] > 0.0f && ship->subsystem_hp[i] < max_hp)

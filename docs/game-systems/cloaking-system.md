@@ -161,7 +161,7 @@ Shield behavior is managed entirely by the cloaking code — the shield subsyste
 
 1. When cloaking begins, a **delayed event** is scheduled (delay = ShieldDelay)
 2. During the delay: shields are still active (brief vulnerability window)
-3. After the delay: shield subsystem is **disabled** (no absorption, no recharge, hidden visually)
+3. After the delay: shield subsystem is **off** (no absorption, hidden visually); it keeps charging, from the batteries (see [shield-system.md](shield-system.md#recharge-while-the-shields-are-off))
 4. **Shield HP values are preserved** — NOT zeroed
 
 ### Decloaking (Shields Come Back)

@@ -54,7 +54,8 @@ condition_gain = per_subsystem / subsystem_repair_complexity
 2. **Multiple subsystems repaired simultaneously**: Up to `num_repair_teams` subsystems are repaired each tick.
 3. **Equal division**: The raw repair amount is split equally among all active repair slots (`min(queue_count, num_repair_teams)`).
 4. **RepairComplexity divisor**: Each subsystem has a complexity value that further reduces repair speed. Higher complexity = slower repair.
-5. **Destroyed subsystems are skipped**: If a queued subsystem reaches 0 HP, it is not repaired. Instead, a "cannot be completed" notification is sent. It does NOT consume a repair team slot.
+5. **Switched off, nothing is repaired** and the list stays as it is. No control of the stock client switches the repair system: the power bars, their keys and the alert levels leave it out.
+6. **Destroyed subsystems are skipped**: If a queued subsystem reaches 0 HP, it is not repaired. Instead, a "cannot be completed" notification is sent. It does NOT consume a repair team slot.
 
 ### Example (Sovereign class, healthy repair system, 2 items queued)
 
@@ -97,6 +98,8 @@ When a subsystem takes damage (its condition drops below max_condition), the rep
 2. Repair subsystem catches the event
 3. Calls add-to-queue with duplicate rejection
 4. If added AND this is the host in multiplayer: broadcasts notification to all clients
+
+One hit can damage several subsystems. They join in the order of the ship's serialization list, each system followed by its own parts, and the hull after all others. In a recorded battle on a stock server every hit on a Sovereign (60) and a Galaxy (37) that hurt more than one was announced this way. With three teams, a hull damaged together with three other subsystems has to wait.
 
 ### Auto-Remove on Full Repair
 

@@ -483,6 +483,20 @@ bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     return true;
 }
 
+void bc_ship_take_power(bc_ship_state_t *ship, f32 amount)
+{
+    use_power(ship, BC_POWER_MODE_BACKUP_FIRST, amount);
+}
+
+void bc_ship_return_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 amount)
+{
+    if (amount <= 0.0f) return;
+    f32 to_main = fminf(amount, fmaxf(cls->main_battery_limit - ship->main_battery, 0.0f));
+    ship->main_battery += to_main;
+    ship->backup_battery = fminf(ship->backup_battery + (amount - to_main),
+                                 cls->backup_battery_limit);
+}
+
 int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           i32 system_id, bool on)
 {

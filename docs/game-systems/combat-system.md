@@ -156,7 +156,7 @@ hp_gain = (charge_per_second[facing] * power_budget) / (total_power / 6)
 - Overflow power from a fully-charged facing is redistributed to others
 - Recharge runs through the engine's periodic event system, not a direct per-tick call
 
-**Recharge stops while cloaked** (shield subsystem is disabled during cloak).
+**Shields that are off, lowered or by the cloak, charge from the batteries**, see [shield-system.md](shield-system.md#recharge-while-the-shields-are-off).
 
 ### Example: Sovereign Shield HP (from hardpoint scripts)
 

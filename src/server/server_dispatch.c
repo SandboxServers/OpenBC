@@ -281,14 +281,17 @@ void bc_queue_repairs(int slot)
 
 /* Announce every system that lost health since hp_before, the hull too, unless it is
  * on the repair list already, and put it there. A destroyed one is announced all the
- * same, but there is nothing to repair. Of a ship that was lost only those are: the
+ * same, but there is nothing to repair. The hull comes last. Of a ship that was lost only those are: the
  * original announced none of the systems that were merely damaged. */
 static void generate_damage_events(int target_slot, const f32 *hp_before,
                                    const bc_ship_class_t *cls)
 {
     bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
 
-    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+    u8 order[BC_MAX_SUBSYSTEMS];
+    int count = bc_ship_hit_order(cls, order);
+    for (int n = 0; n < count; n++) {
+        int i = order[n];
         f32 max = 0.0f;
         if (!bc_ship_part(cls, i, &max) || max <= 0.0f) continue;
         if (ship->subsystem_hp[i] >= hp_before[i]) continue;

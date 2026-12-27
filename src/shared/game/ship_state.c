@@ -120,6 +120,31 @@ int bc_ship_hull_index(const bc_ship_class_t *cls)
     return -1;
 }
 
+static void add_slot(u8 *out, int *count, bool taken[BC_MAX_SUBSYSTEMS], int slot)
+{
+    if (slot < 0 || slot >= BC_MAX_SUBSYSTEMS || taken[slot]) return;
+    taken[slot] = true;
+    out[(*count)++] = (u8)slot;
+}
+
+int bc_ship_hit_order(const bc_ship_class_t *cls, u8 out[BC_MAX_SUBSYSTEMS])
+{
+    bool taken[BC_MAX_SUBSYSTEMS] = { false };
+    int count = 0;
+    int hull = bc_ship_hull_index(cls);
+    if (hull >= 0) taken[hull] = true;
+
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        add_slot(out, &count, taken, e->hp_index);
+        for (int c = 0; c < e->child_count; c++)
+            add_slot(out, &count, taken, e->child_hp_index[c]);
+    }
+    for (int i = 0; i < cls->subsystem_count; i++) add_slot(out, &count, taken, i);
+    if (hull >= 0) out[count++] = (u8)hull;
+    return count;
+}
+
 void bc_ship_set_hull_hp(bc_ship_state_t *ship,
                          const bc_ship_class_t *cls,
                          f32 hp)
