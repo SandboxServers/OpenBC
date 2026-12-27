@@ -84,7 +84,7 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None):
+def compare(name, original, ours, *more, about=None, said=None):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -97,9 +97,20 @@ def compare(name, original, ours, *more, about=None):
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
                     json.dump(about(i), f)
-        with contextlib.redirect_stdout(io.StringIO()):
-            return stock_controls.compare(paths[0], paths[1], paths[2:],
-                                          None if about else name)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
+                                             None if about else name)
+        if said is not None:
+            said.append(out.getvalue().strip().split("\n")[-1])
+        return verdict
+
+
+def told(name, about):
+    """The last line of the comparison of runs like the made-up one of a scene."""
+    said = []
+    compare(name, SHIELDS, SHIELDS, about=about, said=said)
+    return said[0]
 
 
 def changed(steps, change, first=0, sides=("alpha", "beta")):
@@ -293,6 +304,43 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
 ]
 
 
+# What a reviewer got past the comparison a second time: each must no longer match.
+def without_field(steps, field):
+    return changed(steps, lambda s: s["ships"]["Beta"].update({field: None}))
+
+
+def shifted(steps, by=500.0):
+    def change(s):
+        for x in s["ships"].values():
+            x["at"] = [x["at"][0] + by, *x["at"][1:]]
+    return changed(steps, change)
+
+
+def stale(steps, age, dead="0"):
+    """Beta's row is this old on both screens from the fourth step on."""
+    return changed(steps, lambda s: s["ships"]["Beta"].update(age=age, dead=dead), 3)
+
+
+ALTERED = [     # name, scene, original, ours, more of the original's, verdict
+    *[(f"Beta's {field} missing in all four", "shields", *[without_field(SHIELDS, field)] * 2,
+       (without_field(SHIELDS, field),) * 2, INCONCLUSIVE)
+      for field in ("hull", "at", "shields", "gear")],
+    ("Beta's hull missing on ours only", "shields", SHIELDS, without_field(SHIELDS, "hull"), (),
+     INCONCLUSIVE),
+    ("Beta's row on ours is old", "shields", SHIELDS, stale(SHIELDS, 30.0), (), INCONCLUSIVE),
+    ("an old row in all four", "shields", *[stale(SHIELDS, 30.0)] * 2,
+     (stale(SHIELDS, 30.0),) * 2, INCONCLUSIVE),
+    ("a row a second old", "shields", SHIELDS, stale(SHIELDS, 1.0), (), MATCHED),
+    ("another player's ship as Beta's", "shields", SHIELDS,
+     changed(SHIELDS, ship(player="7"), 3), (), INCONCLUSIVE),
+    ("both screens of ours 500 units off", "shields", SHIELDS, shifted(SHIELDS), (), DIFFERENT),
+    ("both screens of ours 500 units off, after a kill", "deaths", DEATHS, shifted(DEATHS), (),
+     DIFFERENT),
+    ("all four 500 units off alike", "shields", *[shifted(SHIELDS)] * 2,
+     (shifted(SHIELDS),) * 2, MATCHED),
+]
+
+
 def record(**changes):
     """run.json for each of the runs; changes are for ours."""
     name = "shields"
@@ -311,6 +359,11 @@ RECORDS = [     # name, run.json, verdict
      NO_COMPARISON),
     ("the original twice", record(server="stock"), NO_COMPARISON),
     ("nothing known of ours", lambda i: {} if i == 1 else record()(i), NO_COMPARISON),
+    ("another reference build", record(reference_build="other"), NO_COMPARISON),
+    ("another client build", record(client_build="other"), NO_COMPARISON),
+    ("another slow link", record(link=[50, 90]), NO_COMPARISON),
+    ("another reference build and a host error",
+     record(reference_build="other", host_errors=["boom"]), NO_COMPARISON),
 ]
 
 
@@ -386,6 +439,12 @@ def main():
 
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
+    for name, scene, original, ours, more, want in ALTERED:
+        check(name, compare(scene, original, ours, *more), want)
+    helped = record()
+    said = told("shields", lambda i: {**helped(i), "host_errors": [] if i == 1 else ["boom"]})
+    check("a match says that the original's host was helped", "assisted" in said, True)
+    check("and a run that was not says nothing", "assisted" in told("shields", helped), False)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
     for name, versions in scenes.SCENES.items():
@@ -397,6 +456,11 @@ def main():
                 if undone(run, i)[i]["alpha"] != run[i]["alpha"]
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]
         check(f"{name}: no step may come to nothing on both", idle, [])
+    # A run whose runner died leaves logs and no records
+    died = lambda i: {} if i == 1 else record()(i)
+    check("a run that did not finish", compare("shields", SHIELDS, [], about=died), NO_COMPARISON)
+    check("and one that wrote no run.json", compare("shields", SHIELDS, SHIELDS, about=died),
+          NO_COMPARISON)
     done, about, orders = recorded()
     def screens(own, other):
         return {x: {"silent": 0.5, "ships": {"Alpha": {"at": [0.0, y, 0.0]}}}
@@ -413,6 +477,33 @@ def main():
     check("each player has the ship and place of the scene",
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
+    # A game or server that does not close must not keep the others open (LAB-10)
+    closed = []
+
+    def broken(error):
+        def close():
+            raise error
+        return close
+    with contextlib.redirect_stdout(io.StringIO()):
+        stopped = stock_controls.close_all([
+            broken(IndexError("cut line")), lambda: closed.append(1),
+            broken(KeyboardInterrupt()), lambda: closed.append(2)])
+    check("all are closed, whatever the others do", closed, [1, 2])
+    check("and an interrupt is not lost", type(stopped), KeyboardInterrupt)
+    kept = Game.__exit__
+    closed = []
+
+    def leave(self, *_):
+        closed.append(self.role)
+        if len(closed) == 1:
+            raise IndexError("cut line")
+    Game.__exit__ = leave
+    try:
+        done, about, _ = recorded()
+    finally:
+        Game.__exit__ = kept
+    check("a run whose first game fails to close ends the others", len(closed), 3)
+    check("and is still recorded", [len(done), bool(about)], [len(SHIELDS), True])
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

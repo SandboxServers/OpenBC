@@ -12,8 +12,9 @@ acting together were added when it came into the repo.
 
 | File | What it is |
 |---|---|
-| [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why |
+| [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why; how far a difference it showed has got |
 | [runs.csv](runs.csv) | One line for each experiment and check: builds, setup, result, evidence |
+| [audits.md](audits.md) | The four source audits, and when they and a closed check open again |
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
@@ -37,19 +38,34 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
-   `pair` and, from its `run.json`, `scene`, `data`, `pilot` and `helper`. Without a scene
-   `inputs`, `expected` and `tolerance` are filled in by hand.
+   `pair` and, from its `run.json`, `scene`, `data`, `pilot`, `helper` and `records`.
+   `reference_build` and `client_build` name the original server and client, with the
+   digests `run.json` has of them. Without a scene `inputs`, `expected` and `tolerance`
+   are filled in by hand.
 4. Set the status, run the two commands, and commit the tables together with the fix.
 
 | Status | Meaning |
 |---|---|
 | Open | Nobody has looked yet |
 | In progress | Part of it is known, or being worked on |
-| Matched | At least three pairs of runs, of one variant and build, agree with the original |
+| Matched | At least three pairs of runs, alike in variant, builds and setup, agree with the original, and no such pair differs |
 | Different | A confirmed difference. It gets a GitHub issue |
 | Inconclusive | Tried, and the evidence does not settle it |
 | Excluded | Shown to be out of reach in dedicated multiplayer |
 | Deviation | Different on purpose. Never counts as a match |
+
+## Differences
+
+A difference is told of as what it is now. The column `finding` of checks.csv, with the
+build in `build`:
+
+| Finding | Meaning | Check's status |
+|---|---|---|
+| `seen` | Seen with that build (or read from its code, then the text says so); not fixed | `Different`, or `In progress` if only part of it |
+| `fixed` | Fix in place with that build and covered by our own tests; not held against the original | `In progress` |
+| `checked` | Held against the original with that build in repeated pairs | `In progress` until the whole check is done, then `Matched` |
+
+The text says what was wrong in the past tense once it is fixed, and what is still to do.
 
 ## What counts as evidence
 
@@ -72,6 +88,20 @@ In order of weight:
 - After the first difference the two worlds drift apart; stop grading there.
 - Results count for the build they were made with. Repeat them when something they
   depend on changes.
+
+What `stock_controls.py --compare` holds a pair to, and what it says:
+
+- `NO COMPARISON`: a run that did not finish, or runs that are not of the same scene,
+  pilot, clock helper, kind of other player, slow link, or original server and client.
+- `INCONCLUSIVE`: something a step needs is not there, for one ship on one screen: its
+  position at every step, and its settings, hull, shields or whether it is dead where the
+  scene looks at them. A ship's row older than 5 s counts as not there, as does one of
+  another player's ship. Also when the original's own runs do not agree.
+- `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
+  (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
+- The last line says `assisted` when the pilot had the original's host step over errors
+  of its scripts, and `older recording` when the age of the rows was not recorded. Such a
+  recording can still show a difference, but cannot close a check.
 
 A check is done only when all of this has been looked at, where it applies:
 

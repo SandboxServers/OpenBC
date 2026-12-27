@@ -11,7 +11,14 @@ A line of runs.csv that is to close a check stands for one pair of runs. It has
   pair        the name of the pair, as in the folders under evidence: sh4-shields
   scene       from its run.json: the inputs, the expected result and the tolerance are in
               scenes.json. Without a scene they are filled in here
-  openbc_build, data, pilot, helper       from its run.json as well
+  openbc_build, data, pilot, helper, records
+              from its run.json as well
+  reference_build, client_build
+              which original server and client, with run.json's digests of them
+
+A check that showed a difference says how far that has got, see FINDINGS, and with
+which build (columns finding and build of checks.csv).
+Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
 import csv
@@ -40,9 +47,19 @@ MILESTONES = {
 }
 # Pairs of runs, of the original and of ours, that a match takes.
 REPEATS = 3
-# What has to be the same for them.
-ALIKE = ("variant", "openbc_build", "scene", "data", "pilot", "helper")
+# What has to be the same for them: what was run, against what and where.
 SETUP = ("inputs", "expected", "tolerance")
+ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "client_build",
+         "mission",
+         "system", "ships", "peers", "network", "scene", "data", "pilot", "helper",
+         "records") + SETUP
+# What run.json has to hold for a pair with a scene to close a check, see
+# stock_controls.RECORDS.
+RECORDS = 2
+FINDINGS = {"seen": "Seen on a build, not fixed",
+            "fixed": "Fix in place, not yet checked against the original",
+            "checked": "Fixed, and checked against the original"}
+DIGEST = r"\b[0-9a-f]{12}\b"
 
 
 def load(name):
@@ -66,6 +83,11 @@ def lacking(run):
         return f"has no evidence from {pair}"
     if not field(run, "scene") and not all(field(run, x) for x in SETUP):
         return "has no scene, nor inputs, expected result and tolerance of its own"
+    if field(run, "scene") and field(run, "records") != str(RECORDS):
+        return "was recorded without the age of what was seen"
+    if field(run, "scene") and not all(re.search(DIGEST, field(run, x))
+                                       for x in ("reference_build", "client_build")):
+        return "does not give the digests of the original server and client"
     return None
 
 
@@ -78,6 +100,7 @@ def problems(checks, runs, exists=os.path.exists):
                                for r in runs)
     out += [f"run {k}: recorded {n} times" for k, n in seen.items() if n > 1]
     matched = collections.defaultdict(lambda: collections.defaultdict(set))
+    differed = collections.defaultdict(set)
     for r in runs:
         name = f"run {r['run_id']} of {r['case_id']}"
         if r["case_id"] not in ids:
@@ -92,27 +115,44 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{name}: compares different maps ({r['system']})")
         if field(r, "scene"):
             try:
-                scenes.find(field(r, "scene"))
+                setup = scenes.find(field(r, "scene"))["setup"]
+                if (r["mission"], r["system"]) != (setup["mission"], str(setup["map"])):
+                    out.append(f"{name}: its scene is {setup['mission']} on map "
+                               f"{setup['map']}, not {r['mission']} on {r['system']}")
             except ValueError as error:
                 out.append(f"{name}: {error}")
             if any(field(r, x) for x in SETUP):
                 out.append(f"{name}: its scene says the inputs, expected result and "
                            "tolerance; leave them out")
+        alike = tuple(field(r, x) for x in ALIKE)
         if r["status"] == "Matched" and not lacking(r):
-            matched[r["case_id"]][tuple(field(r, x) for x in ALIKE)].add(field(r, "pair"))
+            matched[r["case_id"]][alike].add(field(r, "pair"))
+        if r["status"] == "Different":
+            differed[r["case_id"]].add(alike)
     for c in checks:
         if c["status"] not in STATUSES:
             out.append(f"{c['id']}: unknown status {c['status']!r}")
         if c["milestone"] not in MILESTONES:
             out.append(f"{c['id']}: unknown milestone {c['milestone']!r}")
+        finding, build = field(c, "finding"), field(c, "build")
+        if finding and finding not in FINDINGS:
+            out.append(f"{c['id']}: unknown finding {finding!r}")
+        if bool(finding) != bool(build):
+            out.append(f"{c['id']}: a finding and its build come together")
+        if c["status"] == "Different" and finding != "seen":
+            out.append(f"{c['id']}: Different is a finding seen; once fixed it is In progress")
+        if finding == "seen" and c["status"] == "Matched":
+            out.append(f"{c['id']}: a difference not fixed cannot be Matched")
         if c["hook"] and not exists(os.path.join(ROOT, c["hook"])):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
-        most = max(map(len, matched[c["id"]].values()), default=0)
+        # A pair that differed counts against the others like it.
+        most = max((len(pairs) for alike, pairs in matched[c["id"]].items()
+                    if alike not in differed[c["id"]]), default=0)
         if c["status"] == "Matched" and most < REPEATS:
-            out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant "
-                       f"and build, there are {most}")
+            out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant, "
+                       f"build and setup and none that differs, there are {most}")
     return out
 
 
@@ -141,11 +181,19 @@ def status_page(checks, runs):
              f"closed.** {len(runs)} runs are on record.", "", "## By milestone", ""]
     lines += count_table(checks, "milestone",
                          [(m, f"{m} {t}") for m, t in MILESTONES.items()])
-    for status, title in (("Different", "Confirmed differences"),
-                          ("Inconclusive", "Could not be settled yet"),
+    for finding, title in FINDINGS.items():
+        some = [c for c in checks if field(c, "finding") == finding]
+        if some:
+            lines += ["", f"## {title}", "", "| Check | | Build | What is known | Issue |",
+                      "|---|---|---|---|---|"]
+            lines += [f"| {c['id']} | {cell(c['action'])} | {cell(c['build'])} | "
+                      f"{cell(c['evidence'])} | {'#' + c['issue'] if c['issue'] else ''} |"
+                      for c in some]
+    for status, title in (("Inconclusive", "Could not be settled yet"),
                           ("In progress", "Under way"), ("Matched", "Matched"),
                           ("Deviation", "Different on purpose"), ("Excluded", "Excluded")):
-        some = [c for c in checks if c["status"] == status]
+        some = [c for c in checks
+                if c["status"] == status and not field(c, "finding")]
         if not some:
             continue
         lines += ["", f"## {title}", "", "| Check | | What is known | Issue |",
@@ -198,9 +246,13 @@ def main():
             wrong.append(f"{name} is out of date: run tools/validation.py report")
     for line in wrong:
         print(line)
+    cannot = collections.defaultdict(list)     # one line for each reason, not for each run
     for r in runs:
         if r["status"] == "Matched" and lacking(r):
-            print(f"note: run {r['run_id']} of {r['case_id']} cannot close it: {lacking(r)}")
+            cannot[lacking(r)].append(f"{r['run_id']} of {r['case_id']}")
+    for why, some in cannot.items():
+        print(f"note: {len(some)} matching runs cannot close their check, as one {why}: "
+              f"{some[0]} ... {some[-1]}")
     print(f"{len(checks)} checks, {len(runs)} runs, {len(wrong)} problems")
     return 1 if wrong else 0
 
