@@ -44,15 +44,50 @@ CASES = [       # name, first run, second run, do they differ?
 ]
 
 
-def differ(first, second):
+def differ(first, second, *more):
     with tempfile.TemporaryDirectory() as folder:
-        for name, steps in (("a", first), ("b", second)):
+        more = {f"more{i}": steps for i, steps in enumerate(more)}
+        for name, steps in {"a": first, "b": second, **more}.items():
             os.mkdir(os.path.join(folder, name))
             with open(os.path.join(folder, name, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
         with contextlib.redirect_stdout(io.StringIO()):
             return bool(stock_controls.compare(os.path.join(folder, "a"),
-                                               os.path.join(folder, "b")))
+                                               os.path.join(folder, "b"),
+                                               [os.path.join(folder, x) for x in more]))
+
+
+def kill(points, kills=1, place=0.0):
+    s = step("do attack until Beta", "lost")
+    s["look"] = "scores place"
+    for x in ("alpha", "beta"):
+        s[x]["scores"] = f"2:{kills},3:0 2:0,3:{kills} 2:{points}"
+        s[x]["ships"]["Alpha"]["at"] = [place if x == "beta" else 0.0, 0.0, 0.0]
+    return [s]
+
+
+def slider(percent):
+    s = step("alert 0")
+    s["look"] = "gear"
+    for x in ("alpha", "beta"):
+        s[x]["ships"]["Alpha"]["gear"] = f"power=-,{percent},100"
+    return [s]
+
+
+# With more runs of the original, its own scatter does not count, and more than that does.
+SCATTER = [
+    ("points among the original's", kill(1749), kill(1775), [kill(1790)], False),
+    ("points just outside", kill(1749), kill(1800), [kill(1790)], False),
+    ("points far outside", kill(1749), kill(2071), [kill(1790)], True),
+    ("one kill more", kill(1749), kill(1775, kills=2), [kill(1790)], True),
+    ("a place it was unsure of too", kill(1749), kill(1749, place=9.0),
+     [kill(1749, place=9.0)], False),
+    ("a place it was always sure of", kill(1749), kill(1749, place=9.0), [kill(1749)],
+     True),
+    ("a slider as in one of them", slider(-125), slider(125), [slider(125)], False),
+    ("a slider as in none of them", slider(-125), slider(50), [slider(125)], True),
+    ("other steps in one", kill(1749), kill(1749), [[step()]], True),
+]
 
 
 def main():
@@ -61,7 +96,12 @@ def main():
         ok = differ(first, second) == want
         wrong += not ok
         print("ok  " if ok else "FAIL", name)
-    print(f"{len(CASES) - wrong}/{len(CASES)} passed")
+    for name, first, second, more, want in SCATTER:
+        ok = differ(first, second, *more) == want
+        wrong += not ok
+        print("ok  " if ok else "FAIL", name)
+    total = len(CASES) + len(SCATTER)
+    print(f"{total - wrong}/{total} passed")
     return 1 if wrong else 0
 
 

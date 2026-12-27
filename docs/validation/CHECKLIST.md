@@ -6,7 +6,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | Do | Expect | Start from | Status |
 |---|---|---|---|---|
-| LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Record builds, client files, locale, map, pilots, timings, seed and stock variance before setting tolerances | [stock_controls.py](../../tools/stock_controls.py) | Open |
+| LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Record builds, client files, locale, map, pilots, timings, seed and stock variance before setting tolerances | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Keep both clients' tracks and actual actions, scene names, required outcomes and failures for every run | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | Each must fail the relevant assertion or be explicitly inconclusive | [stock_controls.py](../../tools/stock_controls.py) | In progress |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Show timing and outcomes remain representative, isolate any harness effect | [stock_controls.py](../../tools/stock_controls.py) | Open |

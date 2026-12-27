@@ -17,6 +17,7 @@ second client is a third copy of the game in it, client2.
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -138,6 +139,28 @@ RULES = {"frags": {"frags": 1}, "time": {"time": 1},
 BY_CHANCE = (4, 8)
 
 
+def fight(alpha, ended, until):
+    """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
+    end up close by with its torpedoes spent, and take minutes to a kill."""
+    while time.time() < until:
+        after = time.time()
+        alpha.order(do="attack", target="Beta")
+        event = alpha.wait(lambda f: ended(f) or
+                           f[2] == "ship" and f[3] == "Beta" and f[14] == "1" and
+                           float(f[1]) > after, until - after)
+        if event is None or event[2] == "state":
+            return event
+        alpha.order(do="hold", target="Beta")
+        over = alpha.wait(ended, 3)
+        if over:
+            return over
+        alpha.act("selfdestruct")
+        over = alpha.wait(ended, 22)    # the count, the explosion and the next ship
+        if over:
+            return over
+    return None
+
+
 def own_address():
     """An address of this PC other than 127.0.0.1: an original server takes one
     player from each."""
@@ -226,11 +249,13 @@ def run(a):
                 answer = (alpha if a.server == "ours" else dedi).act("restart")
             elif "until the round is over" in what:
                 began = time.time()
+                ended = lambda f, after=began: (f[2] == "state" and
+                                                f[3] == "round over" and
+                                                float(f[1]) > after)
                 if words[0] == "fight":
-                    alpha.order(do="attack", target="Beta")
-                over = alpha.wait(lambda f, after=began: f[2] == "state" and
-                                  f[3] == "round over" and float(f[1]) > after,
-                                  600 if words[0] == "fight" else 90)
+                    over = fight(alpha, ended, began + 1200)
+                else:
+                    over = alpha.wait(ended, 90)
                 print(f"after {time.time() - began:.1f} s")
                 answer = "over" if over else "never over"
             elif words[0] == "join":
@@ -346,16 +371,66 @@ def seen(step, side):
     return out
 
 
-def compare(one, two):
-    first, second = [json.load(open(os.path.join(x, "steps.json"), encoding="utf-8"))
-                     for x in (one, two)]
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def usual(values, value, measured, slack=0.0):
+    """Whether a value is within what runs of the original gave. A measured number may be as
+    far outside their range as that range is wide; anything else, a setting for one, must
+    be as in one of them."""
+    texts = [str(v) for v in values]
+    if str(value) in texts:
+        return True
+    alike = [t for t in texts if NUMBER.sub("#", t) == NUMBER.sub("#", str(value))]
+    if not alike:
+        return False
+    for i, x in enumerate(NUMBER.findall(str(value))):
+        known = [float(NUMBER.findall(t)[i]) for t in alike]
+        if not measured and float(x) in known:
+            continue
+        if not measured:
+            return False
+        room = max(known) - min(known) + slack
+        if not min(known) - room <= float(x) <= max(known) + room:
+            return False
+    return True
+
+
+def load(folder):
+    with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def compare(one, two, more=()):
+    """Compare two runs. With more runs of the first server, what differs among those does
+    not count as a difference."""
+    first, second = load(one), load(two)
+    others = [load(x) for x in more]
+    for steps, name in zip(others, more):
+        if [p["what"] for p in steps] != [p["what"] for p in first]:
+            print(f"NO COMPARISON: not the same steps in {name}")
+            return 1
     if not first or [p["what"] for p in first] != [q["what"] for q in second]:
         print(f"NO COMPARISON: {len(first)} and {len(second)} steps, or not the same ones"
               f" ({one} | {two})")
         return 1
-    wrong = 0
-    for p, q in zip(first, second):
+    wrong = scatter = 0
+    for n, (p, q) in enumerate(zip(first, second)):
         lines = []
+        same_server = [p] + [steps[n] for steps in others]
+        noise = []
+
+        def differs(side, key, get, slack=0.0):
+            a, b = get(p, side).get(key), get(q, side).get(key)
+            line = f"{side} sees {key}: {a} | {b}"
+            known = [get(x, side)[key] for x in same_server if key in get(x, side)]
+            known_all = len(known) == len(same_server)
+            if others and known_all and b is not None and usual(
+                    known, b, slack > 0 or key == "scores", slack):
+                noise.append(line)
+            else:
+                lines.append(line)
+
         for side in ("alpha", "beta"):
             for run, step in (("first", p), ("second", q)):
                 for error in (step.get(side) or {}).get("errors", []):
@@ -371,20 +446,24 @@ def compare(one, two):
         if "hurt" in p["look"]:
             for side in ("alpha", "beta"):
                 a, b = health(p, side), health(q, side)
-                lines += [f"{side} sees {k}: {a.get(k)} | {b.get(k)}"
-                          for k in sorted(set(a) | set(b))
-                          if k not in a or k not in b or abs(a[k] - b[k]) > SLACK]
+                for k in sorted(set(a) | set(b)):
+                    if k not in a or k not in b or abs(a[k] - b[k]) > SLACK:
+                        differs(side, k, health, SLACK)
         if p["answer"] != q["answer"]:
             lines.append(f"answer: {p['answer']} | {q['answer']}")
         for side in ("alpha", "beta"):
             a, b = seen(p, side), seen(q, side)
-            lines += [f"{side} sees {k}: {a.get(k)} | {b.get(k)}"
-                      for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+            for k in sorted(set(a) | set(b)):
+                if a.get(k) != b.get(k):
+                    differs(side, k, seen)
         wrong += bool(lines)
-        print(("DIFFERS " if lines else "same    ") + p["what"])
-        for line in lines:
+        scatter += bool(noise and not lines)
+        print(("DIFFERS " if lines else "scatter " if noise else "same    ") + p["what"])
+        for line in lines + ["(scatter) " + x for x in noise]:
             print("          " + line)
-    print(f"{len(first)} steps, {wrong} differ ({one} | {two})")
+    print(f"{len(first)} steps, {wrong} differ"
+          + (f", {scatter} within the scatter of {len(others) + 1} runs" if others else "")
+          + f" ({one} | {two})")
     return wrong or len(first) != len(second)
 
 
@@ -400,9 +479,11 @@ def main():
     ap.add_argument("--copy", default="client", help="the copy of the game Alpha uses")
     ap.add_argument("--out")
     ap.add_argument("--compare", nargs=2, metavar="RESULTS")
+    ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
+                    help="more runs on the first server: what differs among them is noise")
     a = ap.parse_args()
     if a.compare:
-        return 1 if compare(*a.compare) else 0
+        return 1 if compare(*a.compare, a.scatter) else 0
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
     run(a)

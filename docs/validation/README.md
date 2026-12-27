@@ -59,6 +59,7 @@ In order of weight:
 - A test of our own that passes shows that we do what we meant to, not that the original
   does it. It keeps a check at `In progress`.
 - Run the original against itself first: its own scatter sets the tolerance.
+  `stock_controls.py --compare ORIGINAL OURS --scatter ORIGINAL2 ORIGINAL3` does that.
 - The event has to have happened. Two runs in which nothing was hit, nobody died or the
   round never ended prove nothing, however alike they are.
 - Compare how a fight goes, not only how it ends: errors can cancel each other out.
