@@ -10,28 +10,31 @@
 
 static f32 axis(bc_vec3_t v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
-static bool filled(const bc_hull_shape_t *h, bc_vec3_t p)
+/* The number of the cell a point is in, or -1 outside the box. */
+static int cell_at(const bc_hull_shape_t *h, bc_vec3_t p)
 {
     int cell[3];
     for (int i = 0; i < 3; i++) {
         f32 low = axis(h->low, i), size = axis(h->high, i) - low;
         f32 at = (axis(p, i) - low) / size * (f32)h->cells[i];
-        if (!(at >= 0.0f) || at >= (f32)h->cells[i]) return false;
+        if (!(at >= 0.0f) || at >= (f32)h->cells[i]) return -1;
         cell[i] = (int)at;
     }
-    int n = (cell[2] * h->cells[1] + cell[1]) * h->cells[0] + cell[0];
-    return (h->filled[n / 8] >> (n % 8)) & 1;
+    return (cell[2] * h->cells[1] + cell[1]) * h->cells[0] + cell[0];
 }
 
-/* The part of a line, from 0 to 1, that is within the box. */
-static bool clip(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way,
+static bool filled(const bc_hull_shape_t *h, int cell)
+{
+    return cell >= 0 && ((h->filled[cell / 8] >> (cell % 8)) & 1);
+}
+
+/* Cut a stretch of a line down to the part of it that is within a box. */
+static bool clip(bc_vec3_t box_low, bc_vec3_t box_high, bc_vec3_t from, bc_vec3_t way,
                  f32 *first, f32 *last)
 {
-    *first = 0.0f;
-    *last = 1.0f;
     for (int i = 0; i < 3; i++) {
         f32 at = axis(from, i), d = axis(way, i);
-        f32 low = axis(h->low, i), high = axis(h->high, i);
+        f32 low = axis(box_low, i), high = axis(box_high, i);
         if (fabsf(d) < 1e-9f) {
             if (at < low || at > high) return false;
             continue;
@@ -44,13 +47,30 @@ static bool clip(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way,
     return *first <= *last;
 }
 
+/* The middle of the way of a line through a cell: the hull is somewhere in it. */
+static f32 cell_middle(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec3_t way,
+                       f32 fallback)
+{
+    int x = cell % h->cells[0], y = cell / h->cells[0] % h->cells[1];
+    int z = cell / h->cells[0] / h->cells[1];
+    bc_vec3_t size = { (h->high.x - h->low.x) / (f32)h->cells[0],
+                       (h->high.y - h->low.y) / (f32)h->cells[1],
+                       (h->high.z - h->low.z) / (f32)h->cells[2] };
+    bc_vec3_t low = { h->low.x + size.x * (f32)x, h->low.y + size.y * (f32)y,
+                      h->low.z + size.z * (f32)z };
+    f32 in = -1e9f, out = 1e9f;
+    if (!clip(low, bc_vec3_add(low, size), from, way, &in, &out)) return fallback;
+    return (in + out) * 0.5f;
+}
+
 bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
                    bc_vec3_t *point)
 {
     const bc_hull_shape_t *h = &cls->hull;
     bc_vec3_t way = bc_vec3_sub(to, from);
-    f32 len = bc_vec3_len(way), first, last;
-    if (!h->known || !(len > 0.0f) || !clip(h, from, way, &first, &last)) return false;
+    f32 len = bc_vec3_len(way), first = 0.0f, last = 1.0f;
+    if (!h->known || !(len > 0.0f) ||
+        !clip(h->low, h->high, from, way, &first, &last)) return false;
 
     f32 step = 1e9f;
     for (int i = 0; i < 3; i++) {
@@ -60,8 +80,12 @@ bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
     step *= STEP / len;
     for (f32 t = first; ; t += step) {
         if (t > last) t = last;
-        bc_vec3_t p = bc_vec3_add(from, bc_vec3_scale(way, t));
-        if (filled(h, p)) { *point = p; return true; }
+        int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
+        if (filled(h, cell)) {
+            t = cell_middle(h, cell, from, way, t);
+            *point = bc_vec3_add(from, bc_vec3_scale(way, t));
+            return true;
+        }
         if (t >= last || t + step <= t) return false;
     }
 }

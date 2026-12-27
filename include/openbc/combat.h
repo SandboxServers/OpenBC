@@ -322,6 +322,10 @@ void bc_combat_tractor_tick(bc_ship_state_t *ship,
  * Returns true if added, false if queue full or already queued. */
 bool bc_repair_add(bc_ship_state_t *ship, u8 subsys_idx);
 
+/* A click in the repair list: a system a team is on goes to the end of the queue,
+ * one that waits to the front. Nothing if it is not listed. */
+void bc_repair_toggle(bc_ship_state_t *ship, const bc_ship_class_t *cls, u8 subsys_idx);
+
 /* Remove a subsystem from the repair queue. */
 void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx);
 

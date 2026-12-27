@@ -463,6 +463,14 @@ static json_value_t *json_open(const char *path)
     return root;
 }
 
+/* Data that does not fit is refused: a ship left out in silence is hard to find. */
+static bool too_many(size_t n, int limit, const char *what)
+{
+    if (n <= (size_t)limit) return false;
+    fprintf(stderr, "ship_data: %d %s, and there is room for %d\n", (int)n, what, limit);
+    return true;
+}
+
 bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 {
     memset(reg, 0, sizeof(*reg));
@@ -474,7 +482,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     json_value_t *ships = json_get(root, "ships");
     if (ships && ships->type == JSON_ARRAY) {
         size_t n = json_array_len(ships);
-        if ((int)n > BC_MAX_SHIPS) n = BC_MAX_SHIPS;
+        if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(root); return false; }
         reg->ship_count = (int)n;
         for (size_t i = 0; i < n; i++) {
             load_ship(&reg->ships[i], json_array_get(ships, i));
@@ -485,7 +493,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     json_value_t *projs = json_get(root, "projectiles");
     if (projs && projs->type == JSON_ARRAY) {
         size_t n = json_array_len(projs);
-        if ((int)n > BC_MAX_PROJECTILES) n = BC_MAX_PROJECTILES;
+        if (too_many(n, BC_MAX_PROJECTILES, "projectiles")) { json_free(root); return false; }
         reg->projectile_count = (int)n;
         for (size_t i = 0; i < n; i++) {
             load_projectile(&reg->projectiles[i], json_array_get(projs, i));
@@ -542,7 +550,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     json_value_t *ships_arr = json_get(manifest, "ships");
     if (ships_arr && ships_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(ships_arr);
-        if ((int)n > BC_MAX_SHIPS) n = BC_MAX_SHIPS;
+        if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(manifest); return false; }
 
         for (size_t i = 0; i < n; i++) {
             const char *folder = json_string(json_array_get(ships_arr, i));
@@ -621,7 +629,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     json_value_t *projs_arr = json_get(manifest, "projectiles");
     if (projs_arr && projs_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(projs_arr);
-        if ((int)n > BC_MAX_PROJECTILES) n = BC_MAX_PROJECTILES;
+        if (too_many(n, BC_MAX_PROJECTILES, "projectiles")) { json_free(manifest); return false; }
 
         for (size_t i = 0; i < n; i++) {
             const char *file_base = json_string(json_array_get(projs_arr, i));

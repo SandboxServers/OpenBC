@@ -2,7 +2,10 @@
 """Put the shape of each ship's hull, as measured on a running original, in the data.
 
   stock_lab.py LAB dedi --survey 2 --seconds 15 --log shapes.log
-  hull_shapes.py shapes.log data/vanilla-1.1
+  hull_shapes.py shapes.log data/vanilla-1.1 [24 40 12]
+
+The three numbers are the cells across, along and up, if the survey was told others
+(--cells "48 80 48").
 
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
 forward, up), and which cells of a grid laid over it the hull passes through. Each
@@ -12,11 +15,13 @@ import json
 import os
 import sys
 
-CELLS = (24, 40, 12)
+DIGITS = 120        # of a layer in one line
 
 
 def main():
-    log, data = sys.argv[1:]
+    log, data = sys.argv[1:3]
+    cells = [int(n) for n in sys.argv[3:]] or [24, 40, 12]
+    parts = cells[0] * cells[1] // 4 // DIGITS
     boxes, layers = {}, {}
     with open(log, encoding="latin-1") as f:
         for line in f:
@@ -29,12 +34,13 @@ def main():
         path = os.path.join(data, "ships", folder)
         with open(os.path.join(path, "ship.json"), encoding="utf-8") as f:
             species = json.load(f)["species_id"]
-        half = layers.get(species, {})
-        if species not in boxes or len(half) != 2 * CELLS[2]:
+        found = layers.get(species, {})
+        if species not in boxes or len(found) != parts * cells[2]:
             print(f"{folder}: not measured")
             continue
-        shape = {"low": boxes[species][0], "high": boxes[species][1], "cells": CELLS,
-                 "filled": [half[2 * z] + half[2 * z + 1] for z in range(CELLS[2])]}
+        shape = {"low": boxes[species][0], "high": boxes[species][1], "cells": cells,
+                 "filled": ["".join(found[parts * z + n] for n in range(parts))
+                            for z in range(cells[2])]}
         with open(os.path.join(path, "hull.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(shape, f, indent=2)
             f.write("\n")

@@ -651,6 +651,27 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
+/* With nobody there, a round that is over makes way for a new one, and the clock of
+ * the next waits for its first player. The original does neither: once its time is
+ * up nobody can join until its operator starts another round. */
+void bc_keep_empty_server_open(void)
+{
+    if (g_game_ended) {
+        LOG_INFO("game", "Everybody has left: ready for a new round");
+        reset_round_for_restart();
+    } else if (g_time_limit > 0) {
+        g_round_end_time = g_game_time + (f32)g_time_limit * 60.0f;
+    }
+}
+
+/* The player who may start a new round: the one here in the lowest slot. */
+static int host_slot(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY) return i;
+    return -1;
+}
+
 static void square_axes(bc_vec3_t *ahead, bc_vec3_t *above)
 {
     bc_vec3_t fwd = bc_vec3_normalize(*ahead);
@@ -1507,9 +1528,21 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
     }
 
-    case BC_OP_REPAIR_PRIORITY:
+    case BC_OP_REPAIR_PRIORITY: {
+        /* A click in the engineering menu; the system's number comes last. */
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+        if (cls && peer->has_ship && payload_len == 21) {
+            u32 id = (u32)payload[17] | (u32)payload[18] << 8 |
+                     (u32)payload[19] << 16 | (u32)payload[20] << 24;
+            for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+                if (peer->ship.subsys_obj_id[i] != (i32)id || id == 0) continue;
+                bc_repair_toggle(&peer->ship, cls, (u8)i);
+                break;
+            }
+        }
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
+    }
 
     case BC_OP_SET_PHASER_LEVEL: {
         bc_phaser_level_event_t pl;
@@ -1868,10 +1901,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Restart game: server-authoritative reset + broadcast --- */
     case BC_MSG_RESTART: {
-        /* Only the host (slot 1, first human player) can restart.
+        /* Only the host can restart: the first player still here.
          * Stock BC gates this via host-only UI. Dedicated server must
          * enforce sender authorization server-side. */
-        if (peer_slot != 1) {
+        if (peer_slot != host_slot()) {
             LOG_WARN("game", "slot=%d non-host restart rejected", peer_slot);
             break;
         }
@@ -1948,7 +1981,9 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
 
         int owner_slot = find_peer_by_object(requested_id);
-        if (owner_slot > 0 && g_peers.peers[owner_slot].spawn_len > 0) {
+        /* A slot outlives its ships: a lost one's number must not bring the next. */
+        if (owner_slot > 0 && g_peers.peers[owner_slot].spawn_len > 0 &&
+            g_peers.peers[owner_slot].ship.object_id == requested_id) {
             /* Object exists -- resend its cached ObjCreateTeam */
             bc_send_ship_as_it_is(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",

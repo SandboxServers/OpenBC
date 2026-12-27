@@ -86,7 +86,11 @@ KILL = [
     ("do hold", 1, ""),
 ]
 # A round that ends by itself, and the next.
-FRAGS = KILL + [
+# The limit is in ten thousands of points: some six ships.
+FRAGS = [
+    ("target Beta", 1, "gear"),
+    ("fight until the round is over", 3, "round messages"),
+    ("do hold", 1, ""),
     ("chat after the round", 2, "messages"),
     ("restart", 15, "scores lost messages round"),
     ("chat in the next round", 2, "messages"),
@@ -220,10 +224,13 @@ def run(a):
             if words[0] == "restart":
                 # Only the host has a button for it; to ours the first player is that.
                 answer = (alpha if a.server == "ours" else dedi).act("restart")
-            elif words[0] == "until":
+            elif "until the round is over" in what:
                 began = time.time()
+                if words[0] == "fight":
+                    alpha.order(do="attack", target="Beta")
                 over = alpha.wait(lambda f, after=began: f[2] == "state" and
-                                  f[3] == "round over" and float(f[1]) > after, 90)
+                                  f[3] == "round over" and float(f[1]) > after,
+                                  600 if words[0] == "fight" else 90)
                 print(f"after {time.time() - began:.1f} s")
                 answer = "over" if over else "never over"
             elif words[0] == "join":
@@ -232,6 +239,11 @@ def run(a):
                 marks["beta"] = 0
                 answer = "joined"
             elif words[0] == "leave":
+                beta.act("quit", 3)         # killed, it would stay in the game a while
+                try:
+                    beta.process.wait(20)
+                except subprocess.TimeoutExpired:
+                    print("Beta did not quit by itself")
                 beta.__exit__()
                 games.remove(beta)
                 sides = {"alpha": alpha}
@@ -280,6 +292,23 @@ def run(a):
             json.dump(done, f, indent=1)
 
 
+# Points of a percentage by which hull and shields may differ after a step.
+SLACK = 10.0
+
+
+def health(step, side):
+    """Every ship's hull and shields on a side's screen, in percent."""
+    out = {}
+    for name, ship in ((step.get(side) or {}).get("ships") or {}).items():
+        hull = {"*": "100", "-": None, None: None}.get(ship["hull"], ship["hull"])
+        if hull is not None:
+            out[f"{name}'s hull"] = float(hull)
+        for i, x in enumerate((ship["shields"] or "").split(",")):
+            if x:
+                out[f"{name}'s shield {i}"] = float(x)
+    return out
+
+
 def seen(step, side):
     """What a side saw after a step, as far as it must not differ."""
     s = step.get(side)
@@ -320,9 +349,27 @@ def seen(step, side):
 def compare(one, two):
     first, second = [json.load(open(os.path.join(x, "steps.json"), encoding="utf-8"))
                      for x in (one, two)]
+    if not first or [p["what"] for p in first] != [q["what"] for q in second]:
+        print(f"NO COMPARISON: {len(first)} and {len(second)} steps, or not the same ones"
+              f" ({one} | {two})")
+        return 1
     wrong = 0
     for p, q in zip(first, second):
         lines = []
+        for side in ("alpha", "beta"):
+            for run, step in (("first", p), ("second", q)):
+                for error in (step.get(side) or {}).get("errors", []):
+                    lines.append(f"{side}'s pilot failed in the {run}: {error}")
+            if bool(p.get(side)) != bool(q.get(side)):
+                lines.append(f"{side} was there in one only")
+        for answer in {p["answer"], q["answer"]} & {"failed", "no answer", "no ship"}:
+            lines.append(f"the order was not carried out: {answer}")
+        if "hurt" in p["look"]:
+            for side in ("alpha", "beta"):
+                a, b = health(p, side), health(q, side)
+                lines += [f"{side} sees {k}: {a.get(k)} | {b.get(k)}"
+                          for k in sorted(set(a) | set(b))
+                          if k not in a or k not in b or abs(a[k] - b[k]) > SLACK]
         if p["answer"] != q["answer"]:
             lines.append(f"answer: {p['answer']} | {q['answer']}")
         for side in ("alpha", "beta"):

@@ -525,8 +525,9 @@ def power_sliders(f):
 
 
 def kill_and_return(f):
-    """A ship is shot to pieces, the right player gets it, and it comes back."""
-    f.serve("--frag-limit", "50")
+    """A ship is shot to pieces, the right player gets it, and it comes back.
+    A limit of 1 is ten thousand points, not one kill: the fight goes on."""
+    f.serve("--frag-limit", "1")
     seconds = 60
     f.wait(f.fly(seconds, count=2, ship="sovereign,shuttle", behavior="attack,idle",
                  pos="0,0,0/0,26,0", respawn=5), seconds)
@@ -557,8 +558,11 @@ def melee(f, count=6, seconds=75):
             len(set(re.findall(r"(\w+): \w+ 0x\w+ at \(", log))) == count)
     f.check("shots were fired", "phasers on" in log and "torpedo 1" in log)
     kills = re.findall(r"destroyed by player (-?\d+)", log)
-    f.check("no death without a cause", all(k != "-1" for k in kills),
-            f"{len(kills)} deaths, by {' '.join(kills) or 'nobody'}")
+    if kills:
+        f.check("no death without a cause", all(k != "-1" for k in kills),
+                f"{len(kills)} deaths, by {' '.join(kills)}")
+    else:
+        f.checks.append(("no death without a cause", "unavailable", "nobody died"))
 
 
 def late_joiner(f):
@@ -575,6 +579,21 @@ def late_joiner(f):
     f.check("the late one sees everybody", {"Bot", "Bot2", "Bot3"} <= names,
             " ".join(sorted(names)))
     f.standard_checks(("bots2",))
+
+
+def empty_then_full(f):
+    """The time of an empty server does not run out, and it takes as many as it says."""
+    if f.stock:
+        raise Unavailable("the original stays shut once its time is up")
+    f.serve("--time-limit", "1", "--max", "3")
+    f.watch(66)
+    f.wait(f.fly(8, count=4, ship="shuttle", behavior="idle",
+                 pos="0,0,0/40,0,0/80,0,0/120,0,0"), 8)
+    f.watch(1)
+    log = open(f.path("server.log"), encoding="utf-8", errors="replace").read()
+    f.check("open after its time has passed", "spawned object" in log)
+    f.check("two seats, two players", log.count("spawned object") == 2,
+            f"{log.count('spawned object')} got a ship")
 
 
 def captured_stock_hits(f):
@@ -660,7 +679,8 @@ def bot_attacks_client(f):
 WITH_CLIENT = [client_rams_bot, client_fires_phasers, client_fires_torpedoes,
                bot_attacks_client]
 FIGHTS = [ram, ram_two_contacts, phaser_volley, torpedo_salvo, power_sliders,
-          kill_and_return, melee, late_joiner, captured_stock_hits]
+          kill_and_return, melee, late_joiner, empty_then_full,
+          captured_stock_hits]
 NO_GAME = {captured_stock_hits}
 PROJECTILES = []
 

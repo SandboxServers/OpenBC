@@ -1,6 +1,8 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/opcodes.h"
+#include "openbc/game_builders.h"
+#include "openbc/ship_state.h"
 
 #include <string.h>
 
@@ -77,6 +79,16 @@ TEST(restart_requires_host_slot)
     CHECK(saw_opcode_within(&host, BC_MSG_RESTART, 2000));
     CHECK(saw_opcode_within(&guest, BC_MSG_RESTART, 2000));
 
+    /* The host leaves: the next in line can go on. */
+    test_client_disconnect(&host);
+    host_ok = false;
+    test_client_drain(&guest, 600);
+    {
+        const u8 restart[1] = { BC_MSG_RESTART };
+        CHECK(test_client_send_reliable(&guest, restart, (int)sizeof(restart)));
+    }
+    CHECK(saw_opcode_within(&guest, BC_MSG_RESTART, 2000));
+
 cleanup:
     if (guest_ok) test_client_disconnect(&guest);
     if (host_ok) test_client_disconnect(&host);
@@ -85,9 +97,61 @@ cleanup:
     if (net_ok) bc_net_shutdown();
     ASSERT(fail == 0);
 
-#undef CHECK
 }
+
+static bool spawn_and_ask(bc_test_client_t *owner, bc_test_client_t *other,
+                          i32 own_id, i32 asked_id, bool *answered)
+{
+    u8 blob[21], msg[64];
+    i32 cls = 0x00008008;
+    memset(blob, 0, sizeof(blob));
+    memcpy(blob, &cls, 4);
+    memcpy(blob + 4, &own_id, 4);
+    blob[8] = 3;
+    int len = bc_build_object_create_team(msg, sizeof(msg), 0, 0, blob, sizeof(blob));
+    if (len <= 0 || !test_client_send_reliable(owner, msg, len)) return false;
+    if (!saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 2000)) return false;
+    test_client_drain(other, 300);
+
+    u8 ask[5] = { BC_OP_REQUEST_OBJ, (u8)asked_id, (u8)(asked_id >> 8),
+                  (u8)(asked_id >> 16), (u8)(asked_id >> 24) };
+    if (!test_client_send_reliable(other, ask, (int)sizeof(ask))) return false;
+    *answered = saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 800);
+    return true;
+}
+
+/* Asking for a ship that is gone must not bring the one its player flies now. */
+TEST(a_lost_ships_number_brings_no_other)
+{
+    bool srv_ok = false, a_ok = false, b_ok = false, answered = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a, b;
+
+    CHECK(bc_net_init());
+    CHECK(test_server_start(&srv, RESTART_PORT + 1, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&a, RESTART_PORT + 1, "Owner", 0, GAME_DIR));
+    a_ok = true;
+    CHECK(test_client_connect(&b, RESTART_PORT + 1, "Other", 1, GAME_DIR));
+    b_ok = true;
+    test_client_drain(&b, 250);
+
+    i32 first = bc_make_ship_id(0);
+    CHECK(spawn_and_ask(&a, &b, first, first, &answered) && answered);
+    CHECK(spawn_and_ask(&a, &b, first + 64, first, &answered) && !answered);
+    CHECK(spawn_and_ask(&a, &b, first + 128, first + 128, &answered) && answered);
+cleanup:
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
+#undef CHECK
 
 TEST_MAIN_BEGIN()
     RUN(restart_requires_host_slot);
+    RUN(a_lost_ships_number_brings_no_other);
 TEST_MAIN_END()

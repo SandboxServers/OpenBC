@@ -1134,6 +1134,51 @@ TEST(repair_removes_when_full)
     ASSERT_EQ(ship.repair_count, 0); /* removed from queue */
 }
 
+/* A click in the engineering menu: to the end if a team is on it, else to the front. */
+TEST(repair_clicks_reorder_the_queue)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int teams = cls->num_repair_teams;
+    ASSERT(teams > 0 && teams + 2 < cls->subsystem_count);
+    for (int i = 0; i < teams + 2; i++) {
+        ship.subsystem_hp[i] = 1.0f;
+        bc_repair_add(&ship, (u8)i);
+    }
+    u8 waiting = (u8)(teams + 1);
+    bc_repair_toggle(&ship, cls, waiting);
+    ASSERT_EQ_INT(ship.repair_queue[0], waiting);
+    ASSERT_EQ_INT(ship.repair_queue[1], 0);
+    ASSERT_EQ_INT(ship.repair_queue[teams + 1], teams);
+    bc_repair_tick(&ship, cls, 0.1f, NULL, 0, NULL);
+    ASSERT(ship.subsystem_hp[waiting] > 1.0f);
+    ASSERT(ship.subsystem_hp[teams] == 1.0f);
+
+    bc_repair_toggle(&ship, cls, waiting);
+    ASSERT_EQ_INT(ship.repair_queue[teams + 1], waiting);
+    ASSERT_EQ_INT(ship.repair_queue[0], 0);
+    bc_repair_toggle(&ship, cls, 60);           /* not on the list */
+    ASSERT_EQ_INT(ship.repair_count, teams + 2);
+}
+
+TEST(data_that_does_not_fit_is_refused)
+{
+    static bc_game_registry_t reg;
+    const char *path = "test_registry_too_many.json";
+    for (int ships = BC_MAX_SHIPS; ships <= BC_MAX_SHIPS + 1; ships++) {
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fputs("{\"ships\":[", f);
+        for (int i = 0; i < ships; i++) fputs(i ? ",{}" : "{}", f);
+        fputs("],\"projectiles\":[]}", f);
+        fclose(f);
+        bool loaded = bc_registry_load(&reg, path);
+        remove(path);
+        ASSERT(loaded == (ships == BC_MAX_SHIPS));
+    }
+}
+
 TEST(repair_auto_queue_takes_anything_damaged)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -1239,6 +1284,8 @@ TEST_MAIN_BEGIN()
     RUN(no_tractor_when_cloaked);
     RUN(repair_heals_subsystem);
     RUN(repair_removes_when_full);
+    RUN(repair_clicks_reorder_the_queue);
+    RUN(data_that_does_not_fit_is_refused);
     RUN(repair_auto_queue_takes_anything_damaged);
     RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);

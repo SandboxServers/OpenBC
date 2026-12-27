@@ -566,7 +566,8 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         return;
     }
 
-    slot = bc_peers_add(&g_peers, from);
+    /* The seats the server list shows are the seats there are. */
+    slot = g_peers.count - 1 >= g_info.maxplayers ? -1 : bc_peers_add(&g_peers, from);
     if (slot < 0) {
         LOG_WARN("net", "Server full, sending BootPlayer to %s", addr_str);
         g_stats.boots_full++;

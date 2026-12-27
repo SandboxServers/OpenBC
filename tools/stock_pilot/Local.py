@@ -37,7 +37,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "team", "at", "do", "target", "survey", "often", "banks", "act")
+WORDS = ("ship", "system", "time", "frags", "team", "at", "do", "target", "survey", "cells", "often", "banks", "act")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -234,6 +234,8 @@ def Pilot():
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
+            pHosted = App.MultiplayerGame_Cast(pGame)
+            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers())
         if Multiplayer.MissionShared.g_bGameOver:
             State("round over")
         else:
@@ -348,7 +350,8 @@ def Watch():
 # The hull of each ship: the box around it, and which cells of a grid laid over
 # that box it passes through. Whether a line hits the hull is all the game tells a
 # script, so the box is found by moving lines in from outside.
-CELLS = (24, 40, 12)
+CELLS = [24, 40, 12]
+DIGITS = 120                # of a layer in one line of the log
 SLICE = 0.3                 # seconds of measuring in a tick
 RAYS = 40
 g_lShape = None             # ship number, ship, step, place in the step, box
@@ -385,8 +388,8 @@ def MoveIn(pShip, fRadius, iAxis, iSide, iRow, fBest):
     return fBest
 
 
-# Half a layer of the grid, four cells to a digit.
-def Cells(pShip, lLow, lHigh, iZ, iHalf):
+# Part of a layer of the grid, four cells to a digit.
+def Cells(pShip, lLow, lHigh, iZ, iPart):
     lSize = []
     for i in range(3):
         lSize.append((lHigh[i] - lLow[i]) / CELLS[i])
@@ -396,7 +399,8 @@ def Cells(pShip, lLow, lHigh, iZ, iHalf):
     lOut = []
     iBits, iCount = 0, 0
     fZ = lLow[2] + (iZ + 0.5) * lSize[2]
-    for iY in range(iHalf * CELLS[1] / 2, (iHalf + 1) * CELLS[1] / 2):
+    iRows = DIGITS * 4 / CELLS[0]
+    for iY in range(iPart * iRows, (iPart + 1) * iRows):
         fY = lLow[1] + (iY + 0.5) * lSize[1]
         for iX in range(CELLS[0]):
             fX = lLow[0] + (iX + 0.5) * lSize[0]
@@ -419,6 +423,9 @@ def Shapes():
     if g_lShape is None:
         g_vFrom, g_vTo = App.TGPoint3(), App.TGPoint3()
         g_lShape = [0, None, 0, 0, None]
+        if Order("cells", ""):
+            CELLS[:] = map(string.atoi, string.split(Order("cells", "")))
+    iParts = CELLS[0] * CELLS[1] / 4 / DIGITS
     fEnd = time.time() + SLICE
     while time.time() < fEnd:
         iShip, pShip, iStep, iPlace, lBox = g_lShape
@@ -446,9 +453,9 @@ def Shapes():
             g_lShape[2:4] = [7, 0]
         else:
             Log("cells", iShip, iPlace, Cells(pShip, (-lBox[1], -lBox[3], -lBox[5]),
-                (lBox[0], lBox[2], lBox[4]), iPlace / 2, iPlace % 2))
+                (lBox[0], lBox[2], lBox[4]), iPlace / iParts, iPlace % iParts))
             g_lShape[3] = iPlace + 1
-            if g_lShape[3] == CELLS[2] * 2:
+            if g_lShape[3] == CELLS[2] * iParts:
                 pShip.SetDeleteMe(1)
                 g_lShape = [iShip, None, 0, 0, None]
 
@@ -632,7 +639,7 @@ def Named(pShip, sName):
 #   cloak 0|1          tractor MODE_NUMBER    alert 0|1|2
 #   repair NAME_OF_SYSTEM                     a click in the repair list
 #   chat TEXT          teamchat TEXT          selfdestruct
-#   restart            a new round
+#   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
@@ -652,6 +659,22 @@ def Act(pShip, sWhat, lArgs):
         kStream.OpenBuffer(16)
         kStream.WriteChar(chr(Multiplayer.MissionShared.RESTART_GAME_MESSAGE))
         Send(kStream)
+        # A host that does not play is not sent its own messages.
+        if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
+            import MissionLib
+            pMission = MissionLib.GetMission()
+            sName = pMission.GetScript()
+            __import__(sName)
+            import sys
+            sys.modules[sName].RestartGame()
+        return "sent"
+    if sWhat == "quit":
+        pQuit = App.TGIntEvent_Create()
+        pQuit.SetEventType(App.ET_QUIT)
+        pQuit.SetInt(0)
+        pTop = App.TopWindow_GetTopWindow()
+        pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
+        App.g_kEventManager.AddEvent(pQuit)
         return "sent"
     if pShip is None or App.IsNull(pShip):
         return "no ship"

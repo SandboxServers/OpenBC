@@ -204,7 +204,9 @@ def main():
     parser.add_argument("--launcher", help="openbc-play.exe")
     parser.add_argument("--seconds", type=float, default=60)
     parser.add_argument("--system", type=int, default=3)
+    parser.add_argument("--mission", default="Mission1", help="Mission2 or 3 for teams")
     parser.add_argument("--survey", type=int, default=0)
+    parser.add_argument("--cells", default="", help="grid for --survey 2")
     parser.add_argument("--often", type=int, default=0)
     parser.add_argument("--address", default="127.0.0.1")
     parser.add_argument("--name", default="Stock")
@@ -214,7 +216,8 @@ def main():
     parser.add_argument("--target", default="nearest")
     a = parser.parse_args()
     if a.role == "dedi":
-        game = dedi(a.lab, a.log, a.launcher, a.system, survey=a.survey, often=a.often)
+        game = dedi(a.lab, a.log, a.launcher, a.system, a.mission, survey=a.survey, cells=a.cells,
+                    often=a.often)
     else:
         game = client(a.lab, a.log, a.launcher, a.address, a.name,
                       ship=a.ship, at=a.at, do=a.do, target=a.target)

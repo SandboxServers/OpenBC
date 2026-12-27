@@ -89,13 +89,14 @@ static void usage(const char *prog)
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Max players (default: 6)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
-        "  --frag-limit <n>   Frag/kill limit (default: none)\n"
-        "  --score-limit      Use score threshold (fragLimit*10000)\n"
-        "  --kill-limit       Use kill threshold for --frag-limit\n"
+        "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
+        "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
+        "  --kill-limit       Count kills for --frag-limit instead\n"
         "  --collision        Enable collision damage (default)\n"
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    Enable friendly fire\n"
         "  --no-friendly-fire Disable friendly fire (default)\n"
+        "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
@@ -374,6 +375,8 @@ int main(int argc, char **argv)
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
+        } else if (strcmp(argv[i], "--no-checksum") == 0) {
+            g_no_checksum = true;
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
@@ -512,6 +515,11 @@ int main(int argc, char **argv)
         if (json_count == 1) {
             manifest_path = auto_path;
             LOG_INFO("init", "Auto-detected manifest: %s", manifest_path);
+        } else if (json_count > 1 && !g_no_checksum) {
+            LOG_ERROR("init", "%d manifests in manifests/: choose one with --manifest,"
+                      " or give --no-checksum", json_count);
+            bc_log_shutdown();
+            return 1;
         }
     }
 
@@ -622,6 +630,10 @@ int main(int argc, char **argv)
             data_path = auto_json;
             data_is_dir = false;
             LOG_INFO("init", "Auto-detected data registry: %s", data_path);
+        } else if (dir_count + json_count > 1) {
+            LOG_ERROR("init", "Several sets of ship data in data/: choose one with --data");
+            bc_log_shutdown();
+            return 1;
         }
     } else {
 #ifdef _WIN32
@@ -647,8 +659,9 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
         } else {
-            LOG_WARN("init", "Failed to load ship registry: %s", data_path);
-            LOG_WARN("init", "  Running in relay-only mode (no damage authority)");
+            LOG_ERROR("init", "Failed to load ship registry: %s", data_path);
+            bc_log_shutdown();
+            return 1;
         }
     }
 
@@ -889,6 +902,7 @@ int main(int argc, char **argv)
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
+            if (players_present() == 0) bc_keep_empty_server_open();
             tick_counter++;
 
             /* Every 30 ticks (~1 second): retransmit, timeout, master heartbeat */

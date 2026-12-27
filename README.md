@@ -93,11 +93,13 @@ Options:
   --system <n>       Star system index 1-9 (default: 1)
   --max <n>          Max players (default: 6)
   --time-limit <n>   Time limit in minutes
-  --frag-limit <n>   Frag/kill limit
+  --frag-limit <n>   Points that end the round, in ten thousands (as stock)
+  --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
   --friendly-fire    Enable friendly fire
   --no-friendly-fire Disable friendly fire (default)
+  --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating

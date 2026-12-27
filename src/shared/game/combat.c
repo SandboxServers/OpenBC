@@ -719,7 +719,14 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
         if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
     }
-    hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
+    f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
+
+    /* What lost systems had no health for hits once more, unless the shot already
+     * spent its second hit on getting through a shield. */
+    if (strike == BC_STRIKE_HULL && left > 0.0f && target->alive) {
+        if (shot->shrinks) radius *= left / damage;
+        hurt_ship(target, cls, left, radius, at, 1.0f, shot->spare_hull);
+    }
     return true;
 }
 
@@ -1130,6 +1137,19 @@ void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx)
             return;
         }
     }
+}
+
+void bc_repair_toggle(bc_ship_state_t *ship, const bc_ship_class_t *cls, u8 subsys_idx)
+{
+    int at = 0, last = ship->repair_count - 1;
+    while (at <= last && ship->repair_queue[at] != subsys_idx) at++;
+    if (at > last) return;
+    if (at < cls->num_repair_teams) {
+        for (; at < last; at++) ship->repair_queue[at] = ship->repair_queue[at + 1];
+    } else {
+        for (; at > 0; at--) ship->repair_queue[at] = ship->repair_queue[at - 1];
+    }
+    ship->repair_queue[at] = subsys_idx;
 }
 
 /* Append a repair-queue transition to the caller's output array (if any). */

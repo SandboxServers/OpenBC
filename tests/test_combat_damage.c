@@ -327,7 +327,7 @@ TEST(hulls_can_be_traced)
         ASSERT(at.z >= h->low.z && at.z <= h->high.z);
         f32 top = at.z;
         ASSERT(bc_hull_trace(cls, below, above, &at));
-        ASSERT(at.z <= top);
+        ASSERT(at.z <= top + 0.001f);
         /* Past the ship, and short of it */
         ASSERT(!bc_hull_trace(cls, (bc_vec3_t){ h->high.x + 0.1f, 50.0f, 0.0f },
                               (bc_vec3_t){ h->high.x + 0.1f, -50.0f, 0.0f }, &at));
@@ -402,6 +402,43 @@ TEST(shots_stop_at_the_hull)
     ASSERT(!bc_combat_apply_shot(&ship, cls, &shot));
 }
 
+/* A cell says only that the hull is somewhere in it: the middle is the best guess. */
+TEST(hull_hits_are_in_the_middle_of_a_cell)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    cls.hull.known = true;
+    cls.hull.low = (bc_vec3_t){ -1.0f, -4.0f, -1.0f };
+    cls.hull.high = (bc_vec3_t){ 1.0f, 4.0f, 1.0f };
+    cls.hull.cells[0] = cls.hull.cells[2] = 1;
+    cls.hull.cells[1] = 8;
+    cls.hull.filled[0] = 1 << 2;                      /* y from -2 to -1 */
+    bc_vec3_t at;
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, -20, 0 }, (bc_vec3_t){ 0, 20, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, 20, 0 }, (bc_vec3_t){ 0, -20, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+    /* A line that ends just inside the cell */
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, -20, 0 }, (bc_vec3_t){ 0, -1.9f, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+}
+
+/* What a lost system had no health for hits the ship once more. */
+TEST(damage_left_over_hits_again)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    int sensors = part_named(cls, "Sensor Array");
+    bc_ship_state_t ship;
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[sensors] = 30.0f;
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       100.0f, 0.15f, false, false };
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot));
+    ASSERT(ship.subsystem_hp[sensors] == 0.0f);
+    ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -417,4 +454,6 @@ TEST_MAIN_BEGIN()
     RUN(pulse_weapons_have_a_projectile);
     RUN(low_shots_from_ahead_meet_the_bottom_shield);
     RUN(shots_stop_at_the_hull);
+    RUN(hull_hits_are_in_the_middle_of_a_cell);
+    RUN(damage_left_over_hits_again);
 TEST_MAIN_END()

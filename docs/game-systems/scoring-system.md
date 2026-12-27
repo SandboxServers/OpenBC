@@ -72,9 +72,8 @@ The server holds a map from `target_ship_id → bc_target_ledger_t`. Entries are
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `frag_limit` | `i32` | Kill threshold; `-1` = no limit |
-| `score_limit` | `i32` | Score threshold; `-1` = no limit (mutually exclusive with frag_limit per gamemode setting) |
-| `use_score_limit` | `bool` | If true, score-limit mode applies (`score >= frag_limit * 10000`) |
+| `frag_limit` | `i32` | What ends the round: tens of thousands of points, or kills; `-1` = no limit |
+| `use_score_limit` | `bool` | Points (`score >= frag_limit * 10000`) if true, kills if false. Every stock mission players can pick sets it, so points are the default; `--kill-limit` counts kills |
 | `time_limit_seconds` | `i32` | Round time limit in seconds; `-1` = no limit |
 | `end_time_absolute` | `i32` | Absolute game-clock value when the round ends (sent on join) |
 | `game_over` | `bool` | Set true after END_GAME has been broadcast |

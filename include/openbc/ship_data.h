@@ -104,7 +104,7 @@ typedef struct {
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
-#define BC_HULL_MAX_CELLS (24 * 40 * 12)
+#define BC_HULL_MAX_CELLS (48 * 80 * 48)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
