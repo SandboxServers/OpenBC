@@ -24,6 +24,7 @@ from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -51,7 +52,7 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
-                             minimize=self.role == "dedi")
+                             minimize=self.role == "dedi" or MINIMIZE)
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
