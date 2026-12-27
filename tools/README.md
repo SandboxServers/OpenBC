@@ -6,6 +6,7 @@
 |------|------|---------|
 | `manifest.c` → `openbc-hash.exe` | C (built by `make all`) | Hash manifest CLI: generate, verify, hash-string, hash-file |
 | `scrape_bc.py` | Python 3 | Extract ship/projectile data from BC reference scripts → `data/vanilla-1.1/` |
+| `scrape_maps.py` | Python 3 | Planets, suns, asteroids and nebulae of the maps → `data/vanilla-1.1/maps/` |
 | `compare_traces.py` | Python 3 | Compare OBCTRACE binary logs vs reference payloads |
 | `gs_query.py` | Python 3 | GameSpy query diagnostic tool |
 | `ahk/bc-test.ahk` | AutoHotkey v2 | Automate real BC client for manual integration testing ([see README](ahk/README.md)) |
@@ -42,6 +43,14 @@ python3 tools/scrape_bc.py <bc-scripts-dir> -o data/vanilla-1.1/
 **Check the diff before committing regenerated data:** the `part` numbers in `ships/*/serialization.json` come from packet captures of stock clients, not from the scripts. The scraper does not know them and drops them.
 
 Output: JSON with 16 flyable ships (hull, shields, subsystems, weapon hardpoints) and 15 projectile types (damage, speed, lifetime, guidance).
+
+## scrape_maps.py
+
+```
+python3 tools/scrape_maps.py <bc-scripts-dir> <bc-install-dir> -o data/vanilla-1.1/
+```
+
+Runs the map scripts with a stand-in for the game, and writes what they place to `maps/system-N.json`, N being the number of the map in `SpeciesToSystem.py`. It works for the maps of a mod too. The scripts are really run: only use it on ones you trust.
 
 ## compare_traces.py
 

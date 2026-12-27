@@ -1,0 +1,8 @@
+{
+  "name": "Albirea3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 1500.0, "extent": 3030.4899, "atmosphere": 1500.0},
+    {"kind": "planet", "name": "Albirea 3", "position": [200.49098205566406, 400.28692626953125, -100.74942016601562], "radius": 150.0, "extent": 150.0, "atmosphere": 100.0}
+  ],
+  "nebulae": []
+}

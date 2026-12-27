@@ -76,6 +76,12 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
                                const bc_ship_state_t *target,
                                f32 dt, f32 *hits);
 
+/* What an atmosphere or a nebula does: every shield facing loses shields and, if the
+ * shields are off or one of them is down after that, the hull loses hull. Says whether
+ * the hull was hurt. */
+bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          f32 shields, f32 hull);
+
 /* Stop holding the phasers. Returns the damage for the time on target not yet
  * counted, by bank in hits as above; none without cls and target. */
 f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,

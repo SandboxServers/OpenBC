@@ -681,6 +681,12 @@ int main(int argc, char **argv)
             bc_log_shutdown();
             return 1;
         }
+        if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index))
+            LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
+                     g_world.body_count, g_world.nebula_count);
+        else
+            LOG_WARN("init", "No data for map %d: ships and shots pass through "
+                     "whatever is on it", g_system_index);
     }
 
     if (track_path && !bc_track_open(track_path)) {
@@ -1000,6 +1006,7 @@ int main(int argc, char **argv)
                     /* The copy that shots hit and the other players see */
                     bc_ship_follow_tick(&p->ship, cls,
                                         bc_ship_engine_power(&p->ship, cls), dt);
+                    if (!bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);

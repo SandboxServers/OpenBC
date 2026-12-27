@@ -10,6 +10,7 @@
 #include "openbc/ship_data.h"
 #include "openbc/combat.h"
 #include "openbc/torpedo_tracker.h"
+#include "openbc/world.h"
 #include "openbc/gamespy.h"
 
 #ifdef _WIN32
@@ -66,6 +67,7 @@ extern bc_server_info_t    g_info;
 extern bc_game_registry_t  g_registry;
 extern bool                g_registry_loaded;
 extern bc_torpedo_mgr_t    g_torpedoes;
+extern bc_world_t          g_world;
 
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
