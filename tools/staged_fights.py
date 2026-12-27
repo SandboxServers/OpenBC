@@ -26,6 +26,7 @@ import math
 import os
 import random
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -285,6 +286,17 @@ class Fight:
                 p.wait(5)
             except subprocess.TimeoutExpired:
                 p.kill()
+
+    def mode(self):
+        """What the server says it is doing, as the server browser asks it."""
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(1)
+            try:
+                s.sendto(b"\\status\\", ("127.0.0.1", self.port))
+                answer = s.recv(2048).decode("latin-1").split("\\")
+            except OSError:
+                return None
+        return answer[answer.index("gamemode") + 1] if "gamemode" in answer else None
 
     # --- What came of it ---
 
@@ -601,7 +613,16 @@ def next_round(f):
     if f.stock:
         raise Unavailable("on the original only a host who plays can start a round")
     f.serve("--time-limit", "1", "--restart-after", "3")
-    f.wait(f.fly(78, count=2, ship="galaxy", behavior="idle", pos="0,0,0/40,0,0"), 78)
+    bots = f.fly(78, count=2, ship="galaxy", behavior="idle", pos="0,0,0/40,0,0")
+    modes = []
+    while bots.poll() is None and len(modes) < 300:
+        modes.append(f.mode())
+        f.watch(0.3)
+    f.wait(bots, 78)
+    modes = [m for m in modes if m]
+    changes = [m for i, m in enumerate(modes) if i == 0 or m != modes[i - 1]]
+    f.check("says when it is between rounds",
+            changes == ["openplaying", "debriefing", "openplaying"], str(changes))
     log = open(f.path("server.log"), encoding="utf-8", errors="replace").read()
     before, _, after = log.partition("Next round")
     f.check("the round ended", "Time limit reached" in before)

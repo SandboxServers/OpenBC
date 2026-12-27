@@ -42,6 +42,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
 
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
+    snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
+             g_accept_new_players ? "openplaying" : "debriefing");
 
     /* Rebuild player list: player_0 = "Dedicated Server" (always),
      * then one entry per connected human player. */

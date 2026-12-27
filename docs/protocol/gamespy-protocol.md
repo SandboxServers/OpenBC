@@ -140,6 +140,8 @@ The server registers with master servers by sending periodic heartbeats:
 
 The original sends **nothing when players join or leave**, and nothing at the end of a round. The player count and the game mode only travel in answers to queries.
 
+Asked between rounds, the host answers `gamemode\debriefing`: from the end of a round until it takes new players again. Otherwise it answers `openplaying`.
+
 The original writes port 0, because its game socket is shared with the query code. OpenBC writes its real game port.
 
 ### Master Server Handshake
