@@ -57,6 +57,7 @@ typedef struct {
     f32        hull_hp;          /* same value as the "hull" subsystem_hp slot;
                                   * change it with bc_ship_set_hull_hp() */
     f32        shield_hp[BC_MAX_SHIELD_FACINGS];
+    f32        shield_drained[BC_MAX_SHIELD_FACINGS]; /* by hits since then */
     f32        shield_step_accum; /* seconds since the shields last charged */
     f32        shield_gathered;   /* power they were given since then, in seconds of it */
     f32        subsystem_hp[BC_MAX_SUBSYSTEMS]; /* current HP per subsystem */

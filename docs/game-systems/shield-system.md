@@ -98,6 +98,15 @@ Used when a weapon fires at a ship and the hit point must be projected onto the 
 
 The ellipsoid semi-axes are stored in the ship's scene graph node and define the shape of the shield "bubble." Ships with elongated profiles (like the Galaxy class) have appropriately shaped ellipsoids.
 
+The semi-axes are sqrt(3) times half the box of the ship's collision model, about that
+box's centre. Parts too thin for the hull survey reach past the hull, so the box is
+measured apart from hits on a stock server's shields (`tools/shield_box.py`; the
+ellipsoid fits them to a thousandth) and kept as `shield_low` and `shield_high` in
+`hull.json`.
+
+A facing's percentage, which decides what bleeds through and whether it stops anything,
+is worked out only when the shields charge (every half second), not at each hit.
+
 ---
 
 ## Shield Absorption

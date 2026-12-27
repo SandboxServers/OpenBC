@@ -515,6 +515,43 @@ TEST(damage_left_over_behind_a_shield)
     }
 }
 
+/* The original works out how strong a facing is only when it charges it, so two hits
+ * in between bleed alike: its pulses passed 16.2 and 16.2, then 31.6 and 31.6. */
+TEST(hits_between_two_charges_bleed_alike)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f }, aim = { 0.0f, 0.0f, 0.0f };
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.shield_hp[0] = cls->shield_hp[0] * 0.5f;
+    f32 lost[3], hull = ship.hull_hp;
+    for (int i = 0; i < 3; i++) {
+        if (i == 2) bc_combat_shield_tick(&ship, cls, 1.0f, 0.7f);
+        hull = ship.hull_hp;
+        bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead, aim);
+        lost[i] = hull - ship.hull_hp;
+    }
+    ASSERT(lost[0] > 0.0f && fabsf(lost[1] - lost[0]) < 0.01f);
+    ASSERT(lost[2] > lost[0] + 1.0f);
+}
+
+/* Where shots of a stock server met the shields of a Sovereign that sat still: points
+ * in its own frame, from astern. */
+TEST(shields_are_where_the_original_has_them)
+{
+    static const bc_vec3_t SEEN[] = {
+        { -0.026f, -6.228f, -0.016f }, { 0.589f, -5.973f, -0.095f },
+        { -0.588f, -5.974f, -0.095f },
+    };
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    for (size_t i = 0; i < sizeof(SEEN) / sizeof(*SEEN); i++) {
+        bc_vec3_t from = { SEEN[i].x, -20.0f, SEEN[i].z };
+        bc_vec3_t to = { SEEN[i].x, 0.0f, SEEN[i].z }, at;
+        ASSERT(bc_shield_trace(cls, from, to, &at) >= 0);
+        ASSERT(fabsf(at.y - SEEN[i].y) < 0.01f);
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -535,4 +572,6 @@ TEST_MAIN_BEGIN()
     RUN(damage_left_over_hits_again);
     RUN(the_last_blow_counts_whole);
     RUN(damage_left_over_behind_a_shield);
+    RUN(hits_between_two_charges_bleed_alike);
+    RUN(shields_are_where_the_original_has_them);
 TEST_MAIN_END()

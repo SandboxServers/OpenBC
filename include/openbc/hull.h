@@ -11,6 +11,9 @@
 bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
                    bc_vec3_t *point);
 
+/* Make the solid of a ship's hull, which collisions are judged by. */
+void bc_hull_build_solid(bc_hull_shape_t *h);
+
 /* Do two hulls meet? Each ship's place and attitude are given, and where they meet, about,
  * comes back in the frame both are given in. point may be NULL. */
 typedef struct {

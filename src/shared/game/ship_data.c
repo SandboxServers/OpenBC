@@ -165,6 +165,8 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
             if (digit & (8 >> (i % 4))) h->filled[n / 8] |= (u8)(1 << (n % 8));
         }
     }
+    h->has_shield_box = load_vec3(json_get(obj, "shield_low"), &h->shield_low) &&
+                        load_vec3(json_get(obj, "shield_high"), &h->shield_high);
     h->known = true;
     return true;
 }
@@ -621,6 +623,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                 }
                 json_free(hull_obj);
                 bc_hull_place_systems(ship);
+                bc_hull_build_solid(&ship->hull);
             }
 
             /* power.json */
