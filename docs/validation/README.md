@@ -15,6 +15,7 @@ acting together were added when it came into the repo.
 | [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why; how far a difference it showed has got |
 | [runs.csv](runs.csv) | One line for each experiment and check: builds, setup, result, evidence |
 | [audits.md](audits.md) | The four source audits, and when they and a closed check open again |
+| [stock-scatter.md](stock-scatter.md) | How much the original varies against itself |
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
