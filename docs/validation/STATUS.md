@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 11 runs are on record.
+**0 of 298 checks are closed.** 13 runs are on record.
 
 ## By milestone
 
@@ -35,7 +35,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error; repeats are queued | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued | #200 |
 | MODE-04 | Mission3 faction selection with each side and ship class | As MODE-03, in Mission3 |  |
 
 ## Under way
@@ -52,7 +52,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
-| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | Batteries drain (test_ship_init_parity). The recorded Valentine battle shows a reserve falling to 190 of 255; a replay on ours is running |  |
+| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Suspected: a kill from behind took 130 s and 2071 points on ours, 75 s and 1749 to 1790 points on the original, but on different maps. Being repeated on one map | #214 |
@@ -78,3 +78,5 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
 | f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
 | team-bots | MODE-03 | 2026-12-27 | bot of 9270a89 or earlier | Inconclusive | Joined, got a ship on team 1 and was seen by the host in both |
+| valentine-run7 | POWER-02 | 2026-12-27 | e4d2dc3 | Inconclusive | Lowest main and reserve of 255, original \| ours: Sovereign 0/64 \| 0/73, Galaxy 56/165 \| 27/138, Vor'cha 226/190 \| 204/167, Nebula 214/254 \| 246/254. Shield loss 5369 \| 6155, systems lost 110 \| 93, deaths 10 \| 8 |
+| g-mates-stock | MODE-03 | 2026-12-27 | not applicable | Inconclusive | Both joined, fought, died and got new ships; the host logged its script error once and went on |
