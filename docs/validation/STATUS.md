@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**1 of 338 checks are closed.** 54 runs are on record.
+**2 of 339 checks are closed.** 81 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 2 | 13 |  |  |  |  |  |
-| M1 Host compatibility | 34 | 29 | 4 |  | 1 |  |  |  |
+| M1 Host compatibility | 35 | 29 | 4 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 4 |  | 2 |  |  |  |
-| M4 Combat simulation | 83 | 73 | 3 |  | 7 |  |  |  |
+| M4 Combat simulation | 83 | 72 | 8 |  | 3 |  |  |  |
 | M5 Multiplayer completeness | 35 | 25 | 7 |  | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **338** | **283** | **38** |  | **15** | **1** |  | **1** |
+| **All** | **339** | **282** | **43** |  | **11** | **1** |  | **2** |
 
 ## Confirmed differences
 
@@ -30,10 +30,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | REPAIR-04 | Disable, damage, depower and restore repair facilities during work | Ours goes on repairing while the system is switched off: 10000 to 10166.7 in 10 s either way. The original stops, by the source. Which control of the client can switch it off is not known | #222 |
 | SHIELD-07 | Drain two facings, then lower shields for 20 s, and repeat with a 20 s cloak, reading both batteries | Off, but not disabled, shields still fill from the batteries, main first. SHIELD-03 and SHIELD-05 vary power and switching but do not measure charge while off. Ours takes it from the backup battery only and gives nothing when that is empty. The original's host charges a player's ship in full even with empty batteries, by the source; not measured there yet | #223 |
 | BEAM-07 | Hold the beam of each ship on a Sovereign from behind and from the side | Nine runs (k-teams, k-mates, k-frags): on ours the Sovereign's aft tubes fall to 17 to 24 percent, on the original they stay whole. Each ship has its own hit radius for beams, 0.08 to 0.25. Ours uses 0.25 for all. The kept runs show the difference and no check asks for it | #219 |
-| TRACT-02 | Hold stationary and moving targets of unequal mass | Tractor beams are passed on, but have no effect on the server's own ships | #213 |
-| TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
-| TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
-| TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Points for one kill: about 1430 to 1700 on the original, 1427 to 1590 on ours. The Sovereign's inside gives way one heavy torpedo too early on ours in half the runs (run k-teams, issue #214). Two pairs on one map: 1522 and 1700 points on the original, 2050 both times on ours; 81 s against 140 s in the first. Our hull shapes were too coarse, so shots never reached the systems inside. Finer ones put that right | #214 |
 | DAMAGE-08 | Hit the hull next to a system that lies outside the model, such as the Sovereign's Aft Tractor 1 | The same nine runs: the original loses the Sovereign's Aft Tractor 1, ours at most 5 percent of it. The original moves the point where such a system is hurt to the surface of the hull. Ours tests its listed position | #219 |
 
@@ -61,7 +57,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | A refusal is transport message 4 with a reason and the player's ID; no row covers it, and ours sends game message 0x04, which no original reads. A full server matches in three pairs: same text, same time. The other reasons are still to do | #220 |
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | Two players, one on each side and both on one: three pairs each, all but the points of a kill the same (runs k-teams, k-mates). Three players, changing sides and the winner are to do | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | Two players, one on each side and both on one: three pairs each, twice (k-, z-teams and -mates), all but the points of a kill the same, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do | #200 |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
@@ -70,8 +66,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | REPAIR-07 | Hurt a hull a little, stop firing and watch it for a minute, with and without other damaged systems | After the shield scene our hull recovers from 92.2 to 93.3 percent in all three runs; the original ends at 91.4 to 92.2. The formula for the speed is the same, so look at what is on the list and in which order: ours lists damaged systems by number, the original in the order they were hit |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | Scene shields, three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again: the same at every step. Before, our server never applied message 0x0A. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator loss. The generator disabled and repaired, and the switch used apart from the alert level, are still to do | #217 |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
+| TRACT-02 | Hold stationary and moving targets of unequal mass | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
+| TRACT-03 | Tow while accelerating, braking and banking | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
+| TRACT-04 | Pull across shortest and longest legal range | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
+| TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
-| CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | From the source: on the original's host a planet or sun destroys a ship that touches it (Planet.cpp#L334, ShipClass.cpp#L2634). Our server has neither. To do: a run on both | #218 |
+| CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. To do: other planets and stars, landing slowly | #218 |
+| CONTACT-06 | Enter, remain, overlap and exit nebula volumes | Three pairs in one nebula for a minute (z-nebula): the same. To do: going in and out, overlapping nebulae, the other maps | #218 |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours keeps them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign keeps its shields |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
@@ -90,29 +91,30 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| JOIN-22 | Get points, leave, and join again under the same name | The original keeps scores by player number and gives a returning player a new one, so the score starts at zero. Its scripts say it was meant to be kept. Ours keeps it by name. Decided 2026-12-27 | #216 |
 | END-15 | Compare when the clock of the first round starts | From the first flight to the end of a 60 s round: 50 to 52 s on the original, whose clock runs from the start of the server, and 59 s on ours (runs k-time) |  |
 
 ## Latest runs
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| k1-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
-| k2-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
-| k3-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
-| k-teams, k-mates | DAMAGE-01 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
-| k1-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| k2-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| k3-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| own1, own2 | LAB-04 | 2026-12-27 | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |
-| sh4-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
-| sh5-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
-| sh6-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
-| d2-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
-| d2-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
-| d2-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
-| d3-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
-| d3-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
-| d3-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
-| d4-door-JOIN-15 | JOIN-15 | 2026-12-27 | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
-| d4-door-NET-08 | NET-08 | 2026-12-27 | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
-| d4-door-NET-10 | NET-10 | 2026-12-27 | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
+| z1-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| z2-time | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 3 steps. |
+| z2-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Different | 35 steps, the first that differs is 'fly 100'. Twice one screen showed a flying ship 6.3 behind the other, 5.9 allowed; the original against itself had 5.6 with 5.4 allowed (k1) |
+| z2-teams | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives 1696, 1429 or 1449, ours 1453, 1450 and 1432 |
+| z2-mates | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives -1660, -1377 or -1442, ours -1437, -1447 and -1443 |
+| z2-shields | SHIELD-05 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
+| z2-planet | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
+| z2-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| z2-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| z3-time | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 3 steps. |
+| z3-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 35 steps. |
+| z3-teams | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives 1696, 1429 or 1449, ours 1453, 1450 and 1432 |
+| z3-mates | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives -1660, -1377 or -1442, ours -1437, -1447 and -1443 |
+| z3-shields | SHIELD-05 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | the original's client did the other thing in every run. Here the client told of its switch, in none of the original's three runs |
+| z3-planet | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
+| z3-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| z3-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| z1-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
+| z2-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
+| z3-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The client kept the beam to itself, so the server does not know of it, the same as in all three originals |
