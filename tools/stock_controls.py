@@ -329,6 +329,25 @@ def run(a):
             elif words[0] == "ship":        # ship NAME N: what to take at the next menu
                 sides[words[1].lower()].order(ship=int(words[2]))
                 answer = "ordered"
+            elif words[0] == "knock":       # knock NAME: try to come in, and go again
+                name = words[1]
+                game = start(stock_lab.client(
+                    a.lab, log_of(name), a.launcher, copy="client2", **pilot(name)),
+                    "127.0.0.2")
+                since = time.time()
+                step["got in"] = bool(game.state("flying", 30))
+                step["heard"] = [f[2:4] for f in game.lines
+                                 if f[2] in ("told", "network", "state")]
+                game.act("quit", 3)
+                try:
+                    game.process.wait(20)
+                except subprocess.TimeoutExpired:
+                    pass
+                game.__exit__()
+                left.append(game.crashes())
+                games.remove(game)
+                print(f"{name} {'got in' if step['got in'] else 'was not let in'}")
+                answer = "knocked"
             elif words[0] == "wait":
                 answer = "waited"
             elif words[0] == "do":

@@ -98,7 +98,7 @@ static void usage(const char *prog)
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
-        "  --max <n>          Max players (default: 6)\n"
+        "  --max <n>          Seats, one of them the server's own (default: 9)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"

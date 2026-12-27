@@ -283,6 +283,20 @@ void bc_send_late_join_state(int peer_slot)
                 }
             }
         }
+        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+            const bc_gone_score_t *gone = &g_gone_scores[id];
+            if (!gone->listed || bc_player_slot_of(&g_player_ids, id) >= 0) continue;
+            u8 score_buf[32];
+            int slen = g_team_mode
+                ? bc_build_score_init(score_buf, sizeof(score_buf), id, gone->kills,
+                                      gone->deaths, gone->score, gone->team_id)
+                : bc_build_score(score_buf, sizeof(score_buf), id, gone->kills,
+                                 gone->deaths, gone->score);
+            if (slen > 0) {
+                bc_queue_reliable(peer_slot, score_buf, slen);
+                sent++;
+            }
+        }
         if (sent > 0 || g_team_mode) {
             LOG_DEBUG("handshake", "slot=%d sending %s sync for %d players",
                       peer_slot, g_team_mode ? "team score" : "score", sent);
@@ -459,6 +473,12 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     g_player_kills[slot] = g_peers.peers[slot].kills;
     g_player_deaths[slot] = g_peers.peers[slot].deaths;
     store_reconnect_score(slot);
+    const i32 number = bc_player_id_of(&g_player_ids, slot);
+    if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
+        g_gone_scores[number] = (bc_gone_score_t){
+            true, g_player_kills[slot], g_player_deaths[slot], g_player_scores[slot],
+            g_player_teams[slot] };
+    }
 
     /* Clear any pending damage ledger entries tied to this slot. */
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));

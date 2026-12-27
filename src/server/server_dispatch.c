@@ -567,6 +567,10 @@ static void reset_round_for_restart(void)
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
+    for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
+        g_gone_scores[i].kills = g_gone_scores[i].deaths = 0;
+        g_gone_scores[i].score = 0;
+    }
     bc_ff_reset_round();  /* Issue #203: clear FF accumulator on round restart */
     for (int i = 0; i < BC_MAX_PLAYERS; i++) g_player_teams[i] = BC_TEAM_NONE;
 

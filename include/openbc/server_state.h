@@ -138,6 +138,16 @@ extern bc_damage_ledger_entry_t
 extern bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
 extern bc_player_ids_t g_player_ids;
 
+/* The score of a player number whose player has gone. The original never takes an entry
+ * off its list, and gives a newcomer all of them. Emptied, not removed, by a restart. */
+typedef struct {
+    bool listed;
+    i32  kills, deaths, score;
+    u8   team_id;
+} bc_gone_score_t;
+
+extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
+
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;
 extern bool             g_no_checksum;
