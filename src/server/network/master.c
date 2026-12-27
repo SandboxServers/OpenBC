@@ -16,9 +16,10 @@
 #  include <unistd.h>
 #endif
 
-/* Default master servers: 333networks affiliates + OpenSpy */
+/* Default master servers: 333networks and affiliates. All of them, because a
+ * master only passes on servers that contacted it directly, so being on one
+ * list does not put us on the others. */
 static const char *bc_default_masters[] = {
-    /* 333networks and affiliates */
     "master.333networks.com:27900",
     "master.errorist.eu:27900",
     "master.gonespy.com:27900",
@@ -28,8 +29,6 @@ static const char *bc_default_masters[] = {
     "master.eatsleeput.com:27900",
     "master.frag-net.com:27900",
     "master.exsurge.net:27900",
-    /* OpenSpy (independent) */
-    "master.openspy.net:27900",
     NULL
 };
 

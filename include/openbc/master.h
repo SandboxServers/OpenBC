@@ -21,7 +21,7 @@
  * player count themselves. These servers are run by volunteers, so don't add
  * messages the original doesn't send.
  *
- * Supports multiple master servers (333networks affiliates, OpenSpy, etc.).
+ * Supports multiple master servers (333networks and affiliates by default).
  * At startup, probes all masters and reports which responded.
  * Continues heartbeating all enabled masters regardless of probe result.
  */

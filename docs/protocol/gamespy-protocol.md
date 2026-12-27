@@ -105,7 +105,7 @@ The default game port is **22101** (0x5655). The GameSpy query port is typically
 
 ### Overview
 
-BC uses GameSpy master servers for internet server discovery. The original Activision master (`stbridgecmnd01.activision.com`) has been offline since ~2012. Community replacements (333networks, OpenSpy) speak the same protocol.
+BC uses GameSpy master servers for internet server discovery. The original Activision master (`stbridgecmnd01.activision.com`) has been offline since ~2012. Community replacements (333networks and affiliates) speak the same protocol.
 
 ### Master Server Addresses
 

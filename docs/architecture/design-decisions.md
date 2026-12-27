@@ -47,4 +47,4 @@ Each phase produces a working, testable deliverable:
 - **Phase E**: Simulation server (server-authoritative physics and damage)
 
 ### DD-07: Internet Play via GameSpy Protocol
-The original BC uses GameSpy for server discovery. Community-maintained replacements (333networks, OpenSpy) provide drop-in compatible master server infrastructure. OpenBC implements the standard GameSpy heartbeat/query protocol to support internet play out of the box.
+The original BC uses GameSpy for server discovery. Community-maintained replacements (333networks and affiliates) provide drop-in compatible master server infrastructure. OpenBC implements the standard GameSpy heartbeat/query protocol to support internet play out of the box.
