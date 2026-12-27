@@ -391,6 +391,39 @@ TEST(restart_game_message)
     ASSERT_EQ(buf[0], BC_MSG_RESTART);
 }
 
+/* A torpedo in flight, as an original server told a player who joined meanwhile. */
+TEST(torpedo_object_as_the_original)
+{
+    static const u8 seen[68] = {
+        0x02,0x00, 0x09,0x80,0x00,0x00, 0x3d,0x00,0x00,0x40, 0x04,
+        0x06,0x10,0xea,0x8d, 0x40,0xf5,0xfa,0xa4, 0xc1,0xdf,0x03,0xdf,
+        0xbc,0x00,0x00,0x80, 0x3f,0x00,0x00,0x00, 0x00,0x00,0x00,0x00,
+        0x00,0x00,0x00,
+        0xfb,0x82,0x00, 0x07,0x16,0x20,0x41,
+        0x00, 0x06,'M','u','l','t','i','3',
+        0xff,0xff,0xff,0x3f, 0xff,0xff,0x03,0x40, 0x02, 0x00,
+        0x00,0x00,0x00,0x00 };
+    /* The original's direction bytes, with what truncating takes from them. */
+    const f32 x = -5.5f, y = -126.5f, speed = 10.005378f;
+    const f32 k = speed / sqrtf(x * x + y * y);
+    bc_torpedo_object_t t = {
+        .id = 0x4000003d, .kind = 4, .velocity = { x * k, y * k, 0.0f },
+        .system = (const u8 *)"Multi3", .system_len = 6,
+        .shooter_ship = 0x3fffffff, .target = 0x4003ffff,
+        .shooter_number = 2, .aim_bound = 4.0f };
+    memcpy(&t.pos.x, seen + 11, 4);
+    memcpy(&t.pos.y, seen + 15, 4);
+    memcpy(&t.pos.z, seen + 19, 4);
+
+    u8 buf[128];
+    ASSERT_EQ_INT(bc_build_torpedo_object(buf, sizeof(buf), &t), (int)sizeof(seen));
+    ASSERT(memcmp(buf, seen, 42) == 0);
+    ASSERT(memcmp(buf + 46, seen + 46, sizeof(seen) - 46) == 0);
+    f32 got;
+    memcpy(&got, buf + 42, 4);
+    ASSERT(fabsf(got - speed) < 0.001f);
+}
+
 /* === StateUpdate === */
 
 TEST(state_update_with_fields)
@@ -536,6 +569,7 @@ TEST_MAIN_BEGIN()
     RUN(score_init_team_sync);
     RUN(team_score_update);
     RUN(restart_game_message);
+    RUN(torpedo_object_as_the_original);
 
     /* StateUpdate */
     RUN(state_update_with_fields);

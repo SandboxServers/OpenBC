@@ -14,6 +14,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
 #include "openbc/log.h"
+#include "server_updates.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,6 +241,69 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     }
 }
 
+/* Ids for the torpedoes a newcomer is given. Low in the first player's range, above the
+ * numbers ships give their systems. */
+#define LATE_TORPEDO_ID 0x40001000
+
+/* Every torpedo and bolt that is on its way, as the original's host sends them. */
+static void send_torpedoes(int peer_slot)
+{
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
+        const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
+        if (!t->active || t->shooter_slot <= 0 || t->shooter_slot >= BC_MAX_PLAYERS)
+            continue;
+        const bc_peer_t *shooter = &g_peers.peers[t->shooter_slot];
+        int system_len = 0;
+        const u8 *system = shooter->has_ship
+                         ? bc_star_system_of(shooter, &system_len) : NULL;
+        const i32 number = bc_player_id_of(&g_player_ids, t->shooter_slot);
+        if (!system || !bc_is_valid_player_id(number)) continue;
+
+        bc_torpedo_object_t object = {
+            .id = LATE_TORPEDO_ID + i, .kind = t->net_type,
+            .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
+            .system = system, .system_len = system_len,
+            .shooter_ship = shooter->ship.object_id, .target = t->target_id,
+            .shooter_number = (u8)number, .aim = t->aim };
+        for (int s = 1; s < BC_MAX_PLAYERS; s++) {
+            const bc_peer_t *p = &g_peers.peers[s];
+            const bc_ship_class_t *cls =
+                bc_registry_get_ship(&g_registry, p->class_index);
+            if (cls && p->has_ship && p->ship.object_id == t->target_id)
+                object.aim_bound = cls->radius;
+        }
+        u8 msg[128];
+        int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
+        if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+    }
+}
+
+/* The holes in the hulls of the ships there are, as the original's host sends them:
+ * 0x29, which a client only draws. Its lengths are in the units of the ship's model. */
+#define MODEL_UNITS 100.0f      /* to a game unit */
+
+static void send_holes(int peer_slot)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
+            continue;
+        const bc_holes_t *h = &g_holes[i];
+        for (int n = 0; n < h->count; n++) {
+            const bc_hole_t *hole =
+                &h->holes[(h->next - h->count + n + BC_MAX_HOLES) % BC_MAX_HOLES];
+            u8 msg[32];
+            int len = bc_build_explosion(msg, sizeof(msg), p->ship.object_id,
+                                         hole->at.x * MODEL_UNITS,
+                                         hole->at.y * MODEL_UNITS,
+                                         hole->at.z * MODEL_UNITS,
+                                         hole->strength,
+                                         hole->radius * MODEL_UNITS);
+            if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+        }
+    }
+}
+
 /* Bring a joining client up to date: current scores, then every ship already
  * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
 void bc_send_late_join_state(int peer_slot)
@@ -324,6 +388,9 @@ void bc_send_late_join_state(int peer_slot)
                       peer_slot, i, other->spawn_len);
         }
     }
+
+    send_torpedoes(peer_slot);
+    send_holes(peer_slot);
 }
 
 static void send_settings_and_gameinit(int peer_slot)

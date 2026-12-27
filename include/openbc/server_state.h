@@ -68,6 +68,20 @@ extern bc_server_info_t    g_info;
 extern bc_game_registry_t  g_registry;
 extern bool                g_registry_loaded;
 extern bc_torpedo_mgr_t    g_torpedoes;
+
+/* The holes in a player's hull, as clients draw them: a player who joins later is told
+ * of them. The oldest give way. In the ship's own frame and in game units. */
+#define BC_MAX_HOLES 128
+typedef struct {
+    bc_vec3_t at;
+    f32       radius, strength;
+} bc_hole_t;
+typedef struct {
+    bc_hole_t holes[BC_MAX_HOLES];
+    int       count, next;
+} bc_holes_t;
+extern bc_holes_t          g_holes[BC_MAX_PLAYERS];
+void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength);
 extern bc_world_t          g_world;
 
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];

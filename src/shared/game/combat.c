@@ -773,6 +773,8 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
     }
     hits->hull = damage;
+    hits->at = at;
+    hits->radius = radius;
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
 
     /* What lost systems had no health for hits once more, and counts for the points,

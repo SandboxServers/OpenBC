@@ -1,5 +1,15 @@
 #include "openbc/server_state.h"
 
+bc_holes_t g_holes[BC_MAX_PLAYERS];
+
+void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength)
+{
+    bc_holes_t *h = &g_holes[slot];
+    h->holes[h->next] = (bc_hole_t){ at, radius, strength };
+    h->next = (h->next + 1) % BC_MAX_HOLES;
+    if (h->count < BC_MAX_HOLES) h->count++;
+}
+
 /* --- Server configuration (loaded from server.toml, then overridden by CLI) --- */
 
 obc_server_cfg_t g_server_cfg;

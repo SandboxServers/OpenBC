@@ -587,6 +587,7 @@ static void reset_round_for_restart(void)
     }
 
     bc_torpedo_mgr_init(&g_torpedoes);
+    memset(g_holes, 0, sizeof(g_holes));
 
     g_game_ended = false;
     g_accept_new_players = true;
@@ -715,7 +716,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
     f32 hull_before = target->ship.hull_hp;
 
     bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
-    bc_hits_t hits;
+    bc_hits_t hits = {0};
     if (target_cls->hull.known) {
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
@@ -725,6 +726,9 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
             kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
+        /* As a client marks a hit on the hull: twice the blast, half the damage. */
+        if (hits.hull > 0.0f)
+            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
         bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
                                 from_dir, local_hit);
@@ -1177,8 +1181,14 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
                                         points, point_count);
     if (dmg <= 0.0f) return false;
 
-    /* Damage is shown through health (flag 0x20), not Explosion (0x29): the
-     * client would apply an Explosion on top of the health update. */
+    /* A hole at each point of contact: the harder per point, the wider, 0.1 to 0.5. */
+    f32 hard = cls->mass > 0.0f ? force / cls->mass / (f32)point_count : 0.0f;
+    f32 wide = 0.1f + 0.4f * fminf(hard / 4.0f, 1.0f);
+    for (int p = 0; p < point_count; p++)
+        bc_holes_add(victim_slot, points[p], wide, 6000.0f);
+
+    /* Health is shown through flag 0x20. 0x29 only draws the hole, which a client
+     * that saw the collision has made for itself. */
     if (victim->ship.alive)
         generate_damage_events(victim_slot, hp_snap, cls);
 

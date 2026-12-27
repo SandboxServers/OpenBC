@@ -3,6 +3,7 @@
 
 #include "openbc/types.h"
 #include "openbc/game_events.h"
+#include "openbc/ship_data.h"   /* bc_vec3_t */
 
 /*
  * Game message builders -- construct wire-format payloads for game opcodes.
@@ -71,6 +72,26 @@ int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_nam
  * team=false -> 0x2C, team=true -> 0x2D. */
 int bc_build_chat(u8 *buf, int buf_size,
                    i32 sender_id, bool team, const char *message);
+
+/* A torpedo or pulse bolt that is in flight, for a player who joins meanwhile: the
+ * original's host creates every such object for them.
+ * [0x02][0][class:i32=0x8009][id:i32][kind:u8][position:3f][rotation:4f]
+ * [velocity: 3 bytes of direction, speed f32][name: 0][star system: len, chars]
+ * [shooter's ship:i32][target:i32][shooter's number:u8][seconds to homing:u8]
+ * [point aimed at: 3 bytes of direction, length as a part of aim_bound] */
+typedef struct {
+    i32       id;
+    u8        kind;
+    bc_vec3_t pos, velocity;
+    const u8 *system;
+    int       system_len;
+    i32       shooter_ship, target;     /* target -1: none */
+    u8        shooter_number;
+    bc_vec3_t aim;                      /* in the target's own frame */
+    f32       aim_bound;                /* the target's radius */
+} bc_torpedo_object_t;
+
+int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *torpedo);
 
 /* Score: [0x37][player_id:i32][kills:i32][deaths:i32][score:i32]
  * 17 bytes total. Sent once per player to a newly joining client.

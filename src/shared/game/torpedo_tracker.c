@@ -51,6 +51,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
 
         t->active = true;
         t->shooter_slot = shooter_slot;
+        t->net_type = kind->net_type_id;
         t->target_id = target ? target_id : -1;
         t->aim = aim;
         t->last_seen = target ? target->point : pos;
