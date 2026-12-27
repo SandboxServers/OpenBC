@@ -298,7 +298,7 @@ After ACK retransmission stops:
 \heartbeat\0\gamename\bcommander\statechanged\1
 ```
 
-Sent to the master server at 81.205.81.173:27900. The `statechanged=1` field signals that the server's player count has changed.
+Sent to the master server at 81.205.81.173:27900. This is the message the original sends once when the host closes its game. It is not sent when a player leaves.
 
 ### 7.4 Complete Timeline
 
@@ -321,8 +321,8 @@ Sent to the master server at 81.205.81.173:27900. The `statechanged=1` field sig
 
 - A reimplementation should handle the disconnect message arriving **multiplexed** with other transport messages in the same packet. Process all messages in the packet normally — ACKs, data messages, then the disconnect.
 - The server should ACK the disconnect (it's a reliable low-type message) but does NOT need to retransmit the ACK 7 times. The stock behavior of endless retransmission is the ACK-outbox bug, not intentional protocol design.
-- After processing the disconnect, trigger the same cleanup path as a timeout disconnect (destroy ship, remove from scoreboard, notify remaining clients, update GameSpy).
-- The `statechanged=1` GameSpy heartbeat should be sent after cleanup completes.
+- After processing the disconnect, trigger the same cleanup path as a timeout disconnect (destroy ship, remove from scoreboard, notify remaining clients).
+- Send no GameSpy heartbeat when a player leaves. `statechanged=1` belongs to closing the server.
 
 ---
 

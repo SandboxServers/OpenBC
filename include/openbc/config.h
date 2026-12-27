@@ -80,7 +80,7 @@ typedef struct {
     int  master_count;
 
     /* [master] */
-    int heartbeat_interval;   /* Seconds */
+    int heartbeat_interval;   /* Read but not used: masters get the original timing */
 
     /* [[modules]] */
     obc_module_cfg_t modules[OBC_CFG_MODULES_MAX];

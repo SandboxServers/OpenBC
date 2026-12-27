@@ -43,7 +43,7 @@ lan_discovery = true        # Respond to LAN browser queries
 master = []                 # Master server addresses (host:port)
 
 [master]
-heartbeat_interval = 60     # Seconds between master server heartbeats
+heartbeat_interval = 60     # Not used: masters get the original timing (5 minutes)
 
 # Module definitions (see Module Config section below)
 ```

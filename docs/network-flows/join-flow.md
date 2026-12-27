@@ -330,7 +330,7 @@ No packets received for ~30 seconds. The server removes the peer.
 The server sends BootPlayer (opcode 0x04) with a reason code, then removes the peer.
 
 ### Server Shutdown
-The server sends a ConnectAck (transport type 0x05) with `status = 0x00` to each connected peer, then sends a final GameSpy heartbeat with `\final\` to all master servers.
+The server sends a ConnectAck (transport type 0x05) with `status = 0x00` to each connected peer, then sends a last GameSpy heartbeat with `\statechanged\1` to all master servers.
 
 ---
 

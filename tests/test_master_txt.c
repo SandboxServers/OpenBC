@@ -1,6 +1,13 @@
 #include "test_util.h"
 #include "openbc/master.h"
 
+#ifdef _WIN32
+#  include <winsock2.h>
+#else
+#  include <arpa/inet.h>
+#  include <netinet/in.h>
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
@@ -149,6 +156,108 @@ TEST(empty_file_returns_zero)
     ASSERT_EQ_INT(n, 0);
 }
 
+/* -------------------------------------------------------------------------
+ * How often a master hears from us. The master is a socket on this machine
+ * and the clock is made up, so nothing leaves the computer.
+ * ---------------------------------------------------------------------- */
+
+static bc_socket_t g_us, g_master;
+static char g_last[256];
+
+static bool open_pair(bc_master_list_t *ml)
+{
+    u32 local = htonl(INADDR_LOOPBACK);
+    u16 port = 0;
+    if (!bc_net_init() || !bc_socket_open_at(&g_us, local, 0)) return false;
+    for (u16 p = 39100; p < 39200 && !port; p++)
+        if (bc_socket_open_at(&g_master, local, p)) port = p;
+    if (!port) return false;
+
+    memset(ml, 0, sizeof(*ml));
+    ml->count = 1;
+    ml->game_port = 22101;
+    ml->entries[0].enabled = true;
+    ml->entries[0].addr.ip = local;
+    ml->entries[0].addr.port = htons(port);
+    ml->entries[0].last_beat = 1000;   /* the one sent at start */
+    return true;
+}
+
+static int heard(void)
+{
+    u8 buf[256];
+    bc_addr_t from;
+    int n = 0, len;
+    while ((len = bc_socket_recv(&g_master, &from, buf, sizeof(buf) - 1)) > 0) {
+        memcpy(g_last, buf, (size_t)len);
+        g_last[len] = '\0';
+        n++;
+    }
+    return n;
+}
+
+/* Seconds from..to, one tick a second */
+static int heard_between(bc_master_list_t *ml, u32 from, u32 to)
+{
+    int n = 0;
+    for (u32 s = from; s <= to; s++) {
+        bc_master_tick(ml, &g_us, 1000 + s * 1000);
+        n += heard();
+    }
+    return n;
+}
+
+TEST(answering_master_hears_every_five_minutes)
+{
+    bc_master_list_t ml;
+    ASSERT(open_pair(&ml));
+    ml.entries[0].verified = true;
+    ASSERT_EQ_INT(heard_between(&ml, 1, 300), 0);
+    ASSERT_EQ_INT(heard_between(&ml, 301, 301), 1);
+    ASSERT(strcmp(g_last, "\\heartbeat\\22101\\gamename\\bcommander") == 0);
+    ASSERT_EQ_INT(heard_between(&ml, 302, 3600), 10);
+    bc_socket_close(&g_us);
+    bc_socket_close(&g_master);
+}
+
+TEST(silent_master_is_retried_ten_times)
+{
+    bc_master_list_t ml;
+    ASSERT(open_pair(&ml));
+    ASSERT_EQ_INT(heard_between(&ml, 1, 30), 0);
+    ASSERT_EQ_INT(heard_between(&ml, 31, 310), 10);
+    ASSERT_EQ_INT(heard_between(&ml, 311, 610), 0);
+    ASSERT_EQ_INT(heard_between(&ml, 611, 611), 1);
+    bc_socket_close(&g_us);
+    bc_socket_close(&g_master);
+}
+
+TEST(retries_stop_when_the_master_answers)
+{
+    bc_master_list_t ml;
+    ASSERT(open_pair(&ml));
+    ASSERT_EQ_INT(heard_between(&ml, 1, 62), 2);
+    bc_master_record_status_check(&ml, &ml.entries[0].addr);
+    ASSERT_EQ_INT(heard_between(&ml, 63, 362), 0);
+    ASSERT_EQ_INT(heard_between(&ml, 363, 363), 1);
+    bc_socket_close(&g_us);
+    bc_socket_close(&g_master);
+}
+
+TEST(closing_is_told_once)
+{
+    bc_master_list_t ml;
+    ASSERT(open_pair(&ml));
+    bc_master_shutdown(&ml, &g_us);
+    ASSERT_EQ_INT(heard(), 1);
+    ASSERT(strcmp(g_last,
+        "\\heartbeat\\22101\\gamename\\bcommander\\statechanged\\1") == 0);
+    bc_master_shutdown(&ml, &g_us);
+    ASSERT_EQ_INT(heard_between(&ml, 1, 900), 0);
+    bc_socket_close(&g_us);
+    bc_socket_close(&g_master);
+}
+
 TEST_MAIN_BEGIN()
     RUN(parse_simple_two_entries);
     RUN(comments_and_blanks_skipped);
@@ -158,4 +267,8 @@ TEST_MAIN_BEGIN()
     RUN(missing_file_returns_negative);
     RUN(respects_max_out_cap);
     RUN(empty_file_returns_zero);
+    RUN(answering_master_hears_every_five_minutes);
+    RUN(silent_master_is_retried_ten_times);
+    RUN(retries_stop_when_the_master_answers);
+    RUN(closing_is_told_once);
 TEST_MAIN_END()

@@ -1,6 +1,6 @@
 # GameSpy Protocol Specification
 
-> **Revision 2026-05-29**: Multiple corrections from binary RE. Gamever is asymmetric (status=60, validate=1.6). Heartbeat is 30s (was 60s). qr_t struct layout corrections. See STBC-Dedicated-Server companion `docs/networking/gamespy-discovery.md` for full evidence.
+> **Revision 2026-05-29**: Multiple corrections from binary RE. Gamever is asymmetric (status=60, validate=1.6). Heartbeat is 5 minutes, 30s only while unanswered (corrected 2026-12-27). qr_t struct layout corrections. See STBC-Dedicated-Server companion `docs/networking/gamespy-discovery.md` for full evidence.
 
 Bridge Commander uses the GameSpy Query & Reporting (QR1) protocol for server discovery, both on LAN and over the internet via master servers. GameSpy traffic shares the same UDP socket as game traffic but is transmitted in plaintext (not encrypted).
 
@@ -128,25 +128,19 @@ An implementation MAY use a single mutable string and skip the immutable canonic
 
 The server registers with master servers by sending periodic heartbeats:
 
-**Initial heartbeat** (at startup):
+**Heartbeat** (at startup and periodically, no trailing backslash):
 ```
-\heartbeat\<game_port>\gamename\bcommander\
-```
-
-**Subsequent heartbeats** (periodic, every 60 seconds):
-```
-\heartbeat\<game_port>\gamename\bcommander\
+\heartbeat\<port>\gamename\bcommander
 ```
 
-**State change heartbeat** (when game state changes):
+**Closing heartbeat** (once, when the host closes the game):
 ```
-\heartbeat\<game_port>\gamename\bcommander\statechanged\1
+\heartbeat\<port>\gamename\bcommander\statechanged\1
 ```
 
-**Shutdown heartbeat** (when server is closing):
-```
-\heartbeat\<game_port>\gamename\bcommander\final\
-```
+The original sends **nothing when players join or leave**, and nothing at the end of a round. The player count and the game mode only travel in answers to queries.
+
+The original writes port 0, because its game socket is shared with the query code. OpenBC writes its real game port.
 
 ### Master Server Handshake
 
@@ -163,12 +157,12 @@ Note the gamever asymmetry: the `\status\` LAN response uses `gamever\60` (numer
 
 | Parameter | Value | Notes |
 |-----------|-------|-------|
-| Heartbeat interval | **30 seconds** | Gate: `30000 < (now - lastHeartbeat)` in qr_heartbeat_tick (FUN_006abd80) |
-| Heartbeat retry cap | **10** | Counter at `qr_t+0xE8`; tick aborts when counter exceeds 10 (`'\n' < cVar3`) |
-| Heartbeat stale window | **300,001 ms** (~5 min) | Constant `0x493e1` — if no master response for this long, the server considers the master stale |
-| Startup probe timeout | 3 seconds | Send heartbeat to all masters, wait for responses |
+| Heartbeat interval | **5 minutes** | Counted from the last heartbeat sent |
+| Retry while unanswered | **30 seconds** | Until the first query arrives |
+| Retry cap | **10** | After that only the 5 minute heartbeat goes on |
+| Startup probe timeout | 3 seconds | OpenBC only: wait for answers to the first heartbeat, nothing extra is sent |
 
-A master is considered "registered" when it responds to a heartbeat (either with `\secure\` or `\status\`). After 10 retries with no response, the server stops heartbeating that master. The 300,001 ms stale window allows a master that disappears mid-session to be re-detected when it comes back.
+The original has one master and stops retrying at the first query from anybody. OpenBC can have several and keeps this per master, so one master hears no more from OpenBC than it would from an original host.
 
 ---
 
@@ -267,7 +261,6 @@ The client iterates through the list and sends `\status\` queries directly to ea
 - The server must handle GameSpy queries arriving on the game port at any time (interleaved with game traffic)
 - Multiple master servers can be registered simultaneously
 - If DNS resolution fails for a master server, skip it (don't block startup)
-- The original game sent `\heartbeat\0\gamename\bcommander\statechanged\1` with port=0, which may be a quirk of the original implementation
 
 ### qr_t Internal Struct Notes (Reference)
 
