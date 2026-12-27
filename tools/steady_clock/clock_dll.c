@@ -19,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "no_draw.h"
+
 /* Not zero: programs use 0 for "never" */
 #define START_MS 60000u
 
@@ -205,6 +207,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     (void)reserved;
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(self);
+    if (!use_no_draw()) return FALSE;
 
     /* For tests: how is the game with Windows' own clocks? */
     char own[4];
