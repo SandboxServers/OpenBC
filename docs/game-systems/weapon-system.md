@@ -77,6 +77,18 @@ Kessok Heavy and Kessok Light fire all banks at once (`phasers_single` in
 `ship.json`). Measured on the original server: a bank at normal setting does
 `max_damage * 0.5` a second, in lumps every 0.5 s, the first after about 1.2 s.
 
+Every bank has two clocks of its own with a step of 0.33 s, and both start at a random
+point of it:
+
+- While the phasers are held, a bank that does not fire looks once in a step whether it
+  can. So the first beam opens up to 0.33 s after the order.
+- A bank is charged and discharged once in a step, by 0.33 s' worth. A full bank of 5
+  therefore fires for 4.95 to 5.28 s after its charge-up, of which 4.70 to 5.03 s are on
+  the target.
+
+The lumps are not tied to these clocks: a bank that fires counts its time on target all
+the time, and does the damage as soon as half a second is full. Letting go does the rest.
+
 ### Which Banks Reach the Target
 
 A bank is an arc, part of an ellipse around its `position` with half-axes `length`

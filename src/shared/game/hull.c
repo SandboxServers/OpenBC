@@ -28,6 +28,44 @@ static bool filled(const bc_hull_shape_t *h, int cell)
     return cell >= 0 && ((h->filled[cell / 8] >> (cell % 8)) & 1);
 }
 
+static bc_vec3_t cell_size(const bc_hull_shape_t *h)
+{
+    return (bc_vec3_t){ (h->high.x - h->low.x) / (f32)h->cells[0],
+                        (h->high.y - h->low.y) / (f32)h->cells[1],
+                        (h->high.z - h->low.z) / (f32)h->cells[2] };
+}
+
+static void cell_place(const bc_hull_shape_t *h, int cell, int at[3])
+{
+    at[0] = cell % h->cells[0];
+    at[1] = cell / h->cells[0] % h->cells[1];
+    at[2] = cell / h->cells[0] / h->cells[1];
+}
+
+/* Does the hull pass through the cell some way off from this one? */
+static bool filled_near(const bc_hull_shape_t *h, const int at[3], int x, int y, int z)
+{
+    x += at[0];
+    y += at[1];
+    z += at[2];
+    return x >= 0 && y >= 0 && z >= 0 && x < h->cells[0] && y < h->cells[1] &&
+           z < h->cells[2] && filled(h, (z * h->cells[1] + y) * h->cells[0] + x);
+}
+
+/* The survey missed a cell here and there, mostly along the middle of the ships. One
+ * between two cells of the hull is taken for a part of it. */
+static bool filled_or_gap(const bc_hull_shape_t *h, int cell)
+{
+    if (cell < 0 || filled(h, cell)) return cell >= 0;
+    int at[3];
+    cell_place(h, cell, at);
+    for (int i = 14; i < 27; i++) {             /* one of each two opposite ways */
+        int x = i % 3 - 1, y = i / 3 % 3 - 1, z = i / 9 - 1;
+        if (filled_near(h, at, x, y, z) && filled_near(h, at, -x, -y, -z)) return true;
+    }
+    return false;
+}
+
 /* Cut a stretch of a line down to the part of it that is within a box. */
 static bool clip(bc_vec3_t box_low, bc_vec3_t box_high, bc_vec3_t from, bc_vec3_t way,
                  f32 *first, f32 *last)
@@ -47,47 +85,177 @@ static bool clip(bc_vec3_t box_low, bc_vec3_t box_high, bc_vec3_t from, bc_vec3_
     return *first <= *last;
 }
 
-/* The middle of the way of a line through a cell: the hull is somewhere in it. */
-static f32 cell_middle(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec3_t way,
-                       f32 fallback)
+/* The plane that fits the cells of the hull around one best, through *middle. */
+static bool fit_plane(const bc_hull_shape_t *h, int cell, bc_vec3_t *middle,
+                      bc_vec3_t *normal)
 {
-    int x = cell % h->cells[0], y = cell / h->cells[0] % h->cells[1];
-    int z = cell / h->cells[0] / h->cells[1];
-    bc_vec3_t size = { (h->high.x - h->low.x) / (f32)h->cells[0],
-                       (h->high.y - h->low.y) / (f32)h->cells[1],
-                       (h->high.z - h->low.z) / (f32)h->cells[2] };
-    bc_vec3_t low = { h->low.x + size.x * (f32)x, h->low.y + size.y * (f32)y,
-                      h->low.z + size.z * (f32)z };
+    enum { AROUND = 2 };
+    bc_vec3_t size = cell_size(h), found[125], sum = { 0.0f, 0.0f, 0.0f };
+    int at[3], n = 0;
+    cell_place(h, cell, at);
+    for (int z = -AROUND; z <= AROUND; z++)
+        for (int y = -AROUND; y <= AROUND; y++)
+            for (int x = -AROUND; x <= AROUND; x++) {
+                if (!filled_near(h, at, x, y, z)) continue;
+                found[n] = (bc_vec3_t){ h->low.x + size.x * ((f32)(at[0] + x) + 0.5f),
+                                        h->low.y + size.y * ((f32)(at[1] + y) + 0.5f),
+                                        h->low.z + size.z * ((f32)(at[2] + z) + 0.5f) };
+                sum = bc_vec3_add(sum, found[n++]);
+            }
+    if (n < 4) return false;
+    *middle = bc_vec3_scale(sum, 1.0f / (f32)n);
+
+    f32 xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+    for (int i = 0; i < n; i++) {
+        bc_vec3_t d = bc_vec3_sub(found[i], *middle);
+        xx += d.x * d.x;
+        yy += d.y * d.y;
+        zz += d.z * d.z;
+        xy += d.x * d.y;
+        xz += d.x * d.z;
+        yz += d.y * d.z;
+    }
+    /* Least squares along the axis the plane faces most */
+    f32 dx = yy * zz - yz * yz, dy = xx * zz - xz * xz, dz = xx * yy - xy * xy;
+    bc_vec3_t across;
+    if (dx >= dy && dx >= dz)
+        across = (bc_vec3_t){ dx, xz * yz - xy * zz, xy * yz - xz * yy };
+    else if (dy >= dz)
+        across = (bc_vec3_t){ xz * yz - xy * zz, dy, xy * xz - yz * xx };
+    else
+        across = (bc_vec3_t){ xy * yz - xz * yy, xy * xz - yz * xx, dz };
+    if (!(bc_vec3_len(across) > 0.0f)) return false;
+    *normal = bc_vec3_normalize(across);
+    return true;
+}
+
+/* Where a line meets the hull that passes through a cell. A shot along the hull goes
+ * through many of its cells before it gets there, so the cells around count too:
+ * without them, the middle of the way through this one has to do. */
+static f32 meets_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec3_t way,
+                      f32 fallback)
+{
+    int at[3];
+    cell_place(h, cell, at);
+    bc_vec3_t size = cell_size(h), middle, normal;
+    bc_vec3_t low = { h->low.x + size.x * (f32)at[0], h->low.y + size.y * (f32)at[1],
+                      h->low.z + size.z * (f32)at[2] };
+    if (fit_plane(h, cell, &middle, &normal)) {
+        f32 toward = bc_vec3_dot(way, normal);
+        f32 t = bc_vec3_dot(bc_vec3_sub(middle, from), normal) / toward;
+        bc_vec3_t around = bc_vec3_scale(size, 2.0f), first = bc_vec3_sub(low, around);
+        bc_vec3_t last = bc_vec3_add(bc_vec3_add(low, size), around);
+        f32 in = -1e9f, out = 1e9f;
+        if (fabsf(toward) > 1e-9f && clip(first, last, from, way, &in, &out) &&
+            t >= in && t <= out) return t;
+    }
     f32 in = -1e9f, out = 1e9f;
     if (!clip(low, bc_vec3_add(low, size), from, way, &in, &out)) return fallback;
     return (in + out) * 0.5f;
 }
 
-bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
-                   bc_vec3_t *point)
+/* The first point of the hull on a line, as a part of the line. */
+static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool fill_gaps,
+                  f32 *at)
 {
-    const bc_hull_shape_t *h = &cls->hull;
-    bc_vec3_t way = bc_vec3_sub(to, from);
     f32 len = bc_vec3_len(way), first = 0.0f, last = 1.0f;
     if (!h->known || !(len > 0.0f) ||
         !clip(h->low, h->high, from, way, &first, &last)) return false;
 
-    f32 step = 1e9f;
-    for (int i = 0; i < 3; i++) {
-        f32 side = (axis(h->high, i) - axis(h->low, i)) / (f32)h->cells[i];
-        if (side < step) step = side;
-    }
-    step *= STEP / len;
+    bc_vec3_t size = cell_size(h);
+    f32 step = fminf(size.x, fminf(size.y, size.z)) * STEP / len;
     for (f32 t = first; ; t += step) {
         if (t > last) t = last;
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
-        if (filled(h, cell)) {
-            t = cell_middle(h, cell, from, way, t);
-            *point = bc_vec3_add(from, bc_vec3_scale(way, t));
+        if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {
+            *at = meets_hull(h, cell, from, way, t);
             return true;
         }
         if (t >= last || t + step <= t) return false;
     }
+}
+
+bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
+                   bc_vec3_t *point)
+{
+    bc_vec3_t way = bc_vec3_sub(to, from);
+    f32 t;
+    if (!trace(&cls->hull, from, way, false, &t)) return false;
+    *point = bc_vec3_add(from, bc_vec3_scale(way, t));
+    return true;
+}
+
+/* Is a point within the hull? The shape has holes, so it is asked whether the hull is
+ * in the way nearly everywhere one looks from there. The systems of the stock ships
+ * see it in 9 of 10 directions and more, or in 5 of 6 and fewer. */
+static bool within_hull(const bc_hull_shape_t *h, bc_vec3_t p)
+{
+    enum { LOOKS = 100, ENOUGH = 87 };
+    int cell = cell_at(h, p);
+    if (cell < 0) return false;
+    if (filled_or_gap(h, cell)) return true;
+    f32 far = bc_vec3_dist(h->low, h->high);
+    int blocked = 0;
+    f32 at;
+    for (int i = 0; i < LOOKS; i++) {           /* spread evenly over a ball */
+        f32 up = 1.0f - (f32)(2 * i + 1) / (f32)LOOKS, turn = (f32)i * 2.3999632f;
+        f32 flat = sqrtf(1.0f - up * up);
+        bc_vec3_t way = { flat * cosf(turn) * far, flat * sinf(turn) * far, up * far };
+        if (trace(h, p, way, true, &at)) blocked++;
+    }
+    return blocked >= ENOUGH;
+}
+
+/* The original looks this far, and goes this much past the hull it finds. */
+#define INWARD      10.0f
+#define PAST_HULL   0.05f
+
+/* A way that runs along the hull, or through a hole in the survey, is not to be
+ * trusted: a cell to one side, or on the other half of the ship, it ends elsewhere. */
+#define SETTLED     0.2f
+
+/* How far along a system's way inward the hull is; false if that is not certain. */
+static bool hull_inward(const bc_hull_shape_t *h, bc_vec3_t from, f32 off, f32 *found)
+{
+    bc_vec3_t size = cell_size(h);
+    f32 least = 1.0f, most = 0.0f;
+    for (int i = 0; i < 14; i++) {              /* a cell off to each side, and back */
+        bc_vec3_t at = from;
+        f32 side = i % 2 ? 1.0f : -1.0f, t;
+        if (i / 4 == 0) at.x += side * size.x;
+        if (i / 4 == 1) at.y += side * size.y;
+        if (i / 4 == 2) at.z += side * size.z;
+        bc_vec3_t inward = bc_vec3_scale(from, -INWARD / off);
+        if (i / 2 % 2) {
+            at.x = -at.x;
+            inward.x = -inward.x;
+        }
+        if (!trace(h, at, inward, true, &t)) return false;
+        least = fminf(least, t);
+        most = fmaxf(most, t);
+    }
+    return (most - least) * INWARD <= SETTLED &&
+           trace(h, from, bc_vec3_scale(from, -INWARD / off), true, found);
+}
+
+static void place_system(const bc_hull_shape_t *h, bc_subsystem_def_t *ss)
+{
+    f32 off = bc_vec3_len(ss->position), t;
+    bc_vec3_t other_side = { -ss->position.x, ss->position.y, ss->position.z };
+    ss->damage_point = ss->position;
+    if (!ss->is_targetable || !(off > 0.0f) || within_hull(h, ss->position) ||
+        within_hull(h, other_side) || !hull_inward(h, ss->position, off, &t)) return;
+    ss->damage_point = bc_vec3_add(ss->position,
+        bc_vec3_scale(ss->position, -(fmaxf(t, 0.0f) * INWARD + PAST_HULL) / off));
+}
+
+void bc_hull_place_systems(bc_ship_class_t *cls)
+{
+    if (!cls->hull.known) return;
+    for (int i = 0; i < cls->subsystem_count; i++)
+        place_system(&cls->hull, &cls->subsystems[i]);
+    for (int i = 0; i < cls->engine_count; i++)
+        place_system(&cls->hull, &cls->engines[i]);
 }
 
 static bc_vec3_t bubble_centre(const bc_hull_shape_t *h)

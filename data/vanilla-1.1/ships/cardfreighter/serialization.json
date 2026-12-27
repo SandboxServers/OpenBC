@@ -12,11 +12,29 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 2000.0
+        "max_condition": 1400.0,
+        "position": [
+          -0.2,
+          1.3,
+          -0.3
+        ],
+        "radius": 0.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 2.0
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 2000.0
+        "max_condition": 1400.0,
+        "position": [
+          0.2,
+          1.4,
+          -0.3
+        ],
+        "radius": 0.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 2.0
       }
     ],
     "power_mode": 0
@@ -29,7 +47,16 @@
     "children": [
       {
         "name": "Warp Drive",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "position": [
+          0.0,
+          -0.3,
+          0.0
+        ],
+        "radius": 0.7,
+        "disabled_pct": 0.75,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       }
     ],
     "power_mode": 0

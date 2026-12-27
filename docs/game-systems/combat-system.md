@@ -181,9 +181,11 @@ Overflow damage from shields is applied directly to hull HP:
 
 ### Subsystem Damage Distribution
 
-After shield absorption, remaining damage is tested against subsystems using **axis-aligned bounding box (AABB) overlap tests**. Each subsystem has a defined position and radius in ship-local coordinates. The damage volume (built from the hit position and damage radius) is tested against each subsystem's bounding box.
+What gets through the shields hurts the hull and every working system whose ball the hit's ball touches: the distance from the point hit to the system's damage point is less than the system's `radius` plus the radius of the hit. Each takes the full amount.
 
-Subsystems whose bounding box overlaps the damage volume take damage. This is a spatial overlap test, not a distance calculation.
+- **Radius of the hit**: `damage_radius_factor`, of the phaser bank for a beam (0.08 to 0.25, in `subsystems.json`; 0.25 if it names none), of the projectile for torpedoes and pulses. That of a projectile shrinks with the damage it has left.
+- **Damage point**: the system's position if that lies within the hull. If not, the first point of the hull on the way from there to the middle of the ship, and 0.05 further. Torpedoes and pulses leave the ship from this point too. The server works it out from the measured `hull.json`; where that is too coarse to tell, it uses the position.
+- **Never hit**: systems that cannot be targeted. In all stock ships these include the weapon groups ("Phasers", "Torpedoes", "Tractors") and the engine groups. The impulse pods and warp nacelles are hit, at the place and size in `serialization.json`.
 
 ### Subsystem Disabled Threshold
 

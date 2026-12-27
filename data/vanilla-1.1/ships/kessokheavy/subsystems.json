@@ -212,6 +212,7 @@
       -1.047198,
       1.221731
     ],
+    "damage_radius_factor": 0.15,
     "length": 0.01,
     "width": 0.01
   },
@@ -254,6 +255,7 @@
       -1.047198,
       1.22173
     ],
+    "damage_radius_factor": 0.15,
     "length": 0.01,
     "width": 0.01
   },
@@ -296,6 +298,7 @@
       -2.268928,
       -0.05236
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.01,
     "width": 0.01
   },
@@ -338,6 +341,7 @@
       -2.268928,
       -0.05236
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.01,
     "width": 0.01
   },
@@ -380,6 +384,7 @@
       0.872665,
       2.792527
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.01,
     "width": 0.01
   },
@@ -422,6 +427,7 @@
       0.872665,
       2.792527
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.01,
     "width": 0.01
   },
@@ -464,6 +470,7 @@
       -0.05236,
       1.22173
     ],
+    "damage_radius_factor": 0.15,
     "length": 0.01,
     "width": 0.01
   },
@@ -506,6 +513,7 @@
       -0.05236,
       1.22173
     ],
+    "damage_radius_factor": 0.15,
     "length": 0.01,
     "width": 0.01
   }

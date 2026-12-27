@@ -313,12 +313,12 @@ TEST(phasers_are_held_like_a_stock_client)
     for (int i = 0; i < 4; i++)
         ASSERT(abs((int)(i8)g_sent.last[21 + i] - (int)(i8)aim[i]) <= 1);
 
-    /* Until the four forward banks are spent, one after another: 5 seconds of
+    /* Until the four forward banks are spent, one after another: 5 to 5.3 seconds of
      * charge each, and the beam's rise. */
     f32 t = 0.0f;
     for (; g_sent.stop == 0 && t < 40.0f; t += 0.01f)
         bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
-    ASSERT(t > 20.0f && t < 22.4f);
+    ASSERT(t > 20.0f && t < 22.9f);
     ASSERT_EQ_INT(g_sent.start, 2);
     ASSERT_EQ_INT(g_sent.last_len, 17);
 

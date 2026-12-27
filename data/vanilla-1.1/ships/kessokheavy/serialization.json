@@ -19,13 +19,31 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0,
-        "part": 4
+        "max_condition": 5000.0,
+        "part": 4,
+        "position": [
+          -1.5,
+          -5.2,
+          0.5
+        ],
+        "radius": 1.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0,
-        "part": 5
+        "max_condition": 5000.0,
+        "part": 5,
+        "position": [
+          1.5,
+          -5.2,
+          0.5
+        ],
+        "radius": 1.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       }
     ],
     "power_mode": 0,
@@ -39,13 +57,31 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 4000.0,
-        "part": 7
+        "max_condition": 7000.0,
+        "part": 7,
+        "position": [
+          -3.8,
+          -0.8,
+          -1.0
+        ],
+        "radius": 2.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 4000.0,
-        "part": 8
+        "max_condition": 7000.0,
+        "part": 8,
+        "position": [
+          3.8,
+          -0.8,
+          -1.0
+        ],
+        "radius": 2.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       }
     ],
     "power_mode": 0,

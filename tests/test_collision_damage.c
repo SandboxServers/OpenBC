@@ -340,8 +340,9 @@ TEST(contacts_share_the_force)
     ASSERT(fabsf(apply(&first, cls, &ev) - 2300.0f) < 0.5f);
     ev.contact_count = 2;
     f32 left = 0.0f;
-    for (int i = 0; i < cls->subsystem_count; i++) {
-        f32 max = cls->subsystems[i].max_condition;
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+        f32 max = 0.0f;
+        if (!bc_ship_part(cls, i, &max)) continue;
         if (first.subsystem_hp[i] == 0.0f && max < 2300.0f) left += 2300.0f - max;
     }
     ASSERT(left > 0.0f);
@@ -387,7 +388,7 @@ TEST(weapon_groups_go_with_the_ship)
         int groups = 0;
         for (int i = cls->subsystem_count; i < BC_MAX_SUBSYSTEMS; i++) {
             f32 max = 0.0f;
-            if (!bc_ship_part(cls, i, &max)) continue;
+            if (bc_ship_own_part(cls, i) || !bc_ship_part(cls, i, &max)) continue;
             groups++;
             ASSERT(ship.subsystem_hp[i] == (ship.alive ? max : 0.0f));
         }
@@ -486,7 +487,8 @@ TEST(damaged_weapon_groups_are_repaired)
     int groups = 0;
     for (int i = cls->subsystem_count; i < BC_MAX_SUBSYSTEMS; i++) {
         f32 max = 0.0f;
-        if (!bc_ship_part(cls, i, &max) || max <= 0.0f) continue;
+        if (bc_ship_own_part(cls, i) || !bc_ship_part(cls, i, &max) || max <= 0.0f)
+            continue;
         groups++;
         ship.subsystem_hp[i] = max * 0.1f;
         bc_repair_auto_queue(&ship, cls);

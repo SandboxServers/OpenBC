@@ -16,6 +16,7 @@
 #define BC_SS_FORMAT_POWER    2   /* Reactor only: Base + [main_batt:u8][backup_batt:u8] */
 #define BC_SS_FORMAT_SHIELD   3   /* Shield Generator: Base + [bit][power_pct:u8] + 6 facing bytes */
 #define BC_SS_MAX_CHILDREN   12   /* Max children per top-level system */
+#define BC_MAX_ENGINE_PARTS   8   /* Stock ships have up to 5 pods and nacelles */
 #define BC_SS_MAX_ENTRIES    32   /* Max top-level systems (stock ships have 9-13) */
 
 typedef struct { f32 x, y, z; } bc_vec3_t;
@@ -24,6 +25,8 @@ typedef struct {
     char    name[64];
     char    type[32];       /* "hull", "phaser", "torpedo_tube", "shield", etc. */
     bc_vec3_t position;
+    bc_vec3_t damage_point; /* where shots hurt it, and leave it: position, or the
+                             * hull near it if that lies outside */
     f32     radius;
     f32     max_condition;
     f32     disabled_pct;
@@ -38,6 +41,8 @@ typedef struct {
     f32     recharge_rate;
     f32     discharge_rate;
     f32     max_damage_distance;
+    f32     damage_radius_factor;   /* size of a phaser's hit; other weapons have
+                                     * their projectile's */
     u8      weapon_id;
     char    projectile[32]; /* what a pulse weapon fires, by script name */
 
@@ -142,6 +147,12 @@ typedef struct {
     bc_hull_shape_t hull;
     int     subsystem_count;
     bc_subsystem_def_t subsystems[BC_MAX_SUBSYSTEMS];
+
+    /* Impulse pods and warp nacelles, which are only in the list below. Their
+     * health is kept in slots past the subsystems. */
+    int     engine_count;
+    int     engine_slot[BC_MAX_ENGINE_PARTS];
+    bc_subsystem_def_t engines[BC_MAX_ENGINE_PARTS];
 
     /* Hierarchical serialization list for flag 0x20 health round-robin */
     bc_ss_list_t ser_list;

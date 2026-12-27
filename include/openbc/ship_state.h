@@ -89,6 +89,8 @@ typedef struct {
     f32        phaser_lit[BC_MAX_PHASER_BANKS];   /* seconds since it opened fire */
     f32        phaser_held[BC_MAX_PHASER_BANKS];  /* seconds on target whose damage
                                                    * has not been done yet */
+    f32        phaser_look[BC_MAX_PHASER_BANKS];  /* since it looked for a target last */
+    f32        phaser_drain[BC_MAX_PHASER_BANKS]; /* since it was last discharged */
 
     /* Tractor */
     i32        tractor_target_id; /* -1 = none */
@@ -134,6 +136,11 @@ void bc_ship_init(bc_ship_state_t *ship,
                   u8 owner_slot,
                   u8 team_id);
 
+/* Every bank opens fire and discharges by clocks of its own, which start anywhere
+ * within their step. bc_ship_init() leaves them at 0, so that tests can tell what
+ * happens when; a server calls this after it. */
+void bc_ship_shuffle_clocks(bc_ship_state_t *ship);
+
 /* Put the ship at an absolute position and make later deltas relative to it. */
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z);
 
@@ -145,6 +152,10 @@ int bc_ship_hull_index(const bc_ship_class_t *cls);
 void bc_ship_set_hull_hp(bc_ship_state_t *ship,
                          const bc_ship_class_t *cls,
                          f32 hp);
+
+/* Definition of the system in a subsystem_hp[] slot, pods and nacelles too; NULL for
+ * a weapon group, which has none. */
+const bc_subsystem_def_t *bc_ship_own_part(const bc_ship_class_t *cls, int hp_index);
 
 /* Definition behind a subsystem_hp[] slot, and its full health in *max. A weapon
  * group ("Phasers") has health but no definition of its own; its first weapon

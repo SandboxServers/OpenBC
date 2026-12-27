@@ -58,6 +58,14 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
 #define BC_BEAM_GROW_SEC   0.25f
 #define BC_BEAM_DAMAGE_SEC 0.5f
 
+/* Every weapon looks this often, by a clock of its own, whether it can open fire,
+ * and by another it loses the charge of so much firing at once. A full bank of
+ * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
+#define BC_BEAM_STEP_SEC   0.33f
+
+/* Let the discharge clocks run while the phasers are not held. */
+void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
+
 /* Is there a bank that fires, or could, at the target? */
 bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                              const bc_ship_state_t *target);
@@ -116,7 +124,8 @@ int bc_combat_shield_facing(const bc_ship_state_t *target,
 
 /* Find the systems within damage_radius of an impact, measured from the edge of
  * each system's own sphere. The hull is left out, since it is hurt wherever the
- * ship is hit, and so are systems that cannot be targeted.
+ * ship is hit, and so are systems that cannot be targeted, as the weapon groups.
+ * Pods and nacelles come with the number of their HP slot.
  * search_radius scales each system's own radius (1.0 = as in the data).
  * Returns the number of indices written to out_indices. */
 int bc_combat_find_hit_subsystems(const bc_ship_class_t *cls,
@@ -191,6 +200,9 @@ typedef struct {
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
 
+/* The size of a hit by a phaser bank. */
+f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
+
 /* Where a phaser bank is, in world space. */
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank);
@@ -206,16 +218,12 @@ void bc_combat_torpedo_launch(const bc_ship_state_t *ship,
                               f32 launch_speed,
                               bc_vec3_t *out_pos, f32 *out_speed);
 
-/* Size of a phaser hit, in game units: the game's default for a phaser that
- * names none, as the ship data does. */
+/* Size of a phaser hit, in game units, for a bank whose data names none: the
+ * game's default. The stock ships have 0.08 to 0.25. */
 #define BC_PHASER_HIT_RADIUS 0.25f
 
 /* Size of a collision contact, in game units. */
 #define BC_COLLISION_CONTACT_RADIUS 1.5f
-
-/* Size of a weapon group ("Phasers"), which the data does not give: the game's
- * default for a system that names none. Such a system sits at the centre. */
-#define BC_WEAPON_GROUP_RADIUS 0.25f
 
 /* Apply one collision report to one ship. local_points holds the contact points
  * in the ship's frame. As a stock server does it:
