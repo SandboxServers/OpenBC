@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""The stock parity checks: what is left to prove, and what proves the rest.
+
+    python tools/validation.py report     write STATUS.md and CHECKLIST.md
+    python tools/validation.py check      are the records sound, and those pages current?
+
+The records are docs/validation/checks.csv (what to check, and how it stands) and
+runs.csv (one line for each experiment). See docs/validation/README.md.
+"""
+import collections
+import csv
+import os
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+HOME = os.path.join(ROOT, "docs", "validation")
+REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
+             "778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/")
+STATUSES = ["Open", "In progress", "Matched", "Different", "Inconclusive", "Excluded",
+            "Deviation"]
+CLOSED = {"Matched", "Excluded", "Deviation"}
+MILESTONES = {
+    "M0": "Trust the laboratory",
+    "M1": "Host compatibility",
+    "M2": "World consistency",
+    "M3": "Ship simulation",
+    "M4": "Combat simulation",
+    "M5": "Multiplayer completeness",
+    "M6": "Release qualification",
+}
+# Runs of the original and of ours that a match takes.
+REPEATS = 3
+
+
+def load(name):
+    with open(os.path.join(HOME, name), encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def problems(checks, runs, exists=os.path.exists):
+    """What is wrong with the records, one line each."""
+    out = []
+    ids = collections.Counter(c["id"] for c in checks)
+    out += [f"{i}: there are {n} checks with this ID" for i, n in ids.items() if n > 1]
+    seen = collections.Counter(r["run_id"] + " " + r["case_id"] + " " + r["variant"]
+                               for r in runs)
+    out += [f"run {k}: recorded {n} times" for k, n in seen.items() if n > 1]
+    matched = collections.defaultdict(set)
+    for r in runs:
+        name = f"run {r['run_id']} of {r['case_id']}"
+        if r["case_id"] not in ids:
+            out.append(f"{name}: no such check")
+        if r["status"] not in STATUSES:
+            out.append(f"{name}: unknown status {r['status']!r}")
+        if not r["evidence"].strip() or not r["openbc_build"].strip():
+            out.append(f"{name}: needs its evidence and the build it was made with")
+        if r["status"] == "Matched":
+            matched[r["case_id"]].add(r["run_id"])
+    for c in checks:
+        if c["status"] not in STATUSES:
+            out.append(f"{c['id']}: unknown status {c['status']!r}")
+        if c["milestone"] not in MILESTONES:
+            out.append(f"{c['id']}: unknown milestone {c['milestone']!r}")
+        if c["hook"] and not exists(os.path.join(ROOT, c["hook"])):
+            out.append(f"{c['id']}: {c['hook']} is gone")
+        if c["status"] != "Open" and not c["evidence"].strip():
+            out.append(f"{c['id']}: {c['status']} needs evidence")
+        if c["status"] == "Matched" and len(matched[c["id"]]) < REPEATS:
+            out.append(f"{c['id']}: Matched takes {REPEATS} matching runs, "
+                       f"there are {len(matched[c['id']])}")
+    return out
+
+
+def cell(text):
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def count_table(checks, key, names):
+    lines = ["| | Checks | " + " | ".join(STATUSES) + " |",
+             "|---|" + "---:|" * (len(STATUSES) + 1)]
+    for name, title in names:
+        n = collections.Counter(c["status"] for c in checks if c[key] == name)
+        lines.append(f"| {title} | {sum(n.values())} | "
+                     + " | ".join(str(n[s] or "") for s in STATUSES) + " |")
+    n = collections.Counter(c["status"] for c in checks)
+    lines.append(f"| **All** | **{len(checks)}** | "
+                 + " | ".join(f"**{n[s]}**" if n[s] else "" for s in STATUSES) + " |")
+    return lines
+
+
+def status_page(checks, runs):
+    lines = ["# Stock parity: where it stands", "",
+             "Written by `python tools/validation.py report`. Do not edit; change "
+             "[checks.csv](checks.csv) or [runs.csv](runs.csv).", "",
+             f"**{sum(c['status'] in CLOSED for c in checks)} of {len(checks)} checks are "
+             f"closed.** {len(runs)} runs are on record.", "", "## By milestone", ""]
+    lines += count_table(checks, "milestone",
+                         [(m, f"{m} {t}") for m, t in MILESTONES.items()])
+    for status, title in (("Different", "Confirmed differences"),
+                          ("Inconclusive", "Could not be settled yet"),
+                          ("In progress", "Under way"), ("Matched", "Matched"),
+                          ("Deviation", "Different on purpose"), ("Excluded", "Excluded")):
+        some = [c for c in checks if c["status"] == status]
+        if not some:
+            continue
+        lines += ["", f"## {title}", "", "| Check | | What is known | Issue |",
+                  "|---|---|---|---|"]
+        lines += [f"| {c['id']} | {cell(c['action'])} | {cell(c['evidence'])} | "
+                  f"{'#' + c['issue'] if c['issue'] else ''} |" for c in some]
+    lines += ["", "## Latest runs", "", "| Run | Check | Date | Build | Result | |",
+              "|---|---|---|---|---|---|"]
+    lines += [f"| {r['run_id']} | {r['case_id']} | {r['date']} | {r['openbc_build']} | "
+              f"{r['status']} | {cell(r['actual'])} |" for r in runs[-20:]]
+    return "\n".join(lines) + "\n"
+
+
+def checklist_page(checks):
+    lines = ["# Stock parity: every check", "",
+             "Written by `python tools/validation.py report`. Do not edit; change "
+             "[checks.csv](checks.csv)."]
+    group = None
+    for c in checks:
+        if c["group"] != group:
+            group = c["group"]
+            lines += ["", f"## {group}", "", "| Check | Do | Expect | Start from | Status |",
+                      "|---|---|---|---|---|"]
+        start = [f"[{c['source']}]({REFERENCE}{c['ref']})"] if c["ref"] else []
+        if c["hook"]:
+            start.append(f"[{os.path.basename(c['hook'])}](../../{c['hook']})")
+        lines.append(f"| {c['id']} | {cell(c['action'])} | {cell(c['grade'])} | "
+                     f"{', '.join(start)} | {c['status']} |")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("report", "check"):
+        sys.exit(__doc__)
+    checks, runs = load("checks.csv"), load("runs.csv")
+    wrong = problems(checks, runs)
+    pages = {"STATUS.md": status_page(checks, runs), "CHECKLIST.md": checklist_page(checks)}
+    for name, text in pages.items():
+        path = os.path.join(HOME, name)
+        if sys.argv[1] == "report":
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                current = f.read() == text
+        except OSError:
+            current = False
+        if not current:
+            wrong.append(f"{name} is out of date: run tools/validation.py report")
+    for line in wrong:
+        print(line)
+    print(f"{len(checks)} checks, {len(runs)} runs, {len(wrong)} problems")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

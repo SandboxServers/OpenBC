@@ -12,6 +12,7 @@ Navigation index for all design documents, protocol references, and system speci
 | [game-systems/](game-systems/) | Game simulation: combat, power, repair, subsystems, collisions, AI, camera | [README.md](game-systems/README.md) |
 | [network-flows/](network-flows/) | Connection lifecycle: join, disconnect, wire format audit | [README.md](network-flows/README.md) |
 | [modding/](modding/) | Modding guides: getting started, DLL, Lua, TOML, total conversion | [getting-started.md](modding/getting-started.md) |
+| [validation/](validation/) | Stock parity: the checks, every experiment, and where it stands | [README.md](validation/README.md), [STATUS.md](validation/STATUS.md) |
 | [planning/](planning/) | Future work: game modes, extensibility, cut content analysis | [gamemode-system.md](planning/gamemode-system.md) |
 | [bugs/](bugs/) | Bug analyses, postmortems, and fix documentation | -- |
 | [guides/](guides/) | Coding patterns, cross-platform portability, tech stack gotchas, PR review process, staged fights | [coding-patterns.md](guides/coding-patterns.md), [pr-review-process.md](guides/pr-review-process.md), [staged-fights.md](guides/staged-fights.md) |

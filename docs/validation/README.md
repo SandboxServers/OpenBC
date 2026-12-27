@@ -1,0 +1,128 @@
+# Stock parity validation
+
+How we prove that OpenBC's dedicated server plays like the original one: a list of
+checks, a record of every experiment, and the rules for calling something a match.
+
+Astra drew up the campaign on 27 December 2026 (292 checks); six checks of systems
+acting together were added when it came into the repo.
+
+**[Where it stands](STATUS.md)** | **[Every check](CHECKLIST.md)**
+
+## Files
+
+| File | What it is |
+|---|---|
+| [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why |
+| [runs.csv](runs.csv) | One line for each experiment and check: builds, setup, result, evidence |
+| [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
+| [STATUS.md](STATUS.md), [CHECKLIST.md](CHECKLIST.md) | Written from the two tables; never edited by hand |
+
+After a change to a table:
+
+```
+python tools/validation.py report     # write the two pages
+python tools/validation.py check      # are the records sound and the pages current?
+```
+
+The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778bb71`.
+`ref` in checks.csv, and `file` and `line` in source-index.csv, are places in its
+`src/game/`. It is read to learn behaviour; no code is taken from it.
+
+## Working on a check
+
+1. Set it to `In progress` and say in `evidence` what is known.
+2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
+   or a replay. See [staged-fights.md](../guides/staged-fights.md).
+3. Add a line to runs.csv for each run, whatever came out. Split a run with mixed results
+   into one line for each variant.
+4. Set the status, run the two commands, and commit the tables together with the fix.
+
+| Status | Meaning |
+|---|---|
+| Open | Nobody has looked yet |
+| In progress | Part of it is known, or being worked on |
+| Matched | At least three runs agree with the original |
+| Different | A confirmed difference. It gets a GitHub issue |
+| Inconclusive | Tried, and the evidence does not settle it |
+| Excluded | Shown to be out of reach in dedicated multiplayer |
+| Deviation | Different on purpose. Never counts as a match |
+
+## What counts as evidence
+
+In order of weight:
+
+1. The original dedicated server and clients, doing the same thing repeatedly.
+2. The reference source, on the path a dedicated multiplayer game takes.
+3. Existing measurements and recorded games.
+4. What OpenBC assumes.
+
+- A test of our own that passes shows that we do what we meant to, not that the original
+  does it. It keeps a check at `In progress`.
+- Run the original against itself first: its own scatter sets the tolerance.
+- The event has to have happened. Two runs in which nothing was hit, nobody died or the
+  round never ended prove nothing, however alike they are.
+- Compare how a fight goes, not only how it ends: errors can cancel each other out.
+- After the first difference the two worlds drift apart; stop grading there.
+- Results count for the build they were made with. Repeat them when something they
+  depend on changes.
+
+Recordings stay outside the repo, since they are large. `lab:` in `evidence` is a folder
+below `build-win/` on the lab PC.
+
+## Milestones
+
+| | Goal | Done when |
+|---|---|---|
+| M0 | Trust the laboratory | Known differences are found, and missing evidence cannot pass |
+| M1 | Host compatibility | Original clients find, join, leave and rejoin reliably |
+| M2 | World consistency | Everybody in a game sees the same world |
+| M3 | Ship simulation | Engineering, sensors, shields and cloaks do what the player sets |
+| M4 | Combat simulation | Controlled fights come out alike within the measured scatter |
+| M5 | Multiplayer completeness | Every mode, map and round, to the end and into the next |
+| M6 | Release qualification | Load, long runs, bad networks and whole matches; no unexplained difference |
+
+M0 comes first. After that they can overlap wherever one does not need another.
+
+## When we may claim stock parity
+
+- [ ] Every check that applies has evidence, and no mandatory difference is unexplained
+- [ ] Every available mode runs to its end, twice in a row, without help
+- [ ] Every flyable ship, weapon, ammunition and system has been exercised
+- [ ] Every message has been accounted for
+- [ ] Late joiners end up in the same world as everybody else
+- [ ] Full servers survive bad networks and long sessions
+- [ ] Deviations and exclusions are written down
+- [ ] Regression tests pass on Windows, Linux and macOS
+
+## Three kinds of behaviour
+
+Kept apart, so that one never hides in another:
+
+- **Original.** What the checks measure.
+- **Running unattended.** Improvements for a host without an operator, each with a switch
+  or a reason: the next round starts by itself (`--restart-after 0` turns that off), and
+  an empty server stays open.
+- **Mods.** Only with content that asks for it.
+
+## Who decides what
+
+A first draft from what we know so far. The checks named should confirm it.
+
+| Mechanic | Starts with | Decided by | How others learn of it | After a loss | Checks |
+|---|---|---|---|---|---|
+| Movement | The pilot's game | The pilot's game; the server flies a copy that shots hit | State updates | A whole position every second | MOTION, VIEW |
+| Firing | The shooter's game | The shooter's game | Start, stop and torpedo messages, passed on | Reliable messages | FIRE, BEAM, ORD |
+| Hits | The server's copy of the ships | The server | Health in state updates | Health comes round again | DAMAGE, SHIELD |
+| Collisions | The game of each ship that touches | The server, from the reports | Health in state updates | Reports are reliable | CONTACT |
+| Cloak | The pilot's game | The pilot's game; the server follows | State updates | Open: does everybody recover from a lost one? | CLOAK, VIEW-06 |
+| Power | The pilot's sliders | The server keeps the batteries; the pilot's game decides what empty means | Health in state updates | Health comes round again | POWER |
+| Repair | The server; the pilot orders the queue | The server | Health, and events for the list | Health comes round again | REPAIR |
+| Death | The server | The server | Explosion event, then the score | Reliable messages | END |
+| Score | The server | The server | Score messages | Newcomers get every score | END, MODE |
+
+## GitHub
+
+- The tables here are the record. They change in the same commit as the code, and work
+  without a network.
+- An issue is for something somebody has to do: a confirmed difference, or a decision.
+  Its number goes in the `issue` column. Checks that are only open do not get one.

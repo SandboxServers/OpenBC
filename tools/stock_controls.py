@@ -362,7 +362,11 @@ def compare(one, two):
                     lines.append(f"{side}'s pilot failed in the {run}: {error}")
             if bool(p.get(side)) != bool(q.get(side)):
                 lines.append(f"{side} was there in one only")
-        for answer in {p["answer"], q["answer"]} & {"failed", "no answer", "no ship"}:
+        for answer in sorted({p["answer"], q["answer"]}):
+            # Two runs that both came to nothing are not a match.
+            if answer not in ("failed", "no answer", "no ship") and \
+                    not answer.startswith("never"):
+                continue
             lines.append(f"the order was not carried out: {answer}")
         if "hurt" in p["look"]:
             for side in ("alpha", "beta"):
