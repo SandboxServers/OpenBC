@@ -18,7 +18,6 @@ import argparse
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -165,15 +164,6 @@ def fight(alpha, ended, until):
     return None
 
 
-def own_address():
-    """An address of this PC other than 127.0.0.1: an original server takes one
-    player from each."""
-    for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-        if not info[4][0].startswith("127."):
-            return info[4][0]
-    raise SystemExit("this PC has no network address for the second client")
-
-
 def run(a):
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -184,7 +174,10 @@ def run(a):
     stock_lab.FIRST_WINDOW = 2 * a.lane
     games, programs = [], []
 
-    def start(game):
+    def start(game, own="127.0.0.1"):
+        # Inside this PC only, or Windows asks about every new copy. An original
+        # server takes one player from each address.
+        os.environ["OPENBC_GAME_ADDRESS"] = own
         game.doing(f"{a.scene}: starting", server)
         game.together = games
         game.__enter__()
@@ -217,10 +210,9 @@ def run(a):
 
     def join_beta():
         if a.other == "client":
-            address = "127.0.0.1" if a.server == "ours" else own_address()
-            beta = start(stock_lab.client(a.lab, path("beta.log"), a.launcher, address,
+            beta = start(stock_lab.client(a.lab, path("beta.log"), a.launcher, "127.0.0.1",
                                           "Beta", "client2", ship=SOVEREIGN, at="0 15 0",
-                                          do="hold", team=team))
+                                          do="hold", team=team), "127.0.0.2")
             if not beta.state("flying", 40):
                 raise SystemExit("Beta got no ship")
             return beta
@@ -233,7 +225,8 @@ def run(a):
         return None
     try:
         if a.server == "ours":
-            program("openbc-server.exe", "-p", str(a.port), "--no-master", "--data", data,
+            program("openbc-server.exe", "-p", str(a.port), "--no-master",
+                    "--bind", "127.0.0.1", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(SYSTEM),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
