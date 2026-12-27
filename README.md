@@ -93,6 +93,7 @@ Options:
   --system <n>       Star system index 1-9 (default: 1)
   --max <n>          Max players (default: 6)
   --time-limit <n>   Time limit in minutes
+  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
   --frag-limit <n>   Points that end the round, in ten thousands (as stock)
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)

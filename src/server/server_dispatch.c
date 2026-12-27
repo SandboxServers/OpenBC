@@ -664,6 +664,44 @@ void bc_keep_empty_server_open(void)
     }
 }
 
+/* Take every ship away and send the players back to the choice of ships. */
+static void start_new_round(void)
+{
+    /* Explicitly destroy active ships before reset so all clients
+     * clear world objects even if they missed local state transitions. */
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        bc_peer_t *rp = &g_peers.peers[i];
+        if (!rp->has_ship) continue;
+        i32 obj_id = rp->ship.object_id;
+        if (obj_id <= 0) obj_id = rp->object_id;
+        if (obj_id <= 0) continue;
+        u8 dpkt[8];
+        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), obj_id);
+        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
+    }
+
+    u8 rpkt[4];
+    int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
+    if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
+    reset_round_for_restart();
+}
+
+/* Original clients have no button for the next round, so it comes by itself some time
+ * after the end of the last. Not in the original. */
+void bc_next_round_tick(f32 dt)
+{
+    static f32 waited;
+    if (!g_game_ended || g_restart_after <= 0) {
+        waited = 0.0f;
+        return;
+    }
+    waited += dt;
+    if (waited < (f32)g_restart_after) return;
+    waited = 0.0f;
+    LOG_INFO("game", "Next round, %d seconds after the last", g_restart_after);
+    start_new_round();
+}
+
 /* The player who may start a new round: the one here in the lowest slot. */
 static int host_slot(void)
 {
@@ -1911,23 +1949,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         LOG_INFO("game", "slot=%d requested restart", peer_slot);
 
-        /* Explicitly destroy active ships before reset so all clients
-         * clear world objects even if they missed local state transitions. */
-        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-            bc_peer_t *rp = &g_peers.peers[i];
-            if (!rp->has_ship) continue;
-            i32 obj_id = rp->ship.object_id;
-            if (obj_id <= 0) obj_id = rp->object_id;
-            if (obj_id <= 0) continue;
-            u8 dpkt[8];
-            int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), obj_id);
-            if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-        }
-
-        u8 rpkt[4];
-        int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
-        if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
-        reset_round_for_restart();
+        start_new_round();
         break;
     }
 

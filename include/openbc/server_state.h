@@ -75,6 +75,7 @@ extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
 extern int         g_time_limit;
+extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;
 extern f32         g_round_end_time;
@@ -96,6 +97,7 @@ extern bc_friendly_fire_t g_ff;
 /* Reset FF accumulator/latch to a fresh round (keeps configured thresholds). */
 void bc_ff_reset_round(void);
 void bc_keep_empty_server_open(void);
+void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds
  * and game-over policy based on mode; resets the round accumulator. */

@@ -596,6 +596,19 @@ def empty_then_full(f):
             f"{log.count('spawned object')} got a ship")
 
 
+def next_round(f):
+    """A round runs out of time, and the next one starts with the same players."""
+    if f.stock:
+        raise Unavailable("on the original only a host who plays can start a round")
+    f.serve("--time-limit", "1", "--restart-after", "3")
+    f.wait(f.fly(78, count=2, ship="galaxy", behavior="idle", pos="0,0,0/40,0,0"), 78)
+    log = open(f.path("server.log"), encoding="utf-8", errors="replace").read()
+    before, _, after = log.partition("Next round")
+    f.check("the round ended", "Time limit reached" in before)
+    f.check("both came back in the next", after.count("spawned object") == 2,
+            f"{after.count('spawned object')} did")
+
+
 def captured_stock_hits(f):
     """The three collisions captured from a stock server, hit for hit."""
     out = f.path("captured.out")
@@ -679,7 +692,7 @@ def bot_attacks_client(f):
 WITH_CLIENT = [client_rams_bot, client_fires_phasers, client_fires_torpedoes,
                bot_attacks_client]
 FIGHTS = [ram, ram_two_contacts, phaser_volley, torpedo_salvo, power_sliders,
-          kill_and_return, melee, late_joiner, empty_then_full,
+          kill_and_return, melee, late_joiner, empty_then_full, next_round,
           captured_stock_hits]
 NO_GAME = {captured_stock_hits}
 PROJECTILES = []

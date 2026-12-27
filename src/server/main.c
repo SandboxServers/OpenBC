@@ -89,6 +89,7 @@ static void usage(const char *prog)
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Max players (default: 6)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
+        "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
         "  --kill-limit       Count kills for --frag-limit instead\n"
@@ -322,6 +323,7 @@ int main(int argc, char **argv)
     if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
+    g_restart_after = g_server_cfg.restart_after;
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
@@ -359,6 +361,8 @@ int main(int argc, char **argv)
             if (g_system_index > 9) g_system_index = 9;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             g_time_limit = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
+            g_restart_after = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             g_frag_limit = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -903,6 +907,7 @@ int main(int argc, char **argv)
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
             if (players_present() == 0) bc_keep_empty_server_open();
+            bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             tick_counter++;
 
             /* Every 30 ticks (~1 second): retransmit, timeout, master heartbeat */
