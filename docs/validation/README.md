@@ -35,6 +35,8 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each run, whatever came out. Split a run with mixed results
    into one line for each variant.
+   Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
+   and where they apply `inputs`, `expected`, `tolerance` and `first_difference`.
 4. Set the status, run the two commands, and commit the tables together with the fix.
 
 | Status | Meaning |
@@ -67,6 +69,17 @@ In order of weight:
 - Results count for the build they were made with. Repeat them when something they
   depend on changes.
 
+A check is done only when all of this has been looked at, where it applies:
+
+- **Everybody's view:** who did it, who it was done to, somebody uninvolved, and
+  somebody who joins later.
+- **Limits:** just below, at and just above each threshold, and one case in which nothing
+  should happen.
+- **Interruption:** for anything that lasts, stop it halfway and start it again.
+- **Messages:** direction, who gets them, order, contents and effect.
+- **Exact things exactly:** a kill, a seat or a team has no tolerance. Only measured
+  numbers have one, and at least three pairs of runs set it.
+
 Recordings stay outside the repo, since they are large. `lab:` in `evidence` is a folder
 below `build-win/` on the lab PC.
 
@@ -83,6 +96,28 @@ below `build-win/` on the lab PC.
 | M6 | Release qualification | Load, long runs, bad networks and whole matches; no unexplained difference |
 
 M0 comes first. After that they can overlap wherever one does not need another.
+
+The order of work: the laboratory first, then one ordinary match on both servers
+(RUN-01) before splitting up by system. Then hosting to views, combat, the ends of
+rounds, the inventories of ships and messages, long runs, and the rest of RUN. The
+audits come at the beginning and again at the end.
+
+## Finding what no check covers
+
+- List the original's menus and what they allow first. Each mode on each map, from being
+  found to the next round; each ship with each of its weapons and ammunition.
+- Every role (shooter, target, bystander) with joining, leaving, dying and coming back.
+- Together: cloak, a guided shot and a late joiner; damage, repair and loss of power; a
+  seat given on while its projectile flies; the end of a round with a kill and a join.
+- Pairs of the remaining options are enough, but never to skip a rule of its own.
+- [source-index.csv](source-index.csv) is a list made by a machine: functions can share a
+  name, and `related` only suggests where to look. Follow what a function calls, and add
+  a check for behaviour that has none.
+- RX checks come from the original's two dispatchers and TX checks from our own table of
+  messages. They overlap on purpose, and names need not correspond one to one.
+- Something that only happens on a player's screen still gets its effect on the server
+  written down before it is `Excluded`. `Excluded` always names its proof.
+- Say which combinations were tested, never what percentage of the game.
 
 ## When we may claim stock parity
 

@@ -54,6 +54,10 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{name}: unknown status {r['status']!r}")
         if not r["evidence"].strip() or not r["openbc_build"].strip():
             out.append(f"{name}: needs its evidence and the build it was made with")
+        if not r["mission"].strip() or not r["system"].strip():
+            out.append(f"{name}: needs its mission and map")
+        elif "," in r["system"] and r["status"] in ("Matched", "Different"):
+            out.append(f"{name}: compares different maps ({r['system']})")
         if r["status"] == "Matched":
             matched[r["case_id"]].add(r["run_id"])
     for c in checks:
