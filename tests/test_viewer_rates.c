@@ -15,7 +15,7 @@
 #include "openbc/viewer_update.h"
 #include <math.h>
 
-#define VR_PORT      29985
+#define VR_PORT      29988
 #define VR_MANIFEST  "tests/fixtures/manifest.json"
 #define VR_GAME_DIR  "tests/fixtures/"
 #define VR_CLIENTS   3

@@ -78,6 +78,7 @@ void bc_track_peer(int slot, const char *kind, const char *detail)
 void bc_track_all_peers(void)
 {
     static i32 flying[BC_MAX_PLAYERS];      /* object id, 0 = no ship */
+    static bool burning[BC_MAX_PLAYERS];
     if (!bc_track_active()) return;
 
     for (int i = 0; i < BC_MAX_PLAYERS; i++) {
@@ -91,5 +92,10 @@ void bc_track_all_peers(void)
         if (id != 0 && id != flying[i]) bc_track_peer(i, "spawn", NULL);
         if (id != 0) bc_track_peer(i, "ship", NULL);
         flying[i] = id;
+
+        /* From here on this player is told nothing, until there is a new ship. */
+        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
+        if (burning[i] && !burns && id == 0) bc_track_peer(i, "gone", NULL);
+        burning[i] = burns;
     }
 }

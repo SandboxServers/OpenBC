@@ -315,15 +315,14 @@ class Fight:
 
     @staticmethod
     def while_told(ships, server):
-        """An original server tells a player little once they have no ship. The
+        """A player is told nothing once their ship has burned down. The
         track is the first bot's, so drop what it still shows once the server has
         taken the wreck away."""
         own = [r for rows in ships.values() for r in rows if r["name"] == "Bot"]
         died = max((r["t"] for r in own if r["kind"] == "death"), default=None)
         if died is None or any(r["t"] > died + 1000 and r["kind"] == "spawn" for r in own):
             return ships
-        gone = max((r["t"] for rows in server.values() for r in rows
-                    if r["name"] == "Bot"), default=died)
+        gone = max((r["t"] for r in server if r["name"] == "Bot"), default=died)
         return {i: kept for i, rows in ships.items()
                 if (kept := [r for r in rows if r["t"] <= gone])}
 
@@ -349,13 +348,13 @@ class Fight:
                                     "a stock server keeps no track"))
                 continue
             wrong, compared = [], 0
-            server = compare_tracks.by_ship(
-                compare_tracks.load(self.path("server.tsv")))
+            told = compare_tracks.load(self.path("server.tsv"))
+            server = compare_tracks.by_ship(told)
             shown = compare_tracks.by_ship(
                 compare_tracks.load(self.path(tag + ".tsv")))
             stock = self.stock or tag == "client"
-            if self.stock and tag == "bots":
-                shown = self.while_told(shown, server)
+            if tag == "bots":
+                shown = self.while_told(shown, told)
             for ship_id, rows in shown.items():
                 if ship_id not in server:
                     wrong.append(f"{ship_id} is not on the server")
