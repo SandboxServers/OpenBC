@@ -37,7 +37,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-04 | Mission3 faction selection with each side and ship class | In Mission3 so far: The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued. Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender |  |
+| MODE-04 | Mission3 faction selection with each side and ship class | Not run yet. Learned in Mission2: the original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; three pairs of repeats have run since (MODE-03). Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender |  |
 
 ## Under way
 
