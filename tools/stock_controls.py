@@ -25,11 +25,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenes                                               # noqa: E402
+import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
-BOT_SHIPS = {5: "sovereign"}
+BOT_SHIPS = {3: "galaxy", 5: "sovereign"}
 
 # The game never sets whether a system tells the others that it goes on or off, except
 # for the phasers (docs/validation/original-defects.md), so for all others that is by
@@ -110,7 +111,7 @@ def run(a):
     os.environ.pop("OPENBC_CLOCK_KEEP_ALL", None)
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
-    games, programs = [], []
+    games, programs, links = [], [], []
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -181,6 +182,10 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
+        if a.link:                              # the players go through it, the server not
+            link = a.port + 500
+            links.append(slow_link.Link(link, a.port, *a.link).__enter__())
+            os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = start(stock_lab.client(a.lab, path("alpha.log"), a.launcher,
                                        copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", 40):
@@ -212,8 +217,8 @@ def run(a):
                 answer = "over" if over else "never over"
             elif words[0] == "join":
                 beta = join_beta()
-                sides = {"alpha": alpha, "beta": beta}
-                marks["beta"] = 0
+                sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
+                marks["beta"] = 0           # a bot has no game to look into
                 answer = "joined"
             elif words[0] == "leave":
                 beta.act("quit", 3)         # killed, it would stay in the game a while
@@ -622,6 +627,8 @@ def main():
                     help="keep the players' windows out of the way too")
     ap.add_argument("--own-clock", action="store_true",
                     help="let the games have Windows' own clocks (needs --launcher)")
+    ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
+                    help="packets are this many ms late, not all equally, as on a network")
     ap.add_argument("--port", type=int, default=PORT,
                     help="for tests side by side: each its own port and its own LAB")
     ap.add_argument("--lane", type=int, default=0, help="where its windows go: 0, 1, 2...")

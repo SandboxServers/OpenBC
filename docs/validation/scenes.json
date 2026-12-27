@@ -304,5 +304,41 @@
       {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
+  }],
+  "arcs": [{
+    "version": 1,
+    "about": "A Sovereign holds its phasers on a Galaxy while it turns, then while the Galaxy flies round it: which banks fire, and when. Both players write it down at every tick.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "banks": 1}, "Beta": {"ship": 3, "at": "0 25 4", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 5.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": ["Alpha phasers=1"]},
+      {"do": "turn 0 0 40", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "turn 40 0 0", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "turn 0 0 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Beta moves"]},
+      {"do": "beta turn 0 0 40", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "arcsbot": [{
+    "version": 1,
+    "about": "As arcs, but for a Galaxy that is told by chat to fly a circle, as a bot does: run it with --other bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "banks": 1}, "Beta": {"ship": 3, "at": "0 25 4", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 5.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "chat circle", "watch": 30, "answer": "sent", "look": "", "events": ["Beta moves"]},
+      {"do": "turn 0 0 40", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "chat stop", "watch": 8, "answer": "sent", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }

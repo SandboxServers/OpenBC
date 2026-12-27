@@ -861,9 +861,11 @@ def Banks(pShip):
                                          pBank.IsFiring()))
     vAt = pShip.GetWorldLocation()
     vAhead = pShip.GetWorldForwardTG()
+    vUp = pShip.GetWorldUpTG()
     Log("banks", pShip.GetName(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
         "%.4f %.4f %.4f" % (vAhead.x, vAhead.y, vAhead.z), string.join(lLine, " "),
-        "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage())
+        "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage(),
+        "up %.4f %.4f %.4f" % (vUp.x, vUp.y, vUp.z))
 
 
 def Distance(pA, pB):
