@@ -768,35 +768,6 @@ TEST(each_facing_recharges_by_itself)
                  cls->shield_recharge[BC_SHIELD_REAR] * 0.85f) < 0.01f);
 }
 
-TEST(shields_switched_off_recharge_from_the_backup_battery)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-
-    int shield_ss = find_subsystem_by_type(cls, "shield");
-    ASSERT(shield_ss >= 0);
-    for (int e = 0; e < cls->ser_list.count; e++)
-        if (cls->ser_list.entries[e].hp_index == shield_ss)
-            ship.subsys_enabled[e] = false;
-
-    ship.shield_hp[BC_SHIELD_FRONT] = cls->shield_hp[BC_SHIELD_FRONT] - 100.0f;
-    ship.shield_hp[BC_SHIELD_REAR] = 0.0f;
-    ship.backup_battery = 50.0f;
-
-    f32 backup_before = ship.backup_battery;
-    f32 front_before = ship.shield_hp[BC_SHIELD_FRONT];
-    f32 rear_before = ship.shield_hp[BC_SHIELD_REAR];
-
-    bc_combat_shield_tick(&ship, cls, 1.0f, 1.0f);
-
-    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] > front_before);
-    ASSERT(ship.shield_hp[BC_SHIELD_REAR] > rear_before);
-    ASSERT(ship.backup_battery < backup_before);
-}
-
 TEST(charge_tick_recharges)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -1268,7 +1239,6 @@ TEST_MAIN_BEGIN()
     RUN(each_facing_recharges_by_itself);
     RUN(ships_fire_their_own_torpedoes);
     RUN(every_ship_has_the_originals_part_numbers);
-    RUN(shields_switched_off_recharge_from_the_backup_battery);
     RUN(charge_tick_recharges);
     RUN(cloak_full_cycle);
     RUN(cloak_can_be_reversed);

@@ -62,6 +62,13 @@ f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls
 bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int index, u8 percent);
 
+/* Take power straight from the batteries, the main one first, whatever the conduits
+ * carry. What they do not have is not missed: the host leaves no player's ship short. */
+void bc_ship_take_power(bc_ship_state_t *ship, f32 amount);
+
+/* Put power back: the main battery first, then the backup. */
+void bc_ship_return_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 amount);
+
 /* The owner switched the system with this object ID on or off: shields that are off
  * stop nothing, weapons that are off do not charge. Returns its place in the
  * serialization list, or -1 if the ship has no such system or it is the cloak, which

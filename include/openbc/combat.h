@@ -253,9 +253,14 @@ f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
 /* Part of the power the shields get that ends up in them. */
 #define BC_SHIELD_CHARGE_EFFICIENCY 0.85f
 
+/* Shields that are off charge once in this many seconds: the original looks at them
+ * every 0.33 s and charges them when at least half a second has gone by. */
+#define BC_SHIELD_OFF_STEP 0.66f
+
 /* Recharge the shields, each facing for itself. All of them are lost when the
- * generator is disabled.
- * power_level: 0.0-1.0, scales recharge rate. Only when not cloaked. */
+ * generator is disabled. Shields that are off, lowered or by the cloak, charge too:
+ * a second's worth each BC_SHIELD_OFF_STEP, straight from the batteries.
+ * power_level: 0.0-1.0, scales the recharge rate of shields that are on. */
 void bc_combat_shield_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
