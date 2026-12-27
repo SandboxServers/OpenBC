@@ -54,8 +54,24 @@ def closes(folder):
     return ended and g.log.closed and g.track.closed
 
 
+def keeps_device(folder):
+    """A game not drawn leaves the copy's display setting as it found it."""
+    g = game(folder)
+    path = os.path.join(g.folder, "options.cfg")
+    g.device = b"Display Device=a card"
+    with open(path, "wb") as f:
+        f.write(b"[Graphics Options]\r\nDisplay Device=nothing\r\nDisplay Depth|32\r\n")
+    g.keep_device()
+    g.log.close()
+    g.track.close()
+    with open(path, "rb") as f:
+        return f.read() == (b"[Graphics Options]\r\nDisplay Device=a card\r\n"
+                            b"Display Depth|32\r\n")
+
+
 def main():
-    cases = [("a line cut off", cut_line), ("closing after an error", closes)]
+    cases = [("a line cut off", cut_line), ("closing after an error", closes),
+             ("the display setting", keeps_device)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

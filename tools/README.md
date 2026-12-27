@@ -151,3 +151,7 @@ game file is read or changed; Windows' own clock functions are replaced in the
 running game only. If the picture misbehaves, `--keep-qpc` before the path leaves
 the performance counter alone, but that is the clock behind the stutter.
 Source: `tools/steady_clock/`, test: `tests/test_client_clock.c`.
+
+For tests the same DLL can have the game draw nothing (`OPENBC_NO_DRAW`), or record
+how often it hands over a picture (`OPENBC_FRAME_LOG`): see
+[staged fights](../docs/guides/staged-fights.md#without-a-graphics-card-windows).

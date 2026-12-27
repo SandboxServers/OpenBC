@@ -38,6 +38,35 @@ How it works:
   use `--from 127.0.0.2`, and count up from there. macOS has only 127.0.0.1 unless
   more are added.
 
+## Without a graphics card (Windows)
+
+With `OPENBC_NO_DRAW=64` in the environment every game the lab starts through the
+launcher draws nothing: the clock DLL stands in for DirectDraw and Direct3D 7,
+accepts every call and draws none. No graphics driver is loaded. The scripts need no
+other change, and `run.json` records it as `no_draw`.
+
+The number is how many pictures a second the game may hand over. It matters because
+the game has no clock of its own for this: it takes a step on every turn of its
+loop, and handing over the picture is what holds a turn up. Measured with drawing on
+the PC the lab runs on, 2026-12-27, three games on one map for 20 to 40 s, five times:
+
+| | Pictures a second | Turns a second |
+|---|---|---|
+| Original client | 64.3 to 64.7 | about 80 |
+| Original server | 64.4 to 64.6 in four runs, about 4900 in the first | about 80 in the runs that counted turns |
+
+The one fast run of the server is not explained. 64 is one picture every tick of
+Windows' timer (15.6 ms).
+
+Without drawing: 64.0 pictures and about 80 turns a second, about 1 % of a core or
+less a game instead of 4 to 13 %, and 69 MB instead of about 105.
+
+**Not yet shown:** that fights come out the same. Until it is, runs without drawing
+are not evidence. `tools/compare_drawn.py FOLDER` grades them against drawn runs.
+
+Anything on the screen itself (menus, the scoreboard as it looks, effects) still
+needs a game that draws. What the pilot reads out of the game does not.
+
 ## Two original clients: everything a player can do
 
     python tools/stock_controls.py LAB --launcher build-win/openbc-play.exe \
