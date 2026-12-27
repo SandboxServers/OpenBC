@@ -39,6 +39,9 @@ PKG_CONFIG ?= pkg-config
 # Build directory
 BUILD    := build
 
+# Python for the lab's tools and tests. Windows itself has no python3.
+PYTHON   ?= $(if $(filter Windows_NT,$(OS)),python,python3)
+
 # Source files by component
 CHECKSUM_SRC := src/shared/checksum/string_hash.c src/shared/checksum/file_hash.c src/shared/checksum/hash_tables.c src/shared/checksum/manifest.c
 PROTOCOL_SRC := src/shared/protocol/cipher.c src/shared/protocol/buffer.c src/shared/protocol/opcodes.c src/shared/protocol/handshake.c src/shared/protocol/game_events.c src/shared/protocol/game_builders.c src/shared/protocol/client_transport.c
@@ -126,7 +129,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test server client bot check-client-config
+.PHONY: all clean test test-lab server client bot check-client-config
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -205,6 +208,10 @@ test: $(TEST_BIN)
 	done; \
 	echo "=== $$pass passed, $$fail failed ===";\
 	[ $$fail -eq 0 ]
+
+# Every Python test, and the records in docs/validation. Needs no build.
+test-lab:
+	$(PYTHON) -B tools/test_lab.py
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.
