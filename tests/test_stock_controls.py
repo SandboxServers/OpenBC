@@ -90,6 +90,18 @@ SCATTER = [
 ]
 
 
+def on_map(name):
+    steps = [step()]
+    for x in ("alpha", "beta"):
+        steps[0][x]["map"] = name
+    return steps
+
+
+CASES += [("the same map", on_map("Multi3"), on_map("Multi3"), False),
+          ("another map", on_map("Multi3"), on_map("Multi1"), True),
+          ("a map not recorded in one", on_map("Multi3"), on_map(None), True)]
+
+
 def main():
     wrong = 0
     for name, first, second, want in CASES:

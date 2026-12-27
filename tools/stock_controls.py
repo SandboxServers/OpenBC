@@ -134,6 +134,8 @@ RULES = {"frags": {"frags": 1}, "time": {"time": 1},
          "teams": {"mission": "Mission2", "team": 1},
          "mates": {"mission": "Mission2", "team": 0}}
 
+SYSTEM = 3          # the map, the same on both servers
+
 # The game never sets whether pulse weapons and the cloak tell the others that they
 # go on or off, so that is by chance: their places in the Vor'cha's power list.
 BY_CHANCE = (4, 8)
@@ -221,14 +223,14 @@ def run(a):
         if a.server == "ours":
             program("openbc-server.exe", "-p", str(PORT), "--no-master", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
-                    "--record", path("sent.tsv"),
+                    "--record", path("sent.tsv"), "--system", str(SYSTEM),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
             time.sleep(1)
         else:
-            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,
+            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, SYSTEM,
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
@@ -296,10 +298,11 @@ def run(a):
                                    "at": [float(x) for x in ship[6:9]] if ship else None,
                                    "id": ship[4] if ship else None,
                                    "dead": ship[14] if ship else None}
-                scores = g.last("scores")
+                scores, place = g.last("scores"), g.last("map")
                 state, players = g.last("state"), g.last("players")
                 step[n] = {"ships": ships, "scores": scores[3] if scores else None,
                            "state": state[3] if state else None,
+                           "map": place[3] if place else None,
                            "players": players[3] if players else None,
                            "messages": [f[3:] for f in new if f[2] == "message"],
                            "errors": [f[3] for f in new if f[2] == "error"]}
@@ -414,6 +417,14 @@ def compare(one, two, more=()):
         print(f"NO COMPARISON: {len(first)} and {len(second)} steps, or not the same ones"
               f" ({one} | {two})")
         return 1
+    maps = [{s[x].get("map") for s in steps for x in ("alpha", "beta") if s.get(x)}
+            for steps in (first, second, *others)]
+    if any(m != maps[0] for m in maps) or len(maps[0] - {None}) > 1:
+        print("NO COMPARISON: not the same map: "
+              + " | ".join(",".join(sorted(map(str, m))) for m in maps))
+        return 1
+    if maps[0] == {None}:
+        print("CAUTION: these runs did not record their map")
     wrong = scatter = 0
     for n, (p, q) in enumerate(zip(first, second)):
         lines = []

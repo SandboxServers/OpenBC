@@ -265,6 +265,9 @@ def Pilot():
         return
     if not g_bPlaced:
         g_bPlaced = 1
+        pSet = pShip.GetContainingSet()
+        if pSet is not None and not App.IsNull(pSet):
+            Log("map", pSet.GetName())
         lAt = string.split(Order("at", ""))
         if len(lAt) == 3:
             pShip.SetTranslateXYZ(string.atof(lAt[0]), string.atof(lAt[1]),

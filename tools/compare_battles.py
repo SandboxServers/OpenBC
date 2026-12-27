@@ -12,6 +12,7 @@ import argparse
 import collections
 import io
 import struct
+import sys
 
 from trace_to_track import EXPLODING_EVENT, Desync, Reader, World
 
@@ -95,6 +96,11 @@ def main():
     one = view([r for r in theirs if r[1] == "S>C"], clients, end)
     two = view(ours, clients, end)
 
+    # A server that made no ships, on another map for one, says little and proves nothing.
+    silent = [name for name, v in (("the original", one), ("ours", two)) if not v[4]]
+    if silent:
+        print(f"NO COMPARISON: {' and '.join(silent)} reported no ship's health")
+
     print(f"first {end:.0f} s; not understood: {one[0].unread} | {two[0].unread}")
     print("\nmessages to each client, original | ours")
     kinds = sorted({k[1:] for k in one[1]} | {k[1:] for k in two[1]})
@@ -146,7 +152,8 @@ def main():
                 if m:
                     print(f"      {t:7.1f} {text(parts[:1])} [{text(facing or [])}] | "
                           f"{text(m[1][:1])} [{text(m[2] or [])}]")
+    return 1 if silent else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

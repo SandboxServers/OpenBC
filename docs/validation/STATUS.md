@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 9 runs are on record.
+**0 of 298 checks are closed.** 10 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 10 | 7 | 3 |  |  |  |  |  |
+| M0 Trust the laboratory | 10 | 6 | 4 |  |  |  |  |  |
 | M1 Host compatibility | 24 | 21 | 3 |  |  |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
+| M4 Combat simulation | 73 | 66 | 3 |  | 4 |  |  |  |
 | M5 Multiplayer completeness | 31 | 25 | 3 |  | 1 | 2 |  |  |
 | M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **268** | **18** |  | **10** | **2** |  |  |
+| **All** | **298** | **267** | **20** |  | **9** | **2** |  |  |
 
 ## Confirmed differences
 
@@ -30,7 +30,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
-| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Shots at a Sovereign from behind miss its warp core on ours: about 130 s to a kill against 75 s, 2071 points against 1771 to 1790 | #214 |
 
 ## Could not be settled yet
 
@@ -44,8 +43,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Controls, deaths and time ran on both. Frags ran but never reached its limit. Late is queued. Teams and mates fail on the original, see MODE-03 |  |
-| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 20 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, and more than the original's own scatter all fail. An empty log from the game itself is not covered |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | All scenes so far had map 3 on the original and map 1 on ours. Fixed; three pairs of each are queued on one map. Teams and mates fail on the original, see MODE-03 |  |
+| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 23 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, and more than the original's own scatter all fail, and so do different maps. An empty log from the game itself is not covered |  |
+| LAB-05 | Replay the first differing shot from a clean spawn | Replays by two bots gave nothing from the original: wrong map. Repeats are queued |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -55,6 +55,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | Batteries drain (test_ship_init_parity). The recorded Valentine battle shows a reserve falling to 190 of 255; a replay on ours is running |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
+| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Suspected: a kill from behind took 130 s and 2071 points on ours, 75 s and 1749 to 1790 points on the original, but on different maps. Being repeated on one map | #214 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | The one paired run never reached the limit on either server. That it counts ten thousands of points comes from the original scripts and test runs of ours. The scene now starts Alpha afresh after each kill, to get there |  |
@@ -66,12 +67,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| e1-controls | LAB-02 | 2026-12-27 | c483f14 | Different | 29 of 34 steps the same |
-| f-controls | LAB-02 | 2026-12-27 | before b143b03 | Different | 31 of 34 steps the same |
-| f-time | LAB-02 | 2026-12-27 | before b143b03 | Matched | 3 of 3 steps the same |
-| f-deaths | DAMAGE-01 | 2026-12-27 | before b143b03 | Different | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
+| e1-controls | LAB-02 | 2026-12-27 | c483f14 | Inconclusive | 29 of 34 steps the same |
+| f-controls | LAB-02 | 2026-12-27 | before b143b03 | Inconclusive | 31 of 34 steps the same |
+| f-time | LAB-02 | 2026-12-27 | before b143b03 | Inconclusive | 3 of 3 steps the same |
+| f-deaths | DAMAGE-01 | 2026-12-27 | before b143b03 | Inconclusive | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
 | f-frags | END-07 | 2026-12-27 | before b143b03 | Inconclusive | The limit of 10000 points was never reached: 5960 on the original, 4221 on ours after ten minutes |
-| f-frags | DAMAGE-01 | 2026-12-27 | before b143b03 | Different | 2071 points against 1790 for the kill in the next round |
+| f-frags | DAMAGE-01 | 2026-12-27 | before b143b03 | Inconclusive | 2071 points against 1790 for the kill in the next round |
 | f-teams | MODE-03 | 2026-12-27 | before b143b03 | Inconclusive | No client got a ship on the original |
 | valentine-trace | POWER-02 | 2026-12-27 | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
+| f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
