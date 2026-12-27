@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 19 runs are on record.
+**0 of 298 checks are closed.** 26 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
-| M5 Multiplayer completeness | 31 | 25 | 3 |  | 1 | 2 |  |  |
+| M5 Multiplayer completeness | 31 | 25 | 4 |  | 1 | 1 |  |  |
 | M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **266** | **19** |  | **11** | **2** |  |  |
+| **All** | **298** | **266** | **20** |  | **11** | **1** |  |  |
 
 ## Confirmed differences
 
@@ -31,26 +31,26 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
-| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Two pairs on one map: 1522 and 1700 points on the original, 2050 both times on ours; 81 s against 140 s in the first. Our hull shapes were too coarse, so shots never reached the systems inside. With finer ones a replay ends after about 80 s. Three pairs are queued | #214 |
+| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Points for one kill: about 1430 to 1700 on the original, 1427 to 1590 on ours. The Sovereign's inside gives way one heavy torpedo too early on ours in half the runs (run k-teams, issue #214). Two pairs on one map: 1522 and 1700 points on the original, 2050 both times on ours; 81 s against 140 s in the first. Our hull shapes were too coarse, so shots never reached the systems inside. Finer ones put that right | #214 |
 
 ## Could not be settled yet
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued. Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender | #200 |
-| MODE-04 | Mission3 faction selection with each side and ship class | As MODE-03, in Mission3 |  |
+| MODE-04 | Mission3 faction selection with each side and ship class | In Mission3 so far: The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued. Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender |  |
 
 ## Under way
 
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Teams, mates and late have run on one map on both servers: 2 of 7, 2 of 7 and 2 of 13 steps differ. Three pairs of controls, deaths, frags and time are running |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | Two players, one on each side and both on one: three pairs each, all but the points of a kill the same (runs k-teams, k-mates). Three players, changing sides and the winner are to do | #200 |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
@@ -68,12 +68,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| e1-controls | LAB-02 | 2026-12-27 | c483f14 | Inconclusive | 29 of 34 steps the same |
-| f-controls | LAB-02 | 2026-12-27 | before b143b03 | Inconclusive | 31 of 34 steps the same |
-| f-time | LAB-02 | 2026-12-27 | before b143b03 | Inconclusive | 3 of 3 steps the same |
-| f-deaths | DAMAGE-01 | 2026-12-27 | before b143b03 | Inconclusive | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
-| f-frags | END-07 | 2026-12-27 | before b143b03 | Inconclusive | The limit of 10000 points was never reached: 5960 on the original, 4221 on ours after ten minutes |
-| f-frags | DAMAGE-01 | 2026-12-27 | before b143b03 | Inconclusive | 2071 points against 1790 for the kill in the next round |
 | f-teams | MODE-03 | 2026-12-27 | before b143b03 | Inconclusive | No client got a ship on the original |
 | valentine-trace | POWER-02 | 2026-12-27 | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
 | e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
@@ -87,3 +81,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | g2-teams | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
 | fine-test | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
 | g2-late | JOIN-12 | 2026-12-27 | fe7caec (bin17) | Different | 11 of 13 steps the same. On ours the leaver stays on the list, the ship vanishes without an explosion or a death, and the number is used again |
+| k-controls | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | 34 steps: 33, 34 and 34 the same or within the scatter of the original. The one difference is an order given before the ship was there, on the original |
+| k-time | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | 3 of 3 steps the same every time |
+| k-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | Kills and deaths the same every time. Points for the kill 1615, 1585, 1596 on the original and 1507, 1580, 1590 on ours: once outside the scatter |
+| k-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | The round ends on both every time. Points for the kill 1610, 1603, 1600 on the original and 1581, 1497, 1497 on ours; once another number of score messages |
+| k-teams, k-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | Everything but the points for the kill the same every time: sides, kills, deaths, team points and team kills, the loss for hurting a teammate |
+| k-teams, k-mates | DAMAGE-01 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
+| k-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 11 of 13 steps the same, the same two differences as in g2-late every time |
