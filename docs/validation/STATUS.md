@@ -21,16 +21,16 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 ships with the game and ours does not run it. There is no Mission4 among the scripts, though our data has one |  |
-| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | Ours does not tell a late joiner of torpedoes in flight; the reference sends them |  |
-| SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull |  |
-| VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | Ours sends ten updates a second at every distance (Astra: 101 in 10 s at 80, 200, 280 and 400). The original sends fewer from 170, 228 and 343 on |  |
-| VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | Ours treats every viewer alike. The reference keeps the full rate for the own ship and the target, and sends a viewer without a ship less |  |
-| TRACT-02 | Hold stationary and moving targets of unequal mass | Tractor beams are passed on, but have no effect on the server's own ships |  |
-| TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 |  |
-| TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 |  |
-| TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 |  |
-| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Shots at a Sovereign from behind miss its warp core on ours: about 130 s to a kill against 75 s, 2071 points against 1771 to 1790 |  |
+| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 ships with the game and ours does not run it. There is no Mission4 among the scripts, though our data has one | #215 |
+| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | Ours does not tell a late joiner of torpedoes in flight; the reference sends them | #211 |
+| SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
+| VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | Ours sends ten updates a second at every distance (Astra: 101 in 10 s at 80, 200, 280 and 400). The original sends fewer from 170, 228 and 343 on | #210 |
+| VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | Ours treats every viewer alike. The reference keeps the full rate for the own ship and the target, and sends a viewer without a ship less | #210 |
+| TRACT-02 | Hold stationary and moving targets of unequal mass | Tractor beams are passed on, but have no effect on the server's own ships | #213 |
+| TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
+| TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
+| TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
+| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Shots at a Sovereign from behind miss its warp core on ours: about 130 s to a kill against 75 s, 2071 points against 1771 to 1790 | #214 |
 
 ## Could not be settled yet
 
