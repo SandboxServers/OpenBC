@@ -96,7 +96,9 @@ def facts(a, data):
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
             "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
             "data": digest(data) if ours else None,
-            "pilot": digest(stock_lab.PILOT), "helper": helper}
+            "pilot": digest(stock_lab.PILOT), "helper": helper,
+            # pictures a second the games "drew" into nothing, see steady_clock/no_draw.c
+            "no_draw": os.environ.get("OPENBC_NO_DRAW") if a.launcher else None}
 
 
 def run(a):
