@@ -314,26 +314,58 @@ cleanup2:
 #undef CHECK
 }
 
-/*
- * Verify the disconnect cleanup sequence: when a player disconnects,
- * remaining players receive DeletePlayerUI (0x17) with PLAYER_REMOVED
- * and DeletePlayerAnim (0x18) with the departing player's name.
- *
- * Issue #102: the stock server sends 0x14 + 0x17 + 0x18 on disconnect.
- */
-TEST(disconnect_sends_delete_player_anim)
-{
-    bool net_ok = false;
-    bool srv_ok = false;
-    bool cli1_ok = false;
-    bool cli2_ok = false;
-    int fail = 0;
+/* What a player who stays hears of one who leaves. */
+typedef struct {
+    int  left;              /* 0x18, with the right name */
+    int  explosions;        /* 0x06 for the leaver's ship */
+    int  deaths;            /* 0x36: the victim's deaths */
+    i32  victim, killer;
+    int  removed;           /* 0x14, or a 0x17 that is not a join */
+    char order[8];
+} leaving_t;
 
+static void on_leaving(void *ctx, const u8 *p, int len)
+{
+    leaving_t *l = (leaving_t *)ctx;
+    char what = 0;
+    if (p[0] == BC_OP_DELETE_PLAYER_ANIM) {
+        bc_delete_player_anim_event_t ev;
+        if (bc_parse_delete_player_anim(p, len, &ev) &&
+            strcmp(ev.player_name, "Leaver") == 0) l->left++;
+        what = 'L';
+    } else if (p[0] == BC_OP_PYTHON_EVENT && len == 25) {
+        l->explosions++;
+        what = 'X';
+    } else if (p[0] == BC_MSG_SCORE_CHANGE && len >= 13) {
+        /* [36][killer][if there is one: kills, score][victim][deaths]... */
+        l->killer = read_i32_le(p + 1);
+        l->victim = read_i32_le(p + 5);
+        l->deaths = read_i32_le(p + 9);
+        what = 'S';
+    } else if (p[0] == BC_OP_DESTROY_OBJ ||
+               (p[0] == BC_OP_DELETE_PLAYER_UI && len >= 9 &&
+                read_i32_le(p + 5) != (i32)BC_EVENT_NEW_PLAYER)) {
+        l->removed++;
+    }
+    size_t n = strlen(l->order);
+    if (what && n + 1 < sizeof(l->order)) l->order[n] = what;
+}
+
+/* As the original's host does it, seen in three recorded runs: the goodbye is passed on,
+ * then "has left", the ship explodes and counts as a death with no killer. Whoever comes
+ * back has a new number, for the clients still have the old one on their list. */
+TEST(who_leaves_loses_the_ship_and_the_number)
+{
+    bool net_ok = false, srv_ok = false, stay_ok = false, leave_ok = false;
+    int fail = 0;
     bc_test_server_t srv;
-    bc_test_client_t cli1, cli2;
-    memset(&srv, 0, sizeof(srv));
-    memset(&cli1, 0, sizeof(cli1));
-    memset(&cli2, 0, sizeof(cli2));
+    static bc_test_client_t stay, leave;
+    static leaving_t heard;
+    u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
+    memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
+    i32 id = bc_make_ship_id(1);
+    for (int i = 0; i < 4; i++) spawn[7 + i] = (u8)((u32)id >> (8 * i));
+    memset(&heard, 0, sizeof(heard));
 
 #define CHECK(cond) do { \
     if (!(cond)) { \
@@ -345,72 +377,37 @@ TEST(disconnect_sends_delete_player_anim)
 
     CHECK(bc_net_init());
     net_ok = true;
-
     CHECK(test_server_start(&srv, JF_PORT + 2, MANIFEST_PATH));
     srv_ok = true;
+    CHECK(test_client_connect_observed(&stay, JF_PORT + 2, "Survivor", 0, GAME_DIR,
+                                       on_leaving, &heard));
+    stay_ok = true;
+    CHECK(test_client_connect(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR));
+    leave_ok = true;
+    CHECK(stay.number == 2 && leave.number == 3);
+    CHECK(test_client_send_reliable(&leave, spawn, (int)sizeof(spawn)));
+    test_client_drain(&stay, 500);
+    CHECK(heard.order[0] == 0 && stay.goodbyes[3] == 0);
 
-    /* Connect first client (will remain connected) */
-    CHECK(test_client_connect(&cli1, JF_PORT + 2, "Survivor", 0, GAME_DIR));
-    cli1_ok = true;
-    Sleep(100);
-    test_client_drain(&cli1, 500);
+    test_client_disconnect(&leave);
+    leave_ok = false;
+    test_client_drain(&stay, 2300);         /* also the wait before one may come back */
+    CHECK(stay.goodbyes[3] == 1);
+    CHECK(strcmp(heard.order, "LXS") == 0);
+    CHECK(heard.left == 1 && heard.explosions == 1);
+    CHECK(heard.killer == 0 && heard.victim == 3 && heard.deaths == 1);
+    CHECK(heard.removed == 0);
 
-    /* Connect second client (will disconnect) */
-    CHECK(test_client_connect(&cli2, JF_PORT + 2, "Leaver", 0, GAME_DIR));
-    cli2_ok = true;
-    Sleep(100);
-
-    /* Drain the join notification from cli1 (0x17 for cli2 joining) */
-    test_client_drain(&cli1, 500);
-
-    /* Disconnect cli2 -- server should send cleanup notifications to cli1 */
-    test_client_disconnect(&cli2);
-    cli2_ok = false;
-    Sleep(200);  /* Give server time to process disconnect */
-
-    /* cli1 should receive DeletePlayerUI (0x17) with PLAYER_REMOVED */
-    bool got_delete_ui = false;
-    bool got_delete_anim = false;
-    u8 anim_payload[128];
-    int anim_len = 0;
-
-    u32 start = bc_ms_now();
-    while ((int)(bc_ms_now() - start) < 3000) {
-        int msg_len = 0;
-        const u8 *msg = test_client_recv_msg(&cli1, &msg_len, 200);
-        if (!msg) continue;
-
-        if (msg_len > 0 && msg[0] == BC_OP_DELETE_PLAYER_UI) {
-            /* Verify it's a PLAYER_REMOVED event */
-            if (msg_len >= 9) {
-                i32 event_code = read_i32_le(msg + 5);
-                if (event_code == (i32)BC_EVENT_PLAYER_REMOVED)
-                    got_delete_ui = true;
-            }
-        }
-
-        if (msg_len > 0 && msg[0] == BC_OP_DELETE_PLAYER_ANIM) {
-            got_delete_anim = true;
-            anim_len = msg_len < (int)sizeof(anim_payload)
-                     ? msg_len : (int)sizeof(anim_payload);
-            memcpy(anim_payload, msg, (size_t)anim_len);
-        }
-
-        if (got_delete_ui && got_delete_anim) break;
-    }
-
-    CHECK(got_delete_ui);
-    CHECK(got_delete_anim);
-
-    /* Parse the DeletePlayerAnim and verify the player name */
-    bc_delete_player_anim_event_t ev;
-    CHECK(bc_parse_delete_player_anim(anim_payload, anim_len, &ev));
-    CHECK(ev.name_len == 6);  /* "Leaver" */
-    CHECK(strcmp(ev.player_name, "Leaver") == 0);
+    CHECK(test_client_connect(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR));
+    leave_ok = true;
+    test_client_drain(&stay, 300);
+    CHECK(leave.number == 4);
+    CHECK(stay.introductions[4] == 1 && strcmp(stay.known[4], "Leaver") == 0);
+    CHECK(leave.introductions[2] == 1 && stay.strangers == 0 && leave.strangers == 0);
 
 cleanup3:
-    if (cli2_ok) test_client_disconnect(&cli2);
-    if (cli1_ok) test_client_disconnect(&cli1);
+    if (leave_ok) test_client_disconnect(&leave);
+    if (stay_ok) test_client_disconnect(&stay);
     Sleep(100);
     if (srv_ok) test_server_stop(&srv);
     if (net_ok) bc_net_shutdown();
@@ -709,7 +706,7 @@ cleanup6:
 TEST_MAIN_BEGIN()
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
-    RUN(disconnect_sends_delete_player_anim);
+    RUN(who_leaves_loses_the_ship_and_the_number);
     RUN(existing_ships_come_after_the_mission);
     RUN(players_are_introduced_before_they_are_named);
     RUN(introductions_and_game_messages_are_acknowledged_separately);

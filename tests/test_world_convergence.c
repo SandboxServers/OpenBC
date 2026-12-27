@@ -562,7 +562,7 @@ cleanup:
     FINISH();
 }
 
-TEST(leaving_removes_ship_and_player)
+TEST(leaving_ends_ship_and_player)
 {
     bool failed = false;
     int before[WC_CLIENTS] = { 0, 0, 0 };
@@ -576,10 +576,13 @@ TEST(leaving_removes_ship_and_player)
     for (int v = 1; v < 3; v++) before[v] = rc_player_count(&g_lab.w[v]);
 
     lab_leave(0);
-    EVENTUALLY(!seen(1, 0) && !seen(2, 0));
-    EVENTUALLY(rc_player_count(&g_lab.w[1]) == before[1] - 1 &&
-               rc_player_count(&g_lab.w[2]) == before[2] - 1);
-    CHECK(seen(2, 1));                  /* the other ship stays */
+    /* As any lost ship it explodes. The client takes who left off its list at the
+     * goodbye; no game message does that. */
+    EVENTUALLY(seen(1, 0)->exploding && seen(2, 0)->exploding);
+    EVENTUALLY(g_lab.c[1].goodbyes[2] == 1 && g_lab.c[2].goodbyes[2] == 1);
+    CHECK(rc_player_count(&g_lab.w[1]) == before[1] &&
+          rc_player_count(&g_lab.w[2]) == before[2]);
+    CHECK(seen(2, 1) && !seen(2, 1)->exploding);        /* the other ship stays */
 
     /* Nothing may keep talking about the ship that left. */
     memset(g_moves, 0, sizeof(g_moves));
@@ -600,7 +603,7 @@ TEST(rejoining_player_is_seen_once)
     EVENTUALLY(seen(1, 0) && seen(0, 1));
 
     lab_leave(0);
-    EVENTUALLY(!seen(1, 0));
+    EVENTUALLY(!seen(1, 0) || seen(1, 0)->exploding);   /* it burns for a while */
     lab_pump(2200);                     /* server's per-address rejoin cooldown */
     CHECK(lab_join(0));
     CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
@@ -1158,7 +1161,7 @@ TEST_MAIN_BEGIN()
     RUN(delta_after_spawn_offsets_from_spawn);
     RUN(damage_looks_the_same_to_everyone);
     RUN(late_joiner_sees_the_same_world);
-    RUN(leaving_removes_ship_and_player);
+    RUN(leaving_ends_ship_and_player);
     RUN(rejoining_player_is_seen_once);
     RUN(a_report_hurts_only_its_own_ship);
     RUN(every_report_counts);

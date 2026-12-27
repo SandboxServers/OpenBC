@@ -2,6 +2,7 @@
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/transport.h"
 #include "openbc/opcodes.h"
 #include "openbc/handshake.h"
@@ -73,8 +74,6 @@ static void store_reconnect_score(int slot)
     saved->kills = g_player_kills[slot];
     saved->deaths = g_player_deaths[slot];
     saved->team_id = g_player_teams[slot];
-    if (saved->team_id == BC_TEAM_NONE && g_peers.peers[slot].has_ship)
-        saved->team_id = g_peers.peers[slot].ship.team_id;
     saved->old_slot = slot;
 }
 
@@ -104,7 +103,7 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 
     saved->valid = false;
 
-    i32 player_id = bc_player_id_from_peer_slot(slot);
+    i32 player_id = bc_player_id_of(&g_player_ids, slot);
     if (bc_is_valid_player_id(player_id)) {
         u8 score_buf[32];
         int slen = g_team_mode
@@ -175,7 +174,7 @@ static void introduce(int to, int about)
     int len = who->keepalive_len - IDENTITY_HEAD;
 
     memcpy(body, who->keepalive_data + IDENTITY_HEAD, (size_t)len);
-    body[0] = (u8)(about + 1);
+    body[0] = (u8)bc_player_id_of(&g_player_ids, about);
     if (body[len - 2] != 0 || body[len - 1] != 0) {
         body[len++] = 0;
         body[len++] = 0;
@@ -211,7 +210,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         d[0] = 0xC0;
         d[1] = 0x01;
         d[2] = 0x00;
-        d[3] = (u8)(slot + 1);
+        d[3] = (u8)bc_player_id_of(&g_player_ids, slot);
         memcpy(d + 4, &peer->addr.ip, 4);
         d[8] = 'P';  d[9] = 0;
         d[10] = (u8)('0' + slot);  d[11] = 0;
@@ -256,7 +255,7 @@ void bc_send_late_join_state(int peer_slot)
             if (i == peer_slot && g_player_kills[i] == 0 &&
                 g_player_deaths[i] == 0 && g_player_scores[i] == 0) continue;
             if (g_peers.peers[i].state >= PEER_IN_GAME) {
-                i32 player_id = bc_player_id_from_peer_slot(i);
+                i32 player_id = bc_player_id_of(&g_player_ids, i);
                 if (!bc_is_valid_player_id(player_id)) {
                     LOG_WARN("handshake", "slot=%d skipping Score for invalid peer slot %d",
                              peer_slot, i);
@@ -426,16 +425,39 @@ static bool connect_rate_limited(u32 ip, u32 now_ms)
     return false;
 }
 
-void bc_handle_peer_disconnect(int slot)
+/* The clients take a player off their list when they hear of the goodbye, or that the
+ * host threw them out. Only their own number or the host's ends the game for them. */
+static void tell_of_leaver(int slot, bool timed_out)
+{
+    const u8 id = (u8)bc_player_id_of(&g_player_ids, slot);
+    const u8 boot[2] = { BC_BOOT_TIMED_OUT, id };
+    u8 goodbye[5] = { id, 0, 0, 0, 0 };
+    memcpy(goodbye + 1, &g_peers.peers[slot].addr.ip, 4);
+
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (i == slot || g_peers.peers[i].state < PEER_WAITING) continue;
+        if (timed_out) bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+        else bc_queue_system(i, BC_TRANSPORT_CONNECT_ACK, goodbye, (int)sizeof(goodbye));
+    }
+}
+
+void bc_handle_peer_disconnect(int slot, bool timed_out)
 {
     if (g_peers.peers[slot].state == PEER_EMPTY) return;
+
+    tell_of_leaver(slot, timed_out);
+    if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
+        /* "... has left the game" */
+        u8 left[64];
+        int len = bc_delete_player_anim_build(left, sizeof(left), g_peers.peers[slot].name);
+        if (len > 0) bc_relay_to_others(slot, left, len, true);
+    }
+    bc_lose_leaving_ship(slot);
 
     /* Preserve score/team entries for reconnect by player name. */
     g_player_scores[slot] = g_peers.peers[slot].score;
     g_player_kills[slot] = g_peers.peers[slot].kills;
     g_player_deaths[slot] = g_peers.peers[slot].deaths;
-    if (g_peers.peers[slot].has_ship)
-        g_player_teams[slot] = g_peers.peers[slot].ship.team_id;
     store_reconnect_score(slot);
 
     /* Clear any pending damage ledger entries tied to this slot. */
@@ -459,54 +481,6 @@ void bc_handle_peer_disconnect(int slot)
     char addr_str[32];
     bc_addr_to_string(&g_peers.peers[slot].addr, addr_str, sizeof(addr_str));
 
-    /* Only send delete notifications if the peer had reached LOBBY state */
-    if (g_peers.peers[slot].state >= PEER_LOBBY) {
-        u8 payload[64];
-        int len;
-
-        /* 1. DestroyObject (0x14) -- remove ship from game world */
-        if (g_peers.peers[slot].has_ship) {
-            i32 ship_id = g_peers.peers[slot].object_id;
-            if (ship_id < 0) {
-                /* Fallback: compute from game_slot */
-                ship_id = bc_make_ship_id(slot > 0 ? slot - 1 : 0);
-            }
-            len = bc_build_destroy_obj(payload, sizeof(payload), ship_id);
-            if (len > 0) bc_relay_to_others(slot, payload, len, true);
-        }
-
-        /* 2. DeletePlayerUI (0x17) -- remove from scoreboard */
-        {
-            u8 gs = (u8)(slot > 0 ? slot - 1 : 0);
-            u8 wp = (u8)(slot + 1);  /* wire_slot */
-            i32 sid = g_peers.peers[slot].has_ship
-                    ? g_peers.peers[slot].ship.object_id
-                    : bc_make_ship_id(gs);
-            len = bc_delete_player_ui_build(payload, sizeof(payload),
-                                             BC_EVENT_PLAYER_REMOVED,
-                                             0, sid, wp);
-            if (len > 0) bc_relay_to_others(slot, payload, len, true);
-        }
-
-        /* 3. DeletePlayerAnim (0x18) -- "Player X has left" notification.
-         * Cosmetic only: the client loads data/TGL/Multiplayer.tgl to
-         * format the floating text.  Skipped if the player name is empty
-         * (builder returns -1) since the notification is meaningless
-         * without a name, and sending an empty name could trigger the
-         * stock client's TGL lookup crash (see issue #92). */
-        len = bc_delete_player_anim_build(payload, sizeof(payload),
-                                           g_peers.peers[slot].name);
-        if (len > 0) {
-            bc_relay_to_others(slot, payload, len, true);
-        } else {
-            LOG_WARN("net", "Skipping DeletePlayerAnim for slot %d "
-                     "(empty or invalid player name)", slot);
-        }
-
-        LOG_DEBUG("net", "Sent disconnect notifications for slot %d "
-                  "(DestroyObj+DeletePlayerUI+DeletePlayerAnim)", slot);
-    }
-
     g_peers.peers[slot].respawn_timer = 0.0f;
     g_peers.peers[slot].respawn_class = -1;
 
@@ -514,6 +488,7 @@ void bc_handle_peer_disconnect(int slot)
      * Must be called before bc_peers_remove() while the addr is still valid. */
     record_disconnect_ip(g_peers.peers[slot].addr.ip, bc_ms_now());
 
+    bc_player_id_leave(&g_player_ids, slot, bc_ms_now());
     bc_peers_remove(&g_peers, slot);
     LOG_INFO("net", "Player removed: %s (slot %d), %d remaining",
              addr_str, slot, g_peers.count - 1);
@@ -561,6 +536,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     }
 
     clear_slot_score_state(slot);
+    const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;
@@ -589,7 +565,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     {
         obc_peer_info_t pi;
         pi.slot      = slot;
-        pi.wire_id   = slot + 1;
+        pi.wire_id   = player_id;
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
         obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
@@ -597,8 +573,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
 
     /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
      * Between two rounds only the answer: the player waits, see bc_waiting_tick(). */
-    const u8 wire_slot = (u8)(slot + 1);
-    bc_queue_system(slot, BC_TRANSPORT_CONNECT, &wire_slot, 1);
+    bc_queue_system(slot, BC_TRANSPORT_CONNECT, &player_id, 1);
     if (g_accept_new_players) {
         bc_start_checksums(slot);
     } else {

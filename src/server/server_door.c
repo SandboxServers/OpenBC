@@ -10,11 +10,6 @@
 
 #include <string.h>
 
-/* The original's own player ID: a goodbye from it ends the game for a client. */
-#define HOST_PLAYER_ID    1
-
-/* IDs for those without a seat, clear of the seats' (2 to BC_MAX_PLAYERS). */
-#define FIRST_GUEST_ID    (BC_MAX_PLAYERS + 1)
 #define MAX_GUESTS        16
 
 typedef struct {
@@ -111,7 +106,7 @@ void bc_refuse_at_door(const bc_addr_t *from, u32 key, u8 reason)
     if (!g) return;             /* the client asks again in a second */
 
     /* A client believes a boot only when it has the ID in it, so it gets one first. */
-    const u8 id = (u8)(FIRST_GUEST_ID + (int)(g - g_guests));
+    const u8 id = (u8)(BC_FIRST_GUEST_ID + (int)(g - g_guests));
     const u8 boot[2] = { reason, id };
     u32 now = bc_ms_now();
     const bc_reliable_entry_t *welcome =
@@ -182,7 +177,7 @@ void bc_door_tick(u32 now_ms)
 void bc_boot_peer(int slot, u8 reason)
 {
     if (slot < 1 || slot >= BC_MAX_PLAYERS) return;
-    const u8 boot[2] = { reason, (u8)(slot + 1) };
+    const u8 boot[2] = { reason, (u8)bc_player_id_of(&g_player_ids, slot) };
     bc_queue_system(slot, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
     bc_flush_peer(slot);
     g_peers.peers[slot].state = PEER_REFUSED;
@@ -197,7 +192,7 @@ void bc_waiting_tick(u32 now_ms)
 
         if (peer->state == PEER_REFUSED && since > BC_SILENCE_LIMIT_MS) {
             LOG_INFO("net", "slot=%d was refused and did not leave", i);
-            bc_handle_peer_disconnect(i);
+            bc_handle_peer_disconnect(i, false);
         }
         if (peer->state != PEER_WAITING) continue;
 
@@ -224,8 +219,8 @@ static u32  g_goodbye_ms;
 
 void bc_goodbye_start(u32 now_ms)
 {
-    /* [player ID][ip:4], and clients look only at the ID */
-    const u8 body[5] = { HOST_PLAYER_ID, 0, 0, 0, 0 };
+    /* [player ID][ip:4], and clients look only at the ID: the host's ends the game */
+    const u8 body[5] = { BC_HOST_PLAYER_ID, 0, 0, 0, 0 };
 
     memset(g_answered, 0, sizeof(g_answered));
     g_goodbye_ms = now_ms;

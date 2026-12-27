@@ -363,7 +363,7 @@ bool bc_ff_record(f32 damage_amount)
     if (out.warned) {
         u8 chat[160];
         int clen = bc_build_chat(
-            chat, sizeof(chat), bc_player_id_from_peer_slot(0), false,
+            chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0), false,
             "WARNING: friendly-fire threshold reached. Cease fire on teammates.");
         if (clen > 0) bc_send_to_all(chat, clen, true);
         LOG_INFO("ff", "friendly-fire warning at %.1f (threshold %.1f)",
@@ -428,13 +428,13 @@ static void process_ship_kill(int killer_slot, int victim_slot)
     if (g_game_ended) return;
     if (victim_slot <= 0 || victim_slot >= BC_MAX_PLAYERS) return;
 
-    i32 victim_player_id = bc_player_id_from_peer_slot(victim_slot);
+    i32 victim_player_id = bc_player_id_of(&g_player_ids, victim_slot);
     if (!bc_is_valid_player_id(victim_player_id)) return;
 
     bool has_killer = (killer_slot > 0 && killer_slot < BC_MAX_PLAYERS);
     i32 killer_player_id = 0;
     if (has_killer) {
-        killer_player_id = bc_player_id_from_peer_slot(killer_slot);
+        killer_player_id = bc_player_id_of(&g_player_ids, killer_slot);
         if (!bc_is_valid_player_id(killer_player_id)) {
             has_killer = false;
             killer_player_id = 0;
@@ -479,7 +479,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         }
 
         if (!has_killer || attacker != killer_slot) {
-            i32 player_id = bc_player_id_from_peer_slot(attacker);
+            i32 player_id = bc_player_id_of(&g_player_ids, attacker);
             if (bc_is_valid_player_id(player_id) &&
                 extra_count < BC_MAX_PLAYERS) {
                 extra[extra_count].player_id = player_id;
@@ -542,7 +542,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     u8 expl[25];
     int len = bc_build_python_exploding_event(
         expl, sizeof(expl), 0, peer->ship.object_id,
-        killer_slot > 0 ? bc_player_id_from_peer_slot(killer_slot) : 0, seconds);
+        killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0, seconds);
     if (len > 0) bc_send_to_all(expl, len, true);
 
     peer->has_ship = false;
@@ -702,7 +702,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_registry_get_ship(&g_registry, shooter->class_index);
     const bc_ship_class_t *target_cls =
         bc_registry_get_ship(&g_registry, target->class_index);
-    if (!shooter_cls || !target_cls) return;
+    if (!target_cls) return;
 
     /* Snapshot HP before damage for PythonEvent generation + score ledger */
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -737,9 +737,12 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
     }
 
-    record_damage_ledger(shooter_slot, target_slot,
-                         shooter_cls, target_cls,
-                         hits.shields, hits.hull);
+    LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
+              peer_name(shooter_slot), peer_name(target_slot), hits.shields, hits.hull);
+    if (shooter_cls)                  /* none if the shooter has left since */
+        record_damage_ledger(shooter_slot, target_slot,
+                             shooter_cls, target_cls,
+                             hits.shields, hits.hull);
 
     /* A lost ship gets its events below, after the explosion and the score. */
     if (target->ship.alive)
@@ -1185,6 +1188,31 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     return true;
 }
 
+/* The hull goes, and with it the ship, to nobody: by its own player's wish, or because
+ * the player has left. The rest goes as with any lost ship. */
+static void scuttle(int slot)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls || !peer->has_ship || !peer->ship.alive) return;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
+    bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
+    peer->ship.alive = false;
+    lose_ship(slot, cls, hp_snap, -1);
+}
+
+/* The torpedoes of who leaves fly on and hurt, but earn nobody anything: the seat may
+ * have somebody else in it when they arrive. */
+void bc_lose_leaving_ship(int slot)
+{
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++)
+        if (g_torpedoes.torpedoes[i].shooter_slot == slot)
+            g_torpedoes.torpedoes[i].shooter_slot = 0;
+    scuttle(slot);
+}
+
 /* --- Planets, suns and nebulae --- */
 
 bool bc_world_step(int slot, f32 dt)
@@ -1559,7 +1587,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_WARN("chat", "slot=%d malformed chat, len=%d", peer_slot, payload_len);
             break;
         }
-        i32 sender_id = bc_player_id_from_peer_slot(peer_slot);
+        i32 sender_id = bc_player_id_of(&g_player_ids, peer_slot);
         if (ev.sender_id != sender_id) {
             LOG_WARN("cheat", "slot=%d spoofed chat sender=%d, correcting",
                      peer_slot, (int)ev.sender_id);
@@ -1622,7 +1650,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 if (!self_destruct) {
                     int kgs = bc_object_id_to_slot(expl_ev.source_object_id);
                     if (bc_is_valid_player_id(expl_ev.killer_id))
-                        killer_slot = expl_ev.killer_id - 1;
+                        killer_slot = bc_player_slot_of(&g_player_ids, expl_ev.killer_id);
                     else if (kgs >= 0 && kgs + 1 < BC_MAX_PLAYERS)
                         killer_slot = kgs + 1;
                     /* A killer slot that is not an active player ship yields
@@ -1967,6 +1995,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             if (cidx >= 0) {
                 const bc_ship_class_t *cls =
                     bc_registry_get_ship(&g_registry, cidx);
+                /* Real clients put their player number here, and tell their team by a
+                 * message of its own (0x41) before the ship. */
                 u8 team_id = (header_ok && hdr.has_team) ? hdr.team_id : 0;
                 if (header_ok && hdr.has_team && team_id < 2) {
                     if (!peer->has_ship) {
@@ -2062,11 +2092,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * Adds the player to the engine's internal player list, which
          * the scoreboard UI reads from.  Must come after MissionInit.
          *
-         * wire_peer_id is the wire slot (peer_slot + 1), matching
-         * GetNetID() and the score system's player ID domain. */
+         * It carries the player's number, as the scores do. */
         {
             u8 gs_join = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
-            u8 wp_join = (u8)(peer_slot + 1);  /* wire_slot */
+            u8 wp_join = (u8)bc_player_id_of(&g_player_ids, peer_slot);
             i32 sid_join = bc_make_ship_id(gs_join);
 
             u8 dpkt[20];
@@ -2102,7 +2131,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                   ((u32)payload[3] << 16) |
                                   ((u32)payload[4] << 24));
             u8 team_id = payload[5];
-            int team_slot = (int)player_id - 1;
+            int team_slot = bc_player_slot_of(&g_player_ids, player_id);
             if (team_slot > 0 && team_slot < BC_MAX_PLAYERS && team_id < 2) {
                 g_player_teams[team_slot] = team_id;
                 if (g_peers.peers[team_slot].has_ship)
@@ -2147,18 +2176,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             break;
         }
 
-        const bc_ship_class_t *cls =
-            bc_registry_get_ship(&g_registry, peer->class_index);
-        if (!cls) break;
-
         LOG_INFO("combat", "%s self-destructed", peer_name(peer_slot));
-
-        /* Only the hull is destroyed; the rest goes as with any lost ship. */
-        f32 hp_snap[BC_MAX_SUBSYSTEMS];
-        memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
-        bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
-        peer->ship.alive = false;
-        lose_ship(peer_slot, cls, hp_snap, -1);
+        scuttle(peer_slot);
         break;
     }
 
@@ -2265,7 +2284,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
             /* The game was started again before we missed it. The old player goes, as
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
-            bc_handle_peer_disconnect(slot);
+            bc_handle_peer_disconnect(slot, false);
             bc_handle_connect(from, key);
             return;
         }
@@ -2297,9 +2316,9 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 
     if (slot < 0) return;  /* Unknown peer, ignore */
 
-    /* Validate direction byte: client's direction = wire_slot = slot + 1.
+    /* Validate direction byte: the client's is the player's number.
      * Init direction (0xFF) is acceptable during early handshake. */
-    u8 expected_dir = (u8)(slot + 1);
+    u8 expected_dir = (u8)bc_player_id_of(&g_player_ids, slot);
     if (pkt.direction != expected_dir && pkt.direction != BC_DIR_INIT) {
         LOG_WARN("net", "slot=%d direction byte mismatch: got 0x%02X, expected 0x%02X",
                  slot, pkt.direction, expected_dir);
@@ -2439,6 +2458,6 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     if (disconnect_pending) {
         bc_flush_peer(slot);
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
-        bc_handle_peer_disconnect(slot);
+        bc_handle_peer_disconnect(slot, false);
     }
 }

@@ -314,7 +314,7 @@ static void graceful_disconnect_removes_peer(void)
     test_client_drain(&cA, 500);
     test_client_drain(&cB, 500);
 
-    /* Client A must have a ship for the server to send DestroyObject.
+    /* Client A must have a ship for the server to tell of its end.
      * First joiner = internal slot 1, game_slot 0. */
     u8 spawn[64];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
@@ -327,13 +327,13 @@ static void graceful_disconnect_removes_peer(void)
     /* Client A disconnects */
     test_client_disconnect(&cA);
 
-    /* Client B should receive DestroyObject for Client A's ship */
+    /* Client B hears the goodbye and that A's ship explodes, as from the original */
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(&cB, BC_OP_DESTROY_OBJ,
+    const u8 *msg = test_client_expect_opcode(&cB, BC_OP_PYTHON_EVENT,
                                                 &recv_len, OC_TIMEOUT);
     CHECK(msg != NULL);
-    CHECK_EQ(recv_len, 5);
-    CHECK_EQ(msg[0], BC_OP_DESTROY_OBJ);
+    CHECK_EQ(recv_len, 25);
+    CHECK_EQ(cB.goodbyes[2], 1);
 
     test_client_disconnect(&cB);
     Sleep(100);

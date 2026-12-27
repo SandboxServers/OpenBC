@@ -60,7 +60,7 @@ typedef struct {
     int  moves[RC_MAX_SHIPS];       /* its transform_updates when last looked at */
     u32  moved_ms[RC_MAX_SHIPS];    /* when it was last told to be somewhere */
     u32  died_ms[RC_MAX_SHIPS];     /* 0 = alive */
-    int  follow_slot;         /* player who gave the order, or -1 */
+    int  follow_id;           /* number of the player who gave the order, or -1 */
     char target[32];          /* only this player's ship, if set */
     int  power;               /* all power sliders, percent; 0 = as they are */
     int  shown_hull;          /* last hull percentage printed */
@@ -132,8 +132,9 @@ static void on_chat(bot_t *b, const u8 *payload, int len)
     bc_chat_event_t ev;
     char text[64], word[32], arg[32], whom[32];
     if (!bc_parse_chat_message(payload, len, &ev)) return;
-    int sender = (int)ev.sender_id - bc_player_id_from_game_slot(0);
-    if (is_our_slot(sender)) return;
+    int sender = (int)ev.sender_id;
+    for (int i = 0; i < g_bot_count; i++)
+        if (g_bots[i].net.state == BOT_IN_GAME && g_bots[i].net.wire_slot == sender) return;
     int n = ev.message_len < (int)sizeof(text) - 1 ? ev.message_len
                                                    : (int)sizeof(text) - 1;
     memcpy(text, ev.message, (size_t)n);
@@ -150,7 +151,7 @@ static void on_chat(bot_t *b, const u8 *payload, int len)
     snprintf(b->target, sizeof(b->target), "%s", words == 3 ? whom : "");
     b->ship.behavior = behavior;
     b->ship.home = b->ship.st.pos;
-    b->follow_slot = sender;
+    b->follow_id = sender;
     LOG_INFO("bot", "%s: order \"%s\" from player %d", b->net.name, order,
              sender);
 }
@@ -208,7 +209,9 @@ static const rc_ship_t *pick_target(const bot_t *b)
             if (same_word(s->name, b->target)) return s;
             continue;
         }
-        if (s->owner == b->follow_slot) return s;
+        /* The create message has the player's number where bots in team games put
+         * their team, and those are not followed. */
+        if (s->team == b->follow_id) return s;
         if (b->ship.behavior == BOT_ATTACK ? s->team == b->ship.st.team_id
                                            : is_our_slot(s->owner)) continue;
         f32 d = bc_vec3_dist(b->ship.st.pos,
@@ -351,7 +354,7 @@ static void spawn(bot_t *b, u32 now)
 
     /* A stock client ignores an object id it has seen before. */
     i32 id = bc_make_ship_id(b->net.slot) + b->spawns * RESPAWN_ID_STEP;
-    u8 team = g_team >= 0 ? (u8)g_team : (u8)(b->net.slot + 2);
+    u8 team = g_team >= 0 ? (u8)g_team : b->net.wire_slot;
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, team, b->start);
     b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
     memset(b->touching, 0, sizeof(b->touching));
@@ -695,7 +698,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "openbc-bot: bad power setting: %s\n", word);
             return 2;
         }
-        b->follow_slot = -1;
+        b->follow_id = -1;
         b->placed = i < placed;
         if (placed == 0) placed = 1;
         b->start = places[i < placed ? i : placed - 1];

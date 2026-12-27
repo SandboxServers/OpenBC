@@ -239,7 +239,6 @@ pShip.DamageSystem(pShip.GetHull(), pShip.GetHull().GetMaxCondition())
 | 0x13 | HostMsg | Self-destruct request (this document) |
 | 0x06 | PythonEvent | Carries OBJECT_EXPLODING after ship death |
 | 0x14 | DestroyObject | NOT sent for self-destruct (or any MP ship death) |
-| 0x17 | DeletePlayerUI | Removes player from scoreboard (if disconnecting) |
 | 0x29 | Explosion | Area-of-effect explosion damage (NOT used by self-destruct) |
 | 0x36 | SCORE_CHANGE | Score update broadcast after death |
 

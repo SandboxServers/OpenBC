@@ -5,6 +5,7 @@
 #include "openbc/handshake.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
+#include "openbc/player_ids.h"
 #include "openbc/track.h"
 
 #include <stdlib.h>
@@ -513,6 +514,9 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
             snprintf(why, sizeof(why), "refused: %s", boot_reason(m->payload[3]));
             leave(c, why);
         }
+    } else if (m->type == BC_TRANSPORT_CONNECT_ACK && m->payload_len >= 4 &&
+               m->payload[3] != BC_HOST_PLAYER_ID && m->payload[3] != c->wire_slot) {
+        c->introduced[m->payload[3]] = false;       /* another player has left */
     } else if (m->type == BC_TRANSPORT_DISCONNECT ||
                m->type == BC_TRANSPORT_CONNECT_ACK) {
         close_client(c, "the host closed the connection");

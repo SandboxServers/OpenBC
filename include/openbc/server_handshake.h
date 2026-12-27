@@ -24,8 +24,9 @@ void bc_send_late_join_state(int peer_slot);
  * introduce them and every other known player to each other. */
 void bc_learn_identity(int slot, const u8 *body, int len);
 
-/* Notify all other peers that a player has left, then remove them. */
-void bc_handle_peer_disconnect(int slot);
+/* Tell the others that a player has left, or was not heard from any more, and lose
+ * the ship as in any death. Then give up the seat. */
+void bc_handle_peer_disconnect(int slot, bool timed_out);
 
 /* Restore preserved score/team state for reconnecting players by name. */
 void bc_try_restore_reconnect_score(int slot, const char *name);

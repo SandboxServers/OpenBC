@@ -38,6 +38,9 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt);
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
 
+/* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
+void bc_lose_leaving_ship(int slot);
+
 /* Pull at the ship a player holds in a tractor beam, if any, for dt. */
 void bc_tractor_hold_step(int slot, f32 dt);
 

@@ -866,7 +866,7 @@ int main(int argc, char **argv)
                     if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
-                        bc_handle_peer_disconnect(i);
+                        bc_handle_peer_disconnect(i, true);
                     }
                 }
 

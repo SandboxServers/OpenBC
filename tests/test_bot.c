@@ -819,7 +819,8 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     WITHIN(2500, health(bot_ship2) < before);
 
     /* Leaves without being timed out. */
-    WITHIN(45000, rc_find_ship(&g_world, bot_ship2) == NULL);
+    WITHIN(45000, g_ann.goodbyes[3] == 1);
+    WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
 

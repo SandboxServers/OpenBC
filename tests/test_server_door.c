@@ -121,6 +121,7 @@ static bool open_server(int seats)
     g_info.maxplayers = seats;
     g_accept_new_players = true;
     g_no_checksum = true;
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
     return true;
 }
 
@@ -446,34 +447,29 @@ done:
 
 /* --- The real program --- */
 
-static void count_leavers(void *ctx, const u8 *payload, int len)
-{
-    if (len > 0 && payload[0] == BC_OP_DELETE_PLAYER_ANIM) ++*(int *)ctx;
-}
-
 TEST(silent_player_is_dropped_after_45_seconds)
 {
     static bc_test_client_t quiet, other;
     bc_test_server_t srv;
-    int left = 0;
     u32 start;
     ASSERT(bc_net_init());
     ASSERT(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
     CHECK(test_client_connect(&quiet, SD_SERVER_PORT, "Quiet", 0, SD_GAME_DIR));
     start = bc_ms_now();
-    CHECK(test_client_connect_observed(&other, SD_SERVER_PORT, "Other", 1, SD_GAME_DIR,
-                                       count_leavers, &left));
+    CHECK(test_client_connect(&other, SD_SERVER_PORT, "Other", 1, SD_GAME_DIR));
     /* It acknowledges nothing either: the message about Other is never answered */
     while (bc_ms_now() - start < 43000) {
         test_client_drain(&other, 500);
         tc_send_low_ack(&other, 0);
-        CHECK(left == 0);
+        CHECK(other.thrown_out[2] == 0);
     }
-    while (left == 0 && bc_ms_now() - start < 50000) {
+    while (other.thrown_out[2] == 0 && bc_ms_now() - start < 50000) {
         test_client_drain(&other, 200);
         tc_send_low_ack(&other, 0);
     }
-    CHECK(left > 0);
+    /* As the original says it: thrown out, not gone */
+    CHECK(other.thrown_out[2] == BC_BOOT_TIMED_OUT && other.goodbyes[2] == 0);
+    CHECK(other.boot_reason == 0);
     CHECK(bc_ms_now() - start >= 45000);
 done:
     test_client_disconnect(&other);

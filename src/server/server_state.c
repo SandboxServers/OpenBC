@@ -83,6 +83,7 @@ i32 g_team_scores[2];
 i32 g_team_kills[2];
 bc_damage_ledger_entry_t g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
+bc_player_ids_t g_player_ids;
 
 /* Manifest / checksum validation */
 bc_manifest_t g_manifest;

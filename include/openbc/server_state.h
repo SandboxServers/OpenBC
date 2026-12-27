@@ -2,6 +2,7 @@
 #define OPENBC_SERVER_STATE_H
 
 #include "openbc/config.h"
+#include "openbc/player_ids.h"
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/peer.h"
@@ -135,6 +136,7 @@ extern i32 g_team_kills[2];
 extern bc_damage_ledger_entry_t
     g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 extern bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
+extern bc_player_ids_t g_player_ids;
 
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;

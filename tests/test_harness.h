@@ -296,6 +296,9 @@ typedef struct {
     /* Players the server has introduced, by wire slot (type 0x00 messages) */
     char         known[16][32];
     int          introductions[16];
+    int          goodbyes[16];     /* of other players, by number */
+    int          thrown_out[16];   /* other players sent away: the reason */
+    u8           number;           /* ours, from the server */
     int          strangers;  /* 0x17 joins naming a player not yet introduced */
     bool         skip_game_acks, skip_identity_acks;
     int          boot_reason;      /* sent away: the reason, else 0 */
@@ -403,8 +406,17 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
         msg->type == BC_TRANSPORT_CONNECT_ACK) {
         if (msg->payload_len >= 3)
             tc_send_low_ack(c, (u16)(msg->payload[1] | (msg->payload[2] << 8)));
-        if (msg->type == BC_TRANSPORT_BOOT && msg->payload_len >= 5)
-            c->boot_reason = msg->payload[3];
+        if (msg->type == BC_TRANSPORT_CONNECT && msg->payload_len >= 4) {
+            c->number = msg->payload[3];
+            c->slot = (u8)(c->number - BC_DIR_CLIENT);      /* how packets begin */
+        }
+        if (msg->type == BC_TRANSPORT_BOOT && msg->payload_len >= 5) {
+            if (msg->payload[4] == c->number) c->boot_reason = msg->payload[3];
+            else if (msg->payload[4] < 16) c->thrown_out[msg->payload[4]] = msg->payload[3];
+        }
+        if (msg->type == BC_TRANSPORT_CONNECT_ACK && msg->payload_len >= 4 &&
+            msg->payload[3] < 16)
+            c->goodbyes[msg->payload[3]]++;
         return false;
     }
     if (msg->type == BC_TRANSPORT_RELIABLE && msg->payload_len >= 18 &&
@@ -510,7 +522,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     }
 
     /* 3. Send keepalive with name */
-    len = bc_client_build_keepalive_name(pkt, sizeof(pkt), slot,
+    len = bc_client_build_keepalive_name(pkt, sizeof(pkt), c->slot,
                                           htonl(0x7F000001), name);
     if (len > 0) tc_send_raw(c, pkt, len);
 
