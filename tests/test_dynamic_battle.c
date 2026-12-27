@@ -3,6 +3,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
+#include "openbc/tractor.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
 #include <string.h>
@@ -239,10 +240,9 @@ static void ai_update(int idx, f32 dt)
 
             /* Tractor: engage if available and in range */
             if (p->cls->has_tractor && p->ship.tractor_target_id < 0 && dist < 90.0f) {
-                if (bc_combat_can_tractor(&p->ship, p->cls, 0)) {
-                    bc_combat_tractor_engage(&p->ship, p->cls, 0, tgt->ship.object_id);
+                bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
+                if (bc_tractor_hold(&p->ship, p->cls, tgt->ship.object_id, centre))
                     g_total_tractor_engages++;
-                }
             }
         }
 
@@ -251,7 +251,7 @@ static void ai_update(int idx, f32 dt)
             g_total_deaths++;
             /* Release tractor if targeting dead ship */
             if (p->ship.tractor_target_id == tgt->ship.object_id)
-                bc_combat_tractor_disengage(&p->ship);
+                bc_tractor_release(&p->ship);
             p->target_idx = find_nearest_enemy(idx);
             p->ai_state = AI_APPROACH;
             p->engage_timer = 0;
@@ -261,7 +261,7 @@ static void ai_update(int idx, f32 dt)
         if (shield_ratio < 0.2f) {
             p->ai_state = AI_EVADE;
             p->engage_timer = 0;
-            bc_combat_tractor_disengage(&p->ship);
+            bc_tractor_release(&p->ship);
         }
         break;
 
@@ -436,8 +436,9 @@ TEST(dynamic_battle)
                 /* Find the target */
                 for (int j = 0; j < g_num_players; j++) {
                     if (g_players[j].ship.object_id == g_players[i].ship.tractor_target_id) {
-                        bc_combat_tractor_tick(&g_players[i].ship, &g_players[j].ship,
-                                               g_players[i].cls, dt);
+                        bc_tractor_tick(&g_players[i].ship, g_players[i].cls,
+                                        &g_players[j].ship, g_players[j].cls, dt,
+                                        NULL, NULL);
                         break;
                     }
                 }

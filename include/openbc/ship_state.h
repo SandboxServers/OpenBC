@@ -90,9 +90,11 @@ typedef struct {
     f32        phaser_held[BC_MAX_PHASER_BANKS];  /* seconds on target whose damage
                                                    * has not been done yet */
 
-    /* Tractor */
+    /* The ship the tractor beam is held on, see tractor.h */
     i32        tractor_target_id; /* -1 = none */
-    f32        tractor_drag;      /* 1.0 = no drag, <1.0 = engine stats reduced */
+    bc_vec3_t  tractor_aim;       /* point aimed at, in the target's own frame */
+    i8         tractor_beam;      /* the projector whose beam is on, -1 = none */
+    u8         tractor_last;      /* the one that was on last */
 
     /* Power allocation (indexed by ser_list entry index) */
     u8         power_pct[BC_SS_MAX_ENTRIES];     /* 0-125, Powered entries only */

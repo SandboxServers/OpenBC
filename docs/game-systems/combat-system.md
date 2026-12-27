@@ -320,65 +320,12 @@ Transitions use a configurable timer (settable via `SetCloakTime()`). The timer 
 
 ## 6. Tractor Beams
 
-### Modes
+See [tractor-beam-system.md](tractor-beam-system.md) for the complete specification. In short:
 
-Tractor beams support 6 modes:
-
-| Mode | Name | Behavior |
-|------|------|----------|
-| 0 | HOLD | Zero target velocity |
-| 1 | TOW | Move target toward source (default) |
-| 2 | PULL | Pull target closer |
-| 3 | PUSH | Push target away |
-| 4 | DOCK_STAGE_1 | Docking approach phase |
-| 5 | DOCK_STAGE_2 | Final docking alignment |
-
-### Engagement Prerequisites
-
-- Ship is alive and not cloaked
-- Ship class has tractor capability
-- Tractor beam subsystem is alive (HP > 0)
-
-### Tractor Force
-
-Per-projector force each tick:
-```
-distance_ratio = min(1.0, max_damage_distance / beam_distance)
-force = max_damage * system_condition_pct * projector_condition_pct * distance_ratio * dt
-```
-
-Key characteristics:
-- **Distance falloff**: Linear beyond max_damage_distance
-- **Health scaling**: Both tractor system and individual projector health affect force output
-- A damaged tractor system produces less force
-
-### Speed Drag
-
-Tractor beams reduce the target's speed **multiplicatively**:
-```
-tractor_ratio = force_used / total_max_damage
-effective_speed *= (1.0 - tractor_ratio)
-```
-
-- At full tractor output, target speed drops to zero
-- At half output, speed is halved
-- The same ratio is applied to acceleration, angular velocity, and angular acceleration
-- The impulse engine subsystem reads the tractor ratio each tick
-
-### Tractor Beams Do NOT Apply Direct Damage
-
-The tractor beam modes only manipulate target velocity and angular velocity. No damage is applied to the target ship through the tractor beam itself.
-
-### Friendly Fire Protection
-
-The game tracks cumulative tractor time against friendly ships, with a warning threshold and a maximum before forced release.
-
-### Auto-Release
-
-The tractor beam releases when:
-- Beam intersection test fails (target out of range or line-of-sight lost)
-- Tractor subsystem is disabled or destroyed
-- Either ship is destroyed
+- In multiplayer a beam always tows: it stops the target, then draws it in slowly
+- Force: `max_damage * projector_condition * system_condition * engine_condition * dt`
+- It needs 5% of the main battery to start and 1% to go on, and a clear line within range and arc
+- It does no damage, and does not slow the ship it comes from
 
 ---
 

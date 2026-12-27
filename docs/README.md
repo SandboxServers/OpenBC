@@ -24,7 +24,7 @@ Navigation index for all design documents, protocol references, and system speci
 - [shield-system.md](game-systems/shield-system.md) — 6-facing ellipsoid shields, recharge formula, cloak delay
 - [weapon-system.md](game-systems/weapon-system.md) — Phaser charge/discharge, torpedo reload, CanFire gates
 - [cloaking-system.md](game-systems/cloaking-system.md) — 4-state cloak machine, shield interaction, energy failure
-- [tractor-beam-system.md](game-systems/tractor-beam-system.md) — 6 modes, force computation, speed drag
+- [tractor-beam-system.md](game-systems/tractor-beam-system.md) — towing, start and end conditions, power
 
 ### Wire Formats (`wire-formats/`)
 - [tgobjptrevent-wire-format.md](wire-formats/tgobjptrevent-wire-format.md) — TGObjPtrEvent (factory 0x010C), 45% of combat PythonEvents

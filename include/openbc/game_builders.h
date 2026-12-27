@@ -158,6 +158,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_SUBSYS_STATUS      0x0080006C  /* SubsysStatus (0x0A) receiver override */
 #define BC_EVENT_START_FIRING       0x008000D7  /* StartFiring (0x07) receiver override */
 #define BC_EVENT_STOP_FIRING        0x008000D9  /* StopFiring (0x08) receiver override */
+#define BC_EVENT_STOP_FIRING_NOTIFY 0x008000DA /* what StopFiring (0x08) carries on the wire */
 #define BC_EVENT_SET_PHASER_LEVEL   0x008000E0  /* SetPhaserLevel (0x12) pass-through */
 #define BC_EVENT_START_WARP         0x008000ED  /* StartWarp (0x10) receiver override */
 #define BC_EVENT_TORP_TYPE_CHANGE   0x008000FE  /* TorpTypeChange (0x1B) receiver override */
@@ -200,6 +201,10 @@ int bc_build_python_exploding_event(u8 *buf, int buf_size,
 int bc_build_state_update(u8 *buf, int buf_size,
                            i32 object_id, f32 game_time, u8 dirty_flags,
                            const u8 *field_data, int field_data_len);
+
+/* StopFiring: [0x08][factory=0x101:i32][event_type:i32][source:i32=0][weapon_id:i32]
+ * 17 bytes total. weapon_id is the system that lets go: phasers or tractor beams. */
+int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
 
 /* Generic event: [opcode][extra_data...]
  * Covers 0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0E,0x0F,0x10,0x11,0x12,0x15,0x1B */

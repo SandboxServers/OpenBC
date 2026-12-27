@@ -1,0 +1,260 @@
+/* Tractor beams, held by a ship on the server's own copy of another.
+ * The rules and numbers are read from the rebuilt game, the ships are stock. */
+
+#include "test_util.h"
+#include "openbc/combat.h"
+#include "openbc/movement.h"
+#include "openbc/game_builders.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_power.h"
+#include "openbc/ship_state.h"
+#include "openbc/tractor.h"
+#include <math.h>
+#include <string.h>
+
+#define STEP (1.0f / 30.0f)
+
+static bc_game_registry_t g_reg;
+static const bc_ship_class_t *g_galaxy;
+static bc_ship_state_t g_ship, g_target;
+static const bc_vec3_t CENTRE = { 0.0f, 0.0f, 0.0f };
+
+TEST(load_registry)
+{
+    ASSERT(bc_registry_load_dir(&g_reg, "data/vanilla-1.1"));
+    g_galaxy = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(g_galaxy != NULL);
+}
+
+/* The slot in the ship's list of its first system of a type, or of its weapons */
+static int entry_of(const char *type)
+{
+    for (int i = 0; i < g_galaxy->ser_list.count; i++) {
+        f32 max;
+        const bc_subsystem_def_t *part =
+            bc_ship_part(g_galaxy, g_galaxy->ser_list.entries[i].hp_index, &max);
+        if (part && strcmp(part->type, type) == 0) return i;
+    }
+    return -1;
+}
+
+static f32 *health_of(const char *type)
+{
+    return &g_ship.subsystem_hp[g_galaxy->ser_list.entries[entry_of(type)].hp_index];
+}
+
+/* Two Galaxies at rest, one at the origin facing +Y that holds the other. */
+static bool hold_at(f32 x, f32 y, f32 z)
+{
+    bc_ship_init(&g_ship, g_galaxy, 2, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&g_target, g_galaxy, 2, bc_make_ship_id(1), 1, 1);
+    bc_ship_assign_subsystem_ids(&g_ship, g_galaxy);
+    g_target.pos = (bc_vec3_t){ x, y, z };
+    return bc_tractor_hold(&g_ship, g_galaxy, g_target.object_id, CENTRE);
+}
+
+static bool pull(f32 seconds)
+{
+    bool on = false;
+    int steps = (int)(seconds / STEP + 0.5f);
+    for (int i = 0; i < steps; i++)
+        on = bc_tractor_tick(&g_ship, g_galaxy, &g_target, g_galaxy, STEP, NULL, NULL);
+    return on;
+}
+
+static bool near(f32 a, f32 b, f32 tolerance) { return fabsf(a - b) <= tolerance; }
+
+TEST(system_is_told_from_the_others)
+{
+    ASSERT(hold_at(0, 60, 0));
+    ASSERT_EQ_INT(bc_tractor_system_id(&g_ship, g_galaxy), g_ship.object_id + 28);
+
+    const bc_ship_class_t *bop = bc_registry_find_ship(&g_reg, 6);  /* has none */
+    static bc_ship_state_t other;
+    bc_ship_init(&other, bop, 5, bc_make_ship_id(2), 2, 0);
+    bc_ship_assign_subsystem_ids(&other, bop);
+    ASSERT_EQ_INT(bc_tractor_system_id(&other, bop), -1);
+    ASSERT(!bc_tractor_hold(&other, bop, g_target.object_id, CENTRE));
+}
+
+/* A Galaxy's forward beam has 50 to spend a second on a mass of 120. Half of it goes on
+ * taking back the way the last pull gave the target, as in the original. */
+TEST(target_at_rest_is_drawn_in)
+{
+    ASSERT(hold_at(0, 60, 0));
+    ASSERT(pull(1.0f));
+    ASSERT(near(g_target.pos.y, 60.0f - 50.0f / 120.0f / 2.0f, 0.02f));
+    ASSERT(near(g_ship.pos.y, 0.0f, 0.0f));
+    /* It stops off the projector, not at the ship */
+    ASSERT(pull(300.0f));
+    ASSERT(g_target.pos.y > 10.0f && g_target.pos.y < 13.0f);
+}
+
+TEST(light_target_is_drawn_in_no_faster_than_three_a_second)
+{
+    const bc_ship_class_t *shuttle = bc_registry_find_ship(&g_reg, 15);
+    ASSERT(shuttle != NULL);
+    ASSERT(hold_at(0, 60, 0));
+    ASSERT(bc_tractor_tick(&g_ship, g_galaxy, &g_target, shuttle, 0.1f, NULL, NULL));
+    ASSERT(near(g_target.pos.y, 59.7f, 0.01f));     /* the force would do for 0.33 */
+}
+
+TEST(moving_target_is_slowed_first)
+{
+    ASSERT(hold_at(0, 60, 0));
+    g_target.vel = (bc_vec3_t){ 4.0f, 0, 0 };
+    g_target.spin = (bc_vec3_t){ 0, 0, 0.2f };
+    g_target.told.speed = -4.0f;
+    ASSERT(pull(1.0f));
+    ASSERT(near(g_target.vel.x, 4.0f - 50.0f / 120.0f, 0.01f));
+    ASSERT(near(g_target.spin.z, 0.2f * g_target.vel.x / 4.0f, 0.001f));
+    ASSERT(near(g_target.speed, -g_target.vel.x, 0.001f));  /* it flies backward */
+    ASSERT(near(g_target.pos.y, 60.0f, 0.0f));
+}
+
+/* The original works out a drag on the ship with the beam, but forgets it before the
+ * engines look. No damage either. */
+TEST(beam_costs_no_speed_and_no_health)
+{
+    ASSERT(hold_at(0, 60, 0));
+    g_ship.speed = 5.0f;
+    g_ship.vel = (bc_vec3_t){ 0, 5.0f, 0 };
+    static bc_ship_state_t whole;
+    whole = g_target;
+    ASSERT(pull(2.0f));
+    ASSERT(near(g_ship.speed, 5.0f, 0.0f) && near(g_ship.vel.y, 5.0f, 0.0f));
+    ASSERT(memcmp(whole.subsystem_hp, g_target.subsystem_hp, sizeof(whole.subsystem_hp)) == 0);
+    ASSERT(memcmp(whole.shield_hp, g_target.shield_hp, sizeof(whole.shield_hp)) == 0);
+}
+
+TEST(damage_weakens_the_beam)
+{
+    ASSERT(hold_at(0, 60, 0));
+    g_target.vel.x = 4.0f;
+    int slot = g_galaxy->ser_list.entries[entry_of("impulse_engine")].child_hp_index[0];
+    g_ship.subsystem_hp[slot] = 0.0f;                       /* one engine of three */
+    *health_of("tractor_beam") *= 0.9f;
+    ASSERT(pull(1.0f));
+    ASSERT(near(4.0f - g_target.vel.x, 50.0f / 120.0f * 0.9f * 2.0f / 3.0f, 0.01f));
+}
+
+TEST(range_and_arcs_end_a_beam_but_not_the_hold)
+{
+    ASSERT(hold_at(0, 60, 0) && pull(STEP));
+    g_target.pos.y = 125.0f;                                /* 118 from the projector */
+    ASSERT(!pull(STEP));
+    ASSERT_EQ_INT(g_ship.tractor_target_id, g_target.object_id);
+    g_target.pos.y = 100.0f;
+    ASSERT(pull(STEP));
+
+    int ahead = g_ship.tractor_beam;
+    g_target.pos = (bc_vec3_t){ 100.0f, 0, 0 };             /* abeam: no arc */
+    ASSERT(!pull(STEP));
+    g_target.pos = (bc_vec3_t){ 0, -60.0f, 0 };             /* astern: another beam */
+    ASSERT(pull(STEP));
+    ASSERT(g_ship.tractor_beam != ahead);
+}
+
+TEST(main_battery_starts_and_ends_a_beam)
+{
+    f32 full = g_galaxy->main_battery_limit;
+    ASSERT(hold_at(0, 60, 0));
+    g_ship.main_battery = full * 0.04f;                     /* the backup is full */
+    ASSERT(!pull(STEP));
+    g_ship.main_battery = full * 0.06f;
+    ASSERT(pull(STEP));
+    g_ship.main_battery = full * 0.011f;
+    ASSERT(pull(STEP));
+    g_ship.main_battery = full * 0.009f;
+    ASSERT(!pull(STEP));
+    g_ship.main_battery = full * 0.04f;
+    ASSERT(!pull(STEP));
+}
+
+TEST(beam_takes_power_only_while_it_is_on)
+{
+    ASSERT(hold_at(0, 60, 0) && pull(STEP));
+    bc_ship_power_tick(&g_ship, g_galaxy, 0.5f);            /* before the reactor adds */
+    f32 on = g_galaxy->main_battery_limit - g_ship.main_battery;
+
+    ASSERT(hold_at(0, 200, 0) && !pull(STEP));              /* held, but out of range */
+    bc_ship_power_tick(&g_ship, g_galaxy, 0.5f);
+    f32 off = g_galaxy->main_battery_limit - g_ship.main_battery;
+    ASSERT(near(on - off, 300.0f, 0.5f));                   /* 600 a second */
+}
+
+TEST(cloaks_and_blind_sensors_end_a_beam)
+{
+    ASSERT(hold_at(0, 60, 0) && pull(STEP));
+    g_ship.cloak_state = BC_CLOAK_CLOAKED;
+    ASSERT(!pull(STEP));
+    g_ship.cloak_state = BC_CLOAK_CLOAKING;
+    ASSERT(pull(STEP));
+
+    f32 *sensors = health_of("sensor"), whole = *sensors;
+    *sensors = whole * 0.49f;
+    ASSERT(!pull(STEP));
+    *sensors = whole;
+    ASSERT(pull(STEP));
+    g_ship.power_pct[entry_of("sensor")] = 0;
+    ASSERT(!pull(STEP));
+}
+
+TEST(broken_system_does_not_work)
+{
+    ASSERT(hold_at(0, 60, 0));
+    ASSERT(bc_tractor_works(&g_ship, g_galaxy));
+    f32 *group = health_of("tractor_beam"), whole = *group;
+    *group = whole * 0.74f;
+    ASSERT(!bc_tractor_works(&g_ship, g_galaxy));
+    *group = whole;
+    g_ship.subsys_enabled[entry_of("tractor_beam")] = false;
+    ASSERT(!bc_tractor_works(&g_ship, g_galaxy));
+    ASSERT(!bc_tractor_hold(&g_ship, g_galaxy, 7, CENTRE));
+    g_ship.subsys_enabled[entry_of("tractor_beam")] = true;
+
+    /* A lost projector makes way for the next; the last one ends the system. */
+    ASSERT(pull(STEP));
+    const bc_ss_entry_t *e = &g_galaxy->ser_list.entries[entry_of("tractor_beam")];
+    int first = g_ship.tractor_beam;
+    g_ship.subsystem_hp[e->child_hp_index[first]] = 0.0f;
+    ASSERT(pull(STEP));
+    ASSERT(g_ship.tractor_beam != first);
+    for (int i = 0; i < e->child_count; i++)
+        g_ship.subsystem_hp[e->child_hp_index[i]] = 0.0f;
+    ASSERT(!bc_tractor_works(&g_ship, g_galaxy));
+}
+
+static bool in_the_way(bc_vec3_t from, bc_vec3_t to, void *user_data)
+{
+    (void)from; (void)to;
+    return *(bool *)user_data;
+}
+
+TEST(ship_in_between_breaks_the_beam)
+{
+    bool blocked = true;
+    ASSERT(hold_at(0, 60, 0));
+    ASSERT(!bc_tractor_tick(&g_ship, g_galaxy, &g_target, g_galaxy, STEP,
+                            in_the_way, &blocked));
+    ASSERT(near(g_target.pos.y, 60.0f, 0.0f));
+    blocked = false;
+    ASSERT(bc_tractor_tick(&g_ship, g_galaxy, &g_target, g_galaxy, STEP,
+                           in_the_way, &blocked));
+}
+
+TEST_MAIN_BEGIN()
+    RUN(load_registry);
+    RUN(system_is_told_from_the_others);
+    RUN(target_at_rest_is_drawn_in);
+    RUN(light_target_is_drawn_in_no_faster_than_three_a_second);
+    RUN(moving_target_is_slowed_first);
+    RUN(beam_costs_no_speed_and_no_health);
+    RUN(damage_weakens_the_beam);
+    RUN(range_and_arcs_end_a_beam_but_not_the_hold);
+    RUN(main_battery_starts_and_ends_a_beam);
+    RUN(beam_takes_power_only_while_it_is_on);
+    RUN(cloaks_and_blind_sensors_end_a_beam);
+    RUN(broken_system_does_not_work);
+    RUN(ship_in_between_breaks_the_beam);
+TEST_MAIN_END()
