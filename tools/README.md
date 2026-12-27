@@ -105,6 +105,10 @@ openbc-replay --join 127.0.0.1:23700 --in messages.tsv --out ours.tsv [--seconds
 python tools/compare_battles.py messages.tsv ours.tsv [--until S] [--ship ID]
 ```
 
+To keep a short replay of the first difference, add `--cut short.tsv`: the recording up
+to where the difference has shown, for `openbc-replay --in short.tsv` against a freshly
+started server.
+
 `openbc-replay` joins as each of the players and sends what they sent, when they sent
 it. The players do not react to our server, so once a ship dies at another moment the
 two battles part ways. The original differs from its own recording by about as much:
