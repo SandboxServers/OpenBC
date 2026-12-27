@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**2 of 339 checks are closed.** 81 runs are on record.
+**2 of 339 checks are closed.** 87 runs are on record.
 
 ## By milestone
 
@@ -44,7 +44,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map, graded again by the stricter rules: time matches; deaths twice of three times; the kill limit gives fewer points on ours (DAMAGE-01); team games are the same but for points on which the original itself varies; a leaving player differs (JOIN-12); controls has to be run again with version 2 of its scene, since in the first Alpha rams Beta |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes. As on the original: time, controls (z), deaths (a). The kill limit gives the points of the original now (a-frags: 11204 to 11239, 11181 to 11254 there). Team games are the same but for points on which the original itself varies. A leaving player is to be run again (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls. To do as well: a person and the pilot, both with the original clock |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops in the second round, three times out of three (k1-frags-bots9 to -bots11): a script error of the original (see original-defects.md), set off because the replay leaves old ships behind that only our server had destroyed. To do: replays that keep to one ship a player. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
@@ -77,7 +77,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-03 | Keep firing into dying ship and wreck, join during both phases | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours keeps them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign keeps its shields |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
-| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | First kill of the kill limit scene: 1596, 1595, 1608 points on the original, 1497, 1581, 1581 on ours. Lower every time, too few runs to call it a rule. Our own test only shows what we meant |  |
+| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | The points are for the full damage of every hit, also for what a lost system had no health for, which hits again. With that, kills pay as on the original in three pairs of deaths and frags (a-). To do: the cases of this check one at a time |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | NET-08 | Silence a client for 25, 35, 44 and 46 s in a match; then let it send but never acknowledge for 60 s; also stop one before it has an ID | NET-06 names timeout only in general after a short outage. No check has the limits or the case of one-way loss. 36 s of silence match in three pairs. 44 and 46 s, and a client that never acknowledges, are still to do | #221 |
 | NET-10 | Stop the server in lobby, combat and results, with 0 and 30 percent loss | NET-07 names shutdown only as part of a soak; nothing checks what the clients see. Stopping during a game matches in three pairs, without loss on the line. Lobby, results and loss are still to do | #221 |
@@ -98,12 +98,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| z1-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| z2-time | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 3 steps. |
-| z2-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 35 steps. First graded different: one screen showed a flying ship 6.3 behind the other, 5.9 allowed. The original against itself had 5.6 with 5.4 allowed (k1); the limit now follows the delay measured on both servers |
-| z2-teams | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives 1696, 1429 or 1449, ours 1453, 1450 and 1432 |
-| z2-mates | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives -1660, -1377 or -1442, ours -1437, -1447 and -1443 |
-| z2-shields | SHIELD-05 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
 | z2-planet | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
 | z2-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
 | z2-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
@@ -118,3 +112,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | z1-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
 | z2-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
 | z3-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The client kept the beam to itself, so the server does not know of it, the same as in all three originals |
+| a1-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a1-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
+| a2-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a2-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
+| a3-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a3-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
