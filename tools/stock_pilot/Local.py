@@ -314,6 +314,8 @@ def Pilot():
             Shapes()
         elif Order("survey", "0") == "3":
             Watch()
+        elif Order("survey", "0") == "4":
+            Bodies()
         return
 
     pShip = pGame.GetPlayer()
@@ -410,6 +412,31 @@ def Watch():
     for pObject in pSet.GetClassObjectList(App.CT_TORPEDO):
         vAt = pObject.GetWorldLocation()
         Log("torpedo", fNow, pObject.GetObjID(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
+
+
+# What the map has besides ships, a few a tick: kind, name, place and size.
+g_iBody = 0
+
+
+def Bodies():
+    global g_iBody
+    import Multiplayer.MissionShared
+    pSet = Multiplayer.MissionShared.g_pStartingSet
+    if pSet is None or App.IsNull(pSet) or g_iBody < 0:
+        return
+    lFound = []
+    for sKind in ("PLANET", "NEBULA", "DAMAGEABLE_OBJECT"):
+        if hasattr(App, "CT_" + sKind):
+            for pObject in pSet.GetClassObjectList(getattr(App, "CT_" + sKind)):
+                lFound.append((sKind, pObject))
+    for sKind, pObject in lFound[g_iBody:g_iBody + 20]:
+        vAt = pObject.GetWorldLocation()
+        Log("body", sKind, pObject.GetName(), "%.4f %.4f %.4f" % (vAt.x, vAt.y, vAt.z),
+            "%.4f" % pObject.GetRadius())
+    g_iBody = g_iBody + 20
+    if g_iBody >= len(lFound):
+        Log("bodies", len(lFound))
+        g_iBody = -1
 
 
 # The hull of each ship: the box around it, and which cells of a grid laid over
