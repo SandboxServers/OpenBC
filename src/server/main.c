@@ -261,7 +261,8 @@ static bool mode_is_team(const char *map_name)
     static const char *gamemode_files[] = {
         "data/vanilla-1.1/gamemodes/deathmatch.json",
         "data/vanilla-1.1/gamemodes/team-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/faction-deathmatch.json"
+        "data/vanilla-1.1/gamemodes/faction-deathmatch.json",
+        "data/vanilla-1.1/gamemodes/defenders-vs-attackers.json"
     };
 
     bool team_mode = false;
@@ -273,7 +274,8 @@ static bool mode_is_team(const char *map_name)
     /* Fallback for custom/non-standard packs that don't ship gamemode JSON. */
     if (!map_name) return false;
     return strstr(map_name, "Mission2") != NULL ||
-           strstr(map_name, "Mission3") != NULL;
+           strstr(map_name, "Mission3") != NULL ||
+           strstr(map_name, "Mission5") != NULL;
 }
 
 int main(int argc, char **argv)

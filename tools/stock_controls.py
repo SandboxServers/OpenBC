@@ -179,7 +179,7 @@ def run(a):
     games, programs = [], []
 
     def start(game):
-        game.doing(f"{label}: starting")
+        game.doing(f"{a.scene}: starting", server)
         game.__enter__()
         games.append(game)
         return game
@@ -198,9 +198,12 @@ def run(a):
                 game.poll()
             time.sleep(0.1)
 
-    data = os.path.join(ROOT, "data", "vanilla-1.1")
+    data = os.path.join(a.bin, "data", "vanilla-1.1")       # a build kept with its data
+    if not os.path.isdir(data):
+        data = os.path.join(ROOT, "data", "vanilla-1.1")
+    data = os.path.abspath(data)
     done = []
-    label = f"scene '{a.scene}' on {'the original' if a.server == 'stock' else 'OpenBC'}"
+    server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     rules = RULES.get(a.scene, {})
     mission, team = rules.get("mission", "Mission1"), rules.get("team", 0)
     limits = {k: v for k, v in rules.items() if k in ("time", "frags")}
@@ -248,7 +251,7 @@ def run(a):
         for what, seconds, look in SCENES[a.scene]:
             marks = {n: len(g.lines) for n, g in sides.items()}
             for g in games:
-                g.doing(f"{label}: {what}")
+                g.doing(f"{a.scene}: {what}", server)
                 g.window.update()
             words = what.split()
             if words[0] == "restart":

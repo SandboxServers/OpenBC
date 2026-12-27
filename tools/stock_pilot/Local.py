@@ -535,6 +535,13 @@ def Finish(pMenus, iShip):
     pWindow = App.MultiplayerWindow_Cast(pTop.FindMainWindow(App.MWT_MULTIPLAYER))
     pWindow.GetMissionPane().SetNotVisible()
     pMenus.StartMission(iShip, pShared.g_iSystem)
+    if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
+        # The game's own button leaves a dedicated host in the options, which show the
+        # scores.
+        pWindow.HideAllChildren()
+        pMain = pTop.FindMainWindow(App.MWT_OPTIONS)
+        pMain.SetVisible()
+        pTop.MoveToFront(pMain)
 
 
 def Ships(pShip):

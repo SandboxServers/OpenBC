@@ -162,19 +162,12 @@ Self-destruct has specific scoring behavior because there is no attacker:
 
 ### Team Mode Behavior
 
-In team deathmatch (stock Mission5), self-destruct awards a team kill to the **opposing
-team**:
+In Mission2 and Mission3 self-destruct gives **no team** a kill. Measured in the stock lab
+on 2026-12-27: the team kills stay 0:0 on an original server.
 
-```
-If self-destructing player is on Team 0 (Attackers):
-    → Team 1 (Defenders) gets +1 team kill
-
-If self-destructing player is on Team 1 (Defenders):
-    → Team 0 (Attackers) gets +1 team kill
-```
-
-This prevents players from self-destructing to deny the enemy team a kill — the opposing
-team benefits regardless.
+Mission5, where team 1 defends a starbase, has a rule of its own: an attacker (team 0)
+whose ship is lost to nobody, by self-destruct or a collision, counts as a kill for the
+defenders. A defender's own loss counts for nobody.
 
 ### FFA Mode
 
@@ -298,7 +291,7 @@ After applying lethal damage, the server must:
 - When processing the death, set attacker to NULL/0
 - Award no individual kill credit (attacker is NULL)
 - Always count the death for the destroyed player
-- In team modes, award +1 team kill to the opposing team
+- No team gets a kill, except the defenders in Mission5 for a lost attacker
 - No damage ledger entries are created (the damage is instant and internal)
 
 ### Respawn

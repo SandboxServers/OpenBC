@@ -716,7 +716,85 @@ cleanup:
 #undef CHECK
 }
 
+/* Two players, one on each team, destroy their own ships one after the other. */
+static int g_team_kills_seen[2];
+
+static bool team_self_destruct(u16 port, const char *mission)
+{
+    bc_test_server_t srv;
+    bc_test_client_t cli[2];
+    bool srv_ok = false, open[2] = { false, false }, ok = false;
+    memset(&srv, 0, sizeof(srv));
+    memset(cli, 0, sizeof(cli));
+    g_team_kills_seen[0] = g_team_kills_seen[1] = -1;
+
+#define NEED(cond) do { if (!(cond)) { printf("FAIL\n    %s:%d: %s\n", \
+    __FILE__, __LINE__, #cond); goto cleanup; } } while (0)
+
+    NEED(bc_net_init());
+    g_test_server_mission = mission;
+    srv_ok = test_server_start(&srv, port, MANIFEST_PATH);
+    g_test_server_mission = NULL;
+    NEED(srv_ok);
+    for (int i = 0; i < 2; i++) {
+        u8 msg[256], ship[sizeof(TEST_SHIP_DATA)];
+        open[i] = test_client_connect(&cli[i], port, i ? "Second" : "First", (u8)i,
+                                      GAME_DIR);
+        NEED(open[i]);
+
+        /* The team choice comes back to the one who made it, as from the original. */
+        int len = bc_build_team_message(msg, sizeof(msg), bc_player_id_from_game_slot(i),
+                                        (u8)i);
+        NEED(len > 0 && test_client_send_reliable(&cli[i], msg, len));
+        NEED(test_client_expect_bytes(&cli[i], BC_MSG_TEAM_MESSAGE, msg, len, 2000));
+
+        memcpy(ship, TEST_SHIP_DATA, sizeof(ship));
+        write_i32_le(ship + 4, bc_make_ship_id(i));
+        write_f32_le(ship + 9, 200.0f * (f32)i);
+        len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)(i + 2), ship,
+                                          (int)sizeof(ship));
+        NEED(len > 0 && test_client_send_reliable(&cli[i], msg, len));
+    }
+    Sleep(150);
+    for (int i = 0; i < 2; i++) {
+        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        NEED(test_client_send_reliable(&cli[i], host_msg, 1));
+        NEED(test_client_expect_opcode(&cli[i], 0x36, &(int){ 0 }, 2000));
+        for (int team = 0; team < 2; team++) {
+            int len = 0;
+            const u8 *m = test_client_expect_opcode(&cli[i], BC_MSG_TEAM_SCORE, &len, 2000);
+            NEED(m && len >= 6 && m[1] < 2);
+            g_team_kills_seen[m[1]] = read_i32_le(m + 2);
+        }
+    }
+    ok = true;
+cleanup:
+    for (int i = 0; i < 2; i++)
+        if (open[i]) test_client_disconnect(&cli[i]);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    return ok;
+#undef NEED
+}
+
+TEST(own_hand_is_nobodys_kill_in_team_games)
+{
+    ASSERT(team_self_destruct(SD_PORT + 7, "Multiplayer.Episode.Mission2.Mission2"));
+    ASSERT_EQ_INT(0, g_team_kills_seen[0]);
+    ASSERT_EQ_INT(0, g_team_kills_seen[1]);
+}
+
+/* Attackers are team 0, defenders team 1. */
+TEST(own_hand_of_an_attacker_counts_for_the_defenders)
+{
+    ASSERT(team_self_destruct(SD_PORT + 8, "Multiplayer.Episode.Mission5.Mission5"));
+    ASSERT_EQ_INT(0, g_team_kills_seen[0]);
+    ASSERT_EQ_INT(1, g_team_kills_seen[1]);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(own_hand_is_nobodys_kill_in_team_games);
+    RUN(own_hand_of_an_attacker_counts_for_the_defenders);
     RUN(self_destruct_pipeline_matches_stock);
     RUN(collision_death_no_auto_respawn_and_repair_events_bounded);
     RUN(weapon_kill_emits_score_change);

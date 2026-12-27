@@ -48,12 +48,15 @@ class StockGame:
         # The host on the left, the players beside it.
         slot = {"dedi": 0, "client": 1}.get(self.role, 2)
         self.what = ("Host" if self.role == "dedi" else
-                     f"Player {options[options.index('-Name') + 1]}") + ", original game"
+                     f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, slot, self.what)
+        if self.role == "dedi":
+            self.doing("running", "ORIGINAL")
 
-    def doing(self, text):
-        """Say in the title of its window what this copy is for or busy with."""
-        self.window.title = f"{self.what} - {text}"
+    def doing(self, text, server=None):
+        """Say in the title of its window on whose server this copy is, and what it does."""
+        self.window.title = " | ".join(([f"{server} SERVER"] if server else [])
+                                       + [self.what, text])
 
     def __enter__(self):
         for name in ("pilot.cfg", "orders.cfg"):
@@ -237,7 +240,7 @@ def main():
                       ship=a.ship, at=a.at, do=a.do, target=a.target)
     game.doing({0: "running", 1: "measuring ships", 2: "measuring hull shapes",
                 3: "watching ships and torpedoes"}.get(a.survey, "running")
-               + f", {a.seconds:.0f} s")
+               + f", {a.seconds:.0f} s", "ORIGINAL" if a.role == "dedi" else None)
     with game:
         end = time.time() + a.seconds
         while time.time() < end and game.process.poll() is None:

@@ -479,8 +479,7 @@ static void check_limit_after_kill(void)
     }
 }
 
-static void process_ship_kill(int killer_slot, int victim_slot,
-                              bool self_destruct)
+static void process_ship_kill(int killer_slot, int victim_slot)
 {
     if (g_game_ended) return;
     if (victim_slot <= 0 || victim_slot >= BC_MAX_PLAYERS) return;
@@ -510,14 +509,10 @@ static void process_ship_kill(int killer_slot, int victim_slot,
             u8 team = g_player_teams[killer_slot];
             if (g_team_mode && team < 2) g_team_kills[team]++;
         }
-    } else if (self_destruct && g_team_mode) {
-        u8 victim_team = g_player_teams[victim_slot];
-        if (victim_team == BC_TEAM_NONE)
-            victim_team = g_peers.peers[victim_slot].ship.team_id;
-        if (victim_team < 2) {
-            u8 opposing_team = (u8)(1 - victim_team);
-            g_team_kills[opposing_team]++;
-        }
+    } else if (strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
+        /* Only where team 1 defends the starbase: an attacker lost to nobody, by its own
+         * hand or a collision, counts for the defenders. Elsewhere it counts for nobody. */
+        g_team_kills[1]++;
     }
 
     bc_score_entry_t extra[BC_MAX_PLAYERS];
@@ -593,7 +588,7 @@ static void send_team_chat(int sender_slot, const u8 *payload, int len)
  * explosion, and the next ship replaces this one. Its client brings that (no server
  * respawn). Until it has burned down, clients keep getting its health. */
 static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before,
-                      int killer_slot, bool self_destruct)
+                      int killer_slot)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
 
@@ -610,7 +605,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     peer->respawn_timer = 0.0f;
     peer->respawn_class = -1;
     bc_ship_start_dying(&peer->ship, cls, seconds);
-    process_ship_kill(killer_slot, slot, self_destruct);
+    process_ship_kill(killer_slot, slot);
     generate_damage_events(slot, hp_before, cls);
 
     bc_repair_event_t gone[BC_MAX_SUBSYSTEMS];
@@ -817,7 +812,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
     LOG_INFO("combat", "%s destroyed by %s from %s",
              peer_name(target_slot), weapon, peer_name(shooter_slot));
 
-    lose_ship(target_slot, target_cls, hp_snap, shooter_slot, false);
+    lose_ship(target_slot, target_cls, hp_snap, shooter_slot);
 }
 
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
@@ -1095,7 +1090,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
 
     if (victim->ship.alive) return true;
 
-    lose_ship(victim_slot, cls, hp_snap, -1, false);
+    lose_ship(victim_slot, cls, hp_snap, -1);
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
     return true;
 }
@@ -1533,7 +1528,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                                          : "someone gone",
                          self_destruct ? " [self-destruct]" : "");
 
-                process_ship_kill(killer_slot, victim_slot, self_destruct);
+                process_ship_kill(killer_slot, victim_slot);
             }
         }
         break;
@@ -1991,7 +1986,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                          team_slot, team_id);
             }
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        bc_send_to_all(payload, payload_len, true);     /* the sender too */
         break;
     }
 
@@ -2015,7 +2010,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
      * Single-byte wire message; sender identity from transport peer_slot.
      * Kills the sender's own ship with no killer player.
      * Gate: must have an alive ship and the game registry loaded.
-     * Scoring: death for self; in team mode, opposing team gets +1 team kill. */
+     * Scoring: a death for the sender; see process_ship_kill for Mission5. */
     case BC_OP_HOST_MSG: {
         if (!bc_parse_host_msg(payload, payload_len)) {
             LOG_WARN("game", "slot=%d malformed HostMsg", peer_slot);
@@ -2038,7 +2033,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
         bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
         peer->ship.alive = false;
-        lose_ship(peer_slot, cls, hp_snap, -1, true);
+        lose_ship(peer_slot, cls, hp_snap, -1);
         break;
     }
 

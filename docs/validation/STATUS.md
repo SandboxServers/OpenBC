@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 13 runs are on record.
+**0 of 298 checks are closed.** 18 runs are on record.
 
 ## By milestone
 
@@ -12,16 +12,16 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 24 | 21 | 3 |  |  |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 73 | 66 | 3 |  | 4 |  |  |  |
+| M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
 | M5 Multiplayer completeness | 31 | 25 | 3 |  | 1 | 2 |  |  |
 | M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **267** | **20** |  | **9** | **2** |  |  |
+| **All** | **298** | **267** | **19** |  | **10** | **2** |  |  |
 
 ## Confirmed differences
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 ships with the game and ours does not run it. There is no Mission4 among the scripts, though our data has one | #215 |
+| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 is now known as a team mode, with its rule for lost attackers; it has no starbase yet. The data for Mission4, which the game does not have, is gone | #215 |
 | SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | Ours does not tell a late joiner of torpedoes in flight; the reference sends them | #211 |
 | SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
 | VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | Ours sends ten updates a second at every distance (Astra: 101 in 10 s at 80, 200, 280 and 400). The original sends fewer from 170, 228 and 343 on | #210 |
@@ -30,12 +30,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
+| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Two pairs on one map: 1522 and 1700 points on the original, 2050 both times on ours; 81 s against 140 s in the first. Our hull shapes were too coarse, so shots never reached the systems inside. With finer ones a replay ends after about 80 s. Three pairs are queued | #214 |
 
 ## Could not be settled yet
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; repeats are queued. Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender | #200 |
 | MODE-04 | Mission3 faction selection with each side and ship class | As MODE-03, in Mission3 |  |
 
 ## Under way
@@ -55,7 +56,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
-| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Suspected: a kill from behind took 130 s and 2071 points on ours, 75 s and 1749 to 1790 points on the original, but on different maps. Being repeated on one map | #214 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | The one paired run never reached the limit on either server. That it counts ten thousands of points comes from the original scripts and test runs of ours. The scene now starts Alpha afresh after each kill, to get there |  |
@@ -80,3 +80,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | team-bots | MODE-03 | 2026-12-27 | bot of 9270a89 or earlier | Inconclusive | Joined, got a ship on team 1 and was seen by the host in both |
 | valentine-run7 | POWER-02 | 2026-12-27 | e4d2dc3 | Inconclusive | Lowest main and reserve of 255, original \| ours: Sovereign 0/64 \| 0/73, Galaxy 56/165 \| 27/138, Vor'cha 226/190 \| 204/167, Nebula 214/254 \| 246/254. Shield loss 5369 \| 6155, systems lost 110 \| 93, deaths 10 \| 8 |
 | g-mates-stock | MODE-03 | 2026-12-27 | not applicable | Inconclusive | Both joined, fought, died and got new ships; the host logged its script error once and went on |
+| g-mates | MODE-03 | 2026-12-27 | 9270a89 or earlier (bin15) | Different | 5 of 7 steps the same. After a self-destruct ours gave the other team a kill, the original nobody; the original sends the team choice back to its sender, ours did not |
+| g-mates | DAMAGE-01 | 2026-12-27 | 9270a89 or earlier (bin15) | Different | Killed after 81 s and 1522 points on the original, 140 s and 2050 points on ours |
+| g2-teams | MODE-03 | 2026-12-27 | e4d2dc3 (bin16) | Different | 5 of 7 steps the same. The same two differences as in g-mates: a kill given for a self-destruct, and the team choice not sent back |
+| g2-teams | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
+| fine-test | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
