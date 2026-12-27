@@ -14,6 +14,7 @@
 #   frags=N       kills that end the round, when hosting
 #   team=N        0 or 1, in a team game
 #   at=X Y Z      where to put the ship when it appears
+#   face=random   which way the game turned it; else along the map's Y axis
 #   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
@@ -37,7 +38,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "team", "at", "do", "target", "survey", "cells", "often", "banks", "act")
+WORDS = ("ship", "system", "time", "frags", "team", "at", "face", "do", "target", "survey", "cells", "often", "banks", "act")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -541,7 +542,7 @@ def PlaceShip(pSet, fRadius):
         fBack = fBack + 5.0
     if fBack > 0.0:
         Log("moved over", fBack)
-    if g_pNewShip is not None:
+    if g_pNewShip is not None and Order("face", "") != "random":
         g_pNewShip.AlignToVectors(App.TGPoint3_GetModelForward(),
                                   App.TGPoint3_GetModelUp())
         g_pNewShip.UpdateNodeOnly()
@@ -951,6 +952,7 @@ def Report():
                 "%.4f" % pOther.GetRadius(), "%.3f" % pOther.GetMass())
         vAt = pOther.GetWorldLocation()
         vGo = pOther.GetVelocityTG()
+        vFace = pOther.GetWorldForwardTG()
         pShields = pOther.GetShields()
         lFacings = []
         if pShields is not None and not App.IsNull(pShields):
@@ -964,7 +966,8 @@ def Report():
             "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
             "%.3f" % vGo.x, "%.3f" % vGo.y, "%.3f" % vGo.z,
             Percent(pOther.GetHull()), string.join(lFacings, ","),
-            pOther.IsDead() or pOther.IsDying())
+            pOther.IsDead() or pOther.IsDying(),
+            "%.3f %.3f %.3f" % (vFace.x, vFace.y, vFace.z))
         sParts = ""
         for pSystem in pOther.GetSubsystems():
             lParts = [Percent(pSystem)]
