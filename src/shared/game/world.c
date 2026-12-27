@@ -1,0 +1,234 @@
+#include "openbc/world.h"
+#include "openbc/json_parse.h"
+#include "openbc/movement.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* An atmosphere does nothing up to the first speed, and all it can from the second. */
+#define BURN_MIN_SPEED  0.5f
+#define BURN_FULL_SPEED 7.5f
+
+/* --- Loading --- */
+
+static json_value_t *read_json(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *text = size > 0 ? malloc((size_t)size + 1) : NULL;
+    json_value_t *root = NULL;
+    if (text) {
+        text[fread(text, 1, (size_t)size, f)] = '\0';
+        root = json_parse(text);
+        free(text);
+    }
+    fclose(f);
+    return root;
+}
+
+/* False unless all are there and finite: a body in the wrong place kills ships. */
+static bool read_floats(const json_value_t *arr, f32 *out, size_t count)
+{
+    if (json_array_len(arr) != count) return false;
+    for (size_t i = 0; i < count; i++) {
+        const json_value_t *v = json_array_get(arr, i);
+        if (!v || v->type != JSON_NUMBER) return false;
+        out[i] = (f32)json_number(v);
+        if (!isfinite(out[i])) return false;
+    }
+    return true;
+}
+
+static bool load_body(bc_body_t *b, const json_value_t *obj)
+{
+    static const char *const kinds[] = { "planet", "sun", "asteroid" };
+    const char *kind = json_string(json_get(obj, "kind"));
+    const char *name = json_string(json_get(obj, "name"));
+    f32 at[3];
+    int k = 0;
+    while (k < 3 && (!kind || strcmp(kind, kinds[k]) != 0)) k++;
+    if (k == 3 || !read_floats(json_get(obj, "position"), at, 3)) return false;
+
+    b->kind = (bc_body_kind_t)k;
+    snprintf(b->name, sizeof(b->name), "%s", name ? name : kinds[k]);
+    b->pos = (bc_vec3_t){ at[0], at[1], at[2] };
+    b->radius = (f32)json_number(json_get(obj, "radius"));
+    b->extent = (f32)json_number(json_get(obj, "extent"));
+    b->atmosphere = (f32)json_number(json_get(obj, "atmosphere"));
+    b->shield_damage = (f32)json_number(json_get(obj, "shield_damage"));
+    b->hull_damage = (f32)json_number(json_get(obj, "hull_damage"));
+    if (b->extent <= 0.0f) b->extent = b->radius;
+    return b->radius > 0.0f;
+}
+
+static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
+{
+    const json_value_t *spheres = json_get(obj, "spheres");
+    size_t count = json_array_len(spheres);
+    if (count == 0 || count > BC_MAX_NEBULA_SPHERES) return false;
+    for (size_t i = 0; i < count; i++) {
+        f32 s[4];
+        if (!read_floats(json_array_get(spheres, i), s, 4)) return false;
+        n->centre[i] = (bc_vec3_t){ s[0], s[1], s[2] };
+        n->radius[i] = s[3];
+    }
+    n->sphere_count = (int)count;
+    n->shield_damage = (f32)json_number(json_get(obj, "shield_damage"));
+    n->hull_damage = (f32)json_number(json_get(obj, "hull_damage"));
+    return true;
+}
+
+bool bc_world_load(bc_world_t *world, const char *data_dir, int system)
+{
+    memset(world, 0, sizeof(*world));
+
+    char path[512];
+    snprintf(path, sizeof(path), "%s/maps/system-%d.json", data_dir, system);
+    json_value_t *root = read_json(path);
+    if (!root) return false;
+
+    const json_value_t *bodies = json_get(root, "bodies");
+    const json_value_t *nebulae = json_get(root, "nebulae");
+    size_t body_count = json_array_len(bodies), nebula_count = json_array_len(nebulae);
+    bool ok = body_count <= BC_MAX_BODIES && nebula_count <= BC_MAX_NEBULAE;
+    for (size_t i = 0; ok && i < body_count; i++)
+        ok = load_body(&world->bodies[i], json_array_get(bodies, i));
+    for (size_t i = 0; ok && i < nebula_count; i++)
+        ok = load_nebula(&world->nebulae[i], json_array_get(nebulae, i));
+
+    const char *name = json_string(json_get(root, "name"));
+    snprintf(world->name, sizeof(world->name), "%s", name ? name : "?");
+    if (ok) {
+        world->body_count = (int)body_count;
+        world->nebula_count = (int)nebula_count;
+    } else {
+        fprintf(stderr, "world: %s is not a map\n", path);
+    }
+    json_free(root);
+    return ok;
+}
+
+/* --- Ships --- */
+
+const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,
+                                  const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < world->body_count; i++) {
+        const bc_body_t *b = &world->bodies[i];
+        /* A client reports what its ship does to an asteroid. */
+        if (b->kind == BC_BODY_ASTEROID) continue;
+        if (bc_vec3_dist(ship->pos, b->pos) < b->radius + cls->radius) return b;
+    }
+    return NULL;
+}
+
+int bc_world_sources(const bc_world_t *world)
+{
+    return world->body_count + world->nebula_count;
+}
+
+static bool in_nebula(const bc_nebula_t *n, const bc_ship_state_t *ship, f32 radius)
+{
+    for (int i = 0; i < n->sphere_count; i++)
+        if (bc_vec3_dist(ship->pos, n->centre[i]) <= n->radius[i] + radius) return true;
+    return false;
+}
+
+bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *ship,
+                   const bc_ship_class_t *cls, f32 *shields, f32 *hull)
+{
+    f32 share = 1.0f;
+    if (source >= world->body_count) {
+        const bc_nebula_t *n = &world->nebulae[source - world->body_count];
+        *shields = n->shield_damage;
+        *hull = n->hull_damage;
+        if (*shields <= 0.0f && *hull <= 0.0f) return false;
+        return in_nebula(n, ship, cls->radius);
+    }
+
+    const bc_body_t *b = &world->bodies[source];
+    if (b->atmosphere <= 0.0f || (b->shield_damage <= 0.0f && b->hull_damage <= 0.0f))
+        return false;
+    f32 height = bc_vec3_dist(ship->pos, b->pos) - b->radius;
+    f32 speed = bc_vec3_len(ship->vel);
+    if (height < 0.0f || height >= b->atmosphere || speed <= BURN_MIN_SPEED) return false;
+    share = 1.0f - height / b->atmosphere;
+    if (speed < BURN_FULL_SPEED) share *= speed / BURN_FULL_SPEED;
+    *shields = b->shield_damage * share;
+    *hull = b->hull_damage * share;
+    return true;
+}
+
+/* --- Shots --- */
+
+/* Where a way from one point to another goes in and out of a ball, as parts of the
+ * way. False if the line misses it. */
+static bool cross_ball(bc_vec3_t from, bc_vec3_t to, bc_vec3_t centre, f32 radius,
+                       f32 *in, f32 *out)
+{
+    bc_vec3_t way = bc_vec3_sub(to, from), off = bc_vec3_sub(from, centre);
+    f32 a = bc_vec3_dot(way, way);
+    f32 c = bc_vec3_dot(off, off) - radius * radius;
+    if (a <= 0.0f) return false;
+    f32 half = bc_vec3_dot(off, way);
+    f32 root = half * half - a * c;
+    if (root < 0.0f) return false;
+    root = sqrtf(root);
+    *in = (-half - root) / a;
+    *out = (-half + root) / a;
+    return true;
+}
+
+bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
+{
+    for (int i = 0; i < world->body_count; i++) {
+        const bc_body_t *b = &world->bodies[i];
+        f32 in, out;
+        if (b->kind == BC_BODY_ASTEROID ||
+            !cross_ball(from, to, b->pos, b->extent, &in, &out)) continue;
+        /* Two ships within the glow of a sun do see each other. */
+        if ((in >= 0.0f && in <= 1.0f) || (out >= 0.0f && out <= 1.0f)) return true;
+    }
+    return false;
+}
+
+const bc_body_t *bc_world_stops(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to,
+                                bool rocks_only, bc_vec3_t *point)
+{
+    const bc_body_t *first = NULL;
+    f32 nearest = 1.0f;
+    for (int i = 0; i < world->body_count; i++) {
+        const bc_body_t *b = &world->bodies[i];
+        bool rock = b->kind == BC_BODY_ASTEROID;
+        if (rocks_only && !rock) continue;
+        f32 in = 0.0f, out;
+        /* A torpedo within a planet's ball ends where it is. A rock is no ball, and a
+         * ship may lie closer to it than its average surface. */
+        bool within = bc_vec3_dist(from, b->pos) < (rock ? b->radius : b->extent);
+        if (within && rock) continue;
+        if (!within &&
+            (!cross_ball(from, to, b->pos, rock ? b->radius : b->extent, &in, &out) ||
+             in < 0.0f)) continue;
+        if (in > nearest) continue;
+        nearest = in;
+        first = b;
+        *point = bc_vec3_add(from, bc_vec3_scale(bc_vec3_sub(to, from), in));
+    }
+    return first;
+}
+
+/* --- Places --- */
+
+bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+{
+    for (int i = 0; i < world->body_count; i++) {
+        const bc_body_t *b = &world->bodies[i];
+        if (bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
+    }
+    return true;
+}

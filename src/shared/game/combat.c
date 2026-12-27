@@ -371,7 +371,7 @@ static bool bank_fires(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
     const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
     f32 needed = ship->phaser_firing[bank] ? 0.0f : ss->min_firing_charge;
     return strcmp(ss->type, "phaser") == 0 && ship->phaser_charge[bank] > 0.0f &&
-           ship->phaser_charge[bank] >= needed &&
+           ship->phaser_charge[bank] >= needed && !ship->phaser_hidden[bank] &&
            phaser_works(ship, cls, ss_idx) && phaser_bears(ss, local);
 }
 
@@ -623,6 +623,21 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     bc_ship_set_hull_hp(target, cls, hull_hp);
     check_lost(target, cls);
     return left;
+}
+
+bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          f32 shields, f32 hull)
+{
+    bool open = !shields_up(ship, cls);
+    for (int i = 0; !open && i < BC_MAX_SHIELD_FACINGS; i++)
+        lose_health(&ship->shield_hp[i], shields);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++)
+        if (ship->shield_hp[i] <= 0.0f) open = true;
+    if (!open || hull <= 0.0f || !ship->alive) return false;
+
+    bc_ship_set_hull_hp(ship, cls, ship->hull_hp - hull);
+    check_lost(ship, cls);
+    return true;
 }
 
 void bc_combat_apply_damage(bc_ship_state_t *target,

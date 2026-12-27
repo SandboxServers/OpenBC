@@ -855,9 +855,36 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
     return true;
 }
 
+static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+                         i32 *out_id, bc_vec3_t *out_point);
+
+/* A point in the ship's own frame */
+static bc_vec3_t seen_from_ship(const bc_ship_state_t *ship, bc_vec3_t point)
+{
+    bc_vec3_t off = bc_vec3_sub(point, ship->pos);
+    return (bc_vec3_t){ bc_vec3_dot(off, bc_vec3_cross(ship->fwd, ship->up)),
+                        bc_vec3_dot(off, ship->fwd), bc_vec3_dot(off, ship->up) };
+}
+
 /* --- Phasers held on a target ---
  * A stock client sends StartFiring when it opens fire and StopFiring when it
  * lets go, and nothing in between, so the server works out the damage. */
+
+/* A beam hurts whatever it meets first: the target, another ship or, with -1, a rock.
+ * aim becomes the point on that ship. */
+static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3_t *aim)
+{
+    bc_vec3_t to = bc_combat_ship_to_world(&g_peers.peers[target_slot].ship, *aim);
+    bc_vec3_t point = to, rock;
+    i32 id;
+    int slot = target_slot;
+    if (nearest_ship(shooter_slot, from, to, &id, &point))
+        slot = find_peer_by_object(id);
+    if (bc_world_stops(&g_world, from, point, true, &rock)) return -1;
+    if (slot >= 0 && slot != target_slot)
+        *aim = seen_from_ship(&g_peers.peers[slot].ship, point);
+    return slot;
+}
 
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
@@ -869,10 +896,12 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
     if (!cls) return;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
         if (hits[bank] <= 0.0f) continue;
-        apply_weapon_damage(shooter_slot, target_slot, hits[bank],
-                            BC_PHASER_HIT_RADIUS,
-                            bc_combat_bank_position(shooter, cls, bank),
-                            shooter->phaser_aim, WEAPON_PHASERS);
+        bc_vec3_t from = bc_combat_bank_position(shooter, cls, bank);
+        bc_vec3_t aim = shooter->phaser_aim;
+        int slot = beam_meets(shooter_slot, target_slot, from, &aim);
+        if (slot < 0) continue;
+        apply_weapon_damage(shooter_slot, slot, hits[bank], BC_PHASER_HIT_RADIUS,
+                            from, aim, WEAPON_PHASERS);
     }
 }
 
@@ -987,6 +1016,11 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
         return;
     }
 
+    bc_vec3_t aim = bc_combat_ship_to_world(target, shooter->ship.phaser_aim);
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
+        shooter->ship.phaser_hidden[bank] = bc_world_hides(
+            &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
+
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
         apply_phaser_hits(shooter_slot, target_slot, hits);
@@ -1009,12 +1043,7 @@ void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
     /* Without a hull shape, a ship that was not aimed at is hit where the torpedo met
      * it, and one that was, where it was aimed. */
     bc_vec3_t local = torpedo->aim;
-    if (traced || ship_id != torpedo->target_id) {
-        bc_vec3_t off = bc_vec3_sub(point, ship->pos);
-        local.x = bc_vec3_dot(off, bc_vec3_cross(ship->fwd, ship->up));
-        local.y = bc_vec3_dot(off, ship->fwd);
-        local.z = bc_vec3_dot(off, ship->up);
-    }
+    if (traced || ship_id != torpedo->target_id) local = seen_from_ship(ship, point);
     if (traced) point = bc_vec3_sub(point, bc_vec3_scale(torpedo->dir, 0.05f));
     apply_weapon_damage(torpedo->shooter_slot, slot, torpedo->damage,
                         torpedo->damage_radius, point, local, WEAPON_TORPEDO);
@@ -1038,12 +1067,23 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
     return true;
 }
 
-/* A torpedo meets a ship at its shields, or at its hull where they are down. A ship
- * whose shape is not in the data is met as a ball. */
+/* A planet, a sun or a rock uses a torpedo up: it hits no ship then (id -1). */
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data)
 {
     (void)user_data;
+    bool met = nearest_ship(shooter_slot, from, to, out_id, out_point);
+    if (!bc_world_stops(&g_world, from, met ? *out_point : to, false, out_point))
+        return met;
+    *out_id = -1;
+    return true;
+}
+
+/* The first ship on the way of a shot. It meets a ship at its shields, or at its hull
+ * where they are down. A ship whose shape is not in the data is met as a ball. */
+static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+                         i32 *out_id, bc_vec3_t *out_point)
+{
     bc_vec3_t step = bc_vec3_sub(to, from);
     f32 len = bc_vec3_len(step);
     bc_vec3_t dir = bc_vec3_normalize(step);
@@ -1125,6 +1165,43 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     lose_ship(victim_slot, cls, hp_snap, -1);
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
     return true;
+}
+
+/* --- Planets, suns and nebulae --- */
+
+bool bc_world_step(int slot, f32 dt)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &peer->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls || !peer->has_ship || !ship->alive) return false;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
+
+    /* Nobody gets points for this, and it does not matter whether collisions hurt. */
+    const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
+    if (body) {
+        LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
+        bc_ship_set_hull_hp(ship, cls, 0.0f);
+        ship->alive = false;
+        lose_ship(slot, cls, hp_snap, -1);
+        return false;
+    }
+
+    bool hurt = false;
+    for (int i = 0; i < bc_world_sources(&g_world); i++) {
+        f32 shields, hull;
+        if (bc_world_burn(&g_world, i, ship, cls, &shields, &hull) &&
+            bc_combat_apply_burn(ship, cls, shields * dt, hull * dt)) hurt = true;
+    }
+    if (ship->alive) {
+        if (hurt) generate_damage_events(slot, hp_snap, cls);
+        return true;
+    }
+    LOG_INFO("combat", "%s burned up", peer_name(slot));
+    lose_ship(slot, cls, hp_snap, -1);
+    return false;
 }
 
 /* Farthest apart two hulls may be for a collision report naming both ships */

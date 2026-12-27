@@ -1,0 +1,16 @@
+{
+  "name": "Multi7",
+  "bodies": [
+    {"kind": "sun", "name": "Sun385724", "position": [750.0, 0.0, 0.0], "radius": 700.0, "extent": 833.3847, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 1", "position": [1750.0, 0.0, 0.0], "radius": 150.0, "extent": 150.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 2", "position": [2250.0, 0.0, 1500.0], "radius": 106.0, "extent": 106.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 3", "position": [750.0, 0.0, 2000.0], "radius": 179.0, "extent": 179.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 4", "position": [-1750.0, 0.0, 2500.0], "radius": 194.0, "extent": 194.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 5", "position": [-2250.0, 0.0, 0.0], "radius": 169.0, "extent": 169.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 6", "position": [-2750.0, 0.0, -3500.0], "radius": 150.0, "extent": 150.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 7", "position": [750.0, 0.0, -4000.0], "radius": 99.0, "extent": 99.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 8", "position": [5250.0, 0.0, -4500.0], "radius": 175.0, "extent": 175.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 9", "position": [5750.0, 0.0, 0.0], "radius": 112.0, "extent": 112.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

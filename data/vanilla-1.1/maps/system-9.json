@@ -1,0 +1,8 @@
+{
+  "name": "Poseidon2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Poseidon 2", "position": [542.9066162109375, -1340.805908203125, 0.0], "radius": 180.0, "extent": 180.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

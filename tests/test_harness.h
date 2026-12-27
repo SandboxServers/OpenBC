@@ -140,6 +140,9 @@ static void test_server_stop(bc_test_server_t *srv);
 /* The mission the next servers play; NULL for the server's own choice. */
 static const char *g_test_server_mission = NULL;
 
+/* More arguments for the next servers, up to the first NULL. */
+static const char *g_test_server_args[8];
+
 /* Start server with manifest for real checksum validation. */
 static bool test_server_start(bc_test_server_t *srv, u16 port,
                                const char *manifest_path)
@@ -155,6 +158,10 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
              manifest_path, port, port,
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
+    for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
+        size_t used = strlen(cmd);
+        snprintf(cmd + used, sizeof(cmd) - used, " %s", g_test_server_args[i]);
+    }
 
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
@@ -182,23 +189,20 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     }
     if (pid == 0) {
         /* Child: exec the server */
+        const char *args[24] = { "build/openbc-server", "-vv", "--log-file", arg_logfile,
+                                 "--no-master", "--bind", "127.0.0.1", "-p", arg_port };
+        int n = 9;
         if (manifest_path) {
-            execl("build/openbc-server", "build/openbc-server",
-                  "--manifest", manifest_path,
-                  "-vv",
-                  "--log-file", arg_logfile,
-                  "--no-master", "--bind", "127.0.0.1",
-                  "-p", arg_port,
-                  g_test_server_mission ? "-m" : (char *)NULL,
-                  g_test_server_mission, (char *)NULL);
-        } else {
-            execl("build/openbc-server", "build/openbc-server",
-                  "-vv",
-                  "--log-file", arg_logfile,
-                  "--no-master", "--bind", "127.0.0.1",
-                  "-p", arg_port,
-                  (char *)NULL);
+            args[n++] = "--manifest";
+            args[n++] = manifest_path;
         }
+        if (g_test_server_mission) {
+            args[n++] = "-m";
+            args[n++] = g_test_server_mission;
+        }
+        for (int i = 0; i < 8 && g_test_server_args[i]; i++)
+            args[n++] = g_test_server_args[i];
+        execv(args[0], (char *const *)args);
         _exit(1);
     }
 

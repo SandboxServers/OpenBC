@@ -34,6 +34,10 @@ void bc_queue_repairs(int slot);
  * Called from the main loop's simulation tick: beams advance every frame. */
 void bc_phaser_hold_step(int shooter_slot, f32 dt);
 
+/* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
+ * false if that was its end. */
+bool bc_world_step(int slot, f32 dt);
+
 /* Torpedo callbacks for bc_torpedo_tick() -- defined in server_dispatch.c,
  * called from the main loop's simulation tick. */
 void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,

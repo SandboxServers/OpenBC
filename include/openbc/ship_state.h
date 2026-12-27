@@ -85,6 +85,7 @@ typedef struct {
     i32        phaser_target_id;  /* -1 = none */
     bc_vec3_t  phaser_aim;        /* point aimed at, in the target's own frame */
     bool       phaser_firing[BC_MAX_PHASER_BANKS];
+    bool       phaser_hidden[BC_MAX_PHASER_BANKS]; /* a planet is in this one's way */
     u8         phaser_last;                       /* the bank that fired last */
     f32        phaser_lit[BC_MAX_PHASER_BANKS];   /* seconds since it opened fire */
     f32        phaser_held[BC_MAX_PHASER_BANKS];  /* seconds on target whose damage

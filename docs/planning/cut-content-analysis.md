@@ -236,11 +236,9 @@ The scripting API exposes: current friendly-fire points, max tolerance, warning 
 
 **Status**: FULLY IMPLEMENTED (C++ + Python)
 
-`Nebula.SetupDamage(damagePerTick, -1.0)` configures continuous damage for ships inside nebulae. `SetDamageResolution()` controls tick interval. The default resolution (15.0) is set globally in `GlobalPropertyTemplates.py`.
+`Nebula.SetupDamage(damagePerSecond, -1.0)` configures continuous damage for ships inside nebulae.
 
-No multiplayer maps include damaging nebulae, but the infrastructure is complete.
-
-**Restoration feasibility**: HIGH. Place a nebula in an MP map and call `SetupDamage()`.
+Multi6 has one: its script calls `SetupDamage(1.0)`, one point a second. The nebulae of Multi5 do no damage. OpenBC applies this, see [the map registry](../game-systems/data-registry/05-4-map-registry.md#44-what-is-on-the-maps).
 
 ### Damage Volumes
 

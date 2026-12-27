@@ -16,6 +16,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/ship_data.h"
 #include "openbc/track.h"
+#include "openbc/world.h"
 
 #include <ctype.h>
 #include <signal.h>
@@ -47,6 +48,7 @@ typedef struct {
     bot_ship_t   ship;
     int  class_index;
     bc_vec3_t start;
+    bool placed;              /* start was asked for, so it stays there */
     bool flying;              /* has a live ship in the game */
     bool round_over;
     bool spawn_due;
@@ -69,6 +71,8 @@ static bc_game_registry_t g_reg;
 static bot_answers_t      g_answers;
 static bot_t              g_bots[MAX_BOTS];
 static int                g_bot_count = 1;
+static const char        *g_data = "data/vanilla-1.1";
+static int                g_spacing = 20;       /* between bots without a place */
 static int                g_team = -1;
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
@@ -320,6 +324,16 @@ static void track_world(void)
 
 /* --- One bot --- */
 
+/* Move a bot that nobody gave a place out of a planet, a sun or a rock. The whole row
+ * is the step, so that no two bots end up in one place. */
+static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
+{
+    static bc_world_t map;
+    if (b->placed || !bc_world_load(&map, g_data, system)) return;
+    for (int i = 0; i < 100 && !bc_world_is_free(&map, b->start, cls->radius); i++)
+        b->start.x -= (f32)(g_bot_count * g_spacing);
+}
+
 static void spawn(bot_t *b, u32 now)
 {
     static const char *const systems[] = {
@@ -330,6 +344,7 @@ static void spawn(bot_t *b, u32 now)
     u8 msg[512];
     int sys = b->net.system_index;
     if (sys < 1 || sys > 9) sys = 1;
+    find_start(b, cls, sys);
 
     rc_ship_t *old = own_ship(b);
     if (old) old->present = false;
@@ -572,12 +587,11 @@ int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
     const char *track = NULL, *capture = NULL, *game_dir = NULL;
-    const char *data = "data/vanilla-1.1";
     const char *answers = "manifests/vanilla-1.1-answers.txt";
     const char *behaviors = "idle", *targets = "", *weapons = "all", *powers = "0";
     bc_vec3_t places[MAX_BOTS] = { { 30.0f, 0.0f, 0.0f } };
     int placed = 0;
-    int spacing = 20, duration = 0;
+    int duration = 0;
     bc_log_level_t level = LOG_INFO;
 
     for (int i = 1; i < argc; i++) {
@@ -595,7 +609,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
         else if (strcmp(opt, "--capture") == 0) capture = val;
-        else if (strcmp(opt, "--data") == 0) data = val;
+        else if (strcmp(opt, "--data") == 0) g_data = val;
         else if (strcmp(opt, "--answers") == 0) answers = val;
         else if (strcmp(opt, "--game-dir") == 0) game_dir = val;
         else if (strcmp(opt, "--behavior") == 0) behaviors = val;
@@ -605,7 +619,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--contacts") == 0) ok = parse_int(val, 1, 2, &g_contacts);
         else if (strcmp(opt, "--count") == 0) ok = parse_int(val, 1, MAX_BOTS, &g_bot_count);
         else if (strcmp(opt, "--team") == 0) ok = parse_int(val, 0, 1, &g_team);
-        else if (strcmp(opt, "--spacing") == 0) ok = parse_int(val, 0, 10000, &spacing);
+        else if (strcmp(opt, "--spacing") == 0) ok = parse_int(val, 0, 10000, &g_spacing);
         else if (strcmp(opt, "--respawn") == 0) ok = parse_int(val, 1, 3600, &g_respawn_sec);
         else if (strcmp(opt, "--from") == 0) from = val;
         else if (strcmp(opt, "--duration") == 0) ok = parse_int(val, 1, 86400, &duration);
@@ -627,8 +641,8 @@ int main(int argc, char **argv)
     if (!join) { usage(); return 2; }
 
     bc_log_init(level, NULL);
-    if (!bc_registry_load_dir(&g_reg, data)) {
-        fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", data);
+    if (!bc_registry_load_dir(&g_reg, g_data)) {
+        fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
     }
     if (!game_dir && !bot_answers_load(&g_answers, answers)) {
@@ -682,9 +696,10 @@ int main(int argc, char **argv)
             return 2;
         }
         b->follow_slot = -1;
+        b->placed = i < placed;
         if (placed == 0) placed = 1;
         b->start = places[i < placed ? i : placed - 1];
-        if (i >= placed) b->start.x += (f32)((i - placed + 1) * spacing);
+        if (i >= placed) b->start.x += (f32)((i - placed + 1) * g_spacing);
         b->shown_state = BOT_CONNECTING;
     }
 

@@ -25,6 +25,7 @@ bc_server_info_t g_info;
 bc_game_registry_t g_registry;
 bool               g_registry_loaded = false;
 bc_torpedo_mgr_t   g_torpedoes;
+bc_world_t         g_world;
 
 /* System lookup table: index 1-9 maps to SpeciesToSystem key + display name.
  * Keys come from Multiplayer/SpeciesToSystem.py.
