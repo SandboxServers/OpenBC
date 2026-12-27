@@ -210,6 +210,28 @@
       {"do": "chat to nobody", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44"]},
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]}
     ]
+  }, {
+    "version": 2,
+    "about": "Beta comes when much has happened, leaves, and comes again. Beta comes back later than in version 1: for about 15 seconds after somebody leaves, the original takes nobody from the same address.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured: nobody is shot at.",
+    "steps": [
+      {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]},
+      {"do": "phasers 2", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha phasers=2/0"]},
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores", "events": ["Alpha deaths +1", "Alpha new ship"]},
+      {"do": "power Torpedoes 50", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha power[5]=50"]},
+      {"do": "ammo 1", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha ammo=1"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "leave Beta", "watch": 14, "answer": "left", "look": "lost messages players", "events": ["Beta gone"]},
+      {"do": "chat to nobody", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]}
+    ]
   }],
   "shields": [{
     "version": 1,
@@ -265,6 +287,22 @@
       {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
       {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ram": [{
+    "version": 1,
+    "about": "The ram that opens the scene match, written down at every tick by the host and both players: where, when and how fast the ships meet.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0, "often": 1}, "limits": {"frags": 1, "often": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "power Shield_Generator 125", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]},
+      {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }]
 }

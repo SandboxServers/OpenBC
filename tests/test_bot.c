@@ -255,6 +255,7 @@ TEST(being_rammed_pushes_the_bot_away)
         bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
         bot_obstacle_t rammer;
         bool touching = false;
+        memset(&rammer, 0, sizeof(rammer));
         rammer.pos = (bc_vec3_t){ 2.0f, 0.0f, 0.0f };
         rammer.vel = (bc_vec3_t){ -6.0f, 0.0f, 0.0f };
         rammer.radius = rammer.size = 3.0f;
@@ -371,6 +372,7 @@ TEST(collision_reports_match_a_stock_client)
     akira = bc_registry_find_ship(&g_reg, 1);
     ASSERT(akira != NULL);
     galaxy.st.speed = 7.85f;
+    memset(&other, 0, sizeof(other));
     other.pos = bc_vec3_scale(galaxy.st.fwd, 3.88f);
     other.vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     other.radius = bot_hull_reach(akira);
@@ -393,6 +395,48 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT(bc_parse_collision_effect(msg, 30, &ev));
     ASSERT_EQ_INT(ev.contact_count, 2);
     ASSERT(ev.contacts[0].dir_x * ev.contacts[1].dir_x < 0);
+}
+
+/* Ships are far from round: an Akira over a Galaxy is met far closer than one behind it.
+ * That touches it 5.5 away on the original. */
+TEST(hulls_meet_as_hulls)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bot_obstacle_t other;
+    bot_impact_t hit;
+    memset(&other, 0, sizeof(other));
+    other.cls = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(other.cls != NULL && other.cls->hull.known && s->cls->hull.known);
+    other.radius = bot_hull_reach(other.cls);
+    other.size = other.cls->radius;
+    other.mass = other.cls->mass;
+    other.fwd = s->st.fwd;
+    other.up = s->st.up;
+    f32 round = other.radius + bot_hull_reach(s->cls);
+
+    f32 meet[2];
+    for (int above = 0; above < 2; above++) {
+        bc_vec3_t way = above ? s->st.up : bc_vec3_scale(s->st.fwd, -1.0f);
+        bool touching = false;
+        f32 d = 12.0f;
+        for (; d > 0.0f; d -= 0.02f) {
+            other.pos = bc_vec3_scale(way, d);
+            if (bot_ship_bump(s, &other, &touching, 0.01f, &hit)) break;
+        }
+        printf("[%s %.2f] ", above ? "above" : "behind", (double)d);
+        meet[above] = d;
+        ASSERT(touching);
+        if (!above) ASSERT(bc_vec3_dot(hit.toward, way) > 0.5f);
+
+        /* A little apart is not apart yet, much is. */
+        other.pos = bc_vec3_scale(way, d + 0.3f);
+        ASSERT(!bot_ship_bump(s, &other, &touching, 0.01f, &hit) && touching);
+        other.pos = bc_vec3_scale(way, d + 1.5f);
+        ASSERT(!bot_ship_bump(s, &other, &touching, 0.01f, &hit) && !touching);
+    }
+    ASSERT(fabsf(meet[0] - 5.5f) < 0.4f);
+    ASSERT(meet[1] < 0.5f * round);
 }
 
 /* --- Transport --- */
@@ -685,8 +729,8 @@ static bool ann_flies(i32 own_id, i32 other_id, f32 dx, f32 dy, f32 speed)
 static bool ann_rams(i32 own_id, i32 other_id, f32 speed, f32 force)
 {
     return ann_flies(own_id, other_id, -20.0f, 0.0f, 0.0f) &&
-           ann_flies(own_id, other_id, -4.0f, 0.0f, speed) &&
-           ann_flies(own_id, other_id, -4.0f, 0.0f, 0.0f) &&
+           ann_flies(own_id, other_id, -3.0f, 0.0f, speed) &&
+           ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f) &&
            ann_reports_collision(own_id, other_id, force);
 }
 
@@ -868,6 +912,7 @@ TEST_MAIN_BEGIN()
     RUN(ramming_something_alongside_does_not_circle_it);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
+    RUN(hulls_meet_as_hulls);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(fragment_acks_do_not_swallow_the_next_message);

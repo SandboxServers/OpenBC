@@ -98,6 +98,8 @@ either server with nobody but itself (see [tools](../../tools/README.md)).
 | Where a shot lands | the shields are an ellipsoid of the hull box's shape, sqrt(3) times its size. The facing is the one the hit point is nearest to with the ellipsoid scaled to a ball, so on a flat ship a slightly low shot from ahead meets the bottom shield. What gets through hurts the systems around the hull point the shot goes on to meet |
 | Where the server has a ship | a copy that flies after the reported one and trails it in turns, see [server authority](../architecture/server-authority.md) |
 | Updates about far ships | full rate to 170 units, half to 228, a fifth to 343, then once a second. OpenBC sends all at the full rate |
+| Phaser arcs of all ships | asked from the running game (`--survey 7`): what each of 75 banks can hit in 2000 directions. Ours are the same in all of them |
+| Ships that meet | the host pushes its own copies apart, before the players' games notice, see [collisions](../game-systems/collision-detection-system.md) |
 | Ship radius | read from the running game for all 15 ships (`--survey 1`) |
 
 ## Ways to crash an original game

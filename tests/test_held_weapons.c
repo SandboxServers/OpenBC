@@ -123,6 +123,54 @@ TEST(lower_banks_fire_downwards)
     }
 }
 
+/* What every phaser bank of every ship can hit, as an original host answered it: 2000
+ * directions, evenly spread, 30 units off, the first the highest bit of its digit. Made by
+ * the survey 7 of tools/stock_pilot. */
+TEST(every_bank_hits_what_it_does_on_the_original)
+{
+    static bc_ship_state_t ship, target;
+    static char line[1024];
+    FILE *f = fopen("tests/fixtures/phaser_arcs.txt", "r");
+    int banks = 0, wrong = 0;
+    ASSERT(f != NULL);
+    while (fgets(line, sizeof(line), f)) {
+        char *name = strchr(line, '\t');
+        char *hits = name ? strchr(name + 1, '\t') : NULL;
+        if (!hits) break;
+        *name++ = *hits++ = '\0';
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, (u16)atoi(line));
+        int bank = -1, seen = 0;
+        for (int i = 0; cls && i < cls->subsystem_count; i++) {
+            bool beam = strcmp(cls->subsystems[i].type, "phaser") == 0;
+            if (beam && strcmp(cls->subsystems[i].name, name) == 0) bank = seen;
+            if (beam || strcmp(cls->subsystems[i].type, "pulse_weapon") == 0) seen++;
+        }
+        if (bank < 0) break;
+        banks++;
+        bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+        bc_ship_init(&target, cls, 0, bc_make_ship_id(1), 1, 0);
+        ship.pos = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+        ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+        ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
+            if (i != bank) ship.phaser_charge[i] = 0.0f;
+        for (int way = 0; way < 2000; way++) {
+            f64 up = 1.0 - (2.0 * way + 1.0) / 2000.0;
+            f64 flat = 30.0 * sqrt(1.0 - up * up), turn = way * 2.3999632;
+            char c = hits[way / 4];
+            int digit = c >= 'a' ? c - 'a' + 10 : c - '0';
+            target.pos = (bc_vec3_t){ (f32)(flat * cos(turn)), (f32)(flat * sin(turn)),
+                                      (f32)(30.0 * up) };
+            if (bc_combat_phasers_ready(&ship, cls, &target) != ((digit >> (3 - way % 4)) & 1))
+                wrong++;
+        }
+    }
+    fclose(f);
+    printf("[%d banks, %d wrong] ", banks, wrong);
+    ASSERT_EQ_INT(banks, 75);
+    ASSERT(wrong <= 15);        /* one in ten thousand, for another compiler's rounding */
+}
+
 /* No arc of any weapon is empty. */
 TEST(every_arc_holds_some_angles)
 {
@@ -562,6 +610,7 @@ TEST_MAIN_BEGIN()
     RUN(phaser_group_is_told_from_the_others);
     RUN(banks_are_chosen_by_the_point_aimed_at);
     RUN(lower_banks_fire_downwards);
+    RUN(every_bank_hits_what_it_does_on_the_original);
     RUN(every_arc_holds_some_angles);
     RUN(only_banks_that_point_at_the_target_fire);
     RUN(ships_without_single_fire_use_every_bank);

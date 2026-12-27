@@ -114,7 +114,7 @@ static bc_vec3_t turn_accel(bc_vec3_t turn, bc_vec3_t spin, f32 limit)
 #define FOLLOW_STEP    0.05f   /* longest step, seconds */
 #define FOLLOW_AHEAD   5.0f    /* steers for where the ship will be, seconds */
 #define FOLLOW_STILL   0.5f    /* slower than this it just takes the attitude */
-#define FOLLOW_CLOSE   0.5f    /* no pull within this distance */
+#define FOLLOW_CLOSE   0.5f    /* no pull within this distance, unless it has stopped */
 #define DRIFT_SLOWING  0.1f    /* without engines, units a second squared */
 
 static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -143,10 +143,8 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     ship->pos = bc_vec3_add(ship->pos, bc_vec3_scale(ship->vel, dt));
     ship->vel = bc_vec3_add(ship->vel, bc_vec3_scale(accel, dt));
     bc_vec3_t gap = bc_vec3_sub(ship->told.pos, ship->pos);
-    if (bc_vec3_len(gap) >= FOLLOW_CLOSE)
+    if (bc_vec3_len(gap) >= FOLLOW_CLOSE || told_speed == 0.0f)
         ship->pos = bc_vec3_add(ship->pos, bc_vec3_scale(gap, dt));
-    else if (told_speed == 0.0f)
-        ship->pos = ship->told.pos;
 
     /* The helm */
     if (told_speed <= FOLLOW_STILL) return;

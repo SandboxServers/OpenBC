@@ -952,6 +952,8 @@ int main(int argc, char **argv)
                     bc_tractor_hold_step(i, dt);
                 }
 
+                bc_updates_bounce(dt);
+
                 /* Torpedo tracker tick */
                 if (g_torpedoes.count > 0) {
                     bc_torpedo_tick(&g_torpedoes, dt, bc_torpedo_target,

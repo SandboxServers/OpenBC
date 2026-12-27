@@ -4,6 +4,7 @@
 #include "openbc/buffer.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
+#include "openbc/hull.h"
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 
@@ -191,17 +192,45 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
     s->push = bc_vec3_scale(s->push, powf(0.5f, dt / PUSH_HALF_LIFE));
 }
 
+typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
+
+/* Do the two meet, and where, as a direction from this ship? The other's place is a
+ * little uncertain: ships that were touching are not taken apart for a small gap. */
+static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
+                             bool touching, bc_vec3_t *toward)
+{
+    bc_vec3_t way = bc_vec3_sub(other->pos, s->st.pos);
+    f32 dist = bc_vec3_len(way);
+    *toward = dist > 0.01f ? bc_vec3_scale(way, 1.0f / dist)
+                           : bc_vec3_scale(s->st.up, -1.0f);
+    if (!other->cls || !other->cls->hull.known || !s->cls->hull.known) {
+        f32 reach = bot_hull_reach(s->cls) + other->radius;
+        if (dist <= reach) return MEETING;
+        return touching && dist <= reach + CONTACT_SLACK ? BARELY_APART : APART;
+    }
+
+    bc_hull_pose_t own = { s->cls, s->st.pos, s->st.fwd, s->st.up };
+    bc_hull_pose_t its = { other->cls, other->pos, other->fwd, other->up };
+    bc_vec3_t point;
+    if (bc_hulls_touch(&own, &its, &point)) {
+        bc_vec3_t at = bc_vec3_sub(point, s->st.pos);
+        if (bc_vec3_len(at) > 0.01f) *toward = bc_vec3_normalize(at);
+        return MEETING;
+    }
+    if (!touching) return APART;
+    its.pos = bc_vec3_sub(its.pos, bc_vec3_scale(*toward, CONTACT_SLACK));
+    return bc_hulls_touch(&own, &its, NULL) ? BARELY_APART : APART;
+}
+
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit)
 {
     bc_vec3_t apart = bc_vec3_sub(s->st.pos, other->pos);
     f32 dist = bc_vec3_len(apart);
-    f32 reach = bot_hull_reach(s->cls) + other->radius;
-    /* The other's place is a little uncertain: do not lose touch over that. */
-    if (dist > reach + (*touching ? CONTACT_SLACK : 0.0f)) {
-        *touching = false;
-        return false;
-    }
+    bc_vec3_t toward;
+    bot_contact_t now = contact(s, other, *touching, &toward);
+    if (now == APART) *touching = false;
+    if (now != MEETING) return false;
 
     f32 total = s->cls->mass + other->mass;
     f32 share = total > 0.0f ? 2.0f * other->mass / total : 1.0f;
@@ -209,7 +238,6 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (dist > 0.01f) away = bc_vec3_scale(apart, 1.0f / dist);
     else dist = 0.01f;
 
-    if (*touching && dist > reach) return false;
     if (*touching) {
         change = bc_vec3_scale(away, (s->cls->radius + other->size) * dt / dist *
                                      0.25f * share);
@@ -222,7 +250,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     *touching = true;
     s->push = bc_vec3_add(s->push, change);
     hit->force = s->cls->mass * bc_vec3_len(change);
-    hit->toward = bc_vec3_scale(away, -1.0f);
+    hit->toward = toward;
     return true;
 }
 

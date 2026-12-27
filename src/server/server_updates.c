@@ -1,5 +1,6 @@
 #include "server_updates.h"
 
+#include "openbc/collision.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/viewer_update.h"
@@ -8,6 +9,7 @@
 
 static bc_viewer_record_t g_told[BC_MAX_PLAYERS][BC_MAX_PLAYERS];  /* [viewer][ship] */
 static bool g_on_modem[BC_MAX_PLAYERS];
+static bool g_touching[BC_MAX_PLAYERS][BC_MAX_PLAYERS];            /* lower slot first */
 
 void bc_updates_new_ship(int slot)
 {
@@ -15,6 +17,8 @@ void bc_updates_new_ship(int slot)
     memset(g_told[slot], 0, sizeof(g_told[slot]));
     for (int i = 0; i < BC_MAX_PLAYERS; i++)
         memset(&g_told[i][slot], 0, sizeof(g_told[i][slot]));
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        g_touching[i][slot] = g_touching[slot][i] = false;
 }
 
 void bc_updates_player_ready(int slot, bool on_modem)
@@ -49,6 +53,22 @@ static bool same_star_system(const bc_peer_t *a, const bc_peer_t *b)
     const u8 *a_name = star_system(a, &a_len), *b_name = star_system(b, &b_len);
     if (!a_name || !b_name) return true;
     return a_len == b_len && memcmp(a_name, b_name, (size_t)a_len) == 0;
+}
+
+void bc_updates_bounce(f32 dt)
+{
+    if (!g_collision_dmg) return;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        bc_peer_t *a = &g_peers.peers[i];
+        const bc_ship_class_t *a_cls = bc_registry_get_ship(&g_registry, a->class_index);
+        if (!a_cls || !in_space(a)) continue;
+        for (int j = i + 1; j < BC_MAX_PLAYERS; j++) {
+            bc_peer_t *b = &g_peers.peers[j];
+            const bc_ship_class_t *b_cls = bc_registry_get_ship(&g_registry, b->class_index);
+            if (!b_cls || !in_space(b) || !same_star_system(a, b)) continue;
+            bc_ships_bounce(&a->ship, a_cls, &b->ship, b_cls, &g_touching[i][j], dt);
+        }
+    }
 }
 
 static void send_if_due(int viewer, int owner, f32 base)

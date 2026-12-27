@@ -21,6 +21,8 @@ typedef struct {
     f32       radius;             /* of the sphere it is met as */
     f32       size;               /* the game's radius for the ship */
     f32       mass;
+    const bc_ship_class_t *cls;   /* NULL if not known: it is met as a sphere */
+    bc_vec3_t fwd, up;            /* only needed with a class */
 } bot_obstacle_t;
 
 /* What a bot may fire */
@@ -73,14 +75,14 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
 /* A collision as the ship that reports it sees it. */
 typedef struct {
     f32       force;
-    bc_vec3_t toward;             /* unit direction to the other ship */
+    bc_vec3_t toward;             /* unit direction to where they meet */
 } bot_impact_t;
 
 /* Push a ship that meets another, as the game does. Returns true while the two
  * overlap and describes the push in *hit. On a new contact it is the difference
  * of their velocities, by the other's share of the mass. While they stay in
  * contact, which *touching keeps from call to call, it is a slight push apart
- * that grows with dt. Ships meet as spheres here, not as hulls. */
+ * that grows with dt. Ships whose hulls have been surveyed meet as those. */
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit);
 

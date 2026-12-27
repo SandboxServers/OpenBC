@@ -22,6 +22,7 @@
 #   survey=3      when hosting: write down where it has every ship and torpedo
 #   survey=5      when hosting: write down every hit, and who draws how much power
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
+#   survey=7      when hosting: write down what each phaser bank can hit
 #   sound=1       let the game be heard; without it, it is silent
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
@@ -359,6 +360,8 @@ def Pilot():
             Bodies()
         elif Order("survey", "0") == "6":
             Lines()
+        elif Order("survey", "0") == "7":
+            Arcs()
         elif Order("survey", "0") == "5":
             Account(pGame)
         return
@@ -488,6 +491,42 @@ def Survey():
                 "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
                 "%.3f %.3f %.3f" % (vAhead.x, vAhead.y, vAhead.z),
                 "%.3f %.3f %.3f" % (vUp.x, vUp.y, vUp.z))
+    pShip.SetDeleteMe(1)
+
+
+# What each phaser bank can hit, one ship a tick: 2000 directions, evenly spread, 30 units
+# away, one bit each, the first the highest of its digit.
+def Arcs():
+    global g_iSurveyed
+    import math
+    if g_iSurveyed >= 15:
+        return
+    g_iSurveyed = g_iSurveyed + 1
+    import Multiplayer.SpeciesToShip
+    pShip = Multiplayer.SpeciesToShip.CreateShip(g_iSurveyed)
+    if pShip is None or App.IsNull(pShip):
+        return
+    lWays = []
+    for i in range(2000):
+        fUp = 1.0 - (2.0 * i + 1.0) / 2000.0
+        fFlat, fTurn = math.sqrt(1.0 - fUp * fUp), i * 2.3999632
+        vWay = App.TGPoint3()
+        vWay.SetXYZ(30.0 * fFlat * math.cos(fTurn), 30.0 * fFlat * math.sin(fTurn), 30.0 * fUp)
+        lWays.append(vWay)
+    for pSystem in pShip.GetSubsystems():
+        for i in range(pSystem.GetNumChildSubsystems()):
+            pBank = App.PhaserBank_Cast(pSystem.GetChildSubsystem(i))
+            if pBank is None or App.IsNull(pBank):
+                continue
+            sHits = ""
+            for iWay in range(0, 2000, 4):
+                iDigit = 0
+                for vWay in lWays[iWay:iWay + 4]:
+                    iDigit = 2 * iDigit + (pBank.CanHit(vWay) != 0)
+                sHits = sHits + "%x" % iDigit
+            for iPart in range(5):
+                Log("arc", g_iSurveyed, pBank.GetName(), iPart,
+                    sHits[100 * iPart:100 * iPart + 100])
     pShip.SetDeleteMe(1)
 
 

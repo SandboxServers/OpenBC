@@ -3,6 +3,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/movement.h"
+#include "openbc/collision.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
@@ -454,13 +455,14 @@ TEST(copy_trails_a_turning_ship)
     ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.6f);
     ASSERT(fabsf(bc_vec3_dot(ship.fwd, ship.up)) < 0.001f);
 
-    /* Stopped, it takes the reported attitude at once and settles on the spot */
+    /* Stopped, it takes the reported attitude at once and slides to the spot. On the
+     * original too it is not put there: a ship that is pushed drifts first. */
     ship.told.speed = 0.0f;
     ship.told.fwd = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
     ship.told.up = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
     bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
     ASSERT(angle_between(ship.fwd, ship.told.fwd) < 0.001f);
-    for (int i = 0; i < 300; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    for (int i = 0; i < 600; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
     ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.001f);
 
     /* Backward */
@@ -468,6 +470,47 @@ TEST(copy_trails_a_turning_ship)
     for (int i = 0; i < 300; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
     ASSERT(fabsf(ship.speed + 2.0f) < 0.05f);
     ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.6f);
+}
+
+/* On the original host a Vor'cha that brakes behind a resting Sovereign meets it 5.3 to
+ * 5.5 away at about 2.2 a second. It goes on at 0.42 and the Sovereign at 2.5, which has
+ * drifted 0.65 to 0.68 after 0.3 s, before its player says anything (three runs). */
+TEST(copies_that_meet_bounce)
+{
+    static bc_ship_state_t rammer, target;
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&g_reg, 7);
+    const bc_ship_class_t *sovereign = bc_registry_find_ship(&g_reg, 5);
+    bc_ship_init(&rammer, vorcha, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&target, sovereign, 0, bc_make_ship_id(1), 1, 0);
+    bc_ship_place(&rammer, 0.0f, 0.0f, 0.0f);
+    bc_ship_place(&target, 0.0f, 15.0f, 0.0f);
+    rammer.told.speed = 2.2f;
+    f32 dt = 1.0f / 30.0f, hull = target.hull_hp;
+    bool touching = false;
+    int ticks = 0;
+    ASSERT(!bc_ships_bounce(&rammer, vorcha, &target, sovereign, &touching, dt));
+    for (; ticks < 300 && !touching; ticks++) {
+        bc_ship_follow_tick(&rammer, vorcha, 1.0f, dt);
+        bc_ship_follow_tick(&target, sovereign, 1.0f, dt);
+        bc_ships_bounce(&rammer, vorcha, &target, sovereign, &touching, dt);
+    }
+    ASSERT(touching);
+    printf("[%.2f apart, then %.2f and %.2f] ", (double)bc_vec3_dist(rammer.pos, target.pos),
+           (double)rammer.vel.y, (double)target.vel.y);
+    ASSERT(fabsf(bc_vec3_dist(rammer.pos, target.pos) - 5.4f) < 0.35f);
+    ASSERT(fabsf(rammer.vel.y - 0.42f) < 0.15f);
+    ASSERT(fabsf(target.vel.y - 2.5f) < 0.15f);
+    ASSERT(fabsf(target.speed - bc_vec3_len(target.vel)) < 0.001f);
+    ASSERT(target.hull_hp == hull);
+
+    f32 from = target.pos.y;
+    for (int i = 0; i < 9; i++) {
+        bc_ship_follow_tick(&target, sovereign, 1.0f, dt);
+        bc_ship_follow_tick(&rammer, vorcha, 1.0f, dt);
+        bc_ships_bounce(&rammer, vorcha, &target, sovereign, &touching, dt);
+    }
+    printf("[drifts %.2f] ", (double)(target.pos.y - from));
+    ASSERT(fabsf(target.pos.y - from - 0.62f) < 0.15f);
 }
 
 TEST(engine_power_follows_damage_and_settings)
@@ -1152,6 +1195,7 @@ TEST_MAIN_BEGIN()
     RUN(ship_create_packet);
     RUN(move_tick_advances_position);
     RUN(copy_trails_a_turning_ship);
+    RUN(copies_that_meet_bounce);
     RUN(engine_power_follows_damage_and_settings);
     RUN(speed_clamped_to_max);
     RUN(turn_toward_respects_rate);

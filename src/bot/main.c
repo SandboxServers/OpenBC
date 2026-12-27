@@ -193,6 +193,9 @@ static bot_obstacle_t as_obstacle(const bot_t *b, const rc_ship_t *s, u32 now)
     o.radius = cls ? bot_hull_reach(cls) : 1.0f;
     o.size = cls ? cls->radius : 1.0f;
     o.mass = cls ? cls->mass : 100.0f;
+    o.cls = cls;
+    o.fwd = (bc_vec3_t){ s->fwd[0], s->fwd[1], s->fwd[2] };
+    o.up = (bc_vec3_t){ s->up[0], s->up[1], s->up[2] };
     return o;
 }
 

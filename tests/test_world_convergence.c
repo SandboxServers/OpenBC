@@ -148,6 +148,8 @@ static void lab_pump(int ms)
     CHECK(cond); \
 } while (0)
 #define EVENTUALLY(cond) EVENTUALLY_IN(WC_WAIT_MS, cond)
+/* The server's copy of a stopped ship slides to its place, two thirds of the way a second. */
+#define SETTLES(cond) EVENTUALLY_IN(8000, cond)
 
 /* Fail the case but still stop the server and free the port. */
 #define CHECK(cond) do { \
@@ -384,8 +386,8 @@ TEST(observers_match_owner)
                seen(2, 0) && seen(2, 1));
 
     CHECK(send_absolute(0, 123.0f, -77.0f, 19.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 123.0f, -77.0f, 19.0f) &&
-               sees_ship_at(2, 0, 123.0f, -77.0f, 19.0f));
+    SETTLES(sees_ship_at(1, 0, 123.0f, -77.0f, 19.0f) &&
+            sees_ship_at(2, 0, 123.0f, -77.0f, 19.0f));
     {
         const f32 fwd[3] = { 0.0f, 0.6f, 0.8f }, up[3] = { 0.0f, -0.8f, 0.6f };
         for (int v = 1; v < 3; v++) {
@@ -408,22 +410,22 @@ TEST(delta_offsets_from_last_absolute)
     CHECK(send_spawn(0, SPECIES_GALAXY, 99.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     CHECK(send_absolute(0, 100.0f, 0.0f, 0.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 100.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 100.0f, 0.0f, 0.0f));
 
     /* The ship moves one unit at a time: 101, 102, 103. */
     for (int step = 1; step <= 3; step++) {
         CHECK(send_delta_x(0, (f32)step));
         lab_pump(150);
     }
-    EVENTUALLY(sees_ship_at(1, 0, 103.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 103.0f, 0.0f, 0.0f));
     /* It must not have been drawn further along than it ever was. */
     CHECK(seen(1, 0)->max_x < 103.0f + WC_POS_TOL);
 
     /* A new absolute position moves the reference point. */
     CHECK(send_absolute(0, 105.0f, 0.0f, 0.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 105.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 105.0f, 0.0f, 0.0f));
     CHECK(send_delta_x(0, 2.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 107.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 107.0f, 0.0f, 0.0f));
     CHECK(clean_decode());
 cleanup:
     FINISH();
@@ -443,7 +445,7 @@ TEST(late_updates_do_not_undo_newer_ones)
     f32 now = g_sent_at + 5.0f;
     g_sent_at = now;
     CHECK(send_absolute(0, 6.0f, 0.0f, 0.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 6.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 6.0f, 0.0f, 0.0f));
     g_sent_at = now - 1.0f;
     CHECK(send_absolute(0, 0.0f, 0.0f, 0.0f));
     g_sent_at = now - 0.5f;
@@ -465,7 +467,7 @@ TEST(late_updates_do_not_undo_newer_ones)
               bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f) && send_update(0, 0x0C, &b));
         EVENTUALLY(same_dir(seen(1, 0)->fwd, aft));
     }
-    EVENTUALLY(sees_ship_at(1, 0, 7.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 7.0f, 0.0f, 0.0f));
     g_sent_at = now + 2.0f;
     CHECK(clean_decode());
 cleanup:
@@ -506,7 +508,7 @@ TEST(delta_after_spawn_offsets_from_spawn)
     lab_pump(150);
     CHECK(send_delta_x(0, 4.0f));
     lab_pump(150);
-    EVENTUALLY(sees_ship_at(1, 0, 54.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 54.0f, 0.0f, 0.0f));
 cleanup:
     FINISH();
 }
@@ -542,7 +544,7 @@ TEST(late_joiner_sees_the_same_world)
     EVENTUALLY(seen(0, 1) && seen(1, 0));
     CHECK(send_absolute(0, -40.0f, 60.0f, 80.0f));
     CHECK(send_collision(0, 0, WC_SURVIVABLE_HIT));
-    EVENTUALLY(sees_ship_at(1, 0, -40.0f, 60.0f, 80.0f) &&
+    SETTLES(sees_ship_at(1, 0, -40.0f, 60.0f, 80.0f) &&
                worst_condition(1, 0) < 255);
 
     CHECK(lab_join(2));
@@ -552,8 +554,8 @@ TEST(late_joiner_sees_the_same_world)
     CHECK(seen(2, 0)->species == SPECIES_GALAXY);
     CHECK(seen(2, 1)->species == SPECIES_BIRD_OF_PREY);
     CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == 1);
-    EVENTUALLY(sees_ship_at(2, 0, -40.0f, 60.0f, 80.0f) &&
-               sees_ship_at(2, 1, 90.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(2, 0, -40.0f, 60.0f, 80.0f) &&
+            sees_ship_at(2, 1, 90.0f, 0.0f, 0.0f));
     lab_pump(WC_HEALTH_CYCLE_MS);
     CHECK(worst_condition(2, 0) < 255);
     CHECK(same_health(1, 2, 0));
@@ -607,7 +609,7 @@ TEST(rejoining_player_is_seen_once)
     lab_pump(2200);                     /* server's per-address rejoin cooldown */
     CHECK(lab_join(0));
     CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 70.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 70.0f, 0.0f, 0.0f));
     CHECK(rc_ship_count(&g_lab.w[1]) == 1);
     CHECK(seen(1, 0)->species == SPECIES_BIRD_OF_PREY);
     EVENTUALLY(seen(0, 1));             /* and the returner sees who stayed */
@@ -1128,7 +1130,7 @@ TEST(positions_go_whole_once_a_second)
     CHECK(send_spawn(0, SPECIES_GALAXY, 10.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0) != NULL);
     CHECK(send_absolute(0, 10.0f, 0.0f, 0.0f));
-    EVENTUALLY(sees_ship_at(1, 0, 10.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 10.0f, 0.0f, 0.0f));
 
     memset(g_moves, 0, sizeof(g_moves));
     lab_pump(3000);                             /* at rest */
@@ -1142,7 +1144,7 @@ TEST(positions_go_whole_once_a_second)
     }
     CHECK(g_moves[1].whole >= 1 && g_moves[1].whole <= 3);
     CHECK(g_moves[1].offset >= 12);
-    EVENTUALLY(sees_ship_at(1, 0, 20.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 0, 20.0f, 0.0f, 0.0f));
 
     /* Someone who joins now is shown the right place at once. */
     CHECK(lab_join(2));

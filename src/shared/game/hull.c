@@ -326,3 +326,89 @@ int bc_shield_side(bc_vec3_t v)
     if (az >= ax) return v.z > 0.0f ? BC_SHIELD_TOP : BC_SHIELD_BOTTOM;
     return v.x > 0.0f ? BC_SHIELD_RIGHT : BC_SHIELD_LEFT;
 }
+
+/* A direction as seen from a ship */
+static bc_vec3_t seen_from(const bc_hull_pose_t *ship, bc_vec3_t v)
+{
+    return (bc_vec3_t){ bc_vec3_dot(v, bc_vec3_cross(ship->fwd, ship->up)),
+                        bc_vec3_dot(v, ship->fwd), bc_vec3_dot(v, ship->up) };
+}
+
+/* The original compares boxes around handfuls of triangles, which reach a little beyond
+ * the hull. With this much, a Vor'cha behind a Sovereign and an Akira behind a Galaxy
+ * meet within 0.3 of where they do on the original. */
+#define MARGIN 0.15f
+
+static bool near_hull(const bc_hull_shape_t *h, bc_vec3_t p)
+{
+    if (filled(h, cell_at(h, p))) return true;
+    for (int i = 0; i < 6; i++) {
+        f32 off = i % 2 ? MARGIN : -MARGIN;
+        bc_vec3_t q = { p.x + (i / 2 == 0 ? off : 0.0f), p.y + (i / 2 == 1 ? off : 0.0f),
+                        p.z + (i / 2 == 2 ? off : 0.0f) };
+        if (filled(h, cell_at(h, q))) return true;
+    }
+    return false;
+}
+
+/* The cells of one hull whose middle is in or beside a cell of the other: how many, and the sum of
+ * their places, seen from the other. */
+static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *sum)
+{
+    const bc_hull_shape_t *h = &a->cls->hull, *in = &b->cls->hull;
+    bc_vec3_t size = cell_size(h);
+    bc_vec3_t right = seen_from(b, bc_vec3_cross(a->fwd, a->up));
+    bc_vec3_t fwd = seen_from(b, a->fwd), up = seen_from(b, a->up);
+    bc_vec3_t origin = seen_from(b, bc_vec3_sub(a->pos, b->pos));
+    int count = h->cells[0] * h->cells[1] * h->cells[2], found = 0;
+    for (int cell = 0; cell < count; cell++) {
+        if (h->filled[cell / 8] == 0) {
+            cell |= 7;
+            continue;
+        }
+        if (!filled(h, cell)) continue;
+        int at[3];
+        cell_place(h, cell, at);
+        bc_vec3_t p = bc_vec3_add(origin, bc_vec3_scale(
+            right, h->low.x + ((f32)at[0] + 0.5f) * size.x));
+        p = bc_vec3_add(p, bc_vec3_scale(fwd, h->low.y + ((f32)at[1] + 0.5f) * size.y));
+        p = bc_vec3_add(p, bc_vec3_scale(up, h->low.z + ((f32)at[2] + 0.5f) * size.z));
+        if (!near_hull(in, p)) continue;
+        *sum = bc_vec3_add(*sum, p);
+        found++;
+    }
+    return found;
+}
+
+/* How far the corners of a hull's box are from the ship's middle */
+static f32 farthest_corner(const bc_hull_shape_t *h)
+{
+    return bc_vec3_len((bc_vec3_t){ fmaxf(fabsf(h->low.x), fabsf(h->high.x)),
+                                    fmaxf(fabsf(h->low.y), fabsf(h->high.y)),
+                                    fmaxf(fabsf(h->low.z), fabsf(h->high.z)) });
+}
+
+bool bc_hulls_touch(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *point)
+{
+    if (!a->cls->hull.known || !b->cls->hull.known) return false;
+    if (bc_vec3_dist(a->pos, b->pos) >
+        farthest_corner(&a->cls->hull) + farthest_corner(&b->cls->hull)) return false;
+
+    /* Both ways round: small cells can lie between the middles of large ones. */
+    bc_vec3_t sum = { 0.0f, 0.0f, 0.0f };
+    const bc_hull_pose_t *seen = b;
+    int found = cells_within(a, b, &sum);
+    if (found == 0) {
+        seen = a;
+        found = cells_within(b, a, &sum);
+    }
+    if (found == 0) return false;
+    if (point) {
+        bc_vec3_t at = bc_vec3_scale(sum, 1.0f / (f32)found);
+        bc_vec3_t p = bc_vec3_scale(bc_vec3_cross(seen->fwd, seen->up), at.x);
+        p = bc_vec3_add(p, bc_vec3_scale(seen->fwd, at.y));
+        p = bc_vec3_add(p, bc_vec3_scale(seen->up, at.z));
+        *point = bc_vec3_add(seen->pos, p);
+    }
+    return true;
+}

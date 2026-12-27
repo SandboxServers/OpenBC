@@ -2,26 +2,25 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**2 of 339 checks are closed.** 87 runs are on record.
+**2 of 339 checks are closed.** 96 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 2 | 13 |  |  |  |  |  |
-| M1 Host compatibility | 35 | 29 | 4 |  | 1 |  |  | 1 |
-| M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
+| M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
+| M2 World consistency | 102 | 94 | 4 |  | 4 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 4 |  | 2 |  |  |  |
-| M4 Combat simulation | 83 | 72 | 8 |  | 3 |  |  |  |
+| M4 Combat simulation | 83 | 71 | 9 |  | 3 |  |  |  |
 | M5 Multiplayer completeness | 35 | 25 | 7 |  | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **339** | **282** | **43** |  | **11** | **1** |  | **2** |
+| **All** | **339** | **280** | **46** |  | **10** | **1** |  | **2** |
 
 ## Confirmed differences
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| JOIN-12 | Lose host or one client during combat and reconnect after timeout | A leaving player stays on the list, no explosion or death, and the number is used again. Losing the host is not tried yet | #216 |
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | Mission5 is now known as a team mode, with its rule for lost attackers; it has no starbase yet. The data for Mission4, which the game does not have, is gone | #215 |
 | SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | Ours does not tell a late joiner of torpedoes in flight; the reference sends them | #211 |
 | SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
@@ -56,15 +55,18 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| JOIN-12 | Lose host or one client during combat and reconnect after timeout | Three pairs of late (c-): leaving is as on the original, with explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting for about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | A refusal is transport message 4 with a reason and the player's ID; no row covers it, and ours sends game message 0x04, which no original reads. A full server matches in three pairs: same text, same time. The other reasons are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | Two players, one on each side and both on one: three pairs each, twice (k-, z-teams and -mates), all but the points of a kill the same, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do | #200 |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
+| MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers. Do it with a ship that stands still and is not shot at, with set demands, and read both batteries at regular times. Do not tune anything to the Valentine replay |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
 | REPAIR-07 | Hurt a hull a little, stop firing and watch it for a minute, with and without other damaged systems | After the shield scene our hull recovers from 92.2 to 93.3 percent in all three runs; the original ends at 91.4 to 92.2. The formula for the speed is the same, so look at what is on the list and in which order: ours lists damaged systems by number, the original in the order they were hit |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | Scene shields, three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again: the same at every step. Before, our server never applied message 0x0A. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator loss. The generator disabled and repaired, and the switch used apart from the alert level, are still to do | #217 |
+| BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
 | TRACT-03 | Tow while accelerating, braking and banking | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
@@ -98,15 +100,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| z2-planet | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
-| z2-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| z2-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| z3-time | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 3 steps. |
-| z3-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 35 steps. |
-| z3-teams | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives 1696, 1429 or 1449, ours 1453, 1450 and 1432 |
-| z3-mates | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives -1660, -1377 or -1442, ours -1437, -1447 and -1443 |
-| z3-shields | SHIELD-05 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | the original's client did the other thing in every run. Here the client told of its switch, in none of the original's three runs |
-| z3-planet | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
 | z3-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
 | z3-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
 | z1-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
@@ -118,3 +111,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | a2-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
 | a3-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
 | a3-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
+| b1-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
+| c1-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
+| c1-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| b2-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
+| c2-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
+| c2-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| b3-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
+| c3-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
+| c3-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |

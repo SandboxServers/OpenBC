@@ -131,6 +131,10 @@ With `--survey 6` the game writes down where 400 lines meet the hull of each shi
 seventh of them are in `tests/fixtures/hull_lines.txt`, and `test_hit_places` checks our
 answers against them: 3 % are more than 0.2 off.
 
+With `--survey 7` it writes down which of 2000 directions each phaser bank of each ship can
+hit. All of them are in `tests/fixtures/phaser_arcs.txt`, and `test_held_weapons` checks
+ours: all 75 banks are the same in every direction.
+
 The copies the lab starts are silent. The order `sound=1` lets one be heard.
 
 ## openbc-play (Windows, for players)
