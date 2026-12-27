@@ -24,6 +24,7 @@ from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
 class StockGame:
@@ -45,11 +46,12 @@ class StockGame:
         self.next = 0
         self.acts = 0
         self.process = None
-        # The host on the left, the players beside it.
-        slot = {"dedi": 0, "client": 1}.get(self.role, 2)
+        # The players side by side. The host has nothing to show but its messages.
+        slot = 1 if self.role == "client2" else 0
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
-        self.window = Window(self.exe, slot, self.what)
+        self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
+                             minimize=self.role == "dedi")
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")

@@ -88,6 +88,7 @@ Run the server:
 
 Options:
   -p <port>          Listen port (default: 22101)
+  --bind <address>   Listen on this address of the PC only (default: all of them)
   -n <name>          Server name (default: "OpenBC Server")
   -m <mode>          Game mode
   --system <n>       Star system index 1-9 (default: 1)

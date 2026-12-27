@@ -151,7 +151,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u.log"
-             " --no-master -p %u%s%s",
+             " --no-master --bind 127.0.0.1 -p %u%s%s",
              manifest_path, port, port,
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
@@ -187,7 +187,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
                   "--manifest", manifest_path,
                   "-vv",
                   "--log-file", arg_logfile,
-                  "--no-master",
+                  "--no-master", "--bind", "127.0.0.1",
                   "-p", arg_port,
                   g_test_server_mission ? "-m" : (char *)NULL,
                   g_test_server_mission, (char *)NULL);
@@ -195,7 +195,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
             execl("build/openbc-server", "build/openbc-server",
                   "-vv",
                   "--log-file", arg_logfile,
-                  "--no-master",
+                  "--no-master", "--bind", "127.0.0.1",
                   "-p", arg_port,
                   (char *)NULL);
         }

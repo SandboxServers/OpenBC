@@ -28,7 +28,8 @@ def place(slot, size, area):
 class Window:
     """The window of one copy of the game, found by its program's path."""
 
-    def __init__(self, exe, slot, title):
+    def __init__(self, exe, slot, title, minimize=False):
+        self.minimize = minimize        # once it has started; it plays on
         self.exe, self.slot, self.title = os.path.normcase(os.path.abspath(exe)), slot, title
         self.handle, self.shown, self.since, self.picture = None, None, 0.0, None
         self.api = Api() if sys.platform == "win32" else None
@@ -47,6 +48,9 @@ class Window:
             self.picture = self.picture or self.api.picture(self.handle)
         if time.time() - self.since < SETTLE:       # after that it may be dragged away
             self.api.arrange(self.handle, self.slot, self.picture)
+        elif self.minimize:                         # once: it may be brought back up
+            self.minimize = False
+            self.api.user.ShowWindowAsync(self.handle, 7)       # and leave the focus alone
         if self.shown != self.title and self.api.name(self.handle, self.title):
             self.shown = self.title
 

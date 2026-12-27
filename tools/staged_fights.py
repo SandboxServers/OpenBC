@@ -238,7 +238,7 @@ class Fight:
         if self.stock:
             return
         self.start("openbc-server",
-                   ["-p", str(self.port), "--no-master", "--max", "8",
+                   ["-p", str(self.port), "--no-master", "--bind", "127.0.0.1", "--max", "8",
                     "--data", DATA, "--log-file", self.path("server.log"),
                     "--track", self.path("server.tsv"), *extra], "server.out")
         time.sleep(1)

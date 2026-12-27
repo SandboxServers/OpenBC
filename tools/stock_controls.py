@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_lab                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 22101          # the only one the original server uses
+PORT = 22101          # the original's own; the launcher can give it another
 VORCHA, SOVEREIGN = 7, 5
 
 # What is done, how long to watch, and what about it has to be the same on both
@@ -178,6 +178,10 @@ def run(a):
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
+    os.environ.pop("OPENBC_GAME_PORT", None)
+    if a.port != PORT:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+    stock_lab.FIRST_WINDOW = 2 * a.lane
     games, programs = [], []
 
     def start(game):
@@ -220,7 +224,7 @@ def run(a):
             if not beta.state("flying", 40):
                 raise SystemExit("Beta got no ship")
             return beta
-        program("openbc-bot.exe", "--join", f"127.0.0.1:{PORT}", "--data", data,
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{a.port}", "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", "127.0.0.2", "--name", "Beta", "--ship", "sovereign",
                 "--pos", "0,15,0", "--behavior", "idle", "--weapons", "none",
@@ -229,7 +233,7 @@ def run(a):
         return None
     try:
         if a.server == "ours":
-            program("openbc-server.exe", "-p", str(PORT), "--no-master", "--data", data,
+            program("openbc-server.exe", "-p", str(a.port), "--no-master", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(SYSTEM),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
@@ -515,6 +519,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lab", nargs="?")
     ap.add_argument("--launcher")
+    ap.add_argument("--port", type=int, default=PORT,
+                    help="for tests side by side: each its own port and its own LAB")
+    ap.add_argument("--lane", type=int, default=0, help="where its windows go: 0, 1, 2...")
     ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
     ap.add_argument("--server", choices=("ours", "stock"), default="ours")
     ap.add_argument("--other", choices=("client", "bot"), default="client")

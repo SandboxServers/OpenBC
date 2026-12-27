@@ -13,6 +13,7 @@ TEST_MAIN_BEGIN()
     RUN(launcher_is_for_windows_only);
 TEST_MAIN_END()
 #else
+#include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdbool.h>
@@ -40,6 +41,36 @@ static int as_game(void)
     if (!half_second(GetTickCount() - tick) || !half_second(timeGetTime() - time) ||
         !half_second(counter_ms() - counter)) return 99;
     return fresh;
+}
+
+/* Opens the game's port and talks to itself there, and says which one it really was */
+static int as_server(void)
+{
+    WSADATA data;
+    struct sockaddr_in addr, from;
+    int len = sizeof(addr), from_len = sizeof(from);
+    char text[4] = "";
+    if (WSAStartup(MAKEWORD(1, 1), &data) != 0) return 1;
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(22101);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    struct sockaddr_in game = addr;
+    if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) != 0) return 2;
+    if (getsockname(s, (struct sockaddr *)&addr, &len) != 0) return 3;
+    if (sendto(s, "hey", 3, 0, (struct sockaddr *)&game, sizeof(game)) != 3) return 4;
+    if (recvfrom(s, text, sizeof(text), 0, (struct sockaddr *)&from, &from_len) != 3)
+        return 5;
+    if (from.sin_port != htons(22101)) return 6;    /* the game knows no other */
+
+    /* A client, which asks for no address, has the one it was given. */
+    SOCKET client = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    len = sizeof(from);
+    if (sendto(client, "hey", 3, 0, (struct sockaddr *)&game, sizeof(game)) != 3) return 7;
+    if (getsockname(client, (struct sockaddr *)&from, &len) != 0) return 8;
+    if (from.sin_addr.s_addr != inet_addr("127.0.0.2")) return 9;
+    return ntohs(addr.sin_port);
 }
 
 static int launch(const char *options, const char *game_options)
@@ -82,14 +113,26 @@ TEST(game_options_and_exit_code_pass_through)
     ASSERT_EQ_INT(launch("", "--exit-with \"4 2\""), 42);
 }
 
+TEST(the_game_can_have_another_port)
+{
+    SetEnvironmentVariableA("OPENBC_GAME_PORT", "39301");
+    SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", "127.0.0.2");
+    int port = launch("", "--as-server");
+    SetEnvironmentVariableA("OPENBC_GAME_PORT", NULL);
+    SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", NULL);
+    ASSERT_EQ_INT(port, 39301);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
+    if (argc == 2 && strcmp(argv[1], "--as-server") == 0) return as_server();
     if (argc == 3 && strcmp(argv[1], "--exit-with") == 0)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
     RUN(clocks_start_near_zero_and_keep_time);
     RUN(performance_counter_can_be_left_alone);
     RUN(game_options_and_exit_code_pass_through);
+    RUN(the_game_can_have_another_port);
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }

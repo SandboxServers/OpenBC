@@ -84,6 +84,7 @@ static void usage(const char *prog)
         "Options:\n"
         "  --config <path>    Config file path (default: server.toml)\n"
         "  -p <port>          Listen port (default: 22101)\n"
+        "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
@@ -291,6 +292,7 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
     bool no_log_file = false;
@@ -349,6 +351,16 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             port = (u16)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
+            unsigned a, b, c, d;
+            char more;
+            if (sscanf(argv[++i], "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                fprintf(stderr, "--bind wants an address like 127.0.0.1, not %s\n", argv[i]);
+                return 1;
+            }
+            u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+            memcpy(&bind_ip, bytes, sizeof(bind_ip));
         } else if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
             name = argv[++i];
         } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
@@ -689,7 +701,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (!bc_socket_open(&g_socket, port)) {
+    if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
         bc_log_shutdown();
@@ -699,7 +711,7 @@ int main(int argc, char **argv)
      * BC clients broadcast queries here for LAN server discovery.
      * Non-fatal if port is in use (e.g., another server instance). */
     if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open(&g_query_socket, BC_GAMESPY_QUERY_PORT)) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
                      BC_GAMESPY_QUERY_PORT);

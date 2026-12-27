@@ -535,7 +535,7 @@ TEST(joins_word_for_word_like_a_stock_client)
     ASSERT(bc_net_init());
     memset(&bot, 0, sizeof(bot));
     memset(&h, 0, sizeof(h));
-    ASSERT(bc_socket_open(&h.sock, TB_HOST_PORT));
+    ASSERT(bc_socket_open_at(&h.sock, htonl(0x7F000001), TB_HOST_PORT));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
     ASSERT(bot_resolve("127.0.0.1:29981", &addr));
