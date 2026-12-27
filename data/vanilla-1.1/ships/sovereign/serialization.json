@@ -45,7 +45,12 @@
         "radius": 0.25,
         "disabled_pct": 0.5,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -0.6,
+          0.4,
+          0.0
+        ]
       },
       {
         "name": "Starboard Impulse",
@@ -59,7 +64,12 @@
         "radius": 0.25,
         "disabled_pct": 0.5,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          0.6,
+          0.4,
+          0.0
+        ]
       }
     ],
     "power_mode": 0
@@ -193,7 +203,12 @@
         "radius": 1.0,
         "disabled_pct": 0.5,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -0.88,
+          -2.3,
+          0.15
+        ]
       },
       {
         "name": "Starboard Warp",
@@ -207,7 +222,12 @@
         "radius": 1.0,
         "disabled_pct": 0.5,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          0.88,
+          -2.3,
+          0.15
+        ]
       }
     ],
     "power_mode": 0

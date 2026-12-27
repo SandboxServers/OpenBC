@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Put the shape of each ship's hull, as measured on a running original, in the data.
 
-  stock_lab.py LAB dedi --survey 2 --seconds 15 --log shapes.log
-  hull_shapes.py shapes.log data/vanilla-1.1 [24 40 12]
+  stock_lab.py LAB dedi --survey 2 --cells "48 80 96" --seconds 300 --log shapes.log
+  hull_shapes.py shapes.log data/vanilla-1.1 48 80 96
 
-The three numbers are the cells across, along and up, if the survey was told others
-(--cells "48 80 48").
+The three numbers are the cells across, along and up, the same for both. A single copy
+takes minutes for all ships; several can share them, each from another ship on (the
+order "ship" of the pilot), and their logs be put one after the other.
 
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
 forward, up), and which cells of a grid laid over it the hull passes through. Each

@@ -154,6 +154,28 @@ static f32 meets_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec
     return (in + out) * 0.5f;
 }
 
+/* Where a line that comes to a cell of the hull meets the hull. On its way along a flat
+ * hull it goes through a stretch of such cells, and the plane through the first ones only
+ * tells roughly in which of them: look again from there until it stays in one. */
+static f32 follow_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec3_t way,
+                       f32 first, f32 step)
+{
+    enum { TRIES = 6 };
+    f32 last = first, met = first;
+    while (last + step <= 1.0f && last + step > last &&
+           filled_or_gap(h, cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, last + step)))))
+        last += step;
+    for (int i = 0; i < TRIES; i++) {
+        met = meets_hull(h, cell, from, way, first);
+        if (cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, met))) == cell) break;
+        met = fminf(fmaxf(met, first), last);
+        int next = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, met)));
+        if (next < 0 || next == cell) break;
+        cell = next;
+    }
+    return met;
+}
+
 /* The first point of the hull on a line, as a part of the line. */
 static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool fill_gaps,
                   f32 *at)
@@ -168,7 +190,7 @@ static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool 
         if (t > last) t = last;
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
         if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {
-            *at = meets_hull(h, cell, from, way, t);
+            *at = follow_hull(h, cell, from, way, t, step);
             return true;
         }
         if (t >= last || t + step <= t) return false;
@@ -242,6 +264,7 @@ static void place_system(const bc_hull_shape_t *h, bc_subsystem_def_t *ss)
 {
     f32 off = bc_vec3_len(ss->position), t;
     bc_vec3_t other_side = { -ss->position.x, ss->position.y, ss->position.z };
+    if (ss->damage_point_known) return;
     ss->damage_point = ss->position;
     if (!ss->is_targetable || !(off > 0.0f) || within_hull(h, ss->position) ||
         within_hull(h, other_side) || !hull_inward(h, ss->position, off, &t)) return;

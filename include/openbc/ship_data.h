@@ -27,6 +27,7 @@ typedef struct {
     bc_vec3_t position;
     bc_vec3_t damage_point; /* where shots hurt it, and leave it: position, or the
                              * hull near it if that lies outside */
+    bool    damage_point_known;     /* from the data, not worked out */
     f32     radius;
     f32     max_condition;
     f32     disabled_pct;
@@ -109,7 +110,7 @@ typedef struct {
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
-#define BC_HULL_MAX_CELLS (48 * 80 * 48)
+#define BC_HULL_MAX_CELLS (48 * 80 * 96)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;

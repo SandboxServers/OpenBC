@@ -12,7 +12,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.4,
+      0.24
+    ]
   },
   {
     "name": "Hull",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      -1.1,
+      -0.28
+    ]
   },
   {
     "name": "Sensor Array",
@@ -42,7 +52,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      -0.25,
+      -0.3
+    ]
   },
   {
     "name": "Warp Core",
@@ -57,7 +72,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.0,
+      -0.25
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -72,7 +92,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      -1.0,
+      0.0
+    ]
   },
   {
     "name": "Warp Engines",
@@ -87,7 +112,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.5,
+      -0.2
+    ]
   },
   {
     "name": "Dorsal Phaser 1",
@@ -130,7 +160,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.5,
-    "width": 1.16
+    "width": 1.16,
+    "damage_point": [
+      -1.3372,
+      0.3833,
+      0.2229
+    ]
   },
   {
     "name": "Dorsal Phaser 2",
@@ -173,7 +208,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.16,
-    "width": 1.5
+    "width": 1.5,
+    "damage_point": [
+      -0.6946,
+      1.3287,
+      0.2315
+    ]
   },
   {
     "name": "Dorsal Phaser 3",
@@ -216,7 +256,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.16,
-    "width": 1.5
+    "width": 1.5,
+    "damage_point": [
+      0.6946,
+      1.3287,
+      0.2315
+    ]
   },
   {
     "name": "Dorsal Phaser 4",
@@ -259,7 +304,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.5,
-    "width": 1.16
+    "width": 1.16,
+    "damage_point": [
+      1.3372,
+      0.3833,
+      0.2229
+    ]
   },
   {
     "name": "Ventral Phaser 1",
@@ -302,7 +352,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.19,
-    "width": 0.93
+    "width": 0.93,
+    "damage_point": [
+      -0.9574,
+      0.354,
+      -0.0483
+    ]
   },
   {
     "name": "Ventral Phaser 2",
@@ -345,7 +400,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.93,
-    "width": 1.19
+    "width": 1.19,
+    "damage_point": [
+      -0.5212,
+      1.091,
+      -0.0526
+    ]
   },
   {
     "name": "Ventral Phaser 3",
@@ -388,7 +448,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.93,
-    "width": 1.19
+    "width": 1.19,
+    "damage_point": [
+      0.5212,
+      1.091,
+      -0.0526
+    ]
   },
   {
     "name": "Ventral Phaser 4",
@@ -431,7 +496,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 1.19,
-    "width": 0.93
+    "width": 0.93,
+    "damage_point": [
+      0.9574,
+      0.354,
+      -0.0483
+    ]
   },
   {
     "name": "Forward Torp 1",
@@ -456,6 +526,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.12,
+      -0.8,
+      0.48
     ]
   },
   {
@@ -481,6 +556,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.07,
+      -0.78,
+      0.48
     ]
   },
   {
@@ -506,6 +586,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.07,
+      -0.78,
+      0.48
     ]
   },
   {
@@ -531,6 +616,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.12,
+      -0.8,
+      0.48
     ]
   },
   {
@@ -556,6 +646,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.05,
+      -1.8,
+      0.48
     ]
   },
   {
@@ -581,6 +676,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      0.05,
+      -1.8,
+      0.48
     ]
   },
   {
@@ -598,7 +698,12 @@
     "is_targetable": false,
     "repair_complexity": 2.0,
     "max_repair_points": 40.0,
-    "num_repair_teams": 3
+    "num_repair_teams": 3,
+    "damage_point": [
+      0.0,
+      -1.7,
+      0.1
+    ]
   },
   {
     "name": "Bridge",
@@ -613,7 +718,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.0,
+      0.4,
+      0.3
+    ]
   },
   {
     "name": "Aft Tractor",
@@ -654,7 +764,12 @@
       -0.698132,
       0.698132
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -1.8214,
+      0.0759
+    ]
   },
   {
     "name": "Forward Tractor",
@@ -695,6 +810,11 @@
       -0.698132,
       0.698132
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      2.116,
+      0.0769
+    ]
   }
 ]

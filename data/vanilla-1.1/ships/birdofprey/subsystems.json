@@ -22,6 +22,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0,
+      0.816,
+      -0.0338
     ]
   },
   {
@@ -37,7 +42,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.1,
+      0.12
+    ]
   },
   {
     "name": "Hull",
@@ -52,7 +62,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      0.2605,
+      0.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -67,7 +82,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      0.2,
+      0.09
+    ]
   },
   {
     "name": "Warp Core",
@@ -82,7 +102,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.2605,
+      0.0
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -97,7 +122,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      -0.13,
+      -0.1209,
+      -0.0259
+    ]
   },
   {
     "name": "Port Cannon",
@@ -138,6 +168,11 @@
     "arc_height": [
       -0.436332,
       0.436332
+    ],
+    "damage_point": [
+      -1.009,
+      0.45,
+      -0.67
     ]
   },
   {
@@ -179,6 +214,11 @@
     "arc_height": [
       -0.436332,
       0.436332
+    ],
+    "damage_point": [
+      1.008,
+      0.45,
+      -0.67
     ]
   },
   {
@@ -194,7 +234,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.238,
+      -0.3069,
+      0.0531
+    ]
   },
   {
     "name": "Cloaking Device",
@@ -211,7 +256,12 @@
     "is_targetable": true,
     "repair_complexity": 6.0,
     "cloak_strength": 90.0,
-    "normal_power": 380.0
+    "normal_power": 380.0,
+    "damage_point": [
+      0.0,
+      0.37,
+      0.0
+    ]
   },
   {
     "name": "Engineering",
@@ -228,6 +278,11 @@
     "is_targetable": false,
     "repair_complexity": 4.0,
     "max_repair_points": 16.0,
-    "num_repair_teams": 1
+    "num_repair_teams": 1,
+    "damage_point": [
+      0.0,
+      -0.1,
+      0.1
+    ]
   }
 ]

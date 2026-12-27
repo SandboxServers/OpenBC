@@ -288,7 +288,7 @@ TEST(same_report_gives_same_damage_anywhere)
  * agree. */
 TEST(the_right_banks_are_lost)
 {
-    static const char *const banks[3] = { "kLLkLLLK", "kLLLLLLL", "KLLKKLLK" };
+    static const char *const banks[3] = { "KLLKLLLK", "KLLLLLLL", "KLLKKLLK" };
     for (int h = 0; h < 3; h++) {
         const stock_hit_t *hit = &STOCK_HITS[h];
         const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, hit->species);

@@ -12,7 +12,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Warp Core",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.5,
+      -0.2
+    ]
   },
   {
     "name": "Repair System",
@@ -44,7 +54,12 @@
     "is_targetable": true,
     "repair_complexity": 20.0,
     "max_repair_points": 90.0,
-    "num_repair_teams": 4
+    "num_repair_teams": 4,
+    "damage_point": [
+      0.0,
+      -0.6,
+      0.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -59,7 +74,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      -1.1,
+      0.27
+    ]
   },
   {
     "name": "Shield Generator",
@@ -74,7 +94,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.5,
+      0.15
+    ]
   },
   {
     "name": "Torpedo",
@@ -99,6 +124,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0,
+      1.5,
+      -0.15
     ]
   },
   {
@@ -114,7 +144,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Warp Engines",
@@ -129,7 +164,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Forward Beam 1",
@@ -172,7 +212,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.2868,
+      -0.4446,
+      -0.1076
+    ]
   },
   {
     "name": "Forward Beam 2",
@@ -215,7 +260,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.2731,
+      -0.4233,
+      -0.1024
+    ]
   },
   {
     "name": "Port Beam 1",
@@ -258,7 +308,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.25,
+      0.3696,
+      0.0
+    ]
   },
   {
     "name": "Star Beam 1",
@@ -301,7 +356,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.25,
+      0.3696,
+      0.0
+    ]
   },
   {
     "name": "Aft Beam 1",
@@ -344,7 +404,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.45,
+      -2.21,
+      -0.1
+    ]
   },
   {
     "name": "Aft Beam 2",
@@ -387,7 +452,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.45,
+      -2.21,
+      -0.1
+    ]
   },
   {
     "name": "Cloaking Device",
@@ -404,7 +474,12 @@
     "is_targetable": true,
     "repair_complexity": 6.0,
     "cloak_strength": 50.0,
-    "normal_power": 700.0
+    "normal_power": 700.0,
+    "damage_point": [
+      0.0,
+      -0.27,
+      0.0
+    ]
   },
   {
     "name": "Port Beam 2",
@@ -447,7 +522,12 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.518,
+      -1.4286,
+      -0.0893
+    ]
   },
   {
     "name": "Star Beam 2",
@@ -490,6 +570,11 @@
     ],
     "damage_radius_factor": 0.25,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.5011,
+      -1.3821,
+      -0.0864
+    ]
   }
 ]

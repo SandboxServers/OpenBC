@@ -12,7 +12,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.0,
+      -0.3
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.1
+    ]
   },
   {
     "name": "Warp Core",
@@ -42,7 +52,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.6,
+      -0.35
+    ]
   },
   {
     "name": "Repair System",
@@ -59,7 +74,12 @@
     "is_targetable": true,
     "repair_complexity": 20.0,
     "max_repair_points": 140.0,
-    "num_repair_teams": 4
+    "num_repair_teams": 4,
+    "damage_point": [
+      0.0,
+      -2.5,
+      -0.36
+    ]
   },
   {
     "name": "Sensor Array",
@@ -74,7 +94,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      1.35,
+      -0.6
+    ]
   },
   {
     "name": "Shield Generator",
@@ -89,7 +114,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.2,
+      -0.4
+    ]
   },
   {
     "name": "Warp Engines",
@@ -104,7 +134,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      1.2,
+      -0.3
+    ]
   },
   {
     "name": "Cloaking Device",
@@ -121,7 +156,12 @@
     "is_targetable": true,
     "repair_complexity": 6.0,
     "cloak_strength": 50.0,
-    "normal_power": 1300.0
+    "normal_power": 1300.0,
+    "damage_point": [
+      0.0,
+      -0.75,
+      -0.4
+    ]
   },
   {
     "name": "Torpedo Tube 1",
@@ -146,6 +186,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -1.57,
+      1.8,
+      -0.55
     ]
   },
   {
@@ -171,6 +216,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      1.56,
+      1.8,
+      -0.55
     ]
   },
   {
@@ -214,7 +264,12 @@
     ],
     "damage_radius_factor": 0.15,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -1.15,
+      1.81,
+      -0.3
+    ]
   },
   {
     "name": "Forward Beam 2",
@@ -257,7 +312,12 @@
     ],
     "damage_radius_factor": 0.15,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      1.15,
+      1.81,
+      -0.3
+    ]
   },
   {
     "name": "Ventral Beam 1",
@@ -300,7 +360,12 @@
     ],
     "damage_radius_factor": 0.1,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.5,
+      0.39,
+      -0.65
+    ]
   },
   {
     "name": "Ventral Beam 2",
@@ -343,7 +408,12 @@
     ],
     "damage_radius_factor": 0.1,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.5,
+      0.39,
+      -0.65
+    ]
   },
   {
     "name": "Dorsal Beam 1",
@@ -386,7 +456,12 @@
     ],
     "damage_radius_factor": 0.1,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.5,
+      0.41,
+      -0.18
+    ]
   },
   {
     "name": "Dorsal Beam 2",
@@ -429,7 +504,12 @@
     ],
     "damage_radius_factor": 0.1,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.5,
+      0.41,
+      -0.18
+    ]
   },
   {
     "name": "Forward Beam 3",
@@ -472,7 +552,12 @@
     ],
     "damage_radius_factor": 0.15,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      0.1475,
+      0.3217,
+      -0.0461
+    ]
   },
   {
     "name": "Forward Beam 4",
@@ -515,6 +600,11 @@
     ],
     "damage_radius_factor": 0.15,
     "length": 0.01,
-    "width": 0.01
+    "width": 0.01,
+    "damage_point": [
+      -0.1475,
+      0.3217,
+      -0.0461
+    ]
   }
 ]

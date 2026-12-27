@@ -52,6 +52,15 @@ static void read_limits(const json_value_t *arr, f32 *out)
     }
 }
 
+static bool load_vec3(const json_value_t *arr, bc_vec3_t *out)
+{
+    if (json_array_len(arr) != 3) return false;
+    out->x = (f32)json_number(json_array_get(arr, 0));
+    out->y = (f32)json_number(json_array_get(arr, 1));
+    out->z = (f32)json_number(json_array_get(arr, 2));
+    return true;
+}
+
 static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
 {
     memset(ss, 0, sizeof(*ss));
@@ -59,6 +68,7 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     copy_str(ss->type, sizeof(ss->type), json_get(obj, "type"));
     ss->position = read_vec3(json_get(obj, "position"));
     ss->damage_point = ss->position;
+    ss->damage_point_known = load_vec3(json_get(obj, "damage_point"), &ss->damage_point);
     ss->radius = (f32)json_number(json_get(obj, "radius"));
     ss->max_condition = (f32)json_number(json_get(obj, "max_condition"));
     ss->disabled_pct = (f32)json_number(json_get(obj, "disabled_pct"));
@@ -118,16 +128,7 @@ static void centre_phaser_bank(bc_subsystem_def_t *ss)
     ss->position = bc_vec3_add(ss->position,
         bc_vec3_add(bc_vec3_scale(ss->forward, cosf(middle) * ss->length),
                     bc_vec3_scale(right, sinf(middle) * ss->width)));
-    ss->damage_point = ss->position;
-}
-
-static bool load_vec3(const json_value_t *arr, bc_vec3_t *out)
-{
-    if (json_array_len(arr) != 3) return false;
-    out->x = (f32)json_number(json_array_get(arr, 0));
-    out->y = (f32)json_number(json_array_get(arr, 1));
-    out->z = (f32)json_number(json_array_get(arr, 2));
-    return true;
+    if (!ss->damage_point_known) ss->damage_point = ss->position;
 }
 
 static int hex_digit(char c)

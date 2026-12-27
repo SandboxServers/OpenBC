@@ -68,7 +68,12 @@
         "radius": 0.15,
         "disabled_pct": 0.5,
         "is_targetable": true,
-        "repair_complexity": 4.0
+        "repair_complexity": 4.0,
+        "damage_point": [
+          0.0,
+          -0.5,
+          0.03
+        ]
       }
     ],
     "power_mode": 0,
@@ -92,7 +97,12 @@
         "radius": 0.17,
         "disabled_pct": 0.75,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -0.1315,
+          -0.1315,
+          0.0
+        ]
       },
       {
         "name": "Starboard Warp",
@@ -106,7 +116,12 @@
         "radius": 0.17,
         "disabled_pct": 0.75,
         "is_targetable": true,
-        "repair_complexity": 3.0
+        "repair_complexity": 3.0,
+        "damage_point": [
+          0.1315,
+          -0.1315,
+          0.0
+        ]
       }
     ],
     "power_mode": 0,

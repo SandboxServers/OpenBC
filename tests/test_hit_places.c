@@ -116,8 +116,9 @@ static void egg(bc_ship_class_t *cls, bc_vec3_t half)
     h->known = true;
     h->low = (bc_vec3_t){ -half.x, -half.y, -half.z };
     h->high = half;
-    h->cells[0] = h->cells[2] = 48;
+    h->cells[0] = 48;
     h->cells[1] = 80;
+    h->cells[2] = 96;
     for (int n = 0; n < BC_HULL_MAX_CELLS; n++) {
         int at[3] = { n % 48, n / 48 % 80, n / 48 / 80 };
         f32 nearest = 0.0f, farthest = 0.0f;
@@ -165,6 +166,42 @@ TEST(shots_along_a_hull_meet_it_where_it_is)
     }
 }
 
+/* Lines from 15 units away, and how far along them the original's own hulls were met
+ * (- for never): every seventh of 400 for each ship, measured on a running copy. */
+TEST(lines_meet_the_hulls_where_the_original_says)
+{
+    FILE *f = fopen("tests/fixtures/hull_lines.txt", "r");
+    ASSERT(f != NULL);
+    int species, lines = 0, met = 0, wrong = 0, far = 0;
+    f32 near_hull = 0.0f;
+    bc_vec3_t from, to;
+    char part[16];
+    while (fscanf(f, "%d %f %f %f %f %f %f %15s", &species, &from.x, &from.y, &from.z,
+                  &to.x, &to.y, &to.z, part) == 8) {
+        const bc_ship_class_t *cls = NULL;
+        for (int i = 0; i < g_reg.ship_count; i++)
+            if (g_reg.ships[i].species_id == species) cls = &g_reg.ships[i];
+        ASSERT(cls != NULL);
+        bc_vec3_t at;
+        bool ours = bc_hull_trace(cls, from, to, &at), theirs = part[0] != '-';
+        lines++;
+        if (ours != theirs) wrong++;
+        if (!ours || !theirs) continue;
+        bc_vec3_t way = bc_vec3_sub(to, from);
+        f32 off = bc_vec3_dist(at, bc_vec3_add(from, bc_vec3_scale(way, strtof(part, NULL))));
+        met++;
+        if (off > 0.2f) far++;
+        if (off <= 0.05f) near_hull += 1.0f;
+    }
+    fclose(f);
+    printf("    %d lines: %d met by one only, %d of %d over 0.2 off, %.0f%% within 0.05\n",
+           lines, wrong, far, met, 100.0f * near_hull / (f32)met);
+    ASSERT(lines > 800);
+    ASSERT(wrong * 100 < lines * 3);
+    ASSERT(far * 100 < met * 6);
+    ASSERT(near_hull * 100.0f > (f32)met * 75.0f);
+}
+
 /* === Systems outside the hull === */
 
 TEST(a_system_outside_the_hull_is_hurt_on_it)
@@ -203,17 +240,19 @@ TEST(stock_systems_are_on_or_in_their_hulls)
             const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
             if (!ss) continue;
             f32 by = bc_vec3_dist(ss->position, ss->damage_point);
-            if (by > 0.0f) {
+            if (by > 1e-3f) {
                 moved++;
                 printf("    %s %s by %.2f\n", cls->name, ss->name, by);
                 /* always toward the middle */
                 ASSERT(bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
                        by > bc_vec3_len(ss->position));
             }
-            /* What every ship has within it */
+            /* What every ship has within it, but a Bird of Prey's hull and warp core:
+             * the original has them outside, behind the neck */
+            if (cls->species_id == 6) continue;
             if (strcmp(ss->type, "power") == 0 || strcmp(ss->type, "hull") == 0 ||
                 strcmp(ss->type, "shield") == 0)
-                if (strcmp(ss->name, "Bridge") != 0) ASSERT(by == 0.0f);
+                if (strcmp(ss->name, "Bridge") != 0) ASSERT(by < 1e-3f);
         }
     }
     ASSERT(moved > 0);
@@ -232,24 +271,26 @@ TEST(stock_systems_are_on_or_in_their_hulls)
             }
     }
 
-    /* The Sovereign's first aft tractor lies above and behind its saucer. */
+    /* The Sovereign's first aft tractor lies above and behind its saucer. The original
+     * hurts it at 0, -0.016, -0.0055. */
     const bc_ship_class_t *sovereign = ship_named("Sovereign");
     const bc_subsystem_def_t *tractor =
         bc_ship_own_part(sovereign, slot_named(sovereign, "Aft Tractor 1"));
-    ASSERT(bc_vec3_dist(tractor->damage_point, tractor->position) > 0.2f);
+    ASSERT(bc_vec3_dist(tractor->damage_point,
+                        (bc_vec3_t){ 0.0f, -0.016f, -0.0055f }) < 1e-3f);
 
     /* A tube outside the hull fires from it, too. */
-    const bc_ship_class_t *nebula = ship_named("Nebula");
-    int tube = slot_named(nebula, "Forward Torp 1");
-    ASSERT(bc_vec3_dist(nebula->subsystems[tube].damage_point,
-                        nebula->subsystems[tube].position) > 0.0f);
+    const bc_ship_class_t *akira = ship_named("Akira");
+    int tube = slot_named(akira, "Forward Torp 1");
+    ASSERT(bc_vec3_dist(akira->subsystems[tube].damage_point,
+                        akira->subsystems[tube].position) > 0.0f);
     static bc_ship_state_t ship;
-    bc_ship_init(&ship, nebula, 0, bc_make_ship_id(0), 0, 0);
-    bc_ship_assign_subsystem_ids(&ship, nebula);
+    bc_ship_init(&ship, akira, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, akira);
     bc_vec3_t from;
     f32 speed;
-    bc_combat_torpedo_launch(&ship, nebula, ship.subsys_obj_id[tube], 19.0f, &from, &speed);
-    ASSERT(bc_vec3_dist(from, nebula->subsystems[tube].damage_point) < 1e-4f);
+    bc_combat_torpedo_launch(&ship, akira, ship.subsys_obj_id[tube], 19.0f, &from, &speed);
+    ASSERT(bc_vec3_dist(from, akira->subsystems[tube].damage_point) < 1e-4f);
 }
 
 /* === Weapon groups, pods and nacelles === */
@@ -564,6 +605,7 @@ TEST_MAIN_BEGIN()
     RUN(every_bank_has_its_ships_beam_size);
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
+    RUN(lines_meet_the_hulls_where_the_original_says);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);

@@ -12,7 +12,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.8,
+      0.0
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      -0.7071,
+      -0.1163,
+      -0.1
+    ]
   },
   {
     "name": "Warp Core",
@@ -42,7 +52,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.1,
+      -0.07
+    ]
   },
   {
     "name": "Repair System",
@@ -59,7 +74,12 @@
     "is_targetable": false,
     "repair_complexity": 10.0,
     "max_repair_points": 32.0,
-    "num_repair_teams": 2
+    "num_repair_teams": 2,
+    "damage_point": [
+      -0.3649,
+      0.3259,
+      -0.05
+    ]
   },
   {
     "name": "Sensor Array",
@@ -74,7 +94,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      2.2,
+      0.15
+    ]
   },
   {
     "name": "Shield Generator",
@@ -89,7 +114,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      1.1,
+      -0.13
+    ]
   },
   {
     "name": "Warp Engines",
@@ -104,7 +134,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      -0.0142,
+      0.9096,
+      0.0
+    ]
   },
   {
     "name": "Cloaking Device",
@@ -121,7 +156,12 @@
     "is_targetable": true,
     "repair_complexity": 6.0,
     "cloak_strength": 95.0,
-    "normal_power": 700.0
+    "normal_power": 700.0,
+    "damage_point": [
+      0.0,
+      2.0,
+      -0.07
+    ]
   },
   {
     "name": "Fwd Torpedo 1",
@@ -146,6 +186,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.05,
+      2.9,
+      -0.03
     ]
   },
   {
@@ -187,6 +232,11 @@
     "arc_height": [
       -0.349066,
       0.349066
+    ],
+    "damage_point": [
+      1.4598,
+      0.1884,
+      -0.2355
     ]
   },
   {
@@ -212,6 +262,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.05,
+      2.9,
+      -0.03
     ]
   },
   {
@@ -253,6 +308,11 @@
     "arc_height": [
       -0.349066,
       0.349066
+    ],
+    "damage_point": [
+      -1.4589,
+      0.1882,
+      -0.2353
     ]
   },
   {
@@ -278,6 +338,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0,
+      -0.5,
+      -0.03
     ]
   },
   {
@@ -321,7 +386,12 @@
     ],
     "damage_radius_factor": 0.18,
     "length": 0.001,
-    "width": 0.001
+    "width": 0.001,
+    "damage_point": [
+      0.0,
+      2.951,
+      -0.0146
+    ]
   },
   {
     "name": "Aft Tractor",
@@ -362,7 +432,12 @@
       -0.523599,
       0.523599
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -0.5,
+      0.2
+    ]
   },
   {
     "name": "Forward Tractor",
@@ -403,6 +478,11 @@
       -1.047198,
       0.0
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      1.5,
+      -0.18
+    ]
   }
 ]

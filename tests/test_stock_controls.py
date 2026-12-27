@@ -71,6 +71,9 @@ def play(name):
                     "shields": ",".join(f"{v:.2f}" for v in s["shields"]),
                     "at": list(s["at"]), "id": str(s["id"]), "dead": s["dead"]}
                     for x, s in ships.items()}}
+        if name == "shields" and len(steps) >= 1:       # Alpha is told that they went off
+            other = step["alpha"]["ships"]["Beta"]
+            other["gear"] = other["gear"].replace("power=100,100", "power=100,-100")
         steps.append(step)
     return steps
 
@@ -158,6 +161,25 @@ def flips(steps, i):
     return once(steps, i, ship("Alpha", at=[9.0, 0.0, 0.0]), ("beta",))
 
 
+def kept_back():
+    """SHIELDS when Beta's game told nobody that the shields went off, so they hold."""
+    steps = hull(*[100.0] * 8)
+    for i, value in enumerate((84, 84, 84, 68, 68, 68, 68, 52), 2):
+        for side in ("alpha", "beta"):
+            steps[i][side]["ships"]["Beta"].update(
+                hull="*", shields=f"100.00,{value:.2f},100.00,100.00,100.00,100.00")
+    return changed(steps, lambda s: s["ships"]["Beta"].update(
+        gear=s["ships"]["Beta"]["gear"].replace("power=100,-100", "power=100,100")))
+
+
+def flown(step, gap, silent=0.5):
+    """DEATHS with Alpha's ship elsewhere from a step on, and gap behind that for Beta."""
+    steps = changed(DEATHS, ship("Alpha", at=[0.0, 50.0, 0.0]), step)
+    return once(steps, step, lambda s: (s.update(silent=silent), s["ships"]["Alpha"].update(
+        at=[0.0, 50.0 - gap, 0.0])), ("beta",))
+
+
+KEPT = kept_back()
 SPARED = answer(once(DEATHS, KILL, score("3:1", "3:0")), KILL, "never lost")
 
 CASES = [       # name, scene, original, ours, more of the original's, verdict
@@ -243,6 +265,22 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
      (DEATHS, flips(DEATHS, KILL)), INCONCLUSIVE),
     ("a place no original agrees on", "deaths", *[flips(DEATHS, KILL)] * 2, (),
      INCONCLUSIVE),
+    # What the game leaves to chance: whether others hear that a system went off
+    ("shields kept up on ours, two runs like it", "shields", SHIELDS, KEPT,
+     (KEPT, KEPT), INCONCLUSIVE),
+    ("shields kept up on ours, three runs like it", "shields", KEPT, KEPT,
+     (SHIELDS, KEPT, KEPT), MATCHED),
+    ("shields kept up on ours, no run like it", "shields", SHIELDS, KEPT, (),
+     NO_COMPARISON),
+    ("shields kept up, but the hull hit on ours", "shields", KEPT,
+     changed(KEPT, ship(hull="92.00"), 2), (), DIFFERENT),
+    ("shields down, but no hull hit on ours", "shields", SHIELDS,
+     changed(SHIELDS, ship(hull="*"), 2), (KEPT, SHIELDS, SHIELDS), DIFFERENT),
+    # Where a ship is that flies
+    ("a flying ship a little behind", "deaths", flown(KILL, 0), flown(KILL, 4.5), (), MATCHED),
+    ("a flying ship far behind", "deaths", flown(KILL, 0), flown(KILL, 9), (), DIFFERENT),
+    ("a flying ship seen a second earlier", "deaths", flown(KILL, 0), flown(KILL, 9, 1.5), (),
+     MATCHED),
     ("a setting only one original has", "shields", SHIELDS, SHIELDS,
      (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
      INCONCLUSIVE),

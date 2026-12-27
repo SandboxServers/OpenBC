@@ -18,8 +18,11 @@
 #   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
-#   survey=2      when hosting: write down the shape of every ship's hull, once
+#   survey=2      when hosting: write down the shape of the hulls, from "ship" on
 #   survey=3      when hosting: write down where it has every ship and torpedo
+#   survey=5      when hosting: write down every hit, and who draws how much power
+#   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
+#   sound=1       let the game be heard; without it, it is silent
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
@@ -38,7 +41,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "often", "banks", "act")
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "sound", "often", "banks", "act")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -170,10 +173,19 @@ def TopWindowInitialized(pTopWindow):
     SaveLog()
 
 
+# Nothing is heard, whatever the settings of this copy.
+def Hush():
+    if Order("sound", "0") != "1":
+        App.g_kMovieManager.SetMovieVolume(0.0)
+        App.g_kSoundManager.SetInterfaceVolume(0.0)
+        App.g_kSoundManager.SetMasterVolume(0.0)
+
+
 def Start(pTopWindow):
     global ET_BEGIN, ET_TICK
     Log("state", "started")
     ReadOrders()
+    Hush()
     ET_BEGIN = App.UtopiaModule_GetNextEventType()
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
@@ -241,6 +253,7 @@ def Tick(pObject, pEvent):
     try:
         if g_iTicks % 10 == 0:
             ReadOrders()
+            Hush()
         Pilot()
         if g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
@@ -344,6 +357,10 @@ def Pilot():
             Watch()
         elif Order("survey", "0") == "4":
             Bodies()
+        elif Order("survey", "0") == "6":
+            Lines()
+        elif Order("survey", "0") == "5":
+            Account(pGame)
         return
 
     pShip = pGame.GetPlayer()
@@ -374,6 +391,50 @@ def Pilot():
     Fly(pShip)
 
 
+# Every hit the host counts: on whom, by what, where on the ship, how much and how far
+# it reaches. And every second what each system of each ship draws, and the batteries.
+g_bHits = 0
+
+
+def Account(pGame):
+    global g_bHits
+    if not g_bHits:
+        g_bHits = 1
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_WEAPON_HIT, pGame,
+                                                          __name__ + ".Hit")
+    if g_iTicks % 10:
+        return
+    for pShip in Ships(None):
+        pPower = pShip.GetPowerSubsystem()
+        if pPower is None or App.IsNull(pPower):
+            continue
+        lLine = []
+        for pSystem in pShip.GetSubsystems():
+            pDraws = App.PoweredSubsystem_Cast(pSystem)
+            if pDraws is not None and not App.IsNull(pDraws):
+                lLine.append("%s=%.0f,%.0f%%,%.1f,%d" % (
+                    pSystem.GetName(), pDraws.GetNormalPowerWanted(),
+                    100 * pDraws.GetPowerPercentageWanted(), pDraws.GetPowerReceived(),
+                    pDraws.IsOn()))
+        Log("draws", "%.2f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
+            "%.1f %.1f %.1f %.1f" % (pPower.GetMainBatteryPower(),
+                                     pPower.GetBackupBatteryPower(), pPower.GetPowerOutput(),
+                                     pPower.GetPowerDispensed()), string.join(lLine, "|")[:230])
+
+
+def Hit(pObject, pEvent):
+    try:
+        pShip = App.ShipClass_Cast(pEvent.GetDestination())
+        if pShip is not None and not App.IsNull(pShip):
+            vAt = pEvent.GetObjectHitPoint()
+            Log("hit", "%.2f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
+                pEvent.GetWeaponType(), pEvent.IsHullHit(), "%.1f" % pEvent.GetDamage(),
+                "%.3f" % pEvent.GetRadius(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
+    except:
+        Error()
+    pObject.CallNextHandler(pEvent)
+
+
 # Make one of each ship, outside the game's world, and measure it. One a tick.
 def Survey():
     global g_iSurveyed
@@ -402,6 +463,16 @@ def Survey():
             lLine = []
         lLine.append(sSystem)
     Log("numbers", g_iSurveyed, string.join(lLine, "|"))
+    # Where shots hurt each system: on the hull for one that lies outside of it
+    for pSystem in pShip.GetSubsystems():
+        lAll = [pSystem]
+        for i in range(pSystem.GetNumChildSubsystems()):
+            lAll.append(pSystem.GetChildSubsystem(i))
+        for pPart in lAll:
+            vAt, vHurt = pPart.GetPosition(), pPart.GetDamagePoint()
+            Log("point", g_iSurveyed, pSystem.GetName(), pPart.GetName(),
+                "%.4f %.4f %.4f" % (vAt.x, vAt.y, vAt.z),
+                "%.4f %.4f %.4f" % (vHurt.x, vHurt.y, vHurt.z))
     # Where each phaser bank points and how far it reaches, in radians
     for pSystem in pShip.GetSubsystems():
         for i in range(pSystem.GetNumChildSubsystems()):
@@ -526,8 +597,10 @@ def Cells(pShip, lLow, lHigh, iZ, iPart):
             fX = lLow[0] + (iX + 0.5) * lSize[0]
             iBits = iBits * 2
             for l in lLines:
-                if Hits(pShip, (fX - l[0], fY - l[1], fZ - l[2]),
-                        (fX + l[0], fY + l[1], fZ + l[2])):
+                lA = (fX - l[0], fY - l[1], fZ - l[2])
+                lB = (fX + l[0], fY + l[1], fZ + l[2])
+                # The game sees the hull from its outside only
+                if Hits(pShip, lA, lB) or Hits(pShip, lB, lA):
                     iBits = iBits + 1
                     break
             iCount = iCount + 1
@@ -542,7 +615,7 @@ def Shapes():
     import Multiplayer.SpeciesToShip
     if g_lShape is None:
         g_vFrom, g_vTo = App.TGPoint3(), App.TGPoint3()
-        g_lShape = [0, None, 0, 0, None]
+        g_lShape = [string.atoi(Order("ship", "1")) - 1, None, 0, 0, None]
         if Order("cells", ""):
             CELLS[:] = map(string.atoi, string.split(Order("cells", "")))
     iParts = CELLS[0] * CELLS[1] / 4 / DIGITS
@@ -578,6 +651,69 @@ def Shapes():
             if g_lShape[3] == CELLS[2] * iParts:
                 pShip.SetDeleteMe(1)
                 g_lShape = [iShip, None, 0, 0, None]
+
+
+# Where lines from 15 units away meet the hull: to the middle of the ship from all
+# around, then from about its own level, then the same to each of its systems in turn.
+EACH = 400                  # lines for a ship
+g_lLines = None
+
+
+def Lines():
+    global g_lLines, g_vFrom, g_vTo
+    import math
+    import Multiplayer.SpeciesToShip
+    if g_lLines is None:
+        g_vFrom, g_vTo = App.TGPoint3(), App.TGPoint3()
+        g_lLines = [string.atoi(Order("ship", "1")) - 1, None, 0, None]
+    fEnd, iMost = time.time() + SLICE, 40       # the log holds LINES of them
+    while time.time() < fEnd and iMost > 0:
+        iMost = iMost - 1
+        iShip, pShip, iLine, lGoals = g_lLines
+        if pShip is None:
+            iShip = iShip + 1
+            if iShip > 15:
+                if iShip == 16:
+                    Log("lines", "done")
+                    g_lLines[0] = 16
+                return
+            pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
+            pShip.SetTranslateXYZ(0.0, 0.0, 0.0)
+            pShip.UpdateNodeOnly()
+            lGoals = []
+            for pSystem in pShip.GetSubsystems():
+                vAt = pSystem.GetPosition()
+                lGoals.append([vAt.x, vAt.y, vAt.z])
+            g_lLines = [iShip, pShip, 0, lGoals]
+            continue
+        lGoal = [0.0, 0.0, 0.0]
+        if iLine >= EACH / 2:
+            lGoal = lGoals[iLine % len(lGoals)]
+        fUp = 1.0 - (2.0 * (iLine % 100) + 1.0) / 100.0
+        if (iLine / 100) % 2:
+            fUp = fUp * 0.1
+        fFlat, fTurn = math.sqrt(1.0 - fUp * fUp), iLine * 2.3999632
+        lFrom = [lGoal[0] + 15.0 * fFlat * math.cos(fTurn),
+                 lGoal[1] + 15.0 * fFlat * math.sin(fTurn), lGoal[2] + 15.0 * fUp]
+        sMet = "-"
+        if Hits(pShip, lFrom, lGoal):
+            fNear, fFar = 0.0, 1.0
+            for j in range(15):
+                fHalf = (fNear + fFar) / 2
+                lTo = [0.0, 0.0, 0.0]
+                for i in range(3):
+                    lTo[i] = lFrom[i] + fHalf * (lGoal[i] - lFrom[i])
+                if Hits(pShip, lFrom, lTo):
+                    fFar = fHalf
+                else:
+                    fNear = fHalf
+            sMet = "%.5f" % fFar
+        Log("line", iShip, "%.4f %.4f %.4f" % tuple(lFrom), "%.4f %.4f %.4f" % tuple(lGoal),
+            sMet)
+        g_lLines[2] = iLine + 1
+        if g_lLines[2] == EACH:
+            pShip.SetDeleteMe(1)
+            g_lLines = [iShip, None, 0, None]
 
 
 # Join a team: what the Start button does in a team game besides.

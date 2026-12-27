@@ -31,9 +31,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
 BOT_SHIPS = {5: "sovereign"}
 
-# The game never sets whether pulse weapons and the cloak tell the others that they
-# go on or off, so that is by chance: their places in the Vor'cha's power list.
-BY_CHANCE = (4, 8)
+# The game never sets whether a system tells the others that it goes on or off, except
+# for the phasers (docs/validation/original-defects.md), so for all others that is by
+# chance. Where the phasers are in the power list of the ships of the scenes:
+ANNOUNCED = {"Alpha": 3, "Beta": 7}
+
+# A scene in which that decides what happens: the step, who looks at whom, the place of
+# the system in the power list, and what has to happen when it was kept back. A run is
+# held only against runs of the original in which the same was announced.
+KINDS = {"shields": {
+    "do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1,
+    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}}
 
 
 def fight(alpha, ended, until):
@@ -348,7 +356,29 @@ def happened(event, before, s, side):
     return not own or gear.get(key) == value
 
 
-def seen(step, side, look):
+def announced(steps, kind):
+    """Whether the others were told that the system went off."""
+    for step in steps:
+        if step["what"] == kind["do"]:
+            gear = step[kind["screen"]]["ships"][kind["of"]]["gear"]
+            power = dict(w.split("=", 1) for w in gear.split())["power"].split(",")
+            return power[kind["power"]].startswith("-")
+    return None
+
+
+def together(step, before, name):
+    """Whether both screens have a ship at the same place. They write their rows at other
+    times, up to a second apart, in which a ship that flies gets on."""
+    own, other = (step[x]["ships"][name]["at"] for x in SCREENS)
+    room = 3.0
+    then = (before or {}).get("alpha")
+    if then and then["ships"].get(name, {}).get("at") not in (None, own):
+        room = 5.0 + 7.0 * abs((step["alpha"].get("silent") or 0.0) -
+                               (step["beta"].get("silent") or 0.0))
+    return sum((p - q) ** 2 for p, q in zip(own, other)) ** 0.5 < room
+
+
+def seen(step, side, look, before=None):
     """What a screen showed after a step that is either the same or not."""
     s, look = step[side], look.split()
     out = {}
@@ -356,9 +386,9 @@ def seen(step, side, look):
         for name, ship in s["ships"].items():
             for word in (ship["gear"] or "").split():
                 key, _, value = word.partition("=")
-                if key == "power" and name == "Alpha" and side != "alpha":
-                    value = ",".join(p.lstrip("-") if i in BY_CHANCE else p
-                                     for i, p in enumerate(value.split(",")))
+                if key == "power" and name.lower() != side:
+                    value = ",".join(p if i == ANNOUNCED.get(name) or p == "-" else
+                                     p.lstrip("-") for i, p in enumerate(value.split(",")))
                 out[f"{name}'s {key}"] = value
     if "scores" in look:
         for name, values in tally(s).items():
@@ -376,8 +406,7 @@ def seen(step, side, look):
         for name, ship in s["ships"].items():
             own = step["alpha"]["ships"][name]
             if ship["at"] and own["at"]:
-                gap = sum((p - q) ** 2 for p, q in zip(ship["at"], own["at"])) ** 0.5
-                out[f"{name}{SAME_PLACE}"] = gap < 3.0
+                out[f"{name}{SAME_PLACE}"] = together(step, before, name)
     if "hurt" in look:
         for name in s["ships"]:
             out[f"{name}'s fallen shields"] = [
@@ -471,7 +500,8 @@ def grade(rules, tolerance, runs):
                     events[1].append(f"{side}: '{event}' did not happen on the original")
                 elif not there[-1]:
                     events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [seen(step, side, rule["look"]) for step in steps]
+            values = [seen(step, side, rule["look"], run[i - 1] if i else None)
+                      for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: {either(known)} | {ours}"
@@ -538,9 +568,26 @@ def compare(one, two, more=(), name=None):
     if maps != {f"Multi{scene['setup']['map']}"}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
+    rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
+    if kind:
+        told = [announced(steps, kind) for steps in runs]
+        same = [i for i, x in enumerate(told) if x == told[-1]]
+        what = "announced" if told[-1] else "kept back"
+        print(f"'{kind['do']}' was {what} on ours, and in {len(same) - 1} of "
+              f"{len(told) - 1} runs of the original")
+        if len(same) == 1:
+            return refuse("the original's client did the other thing in every run")
+        runs, names = [runs[i] for i in same], [names[i] for i in same]
+        rules, done = [], set()
+        for rule in scene["steps"]:
+            if not told[-1] and rule["do"] in kind["kept back"] and rule["do"] not in done:
+                done.add(rule["do"])
+                rule = {**rule, "events": kind["kept back"][rule["do"]]}
+            rules.append(rule)
+
     first = None
     count = {"right event": [0, 0], "right number": [0, 0]}
-    for rule, parts in zip(scene["steps"], grade(scene["steps"], scene["tolerance"], runs)):
+    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])

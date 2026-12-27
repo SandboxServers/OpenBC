@@ -124,6 +124,15 @@ any game played on OpenBC can be played again, on either server.
 (`stock_lab.py LAB dedi --survey 2`): the box around each hull, and which cells of a
 grid over it the hull passes through. The server uses them to find where a shot lands.
 
+`damage_points.py` does the same for the places where shots hurt each system
+(`--survey 1`). A system outside the hull is hurt on the hull.
+
+With `--survey 6` the game writes down where 400 lines meet the hull of each ship. A
+seventh of them are in `tests/fixtures/hull_lines.txt`, and `test_hit_places` checks our
+answers against them: 3 % are more than 0.2 off.
+
+The copies the lab starts are silent. The order `sound=1` lets one be heard.
+
 ## openbc-play (Windows, for players)
 
 Starts the stock client with clocks that begin near zero. Windows counts its
