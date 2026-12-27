@@ -390,6 +390,14 @@ def main():
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]
         check(f"{name}: no step may come to nothing on both", idle, [])
     done, about, orders = recorded()
+    def screens(own, other):
+        return {x: {"silent": 0.5, "ships": {"Alpha": {"at": [0.0, y, 0.0]}}}
+                for x, y in (("alpha", own), ("beta", other))}
+
+    for own, other, before, want in ((20.0, 13.0, 0.0, True), (20.0, 12.0, 0.0, False),
+                                     (20.0, 17.5, 20.0, True), (20.0, 16.5, 20.0, False)):
+        check(f"{own - other} apart, {'under way' if own != before else 'at rest'}",
+              stock_controls.together(screens(own, other), screens(before, before), "Alpha"), want)
     check("a run does the steps of its scene", done, [s["what"] for s in SHIELDS])
     check("a run says which scene", scenes.find(about["scene"]), scenes.SCENES["shields"][-1])
     check("and that the host stepped over an error", len(about["host_errors"]), 1)

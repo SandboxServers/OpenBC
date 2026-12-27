@@ -373,7 +373,9 @@ def together(step, before, name):
     room = 3.0
     then = (before or {}).get("alpha")
     if then and then["ships"].get(name, {}).get("at") not in (None, own):
-        room = 5.0 + 7.0 * abs((step["alpha"].get("silent") or 0.0) -
+        # A ship under way is shown up to 0.96 s late on either server (runs y and z),
+        # which is 7.3 for a Vor'cha. With 5 the original differed from itself (k1).
+        room = 7.3 + 7.0 * abs((step["alpha"].get("silent") or 0.0) -
                                (step["beta"].get("silent") or 0.0))
     return sum((p - q) ** 2 for p, q in zip(own, other)) ** 0.5 < room
 

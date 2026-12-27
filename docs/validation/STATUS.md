@@ -100,7 +100,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|---|---|
 | z1-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
 | z2-time | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 3 steps. |
-| z2-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Different | 35 steps, the first that differs is 'fly 100'. Twice one screen showed a flying ship 6.3 behind the other, 5.9 allowed; the original against itself had 5.6 with 5.4 allowed (k1) |
+| z2-controls | LAB-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | 35 steps. First graded different: one screen showed a flying ship 6.3 behind the other, 5.9 allowed. The original against itself had 5.6 with 5.4 allowed (k1); the limit now follows the delay measured on both servers |
 | z2-teams | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives 1696, 1429 or 1449, ours 1453, 1450 and 1432 |
 | z2-mates | MODE-03 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 7 steps. The events are the same; for the points the original itself gives -1660, -1377 or -1442, ours -1437, -1447 and -1443 |
 | z2-shields | SHIELD-05 | 2026-12-27 | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
