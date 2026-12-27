@@ -11,7 +11,11 @@ A line of runs.csv that is to close a check stands for one pair of runs. It has
   pair        the name of the pair, as in the folders under evidence: sh4-shields
   scene       from its run.json: the inputs, the expected result and the tolerance are in
               scenes.json. Without a scene they are filled in here
-  openbc_build, data, pilot, helper       from its run.json as well
+  openbc_build, data, pilot, helper, records
+              from its run.json as well
+  reference_build, client_version
+              which original server and client; with run.json's digests of them
+Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
 import csv
@@ -40,9 +44,14 @@ MILESTONES = {
 }
 # Pairs of runs, of the original and of ours, that a match takes.
 REPEATS = 3
-# What has to be the same for them.
-ALIKE = ("variant", "openbc_build", "scene", "data", "pilot", "helper")
+# What has to be the same for them: what was run, against what and where.
 SETUP = ("inputs", "expected", "tolerance")
+ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "mission",
+         "system", "ships", "peers", "network", "scene", "data", "pilot", "helper",
+         "records") + SETUP
+# What run.json has to hold for a pair with a scene to close a check, see
+# stock_controls.RECORDS.
+RECORDS = 2
 
 
 def load(name):
@@ -66,6 +75,8 @@ def lacking(run):
         return f"has no evidence from {pair}"
     if not field(run, "scene") and not all(field(run, x) for x in SETUP):
         return "has no scene, nor inputs, expected result and tolerance of its own"
+    if field(run, "scene") and field(run, "records") != str(RECORDS):
+        return "was recorded without the age of what was seen"
     return None
 
 
@@ -78,6 +89,7 @@ def problems(checks, runs, exists=os.path.exists):
                                for r in runs)
     out += [f"run {k}: recorded {n} times" for k, n in seen.items() if n > 1]
     matched = collections.defaultdict(lambda: collections.defaultdict(set))
+    differed = collections.defaultdict(set)
     for r in runs:
         name = f"run {r['run_id']} of {r['case_id']}"
         if r["case_id"] not in ids:
@@ -92,14 +104,20 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{name}: compares different maps ({r['system']})")
         if field(r, "scene"):
             try:
-                scenes.find(field(r, "scene"))
+                setup = scenes.find(field(r, "scene"))["setup"]
+                if (r["mission"], r["system"]) != (setup["mission"], str(setup["map"])):
+                    out.append(f"{name}: its scene is {setup['mission']} on map "
+                               f"{setup['map']}, not {r['mission']} on {r['system']}")
             except ValueError as error:
                 out.append(f"{name}: {error}")
             if any(field(r, x) for x in SETUP):
                 out.append(f"{name}: its scene says the inputs, expected result and "
                            "tolerance; leave them out")
+        alike = tuple(field(r, x) for x in ALIKE)
         if r["status"] == "Matched" and not lacking(r):
-            matched[r["case_id"]][tuple(field(r, x) for x in ALIKE)].add(field(r, "pair"))
+            matched[r["case_id"]][alike].add(field(r, "pair"))
+        if r["status"] == "Different":
+            differed[r["case_id"]].add(alike)
     for c in checks:
         if c["status"] not in STATUSES:
             out.append(f"{c['id']}: unknown status {c['status']!r}")
@@ -109,10 +127,12 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
-        most = max(map(len, matched[c["id"]].values()), default=0)
+        # A pair that differed counts against the others like it.
+        most = max((len(pairs) for alike, pairs in matched[c["id"]].items()
+                    if alike not in differed[c["id"]]), default=0)
         if c["status"] == "Matched" and most < REPEATS:
-            out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant "
-                       f"and build, there are {most}")
+            out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant, "
+                       f"build and setup and none that differs, there are {most}")
     return out
 
 
