@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""The scenes of the lab, docs/validation/scenes.json: what is done, what has to happen,
+and how it is graded.
+
+Each scene is a list of its versions, the newest last. A version that has been run is not
+changed any more: add another one. "SCENE VERSION MARK" names one, and the mark, made from
+its contents, gives away a change.
+
+A step has what is done ("do"), how many seconds to watch, the answer the order must get,
+what has to be the same on both servers ("look") and what must have happened ("events").
+  look: gear (settings), scores, messages, hurt (health, and which shields fell), place
+    (each player's ship is seen where its own game has it), lost (which ships are there),
+    round (whether it is over), players (who is in the game, and their numbers)
+  events, against the step before:
+    NAME hull falls|holds          NAME shield N falls|holds
+    NAME kills|deaths +N           NAME points rise|fall
+    NAME here|gone                 NAME hears|misses MESSAGE_TYPE
+    NAME new ship|alive|moves      round over|on
+    NAME SETTING=VALUE or NAME power[N]=VALUE, on that player's own screen
+Tolerances are points of a percentage for hull and shields, and points of the score.
+"""
+import hashlib
+import json
+import os
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation",
+                    "scenes.json")
+with open(FILE, encoding="utf-8") as f:
+    SCENES = json.load(f)
+
+
+def name_of(scene, version):
+    """How runs and records refer to a version of a scene."""
+    mark = hashlib.sha256(json.dumps(version, sort_keys=True).encode()).hexdigest()[:8]
+    return f"{scene} {version['version']} {mark}"
+
+
+def find(name):
+    """The version of a scene that a run or a record refers to."""
+    for version in SCENES.get(name.partition(" ")[0], []):
+        if name_of(name.partition(" ")[0], version) == name:
+            return version
+    raise ValueError(f"no scene {name!r} in scenes.json, or it was changed since")

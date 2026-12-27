@@ -43,19 +43,34 @@ How it works:
     python tools/stock_controls.py LAB --launcher build-win/openbc-play.exe \
         --bin build-win --server stock --scene controls --out stock/
     python tools/stock_controls.py LAB ... --server ours --scene controls --out ours/
-    python tools/stock_controls.py --compare stock/ ours/
+    python tools/stock_controls.py --compare stock/ ours/ --scatter stock2/ stock3/
 
 An original client does one thing after another as the game's own keys and menus do
 it, and what both players see after each step is compared between the two servers. The
 other player is a second original client (a third copy of the game, `client2`) or a bot
 (`--other bot`).
 
+What is done, what has to happen and how far numbers may be apart is in
+[scenes.json](../validation/scenes.json); a version that has been run is not changed any
+more. The comparison grades three things, and only `MATCHED` is a match:
+
+- **Valid run:** all steps, players and orders are there, on the scene's map. If not, in
+  any of the runs, it says `NO COMPARISON`.
+- **Right event:** the right ship, shield or player changed the right way.
+- **Right number:** kills, deaths, teams, seats, messages and settings exactly; points and
+  health within the scene's tolerance, and never by half of what happened.
+
+It is `INCONCLUSIVE` where the original's own runs differ or nothing happened on it, and
+with fewer than three runs of the original. `run.json` beside a run has what its line in
+[runs.csv](../validation/runs.csv) needs. Runs from before it need `--scene NAME`.
+
 | Scene | What is tried |
 |---|---|
-| `controls` | target, chat, team chat, power sliders, phaser level, torpedo type, alert, every weapon, tractor, cloak, repair list, flying |
+| `controls` | target, chat, team chat, power sliders, phaser level, torpedo type, alert, phasers, torpedoes and cannons, cloak, repair list, flying |
 | `deaths` | self-destruct, killing with weapons, ramming, and coming back |
 | `frags`, `time` | a round that ends by kills or by time, a restart, and the next round |
 | `teams`, `mates` | a team game against an enemy, and shooting one's own side |
+| `shields` | shooting at lowered shields, at raised ones, and at ones without power |
 | `late` | a player who joins when much has happened, leaves, and joins again |
 
 What players sent to our server is kept in `sent.tsv`; `openbc-replay` plays it into

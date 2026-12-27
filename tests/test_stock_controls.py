@@ -1,5 +1,6 @@
 """The comparison of two runs has to see what differs: python tests/test_stock_controls.py"""
 import contextlib
+import copy
 import io
 import json
 import os
@@ -7,123 +8,359 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import scenes  # noqa: E402
 import stock_controls  # noqa: E402
+from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
+
+NUMBERS = {"Alpha": 2, "Beta": 3}
 
 
-def side(hull="95", shields="96,100", errors=()):
-    def ship(h, s):
-        return {"gear": "x=1", "hull": h, "shields": s, "at": None, "id": "1", "dead": "0"}
-    return {"ships": {"Alpha": ship(hull, shields), "Beta": ship("*", "100,100")},
-            "scores": [], "state": "flying", "players": None, "messages": [],
-            "errors": list(errors)}
-
-
-def step(what="fire primary 1", answer="done", **seen):
-    return {"what": what, "answer": answer, "look": "gear hurt", "alpha": side(**seen),
-            "beta": side(**seen)}
-
-
-def without_beta():
-    s = step()
-    s["beta"] = {}
-    return s
-
-
-def silent(seconds, state="flying"):
-    s = step()
-    s["alpha"].update(silent=seconds, state=state)
-    return s
-
-
-CASES = [       # name, first run, second run, do they differ?
-    ("same", [step()], [step()], False),
-    ("a little scatter", [step()], [step(hull="91")], False),
-    ("hull 95 and 1", [step()], [step(hull="1")], True),
-    ("shield 96 and 1", [step()], [step(shields="1,100")], True),
-    ("a pilot failed", [step()], [step(errors=["boom"])], True),
-    ("other steps", [step()], [step("fly 0")], True),
-    ("a step was skipped", [step(), step("fly 0")], [step()], True),
-    ("a player was missing", [step()], [without_beta()], True),
-    ("nothing happened", [], [], True),
-    ("both logs were empty", [silent(None, None)], [silent(None, None)], True),
-    ("both logs stopped", [silent(30.0)], [silent(30.0)], True),
-    ("a log one second old", [silent(1.0)], [silent(1.0)], False),
-    ("neither round ended", [step(answer="never over")], [step(answer="never over")], True),
-    ("nobody was killed", [step(answer="never lost")], [step(answer="never lost")], True),
-]
-
-
-def differ(first, second, *more):
-    with tempfile.TemporaryDirectory() as folder:
-        more = {f"more{i}": steps for i, steps in enumerate(more)}
-        for name, steps in {"a": first, "b": second, **more}.items():
-            os.mkdir(os.path.join(folder, name))
-            with open(os.path.join(folder, name, "steps.json"), "w", encoding="utf-8") as f:
-                json.dump(steps, f)
-        with contextlib.redirect_stdout(io.StringIO()):
-            return bool(stock_controls.compare(os.path.join(folder, "a"),
-                                               os.path.join(folder, "b"),
-                                               [os.path.join(folder, x) for x in more]))
-
-
-def kill(points, kills=1, place=0.0):
-    s = step("do attack until Beta", "lost")
-    s["look"] = "scores place"
-    for x in ("alpha", "beta"):
-        s[x]["scores"] = f"2:{kills},3:0 2:0,3:{kills} 2:{points}"
-        s[x]["ships"]["Alpha"]["at"] = [place if x == "beta" else 0.0, 0.0, 0.0]
-    return [s]
-
-
-def slider(percent):
-    s = step("alert 0")
-    s["look"] = "gear"
-    for x in ("alpha", "beta"):
-        s[x]["ships"]["Alpha"]["gear"] = f"power=-,{percent},100"
-    return [s]
-
-
-# With more runs of the original, its own scatter does not count, and more than that does.
-SCATTER = [
-    ("points among the original's", kill(1749), kill(1775), [kill(1790)], False),
-    ("points just outside", kill(1749), kill(1800), [kill(1790)], False),
-    ("points far outside", kill(1749), kill(2071), [kill(1790)], True),
-    ("one kill more", kill(1749), kill(1775, kills=2), [kill(1790)], True),
-    ("a place it was unsure of too", kill(1749), kill(1749, place=9.0),
-     [kill(1749, place=9.0)], False),
-    ("a place it was always sure of", kill(1749), kill(1749, place=9.0), [kill(1749)],
-     True),
-    ("a slider as in one of them", slider(-125), slider(125), [slider(125)], False),
-    ("a slider as in none of them", slider(-125), slider(50), [slider(125)], True),
-    ("other steps in one", kill(1749), kill(1749), [[step()]], True),
-]
-
-
-def on_map(name):
-    steps = [step()]
-    for x in ("alpha", "beta"):
-        steps[0][x]["map"] = name
+def play(name):
+    """A made-up run of a scene in which everything happens that has to."""
+    scene, steps = scenes.SCENES[name][0], []
+    there = list(scene["players"])
+    numbers = dict(NUMBERS)
+    ships = {n: {"gear": {"power": ["100"] * 12}, "hull": 100.0, "shields": [100.0] * 6,
+                 "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
+    score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
+    state = "flying"
+    for rule in scene["steps"]:
+        heard = {n: [] for n in NUMBERS}
+        words = rule["do"].split()
+        if words[0] == "join":
+            there.append(words[1])
+        elif words[0] == "leave":
+            there.remove(words[1])
+            numbers[words[1]] += 1          # the next one to come gets another
+        for event in rule["events"]:
+            who, *what = event.split()
+            if who == "round":
+                state = "round over" if what[0] == "over" else "flying"
+            elif what[0] == "hull" and what[1] == "falls":
+                ships[who]["hull"] -= 8.0
+            elif what[0] == "shield" and what[2] == "falls":
+                ships[who]["shields"][int(what[1])] -= 16.0
+            elif what[0] in ("kills", "deaths"):
+                score[who][what[0]] += int(what[1])
+            elif what[0] == "points":
+                score[who]["points"] += 1600 if what[1] == "rise" else -1600
+            elif what[0] == "hears":
+                heard[who].append([what[1], f"from 2: {rule['do']}"])
+            elif what == ["new", "ship"]:
+                ships[who].update(id=ships[who]["id"] + 1, hull=100.0, shields=[100.0] * 6)
+            elif what[0] == "moves":
+                ships[who]["at"][1] += 5.0
+            elif "=" in what[0]:
+                key, _, value = what[0].partition("=")
+                if key.startswith("power["):
+                    ships[who]["gear"]["power"][int(key[6:-1])] = value
+                else:
+                    ships[who]["gear"][key] = value
+        step = {"what": rule["do"], "answer": rule["answer"], "alpha": None, "beta": None}
+        for n in there:
+            step[n.lower()] = {
+                "silent": 0.5, "state": state, "map": "Multi3", "errors": [],
+                "messages": copy.deepcopy(heard[n]),
+                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]),
+                "scores": " ".join(",".join(f"{numbers[x]}:{score[x][k]}" for x in there)
+                                   for k in ("kills", "deaths", "points")),
+                "ships": {x: {"gear": " ".join(
+                    f"{k}={','.join(v) if k == 'power' else v}"
+                    for k, v in s["gear"].items()),
+                    "hull": "*" if s["hull"] == 100.0 else f"{s['hull']:.2f}",
+                    "shields": ",".join(f"{v:.2f}" for v in s["shields"]),
+                    "at": list(s["at"]), "id": str(s["id"]), "dead": s["dead"]}
+                    for x, s in ships.items()}}
+        steps.append(step)
     return steps
 
 
-CASES += [("the same map", on_map("Multi3"), on_map("Multi3"), False),
-          ("another map", on_map("Multi3"), on_map("Multi1"), True),
-          ("a map not recorded in one", on_map("Multi3"), on_map(None), True)]
+def compare(name, original, ours, *more, about=None):
+    """What the comparison says of these runs. Without more of the original's, two more are
+    like the first."""
+    runs = [original, ours, *(more or [original, original])]
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, str(i)) for i in range(len(runs))]
+        for i, (path, steps) in enumerate(zip(paths, runs)):
+            os.mkdir(path)
+            with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
+                json.dump(steps, f)
+            if about:
+                with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
+                    json.dump(about(i), f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return stock_controls.compare(paths[0], paths[1], paths[2:],
+                                          None if about else name)
+
+
+def changed(steps, change, first=0, sides=("alpha", "beta")):
+    """A copy of a run with something changed on the screens from a step on."""
+    steps = copy.deepcopy(steps)
+    for step in steps[first:]:
+        for side in sides:
+            if step[side]:
+                change(step[side])
+    return steps
+
+
+def once(steps, i, change, sides=("alpha", "beta")):
+    return changed(steps[:i + 1], change, i, sides) + steps[i + 1:]
+
+
+def ship(name="Beta", **values):
+    return lambda s: s["ships"][name].update(values)
+
+
+def score(old, new):
+    def change(s):
+        assert old in s["scores"], s["scores"]
+        s["scores"] = s["scores"].replace(old, new)
+    return change
+
+
+def answer(steps, i, text):
+    steps = copy.deepcopy(steps)
+    steps[i]["answer"] = text
+    return steps
+
+
+def without(steps, i, side):
+    steps = copy.deepcopy(steps)
+    steps[i][side] = None
+    return steps
+
+
+SHIELDS, DEATHS, TEAMS, LATE = map(play, ("shields", "deaths", "teams", "late"))
+KILL = 2                                # the step of DEATHS with the torpedo kill
+FULL = ",".join(["100.00"] * 6)
+UNHURT = changed(SHIELDS, ship(hull="*", shields=FULL))
+
+
+def kills(n):
+    return changed(DEATHS, score("2:1,3:0 ", f"2:{n},3:0 "), KILL)
+
+
+def points(n):
+    return changed(DEATHS, score("2:1600", f"2:{n}"), KILL)
+
+
+def hull(*values):
+    """SHIELDS with Beta's hull as given after the steps from the first burst on."""
+    steps = copy.deepcopy(SHIELDS)
+    for step, value in zip(steps[2:], values):
+        for side in ("alpha", "beta"):
+            step[side]["ships"]["Beta"]["hull"] = str(value)
+    return steps
+
+
+def flips(steps, i):
+    """Alpha's ship is somewhere else on the other player's screen."""
+    return once(steps, i, ship("Alpha", at=[9.0, 0.0, 0.0]), ("beta",))
+
+
+SPARED = answer(once(DEATHS, KILL, score("3:1", "3:0")), KILL, "never lost")
+
+CASES = [       # name, scene, original, ours, more of the original's, verdict
+    # What a reviewer got past the comparison (LAB-07)
+    ("both cut after two of ten steps", "shields", SHIELDS[:2], SHIELDS[:2], (),
+     NO_COMPARISON),
+    ("no damage on either side", "shields", UNHURT, UNHURT, (), INCONCLUSIVE),
+    ("no hull damage on ours", "shields", SHIELDS, changed(SHIELDS, ship(hull="*")), (),
+     DIFFERENT),
+    ("kills 1, 2, 1 against 3", "deaths", kills(1), kills(3), (kills(2), kills(1)),
+     INCONCLUSIVE),
+    ("a returning player with another number", "late", LATE,
+     changed(LATE, lambda s: s.update(players=s["players"].replace("4:", "3:"))), (),
+     DIFFERENT),
+    # The run
+    ("nothing recorded", "shields", [], [], (), NO_COMPARISON),
+    ("a step skipped on ours", "shields", SHIELDS, SHIELDS[:3] + SHIELDS[4:], (),
+     NO_COMPARISON),
+    ("a step too many", "shields", SHIELDS, SHIELDS + SHIELDS[-1:], (), NO_COMPARISON),
+    ("a player missing", "shields", SHIELDS, without(SHIELDS, 4, "beta"), (), NO_COMPARISON),
+    ("a player missing in both", "shields", without(SHIELDS, 4, "beta"),
+     without(SHIELDS, 4, "beta"), (), NO_COMPARISON),
+    ("a player there too early", "late", LATE, LATE[8:9] + LATE[1:], (), NO_COMPARISON),
+    ("a pilot failed", "shields", SHIELDS,
+     changed(SHIELDS, lambda s: s.update(errors=["boom"]), 5), (), NO_COMPARISON),
+    ("an order for no ship", "shields", answer(SHIELDS, 2, "no ship"), SHIELDS, (),
+     NO_COMPARISON),
+    ("the same in another run of the original", "shields", SHIELDS, SHIELDS,
+     (SHIELDS, answer(SHIELDS, 2, "no ship")), NO_COMPARISON),
+    ("another run of the original cut", "shields", SHIELDS, SHIELDS, (SHIELDS, SHIELDS[:5]),
+     NO_COMPARISON),
+    ("a log that was empty", "shields", changed(SHIELDS, lambda s: s.update(state=None)),
+     SHIELDS, (), NO_COMPARISON),
+    ("a log that stopped", "shields", SHIELDS,
+     changed(SHIELDS, lambda s: s.update(silent=30.0), 6), (), NO_COMPARISON),
+    ("another map", "shields", SHIELDS, changed(SHIELDS, lambda s: s.update(map="Multi1")),
+     (), NO_COMPARISON),
+    ("another map on both", "shields",
+     *[changed(SHIELDS, lambda s: s.update(map="Multi1"))] * 2, (), NO_COMPARISON),
+    ("no map recorded", "shields", SHIELDS, changed(SHIELDS, lambda s: s.update(map=None)),
+     (), NO_COMPARISON),
+    ("one more run of the original only", "shields", SHIELDS, SHIELDS, (SHIELDS,),
+     INCONCLUSIVE),
+    # The event
+    ("nobody killed on ours", "deaths", DEATHS, SPARED, (), DIFFERENT),
+    ("nobody killed on either", "deaths", SPARED, SPARED, (), INCONCLUSIVE),
+    ("the other ship hit", "shields", SHIELDS, changed(changed(
+        SHIELDS, ship(hull="*")), ship("Alpha", hull="92.00"), 2), (), DIFFERENT),
+    ("another shield hit", "shields", SHIELDS, changed(
+        SHIELDS, ship(shields="84.00" + FULL[6:]), 5), (), DIFFERENT),
+    ("hull up instead of down", "shields", hull(90, 90, 90, 90, 90, 90, 90, 90),
+     hull(100, 90, 90, 90, 90, 90, 90, 90), (), DIFFERENT),
+    ("no new ship", "deaths", DEATHS, changed(DEATHS, ship(id="1"), KILL), (), DIFFERENT),
+    ("somebody hears what is not for him", "teams", TEAMS,
+     once(TEAMS, 0, lambda s: s.update(messages=[["45", "from 2: our side"]]), ("beta",)),
+     (), DIFFERENT),
+    ("a player who does not leave", "late", LATE,
+     changed(LATE, lambda s: s.update(players="1:Unknown,2:Alpha,3:Beta"), 10), (),
+     DIFFERENT),
+    # The number
+    ("one kill more on ours", "deaths", DEATHS, kills(2), (), DIFFERENT),
+    ("points among the original's", "deaths", points(1585), points(1590),
+     (points(1596), points(1615)), MATCHED),
+    ("points a little outside", "deaths", points(1585), points(1560),
+     (points(1596), points(1615)), MATCHED),
+    ("points far outside", "deaths", points(1585), points(1507),
+     (points(1596), points(1615)), DIFFERENT),
+    ("points in a gap of the original's", "deaths", points(1430), points(1560),
+     (points(1461), points(1698)), DIFFERENT),
+    ("points the original is unsure of", "deaths", points(1430), points(1430),
+     (points(1461), points(1698)), INCONCLUSIVE),
+    ("hull a little lower", "shields", SHIELDS, hull(90.5, 90.5, 90.5, 90.5, 90.5), (),
+     MATCHED),
+    ("half of the hull damage", "shields", SHIELDS, hull(96, 96, 96, 96, 96, 96, 96, 96), (),
+     DIFFERENT),
+    ("damage where the original has none", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", hull="99.00"), 2), (), DIFFERENT),
+    ("a dead ship on ours", "deaths", DEATHS, changed(DEATHS, ship("Alpha", dead="1"), 6), (),
+     DIFFERENT),
+    ("another place on the other screen", "deaths", DEATHS, flips(DEATHS, KILL), (),
+     DIFFERENT),
+    ("a place the original is unsure of", "deaths", DEATHS, DEATHS,
+     (DEATHS, flips(DEATHS, KILL)), INCONCLUSIVE),
+    ("a place no original agrees on", "deaths", *[flips(DEATHS, KILL)] * 2, (),
+     INCONCLUSIVE),
+    ("a setting only one original has", "shields", SHIELDS, SHIELDS,
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     INCONCLUSIVE),
+]
+
+
+def record(**changes):
+    """run.json for each of the runs; changes are for ours."""
+    name = "shields"
+    base = {"scene": scenes.name_of(name, scenes.SCENES[name][0]), "pilot": "p",
+            "helper": "h", "other": "client"}
+    return lambda i: {**base, "server": "ours" if i == 1 else "stock",
+                      **(changes if i == 1 else {})}
+
+
+RECORDS = [     # name, run.json, verdict
+    ("runs that say what they are", record(), MATCHED),
+    ("another pilot", record(pilot="q"), NO_COMPARISON),
+    ("another clock helper", record(helper="none"), NO_COMPARISON),
+    ("another scene", record(scene="deaths 1 00000000"), NO_COMPARISON),
+    ("a scene changed since", lambda i: {**record()(i), "scene": "shields 1 00000000"},
+     NO_COMPARISON),
+    ("the original twice", record(server="stock"), NO_COMPARISON),
+    ("nothing known of ours", lambda i: {} if i == 1 else record()(i), NO_COMPARISON),
+]
+
+
+def undone(steps, i):
+    """A run in which nothing comes of a step: all is as after the step before."""
+    steps = copy.deepcopy(steps)
+    for side in ("alpha", "beta"):
+        if steps[i][side] and i and steps[i - 1][side]:
+            steps[i][side] = {**copy.deepcopy(steps[i - 1][side]), "messages": []}
+    return steps
+
+
+class Game:
+    """A copy of the game that does nothing but report."""
+    clock = 0.0
+    crashes, last = lambda self: 0, stock_controls.stock_lab.StockGame.last
+
+    def __init__(self, role, **orders):
+        self.role, self.orders, self.window, self.lines = role, orders, self, []
+        error = "TypeError: not a number (line 7 of RebuildPlayerList)"
+        self.say("error", error) if role == "dedi" else self.say("scores", "2:0 2:0 ")
+
+    def say(self, *what):
+        self.lines.append(["0", str(Game.clock), *what])
+
+    def __enter__(self):
+        return self
+
+    def nothing(self, *_, **__):
+        return True
+    __exit__ = doing = update = poll = state = nothing
+
+    def act(self, what):
+        return "done"
+
+
+def recorded():
+    """run.json of a run with such games instead of the real ones, and what it did."""
+    class Clock:
+        time = staticmethod(lambda: Game.clock)
+
+        @staticmethod
+        def sleep(seconds):
+            Game.clock += seconds
+    lab, real, games = stock_controls.stock_lab, stock_controls.time, []
+
+    def make(role, **orders):
+        games.append(Game(role, **orders))
+        return games[-1]
+    kept = lab.dedi, lab.client
+    with tempfile.TemporaryDirectory() as folder:
+        out = os.path.join(folder, "out")
+        sys.argv = ["", folder, "--server", "stock", "--scene", "shields", "--out", out]
+        try:
+            stock_controls.time = Clock
+            lab.dedi = lambda *_, **orders: make("dedi", **orders)
+            lab.client = lambda *_, **orders: make("client", **orders)
+            with contextlib.redirect_stdout(io.StringIO()):
+                stock_controls.main()
+        finally:
+            stock_controls.time = real
+            lab.dedi, lab.client = kept
+        steps, about = stock_controls.load(out)
+    return [s["what"] for s in steps], about, [g.orders for g in games]
 
 
 def main():
-    wrong = 0
-    for name, first, second, want in CASES:
-        ok = differ(first, second) == want
-        wrong += not ok
-        print("ok  " if ok else "FAIL", name)
-    for name, first, second, more, want in SCATTER:
-        ok = differ(first, second, *more) == want
-        wrong += not ok
-        print("ok  " if ok else "FAIL", name)
-    total = len(CASES) + len(SCATTER)
-    print(f"{total - wrong}/{total} passed")
-    return 1 if wrong else 0
+    results = []
+
+    def check(name, got, want):
+        results.append(got == want)
+        print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
+
+    for name, scene, original, ours, more, want in CASES:
+        check(name, compare(scene, original, ours, *more), want)
+    for name, about, want in RECORDS:
+        check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    for name, versions in scenes.SCENES.items():
+        run = play(name)
+        check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
+        idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
+                if undone(run, i)[i]["alpha"] != run[i]["alpha"]
+                and compare(name, undone(run, i), undone(run, i)) == MATCHED]
+        check(f"{name}: no step may come to nothing on both", idle, [])
+    done, about, orders = recorded()
+    check("a run does the steps of its scene", done, [s["what"] for s in SHIELDS])
+    check("a run says which scene", scenes.find(about["scene"]), scenes.SCENES["shields"][-1])
+    check("and that the host stepped over an error", len(about["host_errors"]), 1)
+    check("and its pilot and helper", [len(about["pilot"]), about["helper"]], [12, "none"])
+    check("each player has the ship and place of the scene",
+          [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
+          [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
+    print(f"{sum(results)}/{len(results)} passed")
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":

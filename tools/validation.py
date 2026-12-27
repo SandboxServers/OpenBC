@@ -6,11 +6,21 @@
 
 The records are docs/validation/checks.csv (what to check, and how it stands) and
 runs.csv (one line for each experiment). See docs/validation/README.md.
+
+A line of runs.csv that is to close a check stands for one pair of runs. It has
+  pair        the name of the pair, as in the folders under evidence: sh4-shields
+  scene       from its run.json: the inputs, the expected result and the tolerance are in
+              scenes.json. Without a scene they are filled in here
+  openbc_build, data, pilot, helper       from its run.json as well
 """
 import collections
 import csv
 import os
+import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenes                                               # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOME = os.path.join(ROOT, "docs", "validation")
@@ -28,13 +38,35 @@ MILESTONES = {
     "M5": "Multiplayer completeness",
     "M6": "Release qualification",
 }
-# Runs of the original and of ours that a match takes.
+# Pairs of runs, of the original and of ours, that a match takes.
 REPEATS = 3
+# What has to be the same for them.
+ALIKE = ("variant", "openbc_build", "scene", "data", "pilot", "helper")
+SETUP = ("inputs", "expected", "tolerance")
 
 
 def load(name):
     with open(os.path.join(HOME, name), encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def field(run, name):
+    """Runs from before a column was there have nothing in it."""
+    return (run.get(name) or "").strip()
+
+
+def lacking(run):
+    """What a matching run lacks to count towards closing its check, None if nothing."""
+    pair = field(run, "pair")
+    if not pair:
+        return "names no pair of runs"
+    if not re.fullmatch(r"[\w.-]+", pair):
+        return f"has to stand for one pair, not {pair!r}"
+    if pair not in field(run, "evidence"):
+        return f"has no evidence from {pair}"
+    if not field(run, "scene") and not all(field(run, x) for x in SETUP):
+        return "has no scene, nor inputs, expected result and tolerance of its own"
+    return None
 
 
 def problems(checks, runs, exists=os.path.exists):
@@ -45,7 +77,7 @@ def problems(checks, runs, exists=os.path.exists):
     seen = collections.Counter(r["run_id"] + " " + r["case_id"] + " " + r["variant"]
                                for r in runs)
     out += [f"run {k}: recorded {n} times" for k, n in seen.items() if n > 1]
-    matched = collections.defaultdict(set)
+    matched = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in runs:
         name = f"run {r['run_id']} of {r['case_id']}"
         if r["case_id"] not in ids:
@@ -58,8 +90,16 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{name}: needs its mission and map")
         elif "," in r["system"] and r["status"] in ("Matched", "Different"):
             out.append(f"{name}: compares different maps ({r['system']})")
-        if r["status"] == "Matched":
-            matched[r["case_id"]].add(r["run_id"])
+        if field(r, "scene"):
+            try:
+                scenes.find(field(r, "scene"))
+            except ValueError as error:
+                out.append(f"{name}: {error}")
+            if any(field(r, x) for x in SETUP):
+                out.append(f"{name}: its scene says the inputs, expected result and "
+                           "tolerance; leave them out")
+        if r["status"] == "Matched" and not lacking(r):
+            matched[r["case_id"]][tuple(field(r, x) for x in ALIKE)].add(field(r, "pair"))
     for c in checks:
         if c["status"] not in STATUSES:
             out.append(f"{c['id']}: unknown status {c['status']!r}")
@@ -69,9 +109,10 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
-        if c["status"] == "Matched" and len(matched[c["id"]]) < REPEATS:
-            out.append(f"{c['id']}: Matched takes {REPEATS} matching runs, "
-                       f"there are {len(matched[c['id']])}")
+        most = max(map(len, matched[c["id"]].values()), default=0)
+        if c["status"] == "Matched" and most < REPEATS:
+            out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant "
+                       f"and build, there are {most}")
     return out
 
 
@@ -157,6 +198,9 @@ def main():
             wrong.append(f"{name} is out of date: run tools/validation.py report")
     for line in wrong:
         print(line)
+    for r in runs:
+        if r["status"] == "Matched" and lacking(r):
+            print(f"note: run {r['run_id']} of {r['case_id']} cannot close it: {lacking(r)}")
     print(f"{len(checks)} checks, {len(runs)} runs, {len(wrong)} problems")
     return 1 if wrong else 0
 

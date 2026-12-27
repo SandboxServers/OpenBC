@@ -7,7 +7,11 @@
 ```
 make test                            # all suites
 ./build/tests/test_checksum.exe      # single suite (verbose)
+make test-lab                        # the Python tests, and the records in docs/validation
 ```
+
+A Python test is any `.py` file here. It prints `N/N passed` at the end; one that does not
+counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
 
 ## Test Suites
 
