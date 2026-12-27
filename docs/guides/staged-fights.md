@@ -24,6 +24,9 @@ This flies the original client against bots, on our server and on the original
 one, and then the bots against each other on the original server. The fights run
 one after another, because the original client only joins port 22101.
 
+`python tools/make_lab.py LAB NEW` makes another such folder for fights side by side.
+It shares the data and sounds with the first, so it takes about 30 MB, not 550.
+
 How it works:
 
 - The game hosts with `-Dedicated -Mission Mission1` and joins with
