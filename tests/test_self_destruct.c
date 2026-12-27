@@ -4,6 +4,7 @@
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
 #include "openbc/player_ids.h"
+#include "bot/world_view.h"
 
 #include <math.h>
 #include <string.h>
@@ -151,6 +152,9 @@ TEST(self_destruct_pipeline_matches_stock)
     } \
 } while (0)
 
+    static rc_world_t shown;        /* what the owner's client makes of it */
+    memset(&shown, 0, sizeof(shown));
+
     CHECK(bc_net_init());
     net_ok = true;
 
@@ -168,6 +172,7 @@ TEST(self_destruct_pipeline_matches_stock)
                                                (int)sizeof(TEST_SHIP_DATA));
         CHECK(slen > 0);
         CHECK(test_client_send_reliable(&cli, spawn, slen));
+        rc_on_message(&shown, spawn, slen);
     }
 
     Sleep(150);
@@ -208,14 +213,14 @@ TEST(self_destruct_pipeline_matches_stock)
             continue;
         }
         if (msg[0] == BC_OP_STATE_UPDATE && msg_len >= 12) {
-            i32 object_id = read_i32_le(msg + 1);
-            if (object_id == ship_id && msg[9] == 0x20) {
-                /* [start_idx][first_condition] for 0x20 payload. */
-                if (msg[11] == 0) {
-                    got_zero_health_feedback = true;
-                    if (zero_health_delay_ms < 0)
-                        zero_health_delay_ms = (int)(bc_ms_now() - start);
-                }
+            rc_on_message(&shown, msg, msg_len);
+            const rc_ship_t *ship = rc_find_ship(&shown, ship_id);
+            CHECK(ship && shown.malformed == 0);
+            /* The phasers are the Akira's sixth system. */
+            if (ship->entry_seen[5] && ship->entry_cond[5][0] == 0 &&
+                !got_zero_health_feedback) {
+                got_zero_health_feedback = true;
+                zero_health_delay_ms = (int)(bc_ms_now() - start);
             }
             continue;
         }

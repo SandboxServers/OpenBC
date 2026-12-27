@@ -517,6 +517,16 @@ TEST(existing_ships_come_after_the_mission)
                                        GAME_DIR, record_join, &got));
     joiner_ok = true;
     test_client_drain(&joiner, 800);
+    CHECK(got.update < 0);      /* nothing for somebody without a ship */
+    {
+        u8 own[sizeof(spawn)];
+        i32 id = bc_make_ship_id(1);
+        memcpy(own, spawn, sizeof(own));
+        own[1] = 1;
+        memcpy(own + 7, &id, 4);
+        CHECK(test_client_send_reliable(&joiner, own, (int)sizeof(own)));
+        test_client_drain(&joiner, 500);
+    }
 
     printf("[mission %d, list %d, score %d, ship %d, update %d, early %d] ",
            got.mission, got.player_list, got.score, got.ship, got.update,

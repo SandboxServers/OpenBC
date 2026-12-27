@@ -28,6 +28,7 @@
 #include "openbc/log.h"
 #include "openbc/track.h"
 #include "server_track.h"
+#include "server_updates.h"
 #include "openbc/module_loader.h"
 #include "openbc/event_bus.h"
 
@@ -135,95 +136,6 @@ static bc_log_level_t parse_log_level(const char *str)
     if (strcmp(str, "trace") == 0) return LOG_TRACE;
     fprintf(stderr, "Unknown log level: %s (using info)\n", str);
     return LOG_INFO;
-}
-
-/* What observers were last told about a ship's movement. */
-typedef struct {
-    i32       ship_id;
-    int       observers;      /* players in the game then, a bit each */
-    f32       full_time;      /* game time of the last whole position */
-    bc_vec3_t base;           /* that position */
-    u8        offset[5], fwd[3], up[3], speed[2];   /* as packed */
-} bc_move_sent_t;
-
-static bc_move_sent_t g_move_sent[BC_MAX_PLAYERS];
-
-/* Once a second everything is sent. In between, only what changed. */
-#define MOVE_FULL_SEC 1.0f
-
-/* Append a packed field if it must be sent, and remember it. */
-static bool add_field(bc_buffer_t *out, u8 *last, const bc_buffer_t *packed,
-                      bool all, u8 flag, u8 *dirty)
-{
-    if (!all && memcmp(last, packed->data, packed->pos) == 0) return true;
-    memcpy(last, packed->data, packed->pos);
-    *dirty |= flag;
-    return bc_buf_write_bytes(out, packed->data, packed->pos);
-}
-
-/* Build the StateUpdate other players get about a ship, as a stock host sends
- * it: its movement, followed by the 0x20 block of health_pkt, which must be a
- * valid 0x1C packet with dirty=0x20. The position goes whole once a second, and
- * otherwise as an offset from that one. A player who joins has no whole position
- * to go by, nor has anyone for a new ship, so both start over with one. */
-static int build_mixed_stateupdate_remote(const bc_ship_state_t *ship,
-                                          bc_move_sent_t *sent, int observers,
-                                          f32 game_time,
-                                          const u8 *health_pkt,
-                                          int health_len,
-                                          u8 *out,
-                                          int out_size)
-{
-    if (!ship || !health_pkt || health_len <= 10 || !out || out_size <= 0)
-        return -1;
-    if (health_pkt[0] != BC_OP_STATE_UPDATE)
-        return -1;
-    if (health_pkt[9] != BC_DIRTY_SUBSYSTEM_STATES)
-        return -1;
-
-    bool all = sent->ship_id != ship->object_id ||
-               sent->observers != observers || game_time < sent->full_time ||
-               game_time - sent->full_time > MOVE_FULL_SEC;
-    u8 dirty = BC_DIRTY_SUBSYSTEM_STATES;
-    u8 fields[256], raw[8];
-    bc_buffer_t fb, one;
-    bc_buf_init(&fb, fields, sizeof(fields));
-
-    if (all) {
-        sent->ship_id = ship->object_id;
-        sent->observers = observers;
-        sent->full_time = game_time;
-        sent->base = ship->pos;
-        dirty |= BC_DIRTY_POSITION_ABS;
-        if (!bc_buf_write_f32(&fb, ship->pos.x) ||
-            !bc_buf_write_f32(&fb, ship->pos.y) ||
-            !bc_buf_write_f32(&fb, ship->pos.z) ||
-            !bc_buf_write_bit(&fb, false)) return -1;    /* no hash */
-    }
-    bc_vec3_t off = bc_vec3_sub(ship->pos, sent->base);
-    bc_buf_init(&one, raw, sizeof(raw));
-    if (!bc_buf_write_cv4(&one, off.x, off.y, off.z)) return -1;
-    if (all) memcpy(sent->offset, raw, sizeof(sent->offset));
-    else if (!add_field(&fb, sent->offset, &one, false,
-                        BC_DIRTY_POSITION_DELTA, &dirty)) return -1;
-
-    bc_buf_init(&one, raw, sizeof(raw));
-    if (!bc_buf_write_cv3(&one, ship->fwd.x, ship->fwd.y, ship->fwd.z) ||
-        !add_field(&fb, sent->fwd, &one, all, BC_DIRTY_ORIENT_FWD, &dirty))
-        return -1;
-    bc_buf_init(&one, raw, sizeof(raw));
-    if (!bc_buf_write_cv3(&one, ship->up.x, ship->up.y, ship->up.z) ||
-        !add_field(&fb, sent->up, &one, all, BC_DIRTY_ORIENT_UP, &dirty))
-        return -1;
-    bc_buf_init(&one, raw, sizeof(raw));
-    if (!bc_buf_write_cf16(&one, ship->speed) ||
-        !add_field(&fb, sent->speed, &one, all, BC_DIRTY_SPEED, &dirty))
-        return -1;
-    if (!bc_buf_write_bytes(&fb, health_pkt + 10, (size_t)(health_len - 10)))
-        return -1;
-
-    return bc_build_state_update(out, out_size, ship->object_id, game_time,
-                                 dirty, fields, (int)fb.pos);
 }
 
 /* Anyone connected, joining included (slot 0 is the server itself), but not those who
@@ -897,7 +809,7 @@ int main(int argc, char **argv)
 
     /* Main loop -- 33ms tick (~30 Hz).
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.
-     * 30 Hz is more than sufficient: network sends StateUpdates at ~10 Hz
+     * 30 Hz is more than sufficient: a player is told of a ship ten times a second at most
      * and most game timers fire at 1-second intervals. */
     u8 recv_buf[2048];
     u32 last_tick = bc_ms_now();
@@ -973,7 +885,10 @@ int main(int argc, char **argv)
                         bc_registry_get_ship(&g_registry, p->class_index);
                     if (!cls) continue;
 
-                    if (!p->has_ship) bc_ship_dying_tick(&p->ship, cls, dt);
+                    if (!p->has_ship) {
+                        bc_ship_follow_tick(&p->ship, cls, 0.0f, dt);
+                        bc_ship_dying_tick(&p->ship, cls, dt);
+                    }
                     if (!p->has_ship || !p->ship.alive) continue;
 
                     /* Reactor: generate power, compute per-subsystem efficiency */
@@ -1038,96 +953,10 @@ int main(int argc, char **argv)
                 }
             }
 
-            /* Downstream StateUpdate broadcast: every 3 ticks (~100ms = 10 Hz).
-             *
-             * Owner lane: send subsystem-only 0x20 (no power bytes for own ship).
-             * Remote lanes: send movement (what changed, see
-             * build_mixed_stateupdate_remote) + 0x20
-             * so downstream stays server-shaped instead of relaying raw owner
-             * payloads.
-             *
-             * Anti-drift / force-resend (#194): NO separate periodic resend
-             * timer is needed. The two state classes self-heal as follows:
-             *   - Position / orientation (fwd, up) / speed: sent whole once a
-             *     second (MOVE_FULL_SEC), whatever was lost in between.
-             *   - Subsystem HP / power: round-robin in bc_ship_build_health_update,
-             *     ~10 bytes/tick. The cursor (p->subsys_rr_idx) advances over the
-             *     <=16 top-level ser_list entries; each entry serializes itself +
-             *     all its children in one shot, so a FULL cycle re-sends every
-             *     subsystem's HP. Worst case is 1 entry/tick (count<=16) =>
-             *     <=16 broadcasts = <=1.6s for a full refresh; typical ships
-             *     (~7-11 entries) complete in ~0.5-1.1s. This round-robin cycle
-             *     IS the "~0.5s force-resend" measured in stock trace mining --
-             *     it is the cycle period, not a separate timer. Adding a blanket
-             *     full-StateUpdate resend would duplicate this and waste bandwidth. */
-            if (g_registry_loaded && (tick_counter % 3 == 0)) {
-                int observers = 0;    /* one bit for each player in the game */
-                for (int i = 1; i < BC_MAX_PLAYERS; i++)
-                    if (g_peers.peers[i].state >= PEER_IN_GAME)
-                        observers |= 1 << i;
-
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *p = &g_peers.peers[i];
-                    bool dying = !p->has_ship && p->ship.dying_time > 0.0f;
-                    if (p->state < PEER_IN_GAME) continue;
-                    if (!dying && (!p->has_ship || !p->ship.alive)) continue;
-
-                    const bc_ship_class_t *cls =
-                        bc_registry_get_ship(&g_registry, p->class_index);
-                    if (!cls) continue;
-
-                    /* Build owner version (no power data in Powered entries) */
-                    u8 hbuf_own[128];
-                    u8 next_idx;
-                    int hlen_own = bc_ship_build_health_update(
-                        &p->ship, cls, g_game_time,
-                        p->subsys_rr_idx, &next_idx, true,
-                        hbuf_own, sizeof(hbuf_own));
-
-                    /* Build remote version (with power data) using same
-                     * start_idx so both cover the same entries. */
-                    u8 hbuf_rmt[128];
-                    u8 rmt_next = p->subsys_rr_idx;
-                    int hlen_rmt = bc_ship_build_health_update(
-                        &p->ship, cls, g_game_time,
-                        p->subsys_rr_idx, &rmt_next, false,
-                        hbuf_rmt, sizeof(hbuf_rmt));
-
-                    /* Build mixed downstream packet for remote observers. Nobody
-                     * steers a dying ship any more: health only. */
-                    u8 mixed_rmt[256];
-                    int mixed_rmt_len = -1;
-                    if (hlen_rmt > 0 && !dying) {
-                        mixed_rmt_len = build_mixed_stateupdate_remote(
-                            &p->ship, &g_move_sent[i], observers, g_game_time,
-                            hbuf_rmt, hlen_rmt,
-                            mixed_rmt, sizeof(mixed_rmt));
-                    }
-
-                    /* Advance the shared cursor by the lane covering the FEWER entries.
-                     * The remote (power-bearing) packet adds a pct byte per Powered entry,
-                     * so it exhausts the 10-byte budget sooner and covers <= the owner lane.
-                     * Advancing by the owner cursor would skip the [rmt_next, next_idx) band
-                     * on remote lanes every tick, permanently starving remote observers. */
-                    if (hlen_rmt > 0)
-                        p->subsys_rr_idx = rmt_next;
-                    else if (hlen_own > 0)
-                        p->subsys_rr_idx = next_idx;
-
-                    /* Send appropriate version to each client */
-                    for (int j = 1; j < BC_MAX_PLAYERS; j++) {
-                        if (g_peers.peers[j].state < PEER_IN_GAME) continue;
-                        if (j == i && hlen_own > 0) {
-                            bc_queue_unreliable(j, hbuf_own, hlen_own);
-                        } else if (j != i && mixed_rmt_len > 0) {
-                            bc_queue_unreliable(j, mixed_rmt, mixed_rmt_len);
-                        } else if (j != i && hlen_rmt > 0) {
-                            /* 0x20 only: dying ship, or the mixed build failed. */
-                            bc_queue_unreliable(j, hbuf_rmt, hlen_rmt);
-                        }
-                    }
-                }
-            }
+            /* What each player is told about each ship. There is no resending of lost
+             * updates: each second everything is said again, and the health of all
+             * systems comes round by itself. */
+            if (g_registry_loaded) bc_updates_tick();
 
             /* Win condition: time limit */
             if (g_registry_loaded && !g_game_ended && g_round_end_time >= 0.0f) {
@@ -1171,7 +1000,7 @@ int main(int argc, char **argv)
                     bc_ship_place(&rp->ship, spawn_x, spawn_y, spawn_z);
                     rp->class_index = rp->respawn_class;
                     rp->has_ship = true;
-                    rp->subsys_rr_idx = 0;
+                    bc_updates_new_ship(i);
                     bc_ship_assign_subsystem_ids(&rp->ship, rcls);
 
                     /* Build respawn ObjCreateTeam by patching the cached

@@ -74,7 +74,6 @@ typedef struct {
     bc_ship_state_t     ship;            /* Server-tracked ship HP, position, etc. */
     int                 class_index;     /* Index into registry->ships[] (-1 = none) */
     bool                has_ship;        /* True after ObjCreateTeam parsed */
-    u8                  subsys_rr_idx;   /* Round-robin index for 0x20 health broadcasts */
     u32                 last_fire_time[BC_MAX_PHASER_BANKS];  /* Anti-cheat: last fire ms */
     u32                 last_torpedo_time[BC_MAX_TORPEDO_TUBES]; /* Anti-cheat: last torp ms */
     u8                  fire_violations; /* Rapid-fire violation counter */

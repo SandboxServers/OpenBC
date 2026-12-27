@@ -90,29 +90,20 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
     return ok ? (int)b.pos : -1;
 }
 
-int bc_ship_build_health_update(const bc_ship_state_t *ship,
-                                 const bc_ship_class_t *cls,
-                                 f32 game_time,
-                                 u8 start_idx, u8 *next_idx,
-                                 bool is_own_ship,
-                                 u8 *buf, int buf_size)
+bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
+                          const bc_ship_class_t *cls,
+                          u8 start_idx, u8 *next_idx, bool is_own_ship)
 {
     const bc_ss_list_t *sl = &cls->ser_list;
-    if (sl->count == 0) {
-        *next_idx = 0;
-        return 0;
-    }
+    size_t start_pos = fb->pos;
+    bool ok = true;
 
     /* Clamp start_idx */
     if ((int)start_idx >= sl->count)
         start_idx = 0;
 
-    u8 field[128];
-    bc_buffer_t fb;
-    bc_buf_init(&fb, field, sizeof(field));
-
     /* Write start_index byte (counts toward 10-byte budget) */
-    bc_buf_write_u8(&fb, start_idx);
+    ok &= bc_buf_write_u8(fb, start_idx);
 
     int cursor = (int)start_idx;
     int initial = cursor;
@@ -121,10 +112,10 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
         const bc_ss_entry_t *e = &sl->entries[cursor];
 
         /* The system's own condition, then one condition byte per child. */
-        bc_buf_write_u8(&fb, encode_condition(
+        ok &= bc_buf_write_u8(fb, encode_condition(
             ship->subsystem_hp[e->hp_index], e->max_condition));
         for (int c = 0; c < e->child_count; c++) {
-            bc_buf_write_u8(&fb, encode_condition(
+            ok &= bc_buf_write_u8(fb, encode_condition(
                 ship->subsystem_hp[e->child_hp_index[c]],
                 e->child_max_condition[c]));
         }
@@ -136,20 +127,20 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
             e->format == BC_SS_FORMAT_SHIELD) {
             if (is_own_ship) {
                 /* The owner's client has its own power state: no pct follows. */
-                bc_buf_write_bit(&fb, false);
+                ok &= bc_buf_write_bit(fb, false);
             } else {
                 /* The others get the slider's position. Not whether the system
                  * is off: 0x0A says that, and only the state a ship is
                  * introduced with has a negative for it. A client takes a
                  * negative here as the percentage itself. */
-                bc_buf_write_bit(&fb, true);
-                bc_buf_write_u8(&fb, ship->power_pct[cursor]);
+                ok &= bc_buf_write_bit(fb, true);
+                ok &= bc_buf_write_u8(fb, ship->power_pct[cursor]);
             }
             /* Strength of each shield facing. Without these bytes a stock
              * client reads every later value in the window as another system. */
             if (e->format == BC_SS_FORMAT_SHIELD) {
                 for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
-                    bc_buf_write_u8(&fb, encode_condition(ship->shield_hp[f],
+                    ok &= bc_buf_write_u8(fb, encode_condition(ship->shield_hp[f],
                                                           cls->shield_hp[f]));
             }
         } else if (e->format == BC_SS_FORMAT_POWER) {
@@ -160,8 +151,8 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
             u8 backup_pct = (cls->backup_battery_limit > 0.0f)
                 ? (u8)(ship->backup_battery / cls->backup_battery_limit * 255.0f)
                 : 0;
-            bc_buf_write_u8(&fb, main_pct);
-            bc_buf_write_u8(&fb, backup_pct);
+            ok &= bc_buf_write_u8(fb, main_pct);
+            ok &= bc_buf_write_u8(fb, backup_pct);
         }
 
         /* Advance cursor */
@@ -171,11 +162,30 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
         /* Stop conditions */
         if (cursor == initial) break; /* full cycle */
 
-        if ((int)fb.pos >= 10) break; /* budget exhausted */
+        if (fb->pos - start_pos >= 10) break; /* budget exhausted */
     }
 
     *next_idx = (u8)cursor;
 
+    return ok;
+}
+
+int bc_ship_build_health_update(const bc_ship_state_t *ship,
+                                 const bc_ship_class_t *cls,
+                                 f32 game_time,
+                                 u8 start_idx, u8 *next_idx,
+                                 bool is_own_ship,
+                                 u8 *buf, int buf_size)
+{
+    u8 field[128];
+    bc_buffer_t fb;
+
+    if (cls->ser_list.count == 0) {
+        *next_idx = 0;
+        return 0;
+    }
+    bc_buf_init(&fb, field, sizeof(field));
+    if (!bc_ship_write_health(&fb, ship, cls, start_idx, next_idx, is_own_ship)) return -1;
     return bc_build_state_update(buf, buf_size,
                                   ship->object_id, game_time, 0x20,
                                   field, (int)fb.pos);

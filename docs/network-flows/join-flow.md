@@ -283,7 +283,7 @@ If the player returns to ship selection and picks a different ship, the client s
 
 Once in the IN_GAME state, the following message patterns are active:
 
-### Continuous (per tick, ~10 Hz)
+### Continuous (~10 Hz; from the server less often for ships far away, see [timing](../wire-formats/stateupdate-wire-format/13-force-update-timing.md))
 - **StateUpdate (0x1C)**: Position, orientation, speed (client→server, unreliable)
 - **StateUpdate (0x1C)**: Subsystem health (server→clients, unreliable)
 

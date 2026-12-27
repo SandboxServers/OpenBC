@@ -12,7 +12,7 @@ Sends:     Position (0x01/0x02)                   Subsystem health (0x20)
 
 Delivery:  Unreliable (0x32 flags=0x00)           Unreliable (0x32 flags=0x00)
 
-Rate:      ~10 Hz per ship                        ~10 Hz per ship
+Rate:      ~10 Hz                                 10 Hz near to 1 Hz far, for each viewer
 
 Anti-cheat: Sends subsys hash with Position       Verifies hash, kicks on mismatch
 ```

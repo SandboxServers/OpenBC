@@ -23,6 +23,7 @@
 #include "openbc/log.h"
 #include "openbc/track.h"
 #include "server_track.h"
+#include "server_updates.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,70 +189,6 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
         }
     }
     return min_eff;
-}
-
-/* Queue one subsystem-health window (flag 0x20) for a ship to all clients.
- * rr_idx is the health round-robin cursor to serialize from. */
-static int queue_health_update_window(int target_slot, u8 rr_idx, u8 *next_idx_out)
-{
-    bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive) return 0;
-
-    const bc_ship_class_t *cls =
-        bc_registry_get_ship(&g_registry, target->class_index);
-    if (!cls) return 0;
-
-    /* Send from the requested round-robin position; cursor is NOT advanced.
-     * Owner gets is_own_ship=true (no power_pct in Powered entries),
-     * remote observers get is_own_ship=false (with power_pct). */
-    u8 hbuf_own[128], hbuf_rmt[128];
-    u8 next_own, next_rmt;
-    int hlen_own = bc_ship_build_health_update(
-        &target->ship, cls, g_game_time,
-        rr_idx, &next_own, true,
-        hbuf_own, sizeof(hbuf_own));
-    int hlen_rmt = bc_ship_build_health_update(
-        &target->ship, cls, g_game_time,
-        rr_idx, &next_rmt, false,
-        hbuf_rmt, sizeof(hbuf_rmt));
-
-    /* Advance by the remote window: it carries power bytes, so it covers fewer
-     * systems. Following the owner's window would skip systems for observers. */
-    if (next_idx_out) *next_idx_out = hlen_rmt > 0 ? next_rmt : next_own;
-
-    for (int j = 1; j < BC_MAX_PLAYERS; j++) {
-        if (g_peers.peers[j].state < PEER_IN_GAME) continue;
-        if (j == target_slot && hlen_own > 0) {
-            bc_queue_unreliable(j, hbuf_own, hlen_own);
-        } else if (j != target_slot && hlen_rmt > 0) {
-            bc_queue_unreliable(j, hbuf_rmt, hlen_rmt);
-        }
-    }
-
-    return (hlen_own > 0 || hlen_rmt > 0) ? 1 : 0;
-}
-
-/* Send an immediate subsystem health update (flag 0x20) for a ship to all
- * clients.  Called after server-authoritative damage (collisions, beams,
- * torpedoes) so clients see the HP change without waiting for the periodic
- * health broadcast tick.
- *
- * Does NOT advance the round-robin cursor (subsys_rr_idx).  The periodic
- * health tick in main.c owns cursor advancement.  If damage handlers also
- * advanced it, the periodic cycle would be disrupted -- entries would be
- * sent out of cadence and the client would see flickering health bars. */
-static void send_health_update_immediate(int target_slot)
-{
-    bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive) return;
-
-    u8 next_idx = target->subsys_rr_idx;
-    if (queue_health_update_window(target_slot, target->subsys_rr_idx, &next_idx) <= 0)
-        return;
-
-    LOG_DEBUG("health", "slot=%d immediate health (rr=%d)",
-              target_slot, target->subsys_rr_idx);
-    /* NOTE: subsys_rr_idx is NOT updated -- periodic tick owns the cursor */
 }
 
 /* Tell everyone a system went on a ship's repair list. Health updates
@@ -809,11 +746,9 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         generate_damage_events(target_slot, hp_snap, target_cls);
 
     if (!steady) {
-        /* Send authoritative health to all clients.
+        /* The health updates show it, each system when its turn comes.
          * No server-generated Explosion: clients detect weapon hits themselves
          * and show their own. One from here would hurt the target twice. */
-        send_health_update_immediate(target_slot);
-
         LOG_INFO("combat", "%s hit: %s -> %s, %.1f dmg (hull=%.1f)", weapon,
                  peer_name(shooter_slot), peer_name(target_slot),
                  damage, target->ship.hull_hp);
@@ -1234,10 +1169,8 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
 
     /* Damage is shown through health (flag 0x20), not Explosion (0x29): the
      * client would apply an Explosion on top of the health update. */
-    if (victim->ship.alive) {
+    if (victim->ship.alive)
         generate_damage_events(victim_slot, hp_snap, cls);
-        send_health_update_immediate(victim_slot);
-    }
 
     LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
              peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
@@ -1408,9 +1341,8 @@ static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
     }
 }
 
-/* Follow the owner's cloak bit and pass it on. Stock clients report cloaking
- * only this way, and repeat the bit in every full update, so an observer who
- * missed one or joined late catches up. */
+/* Follow the owner's cloak bit. Stock clients report cloaking only this way. The
+ * others are told with the ship's updates, each second again. */
 static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
                               const bc_ship_class_t *cls,
                               const bc_state_update_t *su)
@@ -1431,18 +1363,10 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");
     }
-
-    u8 field[1], msg[16];
-    bc_buffer_t b;
-    bc_buf_init(&b, field, sizeof(field));
-    if (!bc_buf_write_bit(&b, su->cloaked)) return;
-    int len = bc_build_state_update(msg, sizeof(msg), ship->object_id,
-                                    g_game_time, 0x40, field, (int)b.pos);
-    if (len > 0) bc_relay_to_others(peer_slot, msg, len, false);
 }
 
 /* Handle inbound owner StateUpdate (0x1C) as server input only.
- * Downstream 0x1C stream is generated server-side in main.c. */
+ * Downstream 0x1C stream is generated server-side in server_updates.c. */
 /* Two players may not have the same name: as in the original, the later one gets a
  * number added, and is told so with the settings. */
 static bool name_taken(int slot, const char *name)
@@ -1486,7 +1410,8 @@ static bool newer(f32 *last, f32 time)
 static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                                       const u8 *payload, int payload_len)
 {
-    if (g_registry_loaded && peer->has_ship) {
+    /* A burning ship still drifts, and its client still says where. */
+    if (g_registry_loaded && (peer->has_ship || peer->ship.dying_time > 0.0f)) {
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, peer->class_index);
         bc_state_update_t su;
@@ -2056,7 +1981,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
                 peer->class_index = cidx;
                 peer->has_ship = true;
-                peer->subsys_rr_idx = 0;
+                bc_updates_new_ship(peer_slot);
                 memset(peer->last_fire_time, 0, sizeof(peer->last_fire_time));
                 memset(peer->last_torpedo_time, 0, sizeof(peer->last_torpedo_time));
                 peer->fire_violations = 0;
@@ -2110,6 +2035,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->state = PEER_IN_GAME;
+        if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
