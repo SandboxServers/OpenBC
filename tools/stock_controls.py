@@ -78,8 +78,10 @@ DEATHS = [
     ("target Beta", 1, "gear"),
     ("do attack until Beta", 20, "scores place lost messages"),
     ("do hold", 1, ""),
-    ("do ram until Beta", 20, "scores place lost messages"),
-    ("do hold", 1, ""),
+    # Who rams dies long before the other does.
+    ("do ram until Alpha", 20, "scores place lost messages"),
+    ("do ram until Alpha", 20, "scores place lost messages"),
+    ("do ram until Alpha", 20, "scores place lost messages"),
 ]
 KILL = [
     ("target Beta", 1, "gear"),
@@ -180,6 +182,7 @@ def run(a):
 
     def start(game):
         game.doing(f"{a.scene}: starting", server)
+        game.together = games
         game.__enter__()
         games.append(game)
         return game
@@ -291,6 +294,7 @@ def run(a):
                         f[2] == "ship" and f[3] == n and f[14] == "1" and
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
+                    alpha.order(do="hold", target="Beta")   # the next ship is left alone
             else:
                 answer = alpha.act(what)
             watch(seconds)

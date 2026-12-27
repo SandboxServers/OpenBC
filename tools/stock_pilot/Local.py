@@ -46,6 +46,10 @@ g_bNews = 0
 g_iTicks = 0
 g_sState = ""
 g_bPlaced = 0
+g_pNewShip = None
+g_kFindLocation = None
+g_kCreateShip = None
+g_fImpulse = None
 g_sFiring = ""
 g_sError = ""
 g_sActed = ""
@@ -255,7 +259,7 @@ def MissionMenus():
 
 
 def Pilot():
-    global g_bPlaced
+    global g_bPlaced, g_fImpulse
     try:
         Link()
     except:
@@ -307,16 +311,10 @@ def Pilot():
         return
     if not g_bPlaced:
         g_bPlaced = 1
+        g_fImpulse = None
         pSet = pShip.GetContainingSet()
         if pSet is not None and not App.IsNull(pSet):
             Log("map", pSet.GetName())
-        lAt = string.split(Order("at", ""))
-        if len(lAt) == 3:
-            pShip.SetTranslateXYZ(string.atof(lAt[0]), string.atof(lAt[1]),
-                                  string.atof(lAt[2]))
-            pShip.AlignToVectors(App.TGPoint3_GetModelForward(),
-                                 App.TGPoint3_GetModelUp())
-            pShip.UpdateNodeOnly()
     if pShip.IsDead() or pShip.IsDying():
         State("dead")
         return
@@ -520,9 +518,45 @@ def Team(pMenus, iTeam):
 
 
 # What the menu's Start button does.
+# The game puts a new ship at a random place and tells the others of it. Ours has to be at
+# its own place by then: moved later, it slides there on everybody else's screen, and they
+# chase and shoot at a ship that is somewhere else.
+def NewShip(iType):
+    global g_pNewShip
+    g_pNewShip = apply(g_kCreateShip, (iType,))
+    return g_pNewShip
+
+
+def PlaceShip(pSet, fRadius):
+    lAt = string.split(Order("at", ""))
+    if len(lAt) != 3:
+        return apply(g_kFindLocation, (pSet, fRadius))
+    kPos = App.TGPoint3()
+    fBack = 0.0
+    while fBack < 200.0:                # further off if somebody is there
+        kPos.SetXYZ(string.atof(lAt[0]) - fBack, string.atof(lAt[1]),
+                    string.atof(lAt[2]))
+        if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
+            break
+        fBack = fBack + 5.0
+    if fBack > 0.0:
+        Log("moved over", fBack)
+    if g_pNewShip is not None:
+        g_pNewShip.AlignToVectors(App.TGPoint3_GetModelForward(),
+                                  App.TGPoint3_GetModelUp())
+        g_pNewShip.UpdateNodeOnly()
+    return kPos
+
+
 def Finish(pMenus, iShip):
+    global g_kFindLocation, g_kCreateShip
     import Multiplayer.MissionMenusShared
     pShared = Multiplayer.MissionMenusShared
+    if g_kFindLocation is None:
+        g_kFindLocation = pShared.FindGoodLocation
+        g_kCreateShip = pShared.CreateShip
+        pShared.FindGoodLocation = PlaceShip
+        pShared.CreateShip = NewShip
     if App.g_kUtopiaModule.IsHost():
         pShared.SelectSystem(string.atoi(Order("system", "1")))
         pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
@@ -605,7 +639,7 @@ def PickTarget(pShip):
 
 
 def Fly(pShip):
-    global g_sFiring
+    global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
     pTarget = None
     if sDo != "hold":
@@ -621,8 +655,10 @@ def Fly(pShip):
             sWant = sDo
             if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
                 fSpeed = 0.5
-    pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
-                     App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)
+    if fSpeed != g_fImpulse:            # once, as a player sets it
+        g_fImpulse = fSpeed
+        pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
+                         App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)
 
     vCentre = App.TGPoint3()
     vCentre.SetXYZ(0, 0, 0)

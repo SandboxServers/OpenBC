@@ -50,6 +50,7 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, slot, self.what)
+        self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
 
@@ -188,7 +189,8 @@ class StockGame:
         end = time.time() + seconds
         seen = 0
         while time.time() < end and self.process.poll() is None:
-            self.poll()
+            for game in self.together:  # a pilot's file only holds its last lines
+                game.poll()
             for line in self.lines[seen:]:
                 if test(line):
                     return line
