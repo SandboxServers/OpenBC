@@ -100,7 +100,8 @@ below `build-win/` on the lab PC.
 M0 comes first. After that they can overlap wherever one does not need another.
 
 The order of work: the laboratory first, then one ordinary match on both servers
-(RUN-01) before splitting up by system. Then hosting to views, combat, the ends of
+(RUN-01) before splitting up by system. Before that match come the stricter comparison
+(LAB-07, LAB-08) and the differences known by 2026-12-27. Then hosting to views, combat, the ends of
 rounds, the inventories of ships and messages, long runs, and the rest of RUN. The
 audits come at the beginning and again at the end.
 

@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 326 checks are closed.** 28 runs are on record.
+**1 of 338 checks are closed.** 28 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 10 | 1 | 9 |  |  |  |  |  |
-| M1 Host compatibility | 33 | 29 | 3 |  | 1 |  |  |  |
+| M0 Trust the laboratory | 15 | 3 | 12 |  |  |  |  |  |
+| M1 Host compatibility | 34 | 30 | 3 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
-| M3 Ship simulation | 35 | 32 | 3 |  |  |  |  |  |
-| M4 Combat simulation | 82 | 72 | 3 |  | 7 |  |  |  |
-| M5 Multiplayer completeness | 32 | 26 | 4 |  | 1 | 1 |  |  |
+| M3 Ship simulation | 37 | 31 | 4 |  | 2 |  |  |  |
+| M4 Combat simulation | 83 | 73 | 3 |  | 7 |  |  |  |
+| M5 Multiplayer completeness | 35 | 26 | 6 |  | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 30 | 2 |  |  |  |  |  |
-| **All** | **326** | **285** | **27** |  | **13** | **1** |  |  |
+| **All** | **338** | **288** | **33** |  | **15** | **1** |  | **1** |
 
 ## Confirmed differences
 
@@ -27,6 +27,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
 | VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | Ours sends ten updates a second at every distance (Astra: 101 in 10 s at 80, 200, 280 and 400). The original sends fewer from 170, 228 and 343 on | #210 |
 | VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | Ours treats every viewer alike. The reference keeps the full rate for the own ship and the target, and sends a viewer without a ship less | #210 |
+| REPAIR-04 | Disable, damage, depower and restore repair facilities during work | Ours goes on repairing while the system is switched off: 10000 to 10166.7 in 10 s either way. The original stops, by the source. Which control of the client can switch it off is not known | #222 |
+| SHIELD-07 | Drain two facings, then lower shields for 20 s, and repeat with a 20 s cloak, reading both batteries | Off, but not disabled, shields still fill from the batteries, main first. SHIELD-03 and SHIELD-05 vary power and switching but do not measure charge while off. Ours takes it from the backup battery only and gives nothing when that is empty. The original's host charges a player's ship in full even with empty batteries, by the source; not measured there yet | #223 |
 | BEAM-07 | Hold the beam of each ship on a Sovereign from behind and from the side | Nine runs (k-teams, k-mates, k-frags): on ours the Sovereign's aft tubes fall to 17 to 24 percent, on the original they stay whole. Each ship has its own hit radius for beams, 0.08 to 0.25. Ours uses 0.25 for all. The kept runs show the difference and no check asks for it | #219 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | Tractor beams are passed on, but have no effect on the server's own ships | #213 |
 | TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
@@ -46,11 +48,14 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12) |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12). To repeat: k1-controls, where the original run gave its fly order to no ship |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
-| LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls |  |
-| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops at the same place in both tries (k1-frags-bots9, -bots10), after the round is over: a script error opens its console and it waits there. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
+| LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls. To do as well: a person and the pilot, both with the original clock |  |
+| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops in the second round, three times out of three (k1-frags-bots9 to -bots11): a script error of the original (see original-defects.md), set off because the replay leaves old ships behind that only our server had destroyed. To do: replays that keep to one ship a player. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
+| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | The comparison passes the first four of these today (shown on copies of sh4 to sh6 and k-teams). Its 10 points of tolerance are more than the 8 points of hull damage in the shield scene |  |
+| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | validation.py counts run IDs only, so another variant and build passes as the third run. No row on record has inputs, expected or tolerance. sh4 to sh6 share one row |  |
+| LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -58,20 +63,29 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
-| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers |  |
+| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers. Do it with a ship that stands still and is not shot at, with set demands, and read both batteries at regular times. Do not tune anything to the Valentine replay |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
-| SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | Scene shields, three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again: the same at every step. Before, our server never applied message 0x0A. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator loss | #217 |
+| REPAIR-07 | Hurt a hull a little, stop firing and watch it for a minute, with and without other damaged systems | After the shield scene our hull recovers from 92.2 to 93.3 percent in all three runs; the original ends at 91.4 to 92.2. The formula for the speed is the same, so look at what is on the list and in which order: ours lists damaged systems by number, the original in the order they were hit |  |
+| SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | Scene shields, three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again: the same at every step. Before, our server never applied message 0x0A. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator loss. The generator disabled and repaired, and the switch used apart from the alert level, are still to do | #217 |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | From the source: on the original's host a planet or sun destroys a ship that touches it (Planet.cpp#L334, ShipClass.cpp#L2634). Our server has neither. To do: a run on both | #218 |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
-| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | The one paired run never reached the limit on either server. That it counts ten thousands of points comes from the original scripts and test runs of ours. The scene now starts Alpha afresh after each kill, to get there |  |
+| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
+| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | First kill of the kill limit scene: 1596, 1595, 1608 points on the original, 1497, 1581, 1581 on ours. Lower every time, too few runs to call it a rule. Our own test only shows what we meant |  |
+| END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
 | AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
 | AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
 | AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
+
+## Different on purpose
+
+| Check | | What is known | Issue |
+|---|---|---|---|
+| END-15 | Compare when the clock of the first round starts | From the first flight to the end of a 60 s round: 50 to 52 s on the original, whose clock runs from the start of the server, and 59 s on ours (runs k-time) |  |
 
 ## Latest runs
 

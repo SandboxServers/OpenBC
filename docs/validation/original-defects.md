@@ -17,6 +17,7 @@ is to do what the original does; whatever is decided otherwise is a deviation.
 | A leaving player is not tested before its name is taken | MultiplayerGame.cpp#L1569 | Open, with issue #216 |
 | A member that is dropped can leave the network's walk over the players on a wrong place | TGNetwork.cpp#L851 | Not copied: it could crash |
 | A damaging nebula hurts only ships that were inside when it was made, once | Nebula.cpp, `DamageObjectsInside`; reported to the reference, not tried by anyone | Open, CONTACT-06 |
+| After a restart the script fails at every hit on a ship that was already hit in the last round: `RestartGame` puts 0 where `DamageHandler` expects a table (`'int' object has no attribute 'has_key'`). In a window the host then stands still; on a full screen it should print the error and go on, without counting the damage | Mission1.py line 515, seen three times; Mission2, 3 and 5 clear the list the same way | Not copied: we start with an empty list. Needs a ship that outlives the restart, which players' ships normally do not |
 | A computer player may use a ship that was deleted, and crash | scripts | Mission5 only |
 
 About 380 functions of the reference are not proven to be the original's to the byte; its

@@ -38,7 +38,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "team", "at", "face", "do", "target", "survey", "cells", "often", "banks", "act")
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "often", "banks", "act")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -245,6 +245,25 @@ def Guard(pMenus):
         pMenus.RebuildPlayerList = Guarded(pMenus.RebuildPlayerList)
 
 
+# After a restart the mission fails at every hit on a ship that was hit before it: it
+# clears the list of who did what damage with zeros where the entries are tables. The
+# game looks its handlers up by name, so this one has to be a function.
+def GuardDamage(pMission):
+    import sys
+    pScript = sys.modules.get(pMission.GetScript())
+    if pScript is None or not hasattr(pScript, "DamageEventHandler") or \
+       hasattr(pScript, "g_bPilotGuard"):
+        return
+
+    def Handler(pObject, pEvent, pFunction=pScript.DamageEventHandler):
+        try:
+            pFunction(pObject, pEvent)
+        except:
+            Error()
+    pScript.DamageEventHandler = Handler
+    pScript.g_bPilotGuard = 1
+
+
 def MissionMenus():
     import MissionLib
     pMission = MissionLib.GetMission()
@@ -279,6 +298,8 @@ def Pilot():
 
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
         Guard(pMenus)
+        import MissionLib
+        GuardDamage(MissionLib.GetMission())
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
@@ -562,6 +583,7 @@ def Finish(pMenus, iShip):
         pShared.SelectSystem(string.atoi(Order("system", "1")))
         pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
+        pShared.g_iPlayerLimit = string.atoi(Order("seats", "8"))
     if iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):
