@@ -429,7 +429,7 @@ Network:      UDP (single shared socket for game + GameSpy)
 | Post-checksum | 0x28 + Settings (0x00) + GameInit (0x01) |
 | Most frequent message | StateUpdate (0x1C), ~97% of traffic |
 | StateUpdate delivery | Unreliable (fire-and-forget) |
-| StateUpdate rate | ~10 Hz per ship |
+| StateUpdate rate | 10 Hz to 1 Hz per ship, by its distance from the viewer |
 | Game commands delivery | Reliable (ACK required) |
 | GameSpy discrimination | First byte `\` = plaintext GameSpy |
 | GameSpy game name | `"bcommander"` |

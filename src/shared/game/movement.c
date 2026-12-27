@@ -132,7 +132,8 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     /* The engines */
     f32 top = cls->max_speed * engine_power;
     f32 want = told_speed > top ? top : told_speed < -top ? -top : told_speed;
-    f32 most = engine_power > 0.0f ? cls->max_accel * engine_power : DRIFT_SLOWING;
+    f32 most = engine_power > 0.0f ? cls->max_accel * engine_power
+             : ship->alive ? DRIFT_SLOWING : 0.0f;      /* a burning ship drifts on */
     bc_vec3_t accel = bc_vec3_sub(bc_vec3_scale(ship->fwd, want), ship->vel);
     f32 size = bc_vec3_len(accel);
     if (size > most) accel = bc_vec3_scale(accel, most / size);
@@ -169,7 +170,8 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
 void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                          f32 engine_power, f32 dt)
 {
-    if (!ship->alive || dt <= 0.0f) return;
+    if (dt <= 0.0f || (!ship->alive && ship->dying_time <= 0.0f)) return;
+    if (!ship->alive) engine_power = 0.0f;
     if (dt > 1.0f) dt = 1.0f;
     int steps = (int)ceilf(dt / FOLLOW_STEP);
     for (int i = 0; i < steps; i++)

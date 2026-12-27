@@ -68,7 +68,7 @@ The `has_power_data` bits from consecutive Powered subsystems are packed using t
 
 The serializer writes subsystems sequentially starting from `start_index` until **10 bytes** of total stream space are consumed (including the `start_index` byte itself), then stops. The next tick picks up where it left off. When the cursor reaches the end of the list, it wraps to index 0 and continues. The serializer also stops if it completes a full cycle (cursor returns to its starting position).
 
-A full cycle of a Sovereign's 11 top-level systems takes ~4 ticks (~400ms at 10 Hz).
+A full cycle of a Sovereign's 11 top-level systems takes ~4 updates (~400ms at 10 Hz, ~4 s for a viewer who is told once a second). Every viewer has a cursor of its own for every ship.
 
 For the complete subsystem hierarchy, type constants, Sovereign-class example, and behavioral guarantees, see [ship-subsystems/](../../game-systems/ship-subsystems/).
 

@@ -2,6 +2,7 @@
 #define OPENBC_SHIP_POWER_H
 
 #include "openbc/types.h"
+#include "openbc/buffer.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_data.h"
 
@@ -20,6 +21,13 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
                                  u8 start_idx, u8 *next_idx,
                                  bool is_own_ship,
                                  u8 *buf, int buf_size);
+
+/* The same block without a message around it, for an update that holds more. The bits
+ * of a message share their bytes, so it must be written to the same buffer as the
+ * rest. The class must have systems. */
+bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
+                          const bc_ship_class_t *cls,
+                          u8 start_idx, u8 *next_idx, bool is_own_ship);
 
 /* The part of a spawn message about the ship's systems: health, power, what is on.
  * ship is NULL for a new ship, with everything whole. Returns its length or -1. */

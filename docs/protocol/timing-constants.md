@@ -20,12 +20,12 @@ Complete catalog of timing-critical constants in the Bridge Commander multiplaye
 
 | Constant | Value | Notes |
 |----------|-------|-------|
-| **Update rate** | **Every frame** | No timer — one peer updated per tick via round-robin index rotation |
-| **Effective rate** | **~10 Hz per ship** | Result of frame rate (~30fps) divided by peer count |
+| **Update interval, near** | **0.1 seconds** | The viewer's own ship and ships less than 170 units from it |
+| **Update interval, farther** | **0.2 / 0.5 / 1.0 seconds** | From 170 / 228 / 343 units |
 | **Forced absolute position** | **1.0 seconds** | Full position write every 1.0s (prevents delta drift) |
 | **Subsystem budget** | **10 bytes per tick** | Round-robin subsystem health serialization budget |
 
-The StateUpdate rate is NOT a fixed timer. The server sends one StateUpdate per frame, rotating through connected peers. With 3 players at 30fps, each player receives ~10 updates/second.
+The server checks every frame, for each player and ship, whether an update is due. The number of players changes the interval only over a modem. See [force-update timing](../wire-formats/stateupdate-wire-format/13-force-update-timing.md).
 
 ---
 

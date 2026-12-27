@@ -57,7 +57,7 @@ static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
 
 /* Updates of ship 0 each player got, by how they gave its position. */
-static struct { int whole, offset; } g_moves[WC_CLIENTS];
+static struct { int all, whole, offset; } g_moves[WC_CLIENTS];
 
 static void on_message(void *ctx, const u8 *msg, int len)
 {
@@ -71,10 +71,10 @@ static void on_message(void *ctx, const u8 *msg, int len)
         what = msg[5] == 0x4E ? 'X' : msg[5] == 0xDF ? 'R' : 0;
     else if (len > 0 && msg[0] == 0x36)
         what = 'S';
-    else if (len > 9 && msg[0] == 0x1C && msg[9] == 0x20)
-        what = 'H';
     i32 zero = bc_make_ship_id(0);
     if (len > 9 && msg[0] == 0x1C && memcmp(msg + 1, &zero, 4) == 0) {
+        if (msg[9] & 0x20) what = 'H';
+        g_moves[i].all++;
         g_moves[i].whole += (msg[9] & 0x01) ? 1 : 0;
         g_moves[i].offset += (msg[9] & 0x02) ? 1 : 0;
     }
@@ -172,6 +172,13 @@ static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
     int len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)i,
                                           blob, sizeof(blob));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
+}
+
+/* A ship for somebody who only looks on: without one the server tells them nothing. It is
+ * close enough to ships around the origin to hear of them ten times a second. */
+static bool send_onlooker(int i)
+{
+    return send_spawn(i, SPECIES_GALAXY, 0.0f, -100.0f - 20.0f * (f32)i, 0.0f);
 }
 
 /* The game time of the next update: the server takes no old news. */
@@ -388,6 +395,7 @@ TEST(delta_offsets_from_last_absolute)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 99.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     CHECK(send_absolute(0, 100.0f, 0.0f, 0.0f));
@@ -419,6 +427,7 @@ TEST(late_updates_do_not_undo_newer_ones)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
 
@@ -481,6 +490,7 @@ TEST(delta_after_spawn_offsets_from_spawn)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 50.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     CHECK(send_delta_x(0, 2.0f));
@@ -497,6 +507,7 @@ TEST(damage_looks_the_same_to_everyone)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(1) && send_onlooker(2));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0) && seen(2, 0));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -518,7 +529,7 @@ TEST(late_joiner_sees_the_same_world)
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, -41.0f, 60.0f, 80.0f));
-    CHECK(send_spawn(1, SPECIES_BIRD_OF_PREY, 900.0f, 0.0f, 0.0f));
+    CHECK(send_spawn(1, SPECIES_BIRD_OF_PREY, 90.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(0, 1) && seen(1, 0));
     CHECK(send_absolute(0, -40.0f, 60.0f, 80.0f));
     CHECK(send_collision(0, 0, WC_SURVIVABLE_HIT));
@@ -526,13 +537,14 @@ TEST(late_joiner_sees_the_same_world)
                worst_condition(1, 0) < 255);
 
     CHECK(lab_join(2));
+    CHECK(send_onlooker(2));
     EVENTUALLY(seen(2, 0) && seen(2, 1));
     CHECK(rc_ship_count(&g_lab.w[2]) == 2);
     CHECK(seen(2, 0)->species == SPECIES_GALAXY);
     CHECK(seen(2, 1)->species == SPECIES_BIRD_OF_PREY);
     CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == 1);
     EVENTUALLY(sees_ship_at(2, 0, -40.0f, 60.0f, 80.0f) &&
-               sees_ship_at(2, 1, 900.0f, 0.0f, 0.0f));
+               sees_ship_at(2, 1, 90.0f, 0.0f, 0.0f));
     lab_pump(WC_HEALTH_CYCLE_MS);
     CHECK(worst_condition(2, 0) < 255);
     CHECK(same_health(1, 2, 0));
@@ -547,14 +559,12 @@ TEST(leaving_removes_ship_and_player)
     int before[WC_CLIENTS] = { 0, 0, 0 };
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     CHECK(send_spawn(1, SPECIES_GALAXY, 500.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0) && seen(2, 0) && seen(2, 1));
     lab_pump(300);
-    for (int v = 1; v < 3; v++) {
-        before[v] = rc_player_count(&g_lab.w[v]);
-        g_lab.w[v].orphan_updates = 0;
-    }
+    for (int v = 1; v < 3; v++) before[v] = rc_player_count(&g_lab.w[v]);
 
     lab_leave(0);
     EVENTUALLY(!seen(1, 0) && !seen(2, 0));
@@ -562,11 +572,10 @@ TEST(leaving_removes_ship_and_player)
                rc_player_count(&g_lab.w[2]) == before[2] - 1);
     CHECK(seen(2, 1));                  /* the other ship stays */
 
-    /* Nothing may keep talking about the ship that left. Updates for Bob's own
-     * ship reach Bob without a create message, so only Cat can judge this. */
-    g_lab.w[2].orphan_updates = 0;
+    /* Nothing may keep talking about the ship that left. */
+    memset(g_moves, 0, sizeof(g_moves));
     lab_pump(500);
-    CHECK(g_lab.w[2].orphan_updates == 0);
+    CHECK(g_moves[1].all == 0 && g_moves[2].all == 0);
     CHECK(clean_decode());
 cleanup:
     FINISH();
@@ -602,6 +611,7 @@ TEST(a_report_hurts_only_its_own_ship)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     CHECK(send_spawn(1, SPECIES_GALAXY, 0.0f, 6.0f, 0.0f));
     EVENTUALLY(seen(2, 0) && seen(2, 1));
@@ -629,6 +639,7 @@ TEST(every_report_counts)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     for (int i = 0; i < 3; i++) CHECK(send_collision(0, 0, 24.0f));  /* 680 each */
@@ -654,6 +665,7 @@ TEST(collision_death_is_told_like_stock)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_NEBULA, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -692,6 +704,7 @@ static bool repair_list_matches_damage(int species, int repair_part, f32 force)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, (u8)species, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -759,6 +772,7 @@ TEST(held_phasers_hurt_until_released)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(line_up_for_a_shot());
     EVENTUALLY(seen(0, 1) && seen(2, 1) && seen(2, 1)->shields_seen);
     CHECK(stern_loss(2) == 0);
@@ -796,6 +810,7 @@ TEST(torpedo_hits_its_target)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(line_up_for_a_shot());
     EVENTUALLY(seen(0, 1) && seen(2, 1) && seen(2, 1)->shields_seen);
 
@@ -816,6 +831,7 @@ TEST(torpedoes_that_arrive_together_all_hit)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(line_up_for_a_shot());
     EVENTUALLY(seen(0, 1) && seen(2, 1) && seen(2, 1)->shields_seen);
 
@@ -835,6 +851,7 @@ TEST(both_pulses_of_a_pair_hit)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(send_spawn(0, SPECIES_VORCHA, 0.0f, 0.0f, 0.0f));
     CHECK(send_spawn(1, SPECIES_GALAXY, 0.0f, 18.0f, 24.0f));
     CHECK(send_absolute(0, 0.0f, 0.0f, 0.0f) && send_absolute(1, 0.0f, 18.0f, 24.0f));
@@ -890,6 +907,7 @@ TEST(shots_hurt_what_is_behind_the_hull_they_meet)
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
+    CHECK(send_onlooker(2));
     CHECK(line_up_for_a_shot());
     EVENTUALLY(seen(0, 1) && seen(2, 1) && seen(2, 1)->shields_seen);
 
@@ -931,12 +949,14 @@ TEST(cloak_reaches_observers)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
 
     CHECK(lab_join(2));
+    CHECK(send_onlooker(2));
     EVENTUALLY(seen(2, 0));
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(2, 0)->cloak_bit == 1);
@@ -953,6 +973,7 @@ TEST(ship_without_a_cloak_stays_visible)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0));
     CHECK(send_cloak_bit(0, true));
@@ -975,6 +996,7 @@ TEST(replayed_stock_flight_looks_right)
     CHECK(fp != NULL);
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     while (sp_next(fp, &p, &bad)) {
         if (p.session != 2) continue;
         if (p.data[0] == 0x03) {
@@ -1024,6 +1046,7 @@ TEST(positions_go_whole_once_a_second)
     bool failed = false;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
     CHECK(send_spawn(0, SPECIES_GALAXY, 10.0f, 0.0f, 0.0f));
     EVENTUALLY(seen(1, 0) != NULL);
     CHECK(send_absolute(0, 10.0f, 0.0f, 0.0f));
@@ -1045,6 +1068,7 @@ TEST(positions_go_whole_once_a_second)
 
     /* Someone who joins now is shown the right place at once. */
     CHECK(lab_join(2));
+    CHECK(send_onlooker(2));
     EVENTUALLY(seen(2, 0) != NULL);
     lab_pump(300);
     CHECK(sees_ship_at(2, 0, 20.0f, 0.0f, 0.0f));
