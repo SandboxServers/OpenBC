@@ -398,7 +398,7 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
             bc_client_subdir_hash_t *sd = &scan->subdirs[scan->subdir_count];
             sd->name_hash = string_hash(fd.cFileName);
 
-            char subdir_path[260];
+            char subdir_path[sizeof(full_path) + sizeof(fd.cFileName) + 1];
             snprintf(subdir_path, sizeof(subdir_path), "%s%s\\",
                      full_path, fd.cFileName);
 

@@ -1381,7 +1381,7 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     bc_ship_state_t *ship = &peer->ship;
     if (!cls->can_cloak || !ship->alive) return;
 
-    if (su->cloaked != ship->cloak_requested) {
+    if (su->cloaked != ship->cloak_said) {
         if (!su->cloaked) {
             bc_cloak_stop(ship);
         } else if (!bc_cloak_start(ship, cls)) {
@@ -1390,10 +1390,20 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
                       peer_slot, ship->cloak_state);
             return;
         }
-        ship->cloak_requested = su->cloaked;
+        ship->cloak_requested = ship->cloak_said = su->cloaked;
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");
     }
+}
+
+/* A client fires only once it is decloaking, but the shot can get here ahead of the word
+ * that it is. Then the shot is that word, for the other players too: who fires is seen,
+ * until its owner has said that it is not cloaked and then that it is again. */
+static void show_who_fires(bc_ship_state_t *ship)
+{
+    if (bc_cloak_can_fire(ship)) return;
+    bc_cloak_stop(ship);
+    ship->cloak_requested = false;
 }
 
 /* Handle inbound owner StateUpdate (0x1C) as server input only.
@@ -1415,11 +1425,12 @@ static bool name_taken(int slot, const char *name)
 static void make_name_unique(int slot)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
-    char asked[sizeof(peer->name)];
+    char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
     for (int n = 1; name_taken(slot, peer->name); n++) {
-        /* 27 characters leave room for the number and the end. */
-        snprintf(peer->name, sizeof(peer->name), "%.27s%d", asked, n % 1000);
+        /* The others are told 27 characters of a name: the number has to be in them. */
+        int digits = snprintf(number, sizeof(number), "%d", n % 1000);
+        snprintf(peer->name, sizeof(peer->name), "%.*s%s", 27 - digits, asked, number);
         peer->renamed = true;
     }
     if (peer->renamed)
@@ -1822,9 +1833,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_relay_to_others(peer_slot, payload, payload_len, true);
 
         if (g_registry_loaded && peer->has_ship) {
-            /* A client fires only once it is decloaking, but the shot can get here
-             * ahead of the word that it is. */
-            if (!bc_cloak_can_fire(&peer->ship)) bc_cloak_stop(&peer->ship);
+            show_who_fires(&peer->ship);
 
             /* A ship may fire a torpedo every 0.3 s on average. Shots held up on
              * the way arrive together, so up to eight may come at once: the time
@@ -1898,9 +1907,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         if (!g_registry_loaded || !peer->has_ship) break;
 
-        /* A client fires only once it is decloaking, but the shot can get here ahead of
-         * the word that it is. */
-        if (!bc_cloak_can_fire(&peer->ship)) bc_cloak_stop(&peer->ship);
+        show_who_fires(&peer->ship);
 
         /* Each cannon may fire once in 0.25 s on average. Shots held up on the way
          * arrive together: the time is that up to which they are paid for. */
@@ -1945,6 +1952,15 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_object_create_header_t hdr;
         u8 auth_owner_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
         bool header_ok = bc_parse_object_create_header(payload, payload_len, &hdr);
+        bc_ship_blob_header_t bhdr;
+        bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4 &&
+            bc_parse_ship_blob_header(payload + 3, payload_len - 3, &bhdr);
+        /* A place that is no number would stay with the ship, and nothing could hit it. */
+        if (have_ship_blob && (!isfinite(bhdr.pos_x) || !isfinite(bhdr.pos_y) ||
+                               !isfinite(bhdr.pos_z))) {
+            LOG_WARN("cheat", "slot=%d ship created nowhere, rejecting", peer_slot);
+            break;
+        }
         if (header_ok) {
             if (hdr.owner_slot != auth_owner_slot) {
                 LOG_WARN("cheat",
@@ -1972,17 +1988,9 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Track current ship object ownership.
          * ObjCreateTeam can introduce a new object_id on respawn, so use
          * the blob header ID when available (fallback: slot-derived ship ID). */
-        bc_ship_blob_header_t bhdr;
-        bool have_ship_blob = false;
-        if (opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4) {
-            const u8 *blob = payload + 3; /* [opcode][owner][team][blob...] */
-            int blob_len = payload_len - 3;
-            if (bc_parse_ship_blob_header(blob, blob_len, &bhdr)) {
-                peer->object_id = bhdr.object_id;
-                have_ship_blob = true;
-            }
-        }
-        if (!have_ship_blob) {
+        if (have_ship_blob) {
+            peer->object_id = bhdr.object_id;
+        } else {
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);
         }
@@ -2132,6 +2140,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                   ((u32)payload[4] << 24));
             u8 team_id = payload[5];
             int team_slot = bc_player_slot_of(&g_player_ids, player_id);
+            /* A client chooses for its own player only. */
+            if (team_slot != peer_slot) {
+                LOG_WARN("cheat", "slot=%d chose a team for player %d, rejecting",
+                         peer_slot, player_id);
+                break;
+            }
             if (team_slot > 0 && team_slot < BC_MAX_PLAYERS && team_id < 2) {
                 g_player_teams[team_slot] = team_id;
                 if (g_peers.peers[team_slot].has_ship)

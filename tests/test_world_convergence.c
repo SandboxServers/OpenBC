@@ -9,6 +9,7 @@
 #include "test_harness.h"
 #include "bot/world_view.h"
 #include "stock_packets.h"
+#include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
@@ -491,6 +492,44 @@ TEST(two_players_do_not_share_a_name)
         CHECK(strcmp(g_lab.c[i].known[3], "rook1") == 0);
         CHECK(strcmp(g_lab.c[i].known[4], "Rook2") == 0);
     }
+cleanup:
+    FINISH();
+}
+
+/* The others are told 27 characters of a name; the number is among them. */
+TEST(long_names_stay_apart_too)
+{
+    static const char LONG[] = "Abcdefghijklmnopqrstuvwxyz1";
+    bool failed = false;
+    CHECK(lab_start());
+    for (int i = 0; i < 2; i++) {
+        g_lab.up[i] = test_client_connect(&g_lab.c[i], WC_PORT, LONG, (u8)i, WC_GAME_DIR);
+        CHECK(g_lab.up[i]);
+    }
+    lab_pump(500);
+    for (int i = 0; i < 2; i++) {
+        CHECK(strcmp(g_lab.c[i].known[2], LONG) == 0);
+        CHECK(strcmp(g_lab.c[i].known[3], "Abcdefghijklmnopqrstuvwxyz2") == 0);
+    }
+cleanup:
+    FINISH();
+}
+
+/* A ship made at a place that is no number is refused, and a proper one is not. */
+TEST(a_ship_is_somewhere)
+{
+    bool failed = false;
+    CHECK(lab_start());
+    CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
+    CHECK(send_spawn(0, SPECIES_GALAXY, NAN, 0.0f, 0.0f));
+    lab_pump(500);
+    CHECK(!seen(1, 0));
+    CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, INFINITY, 0.0f));
+    lab_pump(500);
+    CHECK(!seen(1, 0));
+    CHECK(send_spawn(0, SPECIES_GALAXY, 5.0f, 0.0f, 0.0f));
+    EVENTUALLY(sees_ship_at(1, 0, 5.0f, 0.0f, 0.0f));
 cleanup:
     FINISH();
 }
@@ -1048,6 +1087,34 @@ cleanup:
     FINISH();
 }
 
+/* Whoever shoots is seen, also when its client goes on saying that it is cloaked. */
+TEST(a_shot_ends_the_cloak_for_everyone)
+{
+    bool failed = false;
+    CHECK(lab_start());
+    CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
+    CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 0.0f, 0.0f, 0.0f));
+    EVENTUALLY(seen(1, 0));
+    CHECK(send_cloak_bit(0, true));
+    EVENTUALLY(seen(1, 0)->cloak_bit == 1);
+    lab_pump((int)(BC_CLOAK_TRANSITION_TIME * 1000.0f) + 500);
+    CHECK(send_torpedo(0, bc_make_ship_id(1), AIM_HULL));
+    EVENTUALLY(seen(1, 0)->cloak_bit == 0);
+    for (int i = 0; i < 5; i++) {
+        CHECK(send_cloak_bit(0, true));
+        lab_pump(200);
+        CHECK(seen(1, 0)->cloak_bit == 0);
+    }
+    /* A proper new cloak is one again. */
+    CHECK(send_cloak_bit(0, false));
+    lab_pump(200);
+    CHECK(send_cloak_bit(0, true));
+    EVENTUALLY(seen(1, 0)->cloak_bit == 1);
+cleanup:
+    FINISH();
+}
+
 TEST(ship_without_a_cloak_stays_visible)
 {
     bool failed = false;
@@ -1178,8 +1245,11 @@ TEST_MAIN_BEGIN()
     RUN(shots_hurt_what_is_behind_the_hull_they_meet);
     RUN(cloak_reaches_observers);
     RUN(ship_without_a_cloak_stays_visible);
+    RUN(a_shot_ends_the_cloak_for_everyone);
     RUN(replayed_stock_flight_looks_right);
     RUN(positions_go_whole_once_a_second);
     RUN(late_updates_do_not_undo_newer_ones);
     RUN(two_players_do_not_share_a_name);
+    RUN(long_names_stay_apart_too);
+    RUN(a_ship_is_somewhere);
 TEST_MAIN_END()

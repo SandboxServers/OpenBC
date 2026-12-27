@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "openbc/log.h"
 #include "openbc/master.h"
 
 #ifdef _WIN32
@@ -162,6 +163,7 @@ TEST(empty_file_returns_zero)
  * ---------------------------------------------------------------------- */
 
 static bc_socket_t g_us, g_master;
+static bc_addr_t g_master_at;
 static char g_last[256];
 
 static bool open_pair(bc_master_list_t *ml)
@@ -179,21 +181,29 @@ static bool open_pair(bc_master_list_t *ml)
     ml->entries[0].enabled = true;
     ml->entries[0].addr.ip = local;
     ml->entries[0].addr.port = htons(port);
+    g_master_at = ml->entries[0].addr;
     ml->entries[0].last_beat = 1000;   /* the one sent at start */
     return true;
 }
 
+/* What the master got up to now. On macOS a datagram is not there yet when the send
+ * returns, so one of our own goes after the others: when it is there, they all are. */
 static int heard(void)
 {
+    static const u8 MARK[] = "mark";
     u8 buf[256];
     bc_addr_t from;
-    int n = 0, len;
-    while ((len = bc_socket_recv(&g_master, &from, buf, sizeof(buf) - 1)) > 0) {
+    int n = 0;
+    if (bc_socket_send(&g_us, &g_master_at, MARK, (int)sizeof(MARK)) <= 0) return -1;
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 2000; ) {
+        int len = bc_socket_recv(&g_master, &from, buf, (int)sizeof(buf) - 1);
+        if (len <= 0) continue;
+        if (len == (int)sizeof(MARK) && memcmp(buf, MARK, sizeof(MARK)) == 0) return n;
         memcpy(g_last, buf, (size_t)len);
         g_last[len] = '\0';
         n++;
     }
-    return n;
+    return -1;
 }
 
 /* Seconds from..to, one tick a second */
