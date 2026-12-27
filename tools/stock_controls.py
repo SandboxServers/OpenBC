@@ -179,6 +179,7 @@ def run(a):
     games, programs = [], []
 
     def start(game):
+        game.doing(f"{label}: starting")
         game.__enter__()
         games.append(game)
         return game
@@ -199,6 +200,7 @@ def run(a):
 
     data = os.path.join(ROOT, "data", "vanilla-1.1")
     done = []
+    label = f"scene '{a.scene}' on {'the original' if a.server == 'stock' else 'OpenBC'}"
     rules = RULES.get(a.scene, {})
     mission, team = rules.get("mission", "Mission1"), rules.get("team", 0)
     limits = {k: v for k, v in rules.items() if k in ("time", "frags")}
@@ -245,6 +247,9 @@ def run(a):
 
         for what, seconds, look in SCENES[a.scene]:
             marks = {n: len(g.lines) for n, g in sides.items()}
+            for g in games:
+                g.doing(f"{label}: {what}")
+                g.window.update()
             words = what.split()
             if words[0] == "restart":
                 # Only the host has a button for it; to ours the first player is that.

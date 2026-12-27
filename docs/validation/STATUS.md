@@ -35,7 +35,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original takes our bot into Mission2 and Mission3, and it flies there. Original clients join team games on ours, but twice got no answer from an original team host in the lab; the next runs write down the connection | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | The original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error; repeats are queued | #200 |
 | MODE-04 | Mission3 faction selection with each side and ship class | As MODE-03, in Mission3 |  |
 
 ## Under way

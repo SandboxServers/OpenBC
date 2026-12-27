@@ -221,6 +221,25 @@ def Tick(pObject, pEvent):
 
 
 # The mission's menu script once the ship selection is up, else None.
+# In team games the score list has a line for the player at this PC, whom a dedicated
+# host has not got: a script error. On a full screen the game prints that and goes on; in
+# a window it opens a console and stands still until somebody types "resume" there.
+class Guarded:
+    def __init__(self, pFunction):
+        self.pFunction = pFunction
+
+    def __call__(self):
+        try:
+            return self.pFunction()
+        except:
+            Error()
+
+
+def Guard(pMenus):
+    if type(pMenus.RebuildPlayerList) is type(Guard):
+        pMenus.RebuildPlayerList = Guarded(pMenus.RebuildPlayerList)
+
+
 def MissionMenus():
     import MissionLib
     pMission = MissionLib.GetMission()
@@ -254,6 +273,7 @@ def Pilot():
     pShared = Multiplayer.MissionMenusShared
 
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
+        Guard(pMenus)
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
@@ -694,10 +714,13 @@ def Act(pShip, sWhat, lArgs):
             sys.modules[sName].RestartGame()
         return "sent"
     if sWhat == "quit":
+        # The game quits from its options only, and with 0 asks whether you are sure.
+        pTop = App.TopWindow_GetTopWindow()
+        if not pTop.FindMainWindow(App.MWT_OPTIONS).IsVisible():
+            pTop.ToggleOptionsMenu()
         pQuit = App.TGIntEvent_Create()
         pQuit.SetEventType(App.ET_QUIT)
-        pQuit.SetInt(0)
-        pTop = App.TopWindow_GetTopWindow()
+        pQuit.SetInt(1)
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"

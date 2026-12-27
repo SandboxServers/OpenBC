@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 
+from game_windows import Window
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 
@@ -43,6 +45,15 @@ class StockGame:
         self.next = 0
         self.acts = 0
         self.process = None
+        # The host on the left, the players beside it.
+        slot = {"dedi": 0, "client": 1}.get(self.role, 2)
+        self.what = ("Host" if self.role == "dedi" else
+                     f"Player {options[options.index('-Name') + 1]}") + ", original game"
+        self.window = Window(self.exe, slot, self.what)
+
+    def doing(self, text):
+        """Say in the title of its window what this copy is for or busy with."""
+        self.window.title = f"{self.what} - {text}"
 
     def __enter__(self):
         for name in ("pilot.cfg", "orders.cfg"):
@@ -143,6 +154,7 @@ class StockGame:
 
     def poll(self):
         """Collect what was reported since the last time."""
+        self.window.update()
         try:
             with open(os.path.join(self.folder, "pilot.cfg"), encoding="latin-1") as f:
                 text = f.read()
@@ -223,6 +235,9 @@ def main():
     else:
         game = client(a.lab, a.log, a.launcher, a.address, a.name,
                       ship=a.ship, at=a.at, do=a.do, target=a.target)
+    game.doing({0: "running", 1: "measuring ships", 2: "measuring hull shapes",
+                3: "watching ships and torpedoes"}.get(a.survey, "running")
+               + f", {a.seconds:.0f} s")
     with game:
         end = time.time() + a.seconds
         while time.time() < end and game.process.poll() is None:
