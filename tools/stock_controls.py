@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -67,6 +68,19 @@ def fight(alpha, ended, until):
     return None
 
 
+def query(port):
+    """What the game's list of servers is told about the server on this port."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(3)
+    try:
+        s.sendto(b"\\status\\", ("127.0.0.1", port))
+        return s.recv(4096).decode("latin-1")
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
 def digest(*paths):
     """A short mark for the contents of files and folders, None if one is not there."""
     mark = hashlib.sha256()
@@ -111,7 +125,7 @@ def run(a):
     os.environ.pop("OPENBC_CLOCK_KEEP_ALL", None)
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
-    games, programs, links = [], [], []
+    games, programs, links, left = [], [], [], []   # left: crashes of games gone
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -151,12 +165,29 @@ def run(a):
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
 
-    def join_beta():
+    joins = {"Alpha": 0, "Beta": 0}
+
+    def log_of(name):
+        """A log of its own for every time somebody joins."""
+        joins[name] += 1
+        return path(name.lower() + (str(joins[name]) if joins[name] > 1 else "") + ".log")
+
+    def join_alpha():
+        alpha = start(stock_lab.client(a.lab, log_of("Alpha"), a.launcher,
+                                       copy=a.copy, **pilot("Alpha")))
+        if not alpha.state("flying", 40):
+            raise SystemExit("Alpha got no ship")
+        return alpha
+
+    def join_beta(choosing=False):
         if a.other == "client":
-            beta = start(stock_lab.client(a.lab, path("beta.log"), a.launcher,
-                                          copy="client2", **pilot("Beta")), "127.0.0.2")
-            if not beta.state("flying", 40):
-                raise SystemExit("Beta got no ship")
+            orders = pilot("Beta")
+            if choosing:
+                orders["ship"] = 0
+            beta = start(stock_lab.client(a.lab, log_of("Beta"), a.launcher,
+                                          copy="client2", **orders), "127.0.0.2")
+            if not beta.state("choosing" if choosing else "flying", 40):
+                raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             return beta
         program("openbc-bot.exe", "--join", f"127.0.0.1:{a.port}", "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
@@ -166,6 +197,17 @@ def run(a):
                 "--track", path("beta.tsv"), "--capture", path("messages.txt"), "-v",
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
         return None
+    def crowd(count, seconds, ship, at):
+        """Bots, Gamma and on, that leave by themselves."""
+        crowds.append(None)
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
+                "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
+                "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
+                "--weapons", "none", "--duration", str(seconds))
+
+    crowds = []
     try:
         if a.server == "ours":
             program("openbc-server.exe", "-p", str(a.port), "--no-master",
@@ -182,14 +224,12 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
-        if a.link:                              # the players go through it, the server not
+        if a.link or a.tap:                     # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *a.link).__enter__())
+            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), record=path(
+                "wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
-        alpha = start(stock_lab.client(a.lab, path("alpha.log"), a.launcher,
-                                       copy=a.copy, **pilot("Alpha")))
-        if not alpha.state("flying", 40):
-            raise SystemExit("Alpha got no ship")
+        alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
         sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
@@ -201,6 +241,7 @@ def run(a):
                 g.doing(f"{a.scene}: {what}", server)
                 g.window.update()
             words = what.split()
+            step = {"what": what, "began": time.time()}
             if words[0] == "restart":
                 # Only the host has a button for it; to ours the first player is that.
                 answer = (alpha if a.server == "ours" else dedi).act("restart")
@@ -216,24 +257,56 @@ def run(a):
                 print(f"after {time.time() - began:.1f} s")
                 answer = "over" if over else "never over"
             elif words[0] == "join":
-                beta = join_beta()
-                sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
-                marks["beta"] = 0           # a bot has no game to look into
+                name = words[1].lower()
+                if name == "alpha":
+                    alpha = sides["alpha"] = join_alpha()
+                else:
+                    beta = join_beta("choosing" in words)
+                    if beta:                    # a bot has no game to look into
+                        sides["beta"] = beta
+                marks[name] = 0
                 answer = "joined"
             elif words[0] == "leave":
-                beta.act("quit", 3)         # killed, it would stay in the game a while
+                gone = sides.pop(words[1].lower())
+                gone.act("quit", 3)         # killed, it would stay in the game a while
                 try:
-                    beta.process.wait(20)
+                    gone.process.wait(20)
                 except subprocess.TimeoutExpired:
-                    print("Beta did not quit by itself")
-                beta.__exit__()
-                games.remove(beta)
-                sides = {"alpha": alpha}
+                    print(f"{words[1]} did not quit by itself")
+                gone.__exit__()
+                left.append(gone.crashes())
+                games.remove(gone)
                 answer = "left"
-            elif words[0] == "do":
-                alpha.order(do=words[1], target="Beta")
+            elif words[0] == "drop":        # gone without a word, as on a dead line
+                gone = sides.pop(words[1].lower())
+                gone.__exit__()
+                left.append(gone.crashes())
+                games.remove(gone)
+                since = time.time()
+                out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
+                                 words[1] not in f[3], 120)
+                step["gone after"] = round(float(out[1]) - since, 1) if out else None
+                print(f"{words[1]} was out of the list after {step['gone after']} s")
+                answer = "gone" if out else "never gone"
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z]
+                crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
+                answer = "started"
+            elif words[0] == "query":
+                step["reply"] = query(a.port)
+                answer = "answered" if step["reply"] else "silent"
+            elif words[0] == "order":       # order NAME WHAT [TARGET]: as "do", for either
+                sides[words[1].lower()].order(do=words[2], target=words[3] if words[3:]
+                                              else "nearest")
                 answer = "ordered"
-                if len(words) > 2:
+            elif words[0] == "ship":        # ship NAME N: what to take at the next menu
+                sides[words[1].lower()].order(ship=int(words[2]))
+                answer = "ordered"
+            elif words[0] == "wait":
+                answer = "waited"
+            elif words[0] == "do":
+                alpha.order(do=words[1], target=words[2] if len(words) == 3 else "Beta")
+                answer = "ordered"
+                if len(words) > 3:
                     lost = lambda f, n=words[3], after=time.time(): (
                         f[2] == "ship" and f[3] == n and f[14] == "1" and
                         float(f[1]) > after)
@@ -243,8 +316,9 @@ def run(a):
                 answer = beta.act(" ".join(words[1:]))
             else:
                 answer = alpha.act(what)
+            step["watched"] = time.time()
             watch(seconds)
-            step = {"what": what, "answer": answer}
+            step["answer"], step["ended"] = answer, time.time()
             for n, g in sides.items():
                 new = g.lines[marks[n]:]
                 ships = {}
@@ -267,7 +341,7 @@ def run(a):
                            "errors": [f[3] for f in new if f[2] == "error"]}
             done.append(step)
             print(f"{what}: {answer}")
-        crashes = sum(g.crashes() for g in games)
+        crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
         for g in reversed(games):
@@ -456,7 +530,7 @@ def invalid(steps, scene, bot=False):
         what, words = rule["do"], rule["do"].split()
         if words[0] == "join":
             there.add(words[1])
-        elif words[0] == "leave":
+        elif words[0] in ("leave", "drop"):
             there.discard(words[1])
         for side in SCREENS:
             s = step.get(side)
@@ -493,6 +567,21 @@ def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
 
+def without(step, side, rule):
+    """A screen without the scores of those the rule sets apart: ours keeps the score of
+    a player who comes back, on purpose (JOIN-22)."""
+    s, numbers = step[side], []
+    for name in rule.get("apart", ()):
+        numbers.append(number(s, name))
+    if not any(numbers):
+        return step
+    words = []
+    for part in (s["scores"] or "").split(" "):
+        words.append(",".join(x for x in part.split(",")
+                              if x and int(x.partition(":")[0]) not in numbers))
+    return {**step, side: {**s, "scores": " ".join(words)}}
+
+
 def grade(rules, tolerance, runs):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step (events that are wrong, and unclear), (numbers that are wrong, and unclear)."""
@@ -507,8 +596,8 @@ def grade(rules, tolerance, runs):
                     events[1].append(f"{side}: '{event}' did not happen on the original")
                 elif not there[-1]:
                     events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [seen(step, side, rule["look"], run[i - 1] if i else None)
-                      for step, run in zip(steps, runs)]
+            values = [seen(without(step, side, rule), side, rule["look"],
+                           run[i - 1] if i else None) for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: {either(known)} | {ours}"
@@ -518,7 +607,8 @@ def grade(rules, tolerance, runs):
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
                     numbers[0].append(line)
-            values = [measured(step, side, rule["look"]) for step in steps]
+            values = [measured(without(step, side, rule), side, rule["look"])
+                      for step in steps]
             for key in dict.fromkeys(k for v in values for k in v):
                 have = [key in v for v in values]
                 if not all(have):
@@ -592,13 +682,18 @@ def compare(one, two, more=(), name=None):
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
-    first = None
+    first, done_steps = None, []
     count = {"right event": [0, 0], "right number": [0, 0]}
     for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
             n[1] += bool(part[1])
+        for side in [x for x in SCREENS if rule.get("apart") and runs[-1][len(done_steps)].get(x)]:
+            theirs, ours = (run[len(done_steps)][side]["scores"] for run in (runs[0], runs[-1]))
+            if theirs != ours:
+                print(f"          (apart, JOIN-22) {side} sees scores: {theirs} | {ours}")
+        done_steps.append(rule)
         first = first or wrong and rule["do"]
         print(("DIFFERS " if wrong else "unclear " if unclear else "same    ") + rule["do"])
         for line in wrong + ["(unclear) " + x for x in unclear]:
@@ -629,6 +724,8 @@ def main():
                     help="let the games have Windows' own clocks (needs --launcher)")
     ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
                     help="packets are this many ms late, not all equally, as on a network")
+    ap.add_argument("--tap", action="store_true",
+                    help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
                     help="for tests side by side: each its own port and its own LAB")
     ap.add_argument("--lane", type=int, default=0, help="where its windows go: 0, 1, 2...")

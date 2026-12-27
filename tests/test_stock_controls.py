@@ -23,18 +23,23 @@ def play(name):
     ships = {n: {"gear": {"power": ["100"] * 12}, "hull": 100.0, "shields": [100.0] * 6,
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
     score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
-    state = "flying"
+    state, bots = "flying", []
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
         if words[0] == "join":
             there.append(words[1])
-        elif words[0] == "leave":
+        elif words[0] in ("leave", "drop"):
             there.remove(words[1])
             numbers[words[1]] += 1          # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
-            if who == "round":
+            if who not in NUMBERS and who != "round":      # a bot of a crowd
+                if what[0] == "here":
+                    bots.append(who)
+                elif who in bots:
+                    bots.remove(who)
+            elif who == "round":
                 state = "round over" if what[0] == "over" else "flying"
             elif what[0] == "hull" and what[1] == "falls":
                 ships[who]["hull"] -= 8.0
@@ -61,7 +66,8 @@ def play(name):
             step[n.lower()] = {
                 "silent": 0.5, "state": state, "map": "Multi3", "errors": [],
                 "messages": copy.deepcopy(heard[n]),
-                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]),
+                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
+                                    + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
                 "scores": " ".join(",".join(f"{numbers[x]}:{score[x][k]}" for x in there)
                                    for k in ("kills", "deaths", "points")),
                 "ships": {x: {"gear": " ".join(
@@ -385,6 +391,8 @@ def main():
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
+        if not any(r["events"] for r in versions[0]["steps"]):
+            continue                # only packets are looked at
         idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
                 if undone(run, i)[i]["alpha"] != run[i]["alpha"]
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]

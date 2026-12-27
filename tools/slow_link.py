@@ -4,7 +4,9 @@ each a little late, and not all equally so.
 
   with slow_link.Link(LISTEN, SERVER_PORT, 2, 40): ...    between 2 and 40 ms late
 
-Used by stock_controls.py --link. Packets can overtake each other, none are lost.
+Used by stock_controls.py --link and --tap. Packets can overtake each other. With
+"lose", that part of all packets is lost. With "record", every packet is written down as
+it came in, for tools/wire_view.py: seconds, S>C or C>S, the player's address, hex.
 """
 import heapq
 import random
@@ -15,7 +17,8 @@ import time
 
 
 class Link:
-    def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1):
+    def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
+                 lose=0.0, record=None):
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
         self.front = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.front.bind((address, listen))
@@ -23,7 +26,9 @@ class Link:
         self.players = {}                       # where a player is -> the socket we use for it
         self.owners = {}
         self.late = []
-        self.passed = 0
+        self.passed = self.lost = 0
+        self.lose = lose
+        self.record = open(record, "w", encoding="ascii", newline="\n") if record else None
         self.on = True
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -36,8 +41,18 @@ class Link:
         self.thread.join(2)
         for s in [self.front, *self.owners]:
             s.close()
+        if self.record:
+            self.record.close()
+
+    def note(self, way, player, data):
+        if self.record:
+            self.record.write(f"{time.time():.3f}\t{way}\t{player[0]}:{player[1]}\t"
+                              f"{data.hex()}\n")
 
     def later(self, sock, data, to):
+        if self.lose and self.random.random() < self.lose:
+            self.lost += 1
+            return
         self.passed += 1
         due = time.perf_counter() + self.random.uniform(self.least, self.most)
         heapq.heappush(self.late, (due, self.passed, sock, data, to))
@@ -52,6 +67,7 @@ class Link:
                 except OSError:                 # the other end has gone
                     continue
                 if sock is not self.front:
+                    self.note("S>C", self.owners[sock], data)
                     self.later(self.front, data, self.owners[sock])
                     continue
                 if came_from not in self.players:
@@ -59,6 +75,7 @@ class Link:
                     own.bind((came_from[0], 0))     # the server tells players by address
                     self.players[came_from] = own
                     self.owners[own] = came_from
+                self.note("C>S", came_from, data)
                 self.later(self.players[came_from], data, self.server)
             while self.late and self.late[0][0] <= time.perf_counter():
                 _, _, sock, data, to = heapq.heappop(self.late)
