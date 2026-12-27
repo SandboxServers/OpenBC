@@ -84,7 +84,7 @@ static void test_kill_all_servers(void)
 #else
     for (int i = 0; i < g_server_count; i++) {
         if (g_server_pids[i] > 0) {
-            kill(g_server_pids[i], SIGTERM);
+            kill(g_server_pids[i], SIGKILL);
             waitpid(g_server_pids[i], NULL, 0);
             g_server_pids[i] = -1;
         }
@@ -262,6 +262,8 @@ static void test_server_stop(bc_test_server_t *srv)
 
     if (srv->pid > 0) {
         kill(srv->pid, SIGTERM);
+        usleep(50000);
+        kill(srv->pid, SIGTERM);    /* do not wait for clients that are gone */
         waitpid(srv->pid, NULL, 0);
         srv->pid = -1;
     }
@@ -292,6 +294,7 @@ typedef struct {
     int          introductions[16];
     int          strangers;  /* 0x17 joins naming a player not yet introduced */
     bool         skip_game_acks, skip_identity_acks;
+    int          boot_reason;      /* sent away: the reason, else 0 */
     char         name[32];
     u8           recv_buf[2048];
     int          recv_len;
@@ -392,6 +395,14 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
         tc_note_identity(c, msg->payload, msg->payload_len);
         return false;
     }
+    if (msg->type == BC_TRANSPORT_CONNECT || msg->type == BC_TRANSPORT_BOOT ||
+        msg->type == BC_TRANSPORT_CONNECT_ACK) {
+        if (msg->payload_len >= 3)
+            tc_send_low_ack(c, (u16)(msg->payload[1] | (msg->payload[2] << 8)));
+        if (msg->type == BC_TRANSPORT_BOOT && msg->payload_len >= 5)
+            c->boot_reason = msg->payload[3];
+        return false;
+    }
     if (msg->type == BC_TRANSPORT_RELIABLE && msg->payload_len >= 18 &&
         msg->payload[0] == BC_OP_DELETE_PLAYER_UI && msg->payload[5] == 0xF1 &&
         (msg->payload[17] >= 16 || c->introductions[msg->payload[17]] == 0))
@@ -414,17 +425,17 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
 static int tc_build_real_checksum(u8 *buf, int buf_size, u8 round,
                                     const bc_client_dir_scan_t *scan)
 {
-    /* ref_hash = dir_hash for consistency with real BC client */
+    const u32 version = string_hash("60");    /* sent with round 0 */
     if (round == 2 && scan->subdir_count > 0) {
         return bc_client_build_checksum_resp_recursive(
             buf, buf_size, round,
-            scan->dir_hash, scan->dir_hash,
+            version, scan->dir_hash,
             scan->files, scan->file_count,
             scan->subdirs, scan->subdir_count);
     }
     return bc_client_build_checksum_resp(
         buf, buf_size, round,
-        scan->dir_hash, scan->dir_hash,
+        version, scan->dir_hash,
         scan->files, scan->file_count);
 }
 

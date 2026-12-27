@@ -2,6 +2,7 @@
 
 #include "openbc/cipher.h"
 #include "openbc/client_transport.h"
+#include "openbc/handshake.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/track.h"
@@ -24,7 +25,7 @@
 #define RESEND_MS          1000
 #define RESEND_LIMIT       8
 #define QUIET_LIMIT_MS     10000  /* say something before the host gives us up */
-#define SILENCE_LIMIT_MS   30000
+#define SILENCE_LIMIT_MS   45000
 
 /* First checksum round's reference value: identifies game version 1.1 */
 #define VERSION_1_1_HASH   0x7E0CE243u
@@ -322,7 +323,8 @@ static void close_client(bot_client_t *c, const char *why)
     snprintf(c->reason, sizeof(c->reason), "%s", why);
 }
 
-void bot_client_leave(bot_client_t *c)
+/* Say goodbye, as a stock client does also when it is sent away. */
+static void leave(bot_client_t *c, const char *why)
 {
     if (c->state == BOT_JOINING || c->state == BOT_IN_GAME) {
         /* Its number, then slot and address, as a stock client quits */
@@ -331,7 +333,24 @@ void bot_client_leave(bot_client_t *c)
         memcpy(body + 1, &c->local_ip, 4);
         send_low(c, BC_TRANSPORT_CONNECT_ACK, body, (int)sizeof(body));
     }
-    close_client(c, "left the game");
+    close_client(c, why);
+}
+
+void bot_client_leave(bot_client_t *c)
+{
+    leave(c, "left the game");
+}
+
+static const char *boot_reason(int reason)
+{
+    switch (reason) {
+    case BC_BOOT_TIMED_OUT:      return "timed out";
+    case BC_BOOT_WRONG_PASSWORD: return "wrong password";
+    case BC_BOOT_SERVER_FULL:    return "too many players";
+    case BC_BOOT_BY_HOST:        return "removed by the host";
+    case BC_BOOT_BANNED:         return "banned";
+    default:                     return "disconnected";
+    }
 }
 
 /* --- Joining --- */
@@ -393,17 +412,19 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
         answer_checksum(c, p, len);
         return;
     case BC_OP_VERSION_MISMATCH:
-        close_client(c, "refused: the host runs another game version");
-        return;
-    case BC_OP_SYS_CHECKSUM_FAIL:
-        close_client(c, "refused: the host's game files differ from ours "
-                        "(try --game-dir)");
-        return;
-    case BC_OP_BOOT_PLAYER: {
-        char why[64];
-        snprintf(why, sizeof(why), "removed by the host (reason %d)",
-                 len > 1 ? p[1] : -1);
-        close_client(c, why);
+    case BC_OP_SYS_CHECKSUM_FAIL: {
+        /* [opcode][length:u16][our file, or the host's version] */
+        int n = len >= 3 ? p[1] | (p[2] << 8) : 0;
+        char why[sizeof(c->reason)];
+        if (n > len - 3) n = len > 3 ? len - 3 : 0;
+        if (n > 40) n = 40;
+        if (p[0] == BC_OP_VERSION_MISMATCH)
+            snprintf(why, sizeof(why), "refused: the host runs version %.*s",
+                     n, (const char *)p + 3);
+        else
+            snprintf(why, sizeof(why), "refused: %.*s differs (try --game-dir)",
+                     n, (const char *)p + 3);
+        leave(c, why);
         return;
     }
     case BC_OP_SETTINGS:
@@ -485,6 +506,13 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
         c->wire_slot = m->payload[3];
         c->state = BOT_JOINING;
         send_identity(c);
+    } else if (m->type == BC_TRANSPORT_BOOT && m->payload_len >= 5) {
+        /* [flags][counter:u16][reason][player] */
+        if (m->payload[4] == c->wire_slot) {
+            char why[64];
+            snprintf(why, sizeof(why), "refused: %s", boot_reason(m->payload[3]));
+            leave(c, why);
+        }
     } else if (m->type == BC_TRANSPORT_DISCONNECT ||
                m->type == BC_TRANSPORT_CONNECT_ACK) {
         close_client(c, "the host closed the connection");

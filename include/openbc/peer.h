@@ -14,11 +14,15 @@
  *
  * BC supports up to 6 players. Each peer progresses through states:
  *   EMPTY -> CONNECTING -> CHECKSUMMING -> LOBBY -> IN_GAME -> (disconnect)
+ * One who comes between two rounds is WAITING before CHECKSUMMING; one who was told
+ * to go is REFUSED until he does.
  */
 
 typedef enum {
     PEER_EMPTY,               /* Slot is available */
     PEER_CONNECTING,          /* Connection handshake in progress */
+    PEER_REFUSED,             /* Told why, still to leave */
+    PEER_WAITING,             /* Connected, the next round has yet to begin */
     PEER_CHECKSUMMING,        /* Running 4-round checksum validation */
     PEER_CHECKSUMMING_FINAL,  /* Waiting for 0xFF checksum round response */
     PEER_LOBBY,               /* In lobby, waiting for game start */
@@ -48,22 +52,22 @@ typedef struct {
     bc_addr_t         addr;
     u32               last_recv_time;  /* Timestamp of last received packet (ms) */
     u8                checksum_round;  /* Current checksum round (0-3) */
-    u16               reliable_seq_out; /* Next outgoing reliable sequence number */
     i32               object_id;       /* Player's ship object ID (-1 if none) */
     u32               connect_time;    /* GetTickCount() when peer connected */
+    u32               connect_key;     /* The client's random number for this attempt */
+    u32               state_time;      /* When it began to wait, or was refused */
     char                name[32];        /* Player name */
     bool                renamed;         /* Somebody here had the name already */
     u8                  keepalive_data[64]; /* Cached client keepalive payload for echo */
     int                 keepalive_len;     /* Length of cached keepalive (0 = none) */
-    u8                  spawn_payload[256]; /* Cached ObjCreateTeam for late-join forwarding */
+    u8                  spawn_payload[512]; /* Cached ObjCreateTeam for late-join forwarding */
     int                 spawn_len;         /* 0 = no ship spawned yet */
     i32                 score;             /* Preserved across disconnect for rejoin */
     i32                 kills;             /* Kill count */
     i32                 deaths;            /* Death count */
     bc_inbox_t          inbox;           /* Reliable messages coming in */
-    bc_reliable_queue_t reliable_out;    /* Outgoing reliable delivery queue */
-    bc_reliable_queue_t identity_out;    /* Other players' identities, until ACKed */
-    u16                 identities_sent; /* Numbers the entries of identity_out */
+    bc_reliable_queue_t reliable_out;    /* Game messages sent, until ACKed */
+    bc_reliable_queue_t system_out;      /* The transport's own: who is who, goodbyes */
     bc_outbox_t         outbox;          /* Outgoing message accumulator */
 
     /* Server-authoritative ship state (Phase E) */

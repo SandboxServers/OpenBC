@@ -12,6 +12,12 @@ static u32 hex_to_u32(const char *s)
     return (u32)strtoul(s, NULL, 16);
 }
 
+/* Copy a text, cut to fit; empty if there is none. */
+static void copy_text(char *out, size_t size, const char *text)
+{
+    snprintf(out, size, "%s", text ? text : "");
+}
+
 /* Parse a JSON file array into manifest file entries.
  * Returns number of files parsed, or -1 on error. */
 static int parse_files(const json_value_t *arr,
@@ -26,6 +32,7 @@ static int parse_files(const json_value_t *arr,
 
     for (size_t i = 0; i < count; i++) {
         const json_value_t *f = json_array_get(arr, i);
+        copy_text(out[i].name, sizeof(out[i].name), json_string(json_get(f, "filename")));
         out[i].name_hash    = hex_to_u32(json_string(json_get(f, "name_hash")));
         out[i].content_hash = hex_to_u32(json_string(json_get(f, "content_hash")));
     }
@@ -45,6 +52,7 @@ static int parse_subdirs(const json_value_t *arr,
 
     for (size_t i = 0; i < count; i++) {
         const json_value_t *sd = json_array_get(arr, i);
+        copy_text(out[i].name, sizeof(out[i].name), json_string(json_get(sd, "name")));
         out[i].name_hash = hex_to_u32(json_string(json_get(sd, "name_hash")));
 
         const json_value_t *files = json_get(sd, "files");
@@ -103,6 +111,8 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
     /* Extract version hash */
     const char *vh = json_string(json_get(root, "version_string_hash"));
     manifest->version_hash = hex_to_u32(vh);
+    copy_text(manifest->version, sizeof(manifest->version),
+              json_string(json_get(root, "version_string")));
 
     /* Parse directories array */
     const json_value_t *dirs = json_get(root, "directories");
@@ -118,6 +128,7 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
         const json_value_t *d = json_array_get(dirs, i);
         bc_manifest_dir_t *md = &manifest->dirs[i];
 
+        copy_text(md->path, sizeof(md->path), json_string(json_get(d, "path")));
         md->dir_name_hash = hex_to_u32(json_string(json_get(d, "dir_name_hash")));
         md->recursive = json_bool(json_get(d, "recursive"));
 

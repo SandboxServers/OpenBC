@@ -14,32 +14,79 @@
 #  include <windows.h>
 #endif
 
+static void put_message(int peer_slot, const u8 *msg, int len)
+{
+    bc_outbox_t *outbox = &g_peers.peers[peer_slot].outbox;
+    if (bc_outbox_add_message(outbox, msg, len)) return;
+    bc_flush_peer(peer_slot);
+    bc_outbox_add_message(outbox, msg, len);
+}
+
+static void queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
+                          const u8 *payload, int payload_len)
+{
+    const bc_reliable_entry_t *e = bc_reliable_add(q, type, payload, payload_len,
+                                                   bc_ms_now());
+    if (!e) {
+        LOG_WARN("send", "slot=%d has %d messages unacknowledged, another of %d bytes "
+                 "dropped", peer_slot, q->count, payload_len);
+        return;
+    }
+    for (; e; e = e->next) put_message(peer_slot, e->data, e->len);
+}
+
 void bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
+    queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
+                  BC_TRANSPORT_RELIABLE, payload, payload_len);
+}
+
+void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len)
+{
+    queue_tracked(peer_slot, &g_peers.peers[peer_slot].system_out, type, body, len);
+}
+
+int bc_put_overdue(bc_reliable_queue_t *q, bc_outbox_t *outbox, u32 now_ms)
+{
+    int n = 0;
+    for (bc_reliable_entry_t *e = bc_reliable_due(q, NULL, now_ms); e;
+         e = bc_reliable_due(q, e, now_ms)) {
+        if (!bc_outbox_add_message(outbox, e->data, e->len)) break;
+        bc_reliable_resent(e, now_ms);
+        g_stats.reliable_retransmits++;
+        n++;
+    }
+    return n;
+}
+
+/* One packet at a time, oldest first: a player who answers nothing for a while must
+ * not cost the others their share of the line. */
+void bc_resend_overdue(int peer_slot, u32 now_ms)
+{
     bc_peer_t *peer = &g_peers.peers[peer_slot];
-    u16 seq = peer->reliable_seq_out++;
+    int lost = bc_reliable_give_up(&peer->system_out, now_ms) +
+               bc_reliable_give_up(&peer->reliable_out, now_ms);
+    if (lost > 0)
+        LOG_WARN("send", "slot=%d never acknowledged %d messages, given up",
+                 peer_slot, lost);
+    if (!bc_reliable_due(&peer->system_out, NULL, now_ms) &&
+        !bc_reliable_due(&peer->reliable_out, NULL, now_ms)) return;
 
-    /* Track for retransmission -- log if queue is full or payload exceeds limit */
-    if (!bc_reliable_add(&peer->reliable_out, payload, payload_len,
-                         seq, bc_ms_now())) {
-        LOG_WARN("send", "reliable retransmit queue full or oversized payload "
-                 "(slot=%d len=%d) -- message sent once, no retransmit",
-                 peer_slot, payload_len);
-    }
-
-    if (!bc_outbox_add_reliable(&peer->outbox, payload, payload_len, seq)) {
-        bc_flush_peer(peer_slot);
-        if (!bc_outbox_add_reliable(&peer->outbox, payload, payload_len, seq)) {
-            LOG_WARN("send", "outbox still full after flush, reliable msg dropped "
-                     "(slot=%d seq=%u len=%d)",
-                     peer_slot, (unsigned)seq, payload_len);
-        }
-    }
+    bc_flush_peer(peer_slot);
+    int n = bc_put_overdue(&peer->system_out, &peer->outbox, now_ms) +
+            bc_put_overdue(&peer->reliable_out, &peer->outbox, now_ms);
+    LOG_TRACE("send", "slot=%d %d messages sent again", peer_slot, n);
+    bc_flush_peer(peer_slot);
 }
 
 void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
+    if (3 + payload_len > BC_RELIABLE_PART_SIZE) {
+        /* Has to go in parts, and those are always reliable, as in the original. */
+        bc_queue_reliable(peer_slot, payload, payload_len);
+        return;
+    }
     if (!bc_outbox_add_unreliable(&peer->outbox, payload, payload_len)) {
         bc_flush_peer(peer_slot);
         if (!bc_outbox_add_unreliable(&peer->outbox, payload, payload_len)) {
@@ -47,21 +94,6 @@ void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)
                      "(slot=%d len=%d)",
                      peer_slot, payload_len);
         }
-    }
-}
-
-void bc_send_unreliable_direct(const bc_addr_t *to,
-                               const u8 *payload, int payload_len)
-{
-    u8 pkt[BC_MAX_PACKET_SIZE];
-    int len = bc_transport_build_unreliable(pkt, sizeof(pkt),
-                                            payload, payload_len);
-    if (len > 0) {
-        bc_packet_t trace;
-        if (bc_transport_parse(pkt, len, &trace))
-            bc_log_packet_trace(&trace, -1, "SEND");
-        alby_cipher_encrypt(pkt, (size_t)len);
-        bc_socket_send(&g_socket, to, pkt, len);
     }
 }
 

@@ -78,12 +78,6 @@ int bc_transport_build_ack(u8 *out, int out_size, u16 seq, u8 flags);
  * slot is 1-based. Returns packet length (12), or -1 on error. */
 int bc_transport_build_connect_ack(u8 *out, int out_size, u8 slot, u32 ip_be);
 
-/* Build a shutdown notification packet (ConnectAck format with status=disconnect).
- * Sent to each peer on graceful server shutdown.
- * Format: [dir=0x01][count=1][0x05][0x0A][0xC0][0x00][0x00][slot][ip_be:4]
- * Returns packet length, or -1 on error. */
-int bc_transport_build_shutdown_notify(u8 *out, int out_size, u8 slot, u32 ip_be);
-
 /* --- Outbox: multi-message packet accumulator --- */
 
 /* Outbox accumulates multiple transport messages into a single UDP packet.
@@ -107,6 +101,9 @@ bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len);
 
 /* Queue a reliable game message. Returns true on success, false if no room. */
 bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16 seq);
+
+/* Queue a message that has its header already, as bc_reliable_add() makes them. */
+bool bc_outbox_add_message(bc_outbox_t *outbox, const u8 *msg, int len);
 
 /* Queue an ACK for a received reliable message. Returns true on success. */
 bool bc_outbox_add_ack(bc_outbox_t *outbox, u16 seq, u8 flags);
