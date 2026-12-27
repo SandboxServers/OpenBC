@@ -885,6 +885,15 @@ def Act(pShip, sWhat, lArgs):
             pCloak.StartCloaking()
         else:
             pCloak.StopCloaking()
+    elif sWhat == "tow":                # as the button for the beam does it
+        pTractors = pShip.GetTractorBeamSystem()
+        if string.atoi(lArgs[0]):
+            pTractors.StartFiring(pShip.GetTarget(), pShip.GetTargetOffsetTG())
+        else:
+            pTractors.StopFiring()
+    elif sWhat == "battery":
+        pPower = pShip.GetPowerSubsystem()
+        return "%.0f %.0f" % (pPower.GetMainBatteryPower(), pPower.GetBackupBatteryPower())
     elif sWhat == "tractor":
         pShip.GetTractorBeamSystem().SetMode(string.atoi(lArgs[0]))
     elif sWhat == "alert":

@@ -2,11 +2,12 @@
 """What planets, suns and nebulae do to ships and shots, on either server.
 
     python tools/stock_world.py LAB --launcher openbc-play.exe --bin build-win \\
-        --server ours|stock --scene planet|sun|nebula --out DIR [--port PORT]
+        --server ours|stock --scene planet|sun|nebula|tow --out DIR [--port PORT]
 
 planet: shots at a ship behind a planet and at the same ship in the open, then into the
 planet. sun: along it, low, one ship with its shields up and one without. nebula: a
-minute in the one that burns, the same. What was seen goes to steps.json and the screen.
+minute in the one that burns, the same. tow: a tractor beam on a ship at rest and on one
+that flies. What was seen goes to steps.json and the screen.
 """
 
 import argparse
@@ -21,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_lab                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VORCHA, SOVEREIGN = 7, 5
+GALAXY, SOVEREIGN, VORCHA, MARAUDER = 3, 5, 7, 9
 
 
 class Table:
@@ -176,7 +177,41 @@ def nebula(table):
     burn(table, alpha, beta, 60)
 
 
-SCENES = {"planet": (planet, 2), "sun": (sun, 4), "nebula": (nebula, 6)}
+def look(table, alpha, beta, what, times, every=4):
+    """How far apart they are, how fast both go and what Alpha's batteries hold."""
+    rows = []
+    for _ in range(times):
+        table.watch(every)
+        a, b = alpha.last("ship", "Alpha"), beta.last("ship", "Beta")
+        gap = math.dist([float(x) for x in a[6:9]], [float(x) for x in b[6:9]])
+        speed = [round(math.hypot(*map(float, s[9:12])), 2) for s in (a, b)]
+        gear = alpha.last("gear", "Alpha")[4]
+        rows.append([round(gap, 1), *speed, alpha.act("battery"),
+                     gear.partition("tractor=")[2].split()[0]])
+    table.found[what] = rows
+
+
+def tow(table):
+    """A Marauder and a Galaxy ahead of it: at rest, then with either of them flying."""
+    alpha = table.player("Alpha", MARAUDER, "0 0 0")
+    beta = table.player("Beta", GALAXY, "0 50 0", "client2", "127.0.0.2")
+    table.watch(5)
+    table.found["aimed"] = alpha.act("target Beta")
+    look(table, alpha, beta, "before", 1)
+    table.found["beam on"] = alpha.act("tow 1")
+    look(table, alpha, beta, "towing one at rest", 10)
+    beta.act("fly 100")
+    look(table, alpha, beta, "it tries to get away", 6)
+    table.found["beam off"] = alpha.act("tow 0")
+    look(table, alpha, beta, "let go", 3)
+    beta.act("fly 0")
+    alpha.act("fly 100")
+    look(table, alpha, beta, "Alpha flies without the beam", 3)
+    alpha.act("tow 1")
+    look(table, alpha, beta, "Alpha flies with the beam", 3)
+
+
+SCENES = {"tow": (tow, 3), "planet": (planet, 2), "sun": (sun, 4), "nebula": (nebula, 6)}
 
 
 def main():
