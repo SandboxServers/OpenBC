@@ -14,7 +14,7 @@
 #   frags=N       kills that end the round, when hosting
 #   team=N        0 or 1, in a team game
 #   at=X Y Z      where to put the ship when it appears
-#   do=WHAT       hold, ram, phasers, torpedoes or attack
+#   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
 #   survey=2      when hosting: write down the shape of every ship's hull, once
@@ -627,6 +627,7 @@ def Fly(pShip):
     vCentre = App.TGPoint3()
     vCentre.SetXYZ(0, 0, 0)
     for sName, pSystem in (("phasers", pShip.GetPhaserSystem()),
+                           ("pulse", pShip.GetPulseWeaponSystem()),
                            ("torpedoes", pShip.GetTorpedoSystem())):
         if pSystem is None or App.IsNull(pSystem):
             continue
