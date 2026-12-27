@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**0 of 298 checks are closed.** 27 runs are on record.
+**0 of 326 checks are closed.** 27 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 10 | 3 | 7 |  |  |  |  |  |
-| M1 Host compatibility | 24 | 20 | 3 |  | 1 |  |  |  |
+| M0 Trust the laboratory | 10 | 1 | 9 |  |  |  |  |  |
+| M1 Host compatibility | 33 | 29 | 3 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
-| M3 Ship simulation | 32 | 30 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 73 | 66 | 2 |  | 5 |  |  |  |
-| M5 Multiplayer completeness | 31 | 25 | 4 |  | 1 | 1 |  |  |
-| M6 Release qualification | 26 | 24 | 2 |  |  |  |  |  |
-| **All** | **298** | **263** | **23** |  | **11** | **1** |  |  |
+| M3 Ship simulation | 35 | 32 | 3 |  |  |  |  |  |
+| M4 Combat simulation | 82 | 72 | 3 |  | 7 |  |  |  |
+| M5 Multiplayer completeness | 32 | 26 | 4 |  | 1 | 1 |  |  |
+| M6 Release qualification | 32 | 30 | 2 |  |  |  |  |  |
+| **All** | **326** | **285** | **27** |  | **13** | **1** |  |  |
 
 ## Confirmed differences
 
@@ -27,11 +27,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SPAWN-05 | Join after repeated hull hits and during death | Ours does not tell a late joiner of holes in a hull | #212 |
 | VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | Ours sends ten updates a second at every distance (Astra: 101 in 10 s at 80, 200, 280 and 400). The original sends fewer from 170, 228 and 343 on | #210 |
 | VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | Ours treats every viewer alike. The reference keeps the full rate for the own ship and the target, and sends a viewer without a ship less | #210 |
+| BEAM-07 | Hold the beam of each ship on a Sovereign from behind and from the side | Nine runs (k-teams, k-mates, k-frags): on ours the Sovereign's aft tubes fall to 17 to 24 percent, on the original they stay whole. Each ship has its own hit radius for beams, 0.08 to 0.25. Ours uses 0.25 for all. The kept runs show the difference and no check asks for it | #219 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | Tractor beams are passed on, but have no effect on the server's own ships | #213 |
 | TRACT-03 | Tow while accelerating, braking and banking | As TRACT-02 | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | As TRACT-02 | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | As TRACT-02 | #213 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | Points for one kill: about 1430 to 1700 on the original, 1427 to 1590 on ours. The Sovereign's inside gives way one heavy torpedo too early on ours in half the runs (run k-teams, issue #214). Two pairs on one map: 1522 and 1700 points on the original, 2050 both times on ours; 81 s against 140 s in the first. Our hull shapes were too coarse, so shots never reached the systems inside. Finer ones put that right | #214 |
+| DAMAGE-08 | Hit the hull next to a system that lies outside the model, such as the Sovereign's Aft Tractor 1 | The same nine runs: the original loses the Sovereign's Aft Tractor 1, ours at most 5 percent of it. The original moves the point where such a system is hurt to the surface of the hull. Ours tests its listed position | #219 |
 
 ## Could not be settled yet
 
@@ -47,7 +49,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12) |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls |  |
-| LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
+| LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host went silent for its last 72 s without a crash; to be repeated. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
@@ -58,13 +60,17 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
+| SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | From the source: our server passes on message 0x0A but does not apply it, so shields the player lowered still stop hits. To do: a run on both. | #217 |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
+| CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | From the source: on the original's host a planet or sun destroys a ship that touches it (Planet.cpp#L334, ShipClass.cpp#L2634). Our server has neither. To do: a run on both | #218 |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | The one paired run never reached the limit on either server. That it counts ten thousands of points comes from the original scripts and test runs of ours. The scene now starts Alpha afresh after each kill, to get there |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
+| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
+| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
 | AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
 
 ## Latest runs
