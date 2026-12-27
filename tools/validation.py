@@ -246,9 +246,13 @@ def main():
             wrong.append(f"{name} is out of date: run tools/validation.py report")
     for line in wrong:
         print(line)
+    cannot = collections.defaultdict(list)     # one line for each reason, not for each run
     for r in runs:
         if r["status"] == "Matched" and lacking(r):
-            print(f"note: run {r['run_id']} of {r['case_id']} cannot close it: {lacking(r)}")
+            cannot[lacking(r)].append(f"{r['run_id']} of {r['case_id']}")
+    for why, some in cannot.items():
+        print(f"note: {len(some)} matching runs cannot close their check, as one {why}: "
+              f"{some[0]} ... {some[-1]}")
     print(f"{len(checks)} checks, {len(runs)} runs, {len(wrong)} problems")
     return 1 if wrong else 0
 
