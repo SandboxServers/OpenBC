@@ -117,6 +117,31 @@ def Link():
         Log("network", sNew)
 
 
+# What the line on the menu says, which is where a player reads why he is not in a game.
+g_sTold = ""
+
+
+def Told():
+    global g_sTold
+    pTop = App.TopWindow_GetTopWindow()
+    if pTop is None or App.IsNull(pTop):
+        return
+    pWindow = App.MultiplayerWindow_Cast(pTop.FindMainWindow(App.MWT_MULTIPLAYER))
+    if pWindow is None or App.IsNull(pWindow):
+        return
+    pPane = pWindow.GetStatusWindow()
+    if pPane is None or App.IsNull(pPane):
+        return
+    pPane = App.TGPane_Cast(pPane.GetNthChild(0))
+    pLine = App.TGParagraph_Cast(pPane.GetNthChild(0))
+    kText = App.TGString()
+    pLine.GetString(kText)
+    sNew = kText.GetCString()
+    if sNew != g_sTold:
+        g_sTold = sNew
+        Log("told", sNew)
+
+
 def ReadOrders():
     global g_dOrders
     App.g_kConfigMapping.LoadConfigFile("orders.cfg")
@@ -282,6 +307,7 @@ def Pilot():
     global g_bPlaced, g_fImpulse
     try:
         Link()
+        Told()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()
@@ -303,6 +329,8 @@ def Pilot():
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
+            if Order("seats", ""):
+                pHosted.SetMaxPlayers(string.atoi(Order("seats", "")))
             Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers())
         if Multiplayer.MissionShared.g_bGameOver:
             State("round over")
@@ -610,7 +638,6 @@ def Finish(pMenus, iShip):
         pShared.SelectSystem(string.atoi(Order("system", "1")))
         pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
-        pShared.g_iPlayerLimit = string.atoi(Order("seats", "8"))
     if iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):
