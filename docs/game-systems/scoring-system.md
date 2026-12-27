@@ -1,8 +1,6 @@
-# Scoring System — Clean-Room Specification
+# Scoring System — Specification
 
-Behavioral specification for OpenBC's server-side multiplayer scoring system. Describes damage attribution, kill detection, score broadcasts, mission lifecycle, and end-game logic. Suitable for clean-room implementation.
-
-**Clean-room statement**: This specification is derived from observable network behavior, packet trace analysis, and the shipped Bridge Commander scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
+Behavioral specification for OpenBC's server-side multiplayer scoring system. Describes damage attribution, kill detection, score broadcasts, mission lifecycle, and end-game logic.
 
 See also:
 - [docs/game-systems/ship-death-lifecycle.md](ship-death-lifecycle.md) — kill-event signal source

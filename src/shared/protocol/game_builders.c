@@ -33,31 +33,35 @@ int bc_build_object_create_team(u8 *buf, int buf_size,
 }
 
 int bc_build_torpedo_fire(u8 *buf, int buf_size,
-                           i32 shooter_id, u8 subsys_index,
+                           i32 tube_id, u8 player_id,
                            f32 vx, f32 vy, f32 vz,
                            bool has_target, i32 target_id,
-                           f32 ix, f32 iy, f32 iz)
+                           bc_hull_point_t aim)
 {
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     if (!bc_buf_write_u8(&b, BC_OP_TORPEDO_FIRE)) return -1;
-    if (!bc_buf_write_i32(&b, shooter_id)) return -1;
-    if (!bc_buf_write_u8(&b, subsys_index)) return -1;
+    if (!bc_buf_write_i32(&b, tube_id)) return -1;
+    if (!bc_buf_write_u8(&b, player_id)) return -1;
 
-    u8 flags = has_target ? 0x02 : 0x00;
+    /* Bit 0 is set in every torpedo captured from a stock client. */
+    u8 flags = has_target ? 0x01 : 0x01 | BC_TORPEDO_NO_TARGET;
     if (!bc_buf_write_u8(&b, flags)) return -1;
     if (!bc_buf_write_cv3(&b, vx, vy, vz)) return -1;
 
     if (has_target) {
         if (!bc_buf_write_i32(&b, target_id)) return -1;
-        if (!bc_buf_write_cv4(&b, ix, iy, iz)) return -1;
+        if (!bc_buf_write_u8(&b, (u8)aim.dir_x)) return -1;
+        if (!bc_buf_write_u8(&b, (u8)aim.dir_y)) return -1;
+        if (!bc_buf_write_u8(&b, (u8)aim.dir_z)) return -1;
+        if (!bc_buf_write_u8(&b, aim.distance)) return -1;
     }
 
     return (int)b.pos;
 }
 
-int bc_build_beam_fire(u8 *buf, int buf_size,
+int bc_build_pulse_fire(u8 *buf, int buf_size,
                         i32 shooter_id, u8 flags,
                         f32 dx, f32 dy, f32 dz,
                         bool has_target, i32 target_id)
@@ -65,7 +69,7 @@ int bc_build_beam_fire(u8 *buf, int buf_size,
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    if (!bc_buf_write_u8(&b, BC_OP_BEAM_FIRE)) return -1;
+    if (!bc_buf_write_u8(&b, BC_OP_PULSE_FIRE)) return -1;
     if (!bc_buf_write_i32(&b, shooter_id)) return -1;
     if (!bc_buf_write_u8(&b, flags)) return -1;
     if (!bc_buf_write_cv3(&b, dx, dy, dz)) return -1;
@@ -110,12 +114,12 @@ int bc_build_destroy_obj(u8 *buf, int buf_size, i32 object_id)
     return (int)b.pos;
 }
 
-int bc_build_obj_not_found(u8 *buf, int buf_size, i32 object_id)
+int bc_build_verify_object(u8 *buf, int buf_size, i32 object_id)
 {
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    if (!bc_buf_write_u8(&b, BC_OP_OBJ_NOT_FOUND)) return -1;
+    if (!bc_buf_write_u8(&b, BC_OP_VERIFY_OBJECT)) return -1;
     if (!bc_buf_write_i32(&b, object_id)) return -1;
 
     return (int)b.pos;
@@ -142,18 +146,14 @@ int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_nam
 }
 
 int bc_build_chat(u8 *buf, int buf_size,
-                   u8 sender_slot, bool team, const char *message)
+                   i32 sender_id, bool team, const char *message)
 {
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     u8 opcode = team ? BC_MSG_TEAM_CHAT : BC_MSG_CHAT;
     if (!bc_buf_write_u8(&b, opcode)) return -1;
-    if (!bc_buf_write_u8(&b, sender_slot)) return -1;
-    /* 3 padding bytes */
-    if (!bc_buf_write_u8(&b, 0x00)) return -1;
-    if (!bc_buf_write_u8(&b, 0x00)) return -1;
-    if (!bc_buf_write_u8(&b, 0x00)) return -1;
+    if (!bc_buf_write_i32(&b, sender_id)) return -1;
     if (!bc_buf_write_u16(&b, (u16)strlen(message))) return -1;
     if (!bc_buf_write_bytes(&b, (const u8 *)message, strlen(message)))
         return -1;
@@ -378,28 +378,4 @@ int bc_build_event_forward(u8 *buf, int buf_size,
     }
 
     return total;
-}
-
-int bc_build_new_peer_connected(u8 *buf, int buf_size, u8 wire_peer_id)
-{
-    /* Connect-event broadcast (mechanism #3): rides the DeletePlayerUI (0x17)
-     * event transport carrying ET_NEW_PEER_CONNECTED (0x00060007).
-     * Wire format (18 bytes):
-     *   [0x17]                 opcode
-     *   [factory=0x866:i32]    base event factory class ID (LE)
-     *   [event=0x00060007:i32] ET_NEW_PEER_CONNECTED (LE)
-     *   [src=0:i32]            no source object at transport connect time
-     *   [tgt=0:i32]            no target object at transport connect time
-     *   [wire_peer_id:u8]      new peer's 1-based wire/network ID */
-    bc_buffer_t b;
-    bc_buf_init(&b, buf, (size_t)buf_size);
-
-    if (!bc_buf_write_u8(&b, BC_OP_DELETE_PLAYER_UI)) return -1;
-    if (!bc_buf_write_i32(&b, (i32)BC_FACTORY_DELETE_PLAYER_UI)) return -1;
-    if (!bc_buf_write_i32(&b, (i32)BC_EVENT_NEW_PEER_CONNECTED)) return -1;
-    if (!bc_buf_write_i32(&b, 0)) return -1;
-    if (!bc_buf_write_i32(&b, 0)) return -1;
-    if (!bc_buf_write_u8(&b, wire_peer_id)) return -1;
-
-    return (int)b.pos;
 }

@@ -8,7 +8,7 @@
  * Two test layers:
  *
  * 1. Network integration: a CardFreighter (species 16, no phaser/torpedo_tube
- *    subsystems) sends BeamFire over the wire.  The server must relay the
+ *    subsystems) sends PulseFire over the wire.  The server must relay the
  *    visual to all peers but skip damage (no BC_OP_PYTHON_EVENT emitted).
  *
  * 2. Unit: directly zero weapon subsystem HP and verify that
@@ -108,20 +108,17 @@ static bool drain_check_no_python_event(bc_test_client_t *c, int timeout_ms)
 }
 
 /* ======================================================================
- * Integration test: beam fire from weaponless ship
+ * Integration test: pulse fire from a ship without pulse weapons
  *
  * A CardFreighter (species 16) has no phaser or pulse_weapon subsystems.
- * When it sends BeamFire the server must:
+ * When it sends PulseFire the server must:
  *   (a) relay the visual to all peers (bc_relay_to_others runs first), AND
  *   (b) skip server-side damage (no BC_OP_PYTHON_EVENT reaches the target).
  *
- * This exercises the new subsystem health gate added to BC_OP_BEAM_FIRE
- * dispatch (issue #45) and the existing apply_beam_damage fast-path that
- * already returns early when damage == 0.  Together they ensure a cheat
- * client cannot deal beam damage after all weapon subsystems are destroyed.
+ * A ship can only do damage with a pulse weapon it has, and that still works.
  * ====================================================================== */
 
-TEST(beam_fire_weapons_destroyed_skips_damage)
+TEST(pulse_fire_weapons_destroyed_skips_damage)
 {
     bc_test_server_t srv;
     bc_test_client_t freighter, akira;
@@ -173,14 +170,14 @@ TEST(beam_fire_weapons_destroyed_skips_damage)
     test_client_drain(&freighter, 200);
     test_client_drain(&akira, 200);
 
-    /* CardFreighter fires beam at Akira.
+    /* CardFreighter fires a pulse at Akira.
      *   shooter = bc_make_ship_id(0) = 1  (CardFreighter, peer_slot 1)
      *   target  = bc_make_ship_id(1) = 3  (Akira, peer_slot 2)
      * The server sets peer->object_id = bc_make_ship_id(game_slot) so the
      * target is found via find_peer_by_object(3). */
     {
         u8 buf[64];
-        int len = bc_build_beam_fire(buf, sizeof(buf),
+        int len = bc_build_pulse_fire(buf, sizeof(buf),
                                       bc_make_ship_id(0), 0x01,
                                       0.0f, 1.0f, 0.0f,
                                       true, bc_make_ship_id(1));
@@ -190,14 +187,14 @@ TEST(beam_fire_weapons_destroyed_skips_damage)
 
     Sleep(100);
 
-    /* Akira MUST receive the BeamFire visual (relay runs before the check) */
+    /* Akira MUST receive the PulseFire visual (relay runs before the check) */
     {
         int msg_len = 0;
-        const u8 *msg = test_client_expect_opcode(&akira, BC_OP_BEAM_FIRE,
+        const u8 *msg = test_client_expect_opcode(&akira, BC_OP_PULSE_FIRE,
                                                     &msg_len, AC_TIMEOUT);
         CHECK(msg != NULL);
-        bc_beam_event_t bev;
-        CHECK(bc_parse_beam_fire(msg, msg_len, &bev));
+        bc_pulse_event_t bev;
+        CHECK(bc_parse_pulse_fire(msg, msg_len, &bev));
         CHECK(bev.has_target);
     }
 
@@ -293,6 +290,6 @@ TEST(subsystem_hp_zero_gates_weapon_fire)
  * ====================================================================== */
 
 TEST_MAIN_BEGIN()
-    RUN(beam_fire_weapons_destroyed_skips_damage);
+    RUN(pulse_fire_weapons_destroyed_skips_damage);
     RUN(subsystem_hp_zero_gates_weapon_fire);
 TEST_MAIN_END()

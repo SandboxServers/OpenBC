@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Run separate copies of the original Bridge Commander with nobody at the PC.
+
+Each copy is a folder with the game's files and tools/stock_pilot/Local.py in its
+scripts folder. The game is started with its own options for hosting or joining,
+takes orders from orders.cfg and reports through pilot.cfg (see Local.py); what it
+reports is collected in a log. Windows only, like the game.
+
+    stock_lab.py LAB dedi [--system 3] [--survey 1]
+    stock_lab.py LAB client [--address 127.0.0.1] [--name Stock] [--ship 3]
+                            [--at "0 0 0"] [--do ram] [--target Bot]
+
+LAB holds the folders "dedi" and "client".
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+
+
+class StockGame:
+    """One running copy of the game."""
+
+    def __init__(self, folder, options, log, launcher=None, **orders):
+        self.folder = os.path.abspath(folder)
+        self.exe = os.path.join(self.folder, "stbc.exe")
+        self.options = options
+        self.launcher = os.path.abspath(launcher) if launcher else None
+        self.orders = orders
+        self.log = open(log, "w", encoding="utf-8")
+        self.role = os.path.basename(self.folder)
+        self.track = open(os.path.splitext(log)[0] + ".tsv", "w", encoding="utf-8")
+        self.track.write("wall_ms\tsource\tkind\tship_id\tname\tclass\tx\ty\tz\t"
+                         "speed\thull\tshields\tsubsystems\tdetail\n")
+        self.shown = {}             # the ship lines whose parts are still to come
+        self.lines = []             # every line reported, split at the tabs
+        self.next = 0
+        self.acts = 0
+        self.process = None
+
+    def __enter__(self):
+        for name in ("pilot.cfg", "orders.cfg"):
+            path = os.path.join(self.folder, name)
+            for wait in range(100):     # the game before may still be closing
+                try:
+                    if os.path.exists(path):
+                        os.remove(path)
+                    break
+                except PermissionError:
+                    if wait == 99:
+                        raise
+                    time.sleep(0.2)
+        # The game keeps every setting it knows, ours too, in its own file.
+        path = os.path.join(self.folder, "options.cfg")
+        with open(path, "rb") as f:
+            options = f.read()
+        with open(path, "wb") as f:
+            f.write(re.sub(rb"\[Pilot [^\]]*\]\r?\n(?:[^\[\r\n][^\n]*\n|\r?\n)*", b"",
+                           options))
+        shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+        self.order()
+        self.crashed_before = self.reports()
+        environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")
+        start = [self.launcher] if self.launcher else []
+        self.process = subprocess.Popen(start + [self.exe] + self.options,
+                                        cwd=self.folder, env=environment)
+        return self
+
+    def __exit__(self, *_):
+        self.poll()
+        # The launcher waits for the game: end it with everything it started.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                       capture_output=True, check=False)
+        self.process.wait()
+        self.log.close()
+        self.track.close()
+
+    def reports(self):
+        """Crash reports in the game's folder. It writes them itself, unseen."""
+        path = os.path.join(self.folder, "stbc.RPT")
+        if not os.path.exists(path):
+            return 0
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().count("Exception code")
+
+    def crashes(self):
+        return self.reports() - self.crashed_before
+
+    def order(self, **changes):
+        """Give orders; the pilot reads them once a second."""
+        self.orders.update(changes)
+        text = "[Pilot Orders]\n"
+        text += "".join(f"{k}={v}\n" for k, v in self.orders.items()) + "\n\n"
+        path = os.path.join(self.folder, "orders.cfg")
+        with open(path + ".new", "w", encoding="latin-1") as f:
+            f.write(text)
+        for _ in range(50):
+            try:
+                os.replace(path + ".new", path)
+                return
+            except PermissionError:     # the game is reading it
+                time.sleep(0.02)
+        raise RuntimeError("cannot write orders.cfg")
+
+    def act(self, what, seconds=8):
+        """Have the pilot do one thing (see Act in Local.py) and say how it went."""
+        self.acts += 1
+        seen = len(self.lines)
+        self.order(act=f"{self.acts} {what}")
+        done = self.wait(lambda f: f[2] == "act" and f[3] == what and
+                         f in self.lines[seen:], seconds)
+        return done[4] if done else "no answer"
+
+    def last(self, kind, name=None):
+        """The newest line of a kind, about a ship if one is named."""
+        for f in reversed(self.lines):
+            if f[2] == kind and (name is None or f[3] == name):
+                return f
+        return None
+
+    def track_line(self, f):
+        """The same table as openbc-server --track and openbc-bot --track write."""
+        if f[2] == "ship":
+            self.shown[f[4]] = (f, [])
+        if f[2] != "parts" or f[3] not in self.shown:
+            return
+        ship, parts = self.shown[f[3]]
+        parts += [p for p in f[5].split("|") if p]
+        if f[4] != "1":
+            return
+        ids = f"0x{int(ship[4]) & 0xFFFFFFFF:08X}"
+        speed = sum(float(v) ** 2 for v in ship[9:12]) ** 0.5
+        self.track.write("\t".join(
+            [str(round(float(ship[1]) * 1000)), "stock:" + self.role, "ship", ids,
+             ship[3], "-", *ship[6:9], f"{speed:.2f}", ship[12].replace("*", "100"),
+             ship[13] or "-", "|".join(parts).replace("*", "100"), "-"]) + "\n")
+
+    def poll(self):
+        """Collect what was reported since the last time."""
+        try:
+            with open(os.path.join(self.folder, "pilot.cfg"), encoding="latin-1") as f:
+                text = f.read()
+        except OSError:
+            return []
+        found = {}
+        for line in text.partition("[Pilot Log]")[2].split("\n"):
+            if line.startswith("["):
+                break
+            fields = line.partition("=")[2].split("\t")
+            if line.startswith("L") and fields[0].isdigit() and len(fields) > 2:
+                found[int(fields[0])] = fields
+        new = []
+        if found and min(found) > self.next:
+            self.next = min(found)      # more came than the file holds
+        while self.next in found:
+            new.append(found[self.next])
+            self.log.write("\t".join(found[self.next]) + "\n")
+            self.track_line(found[self.next])
+            self.next += 1
+        self.log.flush()
+        self.track.flush()
+        self.lines += new
+        return new
+
+    def wait(self, test, seconds):
+        """Wait for a reported line that passes a test."""
+        end = time.time() + seconds
+        seen = 0
+        while time.time() < end and self.process.poll() is None:
+            self.poll()
+            for line in self.lines[seen:]:
+                if test(line):
+                    return line
+            seen = len(self.lines)
+            time.sleep(0.25)
+        return None
+
+    def state(self, name, seconds):
+        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds)
+
+
+def dedi(lab, log, launcher=None, system=3, mission="Mission1", **orders):
+    return StockGame(os.path.join(lab, "dedi"), ["-Dedicated", "-Mission", mission],
+                     log, launcher, system=system, **orders)
+
+
+def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
+           **orders):
+    return StockGame(os.path.join(lab, copy),
+                     ["-Client", "-IP", address, "-Name", name], log, launcher, **orders)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("lab")
+    parser.add_argument("role", choices=("dedi", "client"))
+    parser.add_argument("--log", default="stock.log")
+    parser.add_argument("--launcher", help="openbc-play.exe")
+    parser.add_argument("--seconds", type=float, default=60)
+    parser.add_argument("--system", type=int, default=3)
+    parser.add_argument("--survey", type=int, default=0)
+    parser.add_argument("--often", type=int, default=0)
+    parser.add_argument("--address", default="127.0.0.1")
+    parser.add_argument("--name", default="Stock")
+    parser.add_argument("--ship", type=int, default=3)
+    parser.add_argument("--at", default="0 0 0")
+    parser.add_argument("--do", default="hold")
+    parser.add_argument("--target", default="nearest")
+    a = parser.parse_args()
+    if a.role == "dedi":
+        game = dedi(a.lab, a.log, a.launcher, a.system, survey=a.survey, often=a.often)
+    else:
+        game = client(a.lab, a.log, a.launcher, a.address, a.name,
+                      ship=a.ship, at=a.at, do=a.do, target=a.target)
+    with game:
+        end = time.time() + a.seconds
+        while time.time() < end and game.process.poll() is None:
+            for line in game.poll():
+                print("\t".join(line), flush=True)
+            time.sleep(0.25)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

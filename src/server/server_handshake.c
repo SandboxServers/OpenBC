@@ -157,56 +157,120 @@ static void send_checksum_request(int peer_slot, int round)
     }
 }
 
-static void send_settings_and_gameinit(int peer_slot)
+/* Bring a joining client up to date: current scores, then every ship already
+ * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
+/* Identity messages share a sequence with the connect answer, which is 0, and
+ * the echo of the player's own identity, which is 1. */
+#define FIRST_IDENTITY_SEQ 2
+
+static void queue_identity(int to, const u8 *body, int len)
 {
-    bc_peer_t *peer = &g_peers.peers[peer_slot];
-    u8 payload[512];
-    int len;
+    bc_outbox_t *outbox = &g_peers.peers[to].outbox;
+    if (bc_outbox_add_keepalive_data(outbox, body, len)) return;
+    bc_flush_peer(to);
+    bc_outbox_add_keepalive_data(outbox, body, len);
+}
 
-    /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
-     * Purpose unclear (possibly "checksum exchange complete" signal).
-     * Wire format: 1 byte, just the opcode, no payload. */
-    payload[0] = BC_OP_UNKNOWN_28;
-    bc_queue_reliable(peer_slot, payload, 1);
-    LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
+static void introduce(int to, int about)
+{
+    bc_peer_t *peer = &g_peers.peers[to];
+    const bc_peer_t *who = &g_peers.peers[about];
+    u8 body[sizeof(who->keepalive_data) + 2];
+    int len = who->keepalive_len;
+    u16 seq = (u16)(FIRST_IDENTITY_SEQ + peer->identities_sent++);
 
-    /* Settings (opcode 0x00) -- reliable.
-     * Player slot in Settings is the game-level slot (0-based), not the
-     * network peer index. Stock dedi sends slot=0 for first joiner.
-     * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
-    u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
-    len = bc_settings_build(payload, sizeof(payload),
-                            g_game_time, g_collision_dmg, g_friendly_fire,
-                            game_slot, g_map_name);
-    if (len > 0) {
-        LOG_DEBUG("handshake", "slot=%d sending Settings (game_slot=%d, map=%s)",
-                  peer_slot, game_slot, g_map_name);
-        bc_queue_reliable(peer_slot, payload, len);
+    /* [flags][seq:u16][wire slot][ip:4][name utf-16, ends with a zero] */
+    memcpy(body, who->keepalive_data, (size_t)len);
+    body[0] = 0xC0;
+    body[1] = (u8)seq;
+    body[2] = (u8)(seq >> 8);
+    body[3] = (u8)(about + 1);
+    if (body[len - 2] != 0 || body[len - 1] != 0) {
+        body[len++] = 0;
+        body[len++] = 0;
     }
 
-    /* UICollisionSetting (0x16) is NOT sent during handshake -- collision
-     * is already in the Settings bit flags.  Stock dedi never sends 0x16
-     * during initial connection (verified from traces). */
+    LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
+    if (!bc_reliable_add(&peer->identity_out, body, len, seq,
+                         bc_ms_now()))
+        LOG_WARN("handshake", "slot=%d introduction of slot %d sent only once",
+                 to, about);
+    queue_identity(to, body, len);
+}
 
-    /* GameInit (opcode 0x01) -- reliable */
-    len = bc_gameinit_build(payload, sizeof(payload));
-    if (len > 0) {
-        LOG_DEBUG("handshake", "slot=%d sending GameInit", peer_slot);
-        bc_queue_reliable(peer_slot, payload, len);
+/* A stock client knows only the players it has been introduced to.  Our server
+ * used to echo each player's own identity and nobody else's, then announce the
+ * others by slot number (0x17); real clients stopped at that point.
+ * Everyone is introduced while the newcomer is still connecting, so this is
+ * done long before the first 0x17 or ship that mentions them. */
+void bc_learn_identity(int slot, const u8 *body, int len)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    const int room = (int)sizeof(peer->keepalive_data);
+    bool first = peer->keepalive_len == 0;
+
+    if (body && len >= 10) {
+        int n = len < room ? len : room;
+        memcpy(peer->keepalive_data, body, (size_t)n);
+        if (n < len) {                       /* very long name: cut it short */
+            peer->keepalive_data[room - 2] = 0;
+            peer->keepalive_data[room - 1] = 0;
+        }
+        peer->keepalive_len = n;
+    } else if (first) {
+        u8 *d = peer->keepalive_data;
+        d[0] = 0xC0;
+        d[1] = 0x01;
+        d[2] = 0x00;
+        d[3] = (u8)(slot + 1);
+        memcpy(d + 4, &peer->addr.ip, 4);
+        d[8] = 'P';  d[9] = 0;
+        d[10] = (u8)('0' + slot);  d[11] = 0;
+        d[12] = 0;   d[13] = 0;
+        peer->keepalive_len = 14;
     }
+    if (!first) return;
 
-    peer->state = PEER_LOBBY;
-    LOG_INFO("handshake", "slot=%d reached LOBBY state", peer_slot);
+    queue_identity(slot, peer->keepalive_data, peer->keepalive_len);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (i == slot || g_peers.peers[i].state < PEER_CHECKSUMMING ||
+            g_peers.peers[i].keepalive_len == 0)
+            continue;
+        introduce(slot, i);
+        introduce(i, slot);
+    }
+}
 
-    /* --- Late-join data: existing ships, scores, DeletePlayerUI --- */
+void bc_resend_identities(int slot, u32 now_ms)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[slot].identity_out;
+    int idx;
+    while ((idx = bc_reliable_check_retransmit(q, now_ms)) >= 0) {
+        const bc_reliable_entry_t *e = &q->entries[idx];
+        if (e->retries >= BC_RELIABLE_MAX_RETRIES) {
+            LOG_WARN("handshake", "slot=%d never acknowledged who slot %d is",
+                     slot, e->payload[3] - 1);
+            bc_reliable_ack(q, e->seq);
+            continue;
+        }
+        g_stats.reliable_retransmits++;
+        queue_identity(slot, e->payload, e->payload_len);
+    }
+}
 
+void bc_send_late_join_state(int peer_slot)
+{
     /* Send join score sync.
      * FFA: one SCORE (0x37) per active player.
      * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team. */
     {
         int sent = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-            if (g_peers.peers[i].state >= PEER_LOBBY) {
+            /* A new player is not on the list yet, so gets no score of their own.
+             * One who came back does. */
+            if (i == peer_slot && g_player_kills[i] == 0 &&
+                g_player_deaths[i] == 0 && g_player_scores[i] == 0) continue;
+            if (g_peers.peers[i].state >= PEER_IN_GAME) {
                 i32 player_id = bc_player_id_from_peer_slot(i);
                 if (!bc_is_valid_player_id(player_id)) {
                     LOG_WARN("handshake", "slot=%d skipping Score for invalid peer slot %d",
@@ -256,19 +320,61 @@ static void send_settings_and_gameinit(int peer_slot)
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
-        if (other->state >= PEER_LOBBY && other->has_ship && other->spawn_len > 0) {
-            bc_queue_reliable(peer_slot, other->spawn_payload, other->spawn_len);
+        if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
+            bc_send_ship_as_it_is(peer_slot, i);
             LOG_DEBUG("handshake", "slot=%d forwarding spawn from slot %d (%d bytes)",
                       peer_slot, i, other->spawn_len);
         }
     }
+}
 
-    /* DeletePlayerUI (0x17) is NOT sent here -- it must come after
-     * MissionInit (0x35), which is sent in the NewPlayerInGame handler
-     * (server_dispatch.c).  The engine ignores 0x17 before the mission
-     * is loaded. */
+static void send_settings_and_gameinit(int peer_slot)
+{
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    u8 payload[512];
+    int len;
 
-    /* Flush immediately so the client gets 0x28+Settings+GameInit+join data
+    /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
+     * Purpose unclear (possibly "checksum exchange complete" signal).
+     * Wire format: 1 byte, just the opcode, no payload. */
+    payload[0] = BC_OP_UNKNOWN_28;
+    bc_queue_reliable(peer_slot, payload, 1);
+    LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
+
+    /* Settings (opcode 0x00) -- reliable.
+     * Player slot in Settings is the game-level slot (0-based), not the
+     * network peer index. Stock dedi sends slot=0 for first joiner.
+     * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
+    u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+    len = bc_settings_build(payload, sizeof(payload),
+                            g_game_time, g_collision_dmg, g_friendly_fire,
+                            game_slot, g_map_name);
+    if (len > 0) {
+        LOG_DEBUG("handshake", "slot=%d sending Settings (game_slot=%d, map=%s)",
+                  peer_slot, game_slot, g_map_name);
+        bc_queue_reliable(peer_slot, payload, len);
+    }
+
+    /* UICollisionSetting (0x16) is NOT sent during handshake -- collision
+     * is already in the Settings bit flags.  Stock dedi never sends 0x16
+     * during initial connection (verified from traces). */
+
+    /* GameInit (opcode 0x01) -- reliable */
+    len = bc_gameinit_build(payload, sizeof(payload));
+    if (len > 0) {
+        LOG_DEBUG("handshake", "slot=%d sending GameInit", peer_slot);
+        bc_queue_reliable(peer_slot, payload, len);
+    }
+
+    peer->state = PEER_LOBBY;
+    LOG_INFO("handshake", "slot=%d reached LOBBY state", peer_slot);
+
+    /* Scores, the player list and existing ships are NOT sent here.  Stock
+     * sends them after MissionInit (0x35), in reply to NewPlayerInGame (0x2A);
+     * until then the client has no mission to put them in.
+     * See bc_send_late_join_state(). */
+
+    /* Flush immediately so the client gets 0x28+Settings+GameInit
      * without waiting for the next 100ms tick. */
     bc_flush_peer(peer_slot);
 
@@ -507,18 +613,8 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         rec->connect_time = bc_ms_now();
     }
 
-    /* Connect-event broadcast (#202 / routing mechanism #3).
-     *
-     * The transport-layer connect handshake is now complete and the peer slot
-     * is fully populated.  Stock fires ET_NEW_PEER_CONNECTED on the host's
-     * event manager at this moment -- BEFORE the checksum exchange begins --
-     * and forwards the connect event to already-connected peers so their
-     * peer-tracking / chat / scoreboard pre-init state updates immediately.
-     *
-     * Timing is load-bearing: this MUST happen before the checksum request
-     * below transitions the peer into PEER_CHECKSUMMING.
-     *
-     * Step 1: notify server-side subscribers (gamemode / scoring modules). */
+    /* Tell the modules before the checksum exchange starts.  Players hear
+     * about the newcomer from bc_learn_identity(), once there is a name. */
     {
         obc_peer_info_t pi;
         pi.slot      = slot;
@@ -526,17 +622,6 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
         obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
-    }
-
-    /* Step 2: broadcast the connect event to existing already-connected peers.
-     * The joining peer has no game object yet, so the event carries only its
-     * wire ID.  Sent reliably so no existing peer misses the join. */
-    {
-        u8 cpkt[20];
-        int clen = bc_build_new_peer_connected(cpkt, sizeof(cpkt),
-                                               (u8)(slot + 1));
-        if (clen > 0)
-            bc_relay_to_others(slot, cpkt, clen, true);
     }
 
     /* Send Connect response + first ChecksumReq batched in one packet.
@@ -578,8 +663,8 @@ void bc_handle_connect(const bc_addr_t *from, int len)
             pkt[pos++] = BC_TRANSPORT_RELIABLE;
             pkt[pos++] = (u8)msg_total;
             pkt[pos++] = 0x80;                    /* reliable flags */
-            pkt[pos++] = (u8)(seq & 0xFF);         /* counter -> seqHi */
-            pkt[pos++] = 0;                        /* seqLo always 0 */
+            pkt[pos++] = (u8)(seq & 0xFF);
+            pkt[pos++] = (u8)(seq >> 8);
             memcpy(pkt + pos, cs_payload, (size_t)cs_len);
             pos += cs_len;
             LOG_DEBUG("handshake", "slot=%d sending checksum request round 0",
@@ -600,6 +685,20 @@ void bc_handle_connect(const bc_addr_t *from, int len)
     bc_master_statechanged(&g_masters, &g_socket);
 
     (void)len;
+}
+
+/* Tell the player their scripts were refused, then drop them. The message has
+ * to leave before the slot is cleared, or the client waits forever. */
+static void reject_checksum(int peer_slot)
+{
+    g_stats.boots_checksum++;
+    u8 boot[4];
+    int len = bc_bootplayer_build(boot, sizeof(boot), BC_BOOT_CHECKSUM);
+    if (len > 0) {
+        bc_queue_reliable(peer_slot, boot, len);
+        bc_flush_peer(peer_slot);
+    }
+    bc_handle_peer_disconnect(peer_slot);
 }
 
 void bc_handle_checksum_response(int peer_slot,
@@ -625,11 +724,7 @@ void bc_handle_checksum_response(int peer_slot,
             LOG_WARN("handshake", "slot=%d round 0xFF parse error (len=%d)",
                      peer_slot, msg->payload_len);
             LOG_WARN("handshake", "  hex=[%s]", hex);
-            g_stats.boots_checksum++;
-            u8 boot[4];
-            int blen = bc_bootplayer_build(boot, sizeof(boot), BC_BOOT_CHECKSUM);
-            if (blen > 0) bc_queue_reliable(peer_slot, boot, blen);
-            bc_handle_peer_disconnect(peer_slot);
+            reject_checksum(peer_slot);
             return;
         }
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
@@ -659,11 +754,7 @@ void bc_handle_checksum_response(int peer_slot,
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);
-            g_stats.boots_checksum++;
-            u8 boot[4];
-            int blen = bc_bootplayer_build(boot, sizeof(boot), BC_BOOT_CHECKSUM);
-            if (blen > 0) bc_queue_reliable(peer_slot, boot, blen);
-            bc_handle_peer_disconnect(peer_slot);
+            reject_checksum(peer_slot);
             return;
         }
 
@@ -675,11 +766,7 @@ void bc_handle_checksum_response(int peer_slot,
                      "(dir=0x%08X, %d files)",
                      peer_slot, round, bc_checksum_result_name(result),
                      resp.dir_hash, resp.file_count);
-            g_stats.boots_checksum++;
-            u8 boot[4];
-            int blen = bc_bootplayer_build(boot, sizeof(boot), BC_BOOT_CHECKSUM);
-            if (blen > 0) bc_queue_reliable(peer_slot, boot, blen);
-            bc_handle_peer_disconnect(peer_slot);
+            reject_checksum(peer_slot);
             return;
         }
 

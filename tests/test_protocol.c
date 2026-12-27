@@ -2,6 +2,7 @@
 #include "openbc/cipher.h"
 #include "openbc/buffer.h"
 #include "openbc/transport.h"
+#include "openbc/inbox.h"
 #include "openbc/reliable.h"
 #include "openbc/manifest.h"
 #include "openbc/handshake.h"
@@ -831,7 +832,7 @@ TEST(checksum_resp_parse_round0)
 {
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
-                                     0x4DAFCB2F, 0x373EB677, 0xF8A0A740);
+                                     0x4DAFCB2F, 0x373EB677, 0xF8A0A768);
 
     bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
@@ -839,7 +840,7 @@ TEST(checksum_resp_parse_round0)
     ASSERT_EQ(resp.dir_hash, 0x4DAFCB2F);
     ASSERT_EQ_INT(resp.file_count, 1);
     ASSERT_EQ(resp.files[0].name_hash, 0x373EB677);
-    ASSERT_EQ(resp.files[0].content_hash, 0xF8A0A740);
+    ASSERT_EQ(resp.files[0].content_hash, 0xF8A0A768);
 }
 
 TEST(checksum_resp_validate_ok)
@@ -850,11 +851,11 @@ TEST(checksum_resp_validate_ok)
     dir.dir_name_hash = 0x4DAFCB2F;
     dir.file_count = 1;
     dir.files[0].name_hash = 0x373EB677;
-    dir.files[0].content_hash = 0xF8A0A740;
+    dir.files[0].content_hash = 0xF8A0A768;
 
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
-                                     0x4DAFCB2F, 0x373EB677, 0xF8A0A740);
+                                     0x4DAFCB2F, 0x373EB677, 0xF8A0A768);
     bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_OK);
@@ -867,7 +868,7 @@ TEST(checksum_resp_validate_content_mismatch)
     dir.dir_name_hash = 0x4DAFCB2F;
     dir.file_count = 1;
     dir.files[0].name_hash = 0x373EB677;
-    dir.files[0].content_hash = 0xF8A0A740;
+    dir.files[0].content_hash = 0xF8A0A768;
 
     /* Send wrong content hash */
     u8 buf[256];
@@ -885,12 +886,12 @@ TEST(checksum_resp_validate_dir_mismatch)
     dir.dir_name_hash = 0x4DAFCB2F;
     dir.file_count = 1;
     dir.files[0].name_hash = 0x373EB677;
-    dir.files[0].content_hash = 0xF8A0A740;
+    dir.files[0].content_hash = 0xF8A0A768;
 
     /* Send wrong dir hash */
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
-                                     0xBADBAD00, 0x373EB677, 0xF8A0A740);
+                                     0xBADBAD00, 0x373EB677, 0xF8A0A768);
     bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_DIR_MISMATCH);
@@ -903,7 +904,7 @@ TEST(checksum_resp_validate_file_missing)
     dir.dir_name_hash = 0x4DAFCB2F;
     dir.file_count = 1;
     dir.files[0].name_hash = 0x373EB677;
-    dir.files[0].content_hash = 0xF8A0A740;
+    dir.files[0].content_hash = 0xF8A0A768;
 
     /* Send response with no files */
     u8 buf[256];
@@ -1051,11 +1052,22 @@ TEST(delete_player_build)
 
 /* === Reliable delivery tests === */
 
+/* A dying ship is told in one burst: the explosion, the score and one repair
+ * event for each system at zero. A Galaxy has 34 numbered parts. */
+TEST(reliable_queue_holds_the_burst_of_a_death)
+{
+    static bc_reliable_queue_t q;
+    bc_reliable_init(&q);
+    u8 payload[17] = {0x06};
+    for (u16 i = 0; i < 2 + 34; i++)
+        ASSERT(bc_reliable_add(&q, payload, (int)sizeof(payload), i, 1000));
+}
+
 TEST(reliable_queue_full)
 {
     /* bc_reliable_add returns false when all BC_RELIABLE_QUEUE_SIZE slots
      * are occupied -- verified to surface the LOG_WARN path in bc_queue_reliable */
-    bc_reliable_queue_t q;
+    static bc_reliable_queue_t q;
     bc_reliable_init(&q);
 
     u8 payload[] = { 0x20, 0x01 };
@@ -1072,7 +1084,7 @@ TEST(reliable_queue_full)
 TEST(reliable_oversized_payload)
 {
     /* bc_reliable_add rejects payloads > BC_RELIABLE_MAX_PAYLOAD */
-    bc_reliable_queue_t q;
+    static bc_reliable_queue_t q;
     bc_reliable_init(&q);
 
     u8 big[BC_RELIABLE_MAX_PAYLOAD + 1];
@@ -1087,7 +1099,7 @@ TEST(reliable_oversized_payload)
 
 TEST(reliable_add_and_ack)
 {
-    bc_reliable_queue_t q;
+    static bc_reliable_queue_t q;
     bc_reliable_init(&q);
 
     u8 payload[] = { 0x20, 0x01 };  /* Checksum request */
@@ -1104,7 +1116,7 @@ TEST(reliable_add_and_ack)
 
 TEST(reliable_timeout_detection)
 {
-    bc_reliable_queue_t q;
+    static bc_reliable_queue_t q;
     bc_reliable_init(&q);
 
     u8 payload[] = { 0x00 };
@@ -1120,7 +1132,7 @@ TEST(reliable_timeout_detection)
 
 TEST(reliable_retransmit)
 {
-    bc_reliable_queue_t q;
+    static bc_reliable_queue_t q;
     bc_reliable_init(&q);
 
     u8 payload[] = { 0x20, 0x00 };
@@ -1138,142 +1150,96 @@ TEST(reliable_retransmit)
 
 /* === Fragment reassembly error-path tests === */
 
-TEST(fragment_invalid_total_frags)
+/* A reliable message as the parser gives it, one byte long: the low byte of its
+ * number. With part >= 0 it is a part of a message in three. */
+static bc_transport_msg_t numbered(u8 *data, int seq, int part)
 {
-    /* total_frags < 2 on the first fragment must be rejected and reset the buffer */
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
-
-    /* Claim only 1 total fragment -- invalid, fragmentation implies >= 2 */
-    u8 f0[] = { 0, 1, 0xAA, 0xBB };
-    ASSERT(!bc_fragment_receive(&frag, f0, 4));
-    ASSERT(!frag.active);        /* Buffer must have been reset */
-    ASSERT_EQ_INT(frag.buf_len, 0);
-
-    /* total_frags == 0 also invalid */
-    u8 f1[] = { 0, 0, 0xCC };
-    ASSERT(!bc_fragment_receive(&frag, f1, 3));
-    ASSERT(!frag.active);
+    bc_transport_msg_t m;
+    int n = 0;
+    memset(&m, 0, sizeof(m));
+    if (part >= 0) data[n++] = (u8)part;
+    if (part == 0) data[n++] = 3;
+    data[n++] = (u8)(part >= 0 ? 'a' + part : seq);
+    m.type = BC_TRANSPORT_RELIABLE;
+    m.flags = (u8)(0x80 | (part >= 0 ? BC_RELIABLE_FLAG_FRAGMENT : 0));
+    m.seq = (u16)seq;
+    m.payload = data;
+    m.payload_len = n;
+    return m;
 }
 
-TEST(fragment_first_too_large)
+TEST(inbox_gives_each_message_once_and_in_order)
 {
-    /* First fragment data exceeding BC_FRAGMENT_BUF_SIZE must be rejected */
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
 
-    /* Build a first-fragment with data_len = BC_FRAGMENT_BUF_SIZE + 1 */
-    int oversized = BC_FRAGMENT_BUF_SIZE + 1;
-    u8 *f0 = malloc((size_t)(oversized + 2));
-    ASSERT(f0 != NULL);
-    f0[0] = 0;  /* frag_idx */
-    f0[1] = 3;  /* total_frags -- valid, but data itself is too large */
-    memset(f0 + 2, 0xCC, (size_t)oversized);
-
-    ASSERT(!bc_fragment_receive(&frag, f0, oversized + 2));
-    ASSERT(!frag.active);   /* Buffer reset on error */
-    ASSERT_EQ_INT(frag.buf_len, 0);
-    free(f0);
-
-    /* Exactly at the limit should succeed */
-    u8 *f1 = malloc((size_t)(BC_FRAGMENT_BUF_SIZE + 2));
-    ASSERT(f1 != NULL);
-    f1[0] = 0;
-    f1[1] = 2;
-    memset(f1 + 2, 0xDD, BC_FRAGMENT_BUF_SIZE);
-    ASSERT(!bc_fragment_receive(&frag, f1, BC_FRAGMENT_BUF_SIZE + 2));
-    ASSERT(frag.active);  /* Accepted -- waiting for fragment 1 */
-    ASSERT_EQ_INT(frag.buf_len, BC_FRAGMENT_BUF_SIZE);
-    free(f1);
+    /* Past 256, where only the second byte tells the numbers apart, and past 65536.
+     * Of every three the first comes last, and all of them twice. */
+    for (int first = 0; first < 70000; first += 3) {
+        for (int again = 0; again < 2; again++) {
+            for (int k = 2; k >= 0; k--) {
+                bc_transport_msg_t m = numbered(data, first + k, -1);
+                ASSERT(bc_inbox_put(&in, &m));
+                if (k > 0 || again) ASSERT(bc_inbox_next(&in, &len) == NULL);
+            }
+            for (int k = 0; k < 3 && !again; k++) {
+                const u8 *got = bc_inbox_next(&in, &len);
+                ASSERT(got != NULL);
+                ASSERT_EQ_INT(1, len);
+                ASSERT_EQ_INT((u8)(first + k), got[0]);
+            }
+        }
+    }
 }
 
-TEST(fragment_overflow_on_continuation)
+TEST(inbox_puts_parts_together)
 {
-    /* Continuation fragment that would overflow BC_FRAGMENT_BUF_SIZE
-     * must be rejected and reset the buffer */
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
+    static const int order[] = { 1, 2, 1, 0 };
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
 
-    /* First fragment: nearly fills the buffer */
-    int first_data = BC_FRAGMENT_BUF_SIZE - 10;
-    u8 *f0 = malloc((size_t)(first_data + 2));
-    ASSERT(f0 != NULL);
-    f0[0] = 0;  /* frag_idx */
-    f0[1] = 2;  /* total_frags */
-    memset(f0 + 2, 0xAA, (size_t)first_data);
-    ASSERT(!bc_fragment_receive(&frag, f0, first_data + 2));
-    ASSERT(frag.active);
-    ASSERT_EQ_INT(frag.buf_len, first_data);
-    free(f0);
-
-    /* Continuation fragment: 11 bytes of data would push buf_len over limit */
-    u8 f1[12];
-    f1[0] = 1;  /* frag_idx */
-    memset(f1 + 1, 0xBB, 11);
-    ASSERT(!bc_fragment_receive(&frag, f1, 12));
-    ASSERT(!frag.active);   /* Buffer reset on overflow */
-    ASSERT_EQ_INT(frag.buf_len, 0);
+    bc_transport_msg_t m = numbered(data, 1, -1);
+    ASSERT(bc_inbox_put(&in, &m));
+    for (int i = 0; i < 4; i++) {
+        ASSERT(bc_inbox_next(&in, &len) == NULL);
+        m = numbered(data, 0, order[i]);
+        ASSERT(bc_inbox_put(&in, &m));
+    }
+    const u8 *got = bc_inbox_next(&in, &len);
+    ASSERT(got != NULL);
+    ASSERT_EQ_INT(3, len);
+    ASSERT(memcmp(got, "abc", 3) == 0);
+    got = bc_inbox_next(&in, &len);
+    ASSERT(got != NULL && len == 1 && got[0] == 1);
+    ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
-/* === Fragment reassembly tests === */
-
-TEST(fragment_three_part_reassembly)
+TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
 {
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
+    static bc_inbox_t in;
+    u8 data[4];
+    int len, kept = 0;
+    memset(&in, 0, sizeof(in));
 
-    /* Fragment 0: [frag_idx=0][total_frags=3][data: 0xAA 0xBB] */
-    u8 f0[] = { 0, 3, 0xAA, 0xBB };
-    ASSERT(!bc_fragment_receive(&frag, f0, 4));
-    ASSERT(frag.active);
-    ASSERT_EQ_INT(frag.frags_expected, 3);
-    ASSERT_EQ_INT(frag.frags_received, 1);
+    bc_transport_msg_t m = numbered(data, 0, 0);
+    data[1] = 200;                          /* more parts than there can be */
+    ASSERT(bc_inbox_put(&in, &m));
+    ASSERT(bc_inbox_next(&in, &len) == NULL);
+    ASSERT_EQ_INT(1, in.next);
 
-    /* Fragment 1: [frag_idx=1][data: 0xCC 0xDD] */
-    u8 f1[] = { 1, 0xCC, 0xDD };
-    ASSERT(!bc_fragment_receive(&frag, f1, 3));
-    ASSERT_EQ_INT(frag.frags_received, 2);
-
-    /* Fragment 2: [frag_idx=2][data: 0xEE] */
-    u8 f2[] = { 2, 0xEE };
-    ASSERT(bc_fragment_receive(&frag, f2, 2));  /* Complete! */
-    ASSERT_EQ_INT(frag.buf_len, 5);
-    ASSERT_EQ(frag.buf[0], 0xAA);
-    ASSERT_EQ(frag.buf[1], 0xBB);
-    ASSERT_EQ(frag.buf[2], 0xCC);
-    ASSERT_EQ(frag.buf[3], 0xDD);
-    ASSERT_EQ(frag.buf[4], 0xEE);
-}
-
-TEST(fragment_two_part_reassembly)
-{
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
-
-    /* Fragment 0: [frag_idx=0][total_frags=2][data: 0x21 0x02 ...] -- simulating checksum resp */
-    u8 f0[256];
-    f0[0] = 0;     /* frag_idx */
-    f0[1] = 2;     /* total frags */
-    f0[2] = 0x21;  /* opcode (checksum response) */
-    for (int i = 3; i < 200; i++) f0[i] = (u8)(i & 0xFF);
-    ASSERT(!bc_fragment_receive(&frag, f0, 200));
-
-    /* Fragment 1: [frag_idx=1][more data] */
-    u8 f1[100];
-    f1[0] = 1;
-    for (int i = 1; i < 80; i++) f1[i] = (u8)((i + 100) & 0xFF);
-    ASSERT(bc_fragment_receive(&frag, f1, 80));
-    ASSERT_EQ_INT(frag.buf_len, 198 + 79);  /* 277 total */
-}
-
-TEST(fragment_reset)
-{
-    bc_fragment_buf_t frag;
-    bc_fragment_reset(&frag);
-    ASSERT(!frag.active);
-    ASSERT_EQ_INT(frag.buf_len, 0);
-    ASSERT_EQ_INT(frag.frags_expected, 0);
-    ASSERT_EQ_INT(frag.frags_received, 0);
+    for (int seq = 2; seq < 200; seq++) {
+        m = numbered(data, seq, -1);
+        if (bc_inbox_put(&in, &m)) kept++;
+    }
+    ASSERT_EQ_INT(BC_INBOX_HELD - BC_INBOX_RESERVED, kept);
+    m = numbered(data, 1, -1);
+    ASSERT(bc_inbox_put(&in, &m));
+    for (int i = 0; i < kept + 1; i++) ASSERT(bc_inbox_next(&in, &len) != NULL);
+    ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
 /* === Transport wire format tests === */
@@ -1283,47 +1249,21 @@ TEST(transport_reliable_seq_wire_format)
     u8 pkt[64];
     u8 payload[] = { 0x20, 0x00 };  /* Checksum request round 0 */
 
-    /* seq=0 → wire [seqHi=0x00][seqLo=0x00] */
-    int len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, 0);
-    ASSERT(len > 0);
-    ASSERT_EQ(pkt[0], BC_DIR_SERVER);
-    ASSERT_EQ(pkt[1], 1);
-    ASSERT_EQ(pkt[2], BC_TRANSPORT_RELIABLE);
-    ASSERT_EQ(pkt[4], 0x80);  /* flags */
-    ASSERT_EQ(pkt[5], 0x00);  /* seqHi = counter 0 */
-    ASSERT_EQ(pkt[6], 0x00);  /* seqLo = 0 */
+    static const u16 numbers[] = { 0, 1, 255, 256, 0x1234, 0xFFFF };
+    for (int i = 0; i < 6; i++) {
+        int len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, numbers[i]);
+        ASSERT(len > 0);
+        ASSERT_EQ(pkt[0], BC_DIR_SERVER);
+        ASSERT_EQ(pkt[1], 1);
+        ASSERT_EQ(pkt[2], BC_TRANSPORT_RELIABLE);
+        ASSERT_EQ(pkt[4], 0x80);  /* flags */
+        ASSERT_EQ(pkt[5], numbers[i] & 0xFF);
+        ASSERT_EQ(pkt[6], numbers[i] >> 8);
 
-    /* seq=1 → wire [seqHi=0x01][seqLo=0x00] */
-    len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, 1);
-    ASSERT(len > 0);
-    ASSERT_EQ(pkt[5], 0x01);  /* seqHi = counter 1 */
-    ASSERT_EQ(pkt[6], 0x00);  /* seqLo = 0 */
-
-    /* seq=5 → wire [seqHi=0x05][seqLo=0x00] */
-    len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, 5);
-    ASSERT(len > 0);
-    ASSERT_EQ(pkt[5], 0x05);  /* seqHi = counter 5 */
-    ASSERT_EQ(pkt[6], 0x00);  /* seqLo = 0 */
-}
-
-TEST(transport_ack_references_seqhi)
-{
-    u8 pkt[16];
-
-    /* ACKing a reliable msg with wire seq=0x0000 (counter 0) */
-    int len = bc_transport_build_ack(pkt, sizeof(pkt), 0x0000, 0x80);
-    ASSERT_EQ_INT(len, 6);
-    ASSERT_EQ(pkt[3], 0x00);  /* ACK byte = 0 */
-
-    /* ACKing a reliable msg with wire seq=0x0100 (counter 1) */
-    len = bc_transport_build_ack(pkt, sizeof(pkt), 0x0100, 0x80);
-    ASSERT_EQ_INT(len, 6);
-    ASSERT_EQ(pkt[3], 0x01);  /* ACK byte = 1 */
-
-    /* ACKing a reliable msg with wire seq=0x0500 (counter 5) */
-    len = bc_transport_build_ack(pkt, sizeof(pkt), 0x0500, 0x80);
-    ASSERT_EQ_INT(len, 6);
-    ASSERT_EQ(pkt[3], 0x05);  /* ACK byte = 5 */
+        ASSERT_EQ_INT(6, bc_transport_build_ack(pkt, sizeof(pkt), numbers[i], 0));
+        ASSERT_EQ(pkt[3], numbers[i] & 0xFF);
+        ASSERT_EQ(pkt[4], numbers[i] >> 8);
+    }
 }
 
 TEST(transport_reliable_parse_round_trip)
@@ -1331,8 +1271,7 @@ TEST(transport_reliable_parse_round_trip)
     u8 pkt[64];
     u8 payload[] = { 0x21, 0x00 };  /* Checksum response */
 
-    /* Build reliable with counter=3 */
-    int len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, 3);
+    int len = bc_transport_build_reliable(pkt, sizeof(pkt), payload, 2, 0x0302);
     ASSERT(len > 0);
 
     /* Parse it back */
@@ -1340,8 +1279,7 @@ TEST(transport_reliable_parse_round_trip)
     ASSERT(bc_transport_parse(pkt, len, &parsed));
     ASSERT_EQ_INT(parsed.msg_count, 1);
     ASSERT_EQ(parsed.msgs[0].type, BC_TRANSPORT_RELIABLE);
-    /* Parsed seq = (seqHi << 8) | seqLo = (3 << 8) | 0 = 0x0300 = 768 */
-    ASSERT_EQ_INT(parsed.msgs[0].seq, 768);
+    ASSERT_EQ_INT(parsed.msgs[0].seq, 0x0302);
     ASSERT_EQ_INT(parsed.msgs[0].payload_len, 2);
     ASSERT_EQ(parsed.msgs[0].payload[0], 0x21);
 }
@@ -1350,8 +1288,7 @@ TEST(transport_ack_round_trip)
 {
     u8 pkt[16];
 
-    /* Build ACK for wire seq=768 (counter 3) */
-    int len = bc_transport_build_ack(pkt, sizeof(pkt), 768, 0x00);
+    int len = bc_transport_build_ack(pkt, sizeof(pkt), 0x0302, 0x00);
     ASSERT_EQ_INT(len, 6);
 
     /* Parse it back */
@@ -1359,8 +1296,7 @@ TEST(transport_ack_round_trip)
     ASSERT(bc_transport_parse(pkt, len, &parsed));
     ASSERT_EQ_INT(parsed.msg_count, 1);
     ASSERT_EQ(parsed.msgs[0].type, BC_TRANSPORT_ACK);
-    /* Parsed ACK seq = 1 byte = counter 3 */
-    ASSERT_EQ_INT(parsed.msgs[0].seq, 3);
+    ASSERT_EQ_INT(parsed.msgs[0].seq, 0x0302);
 }
 
 /* === Outbox tests === */
@@ -1423,12 +1359,11 @@ TEST(outbox_multi_message)
     ASSERT_EQ(parsed.msgs[1].type, BC_TRANSPORT_RELIABLE);
     ASSERT_EQ_INT(parsed.msgs[1].payload_len, 2);
     ASSERT_EQ(parsed.msgs[1].payload[0], 0x00);
-    /* Wire seq: seqHi=5, seqLo=0 → parsed as (5<<8)|0 = 0x0500 */
-    ASSERT_EQ_INT(parsed.msgs[1].seq, 0x0500);
+    ASSERT_EQ_INT(parsed.msgs[1].seq, 5);
 
-    /* Message 2: ACK for wire seq 0x0300 → counter=3 */
+    /* Message 2: ACK */
     ASSERT_EQ(parsed.msgs[2].type, BC_TRANSPORT_ACK);
-    ASSERT_EQ_INT(parsed.msgs[2].seq, 3);
+    ASSERT_EQ_INT(parsed.msgs[2].seq, 0x0300);
     ASSERT_EQ(parsed.msgs[2].flags, 0x00);
 }
 
@@ -1533,8 +1468,7 @@ TEST(outbox_reliable_seq_format)
     ASSERT(bc_transport_parse(pkt, len, &parsed));
     ASSERT_EQ_INT(parsed.msg_count, 1);
     ASSERT_EQ(parsed.msgs[0].type, BC_TRANSPORT_RELIABLE);
-    /* seq=7 → seqHi=7, seqLo=0 → parsed as 0x0700 */
-    ASSERT_EQ_INT(parsed.msgs[0].seq, 0x0700);
+    ASSERT_EQ_INT(parsed.msgs[0].seq, 7);
     ASSERT_EQ(parsed.msgs[0].flags, 0x80);
     ASSERT_EQ_INT(parsed.msgs[0].payload_len, 2);
     ASSERT_EQ(parsed.msgs[0].payload[0], 0x20);
@@ -1591,12 +1525,12 @@ TEST(outbox_keepalive)
     int len = bc_outbox_flush_to_buf(&outbox, pkt, sizeof(pkt));
     ASSERT(len > 0);
 
-    /* Parse back: should be a single type 0x00 message */
+    /* One byte, as an original game sends. A bare [0x00][0x02] crashes one. */
+    ASSERT_EQ_INT(len, 3);
     bc_packet_t parsed;
     ASSERT(bc_transport_parse(pkt, len, &parsed));
     ASSERT_EQ_INT(parsed.msg_count, 1);
-    ASSERT_EQ(parsed.msgs[0].type, BC_TRANSPORT_KEEPALIVE);
-    /* Keepalive totalLen=2 → payload_len=0 (2 - 2 header bytes) */
+    ASSERT_EQ(parsed.msgs[0].type, BC_TRANSPORT_NOTHING);
     ASSERT_EQ_INT(parsed.msgs[0].payload_len, 0);
 }
 
@@ -1761,13 +1695,9 @@ TEST_MAIN_BEGIN()
     RUN(checksum_resp_parse_depth_limit);
 
     /* Fragment reassembly -- error paths */
-    RUN(fragment_invalid_total_frags);
-    RUN(fragment_first_too_large);
-    RUN(fragment_overflow_on_continuation);
-    /* Fragment reassembly -- happy paths */
-    RUN(fragment_three_part_reassembly);
-    RUN(fragment_two_part_reassembly);
-    RUN(fragment_reset);
+    RUN(inbox_gives_each_message_once_and_in_order);
+    RUN(inbox_puts_parts_together);
+    RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
 
     /* UICollisionSetting */
     RUN(ui_collision_build);
@@ -1778,6 +1708,7 @@ TEST_MAIN_BEGIN()
     RUN(delete_player_build);
 
     /* Reliable delivery */
+    RUN(reliable_queue_holds_the_burst_of_a_death);
     RUN(reliable_queue_full);
     RUN(reliable_oversized_payload);
     RUN(reliable_add_and_ack);
@@ -1786,7 +1717,6 @@ TEST_MAIN_BEGIN()
 
     /* Transport wire format */
     RUN(transport_reliable_seq_wire_format);
-    RUN(transport_ack_references_seqhi);
     RUN(transport_reliable_parse_round_trip);
     RUN(transport_ack_round_trip);
 

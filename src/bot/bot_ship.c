@@ -1,0 +1,409 @@
+#include "bot/bot_ship.h"
+
+#include "openbc/ship_power.h"
+#include "openbc/buffer.h"
+#include "openbc/combat.h"
+#include "openbc/game_builders.h"
+#include "openbc/movement.h"
+#include "openbc/opcodes.h"
+
+#include <math.h>
+#include <string.h>
+
+#define SHIP_CLASS_ID    0x00008008
+#define COLLISION_CLASS_ID 0x00008124
+#define COLLISION_EVENT  0x00800050
+#define CONTACT_DISTANCE 180     /* of 255; stock head-on reports: 172-218 */
+/* An original Akira and Galaxy touch, bow to stern, 5.5 apart: hulls are that much
+ * smaller than the spheres around them. */
+#define HULL_PART        0.77f
+#define CONTACT_SLACK    0.5f
+#define PUSH_HALF_LIFE   1.0f    /* seconds for a push to fade by half */
+#define CIRCLE_RADIUS    40.0f
+#define COME_GAP         8.0f    /* space left between hulls */
+#define ATTACK_GAP       25.0f
+#define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
+#define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
+#define TORPEDO_RANGE    100.0f
+
+void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
+                   i32 object_id, u8 slot, u8 team, bc_vec3_t pos)
+{
+    bot_behavior_t behavior = s->behavior;
+    int weapons = s->weapons;
+    memset(s, 0, sizeof(*s));
+    s->behavior = behavior;
+    s->weapons = weapons;
+    s->cls = cls;
+    bc_ship_init(&s->st, cls, class_index, object_id, slot, team);
+    bc_ship_assign_subsystem_ids(&s->st, cls);
+    bc_ship_place(&s->st, pos.x, pos.y, pos.z);
+    s->home = pos;
+    s->sent_abs = pos;
+}
+
+/* --- Spawn message --- */
+
+/* A top-level system's kind: its own type, or its first child's when it is
+ * only a container for weapons. */
+int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
+                    int size)
+{
+    u8 pairs[2 * BC_SS_MAX_ENTRIES];
+    int len = 0;
+    for (int i = 0; i < s->cls->ser_list.count; i++) {
+        int format = s->cls->ser_list.entries[i].format;
+        if (format != BC_SS_FORMAT_POWERED && format != BC_SS_FORMAT_SHIELD) continue;
+        pairs[len++] = (u8)i;
+        pairs[len++] = (u8)((percent * 255 + 124) / 125);
+    }
+    return bc_build_state_update(buf, size, s->st.object_id, game_time, BC_DIRTY_POWER,
+                                 pairs, len);
+}
+
+int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
+                    u8 *buf, int size)
+{
+    bc_buffer_t b;
+    f32 q[4];
+    size_t name_len = strlen(name), system_len = strlen(system);
+    if (name_len > 255 || system_len > 255) return -1;
+
+    bc_axes_to_quat(s->st.fwd, s->st.up, q);
+    bc_buf_init(&b, buf, (size_t)size);
+    bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE_TEAM) &&
+              bc_buf_write_u8(&b, s->st.owner_slot) &&
+              bc_buf_write_u8(&b, s->st.team_id) &&
+              bc_buf_write_i32(&b, SHIP_CLASS_ID) &&
+              bc_buf_write_i32(&b, s->st.object_id) &&
+              bc_buf_write_u8(&b, (u8)s->cls->species_id) &&
+              bc_buf_write_f32(&b, s->st.pos.x) &&
+              bc_buf_write_f32(&b, s->st.pos.y) &&
+              bc_buf_write_f32(&b, s->st.pos.z);
+    for (int i = 0; i < 4; i++) ok = ok && bc_buf_write_f32(&b, q[i]);
+    for (int i = 0; i < 3; i++) ok = ok && bc_buf_write_u8(&b, 0);   /* heading */
+    ok = ok && bc_buf_write_f32(&b, 0.0f);                      /* speed */
+    ok = ok && bc_buf_write_u8(&b, (u8)name_len) &&
+         bc_buf_write_bytes(&b, (const u8 *)name, name_len) &&
+         bc_buf_write_u8(&b, (u8)system_len) &&
+         bc_buf_write_bytes(&b, (const u8 *)system, system_len);
+    if (!ok) return -1;
+
+    int tail = bc_ship_build_spawn_health(NULL, s->cls, buf + b.pos, size - (int)b.pos);
+    return tail < 0 ? -1 : (int)b.pos + tail;
+}
+
+/* --- Movement message --- */
+
+int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
+{
+    u8 fields[64];
+    bc_buffer_t b;
+    const bc_ship_state_t *st = &s->st;
+    u8 dirty = BC_DIRTY_ORIENT_FWD | BC_DIRTY_ORIENT_UP | BC_DIRTY_SPEED;
+    bool ok;
+
+    bc_buf_init(&b, fields, sizeof(fields));
+    if (full) {
+        dirty |= BC_DIRTY_POSITION_ABS;
+        s->sent_abs = st->pos;
+        ok = bc_buf_write_f32(&b, st->pos.x) &&
+             bc_buf_write_f32(&b, st->pos.y) &&
+             bc_buf_write_f32(&b, st->pos.z) &&
+             bc_buf_write_bit(&b, false);     /* no file-integrity hash */
+    } else {
+        bc_vec3_t off = bc_vec3_sub(st->pos, s->sent_abs);
+        dirty |= BC_DIRTY_POSITION_DELTA;
+        ok = bc_buf_write_cv4(&b, off.x, off.y, off.z);
+    }
+    ok = ok && bc_buf_write_cv3(&b, st->fwd.x, st->fwd.y, st->fwd.z) &&
+         bc_buf_write_cv3(&b, st->up.x, st->up.y, st->up.z) &&
+         bc_buf_write_cf16(&b, st->speed);
+    if (full && s->cls->can_cloak) {
+        dirty |= BC_DIRTY_CLOAK_STATE;
+        ok = ok && bc_buf_write_bit(&b, false);
+    }
+    if (!ok) return -1;
+    return bc_build_state_update(buf, size, st->object_id, game_time, dirty,
+                                 fields, (int)b.pos);
+}
+
+/* --- Flying --- */
+
+static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
+{
+    f32 step = s->cls->max_accel * dt;
+    f32 diff = wanted - s->st.speed;
+    if (diff > step) diff = step;
+    if (diff < -step) diff = -step;
+    bc_ship_set_speed(&s->st, s->cls, s->st.speed + diff);
+}
+
+void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
+{
+    f32 wanted = 0.0f;
+    bc_vec3_t aim = s->st.pos;
+
+    switch (s->behavior) {
+    case BOT_IDLE:
+        break;
+    case BOT_CIRCLE: {
+        /* Chase a point a little further round the circle. */
+        bc_vec3_t off = bc_vec3_sub(s->st.pos, s->home);
+        f32 angle = atan2f(off.y, off.x) + 0.5f;
+        aim.x = s->home.x + CIRCLE_RADIUS * cosf(angle);
+        aim.y = s->home.y + CIRCLE_RADIUS * sinf(angle);
+        aim.z = s->home.z;
+        wanted = s->cls->max_speed * 0.5f;
+        break;
+    }
+    case BOT_RAM: {
+        if (!target) break;
+        aim = target->pos;
+        wanted = s->cls->max_speed;
+        /* Facing elsewhere: slow enough to turn inside the distance left,
+         * or the ship circles its target for ever. */
+        bc_vec3_t to = bc_vec3_sub(aim, s->st.pos);
+        f32 dist = bc_vec3_len(to);
+        if (bc_vec3_dot(to, s->st.fwd) < 0.9f * dist)
+            wanted = fminf(wanted, 0.25f * dist * s->cls->max_angular_velocity);
+        break;
+    }
+    case BOT_COME:
+    case BOT_ATTACK: {
+        if (!target) break;
+        aim = target->pos;
+        /* Never faster than the ship can still brake from. */
+        f32 left = bc_vec3_dist(aim, s->st.pos) - target->radius -
+                   bot_hull_reach(s->cls) -
+                   (s->behavior == BOT_COME ? COME_GAP : ATTACK_GAP);
+        if (left > 0.0f)
+            wanted = fminf(s->cls->max_speed, sqrtf(2.0f * s->cls->max_accel * left));
+        break;
+    }
+    }
+
+    if (wanted > 0.0f || (s->behavior == BOT_ATTACK && target)) bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+    approach_speed(s, wanted, dt);
+    bc_ship_move_tick(&s->st, 1.0f, dt);
+
+    s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->push, dt));
+    s->push = bc_vec3_scale(s->push, powf(0.5f, dt / PUSH_HALF_LIFE));
+}
+
+bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
+                   f32 dt, bot_impact_t *hit)
+{
+    bc_vec3_t apart = bc_vec3_sub(s->st.pos, other->pos);
+    f32 dist = bc_vec3_len(apart);
+    f32 reach = bot_hull_reach(s->cls) + other->radius;
+    /* The other's place is a little uncertain: do not lose touch over that. */
+    if (dist > reach + (*touching ? CONTACT_SLACK : 0.0f)) {
+        *touching = false;
+        return false;
+    }
+
+    f32 total = s->cls->mass + other->mass;
+    f32 share = total > 0.0f ? 2.0f * other->mass / total : 1.0f;
+    bc_vec3_t away = s->st.up, change;
+    if (dist > 0.01f) away = bc_vec3_scale(apart, 1.0f / dist);
+    else dist = 0.01f;
+
+    if (*touching && dist > reach) return false;
+    if (*touching) {
+        change = bc_vec3_scale(away, (s->cls->radius + other->size) * dt / dist *
+                                     0.25f * share);
+    } else {
+        /* A Galaxy hitting a resting Akira at 7.85 reported 694.55; this gives
+         * 693.8. */
+        bc_vec3_t vel = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+        change = bc_vec3_scale(bc_vec3_sub(other->vel, vel), share);
+    }
+    *touching = true;
+    s->push = bc_vec3_add(s->push, change);
+    hit->force = s->cls->mass * bc_vec3_len(change);
+    hit->toward = bc_vec3_scale(away, -1.0f);
+    return true;
+}
+
+f32 bot_hull_reach(const bc_ship_class_t *cls)
+{
+    return cls->radius * HULL_PART;
+}
+
+int bot_build_collision(const bot_ship_t *s, const bot_impact_t *hit, int points,
+                        u8 *buf, int size)
+{
+    bc_vec3_t right = bc_vec3_cross(s->st.fwd, s->st.up);
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)size);
+    bool ok = bc_buf_write_u8(&b, BC_OP_COLLISION_EFFECT) &&
+              bc_buf_write_i32(&b, COLLISION_CLASS_ID) &&
+              bc_buf_write_i32(&b, COLLISION_EVENT) &&
+              bc_buf_write_i32(&b, 0) &&
+              bc_buf_write_i32(&b, s->st.object_id) &&
+              bc_buf_write_u8(&b, (u8)points);
+    /* Two points lie to either side of the line between the ships. */
+    bc_vec3_t side = bc_vec3_cross(hit->toward, s->st.up);
+    for (int i = 0; i < points; i++) {
+        f32 off = points < 2 ? 0.0f : i == 0 ? 0.3f : -0.3f;
+        bc_vec3_t at = bc_vec3_normalize(
+            bc_vec3_add(hit->toward, bc_vec3_scale(side, off)));
+        i8 x = (i8)(bc_vec3_dot(at, right) * 126.0f);
+        i8 y = (i8)(bc_vec3_dot(at, s->st.fwd) * 126.0f);
+        i8 z = (i8)(bc_vec3_dot(at, s->st.up) * 126.0f);
+        ok = ok && bc_buf_write_u8(&b, (u8)x) && bc_buf_write_u8(&b, (u8)y) &&
+             bc_buf_write_u8(&b, (u8)z) && bc_buf_write_u8(&b, CONTACT_DISTANCE);
+    }
+    ok = ok && bc_buf_write_f32(&b, hit->force);
+    return ok ? (int)b.pos : -1;
+}
+
+/* --- Weapons --- */
+
+/* The middle of a ship's hull, which is what a client aims at, as packed on the
+ * wire. */
+static bc_hull_point_t hull_aim(const bc_ship_class_t *cls)
+{
+    bc_hull_point_t aim = { 0, 0, 0, 0 };
+    int hull = bc_ship_hull_index(cls);
+    if (hull < 0 || cls->radius <= 0.0f) return aim;
+    bc_vec3_t at = cls->subsystems[hull].position;
+    f32 len = bc_vec3_len(at);
+    if (len < 1e-3f) return aim;
+    aim.dir_x = (i8)(at.x / len * 127.0f);
+    aim.dir_y = (i8)(at.y / len * 127.0f);
+    aim.dir_z = (i8)(at.z / len * 127.0f);
+    aim.distance = (u8)(fminf(len / cls->radius, 1.0f) * 255.0f);
+    return aim;
+}
+
+/* Object id of the group the ship's phasers belong to, or -1. */
+static i32 phaser_group(const bot_ship_t *s)
+{
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        if (strcmp(ss->type, "phaser") == 0 && ss->parent_idx >= 0 &&
+            ss->parent_idx < BC_MAX_SUBSYSTEMS)
+            return s->st.subsys_obj_id[ss->parent_idx];
+    }
+    return -1;
+}
+
+/* A client's StartFiring, or its StopFiring without a target. */
+static void emit_firing(i32 group, const bot_target_t *target, bot_emit_fn emit,
+                        void *ctx)
+{
+    u8 msg[32];
+    bc_buffer_t b;
+    bc_buf_init(&b, msg, sizeof(msg));
+    bool ok = bc_buf_write_u8(&b, target ? 0x07 : 0x08) &&
+              bc_buf_write_i32(&b, target ? 0x00008128 : 0x00000101) &&
+              bc_buf_write_i32(&b, target ? 0x008000D8 : 0x008000DA) &&
+              bc_buf_write_i32(&b, 0) && bc_buf_write_i32(&b, group);
+    if (target) {
+        bc_hull_point_t aim = hull_aim(target->cls);
+        ok = ok && bc_buf_write_i32(&b, target->object_id) &&
+             bc_buf_write_u8(&b, (u8)aim.dir_x) &&
+             bc_buf_write_u8(&b, (u8)aim.dir_y) &&
+             bc_buf_write_u8(&b, (u8)aim.dir_z) &&
+             bc_buf_write_u8(&b, aim.distance);
+    }
+    if (ok) emit(ctx, msg, (int)b.pos);
+}
+
+static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
+                         bot_emit_fn emit, void *ctx)
+{
+    static bc_ship_state_t at;       /* only its place and attitude are looked at */
+    i32 group = phaser_group(s);
+    if (group < 0) return;
+    if (s->holding && (!target || s->st.phaser_target_id != target->object_id)) {
+        emit_firing(group, NULL, emit, ctx);
+        bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
+        s->holding = false;
+    }
+    if (!target) return;
+
+    at.pos = target->pos;
+    at.fwd = target->fwd;
+    at.up = target->up;
+    int hull = target->cls ? bc_ship_hull_index(target->cls) : -1;
+    s->st.phaser_aim = hull >= 0 ? target->cls->subsystems[hull].position
+                                 : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    bool lit = false;
+    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < 60.0f) {
+        bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
+        lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
+    }
+    if (lit && !s->holding) {
+        emit_firing(group, target, emit, ctx);
+        emit_firing(group, target, emit, ctx);
+        s->st.phaser_target_id = target->object_id;
+        s->holding = true;
+        s->phasers_held++;
+    } else if (!lit && s->holding) {
+        emit_firing(group, NULL, emit, ctx);
+        bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
+        s->holding = false;
+    }
+}
+
+/* Is a world direction within the arc of a tube? */
+static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
+                       bc_vec3_t dir)
+{
+    bc_vec3_t out = { 0.0f, 1.0f, 0.0f };
+    if (bc_vec3_len(tube->direction) > 0.5f) out = tube->direction;
+    bc_vec3_t from = bc_combat_ship_to_world(&s->st, out);
+    from = bc_vec3_normalize(bc_vec3_sub(from, s->st.pos));
+    return bc_vec3_dot(from, dir) > cosf(TUBE_ARC);
+}
+
+static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
+                         bot_emit_fn emit, void *ctx)
+{
+    if (!s->torpedo || s->tube_wait > 0.0f ||
+        bc_vec3_dist(s->st.pos, target->pos) > TORPEDO_RANGE)
+        return;
+    int tube = -1;
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        if (strcmp(ss->type, "torpedo_tube") != 0) continue;
+        tube++;
+        if (!bc_combat_can_fire_torpedo(&s->st, s->cls, tube)) continue;
+
+        bc_vec3_t pos;
+        f32 speed;
+        bc_combat_torpedo_launch(&s->st, s->cls, s->st.subsys_obj_id[i],
+                                 s->torpedo->launch_speed, &pos, &speed);
+        f32 time = speed > 0.0f ? bc_vec3_dist(target->pos, pos) / speed : 0.0f;
+        bc_vec3_t to = bc_vec3_add(target->pos, bc_vec3_scale(target->vel, time));
+        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, pos));
+        if (!tube_bears(s, ss, dir)) continue;
+
+        u8 msg[32];
+        i32 tube_id = s->st.subsys_obj_id[i];
+        s->st.torpedo_cooldown[tube] = ss->reload_delay;
+        int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
+                                        (u8)(s->st.owner_slot + 2),
+                                        dir.x, dir.y, dir.z, true,
+                                        target->object_id, hull_aim(target->cls));
+        if (len > 0) emit(ctx, msg, len);
+        s->tube_wait = TUBE_GAP_SEC;
+        s->torpedoes_fired++;
+        return;
+    }
+}
+
+void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
+                   bot_emit_fn emit, void *ctx)
+{
+    bc_combat_charge_tick(&s->st, s->cls, 1.0f, dt);
+    bc_combat_torpedo_tick(&s->st, s->cls, dt);
+    if (s->tube_wait > 0.0f) s->tube_wait -= dt;
+    if (target && (target->cloaked || !target->cls)) target = NULL;
+
+    fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
+    if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
+}

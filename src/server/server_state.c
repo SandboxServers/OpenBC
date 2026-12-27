@@ -27,7 +27,7 @@ bool               g_registry_loaded = false;
 bc_torpedo_mgr_t   g_torpedoes;
 
 /* System lookup table: index 1-9 maps to SpeciesToSystem key + display name.
- * Keys come from Multiplayer/SpeciesToSystem.py (clean room doc Section 4.2).
+ * Keys come from Multiplayer/SpeciesToSystem.py.
  * Display names come from the BC multiplayer system selector (observable).
  * Multi1 = Asteroids confirmed.  Other mappings are alphabetical best-guess
  * and may need correction from live testing. */

@@ -33,6 +33,11 @@ static const char *level_names[] = {
 
 void bc_log_init(bc_log_level_t level, const char *log_file_path)
 {
+    /* Windows leaves a console unbuffered and writes it one character at a time,
+     * which takes milliseconds a line. bc_log() flushes after every line. */
+    static char out_buf[8192];
+    setvbuf(stdout, out_buf, _IOFBF, sizeof(out_buf));
+
     g_log_level  = level;
     g_start_time = bc_ms_now();
 
@@ -75,6 +80,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
     fputs(prefix, stdout);
     vfprintf(stdout, fmt, args);
     fputc('\n', stdout);
+    fflush(stdout);
     va_end(args);
 
     /* Write to log file if open */
@@ -86,6 +92,22 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
         fflush(g_log_file);
         va_end(args);
     }
+}
+
+/* Whole payload as hex. Never cut it short: these logs are how we get captures
+ * of real clients, and a cut packet cannot be decoded. */
+static const char *hex_dump(const u8 *data, int len)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    static char hex[2048 * 3 + 1];   /* the receive buffer holds 2048 bytes */
+    int n = 0;
+    for (int i = 0; i < len && n + 3 < (int)sizeof(hex); i++) {
+        if (i > 0) hex[n++] = ' ';
+        hex[n++] = digits[data[i] >> 4];
+        hex[n++] = digits[data[i] & 0x0F];
+    }
+    hex[n] = '\0';
+    return hex;
 }
 
 void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label)
@@ -106,16 +128,7 @@ void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label)
         }
 
         if (msg->type == BC_TRANSPORT_RELIABLE) {
-            /* Build hex dump of first 32 payload bytes */
-            char hex[128];
-            int hpos = 0;
-            int show = msg->payload_len < 32 ? msg->payload_len : 32;
-            for (int j = 0; j < show; j++)
-                hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos),
-                                 "%02X ", msg->payload[j]);
-            if (msg->payload_len > 32)
-                hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos), "...");
-            if (hpos > 0 && hex[hpos - 1] == ' ') hex[--hpos] = '\0';
+            const char *hex = hex_dump(msg->payload, msg->payload_len);
 
             /* Resolve game opcode name from first payload byte */
             const char *oname = NULL;
@@ -162,16 +175,7 @@ void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label)
             tname_display = tname_buf;
         }
 
-        char hex[128];
-        int hpos = 0;
-        int show = msg->payload_len < 32 ? msg->payload_len : 32;
-        for (int j = 0; j < show; j++)
-            hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos),
-                             "%02X ", msg->payload[j]);
-        if (msg->payload_len > 32)
-            hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos), "...");
-        if (hpos > 0 && hex[hpos - 1] == ' ') hex[--hpos] = '\0';
-
+        const char *hex = hex_dump(msg->payload, msg->payload_len);
         if (msg->payload_len > 0) {
             LOG_TRACE("pkt", "  [%d] %s len=%d [%s]",
                       i, tname_display, msg->payload_len, hex);

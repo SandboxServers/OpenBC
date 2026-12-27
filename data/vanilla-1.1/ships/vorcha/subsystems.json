@@ -169,6 +169,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 100.0,
     "weapon_id": 3,
+    "projectile": "Disruptor",
     "forward": [
       0.0,
       1.0,
@@ -234,6 +235,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 100.0,
     "weapon_id": 2,
+    "projectile": "Disruptor",
     "forward": [
       0.0,
       1.0,
@@ -316,7 +318,9 @@
     "arc_height": [
       -0.959931,
       0.959931
-    ]
+    ],
+    "length": 0.001,
+    "width": 0.001
   },
   {
     "name": "Aft Tractor",

@@ -1,5 +1,8 @@
 # 5. TGBufferStream Bit-Packing (CRITICAL)
 
+> Fixed long ago: `bc_buf_write_bit` stores the count itself, as described under "What the
+> real TGBufferStream does". The rest of this page is the finding as it was made.
+
 
 ### What OpenBC does
 The `bc_buf_write_bit` function stores the count as `bit_count - 1`:

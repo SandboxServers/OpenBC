@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/ship_power.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -66,31 +67,6 @@ static bool subsystem_ids_in_slot_range(const bc_ship_state_t *ship,
     }
 
     return assigned > 0;
-}
-
-static bool subsystem_ids_follow_serialization_order(const bc_ship_state_t *ship,
-                                                     const bc_ship_class_t *cls)
-{
-    i32 expected = ship->object_id + 1;
-    const bc_ss_list_t *sl = &cls->ser_list;
-
-    for (int i = 0; i < sl->count; i++) {
-        int idx = sl->entries[i].hp_index;
-        if (idx >= 0 && idx < cls->subsystem_count && idx < BC_MAX_SUBSYSTEMS) {
-            if (ship->subsys_obj_id[idx] != expected) return false;
-        }
-        expected++;
-
-        for (int c = 0; c < sl->entries[i].child_count; c++) {
-            int cidx = sl->entries[i].child_hp_index[c];
-            if (cidx >= 0 && cidx < cls->subsystem_count && cidx < BC_MAX_SUBSYSTEMS) {
-                if (ship->subsys_obj_id[cidx] != expected) return false;
-            }
-            expected++;
-        }
-    }
-
-    return true;
 }
 
 /* === Load registry (directory format) === */
@@ -315,22 +291,54 @@ TEST(subsystem_ids_use_owner_slot_range)
     ASSERT_EQ_INT(ship.repair_subsys_obj_id, ship.subsys_obj_id[repair_idx]);
 }
 
-TEST(subsystem_ids_follow_serialization_order)
+/* Systems a stock server reported as lost, by the number in its events. Which
+ * system each number is follows from the health sent in the same second: those
+ * were the systems at zero. child is -1 for the top-level system itself. */
+TEST(systems_have_the_numbers_stock_gives_them)
 {
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
+    static const struct { u8 species, entry; i8 child; u8 part; } k[] = {
+        /* Galaxy: dorsal 2, dorsal 3, ventral 1, forward tractor 1, hull */
+        { 3, 5, 1, 14 }, { 3, 5, 4, 17 }, { 3, 5, 5, 18 }, { 3, 8, 2, 33 },
+        { 3, 0, -1, 1 },
+        /* dorsal 4, ventral 4, bridge, torpedoes, phasers, tractors */
+        { 3, 5, 2, 15 }, { 3, 5, 6, 19 }, { 3, 9, -1, 31 }, { 3, 4, -1, 5 },
+        { 3, 5, -1, 12 }, { 3, 8, -1, 28 },
+        /* warp core, shield generator, engineering (as the repair system) */
+        { 3, 1, -1, 2 }, { 3, 2, -1, 3 }, { 3, 10, -1, 32 },
 
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(2), 2, 1);
-    bc_ship_assign_subsystem_ids(&ship, cls);
+        /* Sovereign: sensors, dorsal 2, 4, 3, ventral 1, 4, forward tractors */
+        { 5, 2, -1, 3 }, { 5, 7, 1, 14 }, { 5, 7, 2, 15 }, { 5, 7, 4, 17 },
+        { 5, 7, 5, 18 }, { 5, 7, 6, 19 }, { 5, 8, 2, 32 }, { 5, 8, 3, 33 },
+        /* bridge, hull, dorsal 1, ventral 2, torpedoes, phasers, tractors */
+        { 5, 10, -1, 29 }, { 5, 0, -1, 1 }, { 5, 7, 3, 16 }, { 5, 7, 7, 20 },
+        { 5, 5, -1, 6 }, { 5, 7, -1, 26 }, { 5, 8, -1, 27 },
+        /* warp core, shield generator, repair; forward tube 1 as it fired */
+        { 5, 3, -1, 4 }, { 5, 1, -1, 2 }, { 5, 6, -1, 25 }, { 5, 5, 0, 7 },
 
-    ASSERT(subsystem_ids_in_slot_range(&ship, cls, 2));
-    ASSERT(subsystem_ids_follow_serialization_order(&ship, cls));
-
-    int repair_idx = find_subsystem_by_type(cls, "repair");
-    ASSERT(repair_idx >= 0);
-    ASSERT(ship.subsys_obj_id[repair_idx] > 0);
-    ASSERT_EQ_INT(ship.repair_subsys_obj_id, ship.subsys_obj_id[repair_idx]);
+        /* Nebula: dorsal 2, 3, ventral 2, 3, forward tractor, bridge */
+        { 4, 5, 1, 10 }, { 4, 5, 2, 11 }, { 4, 5, 5, 14 }, { 4, 5, 6, 15 },
+        { 4, 9, 1, 31 }, { 4, 10, -1, 29 },
+        /* phasers, torpedoes, tractors, warp core, shield generator, repair */
+        { 4, 5, -1, 6 }, { 4, 7, -1, 8 }, { 4, 9, -1, 28 }, { 4, 3, -1, 4 },
+        { 4, 1, -1, 2 }, { 4, 8, -1, 27 },
+    };
+    int wrong = 0;
+    for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, k[i].species);
+        ASSERT(cls != NULL);
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 0, bc_make_ship_id(2), 2, 1);
+        bc_ship_assign_subsystem_ids(&ship, cls);
+        const bc_ss_entry_t *e = &cls->ser_list.entries[k[i].entry];
+        int hp = k[i].child < 0 ? e->hp_index : e->child_hp_index[k[i].child];
+        int got = ship.subsys_obj_id[hp] - ship.object_id;
+        if (got != k[i].part) {
+            printf("\n    %s entry %d child %d: %d, stock %d", cls->name,
+                   k[i].entry, k[i].child, got, k[i].part);
+            wrong++;
+        }
+    }
+    ASSERT_EQ_INT(wrong, 0);
 }
 
 TEST(subsystem_ids_are_scoped_per_player_slot)
@@ -406,6 +414,73 @@ TEST(move_tick_advances_position)
 
     bc_ship_move_tick(&ship, 1.0f, 0.5f);
     ASSERT(fabsf(ship.pos.y - 7.5f) < 0.01f);
+}
+
+/* The server's copy of a ship trails the one its player reports, as on the original:
+ * its turning is limited, and a second's pull closes what gap there is. */
+static f32 angle_between(bc_vec3_t a, bc_vec3_t b)
+{
+    f32 c = bc_vec3_dot(bc_vec3_normalize(a), bc_vec3_normalize(b));
+    return acosf(c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c);
+}
+
+TEST(copy_trails_a_turning_ship)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    bc_ship_place(&ship, 10.0f, 20.0f, 30.0f);
+
+    /* Straight and level: it gets up to speed and stays close */
+    ship.told.speed = cls->max_speed;
+    for (int i = 0; i < 300; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.6f);
+    ASSERT(angle_between(ship.fwd, ship.told.fwd) < 0.01f);
+    ASSERT(fabsf(ship.speed - cls->max_speed) < 0.05f);
+
+    /* A hard turn: it falls behind, then catches up */
+    f32 heading = 0.0f, most = 0.0f;
+    for (int i = 0; i < 90; i++) {
+        heading += cls->max_angular_velocity / 30.0f;
+        ship.told.fwd = (bc_vec3_t){ sinf(heading), cosf(heading), 0.0f };
+        bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+        f32 behind = angle_between(ship.fwd, ship.told.fwd);
+        if (behind > most) most = behind;
+    }
+    ASSERT(most > 0.15f);
+    ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) > 0.5f);
+    for (int i = 0; i < 600; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    ASSERT(angle_between(ship.fwd, ship.told.fwd) < 0.02f);
+    ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.6f);
+    ASSERT(fabsf(bc_vec3_dot(ship.fwd, ship.up)) < 0.001f);
+
+    /* Stopped, it takes the reported attitude at once and settles on the spot */
+    ship.told.speed = 0.0f;
+    ship.told.fwd = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    ship.told.up = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    ASSERT(angle_between(ship.fwd, ship.told.fwd) < 0.001f);
+    for (int i = 0; i < 300; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.001f);
+
+    /* Backward */
+    ship.told.speed = -2.0f;
+    for (int i = 0; i < 300; i++) bc_ship_follow_tick(&ship, cls, 1.0f, 1.0f / 30.0f);
+    ASSERT(fabsf(ship.speed + 2.0f) < 0.05f);
+    ASSERT(bc_vec3_dist(ship.pos, ship.told.pos) < 0.6f);
+}
+
+TEST(engine_power_follows_damage_and_settings)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ASSERT(fabsf(bc_ship_engine_power(&ship, cls) - 1.0f) < 0.001f);
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        if (strcmp(cls->subsystems[i].type, "impulse_engine") != 0) continue;
+        ship.subsystem_hp[i] = 0.0f;
+    }
+    ASSERT(bc_ship_engine_power(&ship, cls) < 0.001f);
 }
 
 TEST(speed_clamped_to_max)
@@ -531,7 +606,7 @@ TEST(torpedo_respects_cooldown)
     /* Fire */
     u8 buf[128];
     bc_vec3_t dir = {0, 1, 0};
-    int len = bc_combat_fire_torpedo(&ship, cls, 0, -1, dir, buf, sizeof(buf));
+    int len = bc_combat_fire_torpedo(&ship, cls, 0, -1, dir, 2, buf, sizeof(buf));
     ASSERT(len > 0);
 
     /* Now on cooldown */
@@ -549,7 +624,7 @@ TEST(torpedo_type_switch_imposes_reload)
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
 
-    bc_combat_switch_torpedo_type(&ship, cls, 3); /* switch to quantum */
+    bc_combat_switch_torpedo_type(&ship, cls, 1);
     ASSERT(ship.torpedo_switching);
     ASSERT(!bc_combat_can_fire_torpedo(&ship, cls, 0));
 
@@ -626,7 +701,74 @@ TEST(shield_recharge_tick)
     ASSERT(ship.shield_hp[0] <= cls->shield_hp[0]); /* not over max */
 }
 
-TEST(shield_dead_recharge_uses_backup_battery)
+/* The original numbers the systems of every ship its own way, and looks a tube up
+ * by its number without checking what it finds. */
+TEST(ships_fire_their_own_torpedoes)
+{
+    static const struct { int species; u8 slot; f32 damage; } want[] = {
+        { 3, 0, 500.0f }, { 1, 0, 500.0f }, { 1, 1, 900.0f },   /* Galaxy, Akira */
+        { 5, 0, 550.0f }, { 5, 1, 900.0f },                     /* Sovereign */
+        { 6, 0, 1400.0f }, { 7, 0, 1400.0f }, { 7, 1, 500.0f }, /* Bird of Prey, Vor'cha */
+        { 10, 0, 600.0f }, { 12, 0, 440.0f }, { 13, 0, 2200.0f },
+    };
+    for (size_t i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, (u16)want[i].species);
+        ASSERT(cls != NULL);
+        const bc_projectile_def_t *kind =
+            bc_registry_get_torpedo(&g_reg, cls, want[i].slot);
+        ASSERT(kind != NULL);
+        ASSERT(fabsf(kind->damage - want[i].damage) < 0.5f);
+    }
+}
+
+TEST(every_ship_has_the_originals_part_numbers)
+{
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_reg.ships[i];
+        bool used[256] = { false };
+        if (cls->species_id == 16) continue;    /* no player can choose it */
+        for (int e = 0; e < cls->ser_list.count; e++) {
+            const bc_ss_entry_t *entry = &cls->ser_list.entries[e];
+            for (int c = 0; c <= entry->child_count; c++) {
+                u8 part = c == 0 ? entry->part : entry->child_part[c - 1];
+                ASSERT(part != 0 && !used[part]);
+                used[part] = true;
+            }
+        }
+    }
+
+    const bc_ship_class_t *akira = bc_registry_find_ship(&g_reg, 1);
+    bc_ship_state_t ship;
+    int idx = bc_registry_find_ship_index(&g_reg, 1);
+    bc_ship_init(&ship, akira, idx, 1000, 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, akira);
+    int tubes = 0;
+    for (int i = 0; i < akira->subsystem_count; i++) {
+        if (strcmp(akira->subsystems[i].name, "Forward Torp 1") == 0) {
+            ASSERT_EQ_INT(ship.subsys_obj_id[i], 1014);
+            tubes++;
+        } else if (strcmp(akira->subsystems[i].name, "Aft Torp 1") == 0) {
+            ASSERT_EQ_INT(ship.subsys_obj_id[i], 1016);
+            tubes++;
+        }
+    }
+    ASSERT_EQ_INT(tubes, 2);
+}
+
+/* What full facings have no use for does not go to the others. */
+TEST(each_facing_recharges_by_itself)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.shield_hp[BC_SHIELD_REAR] = 1000.0f;
+    bc_combat_shield_tick(&ship, cls, 1.0f, 1.0f);
+    ASSERT(fabsf(ship.shield_hp[BC_SHIELD_REAR] - 1000.0f -
+                 cls->shield_recharge[BC_SHIELD_REAR] * 0.85f) < 0.01f);
+}
+
+TEST(shields_switched_off_recharge_from_the_backup_battery)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
     ASSERT(cls != NULL);
@@ -636,10 +778,12 @@ TEST(shield_dead_recharge_uses_backup_battery)
 
     int shield_ss = find_subsystem_by_type(cls, "shield");
     ASSERT(shield_ss >= 0);
-    ship.subsystem_hp[shield_ss] = 0.0f; /* dead shield generator */
+    for (int e = 0; e < cls->ser_list.count; e++)
+        if (cls->ser_list.entries[e].hp_index == shield_ss)
+            ship.subsys_enabled[e] = false;
 
     ship.shield_hp[BC_SHIELD_FRONT] = cls->shield_hp[BC_SHIELD_FRONT] - 100.0f;
-    ship.shield_hp[BC_SHIELD_REAR] = 0.0f; /* depleted facing should not recover */
+    ship.shield_hp[BC_SHIELD_REAR] = 0.0f;
     ship.backup_battery = 50.0f;
 
     f32 backup_before = ship.backup_battery;
@@ -649,7 +793,7 @@ TEST(shield_dead_recharge_uses_backup_battery)
     bc_combat_shield_tick(&ship, cls, 1.0f, 1.0f);
 
     ASSERT(ship.shield_hp[BC_SHIELD_FRONT] > front_before);
-    ASSERT(fabsf(ship.shield_hp[BC_SHIELD_REAR] - rear_before) < 0.01f);
+    ASSERT(ship.shield_hp[BC_SHIELD_REAR] > rear_before);
     ASSERT(ship.backup_battery < backup_before);
 }
 
@@ -690,8 +834,8 @@ TEST(cloak_full_cycle)
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKING);
     ASSERT(ship.shield_hp[0] > 0.0f); /* shields preserved (functionally disabled) */
 
-    /* Can't fire while cloaking */
-    ASSERT(!bc_cloak_can_fire(&ship));
+    /* It can fire until the cloak is up */
+    ASSERT(bc_cloak_can_fire(&ship));
     /* Issue #192: cloak-up vulnerability window — shields stay ACTIVE for the
      * first ShieldDelay (1.0s) of the transition. */
     ASSERT(bc_cloak_shields_active(&ship));
@@ -702,15 +846,15 @@ TEST(cloak_full_cycle)
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKED);
     ASSERT(!bc_cloak_shields_active(&ship));
 
-    /* Still can't fire while cloaked */
+    /* Can't fire while cloaked */
     ASSERT(!bc_cloak_can_fire(&ship));
 
     /* Start decloaking */
     ASSERT(bc_cloak_stop(&ship));
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKING);
 
-    /* Vulnerability window: visible but no shields/weapons */
-    ASSERT(!bc_cloak_can_fire(&ship));
+    /* Vulnerability window: visible and able to fire, but no shields */
+    ASSERT(bc_cloak_can_fire(&ship));
     ASSERT(!bc_cloak_shields_active(&ship));
 
     /* Tick through decloak transition (does NOT consume the post-decloak
@@ -730,6 +874,24 @@ TEST(cloak_full_cycle)
     ASSERT(bc_cloak_shields_active(&ship));
 }
 
+/* A cloak turned round halfway takes as long to undo as it had come. */
+TEST(cloak_can_be_reversed)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls != NULL);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    ASSERT(bc_cloak_start(&ship, cls));
+    bc_cloak_tick(&ship, 1.0f, 1.0f);
+    ASSERT(bc_cloak_stop(&ship));
+    bc_cloak_tick(&ship, 1.0f, 0.5f);
+    ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKING);
+    ASSERT(bc_cloak_start(&ship, cls));
+    ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKING);
+    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME - 0.4f);
+    ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKED);
+}
+
 TEST(cloak_auto_decloak_on_low_power)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
@@ -744,8 +906,8 @@ TEST(cloak_auto_decloak_on_low_power)
                   /* dt */ 0.1f);
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKING);
 
-    /* Vulnerability window: can't fire, no shields */
-    ASSERT(!bc_cloak_can_fire(&ship));
+    /* Vulnerability window: can fire, no shields */
+    ASSERT(bc_cloak_can_fire(&ship));
     ASSERT(!bc_cloak_shields_active(&ship));
 
     /* Complete decloak transition */
@@ -809,18 +971,18 @@ TEST(cloak_prevents_phaser_fire)
     /* Verify can fire when decloaked */
     ASSERT(bc_combat_can_fire_phaser(&ship, cls, 0));
 
-    /* Cloak and verify can't fire */
+    /* It still can until the cloak is up */
     bc_cloak_start(&ship, cls);
-    ASSERT(!bc_combat_can_fire_phaser(&ship, cls, 0));
+    ASSERT(bc_combat_can_fire_phaser(&ship, cls, 0));
 
-    /* Complete cloak, still can't fire */
+    /* Complete cloak, can't fire */
     bc_cloak_tick(&ship, /* cloak_efficiency */ 1.0f,
                   /* dt */ BC_CLOAK_TRANSITION_TIME + 0.1f);
     ASSERT(!bc_combat_can_fire_phaser(&ship, cls, 0));
 
-    /* Decloak, still can't fire during transition */
+    /* It can as soon as it starts to come down */
     bc_cloak_stop(&ship);
-    ASSERT(!bc_combat_can_fire_phaser(&ship, cls, 0));
+    ASSERT(bc_combat_can_fire_phaser(&ship, cls, 0));
 
     /* Complete decloak, now can fire */
     bc_cloak_tick(&ship, /* cloak_efficiency */ 1.0f,
@@ -828,7 +990,7 @@ TEST(cloak_prevents_phaser_fire)
     ASSERT(bc_combat_can_fire_phaser(&ship, cls, 0));
 }
 
-TEST(cloak_no_charge_while_cloaked)
+TEST(phasers_charge_while_cloaked)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
     bc_ship_state_t ship;
@@ -840,7 +1002,7 @@ TEST(cloak_no_charge_while_cloaked)
                   /* dt */ BC_CLOAK_TRANSITION_TIME + 0.1f); /* fully cloaked */
 
     bc_combat_charge_tick(&ship, cls, 1.0f, 5.0f);
-    ASSERT(ship.phaser_charge[0] == 0.0f); /* no recharge while cloaked */
+    ASSERT(ship.phaser_charge[0] > 0.0f);
 }
 
 TEST(cloak_disabled_subsystem_prevents_cloak)
@@ -972,24 +1134,40 @@ TEST(repair_removes_when_full)
     ASSERT_EQ(ship.repair_count, 0); /* removed from queue */
 }
 
-TEST(repair_auto_queue_disabled)
+TEST(repair_auto_queue_takes_anything_damaged)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-
-    /* Damage a subsystem below disabled threshold */
-    for (int i = 0; i < cls->subsystem_count; i++) {
-        if (cls->subsystems[i].disabled_pct > 0.0f) {
-            f32 threshold = cls->subsystems[i].max_condition *
-                            (1.0f - cls->subsystems[i].disabled_pct);
-            ship.subsystem_hp[i] = threshold - 1.0f;
-            break;
-        }
-    }
-
     bc_repair_auto_queue(&ship, cls);
-    ASSERT(ship.repair_count > 0);
+    ASSERT_EQ(ship.repair_count, 0);
+
+    ship.subsystem_hp[1] -= 1.0f;       /* a scratch is enough */
+    ship.subsystem_hp[2] = 0.0f;        /* beyond repair */
+    bc_repair_auto_queue(&ship, cls);
+    ASSERT_EQ(ship.repair_count, 1);
+    ASSERT_EQ(ship.repair_queue[0], 1);
+}
+
+/* Destroyed systems at the head of the list must not keep the teams busy. */
+TEST(destroyed_systems_take_no_repair_team)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int gone = cls->num_repair_teams;
+    ASSERT(gone > 0 && gone < cls->subsystem_count);
+    for (int i = 0; i < gone; i++) {
+        ASSERT(bc_repair_add(&ship, (u8)i));
+        ship.subsystem_hp[i] = 0.0f;
+    }
+    f32 hurt = cls->subsystems[gone].max_condition * 0.1f;
+    ship.subsystem_hp[gone] = hurt;
+    ASSERT(bc_repair_add(&ship, (u8)gone));
+
+    bc_repair_tick(&ship, cls, 0.1f, NULL, 0, NULL);
+    ASSERT(ship.subsystem_hp[gone] > hurt);
+    ASSERT_EQ(ship.repair_count, 1);
 }
 
 TEST(repair_no_duplicates)
@@ -1022,11 +1200,13 @@ TEST_MAIN_BEGIN()
     RUN(ship_init_galaxy);
     RUN(ship_init_all_types);
     RUN(subsystem_ids_use_owner_slot_range);
-    RUN(subsystem_ids_follow_serialization_order);
+    RUN(systems_have_the_numbers_stock_gives_them);
     RUN(subsystem_ids_are_scoped_per_player_slot);
     RUN(ship_serialize_galaxy);
     RUN(ship_create_packet);
     RUN(move_tick_advances_position);
+    RUN(copy_trails_a_turning_ship);
+    RUN(engine_power_follows_damage_and_settings);
     RUN(speed_clamped_to_max);
     RUN(turn_toward_respects_rate);
     RUN(state_update_dirty_flags);
@@ -1040,14 +1220,18 @@ TEST_MAIN_BEGIN()
     RUN(overflow_penetrates_hull);
     RUN(hull_zero_means_death);
     RUN(shield_recharge_tick);
-    RUN(shield_dead_recharge_uses_backup_battery);
+    RUN(each_facing_recharges_by_itself);
+    RUN(ships_fire_their_own_torpedoes);
+    RUN(every_ship_has_the_originals_part_numbers);
+    RUN(shields_switched_off_recharge_from_the_backup_battery);
     RUN(charge_tick_recharges);
     RUN(cloak_full_cycle);
+    RUN(cloak_can_be_reversed);
     RUN(cloak_auto_decloak_on_low_power);
     RUN(cloak_energy_loss_during_transition);
     RUN(non_cloaker_cannot_cloak);
     RUN(cloak_prevents_phaser_fire);
-    RUN(cloak_no_charge_while_cloaked);
+    RUN(phasers_charge_while_cloaked);
     RUN(cloak_disabled_subsystem_prevents_cloak);
     RUN(tractor_engage_disengage);
     RUN(tractor_applies_drag);
@@ -1055,6 +1239,7 @@ TEST_MAIN_BEGIN()
     RUN(no_tractor_when_cloaked);
     RUN(repair_heals_subsystem);
     RUN(repair_removes_when_full);
-    RUN(repair_auto_queue_disabled);
+    RUN(repair_auto_queue_takes_anything_damaged);
+    RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);
 TEST_MAIN_END()

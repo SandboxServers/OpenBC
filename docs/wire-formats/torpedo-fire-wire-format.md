@@ -2,8 +2,6 @@
 
 Wire format specification for torpedo launch messages in Bridge Commander multiplayer, documented from network packet captures and the game's shipped Python scripting API.
 
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler function names. All formats are derived from observable wire data and the public SWIG scripting API.
-
 ---
 
 ## Overview
@@ -27,7 +25,7 @@ Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode              0x19
 1       4     i32     subsystemObjectID   Torpedo tube network object ID (LE)
-5       1     u8      torpedoTypeIndex    Torpedo model index (see SpeciesToTorp below)
+5       1     u8      playerId            Who fired: player number (slot + 2)
 6       1     u8      flags               Bit field (see Flags below)
 7       3     cv3     velocity            Ship velocity direction (CompressedVector3)
 ```
@@ -41,7 +39,7 @@ Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode              0x19
 1       4     i32     subsystemObjectID   Torpedo tube network object ID (LE)
-5       1     u8      torpedoTypeIndex    Torpedo model index
+5       1     u8      playerId            Who fired: player number (slot + 2)
 6       1     u8      flags               Bit field (see Flags below)
 7       3     cv3     velocity            Ship velocity direction (CompressedVector3)
 10      4     i32     targetObjectID      Target ship network object ID (LE)
@@ -58,9 +56,11 @@ The network object ID of the torpedo tube subsystem that fired. This is NOT the 
 
 To determine which player fired: extract the player slot from the object ID using the standard formula `(objectId - 0x3FFFFFFF) >> 18`.
 
-### torpedoTypeIndex (u8)
+### playerId (u8)
 
-Indexes into the `SpeciesToTorp` table (see below). Determines which torpedo model, speed, and damage characteristics the receiving peer uses when creating the torpedo locally.
+The player number (slot + 2) of whoever fired. Earlier versions of this document took
+it for a torpedo type. The type is not in the message: every game knows which torpedo
+a ship has loaded from its own copy of the ship, and changes come by opcode 0x1B.
 
 ### flags (u8)
 
@@ -159,7 +159,7 @@ From a 33.5-minute, 3-player FFA combat session:
 
 2. **Subsystem ID, not ship ID**: The `subsystemObjectID` identifies the specific torpedo tube, not the ship. Use the object ID range formula to determine the owning player.
 
-3. **Mod compatibility**: The `torpedoTypeIndex` is a single byte (0-255). Mods may define torpedo types beyond index 15. An implementation should not reject unknown indices — pass them through for the mod's scripts to handle.
+3. **Mod compatibility**: Mods may define torpedo types beyond index 15 (sent by opcode 0x1B). An implementation should not reject unknown ones — pass them through for the mod's scripts to handle.
 
 4. **Relay-only server**: The server's role is relay + local simulation. It does NOT need to validate or modify the torpedo data.
 

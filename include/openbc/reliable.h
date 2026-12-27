@@ -11,12 +11,12 @@
  * messages that need retransmission (every 2 seconds) and disconnects
  * peers that fail to ACK after 8 retries.
  *
- * Ring buffer of 16 entries should be sufficient for the handshake
- * phase (4 checksum requests + settings + gameinit) and typical
- * in-game reliable traffic.
+ * The largest burst is a ship's death: the explosion, the score and one
+ * repair event for each of its systems at zero, up to 36 messages for a
+ * Galaxy, and more if a second ship dies before the first is ACKed.
  */
 
-#define BC_RELIABLE_QUEUE_SIZE   16
+#define BC_RELIABLE_QUEUE_SIZE   64
 #define BC_RELIABLE_MAX_PAYLOAD  512
 #define BC_RELIABLE_RETRANSMIT_MS 2000  /* Retransmit after 2 seconds */
 #define BC_RELIABLE_MAX_RETRIES  8      /* Give up after 8 retries */

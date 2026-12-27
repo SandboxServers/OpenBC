@@ -1,8 +1,6 @@
-# Weapon System — Clean Room Specification
+# Weapon System — Specification
 
 Behavioral specification of the Bridge Commander weapon firing mechanics: phaser charge/discharge, torpedo reload/cooldown, CanFire gate conditions, intensity modes, and the weapon update loop.
-
-**Clean room statement**: This specification is derived from observable behavior, network packet captures, the game's shipped Python scripting API, and hardpoint script analysis. No binary addresses, memory offsets, or decompiled code are referenced.
 
 ---
 
@@ -12,7 +10,7 @@ Bridge Commander has two primary weapon types: **phasers** (continuous beam weap
 
 See also:
 - [combat-system.md](combat-system.md) — damage pipeline and damage scaling
-- Wire format specs: [beam-fire-wire-format.md](../wire-formats/beam-fire-wire-format.md), [torpedo-fire-wire-format.md](../wire-formats/torpedo-fire-wire-format.md)
+- Wire format specs: [pulse-fire-wire-format.md](../wire-formats/pulse-fire-wire-format.md), [torpedo-fire-wire-format.md](../wire-formats/torpedo-fire-wire-format.md)
 - [event-forward-wire-format.md](../wire-formats/event-forward-wire-format.md) — generic event forwarding (opcodes 0x07-0x12) for weapon control commands
 
 ---
@@ -70,6 +68,29 @@ Where:
 - `dt` = frame time in seconds
 - `powerMultiplier` = caller-provided scale factor
 - `AI_RECHARGE_MULTIPLIER` = constant penalty for non-owner ships (slower AI recharge)
+
+### How Many Banks Fire
+
+Most ships set `SetSingleFire(1)` on their phasers: one bank fires at a time, and the
+next one that can reach the target takes over when it is spent. Only Card Hybrid,
+Kessok Heavy and Kessok Light fire all banks at once (`phasers_single` in
+`ship.json`). Measured on the original server: a bank at normal setting does
+`max_damage * 0.5` a second, in lumps every 0.5 s, the first after about 1.2 s.
+
+### Which Banks Reach the Target
+
+A bank is an arc, part of an ellipse around its `position` with half-axes `length`
+(forward) and `width` (sideways), all in `subsystems.json`. With the point aimed at,
+the middle of the target's hull, in the ship's own frame:
+
+1. The **width angle** is measured from `position`.
+2. The beam leaves the arc at `cos(w) * length * forward + sin(w) * width * right`.
+3. The **height angle** is measured from there.
+4. The bank bears when both lie within `arc_width` and `arc_height`. If not, the
+   opposite side of the arc is tried (width angle plus or minus 180 degrees).
+
+For damage a bank sits at the middle of its arc, not at `position`. That decides which
+banks a collision takes.
 
 ### Phaser Intensity Modes
 
@@ -136,6 +157,25 @@ The TorpedoSystem container tracks:
 - **Current ammo type**: Currently selected torpedo type index
 - **Total ammo consumed**: Running counter across all fires
 - **Last system fire time**: Game time when any tube in this system last fired
+
+### Which Torpedo a Ship Fires
+
+`torpedo_types` in `ship.json` lists the `net_type_id` of each ammunition slot, from the
+ship's `SetTorpedoScript` lines. Slot 0 is loaded at the start.
+
+| Ship | Slot 0 | Slot 1 | Slot 2 |
+|---|---|---|---|
+| Galaxy, Nebula, Ambassador | photon 500 | | |
+| Akira | photon 500 | quantum 900 | |
+| Sovereign | photon 2 550 | quantum 900 | phased plasma 1900 |
+| Bird of Prey, Warbird | Klingon 1400 | | |
+| Vor'cha | Klingon 1400 | photon 500 | |
+| Galor, Keldon | Cardassian 600 | | |
+| Card Hybrid | antimatter 440 | | |
+| Kessok Heavy, Kessok Light | positron 2200 | | |
+
+Measured on the original server: the slot 0 torpedoes of the Galaxy, Nebula, Akira,
+Sovereign, Bird of Prey, Vor'cha and Keldon.
 
 ### Torpedo Reload Logic
 
@@ -266,7 +306,7 @@ The WeaponSystem supports "firing chains" — named sequences that control which
 
 ### Host-Authoritative Events
 
-- **TorpedoFire (0x19)**: Only sent by the host. Clients receive and replay torpedo launches.
+- **TorpedoFire (0x19)**: Sent by the player who fires; the host passes it on. Whose hits count is decided on the host.
 - **StopFiringAtTarget (0x09)**: Only generated on the host (ET_STOP_FIRING_AT_TARGET_NOTIFY).
 
 ### Client-Originated Events (Forwarded by Server)

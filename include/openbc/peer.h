@@ -5,6 +5,7 @@
 #include "openbc/net.h"
 #include "openbc/opcodes.h"
 #include "openbc/transport.h"
+#include "openbc/inbox.h"
 #include "openbc/reliable.h"
 #include "openbc/ship_state.h"
 
@@ -48,7 +49,6 @@ typedef struct {
     u32               last_recv_time;  /* Timestamp of last received packet (ms) */
     u8                checksum_round;  /* Current checksum round (0-3) */
     u16               reliable_seq_out; /* Next outgoing reliable sequence number */
-    u16               reliable_seq_in;  /* Next expected incoming reliable sequence */
     i32               object_id;       /* Player's ship object ID (-1 if none) */
     u32               connect_time;    /* GetTickCount() when peer connected */
     char                name[32];        /* Player name */
@@ -59,8 +59,10 @@ typedef struct {
     i32                 score;             /* Preserved across disconnect for rejoin */
     i32                 kills;             /* Kill count */
     i32                 deaths;            /* Death count */
-    bc_fragment_buf_t   fragment;        /* Fragment reassembly state */
+    bc_inbox_t          inbox;           /* Reliable messages coming in */
     bc_reliable_queue_t reliable_out;    /* Outgoing reliable delivery queue */
+    bc_reliable_queue_t identity_out;    /* Other players' identities, until ACKed */
+    u16                 identities_sent; /* Numbers the entries of identity_out */
     bc_outbox_t         outbox;          /* Outgoing message accumulator */
 
     /* Server-authoritative ship state (Phase E) */

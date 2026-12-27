@@ -2,17 +2,20 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 9000
+    "max_condition": 9000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 9000
+    "max_condition": 9000,
+    "part": 2
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 6000
+    "max_condition": 6000,
+    "part": 3
   },
   {
     "format": "powered",
@@ -21,19 +24,24 @@
     "normal_power": 200,
     "children": [
       {
-        "name": "Forward Beam"
+        "name": "Forward Beam",
+        "part": 5
       },
       {
-        "name": "Port Beam"
+        "name": "Port Beam",
+        "part": 6
       },
       {
-        "name": "Star Beam"
+        "name": "Star Beam",
+        "part": 7
       },
       {
-        "name": "Aft Beam"
+        "name": "Aft Beam",
+        "part": 22
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
@@ -42,13 +50,16 @@
     "normal_power": 70,
     "children": [
       {
-        "name": "Forward Torpedo"
+        "name": "Forward Torpedo",
+        "part": 9
       },
       {
-        "name": "Aft Torpedo"
+        "name": "Aft Torpedo",
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
@@ -58,22 +69,27 @@
     "children": [
       {
         "name": "Impulse 1",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 12
       },
       {
         "name": "Impulse 2",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 13
       },
       {
         "name": "Impulse 3",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 14
       },
       {
         "name": "Impulse 4",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 15
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 11
   },
   {
     "format": "powered",
@@ -83,24 +99,28 @@
     "children": [
       {
         "name": "Warp Engine 1",
-        "max_condition": 5000.0
+        "max_condition": 5000.0,
+        "part": 17
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 16
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 6000,
     "normal_power": 50,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 18
   },
   {
     "format": "powered",
     "name": "Repair Subsystem",
     "max_condition": 6000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 19
   },
   {
     "format": "powered",
@@ -109,12 +129,15 @@
     "normal_power": 400,
     "children": [
       {
-        "name": "Ventral Tractor"
+        "name": "Ventral Tractor",
+        "part": 21
       },
       {
-        "name": "Dorsal Tractor"
+        "name": "Dorsal Tractor",
+        "part": 23
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 20
   }
 ]

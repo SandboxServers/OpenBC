@@ -2,8 +2,6 @@
 
 What the stock Bridge Commander dedicated server computes locally versus merely relays from clients. Understanding this split is essential for a reimplementation — the server is NOT a thin relay.
 
-**Clean room statement**: This document describes server behavior as observable through protocol analysis, packet captures, and the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Architecture: Distributed Simulation with Server Authority
@@ -114,7 +112,7 @@ All weapon-related messages are relayed opaquely:
 | 0x08 | StopFiring | Relay to all + apply locally |
 | 0x09 | StopFiringAtTarget | Relay to all + apply locally |
 | 0x19 | TorpedoFire | Relay to all + create torpedo locally |
-| 0x1A | BeamFire | Relay to all + apply beam locally |
+| 0x1A | PulseFire | Relay to all + fly the bolt locally |
 | 0x1B | TorpTypeChange | Relay to all + apply locally |
 
 The server relays these messages AND applies them to its own simulation (creating torpedoes, activating beams). However, **weapon damage is computed independently by each peer** — there is no server-side weapon damage validation or computation.

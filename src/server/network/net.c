@@ -38,12 +38,16 @@ void bc_net_shutdown(void)
 
 bool bc_socket_open(bc_socket_t *sock, u16 port)
 {
-    /* Bind to all interfaces */
+    return bc_socket_open_at(sock, 0, port);
+}
+
+bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
+{
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_addr.s_addr = ip;      /* 0 = every address */
 
 #ifdef _WIN32
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);

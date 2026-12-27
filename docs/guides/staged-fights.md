@@ -1,0 +1,95 @@
+# Staged fights and the original game
+
+Fights that run with nobody at the PC and check who was hurt, and by how much.
+
+## Bots only
+
+    python tools/staged_fights.py --bin build-win --out fights/ [--minutes 60]
+
+Each fight has a server of its own and they run at the same time. What a hit
+should do is worked out in the script from the ship data, apart from the server's
+code. `results.tsv` has a line for every check; each fight's folder has its logs
+and the tracks `compare_tracks.py` reads.
+
+## With the original game (Windows)
+
+    python tools/staged_fights.py --bin build-win --out fights/ --stock LAB \
+        --launcher build-win/openbc-play.exe
+
+LAB is a folder with two separate copies of the game, `dedi` and `client`. Use
+copies: `stock_lab.py` adds a script to them and tidies their `options.cfg`. Put
+`127.0.0.1` in their `masterserver.txt`, or the test server is listed publicly.
+
+This flies the original client against bots, on our server and on the original
+one, and then the bots against each other on the original server. The fights run
+one after another, because the original client only joins port 22101.
+
+How it works:
+
+- The game hosts with `-Dedicated -Mission Mission1` and joins with
+  `-Client -IP ADDRESS -Name NAME`, and runs on without the focus.
+- It loads `scripts/Local.py` (ours: `tools/stock_pilot/Local.py`) by itself. That
+  file is not in the checksum exchange.
+- Scripts may not open files, so orders and reports go through the game's own
+  settings files, `orders.cfg` and `pilot.cfg`.
+- Timers made before the game's clock starts are moved by twice the PC's uptime
+  (see the comment in `Local.py`).
+- The original server takes one player from each IP address. Bots on the same PC
+  use `--from 127.0.0.2`, and count up from there. macOS has only 127.0.0.1 unless
+  more are added.
+
+## Two original clients: everything a player can do
+
+    python tools/stock_controls.py LAB --launcher build-win/openbc-play.exe \
+        --bin build-win --server stock --scene controls --out stock/
+    python tools/stock_controls.py LAB ... --server ours --scene controls --out ours/
+    python tools/stock_controls.py --compare stock/ ours/
+
+An original client does one thing after another as the game's own keys and menus do
+it, and what both players see after each step is compared between the two servers. The
+other player is a second original client (a third copy of the game, `client2`) or a bot
+(`--other bot`).
+
+| Scene | What is tried |
+|---|---|
+| `controls` | target, chat, team chat, power sliders, phaser level, torpedo type, alert, every weapon, tractor, cloak, repair list, flying |
+| `deaths` | self-destruct, killing with weapons, ramming, and coming back |
+| `frags`, `time` | a round that ends by kills or by time, a restart, and the next round |
+| `teams`, `mates` | a team game against an enemy, and shooting one's own side |
+| `late` | a player who joins when much has happened, leaves, and joins again |
+
+What players sent to our server is kept in `sent.tsv`; `openbc-replay` plays it into
+either server with nobody but itself (see [tools](../../tools/README.md)).
+
+## Measured on the original server, 2026-12-26
+
+| What | Result |
+|---|---|
+| Collision, one contact | force / mass x 900 + 500: force 182.62 on an Akira left 6151.9 of 9000 |
+| Phaser bank, normal setting | max_damage x 0.5 a second, in lumps every 0.5 s, the rest at the end |
+| Banks firing together | one (`SetSingleFire(1)`); the next takes over when it is spent |
+| Torpedoes | the damage in the script of the ship's own type: photon 500, Sovereign 550, Keldon 600, Vor'cha and Bird of Prey 1400 |
+| Shield recharge | 0.85 of the ship's figure, in steps of about 0.6 s, each facing for itself |
+| Kill by weapons | credited to the shooter's player number (slot + 2) |
+| A player has no ship | they get few updates, then a one-byte idle message every 5 s |
+| Other players' ships | shown up to about 0.8 s late, with turns rounded off; an original client does the same with ours |
+| A player leaves | the ship is destroyed |
+| Phaser arcs | judged by the point aimed at, the middle of the target's hull: an Akira cannot hit a Galaxy level and dead ahead at 28 units. The limits run from low to high; our data has some reversed, and the loader puts them in order. The angles are taken from the bank's arc, see [weapon system](../game-systems/weapon-system.md) |
+| A cloak bit with health | the cloak bit comes first, although its flag is the higher one |
+| Dropped beams | now and then a beam of another player's ship stops early, seen once at the moment the server corrected its heading. A bank that has stopped needs its minimum charge to start again. The volley is therefore judged by the charge the banks really spent |
+| Part numbers | read from the running game for all 15 ships (`--survey 1`), with the order of the parts; in each `serialization.json` |
+| Two contacts | worked out a frame after the report, so a moving ship has moved on a little: which systems are in reach can differ from a calculation |
+| Hull shapes | read from the running game for all 15 ships (`--survey 2`); a coarse grid, `hull.json` |
+| Where a shot lands | the shields are an ellipsoid of the hull box's shape, sqrt(3) times its size. The facing is the one the hit point is nearest to with the ellipsoid scaled to a ball, so on a flat ship a slightly low shot from ahead meets the bottom shield. What gets through hurts the systems around the hull point the shot goes on to meet |
+| Where the server has a ship | a copy that flies after the reported one and trails it in turns, see [server authority](../architecture/server-authority.md) |
+| Updates about far ships | full rate to 170 units, half to 228, a fifth to 343, then once a second. OpenBC sends all at the full rate |
+| Ship radius | read from the running game for all 15 ships (`--survey 1`) |
+
+## Ways to crash an original game
+
+Both happened in these fights, and both would hit a player's client as well:
+
+- A message of type 0x00 that is only `00 02`. The game takes three bytes of header
+  off the length, copies -1 bytes and stops. When idle, send the single byte `0x02`.
+- A TorpedoFire whose tube number is not a torpedo tube of that ship. The game does
+  not check. Part numbers have to be the original's.

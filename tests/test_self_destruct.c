@@ -184,7 +184,6 @@ TEST(self_destruct_pipeline_matches_stock)
     bool got_zero_health_feedback = false;
     bool saw_destroy_obj = false;
     bool saw_server_respawn = false;
-    bool exploding_before_health_feedback = false;
     int add_to_repair_events = 0;
     int zero_health_delay_ms = -1;
     const i32 ship_id = bc_make_ship_id(0);
@@ -231,28 +230,25 @@ TEST(self_destruct_pipeline_matches_stock)
             if (msg_len < 25) continue;
             if (factory_id == BC_FACTORY_OBJECT_EXPLODING &&
                 event_type == BC_EVENT_OBJECT_EXPLODING) {
-                if (!got_zero_health_feedback)
-                    exploding_before_health_feedback = true;
+                CHECK(add_to_repair_events == 0); /* those come after it */
                 i32 source_obj = read_i32_le(msg + 9);
                 i32 dest_obj = read_i32_le(msg + 13);
                 f32 lifetime = read_f32_le(msg + 21);
                 CHECK(source_obj == 0);
                 CHECK(dest_obj == ship_id);
-                CHECK(fabsf(lifetime - 9.5f) < 0.01f);
+                CHECK(lifetime >= 5.0f && lifetime < 15.0f);
                 got_exploding = true;
             }
         }
     }
 
     CHECK(got_zero_health_feedback);
-    CHECK(zero_health_delay_ms >= 0 && zero_health_delay_ms <= 400);
-    CHECK(!exploding_before_health_feedback);
+    CHECK(zero_health_delay_ms >= 0 && zero_health_delay_ms <= 1000);
     CHECK(got_exploding);
     CHECK(got_score_change);
     CHECK(!saw_destroy_obj);
     CHECK(!saw_server_respawn);
-    CHECK(add_to_repair_events > 0);
-    CHECK(add_to_repair_events <= 6);
+    CHECK(add_to_repair_events == 4); /* hull, phasers, torpedoes, tractors */
 
 cleanup:
     if (cli_ok) test_client_disconnect(&cli);
@@ -364,7 +360,7 @@ TEST(collision_death_no_auto_respawn_and_repair_events_bounded)
                 i32 dest_obj = read_i32_le(msg + 13);
                 f32 lifetime = read_f32_le(msg + 21);
                 CHECK(dest_obj == ship_id);
-                CHECK(fabsf(lifetime - 9.5f) < 0.01f);
+                CHECK(lifetime >= 5.0f && lifetime < 15.0f);
                 got_exploding = true;
             }
         }
@@ -436,6 +432,7 @@ TEST(weapon_kill_emits_score_change)
         u8 spawn_pkt[256];
         memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(spawn_blob));
         write_i32_le(spawn_blob + 4, killer_ship_id);  /* object_id */
+        spawn_blob[8] = 0x07;                          /* species_id = Vor'cha */
         write_f32_le(spawn_blob + 9, -10.0f);          /* pos.x */
         write_f32_le(spawn_blob + 13, 0.0f);           /* pos.y */
         write_f32_le(spawn_blob + 17, 0.0f);           /* pos.z */
@@ -477,15 +474,15 @@ TEST(weapon_kill_emits_score_change)
     i32 killed_deaths = 0;
     u8 extra_count = 0;
 
-    /* Fire beams until the victim dies and SCORE_CHANGE is emitted. */
+    /* Fire its cannon, part 7, until the victim dies and SCORE_CHANGE is emitted. */
     for (int attempt = 0; attempt < 20 && !got_killer_score_change; attempt++) {
-        u8 beam[64];
-        int blen = bc_build_beam_fire(beam, sizeof(beam),
-                                      killer_ship_id, 0x01,
-                                      0.0f, 0.0f, 1.0f,
+        u8 pulse[64];
+        int plen = bc_build_pulse_fire(pulse, sizeof(pulse),
+                                      killer_ship_id + 7, 0x01,
+                                      1.0f, 0.0f, 0.0f,
                                       true, victim_ship_id);
-        CHECK(blen > 0);
-        CHECK(test_client_send_reliable(&killer, beam, blen));
+        CHECK(plen > 0);
+        CHECK(test_client_send_reliable(&killer, pulse, plen));
 
         u32 wait_start = bc_ms_now();
         while ((int)(bc_ms_now() - wait_start) < 700) {

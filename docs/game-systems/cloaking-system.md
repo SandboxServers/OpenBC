@@ -1,10 +1,8 @@
-# Cloaking System — Clean Room Specification
+# Cloaking System — Specification
 
 > **Revision 2026-05-29**: CloakTime default corrected to 5.0s (was 3.0). StopCloaking gate uses isFullyCloaked (not tryingToCloak). Event IDs verified. See STBC-Dedicated-Server companion `docs/gameplay/cloaking-state-machine.md` for full evidence.
 
 Behavioral specification of the Bridge Commander cloaking device state machine, shield interaction, energy failure auto-decloak, and visual transparency effects.
-
-**Clean room statement**: This specification is derived from observable behavior, network packet captures, the game's shipped Python scripting API, and hardpoint script analysis. No binary addresses, memory offsets, or decompiled code are referenced.
 
 ---
 
@@ -212,11 +210,11 @@ This creates the classic Star Trek mechanic: damaging a cloaked ship's power sys
 
 ## Weapon Interaction
 
-Weapon firing is **not directly gated by cloak state** in the weapon CanFire code. Instead, the gating happens through the subsystem disable mechanism:
-
-1. When cloaking begins, `ET_SUBSYSTEM_STATUS` events disable weapon subsystems
-2. Disabled subsystems cannot fire (PoweredSubsystem `isEnabled` check)
-3. The AI and Python scripting layer additionally checks `IsCloaked()` before initiating fire
+Phasers, pulse weapons, torpedo tubes and tractor beams all ask one thing: is the ship
+**fully** cloaked? A ship can fire until its cloak is up, and again from the moment it
+starts to come down. In a recorded battle a Vor'cha's first shots reach the server in the
+same packet as the news that it is decloaking, ahead of it, so a server must not judge
+them by the cloak state it has. The original host never throws a shot away.
 
 ### IsCloaked() Query
 
@@ -331,7 +329,7 @@ An OpenBC server implementation SHALL:
 5. **Disable shields with ShieldDelay** — delayed disable on cloak, delayed re-enable on decloak
 6. **Preserve shield HP** through cloak/decloak cycles
 7. **Reset 0 HP shield facings to 1.0** on decloak
-8. **Disable weapon subsystems** when cloaking begins (via subsystem status events)
+8. **Let ships fire** in any state but CLOAKED
 9. **Serialize cloak state** via StateUpdate flag 0x40 as a single bit
 10. **Do NOT implement opcodes 0x0E/0x0F for cloak/decloak** — these are dead code in multiplayer. Cloak state propagates exclusively via the StateUpdate CLK flag. If desired, register them as no-ops for forward compatibility.
 11. **Support IsCloaking/IsDecloaking queries** that include the ghost states (1 and 4) for API compatibility

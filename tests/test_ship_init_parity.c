@@ -105,7 +105,8 @@ TEST(subsystem_ids_all_assigned)
     }
 }
 
-TEST(subsystem_ids_sequential)
+/* Every system has a number of its own and no number is left out. */
+TEST(subsystem_ids_have_no_gaps_or_doubles)
 {
     for (int i = 0; i < g_reg.ship_count; i++) {
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, i);
@@ -115,24 +116,19 @@ TEST(subsystem_ids_sequential)
         bc_ship_init(&ship, cls, i, bc_make_ship_id(0), 0, 0);
         bc_ship_assign_subsystem_ids(&ship, cls);
 
-        /* IDs should be sequential in ser_list traversal order */
-        i32 expected = ship.object_id + 1;
-        const bc_ss_list_t *sl = &cls->ser_list;
-        for (int j = 0; j < sl->count; j++) {
-            int idx = sl->entries[j].hp_index;
-            if (idx >= 0 && idx < cls->subsystem_count && idx < BC_MAX_SUBSYSTEMS) {
-                ASSERT_EQ_INT(ship.subsys_obj_id[idx], expected);
-            }
-            expected++;
-
-            for (int c = 0; c < sl->entries[j].child_count; c++) {
-                int cidx = sl->entries[j].child_hp_index[c];
-                if (cidx >= 0 && cidx < cls->subsystem_count && cidx < BC_MAX_SUBSYSTEMS) {
-                    ASSERT_EQ_INT(ship.subsys_obj_id[cidx], expected);
-                }
-                expected++;
+        int owners[BC_MAX_SUBSYSTEMS + 1] = { 0 };
+        int total = 0;
+        for (int j = 0; j < cls->ser_list.count; j++) {
+            const bc_ss_entry_t *e = &cls->ser_list.entries[j];
+            for (int c = -1; c < e->child_count; c++) {
+                int hp = c < 0 ? e->hp_index : e->child_hp_index[c];
+                i32 part = ship.subsys_obj_id[hp] - ship.object_id;
+                ASSERT(part >= 1 && part <= BC_MAX_SUBSYSTEMS);
+                owners[part]++;
+                total++;
             }
         }
+        for (int n = 1; n <= total; n++) ASSERT_EQ_INT(owners[n], 1);
     }
 }
 
@@ -244,7 +240,7 @@ TEST_MAIN_BEGIN()
     RUN(power_init_allocations);
     RUN(object_id_round_trip);
     RUN(subsystem_ids_all_assigned);
-    RUN(subsystem_ids_sequential);
+    RUN(subsystem_ids_have_no_gaps_or_doubles);
     RUN(collision_ownership_ship);
     RUN(collision_ownership_subsystem);
     RUN(collision_ownership_multiship);

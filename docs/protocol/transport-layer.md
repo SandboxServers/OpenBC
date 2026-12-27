@@ -34,11 +34,14 @@ Seven message types are registered in the factory table:
 |------|------|---------|
 | 0x00 | DataMessage | Small control data (keepalive, peer info). 14-bit length, NO fragment support |
 | 0x01 | HeaderMessage (ACK) | Acknowledgment for reliable delivery |
-| 0x02 | ConnectMessage | Connection request (client→server and server→client) |
-| 0x03 | ConnectAckMessage | Connection acknowledgment with slot assignment |
+| 0x02 | DoNothingMessage | Sent when nothing else was for 5 s. **This one byte only: no length, no flags** |
+| 0x03 | ConnectMessage | Connection request and the reply with the slot assignment |
 | 0x04 | BootMessage | Peer kick notification |
 | 0x05 | DisconnectMessage | Graceful disconnect |
 | 0x32 | Message (base) | **ALL game payloads**. 13-bit length, fragment support |
+
+Acknowledgements are added to a packet after its other messages, so an idle message
+can have some behind it. A parser that expects a length there loses them.
 
 **Key architectural split**: Types < 0x32 are connection management. Type 0x32 carries all game-layer content. This distinction matters because they use **separate reliable sequence counters** per peer.
 

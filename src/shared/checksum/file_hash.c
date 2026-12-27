@@ -15,6 +15,12 @@
  *       hash ^= MOVSX(byte)   // sign-extend byte to 32 bits
  *       hash = ROL(hash, 1)
  *   return hash
+ *
+ * KNOWN WRONG for files whose length is not a multiple of 4: a stock client's
+ * hash for such files differs from this one in the low byte, so it handles the
+ * last 1-3 bytes some other way, not yet known. The whole-DWORD part agrees
+ * with a stock client. manifests/vanilla-1.1.json therefore holds the client's
+ * own answers instead of values computed here.
  */
 u32 file_hash(const u8 *data, size_t len)
 {

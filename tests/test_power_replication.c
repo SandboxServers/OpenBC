@@ -5,8 +5,11 @@
 #include "openbc/ship_power.h"
 #include "openbc/game_builders.h"
 #include "openbc/buffer.h"
+#include "openbc/combat.h"
+#include "openbc/game_events.h"
 #include "openbc/opcodes.h"
 
+#include <math.h>
 #include <string.h>
 
 static int find_first_powered_entry(const bc_ship_class_t *cls)
@@ -163,13 +166,12 @@ static const u8 *find_sub_payload(const u8 *pkt, int len, int *out_remaining)
     return pkt + 10;
 }
 
-TEST(per_subsystem_power_bit_is_standalone_byte)
+TEST(power_bits_share_one_byte)
 {
-    /* Each powered entry's has_power bit must occupy its OWN single-bit group
-     * byte (0x20 clear / 0x21 set), broken by the surrounding condition and
-     * power_pct WriteByte calls -- matching stock (#186 Bug 2).  Build a real
-     * remote (is_own_ship=false) health window over a galaxy and assert the
-     * powered parent emits a standalone 0x21 byte. */
+    /* The has_power bits of a window share one byte, placed where the first bit
+     * is written. Later powered systems add their bit to it, even with other
+     * bytes or unpowered systems in between. The captured owner window in
+     * test_stock_vectors.c shows this from stock. */
     bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
@@ -177,44 +179,33 @@ TEST(per_subsystem_power_bit_is_standalone_byte)
     const bc_ship_class_t *cls = bc_registry_find_ship(&reg, 3); /* Galaxy */
     ASSERT(cls != NULL);
 
-    /* Find the first powered entry (the round-robin will start there). */
-    int powered = -1;
-    for (int i = 0; i < cls->ser_list.count; i++) {
-        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_POWERED) {
-            powered = i;
-            break;
-        }
-    }
-    ASSERT(powered >= 0);
-
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 1, 0);
-    ship.power_pct[powered] = 80;
-    ship.subsys_enabled[powered] = true;
+    ship.power_pct[3] = 80;    /* Sensors, no children */
+    ship.power_pct[4] = 70;    /* Torpedoes, six tubes */
 
     u8 pkt[256];
     u8 next_idx;
-    int len = bc_ship_build_health_update(&ship, cls, 12.5f,
-                                          (u8)powered, &next_idx,
+    int len = bc_ship_build_health_update(&ship, cls, 12.5f, 3, &next_idx,
                                           false /* remote */,
                                           pkt, sizeof(pkt));
-    ASSERT(len > 0);
 
+    /* start 3 | Sensors: cond, bits, 80 | Torpedoes: cond, 6 tubes, 70 */
+    static const u8 want[] = {
+        3, 0xFF, 0x43, 80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 70
+    };
     int rem = 0;
     const u8 *p = find_sub_payload(pkt, len, &rem);
     ASSERT(p != NULL);
-    ASSERT(rem >= 3);
-    /* p[0] = start_idx, p[1] = condition byte, p[2] = standalone has_power
-     * bit-group byte (count=1, bit0=1) = 0x21, p[3] = power_pct (80). */
-    ASSERT_EQ_INT(p[0], powered);
-    ASSERT_EQ_INT(p[2], 0x21);
-    ASSERT_EQ_INT(p[3], 80);
+    ASSERT_EQ_INT(rem, (int)sizeof(want));
+    ASSERT(memcmp(p, want, sizeof(want)) == 0);
+    ASSERT_EQ_INT(next_idx, 5);
 }
 
-TEST(flat_multi_entry_block_round_trips)
+TEST(whole_cycle_round_trips)
 {
-    /* Build a real remote health window spanning several flat entries (so it
-     * crosses the powered/base boundaries the bug used to corrupt), apply it
+    /* Build a real remote health window spanning several entries (so it
+     * crosses powered/base boundaries), apply it
      * on a fresh ship, and confirm the powered entries decode correctly. */
     bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
@@ -265,10 +256,59 @@ TEST(flat_multi_entry_block_round_trips)
     }
 }
 
+/* What a stock client sends (flags 0x80) after its ship appears, and when a slider
+ * is pushed all the way up: 204 is 100%, 255 is 125%. */
+TEST(power_sliders_of_a_stock_client)
+{
+    static const u8 whole[] = { 0x1C, 0xFF, 0xFF, 0xFF, 0x3F, 0, 0, 0, 0, 0x80,
+                                0x05, 0xCC, 0x06, 0xCC, 0x07, 0xCC };
+    static const u8 up[] = { 0x1C, 0xFF, 0xFF, 0xFF, 0x3F, 0, 0, 0, 0, 0x80,
+                             0x02, 0xFF, 0x04, 0xFF, 0x05, 0xFF, 0x01, 0xFF, 0x63, 0xFF };
+    bc_state_update_t su;
+    ASSERT(bc_parse_state_update(whole, (int)sizeof(whole), &su));
+    ASSERT_EQ_INT(3, su.power_count);
+    ASSERT_EQ_INT(6, su.power[1].index);
+    ASSERT_EQ_INT(100, su.power[1].percent);
+    ASSERT(!bc_parse_state_update(whole, (int)sizeof(whole) - 1, &su));
+
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *galaxy = bc_registry_find_ship(&reg, 3);
+    ASSERT(galaxy != NULL);
+    static bc_ship_state_t normal, boosted;
+    bc_ship_init(&normal, galaxy, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&boosted, galaxy, 0, bc_make_ship_id(0), 0, 0);
+
+    /* Shield generator, torpedoes and phasers; the warp core has no slider, and
+     * there is no system 0x63. */
+    ASSERT(bc_parse_state_update(up, (int)sizeof(up), &su));
+    ASSERT_EQ_INT(5, su.power_count);
+    int set = 0;
+    for (int i = 0; i < su.power_count; i++)
+        set += bc_ship_set_power(&boosted, galaxy, su.power[i].index, su.power[i].percent);
+    ASSERT_EQ_INT(3, set);
+
+    bc_ship_state_t *ships[2] = { &normal, &boosted };
+    for (int i = 0; i < 2; i++) {
+        ships[i]->phaser_charge[0] = 0.0f;
+        ships[i]->torpedo_cooldown[0] = 30.0f;
+        ships[i]->shield_hp[0] = 0.0f;
+        bc_combat_charge_tick(ships[i], galaxy, 1.0f, 1.0f);
+        bc_combat_torpedo_tick(ships[i], galaxy, 1.0f);
+        bc_combat_shield_tick(ships[i], galaxy, 1.0f, 1.0f);
+    }
+    ASSERT(normal.phaser_charge[0] > 0.0f && normal.shield_hp[0] > 0.0f);
+    ASSERT(fabsf(boosted.phaser_charge[0] / normal.phaser_charge[0] - 1.25f) < 0.001f);
+    ASSERT(fabsf(boosted.shield_hp[0] / normal.shield_hp[0] - 1.25f) < 0.001f);
+    ASSERT(fabsf(normal.torpedo_cooldown[0] - 29.0f) < 0.001f);
+    ASSERT(fabsf(boosted.torpedo_cooldown[0] - 28.75f) < 0.001f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(remote_power_state_updates_percentage);
     RUN(remote_power_state_applies_sign_bit_disable);
     RUN(remote_power_state_ignores_non_subsystem_updates);
-    RUN(per_subsystem_power_bit_is_standalone_byte);
-    RUN(flat_multi_entry_block_round_trips);
+    RUN(power_bits_share_one_byte);
+    RUN(whole_cycle_round_trips);
+    RUN(power_sliders_of_a_stock_client);
 TEST_MAIN_END()

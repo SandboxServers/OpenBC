@@ -9,7 +9,7 @@
  *   - Relay-only opcodes: StopFiringAt, ClientEvent, TorpTypeChange
  *   - Absorbed opcodes: PythonEvent2 (C->S only, not relayed)
  *   - Warp anti-cheat: alive relay
- *   - RequestObj / ObjNotFound
+ *   - RequestObj
  *   - TeamMessage relay
  *   - Graceful disconnect (transport 0x06)
  *   - NetFile smoke test (unhandled opcodes don't crash server)
@@ -190,10 +190,10 @@ static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 }
 
 /* ======================================================================
- * RequestObj / ObjNotFound
+ * RequestObj
  * ====================================================================== */
 
-static void request_obj_not_found_sends_nf(bc_test_client_t *cB)
+static void request_obj_gone_gets_no_answer(bc_test_client_t *cB)
 {
     i32 fake_id = bc_make_ship_id(5);  /* No player in slot 5 */
     u8 req[8];
@@ -202,16 +202,9 @@ static void request_obj_not_found_sends_nf(bc_test_client_t *cB)
 
     CHECK(test_client_send_reliable(cB, req, 5));
 
+    /* A 0x1D would tell the client to ask again, for ever. */
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(cB, BC_OP_OBJ_NOT_FOUND,
-                                                &recv_len, OC_TIMEOUT);
-    CHECK(msg != NULL);
-    CHECK_EQ(recv_len, 5);
-    CHECK_EQ(msg[0], BC_OP_OBJ_NOT_FOUND);
-
-    i32 returned_id;
-    memcpy(&returned_id, msg + 1, 4);
-    CHECK_EQ((u32)returned_id, (u32)fake_id);
+    CHECK(test_client_expect_opcode(cB, BC_OP_VERIFY_OBJECT, &recv_len, 500) == NULL);
 }
 
 static void request_obj_found_resends_spawn(bc_test_client_t *cA,
@@ -408,7 +401,7 @@ int main(void)
     RUN2(python_event2_absorbed);
     RUN2(torp_type_change_relay);
     RUN2(start_warp_alive_relays);
-    RUN1(request_obj_not_found_sends_nf, &clientB);
+    RUN1(request_obj_gone_gets_no_answer, &clientB);
     RUN2(request_obj_found_resends_spawn);
     RUN2(team_message_relay);
     RUN2(netfile_opcodes_no_crash);

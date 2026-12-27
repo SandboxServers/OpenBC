@@ -144,7 +144,9 @@
     "arc_height": [
       -1.745329,
       0.261799
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Ventral Beam 1",
@@ -184,7 +186,9 @@
     "arc_height": [
       -0.349066,
       -1.570796
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Ventral Beam 2",
@@ -224,7 +228,9 @@
     "arc_height": [
       -0.349066,
       -1.570796
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Dorsal Beam 1",
@@ -264,7 +270,9 @@
     "arc_height": [
       0.523599,
       2.879793
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Dorsal Beam 2",
@@ -304,7 +312,9 @@
     "arc_height": [
       0.523599,
       2.879793
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 1",
@@ -344,7 +354,9 @@
     "arc_height": [
       -0.698132,
       0.698132
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 2",
@@ -384,7 +396,9 @@
     "arc_height": [
       -0.698132,
       0.698132
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Cannon",
@@ -407,6 +421,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 150.0,
     "weapon_id": 1,
+    "projectile": "KessokDisruptor",
     "forward": [
       0.0,
       1.0,

@@ -2,6 +2,7 @@
 #define OPENBC_GAME_BUILDERS_H
 
 #include "openbc/types.h"
+#include "openbc/game_events.h"
 
 /*
  * Game message builders -- construct wire-format payloads for game opcodes.
@@ -30,19 +31,19 @@ int bc_build_object_create_team(u8 *buf, int buf_size,
                                  u8 owner_slot, u8 team_id,
                                  const u8 *ship_data, int ship_data_len);
 
-/* TorpedoFire: [0x19][shooter:i32][subsys:u8][flags:u8][vel:cv3]
- *   + optional [target:i32][impact:cv4]
- * flags bit 1 = has_target. */
+/* TorpedoFire: [0x19][tube:i32][player:u8][flags:u8][vel:cv3]
+ *   + [target:i32][aim:s8 x3, u8] unless flags has BC_TORPEDO_NO_TARGET.
+ * player = the firing player's number, which stock clients credit the hit to. */
+#define BC_TORPEDO_NO_TARGET 0x04
 int bc_build_torpedo_fire(u8 *buf, int buf_size,
-                           i32 shooter_id, u8 subsys_index,
+                           i32 tube_id, u8 player_id,
                            f32 vx, f32 vy, f32 vz,
                            bool has_target, i32 target_id,
-                           f32 ix, f32 iy, f32 iz);
+                           bc_hull_point_t aim);
 
-/* BeamFire: [0x1A][shooter:i32][flags:u8][dir:cv3][more_flags:u8]
- *   + optional [target:i32]
- * more_flags bit 0 = has_target. */
-int bc_build_beam_fire(u8 *buf, int buf_size,
+/* PulseFire: [0x1A][weapon:i32][player number:u8][dir:cv3][flags:u8]
+ *   + optional [target:i32], when flags bit 1 is set. */
+int bc_build_pulse_fire(u8 *buf, int buf_size,
                         i32 shooter_id, u8 flags,
                         f32 dx, f32 dy, f32 dz,
                         bool has_target, i32 target_id);
@@ -60,7 +61,7 @@ int bc_build_destroy_obj(u8 *buf, int buf_size, i32 object_id);
 
 /* ObjNotFound: [0x1D][obj:i32]
  * 5 bytes total. Server -> Client: object ID could not be resolved. */
-int bc_build_obj_not_found(u8 *buf, int buf_size, i32 object_id);
+int bc_build_verify_object(u8 *buf, int buf_size, i32 object_id);
 
 /* EnterSet: [0x1F][objectID:i32][nameLength:i32][setName:ascii][null:u8]
  * Total: 10 + nameLength bytes. S->C only. */
@@ -69,7 +70,7 @@ int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_nam
 /* Chat: [0x2C|0x2D][slot:u8][pad:3][len:u16][ascii...]
  * team=false -> 0x2C, team=true -> 0x2D. */
 int bc_build_chat(u8 *buf, int buf_size,
-                   u8 sender_slot, bool team, const char *message);
+                   i32 sender_id, bool team, const char *message);
 
 /* Score: [0x37][player_id:i32][kills:i32][deaths:i32][score:i32]
  * 17 bytes total. Sent once per player to a newly joining client.
@@ -167,23 +168,6 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_FACTORY_DELETE_PLAYER_UI  0x00000866
 #define BC_EVENT_NEW_PLAYER          0x008000F1  /* adds player to engine player list */
 #define BC_EVENT_PLAYER_REMOVED      0x00060005  /* removes player from engine player list */
-
-/* Connect-event broadcast (mechanism #3): transport-level join/leave events
- * the host forwards to already-connected peers so they learn about a new peer
- * before checksum exchange.  Distinct from the per-handler game-data relay and
- * from Python script messaging.
- *
- * ET_NEW_PEER_CONNECTED (0x00060007) fires when a new peer completes the
- * transport-layer connect handshake.  The complementary
- * BC_EVENT_PLAYER_REMOVED (0x00060005) is the disconnect side.  Both ride the
- * DeletePlayerUI (0x17) event transport (factory BC_FACTORY_DELETE_PLAYER_UI).
- */
-#define BC_EVENT_NEW_PEER_CONNECTED  0x00060007
-
-/* Build a connect-event broadcast message for opcode 0x17.
- * [0x17][factory=0x866:i32][event=0x00060007:i32][src=0:i32][tgt=0:i32][wire_peer:u8]
- * 18 bytes total.  wire_peer_id is the new peer's 1-based wire/network ID. */
-int bc_build_new_peer_connected(u8 *buf, int buf_size, u8 wire_peer_id);
 
 /* SubsystemEvent: [0x06][factory=0x101:i32][event_type:i32][source:i32][dest:i32]
  * 17 bytes total. Used for ADD_TO_REPAIR_LIST, REPAIR_COMPLETED, etc. */

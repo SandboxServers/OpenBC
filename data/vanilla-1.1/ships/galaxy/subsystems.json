@@ -187,7 +187,9 @@
     "arc_height": [
       -1.047198,
       0.05236
-    ]
+    ],
+    "length": 1.01,
+    "width": 1.33
   },
   {
     "name": "Dorsal Phaser 2",
@@ -227,7 +229,9 @@
     "arc_height": [
       -0.05236,
       1.047198
-    ]
+    ],
+    "length": 1.35,
+    "width": 1.69
   },
   {
     "name": "Dorsal Phaser 4",
@@ -267,7 +271,9 @@
     "arc_height": [
       -0.05236,
       1.047198
-    ]
+    ],
+    "length": 1.69,
+    "width": 1.35
   },
   {
     "name": "Dorsal Phaser 1",
@@ -307,7 +313,9 @@
     "arc_height": [
       -0.05236,
       1.047198
-    ]
+    ],
+    "length": 1.69,
+    "width": 1.35
   },
   {
     "name": "Dorsal Phaser 3",
@@ -347,7 +355,9 @@
     "arc_height": [
       -0.05236,
       1.047198
-    ]
+    ],
+    "length": 1.35,
+    "width": 1.69
   },
   {
     "name": "Ventral Phaser 1",
@@ -387,7 +397,9 @@
     "arc_height": [
       -1.047198,
       0.05236
-    ]
+    ],
+    "length": 1.33,
+    "width": 1.01
   },
   {
     "name": "Ventral Phaser 4",
@@ -427,7 +439,9 @@
     "arc_height": [
       -1.047198,
       0.05236
-    ]
+    ],
+    "length": 1.33,
+    "width": 1.01
   },
   {
     "name": "Ventral Phaser 2",
@@ -467,7 +481,9 @@
     "arc_height": [
       -1.047198,
       0.05236
-    ]
+    ],
+    "length": 1.01,
+    "width": 1.33
   },
   {
     "name": "Hull",

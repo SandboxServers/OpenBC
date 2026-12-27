@@ -2,17 +2,20 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 8000
+    "max_condition": 8000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000
+    "max_condition": 8000,
+    "part": 2
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 5000
+    "max_condition": 5000,
+    "part": 3
   },
   {
     "format": "powered",
@@ -21,10 +24,12 @@
     "normal_power": 100,
     "children": [
       {
-        "name": "Ventral Phaser"
+        "name": "Ventral Phaser",
+        "part": 14
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
@@ -34,14 +39,17 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 6
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 7
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 5
   },
   {
     "format": "powered",
@@ -51,14 +59,17 @@
     "children": [
       {
         "name": "Star Warp",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 9
       },
       {
         "name": "Port Warp",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
@@ -67,27 +78,32 @@
     "normal_power": 2000,
     "children": [
       {
-        "name": "Forward Tractor"
+        "name": "Forward Tractor",
+        "part": 18
       },
       {
-        "name": "Aft Tractor"
+        "name": "Aft Tractor",
+        "part": 19
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 11
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 6000,
     "normal_power": 100,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 12
   },
   {
     "format": "powered",
     "name": "Repair Subsystem",
     "max_condition": 6000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 13
   },
   {
     "format": "powered",
@@ -96,12 +112,15 @@
     "normal_power": 200,
     "children": [
       {
-        "name": "Port Emitter"
+        "name": "Port Emitter",
+        "part": 16
       },
       {
-        "name": "Star Emitter"
+        "name": "Star Emitter",
+        "part": 17
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 15
   }
 ]

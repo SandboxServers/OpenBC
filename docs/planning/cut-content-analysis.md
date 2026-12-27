@@ -2,8 +2,6 @@
 
 Bridge Commander contains a remarkable amount of partially-implemented, disabled, and developer-only functionality. This document catalogs these features and assesses restoration feasibility for a reimplementation.
 
-**Clean room statement**: All information in this document comes from the game's shipped Python scripts, hardpoint files, the public scripting API, and observable in-game behavior. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Executive Summary

@@ -27,7 +27,7 @@ You are the system architect for OpenBC, an open-source reimplementation of the 
 
 ## The OpenBC Architecture
 
-OpenBC reimplements Bridge Commander's multiplayer experience as a clean room project. The server is complete; the client is planned.
+OpenBC reimplements Bridge Commander's multiplayer experience. The server is complete; the client is planned.
 
 ### Server (Complete)
 - **Language**: C11, procedural style

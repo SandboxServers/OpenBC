@@ -11,6 +11,7 @@
 
 #include "test_util.h"
 #include "test_harness.h"
+#include "stock_spawns.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
@@ -19,37 +20,6 @@
 /* ======================================================================
  * Captured payloads (byte-for-byte from packet_trace.log)
  * ====================================================================== */
-
-/* Ship data blob for Cady2's ship (from line 512, 108 bytes after [03][00][02])
- * Galaxy-class, slot 0, team 2. Contains serialized class, position,
- * orientation, subsystem health, weapon loadout. */
-static const u8 CADY_SHIP_DATA[] = {
-    0x08, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x3F, 0x01, 0x00, 0x00, 0xB0,
-    0x42, 0x00, 0x00, 0x84, 0xC2, 0x00, 0x00, 0x92, 0xC2, 0xF5, 0x4A, 0x6F,
-    0x3F, 0xFE, 0x8C, 0x96, 0x3E, 0x84, 0xE3, 0x4B, 0x3E, 0x38, 0x78, 0x4E,
-    0x3C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x43, 0x61, 0x64,
-    0x79, 0x32, 0x06, 0x4D, 0x75, 0x6C, 0x74, 0x69, 0x31, 0xFF, 0xFF, 0x64,
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF,
-    0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-    0x64, 0x60, 0x01, 0xFF, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-    0xFF, 0xFF, 0x64, 0x00, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0x64, 0x01, 0xFF,
-};
-
-/* Ship data blob for XFS01 Dauntless (from line 5141, 121 bytes after [03][01][03])
- * Sovereign-class variant, slot 1, team 3. */
-static const u8 DAUNTLESS_SHIP_DATA[] = {
-    0x08, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0x03, 0x40, 0x03, 0x00, 0x00, 0x60,
-    0x41, 0x00, 0x00, 0xD8, 0xC1, 0x00, 0x00, 0x90, 0x41, 0xB5, 0xCE, 0x0F,
-    0x3F, 0x39, 0xDC, 0xE3, 0xB3, 0x43, 0xC2, 0x15, 0xBF, 0x43, 0xC2, 0x15,
-    0xBF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x58, 0x46, 0x53,
-    0x30, 0x31, 0x20, 0x44, 0x61, 0x75, 0x6E, 0x74, 0x6C, 0x65, 0x73, 0x73,
-    0x06, 0x4D, 0x75, 0x6C, 0x74, 0x69, 0x31, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-    0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF,
-    0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0x60, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-    0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0xFF,
-    0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0x01, 0xFF, 0xFF,
-    0x64,
-};
 
 /* StartFiring event data (from line 2178, 24 bytes after opcode 0x07) */
 static const u8 START_FIRING_DATA[] = {
@@ -87,13 +57,31 @@ static int g_assertions = 0;
 #define GAME_DIR         "tests/fixtures/"
 
 /* Assertion helper that counts */
+static bool g_battle_failed = false;
+
 #define BATTLE_ASSERT(cond) do { \
     g_assertions++; \
     if (!(cond)) { \
         printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        g_battle_failed = true; \
         goto cleanup; \
     } \
 } while(0)
+
+/* The next chat message. Says whether a DestroyObj came before it: the server
+ * sends one sender's messages in order, so one relayed earlier would have. */
+static const u8 *expect_chat(bc_test_client_t *c, int *len, bool *saw_destroy)
+{
+    u32 start = bc_ms_now();
+    *saw_destroy = false;
+    while ((int)(bc_ms_now() - start) < TIMEOUT) {
+        const u8 *msg = test_client_recv_msg(c, len, 100);
+        if (!msg || *len <= 0) continue;
+        if (msg[0] == BC_OP_DESTROY_OBJ) *saw_destroy = true;
+        if (msg[0] == BC_MSG_CHAT) return msg;
+    }
+    return NULL;
+}
 
 /* ======================================================================
  * Phase implementations
@@ -255,13 +243,13 @@ static int run_battle(void)
                                      bc_make_ship_id(1), 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
-                                     50.0f, 30.0f, 10.0f);
+                                     (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
-        /* BeamFire */
-        len = bc_build_beam_fire(buf, sizeof(buf),
+        /* PulseFire */
+        len = bc_build_pulse_fire(buf, sizeof(buf),
                                   bc_make_ship_id(1), 0x01,
                                   0.0f, 0.0f, 1.0f,
                                   true, bc_make_ship_id(2));
@@ -300,11 +288,11 @@ static int run_battle(void)
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_BEAM_FIRE,
+        msg = test_client_expect_opcode(&g_sep, BC_OP_PULSE_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        bc_beam_event_t bev;
-        BATTLE_ASSERT(bc_parse_beam_fire(msg, msg_len, &bev));
+        bc_pulse_event_t bev;
+        BATTLE_ASSERT(bc_parse_pulse_fire(msg, msg_len, &bev));
         BATTLE_ASSERT(bev.has_target);
 
         msg = test_client_expect_opcode(&g_sep, BC_OP_STOP_FIRING,
@@ -358,11 +346,11 @@ static int run_battle(void)
                                          bc_make_ship_id(2), 6,
                                          1.0f, 0.0f, 0.0f,
                                          true, bc_make_ship_id(1),
-                                         40.0f, 20.0f, 5.0f);
+                                         (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
 
-        len = bc_build_beam_fire(buf, sizeof(buf),
+        len = bc_build_pulse_fire(buf, sizeof(buf),
                                   bc_make_ship_id(2), 0x01,
                                   1.0f, 0.0f, 0.0f,
                                   true, bc_make_ship_id(1));
@@ -393,7 +381,7 @@ static int run_battle(void)
         msg = test_client_expect_opcode(&g_cady, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_BEAM_FIRE,
+        msg = test_client_expect_opcode(&g_cady, BC_OP_PULSE_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
         msg = test_client_expect_opcode(&g_cady, BC_OP_EXPLOSION,
@@ -489,7 +477,7 @@ static int run_battle(void)
                                      bc_make_ship_id(1), 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
-                                     50.0f, 30.0f, 10.0f);
+                                     (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
@@ -508,7 +496,7 @@ static int run_battle(void)
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         /* Kirk says "gg" */
-        len = bc_build_chat(buf, sizeof(buf), 1, false, "gg");
+        len = bc_build_chat(buf, sizeof(buf), 3, false, "gg");
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
@@ -525,27 +513,20 @@ static int run_battle(void)
         /* 2026-05-29: stock binary handles 0x14 LOCAL-ONLY; bystanders do
          * NOT receive a relayed DestroyObj.  OpenBC's death pipeline emits
          * EXPLODING + Explosion downstream for visual feedback instead. */
-        msg = test_client_expect_opcode(&g_sep, BC_OP_DESTROY_OBJ,
-                                         &msg_len, 200);
-        BATTLE_ASSERT(msg == NULL);
-
-        /* Sep receives "gg" chat */
-        msg = test_client_expect_opcode(&g_sep, BC_MSG_CHAT,
-                                         &msg_len, TIMEOUT);
+        bool saw_destroy;
+        msg = expect_chat(&g_sep, &msg_len, &saw_destroy);
         BATTLE_ASSERT(msg != NULL);
+        BATTLE_ASSERT(!saw_destroy);
         bc_chat_event_t cev;
         BATTLE_ASSERT(bc_parse_chat_message(msg, msg_len, &cev));
         BATTLE_ASSERT(strcmp(cev.message, "gg") == 0);
-        BATTLE_ASSERT(cev.sender_slot == 1);
+        BATTLE_ASSERT(cev.sender_id == 3);
 
         /* Cady also does NOT receive DestroyObj (LOCAL-ONLY per stock),
          * but does receive the chat. */
-        msg = test_client_expect_opcode(&g_cady, BC_OP_DESTROY_OBJ,
-                                         &msg_len, 200);
-        BATTLE_ASSERT(msg == NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_MSG_CHAT,
-                                         &msg_len, TIMEOUT);
+        msg = expect_chat(&g_cady, &msg_len, &saw_destroy);
         BATTLE_ASSERT(msg != NULL);
+        BATTLE_ASSERT(!saw_destroy);
     }
 
     printf("    All %d assertions passed!\n", g_assertions);
@@ -558,7 +539,7 @@ cleanup:
     test_server_stop(&g_server);
     bc_net_shutdown();
 
-    return (g_assertions > 0 && test_fail == 0) ? 0 : 1;
+    return (g_assertions > 0 && !g_battle_failed) ? 0 : 1;
 }
 
 /* Wrap in test framework */
@@ -822,7 +803,7 @@ TEST(full_join_flow_multi_client)
     /* Client 0 sends chat -> clients 1,2 receive it */
     {
         u8 buf[64];
-        int len = bc_build_chat(buf, sizeof(buf), 0, false, "hello");
+        int len = bc_build_chat(buf, sizeof(buf), 2, false, "hello");
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&clients[0], buf, len));
 
@@ -836,7 +817,7 @@ TEST(full_join_flow_multi_client)
         bc_chat_event_t cev;
         CHECK(bc_parse_chat_message(msg, msg_len, &cev));
         CHECK(strcmp(cev.message, "hello") == 0);
-        CHECK_EQ(cev.sender_slot, 0);
+        CHECK_EQ(cev.sender_id, 2);
 
         msg = test_client_expect_opcode(&clients[2], BC_MSG_CHAT, &msg_len, TIMEOUT);
         CHECK(msg != NULL);

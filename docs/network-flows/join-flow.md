@@ -2,8 +2,6 @@
 
 This document describes the complete lifecycle of a client connecting to a Bridge Commander multiplayer server, from the initial UDP packet through active gameplay.
 
-**Clean room statement**: All wire formats and timing data are derived from packet captures of stock BC clients and servers. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Peer State Machine
@@ -276,7 +274,7 @@ Once in the IN_GAME state, the following message patterns are active:
 ### Event-Driven (reliable)
 - **StartFiring (0x07) / StopFiring (0x08)**: Weapon fire events
 - **TorpedoFire (0x19)**: Torpedo launch
-- **BeamFire (0x1A)**: Beam weapon hit
+- **PulseFire (0x1A)**: Pulse weapon fired
 - **PythonEvent (0x06)**: Script events (most frequent reliable message)
 - **CollisionEffect (0x15)**: Collision damage reports
 - **SubsysStatus (0x0A)**: Subsystem toggles (shields, etc.)
@@ -298,6 +296,11 @@ The client periodically sends its identity data as a keepalive. The server cache
 ```
 
 Transport type 0x00, with flags byte 0x80.
+
+### Idle Message
+
+Apart from that, either side sends a single byte `0x02` (no length) when it has
+sent nothing else for 5 seconds.
 
 ### Server Echo
 

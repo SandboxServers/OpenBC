@@ -7,10 +7,6 @@ Wire format specification for Star Trek: Bridge Commander's primary event forwar
 message, documented from network packet captures and the game's shipped Python
 scripting API.
 
-**Clean room statement**: This document describes observable multiplayer behavior and
-network traffic patterns. No binary addresses, memory offsets, or decompiled code are
-referenced.
-
 ---
 
 

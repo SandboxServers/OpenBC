@@ -1,6 +1,6 @@
-# Gamemode System — Clean-Room Behavioral Spec
+# Gamemode System — Behavioral Spec
 
-Behavioral specification for Bridge Commander's multiplayer gamemode system. Covers scoring, game flow messages, team support, and end/restart conditions. Suitable for clean-room reimplementation.
+Behavioral specification for Bridge Commander's multiplayer gamemode system. Covers scoring, game flow messages, team support, and end/restart conditions.
 
 ## Architecture
 

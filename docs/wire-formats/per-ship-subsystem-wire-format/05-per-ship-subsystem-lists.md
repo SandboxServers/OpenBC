@@ -10,7 +10,7 @@ Each ship's top-level subsystem list, in serialization order.
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Sensor Array | Powered | 0 | 3 |
 | 3 | Warp Core | Reactor | 0 | 3 |
 | 4 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
@@ -21,7 +21,7 @@ Each ship's top-level subsystem list, in serialization order.
 | 9 | Tractors | Powered | 2 (Forward, Aft) | 5 |
 | 10 | Bridge | Base | 0 | 1 |
 
-**Full cycle: 47 bytes**
+**Full cycle: 55 bytes**
 
 ---
 
@@ -30,7 +30,7 @@ Each ship's top-level subsystem list, in serialization order.
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Sensor Array | Powered | 0 | 3 |
 | 3 | Warp Core | Reactor | 0 | 3 |
 | 4 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
@@ -41,7 +41,7 @@ Each ship's top-level subsystem list, in serialization order.
 | 9 | Bridge | Base | 0 | 1 |
 | 10 | Tractors | Powered | 2 (Forward, Aft) | 5 |
 
-**Full cycle: 45 bytes**
+**Full cycle: 53 bytes**
 
 Note: Bridge at index 9 and Tractors at index 10 (reversed vs. most Federation ships).
 
@@ -53,7 +53,7 @@ Note: Bridge at index 9 and Tractors at index 10 (reversed vs. most Federation s
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
 | 1 | Warp Core | Reactor | 0 | 3 |
-| 2 | Shield Generator | Base | 0 | 1 |
+| 2 | Shield Generator | Shield | 0 | 9 |
 | 3 | Sensor Array | Powered | 0 | 3 |
 | 4 | Torpedoes | Powered | 6 (Forward 1–4, Aft 1–2) | 9 |
 | 5 | Phasers | Powered | 8 (Ventral 1–4, Dorsal 1–4) | 11 |
@@ -63,7 +63,7 @@ Note: Bridge at index 9 and Tractors at index 10 (reversed vs. most Federation s
 | 9 | Bridge | Base | 0 | 1 |
 | 10 | Engineering | Powered | 0 | 3 |
 
-**Full cycle: 50 bytes**
+**Full cycle: 58 bytes**
 
 Notable: Warp Core at index 1 (before Shield Generator). **3 impulse engines** (unique
 among Federation ships). Engineering at index 10 (last).
@@ -75,7 +75,7 @@ among Federation ships). Engineering at index 10 (last).
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Sensor Array | Powered | 0 | 3 |
 | 3 | Warp Core | Reactor | 0 | 3 |
 | 4 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
@@ -86,7 +86,7 @@ among Federation ships). Engineering at index 10 (last).
 | 9 | Tractors | Powered | 2 (Aft, Forward) | 5 |
 | 10 | Bridge | Base | 0 | 1 |
 
-**Full cycle: 47 bytes**
+**Full cycle: 55 bytes**
 
 ---
 
@@ -95,7 +95,7 @@ among Federation ships). Engineering at index 10 (last).
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Sensor Array | Powered | 0 | 3 |
 | 3 | Warp Core | Reactor | 0 | 3 |
 | 4 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
@@ -106,7 +106,7 @@ among Federation ships). Engineering at index 10 (last).
 | 9 | Warp Engines | Powered | 2 (Port, Starboard) | 5 |
 | 10 | Bridge | Base | 0 | 1 |
 
-**Full cycle: 49 bytes**
+**Full cycle: 57 bytes**
 
 Enterprise (species 37) has identical layout — only capacity values differ.
 
@@ -117,7 +117,7 @@ Enterprise (species 37) has identical layout — only capacity values differ.
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Disruptor Cannons | Powered | 2 (Port, Starboard) | 5 |
 | 4 | Torpedoes | Powered | 1 (Forward) | 4 |
@@ -127,7 +127,7 @@ Enterprise (species 37) has identical layout — only capacity values differ.
 | 8 | Sensor Array | Powered | 0 | 3 |
 | 9 | Engineering | Powered | 0 | 3 |
 
-**Full cycle: 32 bytes**
+**Full cycle: 40 bytes**
 
 Notable: No phasers — uses pulse weapons (disruptor cannons) only. Single impulse engine,
 single torpedo tube. Has cloaking device. No Bridge, no tractors.
@@ -139,7 +139,7 @@ single torpedo tube. Has cloaking device. No Bridge, no tractors.
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Disruptor Beams | Powered | 1 (single disruptor) | 4 |
 | 4 | Disruptor Cannons | Powered | 2 (Port, Starboard) | 5 |
@@ -151,7 +151,7 @@ single torpedo tube. Has cloaking device. No Bridge, no tractors.
 | 10 | Repair System | Powered | 0 | 3 |
 | 11 | Tractors | Powered | 2 (Aft, Forward) | 5 |
 
-**Full cycle: 44 bytes**
+**Full cycle: 52 bytes**
 
 Notable: Has BOTH beam weapons (1 disruptor beam) AND pulse weapons (2 cannons).
 12 top-level subsystems — most of any non-Romulan ship. Has cloaking device.
@@ -163,7 +163,7 @@ Notable: Has BOTH beam weapons (1 disruptor beam) AND pulse weapons (2 cannons).
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Power Plant | Reactor | 0 | 3 |
 | 3 | Disruptor Beam | Powered | 1 (single disruptor) | 4 |
 | 4 | Disruptor Cannons | Powered | 4 (Port 1–2, Starboard 1–2) | 7 |
@@ -176,7 +176,7 @@ Notable: Has BOTH beam weapons (1 disruptor beam) AND pulse weapons (2 cannons).
 | 11 | Bridge | Base | 0 | 1 |
 | 12 | Tractors | Powered | 2 (Aft, Forward) | 5 |
 
-**Full cycle: 46 bytes**
+**Full cycle: 54 bytes**
 
 Notable: **13 top-level** — most of any stock ship. Reactor named "Power Plant".
 4 pulse weapons (most of any ship). Only non-Federation ship with Bridge hull.
@@ -188,7 +188,7 @@ Notable: **13 top-level** — most of any stock ship. Reactor named "Power Plant
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Phasers | Powered | 1 (Ventral Phaser) | 4 |
 | 4 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
@@ -198,7 +198,7 @@ Notable: **13 top-level** — most of any stock ship. Reactor named "Power Plant
 | 8 | Repair Subsystem | Powered | 0 | 3 |
 | 9 | Plasma Emitters | Powered | 2 (Port, Starboard) | 5 |
 
-**Full cycle: 35 bytes**
+**Full cycle: 43 bytes**
 
 Notable: No torpedoes at all — the only stock ship without them. Only 1 phaser bank.
 Has Plasma Emitters (pulse weapons). No Bridge.
@@ -210,7 +210,7 @@ Has Plasma Emitters (pulse weapons). No Bridge.
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Compressors | Powered | 4 (Forward, Port, Starboard, Aft Beam) | 7 |
 | 4 | Torpedoes | Powered | 1 (Forward) | 4 |
@@ -219,7 +219,7 @@ Has Plasma Emitters (pulse weapons). No Bridge.
 | 7 | Repair Subsystem | Powered | 0 | 3 |
 | 8 | Sensor Array | Powered | 0 | 3 |
 
-**Full cycle: 31 bytes**
+**Full cycle: 39 bytes**
 
 Notable: Only **9 top-level** — smallest non-shuttle ship. Beam weapons named
 "Compressors". Single warp engine, single torpedo tube. No tractors, no Bridge, no cloak.
@@ -231,7 +231,7 @@ Notable: Only **9 top-level** — smallest non-shuttle ship. Beam weapons named
 | Idx | Subsystem | Format | Children | Bytes |
 |-----|-----------|--------|----------|-------|
 | 0 | Hull | Base | 0 | 1 |
-| 1 | Shield Generator | Base | 0 | 1 |
+| 1 | Shield Generator | Shield | 0 | 9 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Compressors | Powered | 4 (Forward, Port, Starboard, Aft Beam) | 7 |
 | 4 | Torpedoes | Powered | 2 (Forward, Aft) | 5 |
@@ -241,7 +241,7 @@ Notable: Only **9 top-level** — smallest non-shuttle ship. Beam weapons named
 | 8 | Repair Subsystem | Powered | 0 | 3 |
 | 9 | Tractors | Powered | 2 (Ventral, Dorsal) | 5 |
 
-**Full cycle: 39 bytes**
+**Full cycle: 47 bytes**
 
 Notable: **4 impulse engines** — unique among all stock ships. Like Galor, uses
 "Compressors" for beam weapons and has single warp engine.
@@ -256,7 +256,7 @@ Notable: **4 impulse engines** — unique among all stock ships. Like Galor, use
 | 1 | Warp Core | Reactor | 0 | 3 |
 | 2 | Torpedoes | Powered | 3 (Torpedo 1–2, Aft Torpedo) | 6 |
 | 3 | Repair System | Powered | 0 | 3 |
-| 4 | Shield Generator | Base | 0 | 1 |
+| 4 | Shield Generator | Shield | 0 | 9 |
 | 5 | Sensor Array | Powered | 0 | 3 |
 | 6 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
 | 7 | Warp Engines | Powered | 3 (Port, Starboard, Center) | 6 |
@@ -264,7 +264,7 @@ Notable: **4 impulse engines** — unique among all stock ships. Like Galor, use
 | 9 | Disruptor Cannons | Powered | 1 (single cannon) | 4 |
 | 10 | Tractors | Powered | 2 (Forward, Aft) | 5 |
 
-**Full cycle: 47 bytes**
+**Full cycle: 55 bytes**
 
 Notable: Unusual subsystem ordering — Warp Core at index 1, Repair at index 3,
 Shield Generator at index 4. Has both beam weapons (7 banks — most of any ship) and
@@ -283,11 +283,11 @@ pulse weapons (1 cannon). **3 warp engines** (Port, Starboard, Center) — uniqu
 | 4 | Positron Beams | Powered | 8 (Forward 1–4, Ventral 1–2, Dorsal 1–2) | 11 |
 | 5 | Torpedoes | Powered | 2 (Tube 1–2) | 5 |
 | 6 | Repair System | Powered | 0 | 3 |
-| 7 | Shield Generator | Base | 0 | 1 |
+| 7 | Shield Generator | Shield | 0 | 9 |
 | 8 | Sensor Array | Powered | 0 | 3 |
 | 9 | Cloaking Device | Powered | 0 | 3 |
 
-**Full cycle: 40 bytes**
+**Full cycle: 48 bytes**
 
 Notable: Has Cloaking Device. Beam weapons named "Positron Beams" (8 banks).
 Shield Generator at index 7 (unusual late position). No tractors, no Bridge.
@@ -302,14 +302,14 @@ Shield Generator at index 7 (unusual late position). No tractors, no Bridge.
 | 1 | Warp Core | Reactor | 0 | 3 |
 | 2 | Torpedoes | Powered | 1 (single torpedo) | 4 |
 | 3 | Repair System | Powered | 0 | 3 |
-| 4 | Shield Generator | Base | 0 | 1 |
+| 4 | Shield Generator | Shield | 0 | 9 |
 | 5 | Sensor Array | Powered | 0 | 3 |
 | 6 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
 | 7 | Warp Engines | Powered | 2 (Port, Starboard) | 5 |
 | 8 | Beams | Powered | 8 (Forward 1–2, Port 1–2, Starboard 1–2, Aft 1–2) | 11 |
 | 9 | Cloaking Device | Powered | 0 | 3 |
 
-**Full cycle: 39 bytes**
+**Full cycle: 47 bytes**
 
 Notable: Has Cloaking Device. 8 beam banks. Only 1 torpedo tube.
 No tractors, no Bridge.
@@ -324,13 +324,13 @@ No tractors, no Bridge.
 | 1 | Impulse Engines | Powered | 2 (Port, Starboard) | 5 |
 | 2 | Warp Core | Reactor | 0 | 3 |
 | 3 | Sensor Array | Powered | 0 | 3 |
-| 4 | Shield Generator | Base | 0 | 1 |
+| 4 | Shield Generator | Shield | 0 | 9 |
 | 5 | Phasers | Powered | 1 (single phaser) | 4 |
 | 6 | Repair | Powered | 0 | 3 |
 | 7 | Warp Engines | Powered | 2 (Port, Starboard) | 5 |
 | 8 | Tractors | Powered | 1 (Forward) | 4 |
 
-**Full cycle: 29 bytes**
+**Full cycle: 37 bytes**
 
 Notable: Smallest combat ship. No torpedoes. Only 1 phaser bank, 1 tractor beam.
 Impulse Engines at index 1 (before Warp Core). No Bridge, no cloak.

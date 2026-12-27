@@ -17,6 +17,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->owner_slot = owner_slot;
     ship->team_id = team_id;
     ship->alive = true;
+    ship->phaser_target_id = -1;
     ship->tractor_target_id = -1;
     ship->tractor_drag = 1.0f;
 
@@ -97,26 +98,121 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->weapon_tick_accum = 0.0f;
 }
 
+void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
+{
+    ship->pos = (bc_vec3_t){ x, y, z };
+    ship->pos_ref = ship->pos;
+    ship->told.pos = ship->pos;
+    ship->told.fwd = ship->fwd;
+    ship->told.up = ship->up;
+    ship->told.speed = ship->speed;
+    ship->vel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+}
+
+int bc_ship_hull_index(const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+        if (strcmp(cls->subsystems[i].type, "hull") == 0) return i;
+    }
+    return -1;
+}
+
+void bc_ship_set_hull_hp(bc_ship_state_t *ship,
+                         const bc_ship_class_t *cls,
+                         f32 hp)
+{
+    if (hp < 0.0f) hp = 0.0f;
+    ship->hull_hp = hp;
+    int idx = bc_ship_hull_index(cls);
+    if (idx >= 0) ship->subsystem_hp[idx] = hp;
+}
+
+const bc_subsystem_def_t *bc_ship_part(const bc_ship_class_t *cls,
+                                       int hp_index, f32 *max)
+{
+    if (hp_index < 0 || hp_index >= BC_MAX_SUBSYSTEMS) return NULL;
+    if (hp_index < cls->subsystem_count) {
+        *max = cls->subsystems[hp_index].max_condition;
+        return &cls->subsystems[hp_index];
+    }
+
+    const bc_ss_list_t *sl = &cls->ser_list;
+    for (int i = 0; i < sl->count; i++) {
+        const bc_ss_entry_t *e = &sl->entries[i];
+        if (e->hp_index != hp_index || e->child_count == 0) continue;
+        int first = e->child_hp_index[0];
+        if (first < 0 || first >= cls->subsystem_count) return NULL;
+        *max = e->max_condition;
+        return &cls->subsystems[first];
+    }
+    return NULL;
+}
+
+void bc_ship_start_dying(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 seconds)
+{
+    /* The weapon systems go at once, their banks and tubes do not. */
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        int idx = cls->ser_list.entries[i].hp_index;
+        f32 max;
+        const bc_subsystem_def_t *ss = bc_ship_part(cls, idx, &max);
+        if (ss && (strcmp(ss->type, "phaser") == 0 ||
+                   strcmp(ss->type, "pulse_weapon") == 0 ||
+                   strcmp(ss->type, "torpedo_tube") == 0 ||
+                   strcmp(ss->type, "tractor_beam") == 0))
+            ship->subsystem_hp[idx] = 0.0f;
+    }
+    ship->dying_time = seconds;
+    ship->dying_step = 0.0f;
+}
+
+void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt)
+{
+    if (ship->dying_time <= 0.0f || dt <= 0.0f) return;
+
+    ship->dying_step -= dt;
+    while (ship->dying_step <= 0.0f) {
+        ship->dying_step += BC_DYING_STEP_SEC;
+        bc_ship_set_hull_hp(ship, cls,
+                            ship->hull_hp - cls->hull_hp * BC_DYING_HULL_LOSS);
+    }
+
+    ship->dying_time -= dt;
+    if (ship->dying_time < 0.0f) ship->dying_time = 0.0f;
+}
+
+/* Give a system the number the data names for it, or, on the second pass, the
+ * lowest number nobody has. */
+static void assign_part(bc_ship_state_t *ship, bool used[256], bool named_pass,
+                        u8 part, int hp_index)
+{
+    if ((part != 0) != named_pass) return;
+    if (part == 0) {
+        part = 1;
+        while (used[part]) part++;
+    }
+    used[part] = true;
+    if (hp_index >= 0 && hp_index < BC_MAX_SUBSYSTEMS)
+        ship->subsys_obj_id[hp_index] = ship->object_id + part;
+}
+
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls)
 {
-    i32 next_obj_id = ship->object_id + 1;
+    const bc_ss_list_t *sl = &cls->ser_list;
+    bool used[256] = { false };
 
     memset(ship->subsys_obj_id, 0, sizeof(ship->subsys_obj_id));
 
-    /* Assign IDs in ser_list order (matches hardpoint script LoadPropertySet order). */
-    const bc_ss_list_t *sl = &cls->ser_list;
-    for (int i = 0; i < sl->count; i++) {
-        int idx = sl->entries[i].hp_index;
-        if (idx >= 0 && idx < BC_MAX_SUBSYSTEMS)
-            ship->subsys_obj_id[idx] = next_obj_id;
-        next_obj_id++;
-
-        for (int c = 0; c < sl->entries[i].child_count; c++) {
-            int cidx = sl->entries[i].child_hp_index[c];
-            if (cidx >= 0 && cidx < BC_MAX_SUBSYSTEMS)
-                ship->subsys_obj_id[cidx] = next_obj_id;
-            next_obj_id++;
+    /* A client numbers the systems of a ship by itself, so events must use its
+     * numbers. The data has them for every ship a player can choose; systems
+     * without one, as in mods, fill the gaps in list order. */
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < sl->count; i++) {
+            const bc_ss_entry_t *e = &sl->entries[i];
+            assign_part(ship, used, pass == 0, e->part, e->hp_index);
+            for (int c = 0; c < e->child_count; c++)
+                assign_part(ship, used, pass == 0, e->child_part[c],
+                            e->child_hp_index[c]);
         }
     }
 

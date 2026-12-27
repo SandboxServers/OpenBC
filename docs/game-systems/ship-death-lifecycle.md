@@ -1,8 +1,6 @@
-# Ship Death Lifecycle — Clean-Room Behavioral Spec
+# Ship Death Lifecycle — Behavioral Spec
 
-Behavioral specification for how ships are destroyed and respawned in Bridge Commander multiplayer. Documented from observable network traffic patterns. Suitable for clean-room reimplementation.
-
-**Clean room statement**: This document describes observable multiplayer behavior and network traffic patterns. No binary addresses, memory offsets, or decompiled code are referenced.
+Behavioral specification for how ships are destroyed and respawned in Bridge Commander multiplayer. Documented from observable network traffic patterns.
 
 ---
 

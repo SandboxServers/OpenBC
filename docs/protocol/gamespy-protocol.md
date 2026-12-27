@@ -4,8 +4,6 @@
 
 Bridge Commander uses the GameSpy Query & Reporting (QR1) protocol for server discovery, both on LAN and over the internet via master servers. GameSpy traffic shares the same UDP socket as game traffic but is transmitted in plaintext (not encrypted).
 
-**Clean room statement**: This document describes the GameSpy protocol as implemented in `src/network/gamespy.c` and `src/network/master.c`, and as observed in packet captures between stock BC clients and servers. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Traffic Discrimination
@@ -124,7 +122,7 @@ The original binary uses a two-symbol mutable/immutable design to support runtim
 | `.rdata 0x0095a4fc` | **Mutable** destination buffer | Active master hostname at runtime. `_strncpy` from `masterserver.txt` (or fallback) writes here. All heartbeat/validate code reads from this address. |
 | `.rdata 0x0095a594` | **Immutable** canonical source | Hardcoded `stbridgecmnd01.activision.com` (offline since ~2012). Used as the fallback source when `masterserver.txt` is missing — the boot path `_strncpy`s from 0x0095a594 to 0x0095a4fc. |
 
-A clean-room implementation MAY use a single mutable string and skip the immutable canonical copy entirely. The two-symbol split exists only because the original binary preserved the hardcoded hostname as a recovery fallback.
+An implementation MAY use a single mutable string and skip the immutable canonical copy entirely. The two-symbol split exists only because the original binary preserved the hardcoded hostname as a recovery fallback.
 
 ### Heartbeat Protocol
 

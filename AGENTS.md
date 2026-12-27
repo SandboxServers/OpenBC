@@ -6,18 +6,6 @@ Everything below supplements CLAUDE.md with operational workflow and conventions
 
 ---
 
-## Critical: Clean Room Rules
-
-This is a **clean room reimplementation**. These rules are absolute:
-
-- **NEVER** access, search for, or reference original Bridge Commander source code, decompiled code, binary data, or reverse-engineered repositories. The `SandboxServers/STBC-Reverse-Engineering` repo and any other RE repositories are **strictly off-limits** from this codebase.
-- **NEVER** reference the original game's binary addresses (`FUN_XXXXXXXX`, `DAT_XXXXXXXX`), struct field offsets, vtable layouts, or decompiled pseudocode. OpenBC's own symbols and addresses are fine -- only the original game's internals are prohibited.
-- All protocol knowledge comes from `docs/` and observable wire behavior (packet traces). If it's not in the clean room docs, it must come from behavioral observation, not binary analysis.
-
-**Legal basis**: Oracle v. Google (2021), Sega v. Accolade (1992). See CLAUDE.md for full details.
-
----
-
 ## Agent Workflow
 
 You are one of several AI agents working concurrently in this repository. Follow these steps in order.
@@ -50,7 +38,7 @@ Read the assigned issue thoroughly. Before coding, identify:
 - **Acceptance criteria** -- what "done" looks like
 - **Affected files/modules** -- which source and test files you will touch
 - **Edge cases** -- anything mentioned or implied in the issue
-- **Clean room implications** -- does this touch protocol or game logic? If so, the answer must come from `docs/`, not guesswork
+- **Protocol or game logic** -- does this touch either? If so, the answer must come from `docs/` or a measurement, not guesswork
 
 Post your plan as a comment on the issue before starting implementation.
 
@@ -111,7 +99,7 @@ Request review from **@SandboxServers/reviewers**.
 ### 7. When You Are Stuck
 
 - If blocked after **2 failed attempts** at the same approach, stop. Comment on the issue explaining what you tried and where you are stuck. Do not loop.
-- **Need protocol or behavioral analysis?** You can request help from the reverse engineering room. Open a new issue in the OpenBC repo describing what behavior or protocol detail you need clarified. A human will relay it to the RE room, where a separate Claude instance will analyze the original binary, produce documentation, and synthesize it into a clean room acceptable behavior document. You must **never** access the RE room or its repos directly.
+- **Need protocol or behavioral analysis?** Open an issue in the OpenBC repo describing what behavior or protocol detail you need clarified. The original game can also be measured directly: see `docs/guides/staged-fights.md`.
 - If your change would modify files another agent is likely also touching, note the potential conflict in your PR description.
 - **Never** force-push, delete branches you did not create, or run destructive commands (`rm -rf`, `git clean -f`, `git reset --hard`) without explicit approval.
 
@@ -146,7 +134,7 @@ All platforms use `-std=c11 -Wall -Wextra -Wpedantic`. Zero warnings policy.
 
 - `src/` -- C source (checksum, game, json, network, protocol, server)
 - `tests/` -- 19 test suites (unit via `test_util.h`, integration via `test_harness.h`)
-- `docs/` -- Clean room protocol documentation (the single source of truth)
+- `docs/` -- Protocol documentation (the single source of truth)
 - `data/` -- Ship/projectile registry (JSON, machine-generated)
 - `manifests/` -- Hash manifests for file integrity verification
 - `tools/` -- Python 3 CLI tools (data scraper, trace comparison, diagnostics)

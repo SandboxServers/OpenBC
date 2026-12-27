@@ -120,6 +120,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 100.0,
     "weapon_id": 1,
+    "projectile": "PulseDisruptor",
     "forward": [
       0.0,
       1.0,
@@ -160,6 +161,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 100.0,
     "weapon_id": 2,
+    "projectile": "PulseDisruptor",
     "forward": [
       0.0,
       1.0,

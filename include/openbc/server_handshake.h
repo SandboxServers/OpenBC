@@ -12,6 +12,18 @@ void bc_handle_connect(const bc_addr_t *from, int len);
 void bc_handle_checksum_response(int peer_slot,
                                  const bc_transport_msg_t *msg);
 
+/* Send a joining client the scores and every ship already in the game.
+ * Call after MissionInit: the client has nowhere to put them before that. */
+void bc_send_late_join_state(int peer_slot);
+
+/* Record who a player is, from their identity message (type 0x00 without its
+ * first two bytes), or from their address if body is NULL.  The first time,
+ * introduce them and every other known player to each other. */
+void bc_learn_identity(int slot, const u8 *body, int len);
+
+/* Send again the introductions a client has not acknowledged. */
+void bc_resend_identities(int slot, u32 now_ms);
+
 /* Notify all other peers that a player has left, then remove them. */
 void bc_handle_peer_disconnect(int slot);
 

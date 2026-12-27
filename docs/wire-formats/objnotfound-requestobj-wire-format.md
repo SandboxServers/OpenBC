@@ -1,157 +1,47 @@
-# ObjNotFound and RequestObj Wire Formats (Opcodes 0x1D and 0x1E)
+# VerifyObject and RequestObj Wire Formats (Opcodes 0x1D and 0x1E)
 
-Wire format specifications for the ObjNotFound and RequestObj messages in Bridge Commander multiplayer. These two opcodes form an **object recovery protocol**: when a client encounters an unknown object ID, it initiates a request-response cycle with the host to obtain the full object state.
+How a client gets a ship it missed. (The file name is from when 0x1D was taken for an
+"object not found" answer; it is not one.)
 
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler function names. All formats are derived from observable wire data, protocol structure analysis, and the public SWIG scripting API.
+| Opcode | Script name | Direction | Meaning |
+|--------|-------------|-----------|---------|
+| 0x1D | `App.VERIFY_ENTER_SET_MESSAGE` | host to all | This ship is in the game: ask if you lack it |
+| 0x1E | `App.SEND_OBJECT_MESSAGE` | client to host | Send me this ship |
 
----
-
-## Overview
-
-| Opcode | Name        | Python Constant        | Direction       |
-|--------|-------------|------------------------|-----------------|
-| 0x1D   | ObjNotFound | (none)                 | Client → Host   |
-| 0x1E   | RequestObj  | `App.SEND_OBJECT_MESSAGE` | Client → Host, Host → Client |
-
-These opcodes always appear as a pair in the recovery flow:
+Both are 5 bytes and reliable: the opcode and the object's ID (i32, low byte first).
 
 ```
-CLIENT                          HOST
-  |                               |
-  | -- 0x1D (missing objID) ----> |
-  |                               | [look up object, serialize]
-  | <-- 0x1E (ObjCreate) -------- |  (response is ObjCreate 0x02/0x03, not 0x1E)
-  |    + optional 0x29 replays    |
+CLIENT                              HOST
+  | -- 0x03 (its new ship) ---------> |
+  |        others: <-- 0x03 --------- |  relayed
+  |   everyone:    <-- 0x1D (ID) ---- |  the owner too
+  | -- 0x1E (ID) -------------------> |  only from a client without that object
+  | <-- 0x03 (the ship as it is now)  |
 ```
 
-**Priority**: Low. Only fires when a client receives a message referencing an object it hasn't yet created locally (packet reordering, late-join lag). Zero instances expected in normal low-latency play.
+## When 0x1D is sent
 
----
+Each time a ship enters a star system, so once for every spawn, to every player in the
+game. In the recorded three-player game there is one per player for each of the 13
+spawns, and no 0x1E: nobody had missed one.
 
-## Opcode 0x1D — ObjNotFound
+A client that does not know the object answers with 0x1E. **Never answer a 0x1E with a
+0x1D**: the client would ask again without end.
 
-### Wire Format
+## Answering 0x1E
 
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode      0x1D
-1       4     i32     objectID    Unknown object's network ID (LE)
-```
+The host sends the ship, in the form of [ObjCreateTeam](objcreate-wire-format.md), to
+the player that asked. It says how the ship is now: place, attitude, speed, health,
+shields and power. It says nothing if there is no such object, or if the ship is
+exploding or gone.
 
-Total size: 5 bytes.
+After the ship, the original sends a 0x29 for every hole in its hull. In multiplayer the
+original never redraws a hull for them. OpenBC does not send them.
 
-### Direction
+A player who joins gets every ship in the game the same way, in answer to its 0x2A. The
+original also sends the torpedoes in flight, as 0x02; OpenBC does not.
 
-Client → Host (unicast, reliable)
+## Related
 
-### Semantics
-
-A client sends 0x1D when it receives ANY game message (StateUpdate, weapon fire, collision, etc.) that references an object ID it cannot find in its local object registry.
-
-The receiving host is expected to respond with a full object serialization for that ID via opcode 0x02/0x03 (ObjCreate/ObjCreateTeam).
-
----
-
-## Opcode 0x1E — RequestObj
-
-### Wire Format (as sent: Client → Host)
-
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode      0x1E
-1       4     i32     objectID    ID of the object to request (LE)
-```
-
-Total size: 5 bytes.
-
-### Response (Host → requesting Client)
-
-The host responds with a standard ObjCreate packet — NOT with a 0x1E wrapper. The response format is:
-
-**Non-player objects:**
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode          0x02 (ObjCreate)
-1       1     u8      playerSlot      (objectID - 0x3FFFFFFF) >> 18
-2       var   bytes   objectData      Full WriteToStream serialization
-```
-
-**Player ships:**
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode          0x03 (ObjCreateTeam)
-1       1     u8      playerSlot      (objectID - 0x3FFFFFFF) >> 18
-2       1     u8      species         Ship species/net-type identifier
-3       var   bytes   objectData      Full WriteToStream serialization
-```
-
-The `objectData` is the same serialization chain used during initial object creation in `NewPlayerInGame` (opcode 0x2A). A ship's full state includes position, orientation, velocity, all subsystem states, weapons, and shields.
-
-After the ObjCreate response, the host also replays any queued explosion events for that object as individual 0x29 (Explosion) packets, sent directly to the requesting client. This ensures the client gets a complete picture of in-progress combat state.
-
-### Direction
-
-Request: Client → Host (unicast, reliable)
-Response: Host → requesting Client (unicast, reliable, NOT broadcast)
-
----
-
-## Host-Side Processing Gates
-
-The host only sends the ObjCreate response if ALL of the following are true:
-
-1. The object exists in the host's registry
-2. The object is "networked" (flagged for network replication)
-3. If the object is a `DamageableObject` (ship, station): its current HP is above a minimum threshold AND it is not yet fully dead
-
-If any gate fails, the host silently drops the request. This prevents wasteful resending of objects that are about to be destroyed anyway.
-
----
-
-## Recovery Flow: ObjNotFound vs. RequestObj
-
-Both 0x1D and 0x1E trigger the same host-side response (an ObjCreate packet). The difference is their source:
-
-- **0x1D** is sent by a client that received a message referencing an unknown object — the client noticed the gap.
-- **0x1E** is sent by a client that explicitly wants the full state of a specific object (e.g., EnterSet 0x1F received an unknown objectID and internally triggered a RequestObj).
-
-In practice, 0x1D is the primary recovery path. Opcode 0x1E is more of an internal signal used by the EnterSet handler.
-
----
-
-## Implementation Notes
-
-### Receiving 0x1D (host behavior)
-
-1. Parse the 4-byte objectID.
-2. Look up the object. If not found, drop silently.
-3. Check gates (networked, alive, sufficient HP).
-4. If all pass: build ObjCreate (0x02/0x03) and send unicast to the requesting connection, reliable.
-5. Re-send any queued explosion events for the object, also unicast to that connection.
-
-### Receiving 0x1E (host behavior)
-
-Same as 0x1D. The host does not distinguish the trigger — the response is always an ObjCreate to the requester.
-
-### Sending 0x1D (client behavior)
-
-Whenever a message handler cannot find a referenced object:
-1. Build a 5-byte `[0x1D][objectID]` packet.
-2. Send to the host (connection 0), guaranteed.
-
-### Rate limiting
-
-There is no explicit rate-limiting in the reference implementation. However, because these are guaranteed (reliable) packets, the game's reliable delivery layer handles retransmission. An implementation may want to track recently-requested IDs to avoid flooding the host if the object persistently doesn't exist.
-
----
-
-## Related Documents
-
-- **[enter-set-wire-format.md](enter-set-wire-format.md)** — EnterSet (0x1F) which internally triggers 0x1E
-- **[objcreate-wire-format/](objcreate-wire-format/)** — ObjCreate/ObjCreateTeam (0x02/0x03) response format
-- **[explosion-wire-format.md](explosion-wire-format.md)** — Explosion (0x29) replayed as part of 0x1E response
-- **[../protocol/protocol-reference.md](../protocol/protocol-reference.md)** — Complete opcode table
+- [enter-set-wire-format.md](enter-set-wire-format.md): opcode 0x1F, for ships leaving warp
+- [../network-flows/README.md](../network-flows/README.md): joining a game

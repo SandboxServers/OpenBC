@@ -2,8 +2,6 @@
 
 This document describes Bridge Commander's camera mode system. Relevant to Quick Battle and single-player client rendering.
 
-**Clean room statement**: This document describes camera behavior as observable in-game and from shipped Python scripts (`CameraModes.py`, `Camera.py`). No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Architecture

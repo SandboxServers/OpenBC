@@ -1,8 +1,6 @@
-# Shield System — Clean Room Specification
+# Shield System — Specification
 
 Behavioral specification of the Bridge Commander shield system. Describes the 6-facing directional shield model, recharge mechanics, power interaction, and network serialization.
-
-**Clean room statement**: This specification is derived from observable behavior, network packet captures, the game's shipped Python scripting API, and hardpoint script analysis. No binary addresses, memory offsets, or decompiled code are referenced.
 
 ---
 
@@ -179,6 +177,11 @@ else:
     currentHP[facing] = newHP
     return 0.0                                    # all power consumed
 ```
+
+**Measured on the original dedicated server (2026-12-26)**: at full power each
+facing gains `0.85 * chargePerSecond` a second, in steps of about 0.6 s, whether or
+not other facings are full. What a full facing cannot take is lost. The notes
+below on redistribution do not match this; the server follows the measurement.
 
 **Key details**:
 - `powerBudget` is an energy allocation from the power system, NOT frame time

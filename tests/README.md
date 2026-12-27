@@ -1,11 +1,11 @@
 # OpenBC Test Suite
 
-21 test suites, 299 tests, 1,397 assertions. All tests cross-compile from WSL2 to Win32 and run natively.
+45 test suites, about 590 tests. The table lists the older ones. All tests cross-compile from WSL2 to Win32 and run natively.
 
 ## Running Tests
 
 ```
-make test                            # all 21 suites
+make test                            # all suites
 ./build/tests/test_checksum.exe      # single suite (verbose)
 ```
 

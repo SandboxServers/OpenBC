@@ -211,7 +211,9 @@
     "arc_height": [
       -1.047198,
       1.221731
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 2",
@@ -251,7 +253,9 @@
     "arc_height": [
       -1.047198,
       1.22173
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Ventral Beam 1",
@@ -291,7 +295,9 @@
     "arc_height": [
       -2.268928,
       -0.05236
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Ventral Beam 2",
@@ -331,7 +337,9 @@
     "arc_height": [
       -2.268928,
       -0.05236
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Dorsal Beam 1",
@@ -371,7 +379,9 @@
     "arc_height": [
       0.872665,
       2.792527
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Dorsal Beam 2",
@@ -411,7 +421,9 @@
     "arc_height": [
       0.872665,
       2.792527
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 3",
@@ -451,7 +463,9 @@
     "arc_height": [
       -0.05236,
       1.22173
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 4",
@@ -491,6 +505,8 @@
     "arc_height": [
       -0.05236,
       1.22173
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   }
 ]

@@ -180,6 +180,8 @@ typedef struct obc_engine_api {
     /*
      * Apply directed damage at a specific impact direction.  The engine
      * uses dir to select the shield facing and spatially target subsystems.
+     * dir points outward, from the ship's centre toward the impact, in world
+     * space; its length is the distance from the centre in game units.
      * radius controls the subsystem search area (0.0 = hull only).
      */
     void (*ship_apply_damage_at)(int slot, float amount,

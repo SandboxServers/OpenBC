@@ -11,13 +11,6 @@
  *   Fix: load_serialization_list() now overrides e->max_condition with the flat
  *   subsystem's max_condition when a name match is found, ensuring HP init and
  *   power_tick use the same value.
- *
- * Bug 11: Missing collision rate limiting.
- *   The server processed every CollisionEffect packet without cooldown, resulting
- *   in ~43 collisions/sec when grinding against objects (1,033x stock rate).
- *
- *   Fix: bc_ship_state_t.collision_cooldown field, decremented in tick, set to
- *   1.0s after each processed collision. Collision handler skips damage when > 0.
  */
 
 #include "test_util.h"
@@ -143,41 +136,6 @@ TEST(affected_ships_spawn_full_warp_core)
     }
 }
 
-/* --- Bug 11: Collision cooldown --- */
-
-TEST(collision_cooldown_initialized_to_zero)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3); /* Galaxy */
-    ASSERT(cls != NULL);
-
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 1, 0);
-
-    ASSERT(fabsf(ship.collision_cooldown) < 0.001f);
-}
-
-TEST(collision_cooldown_decays)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 1, 0);
-
-    /* Simulate setting cooldown (as the collision handler would) */
-    ship.collision_cooldown = 1.0f;
-
-    /* Simulate tick decay (as main.c does) */
-    f32 dt = 0.1f;
-    ship.collision_cooldown -= dt;
-    ASSERT(fabsf(ship.collision_cooldown - 0.9f) < 0.001f);
-
-    /* After 9 more ticks (1.0s total elapsed) it should be at or below 0 */
-    for (int i = 0; i < 9; i++)
-        ship.collision_cooldown -= dt;
-    ASSERT(ship.collision_cooldown <= 0.001f);
-}
-
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(ser_entry_max_condition_matches_flat_subsystem);
@@ -186,6 +144,4 @@ TEST_MAIN_BEGIN()
     RUN(cardhybrid_warp_core_condition);
     RUN(kessokheavy_warp_core_condition);
     RUN(affected_ships_spawn_full_warp_core);
-    RUN(collision_cooldown_initialized_to_zero);
-    RUN(collision_cooldown_decays);
 TEST_MAIN_END()

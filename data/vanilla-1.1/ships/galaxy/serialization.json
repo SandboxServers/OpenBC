@@ -2,21 +2,25 @@
   {
     "format": "base",
     "name": "Hull",
+    "part": 1,
     "max_condition": 12000
   },
   {
     "format": "power",
     "name": "Warp Core",
+    "part": 2,
     "max_condition": 7000
   },
   {
     "format": "base",
     "name": "Shield Generator",
+    "part": 3,
     "max_condition": 10000
   },
   {
     "format": "powered",
     "name": "Sensor Array",
+    "part": 4,
     "max_condition": 8000,
     "normal_power": 100,
     "power_mode": 0
@@ -24,26 +28,33 @@
   {
     "format": "powered",
     "name": "Torpedoes",
+    "part": 5,
     "max_condition": 6000,
     "normal_power": 100,
     "children": [
       {
-        "name": "Forward Torpedo 1"
+        "name": "Forward Torpedo 1",
+        "part": 6
       },
       {
-        "name": "Forward Torpedo 2"
+        "name": "Forward Torpedo 2",
+        "part": 7
       },
       {
-        "name": "Forward Torpedo 3"
+        "name": "Forward Torpedo 3",
+        "part": 8
       },
       {
-        "name": "Forward Torpedo 4"
+        "name": "Forward Torpedo 4",
+        "part": 9
       },
       {
-        "name": "Aft Torpedo 1"
+        "name": "Aft Torpedo 1",
+        "part": 10
       },
       {
-        "name": "Aft Torpedo 2"
+        "name": "Aft Torpedo 2",
+        "part": 11
       }
     ],
     "power_mode": 0
@@ -51,32 +62,41 @@
   {
     "format": "powered",
     "name": "Phasers",
+    "part": 12,
     "max_condition": 8000,
     "normal_power": 300,
     "children": [
       {
-        "name": "Ventral Phaser 3"
+        "name": "Ventral Phaser 1",
+        "part": 13
       },
       {
-        "name": "Dorsal Phaser 2"
+        "name": "Ventral Phaser 2",
+        "part": 14
       },
       {
-        "name": "Dorsal Phaser 4"
+        "name": "Ventral Phaser 3",
+        "part": 15
       },
       {
-        "name": "Dorsal Phaser 1"
+        "name": "Ventral Phaser 4",
+        "part": 16
       },
       {
-        "name": "Dorsal Phaser 3"
+        "name": "Dorsal Phaser 1",
+        "part": 17
       },
       {
-        "name": "Ventral Phaser 1"
+        "name": "Dorsal Phaser 2",
+        "part": 18
       },
       {
-        "name": "Ventral Phaser 4"
+        "name": "Dorsal Phaser 3",
+        "part": 19
       },
       {
-        "name": "Ventral Phaser 2"
+        "name": "Dorsal Phaser 4",
+        "part": 20
       }
     ],
     "power_mode": 0
@@ -89,18 +109,22 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 22
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 23
       },
       {
         "name": "Center Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 24
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 21
   },
   {
     "format": "powered",
@@ -110,32 +134,40 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 4000.0
+        "max_condition": 4000.0,
+        "part": 26
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 4000.0
+        "max_condition": 4000.0,
+        "part": 27
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 25
   },
   {
     "format": "powered",
     "name": "Tractors",
+    "part": 28,
     "max_condition": 3000,
     "normal_power": 600,
     "children": [
       {
-        "name": "Aft Tractor 1"
+        "name": "Aft Tractor 2",
+        "part": 29
       },
       {
-        "name": "Aft Tractor 2"
+        "name": "Aft Tractor 1",
+        "part": 30
       },
       {
-        "name": "Forward Tractor 1"
+        "name": "Forward Tractor 1",
+        "part": 33
       },
       {
-        "name": "Forward Tractor 2"
+        "name": "Forward Tractor 2",
+        "part": 34
       }
     ],
     "power_mode": 1
@@ -143,11 +175,13 @@
   {
     "format": "base",
     "name": "Bridge",
+    "part": 31,
     "max_condition": 10000
   },
   {
     "format": "powered",
     "name": "Engineering",
+    "part": 32,
     "max_condition": 8000,
     "normal_power": 1,
     "power_mode": 0

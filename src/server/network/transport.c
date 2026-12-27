@@ -15,21 +15,30 @@ bool bc_transport_parse(const u8 *data, int len, bc_packet_t *pkt)
     int pos = 2;
     int count = 0;
 
-    for (int i = 0; i < pkt->msg_count && pos < len && count < 32; i++) {
+    for (int i = 0; i < pkt->msg_count && pos < len && count < BC_MAX_PACKET_MSGS; i++) {
         bc_transport_msg_t *msg = &pkt->msgs[count];
         msg->type = data[pos];
 
         if (msg->type == 0x01) {
-            /* ACK: fixed 4 bytes [0x01][seq][0x00][flags] */
+            /* ACK: [0x01][seq:u16 LE][flags], plus [frag_idx] when flags bit 0
+             * says a single fragment is being acknowledged. */
             if (pos + 4 > len) return false;
-            msg->seq = (u16)data[pos + 1];
+            bool fragment_ack = (data[pos + 3] & 0x01) != 0;
+            if (fragment_ack && pos + 5 > len) return false;
+            msg->seq = (u16)(data[pos + 1] | (data[pos + 2] << 8));
             msg->flags = data[pos + 3];
+            msg->payload = fragment_ack ? (u8 *)data + pos + 4 : NULL;
+            msg->payload_len = fragment_ack ? 1 : 0;
+            pos += fragment_ack ? 5 : 4;
+        } else if (msg->type == BC_TRANSPORT_NOTHING) {
+            msg->seq = 0;
+            msg->flags = 0;
             msg->payload = NULL;
             msg->payload_len = 0;
-            pos += 4;
+            pos += 1;
         } else if (msg->type == 0x32) {
             /* Type 0x32 game data — all game opcodes carried here.
-             * Wire: [0x32][flags_len:u16 LE][seq:2 if reliable][payload...]
+             * Wire: [0x32][flags_len:u16 LE][seq:u16 LE if reliable][payload...]
              *
              * flags_len is a 16-bit LE field (NOT two separate bytes):
              *   bit 15 (0x8000) = reliable (seq field present)
@@ -50,7 +59,7 @@ bool bc_transport_parse(const u8 *data, int len, bc_packet_t *pkt)
             if (msg->flags & 0x80) {
                 /* Reliable: 5-byte header (type + flags_len + seq) */
                 if (total_len < 5) return false;
-                msg->seq = ((u16)data[pos + 3] << 8) | (u16)data[pos + 4];
+                msg->seq = (u16)(data[pos + 3] | (data[pos + 4] << 8));
                 msg->payload = (u8 *)data + pos + 5;
                 msg->payload_len = (int)total_len - 5;
             } else {
@@ -106,9 +115,7 @@ int bc_transport_build_reliable(u8 *out, int out_size,
                                 const u8 *payload, int payload_len,
                                 u16 seq)
 {
-    /* Format: [direction=0x01][count=1][0x32][totalLen][flags][seqHi][seqLo][payload]
-     * Wire protocol: seq counter goes in seqHi byte, seqLo is always 0.
-     * Real BC increments by 256 on the wire (only high byte changes). */
+    /* Format: [direction=0x01][count=1][0x32][totalLen][flags][seq:u16 LE][payload] */
     int total_msg_len = 5 + payload_len;  /* type(1) + totalLen(1) + flags(1) + seq(2) + payload */
     int packet_len = 2 + total_msg_len;   /* direction + count + msg */
 
@@ -119,8 +126,8 @@ int bc_transport_build_reliable(u8 *out, int out_size,
     out[2] = BC_TRANSPORT_RELIABLE;
     out[3] = (u8)total_msg_len;
     out[4] = 0x80;  /* reliable flag */
-    out[5] = (u8)(seq & 0xFF);  /* counter → seqHi */
-    out[6] = 0;                  /* seqLo always 0 */
+    out[5] = (u8)(seq & 0xFF);
+    out[6] = (u8)(seq >> 8);
     memcpy(out + 7, payload, (size_t)payload_len);
 
     return packet_len;
@@ -128,17 +135,14 @@ int bc_transport_build_reliable(u8 *out, int out_size,
 
 int bc_transport_build_ack(u8 *out, int out_size, u16 seq, u8 flags)
 {
-    /* Format: [direction=0x01][count=1][0x01][counter][0x00][flags]
-     * The ACK byte references the seqHi byte of the reliable message.
-     * Since incoming reliable seqs are parsed as (seqHi << 8 | seqLo),
-     * we extract the counter with >> 8. */
+    /* Format: [direction=0x01][count=1][0x01][seq:u16 LE][flags] */
     if (out_size < 6) return -1;
 
     out[0] = BC_DIR_SERVER;
     out[1] = 1;
     out[2] = BC_TRANSPORT_ACK;
-    out[3] = (u8)(seq >> 8);  /* counter = high byte of wire seq */
-    out[4] = 0x00;
+    out[3] = (u8)(seq & 0xFF);
+    out[4] = (u8)(seq >> 8);
     out[5] = flags;
 
     return 6;
@@ -219,16 +223,16 @@ bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len)
 
 bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16 seq)
 {
-    /* Format: [0x32][totalLen][flags=0x80][seqHi][seqLo=0x00][payload...] */
-    int msg_len = 5 + len;  /* type + totalLen + flags + seqHi + seqLo + payload */
+    /* Format: [0x32][totalLen][flags=0x80][seq:u16 LE][payload...] */
+    int msg_len = 5 + len;  /* type + totalLen + flags + seq(2) + payload */
     if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return false;
     if (msg_len > 255) return false;
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_RELIABLE;
     outbox->buf[outbox->pos++] = (u8)msg_len;
     outbox->buf[outbox->pos++] = 0x80;              /* reliable flag */
-    outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);  /* counter → seqHi */
-    outbox->buf[outbox->pos++] = 0;                  /* seqLo always 0 */
+    outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
+    outbox->buf[outbox->pos++] = (u8)(seq >> 8);
     memcpy(outbox->buf + outbox->pos, payload, (size_t)len);
     outbox->pos += len;
     outbox->msg_count++;
@@ -237,12 +241,12 @@ bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16
 
 bool bc_outbox_add_ack(bc_outbox_t *outbox, u16 seq, u8 flags)
 {
-    /* Format: [0x01][counter][0x00][flags] -- 4 bytes fixed */
+    /* Format: [0x01][seq:u16 LE][flags] -- 4 bytes fixed */
     if (outbox->pos + 4 > BC_MAX_PACKET_SIZE) return false;
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_ACK;
-    outbox->buf[outbox->pos++] = (u8)(seq >> 8);  /* counter = high byte of wire seq */
-    outbox->buf[outbox->pos++] = 0x00;
+    outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
+    outbox->buf[outbox->pos++] = (u8)(seq >> 8);
     outbox->buf[outbox->pos++] = flags;
     outbox->msg_count++;
     return true;
@@ -250,12 +254,12 @@ bool bc_outbox_add_ack(bc_outbox_t *outbox, u16 seq, u8 flags)
 
 bool bc_outbox_add_fragment_ack(bc_outbox_t *outbox, u16 seq, u8 frag_idx)
 {
-    /* Format: [0x01][counter][0x00][0x01][frag_idx] -- 5 bytes */
+    /* Format: [0x01][seq:u16 LE][0x01][frag_idx] -- 5 bytes */
     if (outbox->pos + 5 > BC_MAX_PACKET_SIZE) return false;
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_ACK;
-    outbox->buf[outbox->pos++] = (u8)(seq >> 8);  /* counter = high byte of wire seq */
-    outbox->buf[outbox->pos++] = 0x00;
+    outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
+    outbox->buf[outbox->pos++] = (u8)(seq >> 8);
     outbox->buf[outbox->pos++] = 0x01;            /* is_fragmented flag */
     outbox->buf[outbox->pos++] = frag_idx;
     outbox->msg_count++;
@@ -264,11 +268,11 @@ bool bc_outbox_add_fragment_ack(bc_outbox_t *outbox, u16 seq, u8 frag_idx)
 
 bool bc_outbox_add_keepalive(bc_outbox_t *outbox)
 {
-    /* Format: [type=0x00][totalLen=0x02] -- minimal keepalive */
-    if (outbox->pos + 2 > BC_MAX_PACKET_SIZE) return false;
+    /* Never a bare [0x00][0x02]: an original game expects three bytes of header
+     * there, takes the length for -1 and crashes. */
+    if (outbox->pos + 1 > BC_MAX_PACKET_SIZE) return false;
 
-    outbox->buf[outbox->pos++] = BC_TRANSPORT_KEEPALIVE;
-    outbox->buf[outbox->pos++] = 0x02;
+    outbox->buf[outbox->pos++] = BC_TRANSPORT_NOTHING;
     outbox->msg_count++;
     return true;
 }
@@ -325,71 +329,4 @@ void bc_outbox_flush(bc_outbox_t *outbox, bc_socket_t *sock, const bc_addr_t *to
 bool bc_outbox_pending(const bc_outbox_t *outbox)
 {
     return outbox->msg_count > 0;
-}
-
-/* --- Fragment reassembly --- */
-
-void bc_fragment_reset(bc_fragment_buf_t *frag)
-{
-    frag->active = false;
-    frag->buf_len = 0;
-    frag->frags_expected = 0;
-    frag->frags_received = 0;
-}
-
-bool bc_fragment_receive(bc_fragment_buf_t *frag,
-                         const u8 *payload, int payload_len)
-{
-    if (payload_len < 1) return false;
-
-    if (!frag->active) {
-        /* First fragment: [frag_idx:u8][total_frags:u8][data...] */
-        if (payload_len < 2) return false;
-
-        frag->active = true;
-        frag->frags_expected = payload[1];  /* total_frags at byte 1 */
-        frag->frags_received = 1;
-        frag->buf_len = 0;
-
-        if (frag->frags_expected < 2) {
-            /* Not actually fragmented -- shouldn't happen but handle it */
-            LOG_WARN("fragment", "invalid total_frags=%d",
-                     frag->frags_expected);
-            bc_fragment_reset(frag);
-            return false;
-        }
-
-        int data_len = payload_len - 2;     /* skip frag_idx + total_frags */
-        if (data_len > BC_FRAGMENT_BUF_SIZE) {
-            LOG_ERROR("fragment", "first fragment too large (%d)", data_len);
-            bc_fragment_reset(frag);
-            return false;
-        }
-
-        memcpy(frag->buf, payload + 2, (size_t)data_len);
-        frag->buf_len = data_len;
-    } else {
-        /* Continuation fragment: payload[0] = frag_idx, rest = data */
-        u8 frag_idx = payload[0];
-        (void)frag_idx; /* Index used for ordering; we trust sequential delivery */
-
-        int data_len = payload_len - 1;
-        if (frag->buf_len + data_len > BC_FRAGMENT_BUF_SIZE) {
-            LOG_ERROR("fragment", "reassembly buffer overflow (%d + %d)",
-                      frag->buf_len, data_len);
-            bc_fragment_reset(frag);
-            return false;
-        }
-
-        memcpy(frag->buf + frag->buf_len, payload + 1, (size_t)data_len);
-        frag->buf_len += data_len;
-        frag->frags_received++;
-    }
-
-    if (frag->frags_received >= frag->frags_expected) {
-        /* All fragments received -- message is complete */
-        return true;
-    }
-
-    return false;
 }

@@ -1,7 +1,5 @@
 # DeletePlayerAnim (Opcode 0x18) Wire Format
 
-**Clean room statement**: All wire formats are derived from packet captures of stock BC clients and servers, readable Python scripts, and observable game behavior. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

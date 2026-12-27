@@ -2,24 +2,28 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 9000
+    "max_condition": 9000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 9000
+    "max_condition": 9000,
+    "part": 2
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 6000,
     "normal_power": 150,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 3
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 6000
+    "max_condition": 6000,
+    "part": 4
   },
   {
     "format": "powered",
@@ -29,14 +33,17 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 9
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 5
   },
   {
     "format": "powered",
@@ -45,31 +52,40 @@
     "normal_power": 200,
     "children": [
       {
-        "name": "Ventral Phaser 1"
+        "name": "Ventral Phaser 1",
+        "part": 20
       },
       {
-        "name": "Ventral Phaser 2"
+        "name": "Ventral Phaser 2",
+        "part": 21
       },
       {
-        "name": "Ventral Phaser 3"
+        "name": "Ventral Phaser 3",
+        "part": 22
       },
       {
-        "name": "Ventral Phaser 4"
+        "name": "Ventral Phaser 4",
+        "part": 23
       },
       {
-        "name": "Dorsal Phaser 1"
+        "name": "Dorsal Phaser 1",
+        "part": 24
       },
       {
-        "name": "Dorsal Phaser 2"
+        "name": "Dorsal Phaser 2",
+        "part": 25
       },
       {
-        "name": "Dorsal Phaser 3"
+        "name": "Dorsal Phaser 3",
+        "part": 26
       },
       {
-        "name": "Dorsal Phaser 4"
+        "name": "Dorsal Phaser 4",
+        "part": 27
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 6
   },
   {
     "format": "powered",
@@ -79,14 +95,17 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 3500.0
+        "max_condition": 3500.0,
+        "part": 11
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 3500.0
+        "max_condition": 3500.0,
+        "part": 12
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 7
   },
   {
     "format": "powered",
@@ -95,32 +114,40 @@
     "normal_power": 100,
     "children": [
       {
-        "name": "Forward Torp 1"
+        "name": "Forward Torp 1",
+        "part": 14
       },
       {
-        "name": "Forward Torp 2"
+        "name": "Forward Torp 2",
+        "part": 15
       },
       {
-        "name": "Forward Torp 3"
+        "name": "Aft Torp 1",
+        "part": 16
       },
       {
-        "name": "Forward Torp 4"
+        "name": "Forward Torp 3",
+        "part": 17
       },
       {
-        "name": "Aft Torp 1"
+        "name": "Forward Torp 4",
+        "part": 18
       },
       {
-        "name": "Aft Torp 2"
+        "name": "Aft Torp 2",
+        "part": 19
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
     "name": "Engineering",
     "max_condition": 7000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 13
   },
   {
     "format": "powered",
@@ -129,17 +156,21 @@
     "normal_power": 600,
     "children": [
       {
-        "name": "Forward Tractor"
+        "name": "Forward Tractor",
+        "part": 29
       },
       {
-        "name": "Aft Tractor"
+        "name": "Aft Tractor",
+        "part": 30
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 28
   },
   {
     "format": "base",
     "name": "Bridge",
-    "max_condition": 9000
+    "max_condition": 9000,
+    "part": 31
   }
 ]

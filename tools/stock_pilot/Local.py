@@ -1,0 +1,863 @@
+# OpenBC test pilot for an unmodified Bridge Commander.
+#
+# Goes in the scripts folder of a separate copy of the game, which loads it by
+# itself. It changes none of the game's files or rules: it picks a ship and
+# flies it with the calls the game's own menus and AIs use, and writes down what
+# this copy of the game thinks is going on.
+#
+# Bridge Commander does not let scripts open files, so orders and reports go
+# through its own settings files. orders.cfg, beside the game's program, holds a
+# [Pilot Orders] section of "word=value" lines:
+#   ship=N        species to fly (see Multiplayer/SpeciesToShip); 0 = none
+#   system=N      map, when hosting (see Multiplayer/SpeciesToSystem)
+#   time=N        time limit in minutes, when hosting
+#   frags=N       kills that end the round, when hosting
+#   team=N        0 or 1, in a team game
+#   at=X Y Z      where to put the ship when it appears
+#   do=WHAT       hold, ram, phasers, torpedoes or attack
+#   target=NAME   whom; "nearest" for the nearest other ship
+#   survey=1      when hosting: write down every ship's size and mass, once
+#   survey=2      when hosting: write down the shape of every ship's hull, once
+#   survey=3      when hosting: write down where it has every ship and torpedo
+#   often=1       write down shields and hulls at every tick, not once a second
+#   banks=1       write down what every phaser bank is doing, at every tick
+#   act=N WHAT    do one thing a player can do, once for every new N: see Act()
+# "do" and "target" may be changed while the game runs. What happens is kept in
+# the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
+# tools/stock_lab.py writes the one and collects the other.
+#
+# Python 1.5.
+
+import App
+import string
+import time
+
+ET_BEGIN = None
+ET_TICK = None
+TICK = 0.1
+LONG_AGO = -1000000000.0
+LINES = 200
+WORDS = ("ship", "system", "time", "frags", "team", "at", "do", "target", "survey", "often", "banks", "act")
+g_dOrders = {}
+g_iLine = 0
+g_iSurveyed = 0
+g_dMeasured = {}
+g_bNews = 0
+g_iTicks = 0
+g_sState = ""
+g_bPlaced = 0
+g_sFiring = ""
+g_sError = ""
+g_sActed = ""
+g_dGear = {}
+g_fSpeed = 0.0
+g_sScores = ""
+g_sPlayers = ""
+
+
+def Log(*lWhat):
+    global g_iLine, g_bNews
+    lOut = [str(g_iLine), "%.3f" % time.time()]
+    for kItem in lWhat:
+        lOut.append(str(kItem))
+    # A line of a settings file holds 255 characters.
+    App.g_kConfigMapping.SetStringValue("Pilot Log", "L%d" % (g_iLine % LINES),
+                                        string.join(lOut, "\t")[:230])
+    g_iLine = g_iLine + 1
+    g_bNews = 1
+
+
+def SaveLog():
+    global g_bNews
+    if g_bNews:
+        App.g_kConfigMapping.SaveConfigFile("pilot.cfg")
+        g_bNews = 0
+
+
+def Error():
+    import sys
+    global g_sError
+    pTrace = sys.exc_info()[2]
+    while pTrace.tb_next:
+        pTrace = pTrace.tb_next
+    sText = "%s: %s (line %d of %s)" % (sys.exc_info()[0], sys.exc_info()[1],
+        pTrace.tb_lineno, pTrace.tb_frame.f_code.co_name)
+    if sText != g_sError:
+        Log("error", sText)
+        g_sError = sText
+
+
+def State(sNew):
+    global g_sState
+    if sNew != g_sState:
+        g_sState = sNew
+        Log("state", sNew)
+
+
+def ReadOrders():
+    global g_dOrders
+    App.g_kConfigMapping.LoadConfigFile("orders.cfg")
+    dNew = {}
+    for sWord in WORDS:
+        if App.g_kConfigMapping.HasValue("Pilot Orders", sWord):
+            dNew[sWord] = App.g_kConfigMapping.GetStringValue("Pilot Orders", sWord)
+    if dNew != g_dOrders:
+        g_dOrders = dNew
+        Log("orders", dNew)
+        TryAct()
+
+
+def Order(sName, sDefault):
+    if g_dOrders.has_key(sName):
+        return g_dOrders[sName]
+    return sDefault
+
+
+# Called by the game's TopWindow script.
+def TopWindowInitialized(pTopWindow):
+    try:
+        Start(pTopWindow)
+    except:
+        Error()
+    SaveLog()
+
+
+def Start(pTopWindow):
+    global ET_BEGIN, ET_TICK
+    Log("state", "started")
+    ReadOrders()
+    ET_BEGIN = App.UtopiaModule_GetNextEventType()
+    ET_TICK = App.UtopiaModule_GetNextEventType()
+    pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
+    pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
+    App.g_kEventManager.AddBroadcastPythonFuncHandler(
+        App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
+    AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
+
+
+# Every message meant for the game's scripts: chat, scores, the end of a round.
+def Message(pTopWindow, pEvent):
+    try:
+        pMessage = pEvent.GetMessage()
+        if pMessage is not None and not App.IsNull(pMessage):
+            pCopy = pMessage.Copy()     # the game reads the message after us
+            kStream = pCopy.GetBufferStream()
+            iType = ord(kStream.ReadChar())
+            if iType == 28:             # where a ship is: ten a second for each
+                kStream.CloseBuffer()
+                pTopWindow.CallNextHandler(pEvent)
+                return
+            sText = ""
+            if iType in (App.MAX_MESSAGE_TYPES + 1, App.MAX_MESSAGE_TYPES + 2):
+                sText = "from %d: " % kStream.ReadLong()
+                for i in range(kStream.ReadShort()):
+                    sText = sText + kStream.ReadChar()
+            Log("message", iType, sText)
+            kStream.CloseBuffer()
+    except:
+        Error()
+    pTopWindow.CallNextHandler(pEvent)
+
+
+def AddTimer(pTopWindow, eType, fStart, fDuration):
+    pEvent = App.TGEvent_Create()
+    pEvent.SetEventType(eType)
+    pEvent.SetDestination(pTopWindow)
+    pTimer = App.TGTimer_Create()
+    pTimer.SetEvent(pEvent)
+    pTimer.SetTimerStart(fStart)
+    pTimer.SetDelay(TICK)
+    pTimer.SetDuration(fDuration)
+    App.g_kRealtimeTimerManager.AddTimer(pTimer)
+
+
+# The game's clock starts at the time the PC has been on, after TopWindow is
+# made, and timers from before are moved by twice that. So the first timer is
+# overdue however long that is, and the lasting one waits for the clock.
+def Begin(pTopWindow, pOldEvent):
+    try:
+        fNow = App.g_kUtopiaModule.GetRealTime()
+        if fNow == 0.0:
+            AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
+        else:
+            AddTimer(pTopWindow, ET_TICK, fNow + 1.0, -1.0)
+    except:
+        Error()
+    SaveLog()
+    pTopWindow.CallNextHandler(pOldEvent)
+
+
+def Tick(pObject, pEvent):
+    global g_iTicks
+    g_iTicks = g_iTicks + 1
+    try:
+        if g_iTicks % 10 == 0:
+            ReadOrders()
+        Pilot()
+        if g_iTicks % 10 == 0 or Order("often", "0") == "1":
+            Report()
+    except:
+        Error()
+    SaveLog()
+    pObject.CallNextHandler(pEvent)
+
+
+# The mission's menu script once the ship selection is up, else None.
+def MissionMenus():
+    import MissionLib
+    pMission = MissionLib.GetMission()
+    if pMission is None or App.IsNull(pMission):
+        return None
+    import Multiplayer.MissionMenusShared
+    if Multiplayer.MissionMenusShared.g_pStartButton is None:
+        return None
+    sName = pMission.GetScript() + "Menus"
+    __import__(sName)
+    import sys
+    return sys.modules[sName]
+
+
+def Pilot():
+    global g_bPlaced
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame):
+        State("no game")
+        return
+    pMenus = MissionMenus()
+    if pMenus is None:
+        State("joining")
+        return
+    import Multiplayer.MissionMenusShared
+    import Multiplayer.MissionShared
+    pShared = Multiplayer.MissionMenusShared
+
+    if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
+        if not pShared.g_bGameStarted:
+            Finish(pMenus, 0)
+        if Multiplayer.MissionShared.g_bGameOver:
+            State("round over")
+        else:
+            State("hosting")
+        if Order("survey", "0") == "1":
+            Survey()
+        elif Order("survey", "0") == "2":
+            Shapes()
+        elif Order("survey", "0") == "3":
+            Watch()
+        return
+
+    pShip = pGame.GetPlayer()
+    if Multiplayer.MissionShared.g_bGameOver:
+        State("round over")
+        g_bPlaced = 0
+        return
+    if pShip is None or App.IsNull(pShip):
+        g_bPlaced = 0
+        iShip = string.atoi(Order("ship", "0"))
+        pSet = Multiplayer.MissionShared.g_pStartingSet
+        if iShip == 0 or pSet is None or App.IsNull(pSet):
+            State("choosing a ship")
+            return
+        Finish(pMenus, iShip)
+        State("ship %d chosen" % iShip)
+        return
+    if not g_bPlaced:
+        g_bPlaced = 1
+        lAt = string.split(Order("at", ""))
+        if len(lAt) == 3:
+            pShip.SetTranslateXYZ(string.atof(lAt[0]), string.atof(lAt[1]),
+                                  string.atof(lAt[2]))
+            pShip.AlignToVectors(App.TGPoint3_GetModelForward(),
+                                 App.TGPoint3_GetModelUp())
+            pShip.UpdateNodeOnly()
+    if pShip.IsDead() or pShip.IsDying():
+        State("dead")
+        return
+    State("flying")
+    Fly(pShip)
+
+
+# Make one of each ship, outside the game's world, and measure it. One a tick.
+def Survey():
+    global g_iSurveyed
+    if g_iSurveyed >= 15:
+        return
+    g_iSurveyed = g_iSurveyed + 1
+    import Multiplayer.SpeciesToShip
+    pShip = Multiplayer.SpeciesToShip.CreateShip(g_iSurveyed)
+    if pShip is None or App.IsNull(pShip):
+        Log("survey", g_iSurveyed, "none")
+        return
+    Log("survey", g_iSurveyed, Multiplayer.SpeciesToShip.GetScriptFromSpecies(g_iSurveyed),
+        "%.4f" % pShip.GetRadius(), "%.3f" % pShip.GetMass(),
+        "%.3f" % pShip.GetRotationalInertia(), "%.1f" % pShip.GetHull().GetMaxCondition())
+    # The number of each system and its parts, counted from the ship's own
+    lLine = []
+    for pSystem in pShip.GetSubsystems():
+        lParts = [str(pSystem.GetObjID() - pShip.GetObjID())]
+        for i in range(pSystem.GetNumChildSubsystems()):
+            pPart = pSystem.GetChildSubsystem(i)
+            lParts.append("%d:%s" % (pPart.GetObjID() - pShip.GetObjID(),
+                                     pPart.GetName()))
+        sSystem = "%s=%s" % (pSystem.GetName(), string.join(lParts, ","))
+        if len(string.join(lLine + [sSystem], "|")) > 190:
+            Log("numbers", g_iSurveyed, string.join(lLine, "|"))
+            lLine = []
+        lLine.append(sSystem)
+    Log("numbers", g_iSurveyed, string.join(lLine, "|"))
+    # Where each phaser bank points and how far it reaches, in radians
+    for pSystem in pShip.GetSubsystems():
+        for i in range(pSystem.GetNumChildSubsystems()):
+            pBank = App.PhaserBank_Cast(pSystem.GetChildSubsystem(i))
+            if pBank is None or App.IsNull(pBank):
+                continue
+            vAt, vAhead = pBank.GetPosition(), pBank.GetOrientationForward()
+            vUp = pBank.GetOrientationUp()
+            Log("bank", g_iSurveyed, pBank.GetName(),
+                "%.4f %.4f" % (pBank.GetArcWidthAngleMin(), pBank.GetArcWidthAngleMax()),
+                "%.4f %.4f" % (pBank.GetArcHeightAngleMin(), pBank.GetArcHeightAngleMax()),
+                "%.3f %.3f" % (pBank.GetLength(), pBank.GetWidth()),
+                "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
+                "%.3f %.3f %.3f" % (vAhead.x, vAhead.y, vAhead.z),
+                "%.3f %.3f %.3f" % (vUp.x, vUp.y, vUp.z))
+    pShip.SetDeleteMe(1)
+
+
+# At every tick: each ship's place, attitude and shields, and each torpedo's place.
+def Watch():
+    fNow = "%.3f" % App.g_kUtopiaModule.GetGameTime()
+    for pShip in Ships(None):
+        vAt, vAhead, vUp = (pShip.GetWorldLocation(), pShip.GetWorldForwardTG(),
+                            pShip.GetWorldUpTG())
+        pShields = pShip.GetShields()
+        lShields = []
+        for i in range(6):
+            lShields.append("%.0f" % pShields.GetCurShields(i))
+        Log("held", fNow, pShip.GetObjID(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
+            "%.3f %.3f %.3f" % (vAhead.x, vAhead.y, vAhead.z),
+            "%.3f %.3f %.3f" % (vUp.x, vUp.y, vUp.z), string.join(lShields, " "))
+    import Multiplayer.MissionShared
+    pSet = Multiplayer.MissionShared.g_pStartingSet
+    if pSet is None or App.IsNull(pSet):
+        return
+    for pObject in pSet.GetClassObjectList(App.CT_TORPEDO):
+        vAt = pObject.GetWorldLocation()
+        Log("torpedo", fNow, pObject.GetObjID(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
+
+
+# The hull of each ship: the box around it, and which cells of a grid laid over
+# that box it passes through. Whether a line hits the hull is all the game tells a
+# script, so the box is found by moving lines in from outside.
+CELLS = (24, 40, 12)
+SLICE = 0.3                 # seconds of measuring in a tick
+RAYS = 40
+g_lShape = None             # ship number, ship, step, place in the step, box
+g_vFrom = None
+g_vTo = None
+
+
+def Hits(pShip, lFrom, lTo):
+    g_vFrom.SetXYZ(lFrom[0], lFrom[1], lFrom[2])
+    g_vTo.SetXYZ(lTo[0], lTo[1], lTo[2])
+    return pShip.LineCollides(g_vFrom, g_vTo)
+
+
+# Lines along one axis, from one side: does any get past the best so far?
+def MoveIn(pShip, fRadius, iAxis, iSide, iRow, fBest):
+    i1, i2 = (iAxis + 1) % 3, (iAxis + 2) % 3
+    lFrom, lTo = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    lFrom[iAxis] = iSide * fRadius * 1.5
+    lFrom[i1] = lTo[i1] = fRadius * (2.0 * (iRow + 0.5) / RAYS - 1.0)
+    for i in range(RAYS):
+        lFrom[i2] = lTo[i2] = fRadius * (2.0 * (i + 0.5) / RAYS - 1.0)
+        lTo[iAxis] = iSide * fBest
+        if not Hits(pShip, lFrom, lTo):
+            continue
+        fNear, fFar = fRadius * 1.5, fBest
+        for j in range(12):
+            fHalf = (fNear + fFar) / 2
+            lTo[iAxis] = iSide * fHalf
+            if Hits(pShip, lFrom, lTo):
+                fFar = fHalf
+            else:
+                fNear = fHalf
+        fBest = fFar
+    return fBest
+
+
+# Half a layer of the grid, four cells to a digit.
+def Cells(pShip, lLow, lHigh, iZ, iHalf):
+    lSize = []
+    for i in range(3):
+        lSize.append((lHigh[i] - lLow[i]) / CELLS[i])
+    x, y, z = lSize[0] / 2, lSize[1] / 2, lSize[2] / 2
+    lLines = ((x, 0, 0), (0, y, 0), (0, 0, z), (x, y, z), (x, y, -z), (x, -y, z),
+              (-x, y, z))
+    lOut = []
+    iBits, iCount = 0, 0
+    fZ = lLow[2] + (iZ + 0.5) * lSize[2]
+    for iY in range(iHalf * CELLS[1] / 2, (iHalf + 1) * CELLS[1] / 2):
+        fY = lLow[1] + (iY + 0.5) * lSize[1]
+        for iX in range(CELLS[0]):
+            fX = lLow[0] + (iX + 0.5) * lSize[0]
+            iBits = iBits * 2
+            for l in lLines:
+                if Hits(pShip, (fX - l[0], fY - l[1], fZ - l[2]),
+                        (fX + l[0], fY + l[1], fZ + l[2])):
+                    iBits = iBits + 1
+                    break
+            iCount = iCount + 1
+            if iCount == 4:
+                lOut.append("%x" % iBits)
+                iBits, iCount = 0, 0
+    return string.join(lOut, "")
+
+
+def Shapes():
+    global g_lShape, g_vFrom, g_vTo
+    import Multiplayer.SpeciesToShip
+    if g_lShape is None:
+        g_vFrom, g_vTo = App.TGPoint3(), App.TGPoint3()
+        g_lShape = [0, None, 0, 0, None]
+    fEnd = time.time() + SLICE
+    while time.time() < fEnd:
+        iShip, pShip, iStep, iPlace, lBox = g_lShape
+        if pShip is None:
+            iShip = iShip + 1
+            if iShip > 15:
+                if iShip == 16:
+                    Log("shapes", "done")
+                    g_lShape[0] = 16
+                return
+            pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
+            pShip.SetTranslateXYZ(0.0, 0.0, 0.0)
+            pShip.UpdateNodeOnly()
+            g_lShape = [iShip, pShip, 0, 0, [0.0] * 6]
+        elif iStep < 6:
+            iAxis, iSide = iStep / 2, 1 - 2 * (iStep % 2)
+            lBox[iStep] = MoveIn(pShip, pShip.GetRadius(), iAxis, iSide, iPlace,
+                                 lBox[iStep])
+            g_lShape[3] = iPlace + 1
+            if g_lShape[3] == RAYS:
+                g_lShape[2:4] = [iStep + 1, 0]
+        elif iStep == 6:
+            Log("box", iShip, "%.4f %.4f %.4f" % (-lBox[1], -lBox[3], -lBox[5]),
+                "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
+            g_lShape[2:4] = [7, 0]
+        else:
+            Log("cells", iShip, iPlace, Cells(pShip, (-lBox[1], -lBox[3], -lBox[5]),
+                (lBox[0], lBox[2], lBox[4]), iPlace / 2, iPlace % 2))
+            g_lShape[3] = iPlace + 1
+            if g_lShape[3] == CELLS[2] * 2:
+                pShip.SetDeleteMe(1)
+                g_lShape = [iShip, None, 0, 0, None]
+
+
+# Join a team: what the Start button does in a team game besides.
+def Team(pMenus, iTeam):
+    pMission = __import__(pMenus.__name__[:-5], globals(), locals(), ["TEAM_MESSAGE"])
+    pMenus.g_iTeam = iTeam
+    iOwn = App.g_kUtopiaModule.GetNetwork().GetLocalID()
+    kStream = App.TGBufferStream()
+    kStream.OpenBuffer(256)
+    kStream.WriteChar(chr(pMission.TEAM_MESSAGE))
+    kStream.WriteLong(iOwn)
+    kStream.WriteChar(chr(iTeam))
+    Send(kStream)
+    pMission.g_kTeamDictionary[iOwn] = iTeam
+
+
+# What the menu's Start button does.
+def Finish(pMenus, iShip):
+    import Multiplayer.MissionMenusShared
+    pShared = Multiplayer.MissionMenusShared
+    if App.g_kUtopiaModule.IsHost():
+        pShared.SelectSystem(string.atoi(Order("system", "1")))
+        pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
+        pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
+    if iShip:
+        pShared.SelectSpecies(iShip)
+    if iShip and hasattr(pMenus, "g_iTeam"):
+        Team(pMenus, string.atoi(Order("team", "0")))
+    pTop = App.TopWindow_GetTopWindow()
+    pWindow = App.MultiplayerWindow_Cast(pTop.FindMainWindow(App.MWT_MULTIPLAYER))
+    pWindow.GetMissionPane().SetNotVisible()
+    pMenus.StartMission(iShip, pShared.g_iSystem)
+
+
+def Ships(pShip):
+    pSet = None
+    if pShip is not None and not App.IsNull(pShip):
+        pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        import Multiplayer.MissionShared
+        pSet = Multiplayer.MissionShared.g_pStartingSet
+    if pSet is None or App.IsNull(pSet):
+        return []
+    lShips = []
+    for pObject in pSet.GetClassObjectList(App.CT_SHIP):
+        pOther = App.ShipClass_Cast(pObject)
+        if pOther is not None and not App.IsNull(pOther):
+            lShips.append(pOther)
+    return lShips
+
+
+# With the order "banks", what each phaser bank of a ship is doing: its charge,
+# and whether it can fire and does.
+def Banks(pShip):
+    pSystem = pShip.GetPhaserSystem()
+    if pSystem is None or App.IsNull(pSystem):
+        return
+    lLine = []
+    for i in range(pSystem.GetNumChildSubsystems()):
+        pBank = App.PhaserBank_Cast(pSystem.GetChildSubsystem(i))
+        if pBank is not None and not App.IsNull(pBank):
+            lLine.append("%.2f/%d/%d" % (pBank.GetChargeLevel(), pBank.CanFire(),
+                                         pBank.IsFiring()))
+    vAt = pShip.GetWorldLocation()
+    vAhead = pShip.GetWorldForwardTG()
+    Log("banks", pShip.GetName(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
+        "%.4f %.4f %.4f" % (vAhead.x, vAhead.y, vAhead.z), string.join(lLine, " "),
+        "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage())
+
+
+def Distance(pA, pB):
+    vDiff = pB.GetWorldLocation()
+    vDiff.Subtract(pA.GetWorldLocation())
+    return vDiff.Length()
+
+
+def PickTarget(pShip):
+    sWanted = Order("target", "nearest")
+    pBest = None
+    fBest = 0.0
+    for pOther in Ships(pShip):
+        if pOther.GetObjID() == pShip.GetObjID():
+            continue
+        if pOther.IsDead() or pOther.IsDying():
+            continue
+        if sWanted != "nearest" and pOther.GetName() != sWanted:
+            continue
+        fDistance = Distance(pShip, pOther)
+        if pBest is None or fDistance < fBest:
+            pBest = pOther
+            fBest = fDistance
+    return pBest
+
+
+def Fly(pShip):
+    global g_sFiring
+    sDo = Order("do", "hold")
+    pTarget = None
+    if sDo != "hold":
+        pTarget = PickTarget(pShip)
+    sWant = ""
+    fSpeed = g_fSpeed
+    if pTarget is not None:
+        pShip.SetTarget(pTarget.GetName())
+        pShip.TurnTowardLocation(pTarget.GetWorldLocation())
+        if sDo == "ram":
+            fSpeed = 1.0
+        else:
+            sWant = sDo
+            if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
+                fSpeed = 0.5
+    pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
+                     App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)
+
+    vCentre = App.TGPoint3()
+    vCentre.SetXYZ(0, 0, 0)
+    for sName, pSystem in (("phasers", pShip.GetPhaserSystem()),
+                           ("torpedoes", pShip.GetTorpedoSystem())):
+        if pSystem is None or App.IsNull(pSystem):
+            continue
+        if sWant == sName or sWant == "attack":
+            pSystem.StartFiring(pTarget, vCentre)
+        elif g_sFiring == sName or g_sFiring == "attack":
+            pSystem.StopFiring()
+    if sWant != g_sFiring:
+        g_sFiring = sWant
+        Log("firing", sWant)
+
+
+def TryAct():
+    global g_sActed
+    sAct = Order("act", "")
+    if sAct == g_sActed or sAct == "":
+        return
+    g_sActed = sAct
+    pGame = App.Game_GetCurrentGame()
+    pShip = None
+    if pGame is not None and not App.IsNull(pGame):
+        pShip = pGame.GetPlayer()
+    lWords = string.split(sAct)
+    if len(lWords) < 2:
+        return
+    try:
+        Log("act", string.join(lWords[1:], " "), Act(pShip, lWords[1], lWords[2:]))
+    except:
+        Error()
+        Log("act", string.join(lWords[1:], " "), "failed")
+
+
+def Send(kStream):
+    pMessage = App.TGMessage_Create()
+    pMessage.SetGuaranteed(1)
+    pMessage.SetDataFromStream(kStream)
+    pNetwork = App.g_kUtopiaModule.GetNetwork()
+    if App.g_kUtopiaModule.IsHost():
+        pNetwork.SendTGMessage(0, pMessage)             # everybody
+    else:
+        pNetwork.SendTGMessage(pNetwork.GetHostID(), pMessage)
+    kStream.CloseBuffer()
+
+
+def Named(pShip, sName):
+    for pSystem in pShip.GetSubsystems():
+        if string.replace(pSystem.GetName(), " ", "_") == sName:
+            return pSystem
+        for i in range(pSystem.GetNumChildSubsystems()):
+            pPart = pSystem.GetChildSubsystem(i)
+            if string.replace(pPart.GetName(), " ", "_") == sName:
+                return pPart
+    return None
+
+
+# One thing a player can do, done as the game's own keys and menus do it.
+#   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
+#   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
+#   power NAME_OF_SYSTEM PERCENT              the power sliders
+#   phasers 0|1|2                             low, medium or high
+#   ammo N                                    torpedo type
+#   cloak 0|1          tractor MODE_NUMBER    alert 0|1|2
+#   repair NAME_OF_SYSTEM                     a click in the repair list
+#   chat TEXT          teamchat TEXT          selfdestruct
+#   restart            a new round
+#   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
+def Act(pShip, sWhat, lArgs):
+    global g_fSpeed
+    if sWhat in ("chat", "teamchat"):
+        kStream = App.TGBufferStream()
+        kStream.OpenBuffer(256)
+        kStream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 1 + (sWhat == "teamchat")))
+        kStream.WriteLong(App.g_kUtopiaModule.GetNetwork().GetLocalID())
+        sText = string.join(lArgs, " ")
+        kStream.WriteShort(len(sText))
+        kStream.Write(sText, len(sText))
+        Send(kStream)
+        return "sent"
+    if sWhat == "restart":
+        import Multiplayer.MissionShared
+        kStream = App.TGBufferStream()
+        kStream.OpenBuffer(16)
+        kStream.WriteChar(chr(Multiplayer.MissionShared.RESTART_GAME_MESSAGE))
+        Send(kStream)
+        return "sent"
+    if pShip is None or App.IsNull(pShip):
+        return "no ship"
+    if sWhat == "fire":
+        import TacticalInterfaceHandlers
+        eGroup = {"primary": App.ShipClass.WG_PRIMARY,
+                  "secondary": App.ShipClass.WG_SECONDARY,
+                  "tertiary": App.ShipClass.WG_TERTIARY}[lArgs[0]]
+        TacticalInterfaceHandlers.FireWeapons(pShip, string.atoi(lArgs[1]), eGroup)
+    elif sWhat == "fly":
+        g_fSpeed = string.atof(lArgs[0]) / 100.0
+    elif sWhat == "turn":
+        vTurn = App.TGPoint3()
+        vTurn.SetXYZ(string.atof(lArgs[0]) / 100.0, string.atof(lArgs[1]) / 100.0,
+                     string.atof(lArgs[2]) / 100.0)
+        vTurn.Scale(pShip.GetImpulseEngineSubsystem().GetMaxAngularVelocity())
+        pShip.SetTargetAngularVelocityDirect(vTurn)
+    elif sWhat == "target":
+        pShip.SetTarget(lArgs[0])
+    elif sWhat == "aim":
+        pTarget = App.ShipClass_Cast(pShip.GetTarget())
+        if pTarget is None:
+            return "no target"
+        pShip.SetTargetSubsystem(Named(pTarget, lArgs[0]))
+    elif sWhat == "power":
+        pSystem = App.PoweredSubsystem_Cast(Named(pShip, lArgs[0]))
+        if pSystem is None:
+            return "no such system"
+        pSystem.SetPowerPercentageWanted(string.atof(lArgs[1]) / 100.0)
+    elif sWhat == "phasers":
+        pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
+    elif sWhat == "ammo":
+        pShip.GetTorpedoSystem().SetAmmoType(string.atoi(lArgs[0]), 0)
+    elif sWhat == "cloak":
+        pCloak = pShip.GetCloakingSubsystem()
+        if pCloak is None or App.IsNull(pCloak):
+            return "no cloak"
+        if lArgs[0] == "1":
+            pCloak.StartCloaking()
+        else:
+            pCloak.StopCloaking()
+    elif sWhat == "tractor":
+        pShip.GetTractorBeamSystem().SetMode(string.atoi(lArgs[0]))
+    elif sWhat == "alert":
+        pEvent = App.TGIntEvent_Create()
+        pEvent.SetDestination(pShip)
+        pEvent.SetEventType(App.ET_SET_ALERT_LEVEL)
+        pEvent.SetInt((pShip.GREEN_ALERT, pShip.YELLOW_ALERT,
+                       pShip.RED_ALERT)[string.atoi(lArgs[0])])
+        App.g_kEventManager.AddEvent(pEvent)
+    elif sWhat == "repair":
+        pEvent = App.TGObjPtrEvent_Create()
+        pEvent.SetDestination(pShip.GetRepairSubsystem())
+        pEvent.SetObjPtr(Named(pShip, lArgs[0]))
+        pEvent.SetEventType(App.ET_REPAIR_INCREASE_PRIORITY)
+        App.g_kEventManager.AddEvent(pEvent)
+    elif sWhat == "selfdestruct":
+        kStream = App.TGBufferStream()
+        kStream.OpenBuffer(16)
+        kStream.WriteChar(chr(App.SELF_DESTRUCT_REQUEST_MESSAGE))
+        Send(kStream)
+    else:
+        return "unknown"
+    return "done"
+
+
+def Is(pSystem):
+    return pSystem is not None and not App.IsNull(pSystem)
+
+
+# gear: name, then what the player has set, whenever that changes: cloak, phaser
+# level, torpedo type, tractor mode, alert, target and power of each system
+def Gear(pOther):
+    lGear = []
+    pCloak = pOther.GetCloakingSubsystem()
+    if Is(pCloak):
+        lGear.append("cloak=%d%d%d%d" % (pCloak.IsTryingToCloak(), pCloak.IsCloaking(),
+                                         pCloak.IsCloaked(), pCloak.IsDecloaking()))
+    pPhasers = pOther.GetPhaserSystem()
+    if Is(pPhasers):
+        lGear.append("phasers=%d/%d" % (pPhasers.GetPowerLevel(), pPhasers.IsFiring()))
+    pTorpedoes = pOther.GetTorpedoSystem()
+    if Is(pTorpedoes):
+        lGear.append("ammo=%d" % pTorpedoes.GetCurrentAmmoTypeNumber())
+    pTractors = pOther.GetTractorBeamSystem()
+    if Is(pTractors):
+        lGear.append("tractor=%d/%d" % (pTractors.GetMode(), pTractors.IsFiring()))
+    lGear.append("alert=%d" % pOther.GetAlertLevel())
+    pTarget = pOther.GetTarget()
+    if Is(pTarget):
+        lGear.append("target=%s" % pTarget.GetName())
+    lPower = []
+    for pSystem in pOther.GetSubsystems():
+        pPowered = App.PoweredSubsystem_Cast(pSystem)
+        if Is(pPowered):
+            iPower = int(pPowered.GetPowerPercentageWanted() * 100.0 + 0.5)
+            if not pPowered.IsOn():
+                iPower = -iPower
+            lPower.append(str(iPower))
+        else:
+            lPower.append("-")
+    lGear.append("power=" + string.join(lPower, ","))
+    sGear = string.join(lGear, " ")
+    if not g_dGear.has_key(pOther.GetObjID()) or g_dGear[pOther.GetObjID()] != sGear:
+        g_dGear[pOther.GetObjID()] = sGear
+        Log("gear", pOther.GetName(), sGear)
+
+
+# scores: player number, kills, deaths and score of everybody, when they change; in a
+# team game also everybody's team, and kills and score of the teams
+def Scores():
+    global g_sScores
+    import sys
+    pMenus = MissionMenus()
+    if pMenus is None:
+        return
+    sMission = pMenus.__name__[:-5]
+    if not sys.modules.has_key(sMission):
+        return
+    pMission = sys.modules[sMission]
+    lAll = []
+    for sName in ("g_kKillsDictionary", "g_kDeathsDictionary", "g_kScoresDictionary",
+                  "g_kTeamDictionary", "g_kTeamKillsDictionary",
+                  "g_kTeamScoreDictionary"):
+        if hasattr(pMission, sName):
+            lItems = getattr(pMission, sName).items()
+            lItems.sort()
+            lAll.append(string.join(map(lambda k: "%d:%d" % (k[0], k[1]), lItems), ","))
+    sScores = string.join(lAll, " ")
+    if sScores != g_sScores:
+        g_sScores = sScores
+        Log("scores", sScores)
+
+
+# players: number and name of everybody in the game, when that changes
+def Players():
+    global g_sPlayers
+    pNetwork = App.g_kUtopiaModule.GetNetwork()
+    if pNetwork is None or App.IsNull(pNetwork):
+        return
+    lAll = []
+    pList = pNetwork.GetPlayerList()
+    for i in range(pList.GetNumPlayers()):
+        pPlayer = pList.GetPlayerAtIndex(i)
+        if not pPlayer.IsDisconnected():
+            lAll.append("%d:%s" % (pPlayer.GetNetID(), pPlayer.GetName().GetCString()))
+    lAll.sort()
+    sPlayers = string.join(lAll, ",")
+    if sPlayers != g_sPlayers:
+        g_sPlayers = sPlayers
+        Log("players", sPlayers)
+
+
+def Percent(pSystem):
+    if pSystem is None or App.IsNull(pSystem):
+        return "-"
+    fPercent = 100.0 * pSystem.GetConditionPercentage()
+    if fPercent > 99.995:
+        return "*"
+    return "%.2f" % fPercent
+
+
+# ship: name id player x y z vx vy vz hull six-facings dead
+# parts: id last health,... health of each system and its parts, in the order of
+#        the game's own messages, * for 100%; over several lines, the last has 1
+def Report():
+    pShip = None
+    pGame = App.Game_GetCurrentGame()
+    if pGame is not None and not App.IsNull(pGame):
+        pShip = pGame.GetPlayer()
+    else:
+        return
+    Scores()
+    Players()
+    for pOther in Ships(pShip):
+        Gear(pOther)
+        if Order("banks", "0") == "1":
+            Banks(pOther)
+        if not g_dMeasured.has_key(pOther.GetObjID()):
+            g_dMeasured[pOther.GetObjID()] = 1
+            Log("size", pOther.GetName(), pOther.GetObjID(),
+                "%.4f" % pOther.GetRadius(), "%.3f" % pOther.GetMass())
+        vAt = pOther.GetWorldLocation()
+        vGo = pOther.GetVelocityTG()
+        pShields = pOther.GetShields()
+        lFacings = []
+        if pShields is not None and not App.IsNull(pShields):
+            for i in range(6):
+                fMost = pShields.GetMaxShields(i)
+                if fMost > 0.0:
+                    lFacings.append("%.2f" % (100.0 * pShields.GetCurShields(i) / fMost))
+                else:
+                    lFacings.append("0")
+        Log("ship", pOther.GetName(), pOther.GetObjID(), pOther.GetNetPlayerID(),
+            "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
+            "%.3f" % vGo.x, "%.3f" % vGo.y, "%.3f" % vGo.z,
+            Percent(pOther.GetHull()), string.join(lFacings, ","),
+            pOther.IsDead() or pOther.IsDying())
+        sParts = ""
+        for pSystem in pOther.GetSubsystems():
+            lParts = [Percent(pSystem)]
+            for i in range(pSystem.GetNumChildSubsystems()):
+                lParts.append(Percent(pSystem.GetChildSubsystem(i)))
+            sGroup = string.join(lParts, ",")
+            if len(sParts) + len(sGroup) > 170:
+                Log("parts", pOther.GetObjID(), 0, sParts)
+                sParts = ""
+            sParts = sParts + sGroup + "|"
+        Log("parts", pOther.GetObjID(), 1, sParts)

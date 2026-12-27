@@ -18,9 +18,9 @@ Only **top-level system containers** are in the list. Individual weapons (phaser
 
 ### Per-Subsystem WriteState Formats
 
-Each subsystem writes variable-length data via a virtual method (WriteState). Three implementations exist, determined by subsystem type:
+Each subsystem writes variable-length data via a virtual method (WriteState). Four layouts exist, determined by subsystem type:
 
-**Format 1: Base** (Hull, Shield Generator, individual children):
+**Format 1: Base** (Hull, Bridge, individual children):
 ```
 [condition: u8]           // HP fraction: truncate(currentHP / maxHP * 255)
                           //   0xFF = 100% health, 0x00 = destroyed
@@ -48,6 +48,17 @@ The `has_power_data` bit is **true for remote ships** (the receiver doesn't know
 ```
 
 Power subsystem **always** writes both battery bytes regardless of whether this is the local player's ship or a remote ship.
+
+**Format 4: Shield** (Shield Generator only):
+```
+[condition: u8]           // The generator's own health
+[has_power_data: bit]     // As in Format 2
+if has_power_data:
+    [power_pct: u8]
+[shield_condition: u8] x6 // One per shield, 0xFF = full
+```
+
+See [writestate types](../per-ship-subsystem-wire-format/03-writestate-types.md) for what is confirmed by capture and what is not.
 
 ### Bit Packing
 

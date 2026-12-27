@@ -85,7 +85,7 @@ Stock handlers (already implemented):
 | 0x10 | StartWarp | reliable, to-others | Check warp subsys alive |
 | 0x14 | DestroyObject | DROP if authoritative | Server decides destruction |
 | 0x19 | TorpedoFire | reliable, to-others | Cloak check, spawn tracker |
-| 0x1A | BeamFire | reliable, to-others | Cloak check, range check |
+| 0x1A | PulseFire | reliable, to-others | Rate check, spawn tracker |
 | 0x1C | StateUpdate | unreliable, to-others | None (client-authoritative pos) |
 | 0x29 | Explosion | unreliable, to-others | Log damage |
 | 0x2C/0x2D | Chat/TeamChat | reliable, to-others | Log |
@@ -97,7 +97,7 @@ Stock handlers (already implemented):
 
 **Mod extension**: Mods define additional script message types (carried inside the game data stream). KM defines types 205-214. BCRM defines MAX_MESSAGE_TYPES+10..+14. These are **script-layer messages** inside `TGMessage` payloads, not transport opcodes.
 
-**What we need to know (dirty room question)**: How are script messages framed inside the game data stream? Are they carried as opaque payloads inside specific opcodes, or do they have their own framing? The mods use `App.TGMessage_Create()` + `TGBufferStream.WriteChar(chr(messageType))` -- how does this map to wire opcodes?
+**What we need to know**: How are script messages framed inside the game data stream? Are they carried as opaque payloads inside specific opcodes, or do they have their own framing? The mods use `App.TGMessage_Create()` + `TGBufferStream.WriteChar(chr(messageType))` -- how does this map to wire opcodes?
 
 ### 3.2 Ship Data Registry (Extensibility Point: Data Packs)
 
@@ -177,7 +177,7 @@ lan_discovery = true
 - Does CF16 compression preserve these magic values? (CF16 is lossy)
 - Are explosion damage values sent as raw f32 or CF16-compressed?
 
-**Dirty room prompt if needed**:
+**Question to settle, if needed**:
 > "In Bridge Commander's multiplayer wire protocol, when an Explosion event (opcode 0x29) is sent, how is the damage value encoded? Is it a raw IEEE 754 float32, or is it compressed using the CF16 compact float format? We need to know if damage values like 273.0 or 2063.0 survive encoding/decoding faithfully."
 
 ---
@@ -258,14 +258,14 @@ Needs a lightweight TOML parser. Options:
 
 ---
 
-## 6. Dirty Room Prompts
+## 6. Open Questions
 
-All four prompts will be saved to `docs/dirty-room-prompts.md` in the repo for sending to the reverse engineering side.
+To be settled by analysis of the original or by measuring it.
 
-### Prompt 1: Script Message Wire Format
-### Prompt 2: Explosion Damage Encoding
-### Prompt 3: ObjectCreate for Unknown Species
-### Prompt 4: Custom Message Routing in Stock Dedicated Server
+### Question 1: Script Message Wire Format
+### Question 2: Explosion Damage Encoding
+### Question 3: ObjectCreate for Unknown Species
+### Question 4: Custom Message Routing in Stock Dedicated Server
 
 ---
 

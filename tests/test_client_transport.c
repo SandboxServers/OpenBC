@@ -34,6 +34,9 @@ TEST(keepalive_name_utf16)
     ASSERT(len > 0);
     ASSERT_EQ(buf[0], BC_DIR_CLIENT + 0); /* 0x02 */
     ASSERT_EQ(buf[1], 1);
+    /* As a real client sends it: C0 01 00 <wire slot> */
+    ASSERT_EQ(buf[4], 0xC0); ASSERT_EQ(buf[5], 0x01);
+    ASSERT_EQ(buf[6], 0x00); ASSERT_EQ(buf[7], BC_DIR_CLIENT + 0);
 
     /* Name at offset 12: UTF-16LE "Kirk" + null */
     ASSERT_EQ(buf[12], 'K'); ASSERT_EQ(buf[13], 0x00);
@@ -49,15 +52,15 @@ TEST(client_reliable_direction)
 {
     u8 payload[] = { 0x19, 0x01, 0x02, 0x03 }; /* fake torpedo */
     u8 buf[64];
-    int len = bc_client_build_reliable(buf, sizeof(buf), 1, payload, 4, 5);
+    int len = bc_client_build_reliable(buf, sizeof(buf), 1, payload, 4, 0x0105);
 
     ASSERT(len > 0);
     ASSERT_EQ(buf[0], BC_DIR_CLIENT + 1); /* 0x03 = client slot 1 */
     ASSERT_EQ(buf[1], 1);                 /* 1 message */
     ASSERT_EQ(buf[2], BC_TRANSPORT_RELIABLE); /* 0x32 */
     ASSERT_EQ(buf[4], 0x80);              /* reliable flags */
-    ASSERT_EQ(buf[5], 5);                 /* seq counter */
-    ASSERT_EQ(buf[6], 0);                 /* seqLo = 0 */
+    ASSERT_EQ(buf[5], 5);                 /* seq, low byte first */
+    ASSERT_EQ(buf[6], 1);
     /* Payload starts at offset 7 */
     ASSERT_EQ(buf[7], 0x19);
 }
@@ -67,15 +70,14 @@ TEST(client_reliable_direction)
 TEST(client_ack_direction)
 {
     u8 buf[16];
-    /* ACK for wire seq 0x0300 (seqHi=3, seqLo=0) -> counter=3 */
-    int len = bc_client_build_ack(buf, sizeof(buf), 2, 0x0300, 0x80);
+    int len = bc_client_build_ack(buf, sizeof(buf), 2, 0x0103, 0x80);
 
     ASSERT(len == 6);
     ASSERT_EQ(buf[0], BC_DIR_CLIENT + 2); /* 0x04 */
     ASSERT_EQ(buf[1], 1);
     ASSERT_EQ(buf[2], BC_TRANSPORT_ACK);  /* 0x01 */
-    ASSERT_EQ(buf[3], 3);                 /* counter = seqHi */
-    ASSERT_EQ(buf[4], 0x00);
+    ASSERT_EQ(buf[3], 3);                 /* seq, low byte first */
+    ASSERT_EQ(buf[4], 1);
     ASSERT_EQ(buf[5], 0x80);              /* flags */
 }
 
@@ -207,6 +209,7 @@ TEST(scan_directory_round2_recursive)
     bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/ships/",
                                      "*.pyc", true, &scan));
+    ASSERT_EQ(scan.dir_hash, 0xC017D1C4);  /* a stock client's value */
     ASSERT_EQ(scan.file_count, 1);  /* Galaxy.pyc */
     ASSERT_EQ(scan.files[0].name_hash, string_hash("Galaxy.pyc"));
     ASSERT_EQ(scan.subdir_count, 1); /* Klingon/ */
@@ -235,7 +238,7 @@ TEST(scan_and_build_roundtrip)
     bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 0);
-    /* dir_hash uses only the leaf directory name (e.g. "scripts") */
+    /* dir_hash is the requested path without its trailing slash */
     ASSERT_EQ(resp.ref_hash, string_hash("scripts"));
     ASSERT_EQ(resp.dir_hash, string_hash("scripts"));
     ASSERT_EQ(resp.file_count, 1);

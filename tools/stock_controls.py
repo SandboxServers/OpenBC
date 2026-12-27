@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Try everything a player can do in a game, with original clients, and compare.
+
+    python tools/stock_controls.py LAB --launcher openbc-play.exe --bin build-win \\
+        --server ours --out ours/
+    python tools/stock_controls.py LAB --launcher openbc-play.exe --bin build-win \\
+        --server stock --out stock/
+    python tools/stock_controls.py --compare stock/ ours/
+
+An original client, Alpha, does one thing after another. The other player, Beta, is
+a second original client (--other client) or an OpenBC bot (--other bot). After each
+step it is written down what both see of both ships. Run on the original server and
+on ours, the two results should be the same. LAB is described in stock_lab.py; the
+second client is a third copy of the game in it, client2.
+"""
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stock_lab                                            # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 22101          # the only one the original server uses
+VORCHA, SOVEREIGN = 7, 5
+
+# What is done, how long to watch, and what about it has to be the same on both
+# servers: gear (settings), scores, messages, hurt (which systems and shields fell),
+# place (each player's ship is seen where its own game has it), lost (which ships are
+# there), round (whether it is over), players (who is in the game).
+CONTROLS = [
+    ("target Beta", 2, "gear"),
+    ("teamchat for our side", 2, "messages"),
+    ("chat hello from alpha", 2, "messages"),
+    ("power Shield_Generator 125", 2, "gear"),
+    ("power Torpedoes 50", 2, "gear"),
+    ("power Impulse_Engines 0", 2, "gear"),
+    ("power Impulse_Engines 100", 2, "gear"),
+    ("phasers 2", 2, "gear"),
+    ("phasers 0", 2, "gear"),
+    ("phasers 1", 2, "gear"),
+    ("ammo 1", 3, "gear"),
+    ("ammo 0", 3, "gear"),
+    ("alert 0", 3, "gear"),
+    ("alert 2", 3, "gear"),
+    ("fire primary 1", 5, "gear hurt"),
+    ("fire primary 0", 2, "gear"),
+    ("aim Sensor_Array", 2, "gear"),
+    ("fire secondary 1", 5, "hurt"),
+    ("fire secondary 0", 2, "gear"),
+    ("tractor 1", 1, "gear"),
+    ("fire tertiary 1", 4, "gear"),
+    ("fire tertiary 0", 2, "gear"),
+    ("cloak 1", 7, "gear"),
+    ("fire primary 1", 2, "gear"),
+    ("fire primary 0", 1, "gear"),
+    ("cloak 0", 7, "gear"),
+    ("repair Torpedoes", 2, "gear"),
+    ("fire primary 1", 1, ""),
+    ("fire primary 0", 1, ""),
+    # Last, since a target is lost when it is far away.
+    ("fly 100", 4, "place"),
+    ("turn 0 0 100", 4, "place"),
+    ("turn 100 0 0", 3, "place"),
+    ("turn 0 0 0", 2, "place"),
+    ("fly 0", 5, "place"),
+]
+
+# Ways to lose a ship, and coming back. "until" waits for that ship to be lost.
+DEATHS = [
+    ("selfdestruct", 20, "scores place lost messages"),
+    ("target Beta", 1, "gear"),
+    ("do attack until Beta", 20, "scores place lost messages"),
+    ("do hold", 1, ""),
+    ("do ram until Beta", 20, "scores place lost messages"),
+    ("do hold", 1, ""),
+]
+KILL = [
+    ("target Beta", 1, "gear"),
+    ("do attack until Beta", 8, "scores lost messages round"),
+    ("do hold", 1, ""),
+]
+# A round that ends by itself, and the next.
+FRAGS = KILL + [
+    ("chat after the round", 2, "messages"),
+    ("restart", 15, "scores lost messages round"),
+    ("chat in the next round", 2, "messages"),
+] + KILL
+TIME = [
+    ("until the round is over", 3, "round messages"),
+    ("restart", 10, "scores lost round"),
+    ("until the round is over", 3, "round messages"),
+]
+TEAMS = [
+    ("teamchat for our side", 2, "messages"),
+    ("target Beta", 1, "gear"),
+    ("fire primary 1", 5, "hurt scores"),
+    ("fire primary 0", 1, ""),
+    ("do attack until Beta", 20, "scores lost messages"),
+    ("do hold", 1, ""),
+    ("selfdestruct", 20, "scores lost messages"),
+]
+# Beta comes when much has happened, leaves, and comes again.
+LATE = [
+    ("power Shield_Generator 125", 1, "gear"),
+    ("phasers 2", 1, "gear"),
+    ("selfdestruct", 20, "scores"),
+    ("power Torpedoes 50", 1, "gear"),
+    ("ammo 1", 3, "gear"),
+    ("fly 50", 2, ""),
+    ("fly 0", 5, ""),
+    ("cloak 1", 7, "gear"),
+    ("join Beta", 8, "gear scores place lost players"),
+    ("cloak 0", 7, "gear"),
+    ("leave Beta", 8, "lost messages players"),
+    ("chat to nobody", 2, "messages"),
+    ("join Beta", 8, "gear scores place lost players"),
+]
+SCENES = {"controls": CONTROLS, "deaths": DEATHS, "frags": FRAGS, "time": TIME,
+          "teams": TEAMS, "mates": TEAMS, "late": LATE}
+# How the game is set up for a scene, where it is not free for all without limits:
+# mission, minutes, kills, Beta's team.
+RULES = {"frags": {"frags": 1}, "time": {"time": 1},
+         "teams": {"mission": "Mission2", "team": 1},
+         "mates": {"mission": "Mission2", "team": 0}}
+
+# The game never sets whether pulse weapons and the cloak tell the others that they
+# go on or off, so that is by chance: their places in the Vor'cha's power list.
+BY_CHANCE = (4, 8)
+
+
+def own_address():
+    """An address of this PC other than 127.0.0.1: an original server takes one
+    player from each."""
+    for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+        if not info[4][0].startswith("127."):
+            return info[4][0]
+    raise SystemExit("this PC has no network address for the second client")
+
+
+def run(a):
+    os.makedirs(a.out)
+    path = lambda name: os.path.join(a.out, name)
+    env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
+    games, programs = [], []
+
+    def start(game):
+        game.__enter__()
+        games.append(game)
+        return game
+
+    def program(name, *options):
+        exe = os.path.abspath(os.path.join(a.bin, name))
+        out = open(path(name + ".out"), "w", encoding="utf-8")
+        programs.append(subprocess.Popen([exe, *options], cwd=ROOT, env=env, stdout=out,
+                                         stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL))
+
+    def watch(seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            for game in games:
+                game.poll()
+            time.sleep(0.1)
+
+    data = os.path.join(ROOT, "data", "vanilla-1.1")
+    done = []
+    rules = RULES.get(a.scene, {})
+    mission, team = rules.get("mission", "Mission1"), rules.get("team", 0)
+    limits = {k: v for k, v in rules.items() if k in ("time", "frags")}
+
+    def join_beta():
+        if a.other == "client":
+            address = "127.0.0.1" if a.server == "ours" else own_address()
+            beta = start(stock_lab.client(a.lab, path("beta.log"), a.launcher, address,
+                                          "Beta", "client2", ship=SOVEREIGN, at="0 15 0",
+                                          do="hold", team=team))
+            if not beta.state("flying", 40):
+                raise SystemExit("Beta got no ship")
+            return beta
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{PORT}", "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.2", "--name", "Beta", "--ship", "sovereign",
+                "--pos", "0,15,0", "--behavior", "idle", "--weapons", "none",
+                "--track", path("beta.tsv"), "--capture", path("messages.txt"), "-v",
+                *(["--team", str(team)] if mission != "Mission1" else []))
+        return None
+    try:
+        if a.server == "ours":
+            program("openbc-server.exe", "-p", str(PORT), "--no-master", "--data", data,
+                    "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
+                    "--record", path("sent.tsv"),
+                    "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                    *(["--time-limit", str(limits["time"])] if "time" in limits else []),
+                    *(["--frag-limit", str(limits["frags"])] if "frags" in limits
+                      else []))
+            time.sleep(1)
+        else:
+            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,
+                                        mission=mission, **limits))
+            if not dedi.state("hosting", 40):
+                raise SystemExit("the original server did not start")
+        alpha = start(stock_lab.client(a.lab, path("alpha.log"), a.launcher,
+                                       name="Alpha", copy=a.copy, ship=VORCHA,
+                                       at="0 0 0", do="hold", team=0))
+        if not alpha.state("flying", 40):
+            raise SystemExit("Alpha got no ship")
+        beta = None if a.scene == "late" else join_beta()
+        watch(5)
+        sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
+
+        for what, seconds, look in SCENES[a.scene]:
+            marks = {n: len(g.lines) for n, g in sides.items()}
+            words = what.split()
+            if words[0] == "restart":
+                # Only the host has a button for it; to ours the first player is that.
+                answer = (alpha if a.server == "ours" else dedi).act("restart")
+            elif words[0] == "until":
+                began = time.time()
+                over = alpha.wait(lambda f, after=began: f[2] == "state" and
+                                  f[3] == "round over" and float(f[1]) > after, 90)
+                print(f"after {time.time() - began:.1f} s")
+                answer = "over" if over else "never over"
+            elif words[0] == "join":
+                beta = join_beta()
+                sides = {"alpha": alpha, "beta": beta}
+                marks["beta"] = 0
+                answer = "joined"
+            elif words[0] == "leave":
+                beta.__exit__()
+                games.remove(beta)
+                sides = {"alpha": alpha}
+                answer = "left"
+            elif words[0] == "do":
+                alpha.order(do=words[1], target="Beta")
+                answer = "ordered"
+                if len(words) > 2:
+                    lost = lambda f, n=words[3], after=time.time(): (
+                        f[2] == "ship" and f[3] == n and f[14] == "1" and
+                        float(f[1]) > after)
+                    answer = "lost" if alpha.wait(lost, 150) else "never lost"
+            else:
+                answer = alpha.act(what)
+            watch(seconds)
+            step = {"what": what, "answer": answer, "look": look}
+            for n, g in sides.items():
+                new = g.lines[marks[n]:]
+                ships = {}
+                for name in ("Alpha", "Beta"):
+                    gear, ship = g.last("gear", name), g.last("ship", name)
+                    ships[name] = {"gear": gear[4] if gear else None,
+                                   "hull": ship[12] if ship else None,
+                                   "shields": ship[13] if ship else None,
+                                   "at": [float(x) for x in ship[6:9]] if ship else None,
+                                   "id": ship[4] if ship else None,
+                                   "dead": ship[14] if ship else None}
+                scores = g.last("scores")
+                state, players = g.last("state"), g.last("players")
+                step[n] = {"ships": ships, "scores": scores[3] if scores else None,
+                           "state": state[3] if state else None,
+                           "players": players[3] if players else None,
+                           "messages": [f[3:] for f in new if f[2] == "message"],
+                           "errors": [f[3] for f in new if f[2] == "error"]}
+            done.append(step)
+            print(f"{what}: {answer}")
+        crashes = sum(g.crashes() for g in games)
+        print(f"{crashes} crash reports")
+    finally:
+        for g in reversed(games):
+            g.__exit__()
+        for p in programs:
+            p.terminate()
+            p.wait()
+        with open(path("steps.json"), "w", encoding="utf-8") as f:
+            json.dump(done, f, indent=1)
+
+
+def seen(step, side):
+    """What a side saw after a step, as far as it must not differ."""
+    s = step.get(side)
+    if not s:
+        return {}
+    out = {}
+    if "gear" in step["look"]:
+        for name, ship in s["ships"].items():
+            for word in (ship["gear"] or "").split():
+                key, _, value = word.partition("=")
+                if key == "power" and name == "Alpha" and side != "alpha":
+                    value = ",".join(p.lstrip("-") if i in BY_CHANCE else p
+                                     for i, p in enumerate(value.split(",")))
+                out[f"{name}'s {key}"] = value
+    if "scores" in step["look"]:
+        out["scores"] = s["scores"]
+    if "round" in step["look"]:
+        out["round"] = "over" if s["state"] == "round over" else "on"
+    if "players" in step["look"]:
+        out["players"] = sorted(p.partition(":")[2] for p in s["players"].split(","))
+    if "messages" in step["look"]:
+        out["messages"] = [m for m in s["messages"] if int(m[0]) >= 44]
+    if "lost" in step["look"]:
+        out["ships there"] = {n: x["dead"] for n, x in s["ships"].items()}
+    if "place" in step["look"] and side == "beta":
+        for name, ship in s["ships"].items():
+            own = step["alpha"]["ships"][name]
+            if ship["at"] and own["at"]:
+                gap = sum((p - q) ** 2 for p, q in zip(ship["at"], own["at"])) ** 0.5
+                out[f"{name}'s place, same on both screens"] = gap < 3.0
+    if "hurt" in step["look"]:
+        for name, ship in s["ships"].items():
+            levels = [float(x) for x in (ship["shields"] or "").split(",") if x]
+            out[f"{name}'s fallen shields"] = [i for i, x in enumerate(levels) if x < 98]
+    return out
+
+
+def compare(one, two):
+    first, second = [json.load(open(os.path.join(x, "steps.json"), encoding="utf-8"))
+                     for x in (one, two)]
+    wrong = 0
+    for p, q in zip(first, second):
+        lines = []
+        if p["answer"] != q["answer"]:
+            lines.append(f"answer: {p['answer']} | {q['answer']}")
+        for side in ("alpha", "beta"):
+            a, b = seen(p, side), seen(q, side)
+            lines += [f"{side} sees {k}: {a.get(k)} | {b.get(k)}"
+                      for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+        wrong += bool(lines)
+        print(("DIFFERS " if lines else "same    ") + p["what"])
+        for line in lines:
+            print("          " + line)
+    print(f"{len(first)} steps, {wrong} differ ({one} | {two})")
+    return wrong or len(first) != len(second)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("lab", nargs="?")
+    ap.add_argument("--launcher")
+    ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
+    ap.add_argument("--server", choices=("ours", "stock"), default="ours")
+    ap.add_argument("--other", choices=("client", "bot"), default="client")
+    ap.add_argument("--scene", choices=sorted(SCENES), default="controls")
+    ap.add_argument("--copy", default="client", help="the copy of the game Alpha uses")
+    ap.add_argument("--out")
+    ap.add_argument("--compare", nargs=2, metavar="RESULTS")
+    a = ap.parse_args()
+    if a.compare:
+        return 1 if compare(*a.compare) else 0
+    if not a.lab or not a.out:
+        ap.error("LAB and --out are needed")
+    run(a)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

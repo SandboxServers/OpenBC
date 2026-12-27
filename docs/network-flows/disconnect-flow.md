@@ -5,8 +5,6 @@ Observed and inferred behavior of the Bridge Commander 1.1 player disconnect pro
 **Date**: 2026-02-17
 **Method**: Packet capture with decryption (AlbyRules stream cipher), Python mission script analysis
 **Trace corpus**: 2,648,271 lines / 136MB combat session (3 players, 34 minutes), plus 4,343-line loopback session
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler tables. All formats are derived from observable wire data or readable Python source.
-
 **Update 2026-02-19**: A graceful disconnect has been captured in a stock-dedi loopback trace. The transport disconnect type is **0x05** (DisconnectMessage), verified on the wire. See Section 7 for the complete verified disconnect sequence.
 
 ---

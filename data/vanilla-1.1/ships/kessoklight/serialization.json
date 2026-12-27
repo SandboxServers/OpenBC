@@ -2,12 +2,14 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 10000
+    "max_condition": 10000,
+    "part": 1
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 6000
+    "max_condition": 6000,
+    "part": 2
   },
   {
     "format": "powered",
@@ -16,29 +18,34 @@
     "normal_power": 100,
     "children": [
       {
-        "name": "Torpedo"
+        "name": "Torpedo",
+        "part": 4
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Repair System",
     "max_condition": 6000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 5
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000
+    "max_condition": 8000,
+    "part": 6
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 6000,
     "normal_power": 100,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 7
   },
   {
     "format": "powered",
@@ -48,14 +55,17 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 9
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
@@ -65,14 +75,17 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 12
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 3000.0
+        "max_condition": 3000.0,
+        "part": 13
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 11
   },
   {
     "format": "powered",
@@ -81,37 +94,47 @@
     "normal_power": 300,
     "children": [
       {
-        "name": "Forward Beam 1"
+        "name": "Forward Beam 1",
+        "part": 15
       },
       {
-        "name": "Forward Beam 2"
+        "name": "Forward Beam 2",
+        "part": 16
       },
       {
-        "name": "Port Beam 1"
+        "name": "Port Beam 1",
+        "part": 17
       },
       {
-        "name": "Port Beam 2"
+        "name": "Star Beam 1",
+        "part": 18
       },
       {
-        "name": "Star Beam 1"
+        "name": "Aft Beam 1",
+        "part": 19
       },
       {
-        "name": "Star Beam 2"
+        "name": "Aft Beam 2",
+        "part": 20
       },
       {
-        "name": "Aft Beam 1"
+        "name": "Port Beam 2",
+        "part": 22
       },
       {
-        "name": "Aft Beam 2"
+        "name": "Star Beam 2",
+        "part": 23
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 14
   },
   {
     "format": "powered",
     "name": "Cloaking Device",
     "max_condition": 5000,
     "normal_power": 700,
-    "power_mode": 2
+    "power_mode": 2,
+    "part": 21
   }
 ]

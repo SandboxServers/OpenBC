@@ -1,5 +1,6 @@
 #include "openbc/ship_data.h"
 #include "openbc/json_parse.h"
+#include "openbc/movement.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,18 @@ static bc_vec3_t read_vec3(const json_value_t *arr)
     return v;
 }
 
+/* Two angles, the lower first. The data has some the other way round, and the
+ * game does not: an arc read like that would hold no angle at all. */
+static void read_limits(const json_value_t *arr, f32 *out)
+{
+    read_float_array(arr, out, 2);
+    if (out[0] > out[1]) {
+        f32 low = out[1];
+        out[1] = out[0];
+        out[0] = low;
+    }
+}
+
 static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
 {
     memset(ss, 0, sizeof(*ss));
@@ -58,12 +71,15 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->discharge_rate = (f32)json_number(json_get(obj, "discharge_rate"));
     ss->max_damage_distance = (f32)json_number(json_get(obj, "max_damage_distance"));
     ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
+    copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
 
     /* Orientation */
     ss->forward = read_vec3(json_get(obj, "forward"));
     ss->up = read_vec3(json_get(obj, "up"));
-    read_float_array(json_get(obj, "arc_width"), ss->arc_width, 2);
-    read_float_array(json_get(obj, "arc_height"), ss->arc_height, 2);
+    read_limits(json_get(obj, "arc_width"), ss->arc_width);
+    read_limits(json_get(obj, "arc_height"), ss->arc_height);
+    ss->length = (f32)json_number(json_get(obj, "length"));
+    ss->width = (f32)json_number(json_get(obj, "width"));
 
     /* Torpedo tube */
     ss->reload_delay = (f32)json_number(json_get(obj, "reload_delay"));
@@ -84,6 +100,83 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->parent_idx = -1; /* set during serialization list loading */
 
     return true;
+}
+
+/* A phaser bank is an arc around the position in the data. It is hit, and fires,
+ * from the middle of that arc. */
+static void centre_phaser_bank(bc_subsystem_def_t *ss)
+{
+    if (strcmp(ss->type, "phaser") != 0) return;
+    ss->arc_centre = ss->position;
+    f32 middle = (ss->arc_width[0] + ss->arc_width[1]) * 0.5f;
+    bc_vec3_t right = bc_vec3_cross(ss->forward, ss->up);
+    ss->position = bc_vec3_add(ss->position,
+        bc_vec3_add(bc_vec3_scale(ss->forward, cosf(middle) * ss->length),
+                    bc_vec3_scale(right, sinf(middle) * ss->width)));
+}
+
+static bool load_vec3(const json_value_t *arr, bc_vec3_t *out)
+{
+    if (json_array_len(arr) != 3) return false;
+    out->x = (f32)json_number(json_array_get(arr, 0));
+    out->y = (f32)json_number(json_array_get(arr, 1));
+    out->z = (f32)json_number(json_array_get(arr, 2));
+    return true;
+}
+
+static int hex_digit(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+/* hull.json, written by tools/hull_shapes.py. Without it a ship is hit as a ball. */
+static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
+{
+    const json_value_t *cells = json_get(obj, "cells"), *rows = json_get(obj, "filled");
+    if (!load_vec3(json_get(obj, "low"), &h->low) ||
+        !load_vec3(json_get(obj, "high"), &h->high) || json_array_len(cells) != 3)
+        return false;
+    int total = 1;
+    for (int i = 0; i < 3; i++) {
+        h->cells[i] = json_int(json_array_get(cells, (size_t)i));
+        if (h->cells[i] < 1 || h->cells[i] > BC_HULL_MAX_CELLS) return false;
+        total *= h->cells[i];
+        if (total > BC_HULL_MAX_CELLS) return false;
+    }
+    if (h->high.x <= h->low.x || h->high.y <= h->low.y || h->high.z <= h->low.z ||
+        json_array_len(rows) != (size_t)h->cells[2])
+        return false;
+    int layer = h->cells[0] * h->cells[1];
+    for (int z = 0; z < h->cells[2]; z++) {
+        const char *text = json_string(json_array_get(rows, (size_t)z));
+        if (!text || strlen(text) * 4 != (size_t)layer) return false;
+        for (int i = 0; i < layer; i++) {
+            int digit = hex_digit(text[i / 4]), n = z * layer + i;
+            if (digit < 0) return false;
+            if (digit & (8 >> (i % 4))) h->filled[n / 8] |= (u8)(1 << (n % 8));
+        }
+    }
+    h->known = true;
+    return true;
+}
+
+/* Sizes that follow from where the systems are. */
+static void finish_geometry(bc_ship_class_t *ship)
+{
+    f32 max_dist = 0.0f;
+    for (int i = 0; i < ship->subsystem_count; i++) {
+        f32 d = bc_vec3_len(ship->subsystems[i].position);
+        if (d > max_dist) max_dist = d;
+    }
+    ship->bounding_extent = max_dist > 0.0f ? max_dist : 1.0f;
+    if (ship->radius <= 0.0f)
+        ship->radius = ship->bounding_extent * BC_SHIP_RADIUS_GUESS;
+
+    /* After the extent, which the banks' arcs have no part in. */
+    for (int i = 0; i < ship->subsystem_count; i++)
+        centre_phaser_bank(&ship->subsystems[i]);
 }
 
 /* Find a subsystem in the flat array by name. Returns index or -1. */
@@ -115,38 +208,31 @@ static u8 parse_power_mode(const json_value_t *val)
     return (u8)mode;
 }
 
-/* Append one flat top-level entry to the runtime serialization list.
- * Returns the index of the appended entry, or -1 if the list is full. */
-static int append_flat_entry(bc_ss_list_t *sl, u8 format, int hp_index,
-                             f32 max_condition, f32 normal_power, u8 power_mode)
+/* Number the game gives a system, counted from its ship's own object ID. Only
+ * classes seen in a stock capture have one; 0 = not known. used[] catches two
+ * systems claiming the same number. */
+static u8 parse_part(const bc_ship_class_t *ship, const json_value_t *obj,
+                     bool used[256])
 {
-    if (sl->count >= BC_SS_MAX_ENTRIES) return -1;
-    bc_ss_entry_t *e = &sl->entries[sl->count];
-    memset(e, 0, sizeof(*e));
-    e->format = format;
-    e->hp_index = hp_index;
-    e->max_condition = max_condition;
-    e->normal_power = normal_power;
-    e->power_mode = power_mode;
-    e->child_count = 0; /* runtime list is FLAT: children are their own entries */
-    return sl->count++;
+    int part = json_int(json_get(obj, "part"));
+    if (part == 0) return 0;
+    if (part < 0 || part > BC_MAX_SUBSYSTEMS || used[part]) {
+        const char *name = json_string(json_get(obj, "name"));
+        fprintf(stderr, "ship_data: '%s' part %d of '%s' is out of range or "
+                "taken -- ignored\n", ship->name, part, name ? name : "?");
+        return 0;
+    }
+    used[part] = true;
+    return (u8)part;
 }
 
-/* Load the serialization list from JSON and FLATTEN it into the runtime list.
+/* Load the serialization list: one entry per top-level system, in JSON order,
+ * with weapon mounts and engine nacelles kept as children of their system.
  *
- * The JSON authoring format nests weapon mounts (torpedo tubes, phaser emitters)
- * and engine nacelles under synthetic parent entries via "children".  Stock BC
- * builds the hardpoint tree the same way at object-create, then
- * Ship_LinkAllSubsystemsToParents FLATTENS it into the ship+0x284 linked list
- * BEFORE StateUpdate (flag 0x20) runs.  By the time the round-robin serializer
- * executes, every weapon mount is its OWN top-level node with its own condition
- * byte -- the wire start_idx legitimately lands on individual weapon indices
- * (6,7,8,...).  See OpenBC #186 / authority-ordering-validation-20260529.
- *
- * Flatten rule: for each JSON entry in array order, emit the parent entry
- * first (with child_count cleared), then one BASE entry per child in child
- * order.  Children emit a single condition byte (1 BASE entry each), matching
- * stock's per-mount serialization.  Parent retains its format/power. */
+ * The order and the nesting ARE the wire format. A stock client walks its own
+ * list from start_index, and start_index counts top-level systems only, so an
+ * extra or missing entry here shifts every later value onto the wrong system.
+ * Checked against captured stock packets in tests/test_stock_vectors.c. */
 static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *arr)
 {
     bc_ss_list_t *sl = &ship->ser_list;
@@ -162,6 +248,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
 
     /* Next available HP slot for containers not in the flat subsystem array */
     int next_hp_slot = ship->subsystem_count;
+    bool part_used[256] = { false };
 
     for (size_t i = 0; i < n; i++) {
         const json_value_t *entry_obj = json_array_get(arr, i);
@@ -181,12 +268,16 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
              * (HP is initialized from the flat array in bc_ship_init, so the
              * serializer must use the same denominator). */
             parent_max = ship->subsystems[parent_hp].max_condition;
+            /* The data files call the shield generator "base" because it draws
+             * no power, but on the wire it has a layout of its own. */
+            if (format == BC_SS_FORMAT_BASE &&
+                strcmp(ship->subsystems[parent_hp].type, "shield") == 0)
+                format = BC_SS_FORMAT_SHIELD;
         } else {
             /* Synthetic container (e.g. weapon-system parent) not in the flat
-             * subsystem array -- allocate a new HP slot for it.  If the HP slot
-             * pool is exhausted, the flattened tree is larger than
-             * subsystem_hp[] / the wire round-robin can address: reject the
-             * remainder rather than emit an out-of-bounds hp_index. */
+             * subsystem array -- allocate a new HP slot for it.  If the slots
+             * run out, reject the remainder rather than emit an out-of-bounds
+             * hp_index. */
             if (next_hp_slot >= BC_MAX_SUBSYSTEMS) {
                 fprintf(stderr,
                         "ship_data: '%s' serialization tree exceeds "
@@ -201,20 +292,38 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
             next_hp_slot++;
         }
 
-        /* Emit the parent as a flat top-level entry. */
-        int parent_entry = append_flat_entry(sl, format, parent_hp,
-                                              parent_max, normal_power, power_mode);
-        if (parent_entry < 0) break; /* list full */
+        if (sl->count >= BC_SS_MAX_ENTRIES) {
+            fprintf(stderr,
+                    "ship_data: '%s' has more than %d top-level systems -- "
+                    "truncating (check ship config)\n",
+                    ship->name, BC_SS_MAX_ENTRIES);
+            break;
+        }
+        int entry_idx = sl->count++;
+        bc_ss_entry_t *e = &sl->entries[entry_idx];
+        e->format = format;
+        e->hp_index = parent_hp;
+        e->max_condition = parent_max;
+        e->normal_power = normal_power;
+        e->power_mode = power_mode;
+        e->part = parse_part(ship, entry_obj, part_used);
 
         if (format == BC_SS_FORMAT_POWER)
-            sl->reactor_entry_idx = parent_entry;
+            sl->reactor_entry_idx = entry_idx;
 
-        /* Emit each child as its OWN flat top-level BASE entry (one condition
-         * byte per weapon mount / nacelle), in child-array order. */
+        /* Children, in child-array order. */
         const json_value_t *children = json_get(entry_obj, "children");
         if (children && children->type == JSON_ARRAY) {
             size_t cn = json_array_len(children);
             for (size_t c = 0; c < cn; c++) {
+                if (e->child_count >= BC_SS_MAX_CHILDREN) {
+                    fprintf(stderr,
+                            "ship_data: '%s' system '%s' has more than %d "
+                            "children -- truncating (check ship config)\n",
+                            ship->name, ename ? ename : "(synthetic)",
+                            BC_SS_MAX_CHILDREN);
+                    break;
+                }
                 const json_value_t *child_obj = json_array_get(children, c);
                 const char *cname = json_string(json_get(child_obj, "name"));
                 int cidx = cname ? find_subsys_by_name(ship, cname) : -1;
@@ -239,14 +348,23 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                     cmax = (f32)json_number(json_get(child_obj, "max_condition"));
                     next_hp_slot++;
                 }
-                if (append_flat_entry(sl, BC_SS_FORMAT_BASE, cidx,
-                                      cmax, 0.0f, BC_POWER_MODE_MAIN_FIRST) < 0)
-                    break;
+                e->child_hp_index[e->child_count] = cidx;
+                e->child_max_condition[e->child_count] = cmax;
+                e->child_part[e->child_count] = parse_part(ship, child_obj, part_used);
+                e->child_count++;
             }
         }
     }
 
     sl->total_hp_slots = next_hp_slot;
+}
+
+static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
+{
+    f32 types[BC_MAX_AMMO_TYPES] = { 0.0f };
+    read_float_array(json_get(obj, "torpedo_types"), types, BC_MAX_AMMO_TYPES);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
+        ship->torpedo_types[i] = (u8)types[i];
 }
 
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
@@ -256,6 +374,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
+    ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
@@ -264,12 +383,14 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->max_angular_velocity = (f32)json_number(json_get(obj, "max_angular_velocity"));
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
+    ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
     ship->phaser_banks = (u8)json_int(json_get(obj, "phaser_banks"));
     ship->pulse_weapons = (u8)json_int(json_get(obj, "pulse_weapons"));
     ship->tractor_beams = (u8)json_int(json_get(obj, "tractor_beams"));
+    load_torpedo_types(ship, obj);
     ship->max_repair_points = (f32)json_number(json_get(obj, "max_repair_points"));
     ship->num_repair_teams = json_int(json_get(obj, "num_repair_teams"));
     ship->damage_radius_multiplier = 1.0f;
@@ -286,16 +407,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
         }
     }
 
-    /* Compute bounding extent from subsystem positions */
-    {
-        f32 max_dist = 0.0f;
-        for (int i = 0; i < ship->subsystem_count; i++) {
-            bc_vec3_t p = ship->subsystems[i].position;
-            f32 d = sqrtf(p.x*p.x + p.y*p.y + p.z*p.z);
-            if (d > max_dist) max_dist = d;
-        }
-        ship->bounding_extent = max_dist > 0.0f ? max_dist : 1.0f;
-    }
+    finish_geometry(ship);
 
     /* Serialization list (must be after subsystems are loaded) */
     load_serialization_list(ship, json_get(obj, "serialization_list"));
@@ -393,6 +505,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
+    ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
@@ -401,12 +514,14 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->max_angular_velocity = (f32)json_number(json_get(obj, "max_angular_velocity"));
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
+    ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
     ship->phaser_banks = (u8)json_int(json_get(obj, "phaser_banks"));
     ship->pulse_weapons = (u8)json_int(json_get(obj, "pulse_weapons"));
     ship->tractor_beams = (u8)json_int(json_get(obj, "tractor_beams"));
+    load_torpedo_types(ship, obj);
     ship->max_repair_points = (f32)json_number(json_get(obj, "max_repair_points"));
     ship->num_repair_teams = json_int(json_get(obj, "num_repair_teams"));
     ship->damage_radius_multiplier = 1.0f;
@@ -457,16 +572,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                 json_free(subs_arr);
             }
 
-            /* Compute bounding extent from subsystem positions */
-            {
-                f32 max_dist = 0.0f;
-                for (int j = 0; j < ship->subsystem_count; j++) {
-                    bc_vec3_t p = ship->subsystems[j].position;
-                    f32 d = sqrtf(p.x*p.x + p.y*p.y + p.z*p.z);
-                    if (d > max_dist) max_dist = d;
-                }
-                ship->bounding_extent = max_dist > 0.0f ? max_dist : 1.0f;
-            }
+            finish_geometry(ship);
 
             /* serialization.json -- must come after subsystems are loaded */
             snprintf(path, sizeof(path), "%s/ships/%s/serialization.json", dir, folder);
@@ -477,6 +583,17 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             } else {
                 ship->ser_list.total_hp_slots = ship->subsystem_count;
                 ship->ser_list.reactor_entry_idx = -1;
+            }
+
+            /* hull.json */
+            snprintf(path, sizeof(path), "%s/ships/%s/hull.json", dir, folder);
+            json_value_t *hull_obj = json_open(path);
+            if (hull_obj) {
+                if (!load_hull(&ship->hull, hull_obj)) {
+                    fprintf(stderr, "ship_data: %s is not a hull shape\n", path);
+                    memset(&ship->hull, 0, sizeof(ship->hull));
+                }
+                json_free(hull_obj);
             }
 
             /* power.json */
@@ -549,6 +666,14 @@ int bc_registry_find_ship_index(const bc_game_registry_t *reg, u16 species_id)
     return -1;
 }
 
+const bc_projectile_def_t *bc_registry_find_projectile(const bc_game_registry_t *reg,
+                                                       const char *script)
+{
+    for (int i = 0; script[0] && i < reg->projectile_count; i++)
+        if (strcmp(reg->projectiles[i].script, script) == 0) return &reg->projectiles[i];
+    return NULL;
+}
+
 const bc_projectile_def_t *bc_registry_get_projectile(const bc_game_registry_t *reg, u8 net_type_id)
 {
     if (!reg) return NULL;
@@ -556,4 +681,11 @@ const bc_projectile_def_t *bc_registry_get_projectile(const bc_game_registry_t *
         if (reg->projectiles[i].net_type_id == net_type_id) return &reg->projectiles[i];
     }
     return NULL;
+}
+
+const bc_projectile_def_t *bc_registry_get_torpedo(const bc_game_registry_t *reg,
+                                                   const bc_ship_class_t *cls, u8 slot)
+{
+    u8 type = slot < BC_MAX_AMMO_TYPES ? cls->torpedo_types[slot] : 0;
+    return bc_registry_get_projectile(reg, type ? type : BC_DEFAULT_TORPEDO);
 }

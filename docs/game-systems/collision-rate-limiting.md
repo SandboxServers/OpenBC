@@ -2,8 +2,6 @@
 
 How the stock Bridge Commander game limits collision event frequency to prevent network flooding. Without this system, colliding ships generate thousands of collision events per minute instead of a handful.
 
-**Clean room statement**: This document describes collision rate limiting behavior as observable through gameplay testing, packet frequency analysis, and the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced. Rate limiting constants are derived from behavioral observation and protocol analysis.
-
 ---
 
 ## The Problem

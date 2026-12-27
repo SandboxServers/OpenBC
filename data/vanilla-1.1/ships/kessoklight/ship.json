@@ -3,6 +3,7 @@
   "species_id": 14,
   "faction": "Kessok",
   "hull_hp": 7000.0,
+  "radius": 2.6195,
   "mass": 140.0,
   "rotational_inertia": 10000.0,
   "max_speed": 3.8,
@@ -25,6 +26,7 @@
     12.0,
     12.0
   ],
+  "phasers_single": false,
   "can_cloak": true,
   "has_tractor": false,
   "torpedo_tubes": 1,
@@ -32,5 +34,8 @@
   "pulse_weapons": 0,
   "tractor_beams": 0,
   "max_repair_points": 90.0,
-  "num_repair_teams": 4
+  "num_repair_teams": 4,
+  "torpedo_types": [
+    7
+  ]
 }

@@ -2,17 +2,20 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 4000
+    "max_condition": 4000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 4000
+    "max_condition": 4000,
+    "part": 2
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 3000
+    "max_condition": 3000,
+    "part": 3
   },
   {
     "format": "powered",
@@ -21,13 +24,16 @@
     "normal_power": 80,
     "children": [
       {
-        "name": "Port Cannon"
+        "name": "Port Cannon",
+        "part": 5
       },
       {
-        "name": "Star Cannon"
+        "name": "Star Cannon",
+        "part": 6
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
@@ -36,10 +42,12 @@
     "normal_power": 50,
     "children": [
       {
-        "name": "Fwd Torpedo"
+        "name": "Fwd Torpedo",
+        "part": 8
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 7
   },
   {
     "format": "powered",
@@ -49,10 +57,12 @@
     "children": [
       {
         "name": "Impulse Engine",
-        "max_condition": 2000.0
+        "max_condition": 2000.0,
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 9
   },
   {
     "format": "powered",
@@ -62,34 +72,40 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 2000.0
+        "max_condition": 2000.0,
+        "part": 12
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 2000.0
+        "max_condition": 2000.0,
+        "part": 13
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 11
   },
   {
     "format": "powered",
     "name": "Cloaking Device",
     "max_condition": 3000,
     "normal_power": 380,
-    "power_mode": 2
+    "power_mode": 2,
+    "part": 14
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 3000,
     "normal_power": 50,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 15
   },
   {
     "format": "powered",
     "name": "Engineering",
     "max_condition": 4000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 16
   }
 ]

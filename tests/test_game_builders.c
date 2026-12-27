@@ -77,10 +77,11 @@ TEST(torpedo_fire_no_target)
     int len = bc_build_torpedo_fire(buf, sizeof(buf),
                                      bc_make_ship_id(0), 6,
                                      1.0f, 0.0f, 0.0f,
-                                     false, 0, 0, 0, 0);
+                                     false, 0, (bc_hull_point_t){ 0, 0, 0, 0 });
 
     ASSERT(len == 10); /* 1+4+1+1+3 */
     ASSERT_EQ(buf[0], BC_OP_TORPEDO_FIRE);
+    ASSERT((buf[6] & 0x04) != 0);
 }
 
 TEST(torpedo_fire_with_target)
@@ -90,11 +91,11 @@ TEST(torpedo_fire_with_target)
                                      bc_make_ship_id(0), 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(1),
-                                     50.0f, 30.0f, 0.0f);
+                                     (bc_hull_point_t){ 0, -120, -40, 92 });
 
-    ASSERT(len == 19); /* 10 + 4 + 5 */
+    ASSERT(len == 18); /* 10 + 4 + 4 */
     ASSERT_EQ(buf[0], BC_OP_TORPEDO_FIRE);
-    ASSERT_EQ(buf[6], 0x02); /* flags: has_target */
+    ASSERT((buf[6] & 0x04) == 0); /* the bit that says "no target" */
 }
 
 TEST(torpedo_roundtrip)
@@ -104,56 +105,57 @@ TEST(torpedo_roundtrip)
                                      bc_make_ship_id(0), 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
-                                     100.0f, 50.0f, 25.0f);
+                                     (bc_hull_point_t){ 0, -120, -40, 92 });
     ASSERT(len > 0);
 
     bc_torpedo_event_t ev;
     ASSERT(bc_parse_torpedo_fire(buf, len, &ev));
     ASSERT_EQ_INT(bc_object_id_to_slot(ev.shooter_id), 0);
-    ASSERT_EQ(ev.subsys_index, 6);
+    ASSERT_EQ(ev.player_id, 6);
     ASSERT(ev.has_target);
     ASSERT_EQ_INT(bc_object_id_to_slot(ev.target_id), 2);
     ASSERT(fabsf(ev.vel_z - 1.0f) < 0.02f);
-    ASSERT(fabsf(ev.impact_x - 100.0f) < 3.0f);
+    ASSERT_EQ_INT(ev.aim.dir_y, -120);
+    ASSERT_EQ(ev.aim.distance, 92);
 }
 
-/* === BeamFire === */
+/* === PulseFire === */
 
-TEST(beam_fire_no_target)
+TEST(pulse_fire_no_target)
 {
     u8 buf[64];
-    int len = bc_build_beam_fire(buf, sizeof(buf),
+    int len = bc_build_pulse_fire(buf, sizeof(buf),
                                   bc_make_ship_id(0), 0x01,
                                   0.0f, 1.0f, 0.0f,
                                   false, 0);
 
     ASSERT(len == 10); /* 1+4+1+3+1 */
-    ASSERT_EQ(buf[0], BC_OP_BEAM_FIRE);
+    ASSERT_EQ(buf[0], BC_OP_PULSE_FIRE);
 }
 
-TEST(beam_fire_with_target)
+TEST(pulse_fire_with_target)
 {
     u8 buf[64];
-    int len = bc_build_beam_fire(buf, sizeof(buf),
+    int len = bc_build_pulse_fire(buf, sizeof(buf),
                                   bc_make_ship_id(0), 0x01,
                                   1.0f, 0.0f, 0.0f,
                                   true, bc_make_ship_id(1));
 
     ASSERT(len == 14); /* 10 + 4 */
-    ASSERT_EQ(buf[0], BC_OP_BEAM_FIRE);
+    ASSERT_EQ(buf[0], BC_OP_PULSE_FIRE);
 }
 
 TEST(beam_roundtrip)
 {
     u8 buf[64];
-    int len = bc_build_beam_fire(buf, sizeof(buf),
+    int len = bc_build_pulse_fire(buf, sizeof(buf),
                                   bc_make_ship_id(1), 0x03,
                                   0.0f, 0.0f, 1.0f,
                                   true, bc_make_ship_id(0));
     ASSERT(len > 0);
 
-    bc_beam_event_t ev;
-    ASSERT(bc_parse_beam_fire(buf, len, &ev));
+    bc_pulse_event_t ev;
+    ASSERT(bc_parse_pulse_fire(buf, len, &ev));
     ASSERT_EQ_INT(bc_object_id_to_slot(ev.shooter_id), 1);
     ASSERT_EQ(ev.flags, 0x03);
     ASSERT(ev.has_target);
@@ -236,20 +238,20 @@ TEST(destroy_obj_5_bytes)
 
 /* === ObjNotFound === */
 
-TEST(obj_not_found_5_bytes)
+TEST(verify_object_5_bytes)
 {
     u8 buf[16];
-    int len = bc_build_obj_not_found(buf, sizeof(buf), bc_make_ship_id(2));
+    int len = bc_build_verify_object(buf, sizeof(buf), bc_make_ship_id(2));
 
     ASSERT(len == 5);
-    ASSERT_EQ(buf[0], BC_OP_OBJ_NOT_FOUND);
+    ASSERT_EQ(buf[0], BC_OP_VERIFY_OBJECT);
     ASSERT_EQ_INT(read_i32_le(buf + 1), bc_make_ship_id(2));
 }
 
-TEST(obj_not_found_buffer_too_small)
+TEST(verify_object_buffer_too_small)
 {
     u8 buf[4];
-    int len = bc_build_obj_not_found(buf, sizeof(buf), bc_make_ship_id(0));
+    int len = bc_build_verify_object(buf, sizeof(buf), bc_make_ship_id(0));
     ASSERT_EQ_INT(len, -1);
 }
 
@@ -265,7 +267,7 @@ TEST(chat_all)
 
     bc_chat_event_t ev;
     ASSERT(bc_parse_chat_message(buf, len, &ev));
-    ASSERT_EQ(ev.sender_slot, 0);
+    ASSERT_EQ(ev.sender_id, 0);
     ASSERT(strcmp(ev.message, "gg") == 0);
 }
 
@@ -279,7 +281,7 @@ TEST(chat_team)
 
     bc_chat_event_t ev;
     ASSERT(bc_parse_chat_message(buf, len, &ev));
-    ASSERT_EQ(ev.sender_slot, 3);
+    ASSERT_EQ(ev.sender_id, 3);
     ASSERT(strcmp(ev.message, "help me") == 0);
 }
 
@@ -488,38 +490,6 @@ TEST(event_forward_buffer_overflow)
     ASSERT(len == -1);
 }
 
-/* === Connect-event broadcast (#202) === */
-
-TEST(new_peer_connected_layout)
-{
-    u8 buf[32];
-    int len = bc_build_new_peer_connected(buf, sizeof(buf), 3);
-
-    ASSERT(len == 18);
-    ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_UI);          /* 0x17 */
-    /* factory = 0x00000866 (LE) */
-    ASSERT_EQ(buf[1], 0x66);
-    ASSERT_EQ(buf[2], 0x08);
-    ASSERT_EQ(buf[3], 0x00);
-    ASSERT_EQ(buf[4], 0x00);
-    /* event = 0x00060007 (LE) -> ET_NEW_PEER_CONNECTED */
-    ASSERT_EQ(buf[5], 0x07);
-    ASSERT_EQ(buf[6], 0x00);
-    ASSERT_EQ(buf[7], 0x06);
-    ASSERT_EQ(buf[8], 0x00);
-    /* src = 0, tgt = 0 (8 zero bytes) */
-    for (int i = 9; i < 17; i++) ASSERT_EQ(buf[i], 0x00);
-    /* wire_peer_id */
-    ASSERT_EQ(buf[17], 3);
-}
-
-TEST(new_peer_connected_buffer_too_small)
-{
-    u8 buf[10]; /* needs 18 */
-    int len = bc_build_new_peer_connected(buf, sizeof(buf), 3);
-    ASSERT(len == -1);
-}
-
 /* === Run all tests === */
 
 TEST_MAIN_BEGIN()
@@ -536,9 +506,9 @@ TEST_MAIN_BEGIN()
     RUN(torpedo_fire_with_target);
     RUN(torpedo_roundtrip);
 
-    /* BeamFire */
-    RUN(beam_fire_no_target);
-    RUN(beam_fire_with_target);
+    /* PulseFire */
+    RUN(pulse_fire_no_target);
+    RUN(pulse_fire_with_target);
     RUN(beam_roundtrip);
 
     /* Explosion */
@@ -551,8 +521,8 @@ TEST_MAIN_BEGIN()
     RUN(destroy_obj_5_bytes);
 
     /* ObjNotFound */
-    RUN(obj_not_found_5_bytes);
-    RUN(obj_not_found_buffer_too_small);
+    RUN(verify_object_5_bytes);
+    RUN(verify_object_buffer_too_small);
 
     /* Chat */
     RUN(chat_all);
@@ -582,6 +552,4 @@ TEST_MAIN_BEGIN()
     RUN(event_forward_buffer_overflow);
 
     /* Connect-event broadcast (#202) */
-    RUN(new_peer_connected_layout);
-    RUN(new_peer_connected_buffer_too_small);
 TEST_MAIN_END()

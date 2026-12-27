@@ -53,7 +53,7 @@ Interpretation:
 
 ---
 
-## Suggested Implementation Fix (Clean-Room)
+## Suggested Implementation Fix
 
 ### 1) Treat upstream `0x1C` as input, not as final downstream payload
 

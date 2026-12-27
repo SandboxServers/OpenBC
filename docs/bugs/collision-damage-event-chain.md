@@ -4,8 +4,6 @@
 
 How collision damage generates network messages in Bridge Commander multiplayer, documented from observable behavior, network packet captures, and the game's shipped Python scripting API.
 
-**Clean room statement**: This document describes the collision damage event chain as observable multiplayer behavior and network traffic patterns. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

@@ -1,9 +1,9 @@
-# Power & Reactor System — Clean Room Specification
+# Power & Reactor System — Specification
 
 This document has been decomposed into focused chapters for faster lookup and lower context load.
 
 
-Behavioral specification of the Bridge Commander power system, described purely in terms of observable behavior. No binary addresses, decompiled code, or implementation details. Suitable for clean-room reimplementation.
+Behavioral specification of the Bridge Commander power system.
 
 Derived from behavioral observation and publicly available game scripts. The reverse engineering
 analysis (with binary addresses) is maintained separately in the STBC-Dedicated-Server repository.

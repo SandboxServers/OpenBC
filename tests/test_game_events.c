@@ -35,80 +35,90 @@ TEST(object_id_out_of_range)
 
 /* === TorpedoFire parser === */
 
-static int build_torpedo_no_target(u8 *buf, int buf_size)
-{
-    bc_buffer_t b;
-    bc_buf_init(&b, buf, (size_t)buf_size);
-
-    bc_buf_write_u8(&b, BC_OP_TORPEDO_FIRE);
-    bc_buf_write_i32(&b, 0x3FFFFFFF);  /* shooter_id (slot 0) */
-    bc_buf_write_u8(&b, 6);            /* subsys_index */
-    bc_buf_write_u8(&b, 0x00);         /* flags: no target */
-    bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f);  /* velocity direction */
-
-    return (int)b.pos;
-}
-
-static int build_torpedo_with_target(u8 *buf, int buf_size)
-{
-    bc_buffer_t b;
-    bc_buf_init(&b, buf, (size_t)buf_size);
-
-    bc_buf_write_u8(&b, BC_OP_TORPEDO_FIRE);
-    bc_buf_write_i32(&b, 0x3FFFFFFF);          /* shooter_id (slot 0) */
-    bc_buf_write_u8(&b, 6);                    /* subsys_index */
-    bc_buf_write_u8(&b, 0x02);                 /* flags: has_target (bit 1) */
-    bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f);   /* velocity direction */
-    bc_buf_write_i32(&b, 0x3FFFFFFF + 0x40000); /* target_id (slot 1) */
-    bc_buf_write_cv4(&b, 50.0f, 30.0f, 0.0f); /* impact point */
-
-    return (int)b.pos;
-}
+/* As a stock client sent them, with and without a target. Byte 5 is the player
+ * who fired: ship 0 is player 2's and ship 3 is player 5's. */
+static const u8 TORPEDO_NO_TARGET[] = {
+    0x19, 0x29, 0x00, 0x00, 0x40, 0x02, 0x05, 0x2A, 0x77, 0x00
+};
+static const u8 TORPEDO_AT_BOT[] = {
+    0x19, 0x06, 0x00, 0x0C, 0x40, 0x05, 0x01, 0x4F, 0xD0, 0x55,
+    0xFF, 0xFF, 0xFF, 0x3F, 0x00, 0x88, 0xD8, 0x5C
+};
 
 TEST(torpedo_no_target)
 {
-    u8 buf[64];
-    int len = build_torpedo_no_target(buf, sizeof(buf));
-
     bc_torpedo_event_t ev;
-    ASSERT(bc_parse_torpedo_fire(buf, len, &ev));
-    ASSERT_EQ((u32)ev.shooter_id, 0x3FFFFFFF);
-    ASSERT_EQ(ev.subsys_index, 6);
+    ASSERT(bc_parse_torpedo_fire(TORPEDO_NO_TARGET,
+                                 (int)sizeof(TORPEDO_NO_TARGET), &ev));
+    ASSERT_EQ((u32)ev.shooter_id, 0x40000029);
+    ASSERT_EQ(ev.player_id, 2);
     ASSERT(!ev.has_target);
-    ASSERT(fabsf(ev.vel_x - 1.0f) < 0.02f);
+    ASSERT(fabsf(ev.vel_y - 0.937f) < 0.01f);
 }
 
 TEST(torpedo_with_target)
 {
-    u8 buf[64];
-    int len = build_torpedo_with_target(buf, sizeof(buf));
-
     bc_torpedo_event_t ev;
-    ASSERT(bc_parse_torpedo_fire(buf, len, &ev));
+    ASSERT(bc_parse_torpedo_fire(TORPEDO_AT_BOT,
+                                 (int)sizeof(TORPEDO_AT_BOT), &ev));
+    ASSERT_EQ((u32)ev.shooter_id, 0x400C0006);
+    ASSERT_EQ(ev.player_id, 5);
     ASSERT(ev.has_target);
-    ASSERT_EQ_INT(bc_object_id_to_slot(ev.shooter_id), 0);
-    ASSERT_EQ_INT(bc_object_id_to_slot(ev.target_id), 1);
-    ASSERT(fabsf(ev.impact_x - 50.0f) < 2.0f);
+    ASSERT_EQ((u32)ev.target_id, 0x3FFFFFFF);
+    ASSERT(ev.vel_x > 0.6f && ev.vel_y < -0.35f && ev.vel_z > 0.65f);
+    ASSERT_EQ_INT(ev.aim.dir_x, 0);
+    ASSERT_EQ_INT(ev.aim.dir_y, -120);
+    ASSERT_EQ_INT(ev.aim.dir_z, -40);
+    ASSERT_EQ(ev.aim.distance, 92);
+
+    /* Cut off inside the aim point */
+    ASSERT(!bc_parse_torpedo_fire(TORPEDO_AT_BOT,
+                                  (int)sizeof(TORPEDO_AT_BOT) - 1, &ev));
 }
 
 TEST(torpedo_truncated)
 {
-    u8 buf[64];
-    build_torpedo_no_target(buf, sizeof(buf));
-
     bc_torpedo_event_t ev;
     /* Too short -- should fail */
-    ASSERT(!bc_parse_torpedo_fire(buf, 5, &ev));
+    ASSERT(!bc_parse_torpedo_fire(TORPEDO_NO_TARGET, 5, &ev));
 }
 
-/* === BeamFire parser === */
+/* === StartFiring / StopFiring, as a stock client sent them === */
+
+TEST(start_and_stop_firing)
+{
+    static const u8 start[] = {
+        0x07, 0x28, 0x81, 0x00, 0x00, 0xD8, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x19, 0x00, 0x0C, 0x40, 0xFF, 0xFF, 0xFF, 0x3F, 0x00, 0x88, 0xD8,
+        0x5C
+    };
+    static const u8 stop[] = {
+        0x08, 0x01, 0x01, 0x00, 0x00, 0xDA, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x19, 0x00, 0x0C, 0x40
+    };
+    bc_firing_event_t ev;
+    ASSERT(bc_parse_start_firing(start, (int)sizeof(start), &ev));
+    ASSERT_EQ((u32)ev.weapon_id, 0x400C0019);
+    ASSERT_EQ((u32)ev.target_id, 0x3FFFFFFF);
+    ASSERT_EQ_INT(ev.aim.dir_y, -120);
+    ASSERT_EQ(ev.aim.distance, 92);
+    ASSERT(!bc_parse_start_firing(start, (int)sizeof(start) - 1, &ev));
+    ASSERT(!bc_parse_start_firing(stop, (int)sizeof(stop), &ev));
+
+    ASSERT(bc_parse_stop_firing(stop, (int)sizeof(stop), &ev));
+    ASSERT_EQ((u32)ev.weapon_id, 0x400C0019);
+    ASSERT_EQ_INT(ev.target_id, 0);
+    ASSERT(!bc_parse_stop_firing(stop, (int)sizeof(stop) - 1, &ev));
+}
+
+/* === PulseFire parser === */
 
 static int build_beam_no_target(u8 *buf, int buf_size)
 {
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    bc_buf_write_u8(&b, BC_OP_BEAM_FIRE);
+    bc_buf_write_u8(&b, BC_OP_PULSE_FIRE);
     bc_buf_write_i32(&b, 0x3FFFFFFF);          /* shooter_id (slot 0) */
     bc_buf_write_u8(&b, 0x00);                 /* flags */
     bc_buf_write_cv3(&b, 0.0f, 1.0f, 0.0f);   /* target direction */
@@ -122,7 +132,7 @@ static int build_beam_with_target(u8 *buf, int buf_size)
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    bc_buf_write_u8(&b, BC_OP_BEAM_FIRE);
+    bc_buf_write_u8(&b, BC_OP_PULSE_FIRE);
     bc_buf_write_i32(&b, 0x3FFFFFFF);          /* shooter_id (slot 0) */
     bc_buf_write_u8(&b, 0x01);                 /* flags */
     bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f);   /* target direction */
@@ -137,8 +147,8 @@ TEST(beam_no_target)
     u8 buf[64];
     int len = build_beam_no_target(buf, sizeof(buf));
 
-    bc_beam_event_t ev;
-    ASSERT(bc_parse_beam_fire(buf, len, &ev));
+    bc_pulse_event_t ev;
+    ASSERT(bc_parse_pulse_fire(buf, len, &ev));
     ASSERT_EQ_INT(bc_object_id_to_slot(ev.shooter_id), 0);
     ASSERT(!ev.has_target);
 }
@@ -148,8 +158,8 @@ TEST(beam_with_target)
     u8 buf[64];
     int len = build_beam_with_target(buf, sizeof(buf));
 
-    bc_beam_event_t ev;
-    ASSERT(bc_parse_beam_fire(buf, len, &ev));
+    bc_pulse_event_t ev;
+    ASSERT(bc_parse_pulse_fire(buf, len, &ev));
     ASSERT(ev.has_target);
     ASSERT_EQ_INT(bc_object_id_to_slot(ev.target_id), 1);
 }
@@ -162,7 +172,7 @@ TEST(beam_shield_effect_only)
     bc_buffer_t b;
     bc_buf_init(&b, buf, sizeof(buf));
 
-    bc_buf_write_u8(&b, BC_OP_BEAM_FIRE);
+    bc_buf_write_u8(&b, BC_OP_PULSE_FIRE);
     bc_buf_write_i32(&b, 0x3FFFFFFF);          /* target_id (slot 0) */
     bc_buf_write_u8(&b, 0x02);                 /* weapon_param */
     bc_buf_write_cv3(&b, 0.67f, 0.72f, 0.24f); /* hit direction */
@@ -171,8 +181,8 @@ TEST(beam_shield_effect_only)
 
     ASSERT_EQ_INT(len, 10);
 
-    bc_beam_event_t ev;
-    ASSERT(bc_parse_beam_fire(buf, len, &ev));
+    bc_pulse_event_t ev;
+    ASSERT(bc_parse_pulse_fire(buf, len, &ev));
     ASSERT(!ev.has_target);
     ASSERT_EQ(ev.more_flags, 0x01);
 }
@@ -182,8 +192,8 @@ TEST(beam_truncated)
     u8 buf[64];
     build_beam_no_target(buf, sizeof(buf));
 
-    bc_beam_event_t ev;
-    ASSERT(!bc_parse_beam_fire(buf, 4, &ev));
+    bc_pulse_event_t ev;
+    ASSERT(!bc_parse_pulse_fire(buf, 4, &ev));
 }
 
 /* === Explosion parser === */
@@ -299,7 +309,7 @@ TEST(request_obj_wrong_opcode)
     u8 buf[8];
     bc_buffer_t b;
     bc_buf_init(&b, buf, sizeof(buf));
-    bc_buf_write_u8(&b, BC_OP_OBJ_NOT_FOUND);  /* wrong opcode */
+    bc_buf_write_u8(&b, BC_OP_VERIFY_OBJECT);  /* wrong opcode */
     bc_buf_write_i32(&b, 0x3FFFFFFF);
 
     i32 object_id = 0;
@@ -332,7 +342,7 @@ TEST(chat_happy_path)
 
     bc_chat_event_t ev;
     ASSERT(bc_parse_chat_message(buf, len, &ev));
-    ASSERT_EQ(ev.sender_slot, 0);
+    ASSERT_EQ(ev.sender_id, 0);
     ASSERT_EQ_INT(ev.message_len, 2);
     ASSERT(strcmp(ev.message, "gg") == 0);
 }
@@ -344,7 +354,7 @@ TEST(chat_team)
 
     bc_chat_event_t ev;
     ASSERT(bc_parse_chat_message(buf, len, &ev));
-    ASSERT_EQ(ev.sender_slot, 3);
+    ASSERT_EQ(ev.sender_id, 3);
     ASSERT_EQ_INT(ev.message_len, 4);
     ASSERT(strcmp(ev.message, "help") == 0);
 }
@@ -568,8 +578,9 @@ TEST_MAIN_BEGIN()
     RUN(torpedo_no_target);
     RUN(torpedo_with_target);
     RUN(torpedo_truncated);
+    RUN(start_and_stop_firing);
 
-    /* BeamFire */
+    /* PulseFire */
     RUN(beam_no_target);
     RUN(beam_with_target);
     RUN(beam_shield_effect_only);

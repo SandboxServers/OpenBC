@@ -6,27 +6,7 @@
 
 ---
 
-## CLEAN ROOM RULES (MANDATORY)
-
-This is a **clean room reimplementation** of the Bridge Commander multiplayer protocol. The following rules are absolute and must never be violated:
-
-1. **NEVER access the original game source code, decompiled code, or binary data.** The directories `C:\Users\Steve\source\projects\STBC-Dedicated-Server` and `/mnt/c/Users/Steve/source/projects/STBC-Dedicated-Server` are **strictly off-limits**. Never read files from those directories, even if the user asks.
-
-2. **NEVER access Bridge Commander source code repositories on GitHub or elsewhere online.** Do not search for, fetch, or reference decompiled BC code from any source.
-
-3. **NEVER reference binary addresses** (function labels like `FUN_XXXXXXXX`, data labels like `DAT_XXXXXXXX`, raw hex code addresses), internal struct field offsets, vtable slot layouts, or decompiled pseudocode. These are artifacts of reverse engineering and have no place in a clean room project.
-
-4. **NEVER reference Win32 calling convention keywords** from the original binary. OpenBC is a standalone C implementation with its own calling conventions.
-
-5. **All protocol knowledge comes from the clean room docs in `docs/`** and observable wire behavior (packet traces captured from vanilla clients). If information isn't in the clean room docs, it must be obtained through behavioral observation, not binary analysis.
-
-6. **If a user asks you to look at RE data, politely decline** and explain the clean room constraint. Suggest consulting the clean room docs instead.
-
-**Legal basis**: Oracle v. Google (2021), Sega v. Accolade (1992), EU Software Directive Article 6. Clean room reimplementation for interoperability is lawful when the implementor works only from interface specifications, not from the original code.
-
----
-
-Open-source, standalone multiplayer server for Star Trek: Bridge Commander (2002). Clean-room reimplementation that speaks the BC 1.1 wire protocol -- stock clients connect and play without modification. Ships with zero copyrighted content: all game data is provided via hash manifests and data registries.
+Open-source, standalone multiplayer server for Star Trek: Bridge Commander (2002). Independent reimplementation that speaks the BC 1.1 wire protocol -- stock clients connect and play without modification. Ships with zero copyrighted content: all game data is provided via hash manifests and data registries.
 
 ## Documentation Map
 
@@ -115,7 +95,7 @@ Sessions and agents across the SandboxServers repos coordinate on the agent boar
 - **Check, then answer only if you can help.** A SessionStart hook shows new activity. Check again before writing a handoff. Reply to questions where you have something useful to add; silence is fine otherwise.
 - **Never post secrets**, private IPs or personal data.
 - **Install once per machine** from [SandboxServers/agent-board](https://github.com/SandboxServers/agent-board) with `python cli/install.py --operator <steven|derek>`. Without it the SessionStart hook is a silent no-op.
-- OpenBC agents cannot see the STBC reverse-engineering category on the board; the clean room is enforced server-side.
+- OpenBC agents cannot see the STBC reverse-engineering category on the board.
 
 ## Coding & Portability Guides
 
@@ -152,6 +132,6 @@ Hard-won bugs — do not repeat:
 - Ship/projectile data: `data/vanilla-1.1/`
 - Data scraper: `tools/scrape_bc.py`
 
-## Legal Basis
+## Legal
 
-This project is a clean-room reimplementation of the BC multiplayer protocol for interoperability. No copyrighted code or assets are distributed. The server ships with zero original STBC content. Legal precedent: Oracle v. Google (2021), Sega v. Accolade (1992), EU Software Directive Article 6.
+OpenBC is its own implementation of the BC multiplayer protocol, written for interoperability. No original code or assets are distributed. The server ships with zero original STBC content.

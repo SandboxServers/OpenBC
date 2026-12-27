@@ -169,7 +169,9 @@
     "arc_height": [
       -0.261799,
       0.261799
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Forward Beam 2",
@@ -209,7 +211,9 @@
     "arc_height": [
       -0.261799,
       0.261799
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Port Beam 1",
@@ -249,7 +253,9 @@
     "arc_height": [
       -0.349066,
       1.396263
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Star Beam 1",
@@ -289,7 +295,9 @@
     "arc_height": [
       -0.349066,
       1.396263
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Aft Beam 1",
@@ -329,7 +337,9 @@
     "arc_height": [
       -0.523599,
       0.523599
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Aft Beam 2",
@@ -369,7 +379,9 @@
     "arc_height": [
       -0.523599,
       0.523599
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Cloaking Device",
@@ -426,7 +438,9 @@
     "arc_height": [
       -0.349066,
       1.396263
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   },
   {
     "name": "Star Beam 2",
@@ -466,6 +480,8 @@
     "arc_height": [
       -0.349066,
       1.396263
-    ]
+    ],
+    "length": 0.01,
+    "width": 0.01
   }
 ]

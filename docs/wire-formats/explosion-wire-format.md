@@ -2,8 +2,6 @@
 
 This document describes the wire encoding of Explosion events (opcode `0x29`), including the CompressedFloat16 (CF16) format used for damage and radius fields.
 
-**Clean room statement**: The CF16 format is described from observable wire data and the publicly-known algorithm structure. Scale constants were determined by encoding known damage values and observing the resulting wire bytes. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Explosion Packet (Opcode 0x29)

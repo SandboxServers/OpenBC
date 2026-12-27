@@ -66,6 +66,18 @@ static bool file_contains_text(const char *path, const char *needle)
     return found;
 }
 
+static const u8 TEST_SHIP_DATA[] = {
+    0x08, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x3F, 0x01, 0x00, 0x00, 0xB0,
+    0x42, 0x00, 0x00, 0x84, 0xC2, 0x00, 0x00, 0x92, 0xC2, 0xF5, 0x4A, 0x6F,
+    0x3F, 0xFE, 0x8C, 0x96, 0x3E, 0x84, 0xE3, 0x4B, 0x3E, 0x38, 0x78, 0x4E,
+    0x3C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x43, 0x61, 0x64,
+    0x79, 0x32, 0x06, 0x4D, 0x75, 0x6C, 0x74, 0x69, 0x31, 0xFF, 0xFF, 0x64,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0x64, 0x60, 0x01, 0xFF, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x64, 0x00, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0x64, 0x01, 0xFF,
+};
+
 TEST(chat_sender_spoof_is_corrected)
 {
     bool net_ok = false;
@@ -102,6 +114,22 @@ TEST(chat_sender_spoof_is_corrected)
     test_client_drain(&c0, 300);
     test_client_drain(&c1, 300);
 
+    /* Team chat is only for players with a ship: without one it does not arrive. */
+    {
+        u8 buf[256];
+        int len = bc_build_chat(buf, sizeof(buf), 2, true, "too early");
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&c0, buf, len));
+        int msg_len = 0;
+        CHECK(test_client_expect_opcode(&c1, BC_MSG_TEAM_CHAT, &msg_len, 500) == NULL);
+
+        len = bc_build_object_create_team(buf, sizeof(buf), 1, 2, TEST_SHIP_DATA,
+                                          (int)sizeof(TEST_SHIP_DATA));
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&c1, buf, len));
+        Sleep(200);
+    }
+
     {
         u8 buf[128];
         int len = bc_build_chat(buf, sizeof(buf), 7, false, "spoof-all");
@@ -120,13 +148,13 @@ TEST(chat_sender_spoof_is_corrected)
 
         bc_chat_event_t ev;
         CHECK(bc_parse_chat_message(msg, msg_len, &ev));
-        CHECK(ev.sender_slot == 0);
+        CHECK(ev.sender_id == 2);
         CHECK(strcmp(ev.message, "spoof-all") == 0);
 
         msg = test_client_expect_opcode(&c1, BC_MSG_TEAM_CHAT, &msg_len, 2000);
         CHECK(msg != NULL);
         CHECK(bc_parse_chat_message(msg, msg_len, &ev));
-        CHECK(ev.sender_slot == 0);
+        CHECK(ev.sender_id == 2);
         CHECK(strcmp(ev.message, "spoof-team") == 0);
     }
 

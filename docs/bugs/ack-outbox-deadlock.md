@@ -2,8 +2,6 @@
 
 Behavioral specification of a stock Bridge Commander 1.1 transport layer bug that causes progressive session degradation. Derived from black-box packet captures with runtime ACK diagnostics (OBSERVE_ONLY instrumentation, 2026-02-19) and protocol analysis.
 
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler tables. All behavior is described from observable wire data and diagnostic hook output.
-
 **Related docs**:
 - [fragmented-reliable-ack-bug.md](fragmented-reliable-ack-bug.md) — ACK-outbox accumulation evidence, fragment ACK matching failure
 - [disconnect-flow.md](../network-flows/disconnect-flow.md) — Disconnect packet carries stale ACKs

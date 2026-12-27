@@ -2,8 +2,6 @@
 
 Complete catalog of timing-critical constants in the Bridge Commander multiplayer protocol. An implementation must honor these values to avoid client timeouts, desyncs, or network flooding.
 
-**Clean room statement**: This document describes timing behavior as observable through packet capture analysis, keepalive interval measurement, and retry pattern observation. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Connection Management

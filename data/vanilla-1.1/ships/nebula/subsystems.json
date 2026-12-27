@@ -127,7 +127,9 @@
     "arc_height": [
       -0.05236,
       1.221731
-    ]
+    ],
+    "length": 1.5,
+    "width": 1.16
   },
   {
     "name": "Dorsal Phaser 2",
@@ -167,7 +169,9 @@
     "arc_height": [
       -0.05236,
       1.221731
-    ]
+    ],
+    "length": 1.16,
+    "width": 1.5
   },
   {
     "name": "Dorsal Phaser 3",
@@ -207,7 +211,9 @@
     "arc_height": [
       -0.05236,
       1.221731
-    ]
+    ],
+    "length": 1.16,
+    "width": 1.5
   },
   {
     "name": "Dorsal Phaser 4",
@@ -247,7 +253,9 @@
     "arc_height": [
       -0.05236,
       1.221731
-    ]
+    ],
+    "length": 1.5,
+    "width": 1.16
   },
   {
     "name": "Ventral Phaser 1",
@@ -287,7 +295,9 @@
     "arc_height": [
       -0.261799,
       0.05236
-    ]
+    ],
+    "length": 1.19,
+    "width": 0.93
   },
   {
     "name": "Ventral Phaser 2",
@@ -327,7 +337,9 @@
     "arc_height": [
       -1.221731,
       0.05236
-    ]
+    ],
+    "length": 0.93,
+    "width": 1.19
   },
   {
     "name": "Ventral Phaser 3",
@@ -367,7 +379,9 @@
     "arc_height": [
       -1.221731,
       0.05236
-    ]
+    ],
+    "length": 0.93,
+    "width": 1.19
   },
   {
     "name": "Ventral Phaser 4",
@@ -407,7 +421,9 @@
     "arc_height": [
       -0.261799,
       0.05236
-    ]
+    ],
+    "length": 1.19,
+    "width": 0.93
   },
   {
     "name": "Forward Torp 1",

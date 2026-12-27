@@ -30,19 +30,35 @@ typedef struct {
     char       player_name[32];
 
     /* Transform */
-    bc_vec3_t  pos;
+    bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
+    bc_vec3_t  pos_ref;          /* last absolute position; 0x02 deltas are
+                                  * offsets from here, not from pos */
     f32        quat[4];          /* w, x, y, z */
     bc_vec3_t  fwd;
     bc_vec3_t  up;
-    f32        speed;
+    f32        speed;            /* negative when flying backward */
+
+    /* What the player's game last reported. The ship above is the server's own
+     * copy: it flies after the reported one and lags behind it in turns, see
+     * bc_ship_follow_tick(). Shots hit the copy, and the other players see it. */
+    struct {
+        bc_vec3_t pos;
+        bc_vec3_t fwd;
+        bc_vec3_t up;
+        f32       speed;
+    } told;
+    bc_vec3_t  vel;              /* of the copy, units a second */
+    bc_vec3_t  spin;             /* of the copy, radians a second */
 
     /* Health */
-    f32        hull_hp;
+    f32        hull_hp;          /* same value as the "hull" subsystem_hp slot;
+                                  * change it with bc_ship_set_hull_hp() */
     f32        shield_hp[BC_MAX_SHIELD_FACINGS];
     f32        subsystem_hp[BC_MAX_SUBSYSTEMS]; /* current HP per subsystem */
 
     /* Cloak */
     u8         cloak_state;
+    bool       cloak_requested;  /* last cloak bit accepted from the owner */
     f32        cloak_timer;
 
     /* Shield-delay window during cloak transitions (Issue #192).
@@ -58,9 +74,18 @@ typedef struct {
     /* Weapons */
     f32        phaser_charge[BC_MAX_PHASER_BANKS];
     f32        torpedo_cooldown[BC_MAX_TORPEDO_TUBES];
-    u8         torpedo_type;
+    u8         torpedo_type;     /* slot in the class's torpedo_types[] */
     bool       torpedo_switching;
     f32        torpedo_switch_timer;
+
+    /* The ship the phasers are held on, and the banks firing at it */
+    i32        phaser_target_id;  /* -1 = none */
+    bc_vec3_t  phaser_aim;        /* point aimed at, in the target's own frame */
+    bool       phaser_firing[BC_MAX_PHASER_BANKS];
+    u8         phaser_last;                       /* the bank that fired last */
+    f32        phaser_lit[BC_MAX_PHASER_BANKS];   /* seconds since it opened fire */
+    f32        phaser_held[BC_MAX_PHASER_BANKS];  /* seconds on target whose damage
+                                                   * has not been done yet */
 
     /* Tractor */
     i32        tractor_target_id; /* -1 = none */
@@ -82,11 +107,10 @@ typedef struct {
     /* Power efficiency (computed per-frame by reactor tick) */
     f32        efficiency[BC_SS_MAX_ENTRIES];  /* 0.0-1.0 per powered entry */
 
-    /* Collision rate limiting */
-    f32        collision_cooldown;   /* seconds remaining before next collision is processed */
-
     /* Systems */
     bool       alive;
+    f32        dying_time;           /* seconds a destroyed ship keeps exploding */
+    f32        dying_step;           /* seconds until the next explosion */
     u8         repair_queue[BC_MAX_SUBSYSTEMS];
     int        repair_count;
 
@@ -106,8 +130,34 @@ void bc_ship_init(bc_ship_state_t *ship,
                   u8 owner_slot,
                   u8 team_id);
 
-/* Assign subsystem object IDs in serialization-list order from this ship's
- * player allocation range. Must be called after bc_ship_init(). */
+/* Put the ship at an absolute position and make later deltas relative to it. */
+void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z);
+
+/* Index of the class's "hull" subsystem, or -1 if it has none. */
+int bc_ship_hull_index(const bc_ship_class_t *cls);
+
+/* Set hull health. The hull is also a subsystem, and that copy is the one
+ * clients are shown, so both are always written together. */
+void bc_ship_set_hull_hp(bc_ship_state_t *ship,
+                         const bc_ship_class_t *cls,
+                         f32 hp);
+
+/* Definition behind a subsystem_hp[] slot, and its full health in *max. A weapon
+ * group ("Phasers") has health but no definition of its own; its first weapon
+ * stands in for it. NULL if the class does not use the slot. */
+const bc_subsystem_def_t *bc_ship_part(const bc_ship_class_t *cls,
+                                       int hp_index, f32 *max);
+
+/* A destroyed ship explodes for a while before it is gone, losing part of its
+ * hull each time. Stock keeps sending its health until the end. The hull
+ * readings of a captured Nebula fit 5% every 0.57-0.59 s, starting at once. */
+#define BC_DYING_STEP_SEC  0.58f
+#define BC_DYING_HULL_LOSS 0.05f
+void bc_ship_start_dying(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 seconds);
+void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
+
+/* Assign the object IDs of the ship's systems: its own ID plus the part number
+ * from the ship data, or the next free number where the data has none. Must be called after bc_ship_init(). */
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
 

@@ -1,7 +1,5 @@
 # DeletePlayerUI (Opcode 0x17) Wire Format
 
-**Clean room statement**: All wire formats are derived from packet captures of stock BC clients and servers. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

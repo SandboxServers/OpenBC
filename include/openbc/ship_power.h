@@ -21,6 +21,11 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
                                  bool is_own_ship,
                                  u8 *buf, int buf_size);
 
+/* The part of a spawn message about the ship's systems: health, power, what is on.
+ * ship is NULL for a new ship, with everything whole. Returns its length or -1. */
+int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls, u8 *buf, int size);
+
 /* Tick the reactor/power simulation: generate power, distribute to consumers,
  * compute efficiency ratios. Call once per frame. */
 void bc_ship_power_tick(bc_ship_state_t *ship,
@@ -39,5 +44,21 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
                                      int state_update_len,
                                      const bc_ship_class_t *cls,
                                      bc_ship_state_t *ship);
+
+/* The power one subsystem gets, as a fraction of its normal power: what its system is
+ * set to (up to 1.25) times how much of that the reactor supplies. 1 for one that
+ * needs none. */
+f32 bc_ship_power_to(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                     int subsystem);
+
+/* What the impulse engines can give, as a fraction of the class's top speed and
+ * accelerations: their power times the average condition of the engines, a disabled
+ * one counting for nothing. 0 when the whole system is disabled. */
+f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* The owner set a system (by its place in the serialization list) to so many percent.
+ * False if it has no power setting. */
+bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                       int index, u8 percent);
 
 #endif /* OPENBC_SHIP_POWER_H */

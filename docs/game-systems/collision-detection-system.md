@@ -2,8 +2,6 @@
 
 How Bridge Commander detects collisions between game objects. This covers the detection pipeline that determines two objects have collided, BEFORE any damage calculation occurs.
 
-**Clean room statement**: This document describes collision detection behavior as observable in gameplay, from the public NetImmerse SDK (bounding volumes), and from the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

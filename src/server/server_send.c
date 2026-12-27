@@ -4,6 +4,8 @@
 #include "openbc/cipher.h"
 #include "openbc/reliable.h"
 #include "openbc/log.h"
+#include "openbc/ship_power.h"
+#include "openbc/movement.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -99,12 +101,14 @@ void bc_flush_peer(int slot)
     }
 }
 
+/* Both broadcasts skip clients that have not sent NewPlayerInGame yet: they
+ * have no mission loaded, and get the current state when they do send it. */
 void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
                         bool reliable)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {  /* skip slot 0 = dedi */
         if (i == sender_slot) continue;
-        if (g_peers.peers[i].state < PEER_LOBBY) continue;
+        if (g_peers.peers[i].state < PEER_IN_GAME) continue;
 
         if (reliable) {
             bc_queue_reliable(i, payload, payload_len);
@@ -117,10 +121,51 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
 void bc_send_to_all(const u8 *payload, int payload_len, bool reliable)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        if (g_peers.peers[i].state < PEER_LOBBY) continue;
+        if (g_peers.peers[i].state < PEER_IN_GAME) continue;
         if (reliable)
             bc_queue_reliable(i, payload, payload_len);
         else
             bc_queue_unreliable(i, payload, payload_len);
     }
+}
+
+void bc_send_ship_as_it_is(int to_slot, int owner_slot)
+{
+    /* [03][slot][team][class:4][id:4][species][pos:3f][turn:4f][heading:3 bytes]
+     * [speed:f][name][star system][systems...], each text with its length first */
+    enum { POS = 12, TURN = 24, HEADING = 40, SPEED = 43, NAME = 47 };
+    const bc_peer_t *owner = &g_peers.peers[owner_slot];
+    const bc_ship_class_t *cls = g_registry_loaded
+        ? bc_registry_get_ship(&g_registry, owner->class_index) : NULL;
+    u8 msg[sizeof(owner->spawn_payload)];
+    int len = owner->spawn_len, name_len, systems;
+
+    if (len <= 0 || len > (int)sizeof(msg)) return;
+    memcpy(msg, owner->spawn_payload, (size_t)len);
+
+    if (cls && owner->has_ship && len > NAME) {
+        const bc_ship_state_t *ship = &owner->ship;
+        f32 turn[4];
+        name_len = msg[NAME];
+        systems = NAME + 1 + name_len;
+        if (systems < len) systems += 1 + msg[systems];
+        if (systems < len) {
+            bc_axes_to_quat(ship->fwd, ship->up, turn);
+            memcpy(msg + POS, &ship->pos.x, 4);
+            memcpy(msg + POS + 4, &ship->pos.y, 4);
+            memcpy(msg + POS + 8, &ship->pos.z, 4);
+            memcpy(msg + TURN, turn, sizeof(turn));
+            if (ship->speed > 0.0f) {
+                msg[HEADING] = (u8)(i8)(ship->fwd.x * 127.0f);
+                msg[HEADING + 1] = (u8)(i8)(ship->fwd.y * 127.0f);
+                msg[HEADING + 2] = (u8)(i8)(ship->fwd.z * 127.0f);
+                memcpy(msg + SPEED, &ship->speed, 4);
+            }
+            int n = bc_ship_build_spawn_health(ship, cls, msg + systems,
+                                               (int)sizeof(msg) - systems);
+            if (n > 0) len = systems + n;
+            else memcpy(msg, owner->spawn_payload, (size_t)len);
+        }
+    }
+    bc_queue_reliable(to_slot, msg, len);
 }

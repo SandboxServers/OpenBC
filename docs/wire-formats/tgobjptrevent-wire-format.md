@@ -1,10 +1,8 @@
-# TGObjPtrEvent Wire Format — Clean Room Specification
+# TGObjPtrEvent Wire Format — Specification
 
 > **Revision 2026-05-29 (cascade correction)**: "TGSubsystemEvent" was a fabricated class name propagated across earlier OpenBC docs. **Factory 0x0101 IS plain TGEvent** (the base class itself), not an intermediate "TGSubsystemEvent" subclass. The corrected 3-class hierarchy is **TGEvent (0x0101) → TGCharEvent (0x0105) / TGObjPtrEvent (0x010C)**. ADD_TO_REPAIR_LIST uses base TGEvent (factory 0x0101, **16-byte payload, 17 bytes total on-wire including the opcode byte**). Earlier "17 bytes payload" wording was counting the opcode byte. TGObjPtrEvent payload size (currently documented as +4 bytes / 20-byte payload / 21 bytes on-wire) **needs follow-up verification** — agent and memo sources disagree on whether the +size is 1 or 4 bytes; not blocking since OpenBC does not currently emit REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED.
 
 Wire format specification for TGObjPtrEvent, a TGEvent subclass that carries a third object reference as an int32 network ID. This event class accounts for approximately **45% of all PythonEvent messages** during combat.
-
-**Clean room statement**: This specification describes wire format behavior as observable from network packet captures and the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
 
 ---
 
@@ -207,4 +205,4 @@ An OpenBC implementation SHALL:
 | **0x010C** | **TGObjPtrEvent** | **21 bytes** | **+4 bytes (int32 object ID) — pending verification** |
 | 0x8129 | ObjectExplodingEvent | 25 bytes | +4 int32 + 4 float |
 
-**Open question (2026-05-29 cascade)**: TGObjPtrEvent extension size is documented here as +4 bytes (int32 objPtrID), but a mid-batch agent memo reported "+1 byte" while a later resolution memo reaffirmed "+4 bytes". OpenBC does not currently emit the affected REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED events, so this is not blocking; flag for follow-up RE before relying on TGObjPtrEvent's exact on-wire size.
+**Settled 2026-12-27**: a stock server sends 21 bytes for REPAIR_COMPLETED, `06 0C010000 74008000 <repair system> <ship> <system>`, so +4 bytes is right. OpenBC sends the same. **Former open question (2026-05-29 cascade)**: TGObjPtrEvent extension size is documented here as +4 bytes (int32 objPtrID), but a mid-batch agent memo reported "+1 byte" while a later resolution memo reaffirmed "+4 bytes". OpenBC does not currently emit the affected REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED events, so this is not blocking; flag for follow-up RE before relying on TGObjPtrEvent's exact on-wire size.

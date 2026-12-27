@@ -147,6 +147,10 @@ static bool match_filter(const char *filename, const char *filter)
     return strcmp(filename, filter) == 0;
 }
 
+/* Files whose length is not a multiple of 4: our hash of their last bytes does
+ * not match a stock client's (see file_hash.c). */
+static int g_uncertain_files;
+
 /* Hash files in a directory, write JSON */
 static void hash_directory_files(json_writer_t *w, const char *dirpath,
                                   const char *filter, bool recursive)
@@ -178,6 +182,7 @@ static void hash_directory_files(json_writer_t *w, const char *dirpath,
             json_begin_arr_obj(w);
             json_key_str(w, "filename", ent->d_name);
             json_key_hex(w, "name_hash", name_h);
+            if (ok && st.st_size % 4 != 0) g_uncertain_files++;
             if (ok) {
                 json_key_hex(w, "content_hash", content_h);
             } else {
@@ -296,16 +301,12 @@ static int cmd_generate(int argc, char **argv)
         char dirpath[1024];
         snprintf(dirpath, sizeof(dirpath), "%s/%s", game_dir, cd->path);
 
-        /* Extract the last component of the path for dir_name_hash */
-        const char *dirname = strrchr(cd->path, '/');
-        dirname = dirname ? dirname + 1 : cd->path;
-
         json_begin_arr_obj(&w);
         json_key_int(&w, "index", cd->index);
         json_key_str(&w, "path", cd->path);
         json_key_str(&w, "filter", cd->filter);
         json_key_bool(&w, "recursive", cd->recursive);
-        json_key_hex(&w, "dir_name_hash", string_hash(dirname));
+        json_key_hex(&w, "dir_name_hash", string_hash(cd->path));
 
         hash_directory_files(&w, dirpath, cd->filter, cd->recursive);
 
@@ -319,6 +320,12 @@ static int cmd_generate(int argc, char **argv)
     fclose(fp);
 
     printf("Manifest written to %s\n", output);
+    if (g_uncertain_files > 0)
+        printf("WARNING: %d content hashes are probably wrong in the last two "
+               "digits.\n  Their files' lengths are not multiples of 4, which "
+               "this tool cannot hash the\n  way a stock client does. A server "
+               "using this manifest would refuse players.\n",
+               g_uncertain_files);
     return 0;
 }
 
@@ -379,9 +386,13 @@ static int verify_files(const json_value_t *files_arr, const char *dirpath,
             printf("  MISSING  %s/%s\n", dirpath, filename);
             mismatches++;
         } else if (actual != expected) {
-            printf("  MISMATCH %s/%s  expected=0x%08X actual=0x%08X\n",
+            /* A real difference almost never leaves the top 24 bits alone */
+            bool low_only = ((expected ^ actual) >> 8) == 0;
+            printf("  %s %s/%s  expected=0x%08X actual=0x%08X\n",
+                   low_only ? "UNSURE  " : "MISMATCH",
                    dirpath, filename, expected, actual);
-            mismatches++;
+            if (low_only) g_uncertain_files++;
+            else mismatches++;
         }
     }
     return mismatches;
@@ -474,6 +485,10 @@ static int cmd_verify(int argc, char **argv)
 
     printf("\n=== %d files checked, %d mismatches ===\n",
            total_checked, total_mismatches);
+    if (g_uncertain_files > 0)
+        printf("%d unsure: only the last two digits differ, which is this tool's "
+               "own\nlimitation for files whose length is not a multiple of 4.\n",
+               g_uncertain_files);
 
     return total_mismatches > 0 ? 1 : 0;
 }

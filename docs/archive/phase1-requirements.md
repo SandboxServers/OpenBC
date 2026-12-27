@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-Phase 1 delivers a **standalone, open-source dedicated server** for Star Trek: Bridge Commander multiplayer. It is a clean-room C implementation that speaks the BC 1.1 wire protocol -- no original binaries, no Python scripts, no game data files required on the server.
+Phase 1 delivers a **standalone, open-source dedicated server** for Star Trek: Bridge Commander multiplayer. It is an independent C implementation that speaks the BC 1.1 wire protocol -- no original binaries, no Python scripts, no game data files required on the server.
 
 The server replaces both the stbc.exe game engine and its Python scripting layer with:
 - **Data-driven configuration** via TOML files (ships, maps, game rules)
@@ -249,6 +249,8 @@ uint32_t StringHash(const char *str) {
 Used for: directory name hashing, filename hashing, version string hashing.
 
 #### REQ-CHK-03: FileHash Algorithm
+> Correction (2026-12): the rule below for the remaining bytes does not match a stock client. See `docs/game-systems/data-registry/06-5-checksum-manifest.md`.
+
 Rotate-XOR over file contents:
 ```c
 uint32_t FileHash(const uint8_t *data, size_t len) {
@@ -690,7 +692,7 @@ All protocol values little-endian regardless of host platform.
 Server MUST be ready to accept connections within 1 second of launch (no script compilation, no file hashing, no game data loading).
 
 ### NFR-08: Zero Game Data
-The server binary and its data files (TOML configs, JSON manifests) MUST contain zero copyrighted STBC material. All game-specific data is either precomputed hashes (non-reversible) or clean-room ship/map definitions derived from publicly available information.
+The server binary and its data files (TOML configs, JSON manifests) MUST contain zero copyrighted STBC material. All game-specific data is either precomputed hashes (non-reversible) or ship/map definitions derived from publicly available information.
 
 ---
 

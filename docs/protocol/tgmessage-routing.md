@@ -1,4 +1,4 @@
-# TGMessage Routing — Clean Room Specification
+# TGMessage Routing — Specification
 
 > **Major correction 2026-05-29**: This doc previously described an "Automatic Relay (C++ Layer)" model that was factually wrong per binary RE. Relay is **per-opcode**, decided **inside each handler**, **after** the local effect. Following the old model produces duplicate event delivery for opcodes 0x06, 0x0D, 0x13, 0x14, 0x15, 0x17, 0x18, 0x29. (NOTE: 0x1A removed from this list per Pass 1, see below.) The STBC-side v5-validated cleanroom companion at `docs/networking/tgmessage-routing-cleanroom.md` in the STBC-Dedicated-Server repo has the full evidence chain.
 
@@ -6,8 +6,8 @@
 > TGEvent emissions (`host-event-emission-catalog-20260529` STBC memo) re-shaped the
 > per-opcode policy for two opcodes:
 >
-> - **0x1A BeamFire is NOT LOCAL-ONLY.** The stock host RELAYS 0x1A to the `Forward`
->   group from `FUN_0069FBB0`. BeamFire is exclusively client-input-originated;
+> - **0x1A PulseFire is NOT LOCAL-ONLY.** The stock host RELAYS 0x1A to the `Forward`
+>   group from `FUN_0069FBB0`. PulseFire is exclusively client-input-originated;
 >   the host's role is purely receive → relay → locally-apply. The per-opcode policy
 >   table below now reflects this.
 >
@@ -20,9 +20,8 @@
 > section) and `docs/bugs/bug-reports/20260529-explosion-overemission.md` for the
 > per-OpenBC impact.
 
-Behavioral specification of the Bridge Commander TGMessage routing system, described purely
-in terms of observable behavior. No binary addresses, decompiled code, or implementation
-details. Suitable for clean-room reimplementation.
+Behavioral specification of the Bridge Commander TGMessage routing system, in terms of its
+behavior.
 
 For the reverse engineering analysis with addresses and decompiled code, see
 [tgmessage-routing.md](tgmessage-routing.md). The v5-validated companion document with the
@@ -168,7 +167,7 @@ Three send modes are available via Python's `SendTGMessage(target_id, message [,
 2. **`target_id = N`** (positive) — unicast to specific peer (binary-searched by `peer+0x18`).
 3. **`target_id = -1`** — lookup peer by the 4th argument used as a `peer+0x1C` key
    (binary-walk via the internal lookup helper). Whether stock Python ever invokes this
-   mode is an open question; a clean-room server should still accept the call shape and
+   mode is an open question; a server should still accept the call shape and
    handle the lookup miss by returning the standard not-found error code.
 
 Additionally:
@@ -248,10 +247,10 @@ are per-handler.
 | 0x17 | DeletePlayerUI | **No** | **LOCAL-ONLY** (S→C only per leaf #17) |
 | 0x18 | DeletePlayerAnim | **No** | **LOCAL-ONLY**; no SendToGroup call |
 | 0x19 | TorpedoFire | **Yes** | TorpedoFireHandler — same Clone+SendToGroup pattern |
-| 0x1A | BeamFire | **Yes** — host receives client input, relays to other clients | Per Pass 1 (2026-05-29): host receives via `FUN_0069FBB0`, relays to `Forward` group, then locally applies via `FUN_005762B0`. Stock host NEVER originates 0x1A from simulation. Per-tick beam damage replicates via opcode 0x1C StateUpdate. |
+| 0x1A | PulseFire | **Yes** — host receives client input, relays to other clients | Per Pass 1 (2026-05-29): host receives via `FUN_0069FBB0`, relays to `Forward` group, then locally applies via `FUN_005762B0`. Stock host NEVER originates 0x1A from simulation. Per-tick beam damage replicates via opcode 0x1C StateUpdate. |
 | 0x1B | TorpTypeChange | **Yes** | via `GenericEventForward` |
 | 0x1C | StateUpdate | **Yes** (re-emitted, not raw-relayed) | Server re-emits for owned objects, not opaque-forwarded |
-| 0x1D | ObjNotFound | case-by-case | Object recovery; see leaf #18 |
+| 0x1D | VerifyObject | S->C only | Object recovery; see leaf #18 |
 | 0x1E | RequestObj | case-by-case | Object recovery; see leaf #18 |
 | 0x1F | EnterSet | case-by-case | Object recovery; see leaf #18 |
 | 0x29 | Explosion | **Catch-up only** | Per Pass 1 (2026-05-29): host emits 0x29 ONLY from `RequestObj 0x006A02A0` (object recovery) and `NewPlayerInGame 0x006A1E70` (initial-join roster sync) — never per-tick combat. Per-tick explosion damage replicates via opcode 0x1C StateUpdate. The RECEIVE-side handler `FUN_006A0080` is LOCAL-ONLY (no SendToGroup), but the host's TRANSMIT path is non-zero, gated to those two catch-up scenarios via `DamageableObject__SendExplosions_0x29 @ FUN_00595C60`. |
@@ -274,7 +273,7 @@ the per-handler C++ relay) are **both created by the C++ MultiplayerGame constru
 (binary FUN_0069E590, with name-string xrefs at the `NoMe` literal `0x008E5528` and the
 `Forward` literal `0x008D94A0`). They are **NOT** created by Python script init.
 
-A clean-room server's equivalent server-side multiplayer-init path MUST create both
+Our server's equivalent server-side multiplayer-init path MUST create both
 groups before any handler can call SendToGroup or before any Python script can call
 SendTGMessageToGroup. Python only **uses** these groups; it does not create them.
 
@@ -328,7 +327,7 @@ not from the joining peer directly.
 **Disconnect path.** A symmetric disconnect handler performs the same broadcast pattern
 for peer-leaving events, again gated on the host flag.
 
-**Why this matters for a clean-room implementation.** A server that implements only
+**Why this matters for our server.** A server that implements only
 per-handler game-data relay (mechanism #1) and Python script messaging (mechanism #2) but
 omits the connect-event broadcast (mechanism #3) will produce a multiplayer experience
 where new players join successfully but existing clients never see them — no scoreboard
@@ -424,10 +423,10 @@ Mods can also reuse stock Python opcodes by replacing the Python handlers.
 
 ## Behavioral Guarantees
 
-For a clean-room reimplementation, the following behaviors must be preserved:
+For our server, the following behaviors must be preserved:
 
 1. **The host MUST relay each game message according to its per-opcode relay policy.**
-   Most game opcodes (movement, weapon fire, generic event forwards, BeamFire 0x1A) relay
+   Most game opcodes (movement, weapon fire, generic event forwards, PulseFire 0x1A) relay
    via the per-handler `GenericEventForward` (or `Forward`-group) helper. PythonEvent
    opcodes (0x06, 0x0D) and several others (0x13, 0x14, 0x15, 0x17, 0x18) are LOCAL-ONLY
    at the handler. 0x29 Explosion has a non-zero host emit path but it's gated to
@@ -522,7 +521,7 @@ A headless dedicated server reimplementation must:
    implement a single transport-level relay; that produces duplicate delivery on the 7
    local-only opcodes (0x06 PythonEvent, 0x0D PythonEvent2, 0x13 HostMsg, 0x14
    DestroyObject, 0x15 CollisionEffect, 0x17 DeletePlayerUI, 0x18 DeletePlayerAnim).
-   0x1A BeamFire DOES relay via its per-handler `Forward`-group call (the standard
+   0x1A PulseFire DOES relay via its per-handler `Forward`-group call (the standard
    per-handler relay pattern); 0x29 Explosion is host-emit-only-from-catch-up — gated to
    `RequestObj` and `NewPlayerInGame` response paths via
    `DamageableObject__SendExplosions_0x29 @ FUN_00595C60`, never per-tick combat. The
@@ -532,7 +531,7 @@ A headless dedicated server reimplementation must:
 
 2. **Create the `NoMe` and `Forward` groups during server-side multiplayer initialization**
    — NOT in Python script init. The C++ MultiplayerGame ctor (binary FUN_0069E590) is what
-   creates the groups in stock BC; a clean-room server's equivalent server-init path must
+   creates the groups in stock BC; our server's equivalent server-init path must
    register both groups against the network's group table before any handler can call
    SendToGroup or before any Python script can call SendTGMessageToGroup.
 
@@ -559,5 +558,5 @@ A headless dedicated server reimplementation must:
 8. **Support all three SendTGMessage modes** (`target_id = 0`, `target_id = N`,
    `target_id = -1`). The `target_id = -1` mode looks up the peer by the 4th argument used
    as a `peer+0x1C` key. Whether stock Python ever invokes this mode is an open question;
-   a clean-room server should still accept the call shape and handle the lookup miss by
+   a server should still accept the call shape and handle the lookup miss by
    returning the standard not-found error code.

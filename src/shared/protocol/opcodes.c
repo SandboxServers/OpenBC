@@ -30,10 +30,10 @@ const char *bc_opcode_name(int opcode)
     case BC_OP_DELETE_PLAYER_UI:   return "DeletePlayerUI";
     case BC_OP_DELETE_PLAYER_ANIM: return "DeletePlayerAnim";
     case BC_OP_TORPEDO_FIRE:       return "TorpedoFire";
-    case BC_OP_BEAM_FIRE:          return "BeamFire";
+    case BC_OP_PULSE_FIRE:          return "PulseFire";
     case BC_OP_TORP_TYPE_CHANGE:   return "TorpTypeChange";
     case BC_OP_STATE_UPDATE:       return "StateUpdate";
-    case BC_OP_OBJ_NOT_FOUND:      return "ObjNotFound";
+    case BC_OP_VERIFY_OBJECT:      return "VerifyObject";
     case BC_OP_REQUEST_OBJ:        return "RequestObj";
     case BC_OP_ENTER_SET:          return "EnterSet";
     case BC_OP_EXPLOSION:          return "Explosion";

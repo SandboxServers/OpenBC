@@ -2,8 +2,6 @@
 
 This document describes the combat mechanics implemented in Bridge Commander multiplayer: damage processing, shields, weapons, cloaking, tractor beams, and the repair system.
 
-**Clean room statement**: This document describes combat mechanics as observable in-game behavior and readable game scripts. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Damage Pipeline
@@ -216,7 +214,7 @@ charge += recharge_rate * power_level * dt * power_multiplier
 ```
 - `power_level` is 0.0-1.0 (power allocation to weapons)
 - `power_multiplier` comes from the weapon system's power budget
-- Non-owner ships (in multiplayer) recharge at a reduced rate
+- A game recharges the banks of ships other than its own player's 1.25 times as fast; for a dedicated server that is every ship
 - Capped at `max_charge`
 - Only recharges when not cloaked and subsystem is alive
 
@@ -225,7 +223,7 @@ charge += recharge_rate * power_level * dt * power_multiplier
 **On fire**:
 - Charge begins discharging at the intensity-dependent rate
 - When charge reaches 0, firing stops automatically
-- Builds a BeamFire (0x1A) packet with shooter ID, direction, and optional target
+- A stock client announces it with StartFiring (0x07) and StopFiring (0x08); the host works out the damage while it lasts
 
 ### Torpedo Tubes
 
@@ -421,7 +419,7 @@ In an N-player game, weapon events are relayed by the server to all (N-1) other 
 | 0x07 | StartFiring | 978 | 2,918 | (N-1):1 |
 | 0x08 | StopFiring | 477 | 1,448 | (N-1):1 |
 | 0x19 | TorpedoFire | 363 | 1,089 | (N-1):1 |
-| 0x1A | BeamFire | 52 | 156 | (N-1):1 |
+| 0x1A | PulseFire | 52 | 156 | (N-1):1 |
 | 0x1B | TorpTypeChange | 4 | 12 | (N-1):1 |
 
 The server relays without filtering or deduplication — every weapon event from one client is forwarded to all others.

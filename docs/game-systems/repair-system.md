@@ -2,8 +2,6 @@
 
 How Bridge Commander's repair system works: queue management, repair rate formula, priority toggling, wire formats, and Engineering panel behavior. This document describes observable behavior and game script values only.
 
-**Clean room statement**: This document describes repair system mechanics as observable in-game behavior, readable game scripts, and wire protocol analysis. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview
@@ -163,8 +161,8 @@ different factory classes:
 | Event | Event Type | Factory | Wire Size (on-wire incl. opcode) |
 |-------|-----------|---------|----------------------------------|
 | ADD_TO_REPAIR_LIST | 0x008000DF | 0x0101 (base TGEvent) | 17 bytes (16-byte payload + opcode) |
-| REPAIR_COMPLETED | 0x00800074 | 0x010C (TGObjPtrEvent) | 21 bytes (pending verification — see open question) |
-| REPAIR_CANNOT_BE_COMPLETED | 0x00800075 | 0x010C (TGObjPtrEvent) | 21 bytes (pending verification — see open question) |
+| REPAIR_COMPLETED | 0x00800074 | 0x010C (TGObjPtrEvent) | 21 bytes (measured on a stock server 2026-12-27) |
+| REPAIR_CANNOT_BE_COMPLETED | 0x00800075 | 0x010C (TGObjPtrEvent) | 21 bytes (measured on a stock server 2026-12-27) |
 
 > **Wire-emission clarification (2026-05-29, Pass 1)**: REPAIR_COMPLETED and
 > REPAIR_CANNOT_BE_COMPLETED **DO** emit on the wire as opcode 0x06 PythonEvent in

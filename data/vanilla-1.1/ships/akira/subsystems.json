@@ -294,7 +294,9 @@
     "arc_height": [
       -0.349066,
       -1.570796
-    ]
+    ],
+    "length": 0.17,
+    "width": 0.38
   },
   {
     "name": "Ventral Phaser 2",
@@ -334,7 +336,9 @@
     "arc_height": [
       -0.034907,
       -1.570796
-    ]
+    ],
+    "length": 0.33,
+    "width": 0.68
   },
   {
     "name": "Ventral Phaser 3",
@@ -374,7 +378,9 @@
     "arc_height": [
       -0.034907,
       -1.570796
-    ]
+    ],
+    "length": 0.33,
+    "width": 0.68
   },
   {
     "name": "Ventral Phaser 4",
@@ -414,7 +420,9 @@
     "arc_height": [
       -0.349066,
       -1.570796
-    ]
+    ],
+    "length": 0.17,
+    "width": 0.38
   },
   {
     "name": "Dorsal Phaser 1",
@@ -454,7 +462,9 @@
     "arc_height": [
       -0.017453,
       1.570796
-    ]
+    ],
+    "length": 0.58,
+    "width": 0.76
   },
   {
     "name": "Dorsal Phaser 2",
@@ -494,7 +504,9 @@
     "arc_height": [
       -0.017453,
       1.570796
-    ]
+    ],
+    "length": 1.02,
+    "width": 1.08
   },
   {
     "name": "Dorsal Phaser 3",
@@ -534,7 +546,9 @@
     "arc_height": [
       -0.017453,
       1.570796
-    ]
+    ],
+    "length": 1.02,
+    "width": 1.08
   },
   {
     "name": "Dorsal Phaser 4",
@@ -574,7 +588,9 @@
     "arc_height": [
       -0.017453,
       1.570796
-    ]
+    ],
+    "length": 0.58,
+    "width": 0.76
   },
   {
     "name": "Forward Tractor",

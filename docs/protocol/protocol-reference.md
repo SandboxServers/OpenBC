@@ -5,8 +5,6 @@ Observed behavior of the Bridge Commander 1.1 multiplayer network protocol, docu
 **Date**: 2026-02-17
 **Method**: Packet capture with decryption (AlbyRules stream cipher)
 **Trace corpus**: 2,648,271 lines / 136MB from a 34-minute 3-player combat session ("Battle of Valentine's Day", 2026-02-14), plus a 4,343-line loopback session for checksum timing
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler tables. All formats and behaviors are derived from observable wire data.
-
 ---
 
 ## 1. Transport Layer
@@ -61,10 +59,10 @@ Complete table of observed game-level opcodes. Frequency data from the "Battle o
 | 0x17 | DeletePlayerUI | S->C | reliable | at join/leave | Player UI cleanup |
 | 0x18 | DeletePlayerAnim | S->C | reliable | 0 | Player notification text ([wire format](../wire-formats/delete-player-anim-wire-format.md)). **Crash risk**: stock client crashes if TGL resource missing |
 | 0x19 | TorpedoFire | owner->all | reliable | 1,090 | Torpedo launch |
-| 0x1A | BeamFire | owner->all | reliable | 157 | Beam weapon hit |
+| 0x1A | PulseFire | owner->all | reliable | 157 | Pulse weapon fired |
 | 0x1B | TorpTypeChange | any | reliable | 13 | Torpedo type switch |
 | 0x1C | StateUpdate | owner->all | **unreliable** | **199,541** | Position/state sync |
-| 0x1D | ObjNotFound | S->C | reliable | -- | Object lookup failure |
+| 0x1D | VerifyObject | S->C | reliable | -- | A ship has entered the game: ask (0x1E) if you lack it |
 | 0x1E | RequestObject | C->S | reliable | -- | Request missing object data |
 | 0x1F | EnterSet | S->C | reliable | 1 | Enter game set |
 | 0x28 | ChecksumComplete | S->C | reliable | 3 | Checksum phase done signal |
@@ -85,11 +83,11 @@ These messages bypass the C++ opcode dispatcher. They are sent via Python `SendT
 
 | Opcode | Name | Direction | Observed Count | Notes |
 |--------|------|-----------|----------------|-------|
-| 0x2C | CHAT_MESSAGE | relayed | 57 | Client->Host->all others |
-| 0x2D | TEAM_CHAT_MESSAGE | relayed | -- | Client->Host->teammates |
+| 0x2C | CHAT_MESSAGE | relayed | 57 | Client->Host->everybody, the sender too. Sender is the player's number (i32), and stays it |
+| 0x2D | TEAM_CHAT_MESSAGE | relayed | -- | Client->Host->players with a ship on the sender's side, the sender too; everybody with a ship when there are no teams |
 | 0x35 | MISSION_INIT_MESSAGE | S->C | at join | Player limit, species, time/frag limits |
 | 0x36 | SCORE_CHANGE_MESSAGE | S->C | on kill | Score deltas. **Known anomaly**: not sent for weapon kills on stock dedi (see gamemode-system.md) |
-| 0x37 | SCORE_MESSAGE | S->C | at join | Full player roster sync |
+| 0x37 | SCORE_MESSAGE | S->C | at join | One for each player already there, none for the new player |
 | 0x38 | END_GAME_MESSAGE | S->C | at end | Game over broadcast |
 | 0x39 | RESTART_GAME_MESSAGE | S->C | at restart | Game restart broadcast |
 | 0x3F | SCORE_INIT_MESSAGE | S->C | -- | Team modes only |
@@ -164,7 +162,7 @@ Field             Type       Size   Notes
 -----             ----       ----   -----
 opcode            u8         1      0x19
 subsystemObjectID i32        4      Torpedo tube network object ID
-torpedoTypeIndex  u8         1      Torpedo model index (SpeciesToTorp)
+playerId          u8         1      Who fired: player number (slot + 2), not a torpedo type
 flags             u8         1      bit0: isReloading, bit1: subsysState, bit2: noTarget
 velocity          cv3        3      Ship velocity direction (CompressedVector3)
 [if !(flags & 0x04):]
@@ -174,18 +172,18 @@ velocity          cv3        3      Ship velocity direction (CompressedVector3)
 
 Without target: 10 bytes. With target: 18 bytes.
 
-### 6.5 BeamFire (Opcode 0x1A)
+### 6.5 PulseFire (Opcode 0x1A)
 
-> Detailed wire format: [../wire-formats/beam-fire-wire-format.md](../wire-formats/beam-fire-wire-format.md)
+> Detailed wire format: [../wire-formats/pulse-fire-wire-format.md](../wire-formats/pulse-fire-wire-format.md)
 
 ```
 Field             Type       Size   Notes
 -----             ----       ----   -----
 opcode            u8         1      0x1A
-subsystemObjectID i32        4      Beam weapon network object ID
-beamTypeIndex     u8         1      Beam model index
-hitPosition       cv3        3      World-space hit point (CompressedVector3)
-flags             u8         1      bit0: isDualFire, bit1: hasTarget
+weaponObjectID    i32        4      The pulse weapon that fired
+playerNumber      u8         1      Who fired
+direction         cv3        3      Direction of the shot
+flags             u8         1      bit0: play the sound, bit1: hasTarget
 [if flags & 0x02:]
   targetObjectID  i32        4      Target object ID
 ```
@@ -447,7 +445,7 @@ Network:      UDP (single shared socket for game + GameSpy)
 | StopFiring (0x08) | 1,448 | |
 | TorpedoFire (0x19) | 1,090 | |
 | CollisionEffect (0x15) | 317 | |
-| BeamFire (0x1A) | 157 | |
+| PulseFire (0x1A) | 157 | |
 | Keepalive | 94 | |
 | SubsysStatus (0x0A) | 64 | |
 | Explosion (0x29) | 60 | |

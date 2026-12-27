@@ -1,5 +1,6 @@
 # Build
 build/
+build-win/
 out/
 *.o
 *.obj
@@ -34,6 +35,7 @@ _deps/
 # MCP config (user-specific)
 .mcp.json
 server_*.log
+bot_test_*.tsv
 openbc-*.log
 battle_trace.bin
 

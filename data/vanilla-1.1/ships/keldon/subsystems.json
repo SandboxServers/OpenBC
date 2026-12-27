@@ -194,7 +194,9 @@
     "arc_height": [
       -1.134464,
       0.349066
-    ]
+    ],
+    "length": 0.001,
+    "width": 0.001
   },
   {
     "name": "Port Beam",
@@ -234,7 +236,9 @@
     "arc_height": [
       -0.698132,
       1.221731
-    ]
+    ],
+    "length": 0.05,
+    "width": 0.05
   },
   {
     "name": "Star Beam",
@@ -274,7 +278,9 @@
     "arc_height": [
       -0.698132,
       1.221731
-    ]
+    ],
+    "length": 0.05,
+    "width": 0.05
   },
   {
     "name": "Ventral Tractor",
@@ -355,7 +361,9 @@
     "arc_height": [
       0.087266,
       0.610865
-    ]
+    ],
+    "length": 0.02,
+    "width": 0.02
   },
   {
     "name": "Dorsal Tractor",

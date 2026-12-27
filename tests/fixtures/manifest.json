@@ -39,7 +39,7 @@
       "path": "scripts/ships",
       "filter": "*.pyc",
       "recursive": true,
-      "dir_name_hash": "0xB831D315",
+      "dir_name_hash": "0xC017D1C4",
       "files": [
         {
           "filename": "Galaxy.pyc",
@@ -68,7 +68,7 @@
       "path": "scripts/mainmenu",
       "filter": "*.pyc",
       "recursive": false,
-      "dir_name_hash": "0x3F7BF00A",
+      "dir_name_hash": "0x3409475D",
       "files": [
       ],
       "subdirs": [
