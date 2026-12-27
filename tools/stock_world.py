@@ -11,6 +11,7 @@ minute in the one that burns, the same. What was seen goes to steps.json and the
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -128,15 +129,19 @@ def planet(table):
     shoot(table, alpha, beta, "behind the planet")
     again(table, (alpha, "777 455 250"), (beta, "777 545 250"))
     shoot(table, alpha, beta, "in the open")
-    again(table, (alpha, "777 340 128"))
+    again(table, (alpha, "740 385 50"))
+    alpha.order(often=1)            # to see where it ends
     before = time.time()
     table.found["score before"] = alpha.last("scores")[3]
     alpha.act("fly 100")
     lost = alpha.wait(lambda f: f[2] == "ship" and f[3] == "Alpha" and f[14] == "1" and
                       float(f[1]) > before, 60)
-    way = [float(f[7]) for f in alpha.lines if f[2] == "ship" and f[3] == "Alpha" and
+    way = [[float(x) for x in f[6:9]] for f in alpha.lines if f[2] == "ship" and f[3] == "Alpha" and
            float(f[1]) > before]
-    table.found["flown into the planet"] = [bool(lost), "seen last at y", max(way or [0])]
+    last = lost and [float(x) for x in lost[6:9]] or way[-1]
+    table.found["flown into the planet"] = [
+        bool(lost), "at", last, "from its centre",
+        round(math.dist(last, (777, 500, 128)), 2)]
     table.watch(3)
     table.found["score after"] = [g.last("scores")[3] for g in (alpha, beta)]
     table.found["messages"] = [f[3:] for f in alpha.lines if f[2] == "message" and
@@ -155,11 +160,11 @@ def burn(table, alpha, beta, seconds):
 
 
 def sun(table):
-    """Star 8 of Multi4 is at (520, -255, -313), 115 to its surface; the glow burns up
+    """Star 10 of Multi4 is at (557, -662, -135), 139 to its surface; the glow burns up
     to 125 above that, and the game puts nobody into it. Both ships fly in from outside,
-    side by side, and pass about 60 above the surface."""
-    alpha = table.player("Alpha", VORCHA, "512 -470 -138")
-    beta = table.player("Beta", SOVEREIGN, "528 -470 -138", "client2", "127.0.0.2")
+    side by side, and pass 60 to 70 above the surface after about 25 s."""
+    alpha = table.player("Alpha", VORCHA, "393 -862 -235")
+    beta = table.player("Beta", SOVEREIGN, "409 -862 -235", "client2", "127.0.0.2")
     alpha.act("fly 100")
     beta.act("fly 100")
     burn(table, alpha, beta, 55)
