@@ -58,8 +58,17 @@
     "children": [
       {
         "name": "Impulse Engine",
-        "max_condition": 2000.0,
-        "part": 10
+        "max_condition": 2400.0,
+        "part": 10,
+        "position": [
+          0.0,
+          -0.5,
+          0.03
+        ],
+        "radius": 0.15,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 4.0
       }
     ],
     "power_mode": 0,
@@ -73,13 +82,31 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 2000.0,
-        "part": 12
+        "max_condition": 1600.0,
+        "part": 12,
+        "position": [
+          -0.2,
+          -0.2,
+          0.0
+        ],
+        "radius": 0.17,
+        "disabled_pct": 0.75,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 2000.0,
-        "part": 13
+        "max_condition": 1600.0,
+        "part": 13,
+        "position": [
+          0.2,
+          -0.2,
+          0.0
+        ],
+        "radius": 0.17,
+        "disabled_pct": 0.75,
+        "is_targetable": true,
+        "repair_complexity": 3.0
       }
     ],
     "power_mode": 0,

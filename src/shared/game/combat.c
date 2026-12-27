@@ -393,6 +393,43 @@ bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t 
     return next_bank(ship, cls, aim_from(ship, target)) >= 0;
 }
 
+void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt)
+{
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
+        ship->phaser_drain[i] = fmodf(ship->phaser_drain[i] + dt, BC_BEAM_STEP_SEC);
+}
+
+/* A bank that fires goes on while it can. One that does not looks only once in a
+ * step of its clock whether it can open fire. */
+static bool bank_opens(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                       int bank, bc_vec3_t local, f32 dt)
+{
+    int ss_idx = find_phaser_subsys(cls, bank);
+    if (ss_idx < 0) return false;
+
+    f32 *look = &ship->phaser_look[bank];
+    *look += dt;
+    bool due = *look >= BC_BEAM_STEP_SEC;
+    if (due) *look = fmodf(*look, BC_BEAM_STEP_SEC);
+    else if (ship->phaser_firing[bank]) *look = 0.0f;
+    return (due || ship->phaser_firing[bank]) &&
+           bank_fires(ship, cls, ss_idx, bank, local);
+}
+
+/* Of a ship that fires one bank at a time: the one that does, or -1. They are asked
+ * in turn, from the one that fired last round to that one again: asked twice, its
+ * clock runs twice as fast. */
+static int bank_in_turn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                        bc_vec3_t local, f32 dt)
+{
+    int last = ship->phaser_last;
+    for (int i = 0; i <= BC_MAX_PHASER_BANKS; i++) {
+        int bank = (last + i) % BC_MAX_PHASER_BANKS;
+        if (bank_opens(ship, cls, bank, local, dt)) return bank;
+    }
+    return -1;
+}
+
 f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                const bc_ship_state_t *target,
@@ -401,7 +438,7 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
     bc_vec3_t local = aim_from(ship, target);
     f32 total = 0.0f;
     int bank = -1;
-    int only = cls->phasers_single ? next_bank(ship, cls, local) : -1;
+    int only = cls->phasers_single ? bank_in_turn(ship, cls, local, dt) : -1;
     if (only >= 0) ship->phaser_last = (u8)only;
 
     if (hits) memset(hits, 0, BC_MAX_PHASER_BANKS * sizeof(*hits));
@@ -415,34 +452,40 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
         bool *firing = &ship->phaser_firing[bank];
         f32 *charge = &ship->phaser_charge[bank];
         f32 *held = &ship->phaser_held[bank];
-        *firing = (!cls->phasers_single || bank == only) &&
-                  bank_fires(ship, cls, i, bank, local);
+        *firing = cls->phasers_single ? bank == only
+                                      : bank_opens(ship, cls, bank, local, dt);
 
-        if (*firing) {
-            /* Of this step, the part spent on discharging and on the target. */
-            f32 was = ship->phaser_lit[bank], now = was + dt;
-            f32 start = was > BC_BEAM_CHARGE_SEC ? was : BC_BEAM_CHARGE_SEC;
-            f32 full = BC_BEAM_CHARGE_SEC + BC_BEAM_GROW_SEC;
-            f32 rate = ss->discharge_rate *
+        bool fired = *firing;
+        f32 *drain = &ship->phaser_drain[bank];
+        f32 was = ship->phaser_lit[bank], now = was + dt;
+        *drain += dt;
+        while (*drain > BC_BEAM_STEP_SEC) {
+            *drain -= BC_BEAM_STEP_SEC;
+            f32 at = was + dt - *drain;         /* when, in this beam's time */
+            if (!*firing || at <= BC_BEAM_CHARGE_SEC) continue;
+            *charge -= ss->discharge_rate * BC_BEAM_STEP_SEC *
                        (ship->phaser_level == 0 ? 0.35f : 1.0f);
-            f32 drain = now > start ? rate * (now - start) : 0.0f;
-            if (drain >= *charge) {     /* it does not last the whole step */
-                now = start + *charge / rate;
+            if (*charge <= 0.0f) {              /* that was the end of it */
                 *charge = 0.0f;
                 *firing = false;
-            } else {
-                *charge -= drain;
+                now = at;
             }
+        }
+
+        if (fired) {        /* of this step, the part on the target */
+            f32 full = BC_BEAM_CHARGE_SEC + BC_BEAM_GROW_SEC;
             f32 from = was > full ? was : full;
             if (now > from) *held += now - from;
             ship->phaser_lit[bank] = now;
         }
         if (!*firing) ship->phaser_lit[bank] = 0.0f;
 
-        /* Damage is done in lumps; what is left over when the beam stops. */
+        /* Damage is done in lumps of half a second; the rest when the beam stops. */
         if (*held > 0.0f && (!*firing || *held > BC_BEAM_DAMAGE_SEC)) {
-            f32 damage = beam_damage(ship, cls, i, local, *held);
-            *held = 0.0f;
+            f32 done = *held;
+            if (*firing) done = BC_BEAM_DAMAGE_SEC * floorf(done / BC_BEAM_DAMAGE_SEC);
+            f32 damage = beam_damage(ship, cls, i, local, done);
+            *held -= done;
             if (hits) hits[bank] = damage;
             total += damage;
         }
@@ -457,23 +500,15 @@ int bc_combat_shield_facing(const bc_ship_state_t *target,
 }
 
 /* Is the system in an HP slot within damage_radius of an impact? Systems that
- * cannot be targeted are never hit. search_radius scales the system's own size.
- * Weapon groups have no place in the data, and sit at the centre of the ship. */
+ * cannot be targeted are never hit, and a weapon group ("Phasers") is one of them.
+ * search_radius scales the system's own size. */
 static bool in_reach(const bc_ship_class_t *cls, int slot, bc_vec3_t impact,
                      f32 damage_radius, f32 search_radius)
 {
-    bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
-    f32 radius = BC_WEAPON_GROUP_RADIUS;
-    if (slot < cls->subsystem_count) {
-        const bc_subsystem_def_t *ss = &cls->subsystems[slot];
-        if (!ss->is_targetable || ss->radius <= 0.0f) return false;
-        centre = ss->position;
-        radius = ss->radius;
-    } else {
-        f32 max;
-        if (!bc_ship_part(cls, slot, &max)) return false;
-    }
-    return bc_vec3_dist(impact, centre) < radius * search_radius + damage_radius;
+    const bc_subsystem_def_t *ss = bc_ship_own_part(cls, slot);
+    return ss && ss->is_targetable && ss->radius > 0.0f &&
+           bc_vec3_dist(impact, ss->damage_point) <
+           ss->radius * search_radius + damage_radius;
 }
 
 int bc_combat_find_hit_subsystems(const bc_ship_class_t *cls,
@@ -485,7 +520,7 @@ int bc_combat_find_hit_subsystems(const bc_ship_class_t *cls,
     int hull = bc_ship_hull_index(cls);
     int count = 0;
 
-    for (int i = 0; i < cls->subsystem_count && count < max_out; i++) {
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS && count < max_out; i++) {
         if (i != hull && in_reach(cls, i, local_impact, damage_radius, search_radius))
             out_indices[count++] = i;
     }
@@ -520,7 +555,8 @@ static void check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
     target->alive = false;
     for (int i = cls->subsystem_count; i < BC_MAX_SUBSYSTEMS; i++) {
         f32 max;
-        if (bc_ship_part(cls, i, &max)) target->subsystem_hp[i] = 0.0f;
+        if (!bc_ship_own_part(cls, i) && bc_ship_part(cls, i, &max))
+            target->subsystem_hp[i] = 0.0f;
     }
 }
 
@@ -749,6 +785,12 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     return true;
 }
 
+f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank)
+{
+    int ss = find_phaser_subsys(cls, bank);
+    return ss < 0 ? BC_PHASER_HIT_RADIUS : cls->subsystems[ss].damage_radius_factor;
+}
+
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank)
 {
@@ -777,7 +819,7 @@ void bc_combat_torpedo_launch(const bc_ship_state_t *ship,
         const bc_subsystem_def_t *ss = &cls->subsystems[i];
         if (ship->subsys_obj_id[i] != tube_id ||
             strcmp(ss->type, "torpedo_tube") != 0) continue;
-        tube_pos = ss->position;
+        tube_pos = ss->damage_point;
         if (bc_vec3_len(ss->direction) > 0.5f)
             out = bc_vec3_normalize(ss->direction);
         break;

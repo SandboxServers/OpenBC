@@ -145,6 +145,7 @@
       -2.792527,
       0.017453
     ],
+    "damage_radius_factor": 0.08,
     "length": 0.02,
     "width": 0.02
   },

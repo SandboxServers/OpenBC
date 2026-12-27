@@ -1,0 +1,574 @@
+/* Which systems of a ship a hit hurts: how far each beam reaches, where a system is
+ * hurt that lies outside the hull, and that weapon groups are never hurt while pods
+ * and nacelles are.
+ *
+ * The sizes and places are from the game's ship scripts, the rules from the rebuilt
+ * game. The fight at the end was fought nine times on a stock server, and there the
+ * Sovereign lost its first aft tractor every time and none of its aft tubes. */
+
+#include "test_util.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_state.h"
+#include "openbc/movement.h"
+#include "openbc/hull.h"
+#include "openbc/combat.h"
+#include "openbc/game_builders.h"
+#include "openbc/ship_power.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+static bc_game_registry_t g_reg;
+
+static const bc_ship_class_t *ship_named(const char *name)
+{
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (strcmp(g_reg.ships[i].name, name) == 0) return &g_reg.ships[i];
+    return NULL;
+}
+
+static int slot_named(const bc_ship_class_t *cls, const char *name)
+{
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+        const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+        if (ss && strcmp(ss->name, name) == 0) return i;
+    }
+    return -1;
+}
+
+TEST(load_registry)
+{
+    ASSERT(bc_registry_load_dir(&g_reg, "data/vanilla-1.1"));
+}
+
+/* === How far a beam reaches === */
+
+TEST(every_bank_has_its_ships_beam_size)
+{
+    static const struct { const char *ship; f32 size; } SIZES[] = {
+        { "Akira", 0.15f }, { "Ambassador", 0.1f }, { "Galaxy", 0.15f },
+        { "Nebula", 0.25f }, { "Sovereign", 0.15f }, { "Vorcha", 0.18f },
+        { "Warbird", 0.1f }, { "Marauder", 0.08f }, { "KessokLight", 0.25f },
+        { "Shuttle", 0.1f },
+    };
+    for (size_t i = 0; i < sizeof(SIZES) / sizeof(*SIZES); i++) {
+        const bc_ship_class_t *cls = ship_named(SIZES[i].ship);
+        ASSERT(cls != NULL && cls->phaser_banks > 0);
+        for (int j = 0, bank = 0; j < cls->subsystem_count; j++) {
+            const char *type = cls->subsystems[j].type;      /* cannons are counted too */
+            if (strcmp(type, "phaser") == 0)
+                ASSERT(fabsf(bc_combat_bank_hit_radius(cls, bank) - SIZES[i].size) < 1e-4f);
+            if (strcmp(type, "phaser") == 0 || strcmp(type, "pulse_weapon") == 0) bank++;
+        }
+    }
+    /* The Galor's forward beam is bigger than its others. */
+    const bc_ship_class_t *galor = ship_named("Galor");
+    int big = 0, small = 0;
+    for (int bank = 0; bank < galor->phaser_banks; bank++) {
+        f32 size = bc_combat_bank_hit_radius(galor, bank);
+        if (fabsf(size - 0.15f) < 1e-4f) big++;
+        if (fabsf(size - 0.1f) < 1e-4f) small++;
+    }
+    ASSERT_EQ_INT(big, 1);
+    ASSERT_EQ_INT(small, galor->phaser_banks - 1);
+}
+
+/* A mod made before the data had it */
+TEST(a_bank_without_a_size_has_the_games_default)
+{
+    static const char TEXT[] =
+        "{\"ships\":[{\"name\":\"Mod\",\"species_id\":1,\"hull_hp\":100,"
+        "\"subsystems\":[{\"name\":\"Beam\",\"type\":\"phaser\",\"position\":[0,1,0],"
+        "\"radius\":0.1,\"max_condition\":10,\"is_targetable\":true},"
+        "{\"name\":\"Hull\",\"type\":\"hull\",\"position\":[0,0,0],\"radius\":1,"
+        "\"max_condition\":100,\"is_targetable\":true}],"
+        "\"serialization_list\":[{\"format\":\"powered\",\"name\":\"Impulse Engines\","
+        "\"max_condition\":50,\"children\":[{\"name\":\"Pod\",\"max_condition\":50}]}]}],"
+        "\"projectiles\":[]}";
+    static bc_game_registry_t reg;
+    const char *path = "build/test_hit_places_mod.json";
+    FILE *f = fopen(path, "wb");
+    ASSERT(f != NULL);
+    fwrite(TEXT, 1, sizeof(TEXT) - 1, f);
+    fclose(f);
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    ASSERT(loaded && reg.ship_count == 1);
+    const bc_ship_class_t *cls = &reg.ships[0];
+    ASSERT(bc_combat_bank_hit_radius(cls, 0) == BC_PHASER_HIT_RADIUS);
+    ASSERT(cls->subsystems[0].damage_point.y == cls->subsystems[0].position.y);
+
+    /* Nor does it say where its pod is: nothing hits that. */
+    ASSERT_EQ_INT(cls->engine_count, 0);
+    int hit[BC_MAX_SUBSYSTEMS];
+    ASSERT_EQ_INT(bc_combat_find_hit_subsystems(cls, (bc_vec3_t){ 0, 0, 0 }, 100.0f, 1.0f,
+                                                hit, BC_MAX_SUBSYSTEMS), 1);
+}
+
+/* === Where the hull is === */
+
+/* A hull like an egg, and the grid a survey would make of it: every cell that the
+ * surface passes through. */
+static void egg(bc_ship_class_t *cls, bc_vec3_t half)
+{
+    memset(cls, 0, sizeof(*cls));
+    bc_hull_shape_t *h = &cls->hull;
+    h->known = true;
+    h->low = (bc_vec3_t){ -half.x, -half.y, -half.z };
+    h->high = half;
+    h->cells[0] = h->cells[2] = 48;
+    h->cells[1] = 80;
+    for (int n = 0; n < BC_HULL_MAX_CELLS; n++) {
+        int at[3] = { n % 48, n / 48 % 80, n / 48 / 80 };
+        f32 nearest = 0.0f, farthest = 0.0f;
+        for (int i = 0; i < 3; i++) {
+            f32 a = fabsf((f32)at[i] * 2.0f / (f32)h->cells[i] - 1.0f);
+            f32 b = fabsf((f32)(at[i] + 1) * 2.0f / (f32)h->cells[i] - 1.0f);
+            nearest += fminf(a, b) * fminf(a, b);
+            farthest += fmaxf(a, b) * fmaxf(a, b);
+        }
+        if (nearest <= 1.0f && farthest >= 1.0f) h->filled[n / 8] |= (u8)(1 << (n % 8));
+    }
+}
+
+static f32 part_of(f32 from, f32 to, unsigned *seed)
+{
+    *seed = *seed * 1103515245u + 12345u;
+    return from + (to - from) * (f32)(*seed >> 16 & 0x7FFF) / 32767.0f;
+}
+
+/* A shot along a flat hull goes through many of its cells before it gets there. It used
+ * to be stopped by the first of them, 0.06 to 0.08 too early on the average. */
+TEST(shots_along_a_hull_meet_it_where_it_is)
+{
+    static const bc_vec3_t EGGS[] = { { 1.45f, 2.2f, 0.3f }, { 1.5f, 3.2f, 0.42f },
+                                      { 0.6f, 2.5f, 0.25f }, { 1.0f, 1.0f, 1.0f } };
+    static bc_ship_class_t cls;
+    unsigned seed = 4;
+    for (int e = 0; e < 4; e++) {
+        bc_vec3_t half = EGGS[e];
+        egg(&cls, half);
+        f32 off = 0.0f;
+        int shots = 0;
+        for (int i = 0; i < 500; i++) {
+            f32 x = part_of(-0.7f, 0.7f, &seed), z = part_of(-0.9f, 0.9f, &seed);
+            if (x * x + z * z >= 0.98f) continue;
+            bc_vec3_t from = { x * half.x, -12.0f, z * half.z }, to = from, at;
+            to.y = 12.0f;
+            ASSERT(bc_hull_trace(&cls, from, to, &at));
+            off += fabsf(at.y + half.y * sqrtf(1.0f - x * x - z * z));
+            shots++;
+        }
+        printf("    hull %.1f x %.1f x %.1f: %.3f off\n", half.x * 2, half.y * 2,
+               half.z * 2, off / (f32)shots);
+        ASSERT(off / (f32)shots < 0.035f);
+    }
+}
+
+/* === Systems outside the hull === */
+
+TEST(a_system_outside_the_hull_is_hurt_on_it)
+{
+    static bc_ship_class_t cls;
+    egg(&cls, (bc_vec3_t){ 1.0f, 2.0f, 0.5f });
+    static const bc_vec3_t PLACES[] = { { 0.0f, 3.0f, 0.0f }, { 0.0f, 0.3f, 0.2f },
+                                        { 0.0f, 0.0f, -0.6f }, { 1.5f, 0.0f, 0.0f } };
+    cls.subsystem_count = 4;
+    for (int i = 0; i < 4; i++) {
+        cls.subsystems[i].position = PLACES[i];
+        cls.subsystems[i].is_targetable = true;
+    }
+    bc_hull_place_systems(&cls);
+    /* On the surface, and 0.05 on toward the middle */
+    ASSERT(fabsf(cls.subsystems[0].damage_point.y - 1.95f) < 0.03f);
+    ASSERT(fabsf(cls.subsystems[2].damage_point.z + 0.45f) < 0.03f);
+    ASSERT(fabsf(cls.subsystems[3].damage_point.x - 0.95f) < 0.03f);
+    /* One within stays where it is. */
+    ASSERT(bc_vec3_dist(cls.subsystems[1].damage_point, PLACES[1]) == 0.0f);
+
+    /* Holes in the survey let nothing out: one cell in fifty is missing. */
+    for (int n = 0; n < BC_HULL_MAX_CELLS; n += 50)
+        cls.hull.filled[n / 8] &= (u8)~(1 << (n % 8));
+    bc_hull_place_systems(&cls);
+    ASSERT(bc_vec3_dist(cls.subsystems[1].damage_point, PLACES[1]) == 0.0f);
+    ASSERT(fabsf(cls.subsystems[0].damage_point.y - 1.95f) < 0.05f);
+}
+
+TEST(stock_systems_are_on_or_in_their_hulls)
+{
+    int moved = 0;
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+            const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+            if (!ss) continue;
+            f32 by = bc_vec3_dist(ss->position, ss->damage_point);
+            if (by > 0.0f) {
+                moved++;
+                printf("    %s %s by %.2f\n", cls->name, ss->name, by);
+                /* always toward the middle */
+                ASSERT(bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
+                       by > bc_vec3_len(ss->position));
+            }
+            /* What every ship has within it */
+            if (strcmp(ss->type, "power") == 0 || strcmp(ss->type, "hull") == 0 ||
+                strcmp(ss->type, "shield") == 0)
+                if (strcmp(ss->name, "Bridge") != 0) ASSERT(by == 0.0f);
+        }
+    }
+    ASSERT(moved > 0);
+
+    /* Both halves of a ship are hurt at the same places. */
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        for (int i = 0; i < cls->subsystem_count; i++)
+            for (int j = 0; j < i; j++) {
+                const bc_subsystem_def_t *a = &cls->subsystems[i], *b = &cls->subsystems[j];
+                bc_vec3_t place = { -b->position.x, b->position.y, b->position.z };
+                bc_vec3_t point = { -b->damage_point.x, b->damage_point.y, b->damage_point.z };
+                if (a->is_targetable && b->is_targetable &&
+                    bc_vec3_dist(a->position, place) < 1e-4f)
+                    ASSERT(bc_vec3_dist(a->damage_point, point) < 0.25f);
+            }
+    }
+
+    /* The Sovereign's first aft tractor lies above and behind its saucer. */
+    const bc_ship_class_t *sovereign = ship_named("Sovereign");
+    const bc_subsystem_def_t *tractor =
+        bc_ship_own_part(sovereign, slot_named(sovereign, "Aft Tractor 1"));
+    ASSERT(bc_vec3_dist(tractor->damage_point, tractor->position) > 0.2f);
+
+    /* A tube outside the hull fires from it, too. */
+    const bc_ship_class_t *nebula = ship_named("Nebula");
+    int tube = slot_named(nebula, "Forward Torp 1");
+    ASSERT(bc_vec3_dist(nebula->subsystems[tube].damage_point,
+                        nebula->subsystems[tube].position) > 0.0f);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, nebula, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, nebula);
+    bc_vec3_t from;
+    f32 speed;
+    bc_combat_torpedo_launch(&ship, nebula, ship.subsys_obj_id[tube], 19.0f, &from, &speed);
+    ASSERT(bc_vec3_dist(from, nebula->subsystems[tube].damage_point) < 1e-4f);
+}
+
+/* === Weapon groups, pods and nacelles === */
+
+TEST(weapon_groups_are_never_hit)
+{
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        static bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, s, bc_make_ship_id(0), 0, 0);
+        bc_combat_apply_damage_local(&ship, cls, 10.0f, 50.0f, (bc_vec3_t){ 0, 0, 0 },
+                                     false, 1.0f);
+        memset(ship.shield_hp, 0, sizeof(ship.shield_hp));
+        bc_combat_apply_damage_local(&ship, cls, 10.0f, 50.0f, (bc_vec3_t){ 0, 0, 0 },
+                                     false, 1.0f);
+        for (int i = cls->subsystem_count; i < BC_MAX_SUBSYSTEMS; i++) {
+            f32 max = 0.0f;
+            if (!bc_ship_part(cls, i, &max)) continue;
+            f32 lost = max - ship.subsystem_hp[i];
+            ASSERT(fabsf(lost - (bc_ship_own_part(cls, i) ? 10.0f : 0.0f)) < 0.01f);
+        }
+    }
+}
+
+TEST(pods_and_nacelles_are_hit_at_their_place)
+{
+    const bc_ship_class_t *cls = ship_named("Sovereign");
+    static bc_ship_state_t ship;
+    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Starboard Warp");
+    ASSERT(port >= cls->subsystem_count && star >= cls->subsystem_count);
+
+    /* From above onto the port nacelle */
+    bc_shot_t shot = { { -0.88f, -2.3f, 10.0f }, { -0.88f, -2.3f, -10.0f },
+                       1000.0f, 0.15f, false, false };
+    bc_hits_t hits;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    memset(ship.shield_hp, 0, sizeof(ship.shield_hp));
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(ship.subsystem_hp[port] == 3500.0f);
+    ASSERT(ship.subsystem_hp[star] == 4500.0f);
+
+    /* It is repaired like any other system... */
+    ASSERT(bc_repair_add(&ship, (u8)port));
+    bc_repair_tick(&ship, cls, 1.0f, NULL, 0, NULL);
+    ASSERT(ship.subsystem_hp[port] > 3500.0f);
+
+    /* ...and stays when the ship is lost, unlike the weapon groups. */
+    bc_combat_apply_collision(&ship, cls, 1e6f, &(bc_vec3_t){ 0, 1000, 0 }, 1);
+    ASSERT(!ship.alive);
+    ASSERT(ship.subsystem_hp[port] > 3500.0f && ship.subsystem_hp[star] == 4500.0f);
+
+    /* Every engine that a client lists has a place. */
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *any = &g_reg.ships[s];
+        for (int e = 0; e < any->ser_list.count; e++) {
+            const bc_ss_entry_t *entry = &any->ser_list.entries[e];
+            for (int c = 0; c < entry->child_count; c++) {
+                const bc_subsystem_def_t *ss =
+                    bc_ship_own_part(any, entry->child_hp_index[c]);
+                ASSERT(ss && ss->radius > 0.0f);
+                if (entry->child_hp_index[c] >= any->subsystem_count)
+                    ASSERT(ss->is_targetable && bc_vec3_len(ss->position) > 0.0f);
+            }
+        }
+    }
+}
+
+/* A hurt nacelle goes on the repair list, is repaired with the pace its complexity
+ * allows, and what clients are told of it follows. */
+TEST(a_hurt_nacelle_is_repaired_and_told)
+{
+    static const struct { const char *ship; f32 nacelle, pod; } HEALTH[] = {
+        { "Sovereign", 4500.0f, 3000.0f }, { "Galaxy", 5000.0f, 2600.0f },
+        { "Akira", 4000.0f, 2000.0f }, { "Vorcha", 5000.0f, 3000.0f },
+        { "KessokHeavy", 7000.0f, 5000.0f }, { "Warbird", 4000.0f, 2200.0f },
+    };
+    for (size_t i = 0; i < sizeof(HEALTH) / sizeof(*HEALTH); i++) {
+        const bc_ship_class_t *cls = ship_named(HEALTH[i].ship);
+        int slot = slot_named(cls, "Port Warp"), pod = slot_named(cls, "Port Impulse");
+        f32 max = 0.0f;
+        ASSERT(slot >= 0 && pod >= 0);
+        ASSERT(bc_ship_part(cls, pod, &max) != NULL && max == HEALTH[i].pod);
+        const bc_subsystem_def_t *part = bc_ship_part(cls, slot, &max);
+        ASSERT(part != NULL && max == HEALTH[i].nacelle);
+        ASSERT(part->repair_complexity == 3.0f);
+
+        int entry = -1;
+        for (int e = 0; e < cls->ser_list.count; e++)
+            if (cls->ser_list.entries[e].child_count > 0 &&
+                cls->ser_list.entries[e].child_hp_index[0] == slot) entry = e;
+        ASSERT(entry >= 0);
+
+        static bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+        ASSERT(ship.subsystem_hp[slot] == max);
+        ship.subsystem_hp[slot] = max * 0.5f;
+        bc_repair_auto_queue(&ship, cls);
+        ASSERT_EQ_INT(ship.repair_count, 1);
+        ASSERT_EQ_INT(ship.repair_queue[0], slot);
+
+        int told[2];
+        for (int after = 0; after < 2; after++) {
+            u8 buf[128], next = 0;
+            int len = bc_ship_build_health_update(&ship, cls, 1.0f, (u8)entry, &next, true,
+                                                  buf, (int)sizeof(buf));
+            /* The place in the list, the group's health, then the children's */
+            ASSERT(len > 13);
+            ASSERT_EQ_INT(buf[10], entry);
+            told[after] = buf[12];
+            if (after) break;
+            f32 was = ship.subsystem_hp[slot];
+            bc_repair_tick(&ship, cls, 60.0f, NULL, 0, NULL);
+            f32 gain = fminf(cls->max_repair_points * 60.0f / 3.0f, max - was);
+            ASSERT(fabsf(ship.subsystem_hp[slot] - was - gain) < 0.1f);
+        }
+        ASSERT(told[0] >= 126 && told[0] <= 128);
+        ASSERT(told[1] > told[0]);
+    }
+}
+
+/* === A fight that was recorded === */
+
+typedef struct {
+    f32 core, hull, tractor, tubes, gone_at;
+    bool others_whole;
+} outcome_t;
+
+static f32 percent(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int slot)
+{
+    f32 max = 1.0f;
+    bc_ship_part(cls, slot, &max);
+    return ship->subsystem_hp[slot] / max * 100.0f;
+}
+
+static void hit(bc_ship_state_t *target, const bc_ship_class_t *cls, const bc_shot_t *shot)
+{
+    f32 before[BC_MAX_SUBSYSTEMS];
+    bc_hits_t hits;
+    memcpy(before, target->subsystem_hp, sizeof(before));
+    bc_combat_apply_shot(target, cls, shot, &hits);
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        if (target->subsystem_hp[i] < before[i] && target->subsystem_hp[i] > 0.0f)
+            bc_repair_add(target, (u8)i);
+}
+
+/* A Vor'cha 15 behind a Sovereign holds its beam on the middle of it, with two
+ * cannons and a torpedo now and then, as in the lab's fight for the teams: the times
+ * are of one of its runs, up to the torpedo that ended it. */
+static outcome_t fight(void)
+{
+    static const f32 PULSES[] = {       /* a hit by each cannon */
+        37.95f, 38.95f, 39.94f, 40.92f, 43.38f, 46.34f, 49.2f, 52.61f, 55.58f,
+        58.55f, 61.45f, 64.48f, 67.7f };
+    static const f32 TORPEDOES[] = { 38.45f, 39.11f };
+    const bc_ship_class_t *vorcha = ship_named("Vorcha"), *cls = ship_named("Sovereign");
+    static bc_ship_state_t shooter, target;
+    bc_ship_init(&shooter, vorcha, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&target, cls, 1, bc_make_ship_id(1), 1, 1);
+    bc_ship_shuffle_clocks(&shooter);
+    bc_ship_place(&target, 0.0f, 15.0f, 0.0f);
+
+    int bank = 0;
+    for (int i = 0, n = 0; i < vorcha->subsystem_count; i++) {
+        bool beam = strcmp(vorcha->subsystems[i].type, "phaser") == 0;
+        if (beam) bank = n;
+        if (beam || strcmp(vorcha->subsystems[i].type, "pulse_weapon") == 0) n++;
+    }
+    const bc_projectile_def_t *torpedo = bc_registry_get_torpedo(&g_reg, vorcha, 0);
+
+    const f32 dt = 1.0f / 30.0f;
+    outcome_t out = { 0 };
+    f32 charge = 0.0f;
+    size_t pulse = 0, torp = 0;
+    int tractor = slot_named(cls, "Aft Tractor 1");
+    for (f32 t = 29.72f; t < 69.0f; t += dt) {
+        f32 hits[BC_MAX_PHASER_BANKS] = { 0 };
+        shooter.phaser_aim = t < 36.0f ? cls->subsystems[bc_ship_hull_index(cls)].position
+                                       : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+        if (t < 35.7f || t >= 37.69f)
+            bc_combat_phaser_hold_tick(&shooter, vorcha, &target, dt, hits);
+        else
+            bc_combat_phaser_release(&shooter, vorcha, &target, hits);
+        for (charge += dt; charge >= 0.33f; charge -= 0.33f)
+            bc_combat_charge_tick(&shooter, vorcha, 1.0f, 0.33f);
+        if (hits[bank] > 0.0f) {
+            bc_shot_t beam = { bc_combat_bank_position(&shooter, vorcha, bank),
+                               bc_combat_ship_to_world(&target, shooter.phaser_aim),
+                               hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
+                               false, false };
+            bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(beam.to, beam.from));
+            beam.to = bc_vec3_add(beam.to, bc_vec3_scale(way, 10.0f));
+            hit(&target, cls, &beam);
+        }
+        if (pulse < sizeof(PULSES) / sizeof(*PULSES) && t >= PULSES[pulse]) {
+            pulse++;
+            for (int i = 0; i < vorcha->subsystem_count; i++) {
+                const bc_subsystem_def_t *gun = &vorcha->subsystems[i];
+                if (strcmp(gun->type, "pulse_weapon") != 0) continue;
+                const bc_projectile_def_t *kind =
+                    bc_registry_find_projectile(&g_reg, gun->projectile);
+                bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(target.pos,
+                                                              gun->damage_point));
+                bc_shot_t shot = { gun->damage_point,
+                                   bc_vec3_add(target.pos, bc_vec3_scale(way, 10.0f)),
+                                   kind->damage * BC_PULSE_DAMAGE,
+                                   kind->damage_radius_factor, true, false };
+                hit(&target, cls, &shot);
+            }
+        }
+        if (torp < 2 && t >= TORPEDOES[torp]) {
+            torp++;
+            bc_vec3_t from = vorcha->subsystems[slot_named(vorcha, "Fwd Torpedo 1")]
+                                 .damage_point;
+            bc_shot_t shot = { from, { 0.0f, 25.0f, 0.0f }, torpedo->damage,
+                               torpedo->damage_radius_factor, true, false };
+            hit(&target, cls, &shot);
+        }
+        bc_combat_shield_tick(&target, cls, 1.0f, dt);
+        bc_repair_tick(&target, cls, dt, NULL, 0, NULL);
+        if (out.gone_at == 0.0f && target.subsystem_hp[tractor] <= 0.0f) out.gone_at = t;
+    }
+    int core = slot_named(cls, "Warp Core"), hull = bc_ship_hull_index(cls);
+    out.core = percent(&target, cls, core);
+    out.hull = percent(&target, cls, hull);
+    out.tractor = percent(&target, cls, tractor);
+    out.tubes = fminf(percent(&target, cls, slot_named(cls, "Aft Torpedo 1")),
+                      percent(&target, cls, slot_named(cls, "Aft Torpedo 2")));
+    out.others_whole = true;
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+        f32 max;
+        if (i == core || i == hull || i == tractor || !bc_ship_part(cls, i, &max)) continue;
+        if (target.subsystem_hp[i] < max) {
+            out.others_whole = false;
+            const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+            printf("    %s %.1f\n", ss ? ss->name : "?", percent(&target, cls, i));
+        }
+    }
+    return out;
+}
+
+TEST(a_sovereign_loses_what_it_lost_on_a_stock_server)
+{
+    f32 low = 100.0f, high = 0.0f;
+    srand(1);
+    for (int run = 0; run < 9; run++) {
+        outcome_t o = fight();
+        printf("    core %.1f hull %.1f tractor %.1f (gone %.1f s) aft tubes %.1f\n",
+               o.core, o.hull, o.tractor, o.gone_at, o.tubes);
+        ASSERT(o.tractor == 0.0f);
+        ASSERT(o.tubes == 100.0f);
+        ASSERT(o.others_whole);
+        low = fminf(low, o.core);
+        high = fmaxf(high, o.core);
+    }
+    /* Never twice the same */
+    ASSERT(high - low > 0.5f);
+}
+
+/* The same two ships, the shields switched off, and the beam held for 5 seconds on the
+ * middle of the hull, which lies lower. Six times over a stock server took 921 to 974
+ * points off the hull, both nacelles (4500) and the second aft tractor (1500), and
+ * nothing off anything else. */
+TEST(a_beam_from_astern_hurts_both_nacelles)
+{
+    const bc_ship_class_t *vorcha = ship_named("Vorcha"), *cls = ship_named("Sovereign");
+    static bc_ship_state_t shooter, target;
+    int hull = bc_ship_hull_index(cls);
+    srand(2);
+    for (int run = 0; run < 6; run++) {
+        bc_ship_init(&shooter, vorcha, 0, bc_make_ship_id(0), 0, 0);
+        bc_ship_init(&target, cls, 1, bc_make_ship_id(1), 1, 1);
+        bc_ship_shuffle_clocks(&shooter);
+        bc_ship_place(&target, 0.0f, 15.0f, 0.0f);
+        memset(target.shield_hp, 0, sizeof(target.shield_hp));
+        shooter.phaser_aim = cls->subsystems[hull].position;
+        f32 hits[BC_MAX_PHASER_BANKS];
+        for (int step = 0; step <= 150; step++) {
+            if (step < 150)
+                bc_combat_phaser_hold_tick(&shooter, vorcha, &target, 1.0f / 30.0f, hits);
+            else
+                bc_combat_phaser_release(&shooter, vorcha, &target, hits);
+            for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+                if (hits[bank] <= 0.0f) continue;
+                bc_vec3_t from = bc_combat_bank_position(&shooter, vorcha, bank);
+                bc_vec3_t aim = bc_combat_ship_to_world(&target, shooter.phaser_aim);
+                bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
+                bc_shot_t shot = { from, bc_vec3_add(aim, bc_vec3_scale(way, 10.0f)),
+                                   hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
+                                   false, false };
+                bc_hits_t done;
+                bc_combat_apply_shot(&target, cls, &shot, &done);
+            }
+        }
+        f32 lost = cls->hull_hp - target.hull_hp;
+        printf("    %.0f points, nacelles %.1f\n", lost,
+               percent(&target, cls, slot_named(cls, "Port Warp")));
+        ASSERT(lost > 900.0f && lost < 1000.0f);
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+            f32 max;
+            const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+            if (!bc_ship_part(cls, i, &max)) continue;
+            bool hurt = i == hull || (ss && (strcmp(ss->name, "Port Warp") == 0 ||
+                                             strcmp(ss->name, "Starboard Warp") == 0 ||
+                                             strcmp(ss->name, "Aft Tractor 2") == 0));
+            ASSERT(fabsf(max - target.subsystem_hp[i] - (hurt ? lost : 0.0f)) < 0.1f);
+        }
+    }
+}
+
+TEST_MAIN_BEGIN()
+    RUN(load_registry);
+    RUN(every_bank_has_its_ships_beam_size);
+    RUN(a_bank_without_a_size_has_the_games_default);
+    RUN(shots_along_a_hull_meet_it_where_it_is);
+    RUN(a_system_outside_the_hull_is_hurt_on_it);
+    RUN(stock_systems_are_on_or_in_their_hulls);
+    RUN(weapon_groups_are_never_hit);
+    RUN(pods_and_nacelles_are_hit_at_their_place);
+    RUN(a_hurt_nacelle_is_repaired_and_told);
+    RUN(a_sovereign_loses_what_it_lost_on_a_stock_server);
+    RUN(a_beam_from_astern_hurts_both_nacelles);
+TEST_MAIN_END()

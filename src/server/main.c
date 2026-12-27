@@ -411,6 +411,9 @@ int main(int argc, char **argv)
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
 
+    /* Places to come back at, and the clocks of the phasers */
+    srand((unsigned)bc_ms_now());
+
     /* Initialize session stats */
     memset(&g_stats, 0, sizeof(g_stats));
     g_stats.start_time = bc_ms_now();
@@ -997,6 +1000,7 @@ int main(int argc, char **argv)
                     int gs = i > 0 ? i - 1 : 0;
                     bc_ship_init(&rp->ship, rcls, rp->respawn_class,
                                  bc_make_ship_id(gs), (u8)i, team_id);
+                    bc_ship_shuffle_clocks(&rp->ship);
                     f32 spawn_x = (f32)(rand() % 4001) - 2000.0f;
                     f32 spawn_y = (f32)(rand() % 1001) - 500.0f;
                     f32 spawn_z = (f32)(rand() % 4001) - 2000.0f;

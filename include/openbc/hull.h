@@ -11,6 +11,11 @@
 bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
                    bc_vec3_t *point);
 
+/* Set the damage_point of every system. One that lies outside the hull is hurt where
+ * the way from it to the middle of the ship first meets the hull. Where the survey is
+ * too coarse to tell, it stays at its position. */
+void bc_hull_place_systems(bc_ship_class_t *cls);
+
 /* The shields are a bubble around the ship: an ellipsoid the shape of the hull's box.
  * Which facing does a shot meet first, coming in or, from within, going out? -1 if it
  * does not get there. point may be NULL. */

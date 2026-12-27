@@ -30,6 +30,16 @@ TEST(load_registry)
     ASSERT(g_galaxy != NULL);
 }
 
+/* Open fire at once, and discharge for the first time 0.05 s after the beam is charged
+ * up: the full 5 of a bank are then 4.75 s on target. */
+static void set_clocks(void)
+{
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+        g_shooter.phaser_look[i] = BC_BEAM_STEP_SEC;
+        g_shooter.phaser_drain[i] = 2.0f * BC_BEAM_STEP_SEC - BC_BEAM_CHARGE_SEC - 0.05f;
+    }
+}
+
 /* Two Galaxies, the shooter at the origin facing +Y, the target at (x, y, z). */
 static void face_off(f32 x, f32 y, f32 z)
 {
@@ -41,6 +51,7 @@ static void face_off(f32 x, f32 y, f32 z)
     g_target.pos = (bc_vec3_t){x, y, z};
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
         g_shooter.phaser_charge[i] = 5.0f;
+    set_clocks();
 }
 
 /* Hold the phasers for a time, and let go. Returns all the damage. */
@@ -179,6 +190,8 @@ TEST(one_bank_does_what_it_did_on_a_stock_server)
     g_shooter.up = (bc_vec3_t){0, 0, 1};
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) g_shooter.phaser_charge[i] = 0.0f;
     g_shooter.phaser_charge[1] = 5.0f;
+    set_clocks();
+    g_shooter.phaser_drain[1] += 0.04f;         /* as it was that time */
     f32 total = 0.0f;
     int lumps = 0;
     for (int i = 0; i < 700; i++) {
@@ -186,11 +199,11 @@ TEST(one_bank_does_what_it_did_on_a_stock_server)
                                                 0.01f, NULL);
         if (damage <= 0.0f) continue;
         total += damage;
-        if (++lumps <= 9) ASSERT(near(damage, 75.1f, 2.0f));
+        if (++lumps <= 9) ASSERT(near(damage, 75.1f, 0.2f));
     }
     g_galaxy = galaxy;
     ASSERT_EQ_INT(lumps, 10);
-    ASSERT(near(total, 9 * 75.1f + 25.4f, 15.0f));
+    ASSERT(near(total, 9 * 75.1f + 25.4f, 8.0f));
 }
 
 /* When a bank is spent the next one takes over, with a beam of its own. */
@@ -200,7 +213,7 @@ TEST(the_next_bank_takes_over)
     f32 one = fire(1.0f + BEAM_RISE);
     face_off(0, 30, 0);
     f32 all = fire(4 * (5.0f + BC_BEAM_CHARGE_SEC) + 2.0f);
-    ASSERT(near(all, 4 * 4.75f * one, one * 0.4f));
+    ASSERT(all > 4 * 4.69f * one && all < 4 * 5.04f * one);
     ASSERT(!bc_combat_phasers_ready(&g_shooter, g_galaxy, &g_target));
 }
 
@@ -226,6 +239,96 @@ TEST(damage_comes_every_half_second)
     face_off(0, 30, 0);
     ASSERT(fire(BEAM_RISE - 0.05f) == 0.0f);
     ASSERT(fire(BEAM_RISE + 0.2f) > 0.0f);      /* the rest, on letting go */
+}
+
+/* A beam does whole lumps of half a second, however long the server's steps are, and
+ * the rest is not lost. */
+TEST(lumps_are_the_same_at_any_tick_rate)
+{
+    static const f32 steps[] = { 0.001f, 0.01f, STEP, 0.1f };
+    f32 lump = 0.0f, bank = 0.0f;
+    for (int i = 0; i < g_galaxy->subsystem_count; i++)
+        if (strcmp(g_galaxy->subsystems[i].type, "phaser") == 0)
+            bank = g_galaxy->subsystems[i].max_damage;
+    lump = bank * 0.5f * BC_BEAM_DAMAGE_SEC;
+    for (int s = 0; s < 4; s++) {
+        face_off(0, 30, 0);
+        int lumps = 0;
+        for (f32 t = 0.0f; t < BEAM_RISE + 2.2f; t += steps[s]) {
+            f32 damage = bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target,
+                                                    steps[s], NULL);
+            if (damage > 0.0f) {
+                lumps++;
+                ASSERT(near(damage, lump, 0.01f));
+            }
+        }
+        ASSERT_EQ_INT(lumps, 4);
+    }
+}
+
+/* Every bank has a clock that says when it may open fire, once in 0.33 s, and one by
+ * which it is discharged, in steps of 0.33 s. They start anywhere. */
+TEST(banks_keep_time_by_clocks_of_their_own)
+{
+    /* When it opens fire: no charge is lost before, and the lump comes later. */
+    f32 first[2];
+    for (int late = 0; late < 2; late++) {
+        face_off(0, 30, 0);
+        for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
+            if (late) g_shooter.phaser_look[i] = 0.0f;
+        f32 t = 0.0f;
+        while (t < 3.0f && bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target,
+                                                      0.01f, NULL) <= 0.0f)
+            t += 0.01f;
+        first[late] = t;
+    }
+    /* The bank that fired last is asked twice in a round, so it waits half as long. */
+    ASSERT(near(first[1] - first[0], 0.5f * BC_BEAM_STEP_SEC, 0.015f));
+
+    /* How long it lasts: 15 whole steps, and up to one more. */
+    f32 spent[2];
+    for (int late = 0; late < 2; late++) {
+        face_off(0, 30, 0);
+        for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+            if (i != 1) g_shooter.phaser_charge[i] = 0.0f;
+            g_shooter.phaser_drain[i] = late ? 0.32f : 0.30f;
+        }
+        spent[late] = 0.0f;
+        for (int i = 0; i < 700; i++)
+            spent[late] += bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target,
+                                                      0.01f, NULL);
+        ASSERT(g_shooter.phaser_charge[1] == 0.0f);
+    }
+    f32 second = spent[0] / 4.71f;              /* first loss at 0.36 s */
+    ASSERT(near(spent[1] / second, 5.02f, 0.03f));  /* at 0.67 s, not at 0.34 */
+
+    /* One step takes 0.33 off the charge at once. */
+    face_off(0, 30, 0);
+    f32 charge = 5.0f;
+    int steps = 0;
+    for (int i = 0; i < 100; i++) {
+        bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target, 0.01f, NULL);
+        f32 now = g_shooter.phaser_charge[g_shooter.phaser_last];
+        if (now == charge) continue;
+        ASSERT(near(charge - now, 0.33f, 0.001f));
+        charge = now;
+        steps++;
+    }
+    ASSERT_EQ_INT(steps, 2);
+
+    /* The clocks a server starts with are spread over the step. */
+    f32 low = 1.0f, high = 0.0f;
+    for (int n = 0; n < 50; n++) {
+        bc_ship_shuffle_clocks(&g_shooter);
+        for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+            f32 look = g_shooter.phaser_look[i], drain = g_shooter.phaser_drain[i];
+            ASSERT(look >= 0.0f && look <= BC_BEAM_STEP_SEC);
+            ASSERT(drain >= 0.0f && drain <= BC_BEAM_STEP_SEC);
+            low = fminf(low, fminf(look, drain));
+            high = fmaxf(high, fmaxf(look, drain));
+        }
+    }
+    ASSERT(low < 0.02f && high > BC_BEAM_STEP_SEC - 0.02f);
 }
 
 TEST(range_power_setting_and_wear_weaken_phasers)
@@ -266,9 +369,11 @@ TEST(banks_fire_until_their_charge_is_gone)
     ASSERT(near(total, second * 4.75f, second * 0.05f));
 
     /* Below min_firing_charge (3) a bank does not start again... */
+    set_clocks();
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) g_shooter.phaser_charge[i] = 2.9f;
     ASSERT(fire(1.0f) == 0.0f);
     /* ...and from there on it does. */
+    set_clocks();
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) g_shooter.phaser_charge[i] = 3.0f;
     ASSERT(fire(1.0f) > 0.0f);
 }
@@ -463,6 +568,8 @@ TEST_MAIN_BEGIN()
     RUN(one_bank_does_what_it_did_on_a_stock_server);
     RUN(the_next_bank_takes_over);
     RUN(damage_comes_every_half_second);
+    RUN(lumps_are_the_same_at_any_tick_rate);
+    RUN(banks_keep_time_by_clocks_of_their_own);
     RUN(range_power_setting_and_wear_weaken_phasers);
     RUN(banks_fire_until_their_charge_is_gone);
     RUN(firing_banks_do_not_recharge);

@@ -1,6 +1,8 @@
 #include "openbc/ship_state.h"
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
+#include "openbc/combat.h"
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
@@ -101,6 +103,14 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->weapon_tick_accum = 0.0f;
 }
 
+void bc_ship_shuffle_clocks(bc_ship_state_t *ship)
+{
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+        ship->phaser_look[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
+        ship->phaser_drain[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
+    }
+}
+
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
 {
     ship->pos = (bc_vec3_t){ x, y, z };
@@ -155,13 +165,23 @@ void bc_ship_set_hull_hp(bc_ship_state_t *ship,
     if (idx >= 0) ship->subsystem_hp[idx] = hp;
 }
 
+const bc_subsystem_def_t *bc_ship_own_part(const bc_ship_class_t *cls, int hp_index)
+{
+    if (hp_index >= 0 && hp_index < cls->subsystem_count && hp_index < BC_MAX_SUBSYSTEMS)
+        return &cls->subsystems[hp_index];
+    for (int i = 0; i < cls->engine_count; i++)
+        if (cls->engine_slot[i] == hp_index) return &cls->engines[i];
+    return NULL;
+}
+
 const bc_subsystem_def_t *bc_ship_part(const bc_ship_class_t *cls,
                                        int hp_index, f32 *max)
 {
     if (hp_index < 0 || hp_index >= BC_MAX_SUBSYSTEMS) return NULL;
-    if (hp_index < cls->subsystem_count) {
-        *max = cls->subsystems[hp_index].max_condition;
-        return &cls->subsystems[hp_index];
+    const bc_subsystem_def_t *own = bc_ship_own_part(cls, hp_index);
+    if (own) {
+        *max = own->max_condition;
+        return own;
     }
 
     const bc_ss_list_t *sl = &cls->ser_list;

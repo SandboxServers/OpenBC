@@ -1,6 +1,8 @@
 #include "openbc/ship_data.h"
 #include "openbc/json_parse.h"
 #include "openbc/movement.h"
+#include "openbc/hull.h"
+#include "openbc/combat.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +58,7 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     copy_str(ss->name, sizeof(ss->name), json_get(obj, "name"));
     copy_str(ss->type, sizeof(ss->type), json_get(obj, "type"));
     ss->position = read_vec3(json_get(obj, "position"));
+    ss->damage_point = ss->position;
     ss->radius = (f32)json_number(json_get(obj, "radius"));
     ss->max_condition = (f32)json_number(json_get(obj, "max_condition"));
     ss->disabled_pct = (f32)json_number(json_get(obj, "disabled_pct"));
@@ -70,6 +73,8 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->recharge_rate = (f32)json_number(json_get(obj, "recharge_rate"));
     ss->discharge_rate = (f32)json_number(json_get(obj, "discharge_rate"));
     ss->max_damage_distance = (f32)json_number(json_get(obj, "max_damage_distance"));
+    ss->damage_radius_factor = (f32)json_number(json_get(obj, "damage_radius_factor"));
+    if (ss->damage_radius_factor <= 0.0f) ss->damage_radius_factor = BC_PHASER_HIT_RADIUS;
     ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
     copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
 
@@ -113,6 +118,7 @@ static void centre_phaser_bank(bc_subsystem_def_t *ss)
     ss->position = bc_vec3_add(ss->position,
         bc_vec3_add(bc_vec3_scale(ss->forward, cosf(middle) * ss->length),
                     bc_vec3_scale(right, sinf(middle) * ss->width)));
+    ss->damage_point = ss->position;
 }
 
 static bool load_vec3(const json_value_t *arr, bc_vec3_t *out)
@@ -224,6 +230,16 @@ static u8 parse_part(const bc_ship_class_t *ship, const json_value_t *obj,
     }
     used[part] = true;
     return (u8)part;
+}
+
+/* A pod or nacelle. Without a place in the data, as in older mods, nothing hits it. */
+static void load_engine(bc_ship_class_t *ship, const json_value_t *obj, int slot)
+{
+    bc_vec3_t at;
+    if (ship->engine_count >= BC_MAX_ENGINE_PARTS ||
+        !load_vec3(json_get(obj, "position"), &at)) return;
+    load_subsystem(&ship->engines[ship->engine_count], obj);
+    ship->engine_slot[ship->engine_count++] = slot;
 }
 
 /* Load the serialization list: one entry per top-level system, in JSON order,
@@ -346,6 +362,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                     }
                     cidx = next_hp_slot;
                     cmax = (f32)json_number(json_get(child_obj, "max_condition"));
+                    load_engine(ship, child_obj, cidx);
                     next_hp_slot++;
                 }
                 e->child_hp_index[e->child_count] = cidx;
@@ -602,6 +619,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                     memset(&ship->hull, 0, sizeof(ship->hull));
                 }
                 json_free(hull_obj);
+                bc_hull_place_systems(ship);
             }
 
             /* power.json */

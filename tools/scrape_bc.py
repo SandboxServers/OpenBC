@@ -165,6 +165,10 @@ def _system_key(type_cat, prop):
     return None
 
 
+ENGINE_CHILD_KEYS = ("position", "radius", "disabled_pct", "is_targetable",
+                     "repair_complexity")
+
+
 def build_serialization_list(text, name_to_prop):
     """
     Build the ordered serialization list from a hardpoint file's LoadPropertySet().
@@ -238,6 +242,9 @@ def build_serialization_list(text, name_to_prop):
             if prop.get("type") == "engine":
                 ep = prop.get("ep_type", "EP_IMPULSE")  # default: impulse
                 child_entry["engine_type"] = "warp" if "WARP" in ep else "impulse"
+                # Not in subsystems.json, so what a hit on one needs is here.
+                for key in ENGINE_CHILD_KEYS:
+                    child_entry[key] = prop[key]
             ser_list[idx].setdefault("children", []).append(child_entry)
         else:
             print(f"  WARNING: no parent for child '{name}' "
@@ -403,6 +410,8 @@ def scrape_hardpoint(filepath):
                 if module:
                     subsys["projectile"] = module.group(1).split(".")[-1]
             if category == "phaser":
+                subsys["damage_radius_factor"] = parse_float(
+                    get_set("SetDamageRadiusFactor", "0.25"))    # the game's default
                 subsys["length"] = parse_float(get_set("SetLength", "0"))
                 subsys["width"] = parse_float(get_set("SetWidth", "0"))
 

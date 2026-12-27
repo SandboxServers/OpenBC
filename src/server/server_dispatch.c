@@ -789,7 +789,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
     pulse.damage *= BC_PULSE_DAMAGE;
     bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot, aimed ? ev->target_id : -1,
                      centre, aimed ? &target : NULL,
-                     bc_combat_ship_to_world(ship, weapon->position),
+                     bc_combat_ship_to_world(ship, weapon->damage_point),
                      bc_vec3_normalize(vel), bc_vec3_len(vel));
     return true;
 }
@@ -839,8 +839,8 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         bc_vec3_t aim = shooter->phaser_aim;
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
         if (slot < 0) continue;
-        apply_weapon_damage(shooter_slot, slot, hits[bank], BC_PHASER_HIT_RADIUS,
-                            from, aim, WEAPON_PHASERS);
+        apply_weapon_damage(shooter_slot, slot, hits[bank],
+                            bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS);
     }
 }
 
@@ -1014,7 +1014,10 @@ static void note_system_switch(int peer_slot, const u8 *payload, int len)
 void bc_phaser_hold_step(int shooter_slot, f32 dt)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
-    if (shooter->ship.phaser_target_id < 0) return;
+    if (shooter->ship.phaser_target_id < 0) {
+        bc_combat_phaser_idle_tick(&shooter->ship, dt);
+        return;
+    }
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
@@ -1978,6 +1981,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 bc_ship_init(&peer->ship, cls, cidx,
                              bhdr.object_id,
                              (u8)peer_slot, team_id);
+                bc_ship_shuffle_clocks(&peer->ship);
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
                 peer->class_index = cidx;
                 peer->has_ship = true;

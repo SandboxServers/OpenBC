@@ -170,6 +170,7 @@
       -1.134464,
       0.349066
     ],
+    "damage_radius_factor": 0.15,
     "length": 0.001,
     "width": 0.001
   },
@@ -212,6 +213,7 @@
       -0.698132,
       1.221731
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.02,
     "width": 0.02
   },
@@ -254,6 +256,7 @@
       -0.698132,
       1.221731
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.02,
     "width": 0.02
   },
@@ -296,6 +299,7 @@
       0.087266,
       0.610865
     ],
+    "damage_radius_factor": 0.1,
     "length": 0.02,
     "width": 0.02
   }
