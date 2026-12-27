@@ -2,7 +2,7 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 12000,
+    "max_condition": 18000,
     "part": 1
   },
   {
@@ -21,7 +21,7 @@
   {
     "format": "powered",
     "name": "Disruptor Beams",
-    "max_condition": 5000,
+    "max_condition": 1600,
     "normal_power": 50,
     "children": [
       {
@@ -35,7 +35,7 @@
   {
     "format": "powered",
     "name": "Disruptor Cannons",
-    "max_condition": 5000,
+    "max_condition": 3200,
     "normal_power": 150,
     "children": [
       {
@@ -53,7 +53,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 5000,
+    "max_condition": 4400,
     "normal_power": 150,
     "children": [
       {
@@ -75,7 +75,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 6000,
     "normal_power": 100,
     "children": [
       {
@@ -113,7 +113,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 0,
     "children": [
       {
@@ -151,7 +151,7 @@
   {
     "format": "powered",
     "name": "Cloaking Device",
-    "max_condition": 6000,
+    "max_condition": 2000,
     "normal_power": 700,
     "power_mode": 2,
     "part": 19
@@ -159,7 +159,7 @@
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 6000,
+    "max_condition": 7000,
     "normal_power": 100,
     "power_mode": 0,
     "part": 20
@@ -167,7 +167,7 @@
   {
     "format": "powered",
     "name": "Repair System",
-    "max_condition": 7000,
+    "max_condition": 800,
     "normal_power": 1,
     "power_mode": 0,
     "part": 21
@@ -175,7 +175,7 @@
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 2400,
     "normal_power": 700,
     "children": [
       {

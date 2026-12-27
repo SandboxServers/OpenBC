@@ -2,19 +2,19 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 16000,
+    "max_condition": 18000,
     "part": 1
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 8000,
+    "max_condition": 7000,
     "part": 2
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 8000,
     "normal_power": 200,
     "children": [
       {
@@ -52,7 +52,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 0,
     "children": [
       {
@@ -90,7 +90,7 @@
   {
     "format": "powered",
     "name": "Positron Beams",
-    "max_condition": 8000,
+    "max_condition": 9000,
     "normal_power": 200,
     "children": [
       {
@@ -150,7 +150,7 @@
   {
     "format": "powered",
     "name": "Repair System",
-    "max_condition": 8000,
+    "max_condition": 3000,
     "normal_power": 50,
     "power_mode": 0,
     "part": 13
@@ -165,7 +165,7 @@
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 200,
     "power_mode": 0,
     "part": 15
@@ -173,7 +173,7 @@
   {
     "format": "powered",
     "name": "Cloaking Device",
-    "max_condition": 7000,
+    "max_condition": 2000,
     "normal_power": 1300,
     "power_mode": 2,
     "part": 22

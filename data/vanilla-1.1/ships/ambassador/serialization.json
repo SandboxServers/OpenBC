@@ -8,14 +8,14 @@
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 10000,
+    "max_condition": 9000,
     "normal_power": 200,
     "part": 2
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 6000,
+    "max_condition": 7000,
     "normal_power": 50,
     "power_mode": 0,
     "part": 3
@@ -29,7 +29,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 1200,
     "normal_power": 100,
     "children": [
       {
@@ -109,7 +109,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 3000,
     "normal_power": 0,
     "children": [
       {
@@ -147,7 +147,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 5000,
+    "max_condition": 8800,
     "normal_power": 100,
     "children": [
       {
@@ -173,7 +173,7 @@
   {
     "format": "powered",
     "name": "Engineering",
-    "max_condition": 7000,
+    "max_condition": 11000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 20
@@ -181,13 +181,13 @@
   {
     "format": "base",
     "name": "Bridge",
-    "max_condition": 9000,
+    "max_condition": 11000,
     "part": 21
   },
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 4000,
     "normal_power": 600,
     "children": [
       {

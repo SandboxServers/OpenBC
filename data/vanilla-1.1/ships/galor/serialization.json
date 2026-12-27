@@ -2,26 +2,26 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 8000,
+    "max_condition": 5000,
     "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000,
+    "max_condition": 6000,
     "part": 2,
     "normal_power": 200
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 5000,
+    "max_condition": 3200,
     "part": 3
   },
   {
     "format": "powered",
     "name": "Compressors",
-    "max_condition": 5000,
+    "max_condition": 800,
     "normal_power": 150,
     "children": [
       {
@@ -47,7 +47,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 3000,
+    "max_condition": 400,
     "normal_power": 50,
     "children": [
       {
@@ -61,7 +61,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 1200,
     "normal_power": 50,
     "children": [
       {
@@ -99,7 +99,7 @@
   {
     "format": "powered",
     "name": "Warp Engine",
-    "max_condition": 4000,
+    "max_condition": 3000,
     "normal_power": 0,
     "children": [
       {
@@ -123,7 +123,7 @@
   {
     "format": "powered",
     "name": "Repair Subsystem",
-    "max_condition": 5000,
+    "max_condition": 1000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 15

@@ -23,13 +23,13 @@
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 6000,
+    "max_condition": 5000,
     "part": 4
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 4000,
     "normal_power": 50,
     "children": [
       {
@@ -67,7 +67,7 @@
   {
     "format": "powered",
     "name": "Phasers",
-    "max_condition": 8000,
+    "max_condition": 2400,
     "normal_power": 200,
     "children": [
       {
@@ -109,7 +109,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 7000,
+    "max_condition": 5000,
     "normal_power": 0,
     "children": [
       {
@@ -147,7 +147,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 5000,
+    "max_condition": 1000,
     "normal_power": 100,
     "children": [
       {
@@ -181,7 +181,7 @@
   {
     "format": "powered",
     "name": "Engineering",
-    "max_condition": 7000,
+    "max_condition": 5000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 13
@@ -189,7 +189,7 @@
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 1500,
     "normal_power": 600,
     "children": [
       {
@@ -207,7 +207,7 @@
   {
     "format": "base",
     "name": "Bridge",
-    "max_condition": 9000,
+    "max_condition": 8000,
     "part": 31
   }
 ]

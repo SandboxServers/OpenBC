@@ -3,7 +3,7 @@
     "format": "base",
     "name": "Hull",
     "part": 1,
-    "max_condition": 12000
+    "max_condition": 15000
   },
   {
     "format": "power",
@@ -15,7 +15,7 @@
     "format": "base",
     "name": "Shield Generator",
     "part": 3,
-    "max_condition": 10000,
+    "max_condition": 12000,
     "normal_power": 400
   },
   {
@@ -30,7 +30,7 @@
     "format": "powered",
     "name": "Torpedoes",
     "part": 5,
-    "max_condition": 6000,
+    "max_condition": 8000,
     "normal_power": 100,
     "children": [
       {
@@ -64,7 +64,7 @@
     "format": "powered",
     "name": "Phasers",
     "part": 12,
-    "max_condition": 8000,
+    "max_condition": 4000,
     "normal_power": 300,
     "children": [
       {
@@ -105,7 +105,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 2400,
     "normal_power": 150,
     "children": [
       {
@@ -157,7 +157,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 500,
     "normal_power": 0,
     "children": [
       {
@@ -222,13 +222,13 @@
     "format": "base",
     "name": "Bridge",
     "part": 31,
-    "max_condition": 10000
+    "max_condition": 12000
   },
   {
     "format": "powered",
     "name": "Engineering",
     "part": 32,
-    "max_condition": 8000,
+    "max_condition": 12000,
     "normal_power": 1,
     "power_mode": 0
   }

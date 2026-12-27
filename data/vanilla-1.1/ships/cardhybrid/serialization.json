@@ -2,19 +2,19 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 12000,
+    "max_condition": 11000,
     "part": 1
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 7000,
+    "max_condition": 6000,
     "part": 2
   },
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 5000,
+    "max_condition": 500,
     "normal_power": 100,
     "children": [
       {
@@ -36,7 +36,7 @@
   {
     "format": "powered",
     "name": "Repair System",
-    "max_condition": 7000,
+    "max_condition": 1000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 4
@@ -51,7 +51,7 @@
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 7000,
+    "max_condition": 8000,
     "normal_power": 100,
     "power_mode": 0,
     "part": 6
@@ -59,7 +59,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 500,
     "normal_power": 100,
     "children": [
       {
@@ -97,7 +97,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 12000,
     "normal_power": 0,
     "children": [
       {
@@ -149,7 +149,7 @@
   {
     "format": "powered",
     "name": "Beams",
-    "max_condition": 7000,
+    "max_condition": 600,
     "normal_power": 300,
     "children": [
       {
@@ -187,7 +187,7 @@
   {
     "format": "powered",
     "name": "Disruptor Cannons",
-    "max_condition": 5000,
+    "max_condition": 2400,
     "normal_power": 100,
     "children": [
       {
@@ -201,7 +201,7 @@
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 1500,
     "normal_power": 400,
     "children": [
       {

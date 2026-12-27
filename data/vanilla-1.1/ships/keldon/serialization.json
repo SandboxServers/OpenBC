@@ -2,7 +2,7 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 9000,
+    "max_condition": 6000,
     "part": 1
   },
   {
@@ -15,13 +15,13 @@
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 6000,
+    "max_condition": 4000,
     "part": 3
   },
   {
     "format": "powered",
     "name": "Compressors",
-    "max_condition": 5000,
+    "max_condition": 1200,
     "normal_power": 200,
     "children": [
       {
@@ -47,7 +47,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 4000,
+    "max_condition": 3600,
     "normal_power": 70,
     "children": [
       {
@@ -65,7 +65,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 2800,
     "normal_power": 70,
     "children": [
       {
@@ -131,7 +131,7 @@
   {
     "format": "powered",
     "name": "Warp Engine",
-    "max_condition": 5000,
+    "max_condition": 3000,
     "normal_power": 0,
     "children": [
       {
@@ -155,7 +155,7 @@
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 6000,
+    "max_condition": 5000,
     "normal_power": 50,
     "power_mode": 0,
     "part": 18
@@ -163,7 +163,7 @@
   {
     "format": "powered",
     "name": "Repair Subsystem",
-    "max_condition": 6000,
+    "max_condition": 1000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 19
@@ -171,7 +171,7 @@
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 2000,
     "normal_power": 400,
     "children": [
       {

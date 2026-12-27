@@ -2,7 +2,7 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 10000,
+    "max_condition": 7000,
     "part": 1
   },
   {
@@ -14,7 +14,7 @@
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 4000,
+    "max_condition": 2400,
     "normal_power": 100,
     "children": [
       {
@@ -28,7 +28,7 @@
   {
     "format": "powered",
     "name": "Repair System",
-    "max_condition": 6000,
+    "max_condition": 2000,
     "normal_power": 1,
     "power_mode": 0,
     "part": 5
@@ -36,14 +36,14 @@
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "part": 6,
     "normal_power": 300
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 6000,
+    "max_condition": 9000,
     "normal_power": 100,
     "power_mode": 0,
     "part": 7
@@ -51,7 +51,7 @@
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 2000,
     "normal_power": 100,
     "children": [
       {
@@ -89,7 +89,7 @@
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 6000,
+    "max_condition": 4000,
     "normal_power": 0,
     "children": [
       {
@@ -127,7 +127,7 @@
   {
     "format": "powered",
     "name": "Beams",
-    "max_condition": 7000,
+    "max_condition": 9000,
     "normal_power": 300,
     "children": [
       {
@@ -169,7 +169,7 @@
   {
     "format": "powered",
     "name": "Cloaking Device",
-    "max_condition": 5000,
+    "max_condition": 1500,
     "normal_power": 700,
     "power_mode": 2,
     "part": 21

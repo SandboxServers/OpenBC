@@ -861,7 +861,13 @@ TEST(tractor_beam_ends_for_everyone_with_its_system)
     CHECK(send_start_firing(0, PART_SHUTTLE_TRACTORS, bc_make_ship_id(1), AIM_HULL));
     lab_pump(500);
     for (int i = 0; i < 3; i++) CHECK(g_let_go[i] == 0);
-    CHECK(send_collision(0, 0, 2.0f));
+    u8 off[24];             /* its only projector cannot be hit, but switched off */
+    bc_buffer_t b;
+    bc_buf_init(&b, off, sizeof(off));
+    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+          bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
+          bc_buf_write_i32(&b, tractors) && bc_buf_write_u8(&b, 0) &&
+          test_client_send_reliable(&g_lab.c[0], off, (int)b.pos));
     EVENTUALLY(g_let_go[0] == tractors && g_let_go[1] == tractors &&
                g_let_go[2] == tractors);
     CHECK(clean_decode());
@@ -985,9 +991,13 @@ TEST(shots_hurt_what_is_behind_the_hull_they_meet)
     CHECK(condition(2, GAL_SENSORS) == 255 && condition(2, GAL_SHIELDS) == 255);
 
     /* On its way to the bridge a beam from astern meets the back of the saucer, with the
-     * shield generator right behind. */
+     * shield generator right behind. One bank fires at a time, and chance says which is
+     * first: from some of them the generator is just out of reach, and it takes the next
+     * one, 6 s later. */
+    int hull = condition(2, GAL_HULL);
     CHECK(send_start_firing(0, PART_PHASERS, bc_make_ship_id(1), AIM_BRIDGE));
-    EVENTUALLY_IN(WC_PHASER_MS, condition(0, GAL_SHIELDS) < 250 &&
+    EVENTUALLY(condition(2, GAL_HULL) < hull);
+    EVENTUALLY_IN(2 * WC_PHASER_MS, condition(0, GAL_SHIELDS) < 250 &&
                                 condition(2, GAL_SHIELDS) < 250);
     CHECK(send_stop_firing(0, PART_PHASERS));
     lab_pump(WC_HEALTH_CYCLE_MS);

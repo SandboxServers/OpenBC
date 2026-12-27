@@ -105,9 +105,9 @@ TEST(the_limits_are_170_228_and_343)
 
 TEST(a_modem_in_a_full_game_gets_fewer)
 {
-    ASSERT(bc_viewer_base_interval(4, true) == 0.1f);
-    ASSERT(bc_viewer_base_interval(5, true) == 0.125f);
-    ASSERT(bc_viewer_base_interval(5, false) == 0.1f);
+    ASSERT(fabsf(bc_viewer_base_interval(4, true) - 0.1f) < 1e-6f);
+    ASSERT(fabsf(bc_viewer_base_interval(5, true) - 0.125f) < 1e-6f);
+    ASSERT(fabsf(bc_viewer_base_interval(5, false) - 0.1f) < 1e-6f);
     ASSERT(abs(updates_in_ten_seconds(0.125f, 80.0f) - 80) <= 1);
 }
 
