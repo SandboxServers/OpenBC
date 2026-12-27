@@ -319,13 +319,14 @@ TEST(disabled_or_cloaked_phasers_do_not_fire)
 
 static int g_hits;
 static f32 g_radius;
-static bc_vec3_t g_aim, g_ship_vel;
+static bc_vec3_t g_aim, g_ship_vel, g_ship_accel;
 static bool g_cloaked;
 static f32 g_clock;
 
 static bc_vec3_t ship_at(const bc_vec3_t *start)
 {
-    return bc_vec3_add(*start, bc_vec3_scale(g_ship_vel, g_clock));
+    bc_vec3_t gained = bc_vec3_scale(g_ship_accel, 0.5f * g_clock);
+    return bc_vec3_add(*start, bc_vec3_scale(bc_vec3_add(g_ship_vel, gained), g_clock));
 }
 
 static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *user)
@@ -333,6 +334,7 @@ static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *u
     (void)id; (void)aim;
     out->point = ship_at((bc_vec3_t *)user);
     out->vel = g_ship_vel;
+    out->accel = g_ship_accel;
     out->cloaked = g_cloaked;
     return true;
 }
@@ -360,7 +362,7 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
 {
     static bc_torpedo_mgr_t mgr;
     bc_projectile_def_t kind;
-    bc_torpedo_target_t target = { at, g_ship_vel, false };
+    bc_torpedo_target_t target = { at, g_ship_vel, g_ship_accel, false };
     memset(&kind, 0, sizeof(kind));
     kind.damage = 600.0f;
     kind.damage_radius_factor = 0.15f;
@@ -408,6 +410,15 @@ TEST(torpedoes_lead_a_moving_target)
     fly((bc_vec3_t){0, 60, 0}, 8.0f, 0.0f);  /* cannot steer: set off ahead of it */
     ASSERT_EQ_INT(g_hits, 1);
     g_ship_vel = (bc_vec3_t){ 0, 0, 0 };
+}
+
+/* The original allows for the target's acceleration too. */
+TEST(torpedoes_lead_a_target_that_speeds_up)
+{
+    g_ship_accel = (bc_vec3_t){ 1.5f, 0, 0 };    /* 12 aside when it gets there */
+    fly((bc_vec3_t){0, 60, 0}, 8.0f, 0.0f);
+    ASSERT_EQ_INT(g_hits, 1);
+    g_ship_accel = (bc_vec3_t){ 0, 0, 0 };
 }
 
 TEST(torpedoes_do_not_fly_for_ever)
@@ -459,6 +470,7 @@ TEST_MAIN_BEGIN()
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
     RUN(torpedoes_lead_a_moving_target);
+    RUN(torpedoes_lead_a_target_that_speeds_up);
     RUN(torpedoes_do_not_fly_for_ever);
     RUN(torpedoes_leave_from_their_tube);
 TEST_MAIN_END()

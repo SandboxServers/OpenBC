@@ -643,7 +643,7 @@ TEST(settings_build_basic)
     u8 buf[256];
     int len = bc_settings_build(buf, sizeof(buf),
                                 120.5f, true, false, 3,
-                                "Multiplayer.Episode.Mission1.Mission1");
+                                "Multiplayer.Episode.Mission1.Mission1", NULL);
     ASSERT(len > 0);
 
     /* Parse it back */
@@ -685,7 +685,7 @@ TEST(settings_build_different_values)
 {
     u8 buf[256];
     int len = bc_settings_build(buf, sizeof(buf),
-                                0.0f, false, true, 0, "TestMap");
+                                0.0f, false, true, 0, "TestMap", "Rook1");
     ASSERT(len > 0);
 
     bc_buffer_t b;
@@ -708,6 +708,24 @@ TEST(settings_build_different_values)
     u8 slot;
     bc_buf_read_u8(&b, &slot);
     ASSERT_EQ(slot, 0);
+
+    u16 map_len;
+    u8 map[16];
+    bool renamed;
+    i32 name_len;
+    ASSERT(bc_buf_read_u16(&b, &map_len));
+    ASSERT_EQ_INT(map_len, 7);
+    ASSERT(bc_buf_read_bytes(&b, map, map_len));
+    ASSERT(bc_buf_read_bit(&b, &renamed));
+    ASSERT(renamed);
+    ASSERT(bc_buf_read_i32(&b, &name_len));
+    ASSERT_EQ_INT(name_len, 5);
+    for (int i = 0; i < 5; i++) {
+        u16 letter;
+        ASSERT(bc_buf_read_u16(&b, &letter));
+        ASSERT_EQ_INT(letter, "Rook1"[i]);
+    }
+    ASSERT_EQ_INT((int)b.pos, len);
 }
 
 /* === GameInit packet tests === */

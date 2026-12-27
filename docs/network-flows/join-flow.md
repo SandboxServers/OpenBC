@@ -107,11 +107,11 @@ After checksums complete, the server sends a burst of configuration messages to 
 ### Settings (Opcode 0x00)
 
 ```
-[0x00][gameTime:f32le][collision:bit][friendlyFire:bit][playerSlot:u8][mapLen:u16le][mapName:bytes][checksumFlag:bit]
+[0x00][gameTime:f32le][collision:bit][slowHost:bit][playerSlot:u8][mapLen:u16le][mapName:bytes][renamed:bit]([length:i32][name:u16 each] if renamed)
 ```
 
 - `gameTime`: Current game clock in seconds
-- `collision/friendlyFire`: Bit-packed booleans (see verified-protocol.md Section 7)
+- `collision/slowHost`: Bit-packed booleans (see verified-protocol.md Section 7)
 - `playerSlot`: 0-based player index
 - `mapName`: Mission script path (e.g., `Multiplayer.Episode.Mission1.Mission1`)
 - `checksumFlag`: If set, checksum correction data follows (rarely used)

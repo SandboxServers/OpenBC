@@ -95,8 +95,8 @@ static void usage(const char *prog)
         "  --kill-limit       Count kills for --frag-limit instead\n"
         "  --collision        Enable collision damage (default)\n"
         "  --no-collision     Disable collision damage\n"
-        "  --friendly-fire    Enable friendly fire\n"
-        "  --no-friendly-fire Disable friendly fire (default)\n"
+        "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
+        "  --no-friendly-fire No effect\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
@@ -749,7 +749,10 @@ int main(int argc, char **argv)
     g_info.numplayers = 0;
     g_info.maxplayers = max_players > 1 ? max_players - 1 : 1; /* exclude dedi slot */
     g_info.timelimit = g_time_limit > 0 ? g_time_limit : -1;
-    g_info.fraglimit = g_frag_limit > 0 ? g_frag_limit : -1;
+    /* The browser takes 10000 and more, and -2 for none, as a limit of points. */
+    g_info.fraglimit = g_frag_limit > 0
+                     ? g_frag_limit * (g_use_score_limit ? 10000 : 1)
+                     : (g_use_score_limit ? -2 : -1);
     /* Player list: slot 0 = "Dedicated Server" (always present, not shown in lobby/scoreboard) */
     snprintf(g_info.player_names[0], sizeof(g_info.player_names[0]),
              "Dedicated Server");
@@ -804,9 +807,7 @@ int main(int argc, char **argv)
     printf("Listening on port %u (%d max players)\n", port, g_info.maxplayers);
     printf("Server name: %s | System: %s (%s)\n", name,
            g_info.system, g_info.mapname);
-    printf("Collision damage: %s | Friendly fire: %s\n",
-           g_collision_dmg ? "on" : "off",
-           g_friendly_fire ? "on" : "off");
+    printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
     if (g_manifest_loaded) {
         printf("Checksum validation: on (manifest loaded)\n");

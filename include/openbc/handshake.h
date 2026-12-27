@@ -35,16 +35,18 @@ int bc_checksum_request_final_build(u8 *buf, int buf_size);
  * Parameters:
  *   game_time       - current game clock value
  *   collision_dmg   - collision damage enabled
- *   friendly_fire   - friendly fire enabled
+ *   slow_host       - the host is on a modem: clients then send less often
  *   player_slot     - assigned player slot (0-5)
  *   map_name        - mission module path (e.g. "Multiplayer.Episode.Mission1.Mission1")
+ *   new_name        - what the player is called from now on, NULL to keep the name
  * Returns bytes written, or -1 on error. */
 int bc_settings_build(u8 *buf, int buf_size,
                       f32 game_time,
                       bool collision_dmg,
-                      bool friendly_fire,
+                      bool slow_host,
                       u8 player_slot,
-                      const char *map_name);
+                      const char *map_name,
+                      const char *new_name);
 
 /* Build the GameInit payload (opcode 0x01).
  * Returns bytes written (always 1), or -1 on error. */

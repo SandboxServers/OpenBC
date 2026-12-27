@@ -8,11 +8,12 @@ void bc_torpedo_mgr_init(bc_torpedo_mgr_t *mgr)
     memset(mgr, 0, sizeof(*mgr));
 }
 
-/* Direction to where a point moving at vel will be when a torpedo gets there. */
-static bc_vec3_t lead(bc_vec3_t from, f32 speed, bc_vec3_t point, bc_vec3_t vel)
+/* Direction to where the target will be when a torpedo gets there. */
+static bc_vec3_t lead(bc_vec3_t from, f32 speed, const bc_torpedo_target_t *target)
 {
-    f32 time = speed > 0.0f ? bc_vec3_dist(point, from) / speed : 0.0f;
-    bc_vec3_t there = bc_vec3_add(point, bc_vec3_scale(vel, time));
+    f32 time = speed > 0.0f ? bc_vec3_dist(target->point, from) / speed : 0.0f;
+    bc_vec3_t vel = bc_vec3_add(target->vel, bc_vec3_scale(target->accel, 0.5f * time));
+    bc_vec3_t there = bc_vec3_add(target->point, bc_vec3_scale(vel, time));
     return bc_vec3_normalize(bc_vec3_sub(there, from));
 }
 
@@ -46,7 +47,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
         bool guided = kind->max_angular_accel > 0.0f &&
                       kind->guidance_lifetime > 0.0f;
         if (!guided && target)
-            dir = lead(pos, speed, target->point, target->vel);
+            dir = lead(pos, speed, target);
 
         t->active = true;
         t->shooter_slot = shooter_slot;
@@ -78,12 +79,12 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
     if (get_target && get_target(t->target_id, t->aim, &target, user_data)) {
         if (target.cloaked) {
             target.point = t->last_seen;
-            target.vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+            target.vel = target.accel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
         }
         t->last_seen = target.point;
         if (bc_vec3_dist(target.point, t->pos) > 1e-3f)
             t->dir = turn_to(t->dir,
-                             lead(t->pos, t->speed, target.point, target.vel),
+                             lead(t->pos, t->speed, &target),
                              t->guidance_left / t->guidance * t->max_turn * dt);
     }
     t->guidance_left -= dt;

@@ -63,6 +63,8 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->fwd = (bc_vec3_t){0.0f, 1.0f, 0.0f};
     ship->up  = (bc_vec3_t){0.0f, 0.0f, 1.0f};
     ship->quat[0] = 1.0f; /* w=1, identity rotation */
+    ship->told.whole_time = ship->told.guess_time = ship->told.pos_time = -1.0f;
+    ship->told.fwd_time = ship->told.up_time = ship->told.speed_time = -1.0f;
 
     /* Weapons at full charge */
     int phaser_idx = 0, tube_idx = 0;
@@ -82,6 +84,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     /* Power allocation: all powered entries at 100%, enabled */
     for (int i = 0; i < sl->count && i < BC_SS_MAX_ENTRIES; i++) {
         ship->power_pct[i] = 100;
+        ship->power_time[i] = -1.0f;
         ship->subsys_enabled[i] = true;
         ship->efficiency[i] = 1.0f;
     }
@@ -106,7 +109,7 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
     ship->told.fwd = ship->fwd;
     ship->told.up = ship->up;
     ship->told.speed = ship->speed;
-    ship->vel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    ship->vel = ship->accel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
 int bc_ship_hull_index(const bc_ship_class_t *cls)

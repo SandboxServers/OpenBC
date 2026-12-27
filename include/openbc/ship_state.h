@@ -46,8 +46,11 @@ typedef struct {
         bc_vec3_t fwd;
         bc_vec3_t up;
         f32       speed;
+        /* The game time of the newest report of each; updates may come late */
+        f32       whole_time, guess_time, pos_time, fwd_time, up_time, speed_time;
     } told;
     bc_vec3_t  vel;              /* of the copy, units a second */
+    bc_vec3_t  accel;            /* of the copy, units a second squared */
     bc_vec3_t  spin;             /* of the copy, radians a second */
 
     /* Health */
@@ -93,6 +96,7 @@ typedef struct {
 
     /* Power allocation (indexed by ser_list entry index) */
     u8         power_pct[BC_SS_MAX_ENTRIES];     /* 0-125, Powered entries only */
+    f32        power_time[BC_SS_MAX_ENTRIES];    /* game time of the owner's last word on it */
     bool       subsys_enabled[BC_SS_MAX_ENTRIES]; /* on/off state per entry */
     u8         phaser_level;                      /* 0=LOW, 1=MED, 2=HIGH */
 

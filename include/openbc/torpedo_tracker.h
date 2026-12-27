@@ -35,6 +35,7 @@ typedef struct {
 typedef struct {
     bc_vec3_t point;            /* the point aimed at, in world space */
     bc_vec3_t vel;              /* the ship's velocity */
+    bc_vec3_t accel;            /* and acceleration */
     bool      cloaked;
 } bc_torpedo_target_t;
 

@@ -98,8 +98,8 @@ Options:
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
-  --friendly-fire    Enable friendly fire
-  --no-friendly-fire Disable friendly fire (default)
+  --friendly-fire    No effect: in the original teammates can always be hurt
+  --no-friendly-fire No effect
   --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)

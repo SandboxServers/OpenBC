@@ -209,6 +209,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     const int room = (int)sizeof(peer->keepalive_data);
     bool first = peer->keepalive_len == 0;
 
+    if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
         int n = len < room ? len : room;
         memcpy(peer->keepalive_data, body, (size_t)n);
@@ -230,6 +231,16 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         peer->keepalive_len = 14;
     }
     if (!first) return;
+    if (peer->renamed) {
+        u8 *d = peer->keepalive_data + 8;
+        int n = 0;
+        for (const char *c = peer->name; *c && 8 + 2 * n + 4 <= room; c++, n++) {
+            d[2 * n] = (u8)*c;
+            d[2 * n + 1] = 0;
+        }
+        d[2 * n] = d[2 * n + 1] = 0;
+        peer->keepalive_len = 8 + 2 * n + 2;
+    }
 
     queue_identity(slot, peer->keepalive_data, peer->keepalive_len);
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
@@ -347,8 +358,9 @@ static void send_settings_and_gameinit(int peer_slot)
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
     u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
     len = bc_settings_build(payload, sizeof(payload),
-                            g_game_time, g_collision_dmg, g_friendly_fire,
-                            game_slot, g_map_name);
+                            g_game_time, g_collision_dmg, false,
+                            game_slot, g_map_name,
+                            peer->renamed ? peer->name : NULL);
     if (len > 0) {
         LOG_DEBUG("handshake", "slot=%d sending Settings (game_slot=%d, map=%s)",
                   peer_slot, game_slot, g_map_name);

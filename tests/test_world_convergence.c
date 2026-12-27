@@ -174,10 +174,14 @@ static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
+/* The game time of the next update: the server takes no old news. */
+static f32 g_sent_at = 42.0f;
+
 static bool send_update(int i, u8 dirty, const bc_buffer_t *fields)
 {
+    g_sent_at += 0.01f;
     u8 msg[128];
-    int len = bc_build_state_update(msg, sizeof(msg), bc_make_ship_id(i), 42.0f,
+    int len = bc_build_state_update(msg, sizeof(msg), bc_make_ship_id(i), g_sent_at,
                                     dirty, fields->data, (int)fields->pos);
     return len > 0 && test_client_send_unreliable(&g_lab.c[i], msg, len);
 }
@@ -404,6 +408,69 @@ TEST(delta_offsets_from_last_absolute)
     CHECK(send_delta_x(0, 2.0f));
     EVENTUALLY(sees_ship_at(1, 0, 107.0f, 0.0f, 0.0f));
     CHECK(clean_decode());
+cleanup:
+    FINISH();
+}
+
+/* Updates may arrive out of order. Each part of a late one counts only if nothing newer
+ * was heard of that part. */
+TEST(late_updates_do_not_undo_newer_ones)
+{
+    bool failed = false;
+    CHECK(lab_start());
+    CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_spawn(0, SPECIES_GALAXY, 0.0f, 0.0f, 0.0f));
+    EVENTUALLY(seen(1, 0));
+
+    f32 now = g_sent_at + 5.0f;
+    g_sent_at = now;
+    CHECK(send_absolute(0, 6.0f, 0.0f, 0.0f));
+    EVENTUALLY(sees_ship_at(1, 0, 6.0f, 0.0f, 0.0f));
+    g_sent_at = now - 1.0f;
+    CHECK(send_absolute(0, 0.0f, 0.0f, 0.0f));
+    g_sent_at = now - 0.5f;
+    CHECK(send_delta_x(0, 3.0f));
+    lab_pump(1500);
+    CHECK(sees_ship_at(1, 0, 6.0f, 0.0f, 0.0f));
+
+    /* The newest word on the position says nothing of the heading: a heading from
+     * before it is still news if it is the newest of its kind. */
+    g_sent_at = now + 1.0f;
+    CHECK(send_delta_x(0, 1.0f));
+    g_sent_at = now + 0.5f;
+    {
+        u8 raw[16];
+        bc_buffer_t b;
+        const f32 aft[3] = { 0.0f, -1.0f, 0.0f };
+        bc_buf_init(&b, raw, sizeof(raw));
+        CHECK(bc_buf_write_cv3(&b, 0.0f, -1.0f, 0.0f) &&
+              bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f) && send_update(0, 0x0C, &b));
+        EVENTUALLY(same_dir(seen(1, 0)->fwd, aft));
+    }
+    EVENTUALLY(sees_ship_at(1, 0, 7.0f, 0.0f, 0.0f));
+    g_sent_at = now + 2.0f;
+    CHECK(clean_decode());
+cleanup:
+    FINISH();
+}
+
+/* As in the original: the later of two players with one name gets a number. */
+TEST(two_players_do_not_share_a_name)
+{
+    static const char *const asked[WC_CLIENTS] = { "Rook", "rook", "Rook" };
+    bool failed = false;
+    CHECK(lab_start());
+    for (int i = 0; i < WC_CLIENTS; i++) {
+        g_lab.up[i] = test_client_connect(&g_lab.c[i], WC_PORT, asked[i], (u8)i,
+                                          WC_GAME_DIR);
+        CHECK(g_lab.up[i]);
+    }
+    lab_pump(500);
+    for (int i = 0; i < WC_CLIENTS; i++) {
+        CHECK(strcmp(g_lab.c[i].known[2], "Rook") == 0);
+        CHECK(strcmp(g_lab.c[i].known[3], "rook1") == 0);
+        CHECK(strcmp(g_lab.c[i].known[4], "Rook2") == 0);
+    }
 cleanup:
     FINISH();
 }
@@ -1007,4 +1074,6 @@ TEST_MAIN_BEGIN()
     RUN(ship_without_a_cloak_stays_visible);
     RUN(replayed_stock_flight_looks_right);
     RUN(positions_go_whole_once_a_second);
+    RUN(late_updates_do_not_undo_newer_ones);
+    RUN(two_players_do_not_share_a_name);
 TEST_MAIN_END()

@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
 
 #ifdef _WIN32
 #  include <windows.h>
@@ -1005,6 +1006,7 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
         return false;
     out->point = bc_combat_ship_to_world(ship, aim);
     out->vel = ship->vel;
+    out->accel = ship->accel;
     out->cloaked = ship->cloak_state == BC_CLOAK_CLOAKED;
     return true;
 }
@@ -1255,6 +1257,46 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
 
 /* Handle inbound owner StateUpdate (0x1C) as server input only.
  * Downstream 0x1C stream is generated server-side in main.c. */
+/* Two players may not have the same name: as in the original, the later one gets a
+ * number added, and is told so with the settings. */
+static bool name_taken(int slot, const char *name)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *other = &g_peers.peers[i];
+        if (i == slot || other->state == PEER_EMPTY) continue;
+        const char *a = name, *b = other->name;
+        while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
+        if (*a == *b) return true;
+    }
+    return false;
+}
+
+static void make_name_unique(int slot)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    char asked[sizeof(peer->name)];
+    snprintf(asked, sizeof(asked), "%s", peer->name);
+    for (int n = 1; name_taken(slot, peer->name); n++) {
+        /* 27 characters leave room for the number and the end. */
+        snprintf(peer->name, sizeof(peer->name), "%.27s%d", asked, n % 1000);
+        peer->renamed = true;
+    }
+    if (peer->renamed)
+        LOG_INFO("net", "slot=%d the name %s is taken, now %s", slot, asked, peer->name);
+}
+
+/* How late a whole position may be before it counts as lost, seconds. */
+#define WHOLE_POSITION_SLACK 0.05f
+
+/* Whether a part of an update is news: updates may arrive out of order, and each part
+ * has its own time. */
+static bool newer(f32 *last, f32 time)
+{
+    if (time <= *last) return false;
+    *last = time;
+    return true;
+}
+
 static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                                       const u8 *payload, int payload_len)
 {
@@ -1293,21 +1335,34 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                 return;
             }
             /* The server's copy flies after this, see bc_ship_follow_tick() */
-            if (su.dirty & 0x01) {
-                peer->ship.told.pos = (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z };
+            f32 time = su.game_time;
+            if (!isfinite(time)) return;
+            /* A whole position comes every second. If one is lost, the offsets that
+             * follow start from about where the ship must have been. */
+            if (!(su.dirty & 0x01) && peer->ship.told.whole_time >= 0.0f &&
+                time - peer->ship.told.whole_time > 1.0f + WHOLE_POSITION_SLACK &&
+                time - peer->ship.told.guess_time > 1.0f + WHOLE_POSITION_SLACK) {
                 peer->ship.pos_ref = peer->ship.told.pos;
-            } else if (su.dirty & 0x02) {
+                peer->ship.told.guess_time = time;
+            }
+            if (su.dirty & 0x01) {
+                if (newer(&peer->ship.told.whole_time, time)) {
+                    peer->ship.told.pos_time = time;
+                    peer->ship.told.pos = (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z };
+                    peer->ship.pos_ref = peer->ship.told.pos;
+                }
+            } else if ((su.dirty & 0x02) && newer(&peer->ship.told.pos_time, time)) {
                 /* Offset from the last absolute position, not from the last
                  * update: adding them up would send the ship flying ahead. */
                 bc_vec3_t offset = { su.delta_x, su.delta_y, su.delta_z };
                 peer->ship.told.pos = bc_vec3_add(peer->ship.pos_ref, offset);
             }
-            if (su.dirty & 0x04) {
+            if ((su.dirty & 0x04) && newer(&peer->ship.told.fwd_time, time)) {
                 peer->ship.told.fwd.x = su.fwd_x;
                 peer->ship.told.fwd.y = su.fwd_y;
                 peer->ship.told.fwd.z = su.fwd_z;
             }
-            if (su.dirty & 0x08) {
+            if ((su.dirty & 0x08) && newer(&peer->ship.told.up_time, time)) {
                 peer->ship.told.up.x = su.up_x;
                 peer->ship.told.up.y = su.up_y;
                 peer->ship.told.up.z = su.up_z;
@@ -1315,7 +1370,7 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             /* They came in one byte an axis, a little off a right angle and length 1. */
             if (su.dirty & 0x0C) 
                 square_axes(&peer->ship.told.fwd, &peer->ship.told.up);
-            if (su.dirty & 0x10) {
+            if ((su.dirty & 0x10) && newer(&peer->ship.told.speed_time, time)) {
                 peer->ship.told.speed = su.speed;
             }
             if (cls && su.has_cloak) apply_owner_cloak(peer_slot, peer, cls, &su);
@@ -1323,7 +1378,10 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             /* The owner's power sliders. The other players see them in the health
              * updates. */
             for (int n = 0; cls && n < su.power_count; n++) {
-                if (bc_ship_set_power(&peer->ship, cls, su.power[n].index,
+                int at = su.power[n].index;
+                if (at >= 0 && at < BC_SS_MAX_ENTRIES &&
+                    newer(&peer->ship.power_time[at], time) &&
+                    bc_ship_set_power(&peer->ship, cls, su.power[n].index,
                                       su.power[n].percent))
                     LOG_DEBUG("power", "slot=%d system %d set to %d%%", peer_slot,
                               su.power[n].index, su.power[n].percent);
@@ -2235,6 +2293,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
                     }
                     peer->name[j] = '\0';
                     if (j > 0) {
+                        make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);
                         /* Update player record with real name */

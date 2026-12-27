@@ -117,7 +117,7 @@ opcode            u8         1      0x00
 gameTime          f32 LE     4      Current game clock (seconds)
 configFlags       bitpacked  1      3 booleans packed (see Compressed Types, Section 7)
                                     bit0: collision damage (1=on)
-                                    bit1: friendly fire (1=on)
+                                    bit1: the host is on a modem (clients then send less often)
                                     bit2: checksum correction needed (1=yes)
 playerSlot        u8         1      Assigned player index (0-15)
 mapNameLen        u16 LE     2      Length of map name string

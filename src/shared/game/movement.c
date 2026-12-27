@@ -136,6 +136,7 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_vec3_t accel = bc_vec3_sub(bc_vec3_scale(ship->fwd, want), ship->vel);
     f32 size = bc_vec3_len(accel);
     if (size > most) accel = bc_vec3_scale(accel, most / size);
+    ship->accel = accel;
 
     /* The pull: a second's worth closes the gap */
     ship->pos = bc_vec3_add(ship->pos, bc_vec3_scale(ship->vel, dt));

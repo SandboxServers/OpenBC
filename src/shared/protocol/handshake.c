@@ -76,9 +76,10 @@ int bc_checksum_request_final_build(u8 *buf, int buf_size)
 int bc_settings_build(u8 *buf, int buf_size,
                       f32 game_time,
                       bool collision_dmg,
-                      bool friendly_fire,
+                      bool slow_host,
                       u8 player_slot,
-                      const char *map_name)
+                      const char *map_name,
+                      const char *new_name)
 {
     u16 map_len = (u16)strlen(map_name);
 
@@ -86,16 +87,22 @@ int bc_settings_build(u8 *buf, int buf_size,
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     /* Wire format from checksum-handshake-protocol.md:
-     * [opcode:u8][gameTime:f32][collision:bit][friendly:bit][slot:u8]
-     * [mapLen:u16][mapName:bytes][checksumFlag:bit] */
+     * [opcode:u8][gameTime:f32][collision:bit][slow host:bit][slot:u8]
+     * [mapLen:u16][mapName:bytes][renamed:bit]
+     *   [length:i32][name:u16 each]  -- only if renamed */
     if (!bc_buf_write_u8(&b, BC_OP_SETTINGS)) return -1;
     if (!bc_buf_write_f32(&b, game_time)) return -1;
     if (!bc_buf_write_bit(&b, collision_dmg)) return -1;
-    if (!bc_buf_write_bit(&b, friendly_fire)) return -1;
+    if (!bc_buf_write_bit(&b, slow_host)) return -1;
     if (!bc_buf_write_u8(&b, player_slot)) return -1;
     if (!bc_buf_write_u16(&b, map_len)) return -1;
     if (!bc_buf_write_bytes(&b, (const u8 *)map_name, map_len)) return -1;
-    if (!bc_buf_write_bit(&b, false)) return -1;  /* checksumFlag = 0 (no corrections) */
+    if (!bc_buf_write_bit(&b, new_name != NULL)) return -1;
+    if (new_name) {
+        if (!bc_buf_write_i32(&b, (i32)strlen(new_name))) return -1;
+        for (const char *c = new_name; *c; c++)
+            if (!bc_buf_write_u16(&b, (u8)*c)) return -1;
+    }
 
     return (int)b.pos;
 }
