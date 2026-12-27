@@ -81,12 +81,95 @@ def at(series, t):
     return found
 
 
+# A value differs when no report within WINDOW seconds comes within SLACK points of it,
+# and it counts once that has lasted LASTING seconds: reports arrive at other moments.
+WINDOW, SLACK, LASTING = 1.5, 5.0, 3.0
+
+
+def differences(one, two):
+    """The start of every lasting difference, in order of time:
+    (seconds, ship, what, original, ours)."""
+    found = []
+    for ship, series in one[4].items():
+        mine = two[4].get(ship)
+        name = one[0].ships[ship]["name"]
+        if not mine:
+            found.append((series[0][0], ship, f"{name}: health", "reported", "never"))
+            continue
+        flat = lambda row: list(row[1]) + list(row[2] or [None] * 6)
+        ours = [(row[0], flat(row)) for row in mine]
+        since, reported, low = {}, set(), 0
+        for row in series:
+            t, values = row[0], flat(row)
+            while low < len(ours) and ours[low][0] < t - WINDOW:
+                low += 1
+            near = []
+            for n in range(low, len(ours)):
+                if ours[n][0] > t + WINDOW:
+                    break
+                near.append(ours[n][1])
+            for i, value in enumerate(values):
+                known = [v[i] for v in near if v[i] is not None]
+                if value is None or not known:
+                    continue
+                if min(known) - SLACK <= value <= max(known) + SLACK:
+                    since.pop(i, None)
+                    reported.discard(i)
+                    continue
+                start = since.setdefault(i, (t, value, known[-1]))
+                if t - start[0] >= LASTING and i not in reported:
+                    reported.add(i)
+                    parts = len(row[1])
+                    what = ("hull" if i == 0 else f"system {i}" if i < parts
+                            else f"shield {i - parts}")
+                    found.append((start[0], ship, f"{name}: {what}",
+                                  f"{start[1]:.0f}%", f"{start[2]:.0f}%"))
+    left = list(two[2])
+    for t, ship, killer in one[2]:
+        same = [d for d in left if d[1] == ship]
+        if same:
+            left.remove(same[0])
+        if not same or abs(same[0][0] - t) > LASTING or same[0][2] != killer:
+            found.append((min(t, same[0][0]) if same else t, ship, "death",
+                          f"{t:.1f} s by {killer}",
+                          f"{same[0][0]:.1f} s by {same[0][2]}" if same else "alive"))
+    found += [(t, ship, "death", "alive", f"{t:.1f} s by {k}") for t, ship, k in left]
+    return sorted(found)
+
+
+def show_first(one, two, clients, count):
+    found = differences(one, two)
+    print(f"\nlasting differences: {len(found)}; the first {min(count, len(found))}, "
+          "original | ours")
+    for t, ship, what, a, b in found[:count]:
+        print(f"  {t:7.1f} s  0x{ship:08X} {what}: {a} | {b}")
+    if found:
+        print("  what the players did in the 5 s before the first:")
+        begin, line, times = clients[0][0], None, 0
+        for when, _, who, body in clients + [(1e12, "", 0, b"\x1c")]:
+            t = when - begin
+            if t < found[0][0] - 5 or body[0] == 0x1C and when < 1e12:
+                continue
+            new = (who, NAMES.get(body[0], f"{body[0]:02X}"))
+            if t > found[0][0] or new != (line and line[1]):
+                if line:
+                    print(f"    {line[0]:7.1f} s  player {line[1][0]}: {line[1][1]}"
+                          + (f" x{times}" if times > 1 else ""))
+                line, times = (t, new), 0
+            if t > found[0][0]:
+                break
+            times += 1
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stock")
     ap.add_argument("ours")
     ap.add_argument("--until", type=float, default=1e9)
+    ap.add_argument("--first", type=int, default=8,
+                    help="how many lasting differences to list, from the first on")
     ap.add_argument("--ship", type=lambda v: int(v, 0), help="show this ship over time")
     a = ap.parse_args()
     theirs = list(load(a.stock))
@@ -102,6 +185,9 @@ def main():
         print(f"NO COMPARISON: {' and '.join(silent)} reported no ship's health")
 
     print(f"first {end:.0f} s; not understood: {one[0].unread} | {two[0].unread}")
+    if not silent:
+        show_first(one, two, clients, a.first)
+
     print("\nmessages to each client, original | ours")
     kinds = sorted({k[1:] for k in one[1]} | {k[1:] for k in two[1]})
     for code, event in kinds:
