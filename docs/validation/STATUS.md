@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**2 of 339 checks are closed.** 96 runs are on record.
+**3 of 340 checks are closed.** 99 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 94 | 6 |  | 2 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 35 | 25 | 7 |  | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **339** | **280** | **52** |  | **4** | **1** |  | **2** |
+| **All** | **340** | **280** | **52** | **1** | **4** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -99,6 +99,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
 | AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
 
+## Matched
+
+| Check | | What is known | Issue |
+|---|---|---|---|
+| END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
+
 ## Different on purpose
 
 | Check | | What is known | Issue |
@@ -110,9 +116,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| z3-sun | CONTACT-05 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| z3-nebula | CONTACT-06 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| z1-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
 | z2-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The beam pulls at 2.34 a second and holds the ship to a speed of 5.4 of 6.3, as on the original (y1, y2). The battery drains 2 percent slower than there, by its double updates |
 | z3-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The client kept the beam to itself, so the server does not know of it, the same as in all three originals |
 | a1-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
@@ -130,3 +133,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | b3-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
 | c3-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
 | c3-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| m0-q1-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| m0-q2-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |

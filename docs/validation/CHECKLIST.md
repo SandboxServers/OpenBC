@@ -282,6 +282,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | Points after each hit agree with the original, not only the total for a kill | [test_combat_damage.c](../../tests/test_combat_damage.c) | In progress |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time a player is shown is right, joining works at each moment, and the next round comes without a request |  | In progress |
 | END-15 | Compare when the clock of the first round starts | Known and wanted: our clock waits for the first player |  | Deviation |
+| END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Both players see each round end and the next begin, and have new ships in it | [stock_controls.py](../../tools/stock_controls.py) | Matched |
 
 ## Transport and endurance
 
