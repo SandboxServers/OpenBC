@@ -775,9 +775,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     hits->hull = damage;
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
 
-    /* What lost systems had no health for hits once more, unless the shot already
-     * spent its second hit on getting through a shield. */
-    if (strike == BC_STRIKE_HULL && left > 0.0f && target->alive) {
+    /* What lost systems had no health for hits once more, and counts for the points,
+     * even if the ship is lost by then. A beam has two hits, and one that got through
+     * a shield has spent them. A torpedo comes to the hull a moment later than to the
+     * shield, and has two there again. */
+    if ((strike == BC_STRIKE_HULL || shot->shrinks) && left > 0.0f) {
         hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
         hurt_ship(target, cls, left, radius, at, 1.0f, shot->spare_hull);

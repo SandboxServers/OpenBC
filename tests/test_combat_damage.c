@@ -430,12 +430,12 @@ TEST(hits_count_with_their_full_strength)
     ASSERT(hits.shields == 100.0f);
     ASSERT(fabsf(hits.hull - 12.0f) < 0.01f);
 
-    /* More than the ship had left */
+    /* More than the ship had left: all of it, and the 90 it had no health for again */
     bare_galaxy(&ship, cls);
     bc_ship_set_hull_hp(&ship, cls, 10.0f);
     shot.spare_hull = false;
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
-    ASSERT(!ship.alive && hits.hull == 100.0f);
+    ASSERT(!ship.alive && hits.hull == 190.0f);
 }
 
 /* A cell says only that the hull is somewhere in it: the middle is the best guess. */
@@ -476,6 +476,45 @@ TEST(damage_left_over_hits_again)
     ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
 }
 
+/* The torpedo that takes the warp core takes the ship. What the core had no health for
+ * still counts: in the lab a kill paid some 85 points more for it on the original. */
+TEST(the_last_blow_counts_whole)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    int core = part_named(cls, "Warp Core");
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[core] = 550.0f;
+    bc_vec3_t aim = cls->subsystems[core].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       1400.0f, 0.2f, true, false };
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(!ship.alive);
+    ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
+}
+
+/* Through a weak shield, a torpedo still has its second hit at the hull; a beam not. */
+TEST(damage_left_over_behind_a_shield)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    int sensors = part_named(cls, "Sensor Array");
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    for (int torpedo = 0; torpedo < 2; torpedo++) {
+        bc_ship_state_t ship;
+        bc_hits_t hits;
+        bare_galaxy(&ship, cls);
+        for (int i = 0; i < 6; i++) ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
+        ship.subsystem_hp[sensors] = 30.0f;
+        bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                           1000.0f, 0.6f, torpedo != 0, false };
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
+        printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);
+        ASSERT(fabsf(hits.hull - (torpedo ? 360.0f + 330.0f : 360.0f)) < 0.5f);
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -494,4 +533,6 @@ TEST_MAIN_BEGIN()
     RUN(hits_count_with_their_full_strength);
     RUN(hull_hits_are_in_the_middle_of_a_cell);
     RUN(damage_left_over_hits_again);
+    RUN(the_last_blow_counts_whole);
+    RUN(damage_left_over_behind_a_shield);
 TEST_MAIN_END()
