@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**1 of 338 checks are closed.** 28 runs are on record.
+**1 of 338 checks are closed.** 45 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 15 | 3 | 12 |  |  |  |  |  |
+| M0 Trust the laboratory | 15 | 2 | 13 |  |  |  |  |  |
 | M1 Host compatibility | 34 | 30 | 3 |  | 1 |  |  |  |
 | M2 World consistency | 102 | 95 | 3 |  | 4 |  |  |  |
 | M3 Ship simulation | 37 | 31 | 4 |  | 2 |  |  |  |
 | M4 Combat simulation | 83 | 73 | 3 |  | 7 |  |  |  |
-| M5 Multiplayer completeness | 35 | 26 | 6 |  | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 35 | 25 | 7 |  | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 30 | 2 |  |  |  |  |  |
-| **All** | **338** | **288** | **33** |  | **15** | **1** |  | **1** |
+| **All** | **338** | **286** | **35** |  | **15** | **1** |  | **1** |
 
 ## Confirmed differences
 
@@ -48,13 +48,14 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | Two runs of the original compared with each other: 28 of 34 control steps the same, 1749 to 1790 points for a kill. Three pairs of each scene are queued |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map (runs k-*). Controls and time limit match; deaths, kill limit and team games match but for the points of a kill (DAMAGE-01); a leaving player differs (JOIN-12). To repeat: k1-controls, where the original run gave its fly order to no ship |  |
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes on one map, graded again by the stricter rules: time matches; deaths twice of three times; the kill limit gives fewer points on ours (DAMAGE-01); team games are the same but for points on which the original itself varies; a leaving player differs (JOIN-12); controls has to be run again with version 2 of its scene, since in the first Alpha rams Beta |  |
 | LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py, 26 cases: other health, pilot errors, skipped or other steps, a missing player, no kills, rounds that never end, more than the original's own scatter, different maps, and a game log that is empty or stops for 10 s all fail |  |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). To do: the same within hours of a restart, and a person at the controls. To do as well: a person and the pilot, both with the original clock |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | Six scenes replayed by two bots on both servers (k*-bots9). First lasting difference: in teams, mates and frags the Sovereign's Aft Tractor 1, then its aft tubes (BEAM-07, DAMAGE-08); in both deaths scenes the systems of a ship that is already lost (END-03); in controls Aft Tractor 1 again, but there ours is the one that is hurt first. Later the replays part ways: in frags the original counts two kills of the Sovereign and ours seven, in k2-deaths none and one; not explained. In frags the original's host stops in the second round, three times out of three (k1-frags-bots9 to -bots11): a script error of the original (see original-defects.md), set off because the replay leaves old ships behind that only our server had destroyed. To do: replays that keep to one ship a player. compare_battles.py lists lasting differences from the first on, with what the players did before it (11 test cases). Valentine, first at 32.0 s: other shields of one ship hit after two torpedoes. Replays by two bots gave nothing from the original, wrong map; repeats are queued |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
-| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | The comparison passes the first four of these today (shown on copies of sh4 to sh6 and k-teams). Its 10 points of tolerance are more than the 8 points of hull damage in the shield scene |  |
-| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | validation.py counts run IDs only, so another variant and build passes as the third run. No row on record has inputs, expected or tolerance. sh4 to sh6 share one row |  |
+| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | docs/validation/scenes.json and stock_controls.py: valid run, right event, right number, each by itself. The five cases of the review now fail or are inconclusive, also on copies of the real runs, and the real sh4 to sh6 still match (71 test cases). To do: a run against a server of ours without hull damage has to come out different |  |
+| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | validation.py takes three pairs with the same variant, build, scene, data, pilot and helper. New runs write all that to run.json; older ones do not have it, and count without. To do: the first check closed by it |  |
+| LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original |  |
@@ -71,6 +72,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | From the source: on the original's host a planet or sun destroys a ship that touches it (Planet.cpp#L334, ShipClass.cpp#L2634). Our server has neither. To do: a run on both | #218 |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
+| END-03 | Keep firing into dying ship and wreck, join during both phases | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours keeps them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign keeps its shields |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | First kill of the kill limit scene: 1596, 1595, 1608 points on the original, 1497, 1581, 1581 on ours. Lower every time, too few runs to call it a rule. Our own test only shows what we meant |  |
@@ -91,23 +93,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| e-f-stock-scatter | LAB-01 | 2026-12-27 | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
-| f-bots | LAB-05 | 2026-12-27 | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
-| team-bots | MODE-03 | 2026-12-27 | bot of 9270a89 or earlier | Inconclusive | Joined, got a ship on team 1 and was seen by the host in both |
-| valentine-run7 | POWER-02 | 2026-12-27 | e4d2dc3 | Inconclusive | Lowest main and reserve of 255, original \| ours: Sovereign 0/64 \| 0/73, Galaxy 56/165 \| 27/138, Vor'cha 226/190 \| 204/167, Nebula 214/254 \| 246/254. Shield loss 5369 \| 6155, systems lost 110 \| 93, deaths 10 \| 8 |
-| g-mates-stock | MODE-03 | 2026-12-27 | not applicable | Inconclusive | Both joined, fought, died and got new ships; the host logged its script error once and went on |
-| g-mates | MODE-03 | 2026-12-27 | 9270a89 or earlier (bin15) | Different | 5 of 7 steps the same. After a self-destruct ours gave the other team a kill, the original nobody; the original sends the team choice back to its sender, ours did not |
-| g-mates | DAMAGE-01 | 2026-12-27 | 9270a89 or earlier (bin15) | Different | Killed after 81 s and 1522 points on the original, 140 s and 2050 points on ours |
-| g2-teams | MODE-03 | 2026-12-27 | e4d2dc3 (bin16) | Different | 5 of 7 steps the same. The same two differences as in g-mates: a kill given for a self-destruct, and the team choice not sent back |
-| g2-teams | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
-| fine-test | DAMAGE-01 | 2026-12-27 | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
-| g2-late | JOIN-12 | 2026-12-27 | fe7caec (bin17) | Different | 11 of 13 steps the same. On ours the leaver stays on the list, the ship vanishes without an explosion or a death, and the number is used again |
-| k-controls | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | 34 steps: 33, 34 and 34 the same or within the scatter of the original. The one difference is an order given before the ship was there, on the original |
-| k-time | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | 3 of 3 steps the same every time |
-| k-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | Kills and deaths the same every time. Points for the kill 1615, 1585, 1596 on the original and 1507, 1580, 1590 on ours: once outside the scatter |
-| k-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | The round ends on both every time. Points for the kill 1610, 1603, 1600 on the original and 1581, 1497, 1497 on ours; once another number of score messages |
-| k-teams, k-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | Everything but the points for the kill the same every time: sides, kills, deaths, team points and team kills, the loss for hurting a teammate |
+| k1-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 1507 points for the kill, 1585 to 1615 on the original. All else the same |
+| k2-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | All the same; 1580 points |
+| k3-deaths | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Matched | All the same; 1590 points |
+| k1-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 10909 points when the round ends, 11186 to 11235 on the original |
+| k2-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 10825 points when the round ends, 11186 to 11235 on the original; last kill 1497, 1600 to 1610 there |
+| k3-frags | LAB-02 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Deaths 8 and 8 instead of 6 and 7, three more score messages; last kill 1497 points |
+| k1-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
+| k2-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
+| k3-teams | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives 1428, 1461 or 1698 |
+| k1-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
+| k2-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
+| k3-mates | MODE-03 | 2026-12-27 | 62465f8 with the port helper (bin18) | Inconclusive | All the same but the points, on which the original itself gives -1459, -1692 or -1701 |
 | k-teams, k-mates | DAMAGE-01 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
-| k-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | 11 of 13 steps the same, the same two differences as in g2-late every time |
+| k1-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
+| k2-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
+| k3-late | JOIN-12 | 2026-12-27 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
 | own1, own2 | LAB-04 | 2026-12-27 | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |
-| sh4 to sh6 | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same in each pair. In sh1 the client did not announce its switch and the shields stayed up on ours |
+| sh4-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
+| sh5-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
+| sh6-shields | SHIELD-05 | 2026-12-27 | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |

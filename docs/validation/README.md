@@ -35,17 +35,17 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 1. Set it to `In progress` and say in `evidence` what is known.
 2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
-3. Add a line to runs.csv for each run, whatever came out. Split a run with mixed results
-   into one line for each variant.
+3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
-   and where they apply `inputs`, `expected`, `tolerance` and `first_difference`.
+   `pair` and, from its `run.json`, `scene`, `data`, `pilot` and `helper`. Without a scene
+   `inputs`, `expected` and `tolerance` are filled in by hand.
 4. Set the status, run the two commands, and commit the tables together with the fix.
 
 | Status | Meaning |
 |---|---|
 | Open | Nobody has looked yet |
 | In progress | Part of it is known, or being worked on |
-| Matched | At least three runs agree with the original |
+| Matched | At least three pairs of runs, of one variant and build, agree with the original |
 | Different | A confirmed difference. It gets a GitHub issue |
 | Inconclusive | Tried, and the evidence does not settle it |
 | Excluded | Shown to be out of reach in dedicated multiplayer |
@@ -64,6 +64,8 @@ In order of weight:
   does it. It keeps a check at `In progress`.
 - Run the original against itself first: its own scatter sets the tolerance.
   `stock_controls.py --compare ORIGINAL OURS --scatter ORIGINAL2 ORIGINAL3` does that.
+  What each scene does, must bring about and may differ by is in [scenes.json](scenes.json).
+  `make test-lab` tests the tools themselves.
 - The event has to have happened. Two runs in which nothing was hit, nobody died or the
   round never ended prove nothing, however alike they are.
 - Compare how a fight goes, not only how it ends: errors can cancel each other out.
