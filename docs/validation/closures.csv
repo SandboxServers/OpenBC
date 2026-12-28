@@ -8,3 +8,4 @@ LAB-01,test,"Each run records the builds and data by digest, the game's own scri
 AUDIT-01,audit,"source-index.csv: all 1,598 functions of the reference have a disposition and a proof, and each of the 33 gaps names a check that exists. By function, not by every branch: that is AUDIT-05"
 AUDIT-02,audit,"61 messages and 24 forwarded events held against our server, the checks and the documents (audits.md). The corrections are AUDIT-06"
 AUDIT-03,audit,"63 marked defects read, those that touch a match in original-defects.md. The open ones and the disputed functions are AUDIT-07"
+LAB-10,test,"tests/test_leftovers.c (a failing, a killed and a timed-out test leave no server, Windows and Linux) and tests/test_leftovers.py for tools/leftovers.py, which runs with every full check. Limit: macOS, where a killed test can leave its server"
