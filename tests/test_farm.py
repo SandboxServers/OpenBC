@@ -5,6 +5,8 @@ import glob
 import json
 import os
 import shutil
+import subprocess
+import tarfile
 import sys
 import tempfile
 import threading
@@ -770,6 +772,86 @@ def test_this_pc_is_no_newcomer():
         farm.local(state, os.path.join(tmp, "w"), "127.0.0.1", 22190)
         f = scheduler.Farm(state, log=lambda _: None)
         assert f.may_take("this-pc", {"job": {**JOB, "draw": True}, "pin": None})
+
+
+def test_linux_script():
+    """tools/farm/linux.sh against a docker and a curl that stand in for the real ones."""
+    if not sys.platform.startswith("linux") or os.getuid() == 0:
+        # As root, say in "unshare -r", it refuses: that is tested, the rest is not.
+        if sys.platform.startswith("linux"):
+            done = subprocess.run(["bash", os.path.join(ROOT, "tools", "farm", "linux.sh"),
+                                   "start"], capture_output=True, text=True)
+            assert done.returncode and "not as root" in done.stderr, done.stderr
+        return
+    linux_round()
+
+
+def linux_round():
+    script = os.path.join(ROOT, "tools", "farm", "linux.sh")
+    with tempfile.TemporaryDirectory() as tmp:
+        state, fakes = os.path.join(tmp, "state"), os.path.join(tmp, "bin")
+        farm_dir, log = os.path.join(tmp, "openbc-farm"), os.path.join(tmp, "docker.log")
+        os.makedirs(os.path.join(state, "boot"))
+        os.makedirs(fakes)
+        with zipfile.ZipFile(os.path.join(state, "boot", "python.zip"), "w") as z:
+            z.writestr("python.exe", "x")
+        kit = farm.make_kit(state, "box", "127.0.0.1", 22190, 1, tmp, server=True)
+        archive = os.path.join(tmp, "proton.tar.gz")
+        with tarfile.open(archive, "w:gz") as t:
+            member = tarfile.TarInfo("P-x86_64/proton")
+            t.addfile(member)
+        fake = {"docker": """#!/bin/sh
+printf '%s\\n' "$*" >> "$LOG"
+case "$*" in
+  "image inspect"*) echo image@sha256:abc ;;
+  *"cmd.exe /c ver"*) mkdir -p "$D/data/pfx/pfx"; printf 'WINE\\n' > "$D/data/pfx/pfx/user.reg" ;;
+  *" join --dir"*) : > "$D/data/w/worker.key" ;;
+esac
+""", "curl": """#!/bin/sh
+while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
+case "$1" in
+  */boot/*) cp "$BOOT/${1##*/}" "$out" ;;
+  *) cp "$ARCHIVE" "$out" ;;
+esac
+"""}
+        for name, text in fake.items():
+            path = os.path.join(fakes, name)
+            with open(path, "w", newline="\n") as f:
+                f.write(text)
+            os.chmod(path, 0o755)
+        env = {**os.environ, "PATH": fakes + os.pathsep + os.environ["PATH"], "LOG": log,
+               "D": farm_dir, "BOOT": os.path.join(state, "boot"), "ARCHIVE": archive,
+               "OPENBC_FARM_DIR": farm_dir, "OPENBC_PROTON": "P",
+               "OPENBC_PROTON_SHA": wire.sha_file(archive), "OPENBC_STOP_WAIT": "1"}
+
+        def run(*args, good=True, **more):
+            done = subprocess.run(["bash", script, *args], env={**env, **more},
+                                  capture_output=True, text=True, timeout=60)
+            assert (done.returncode == 0) == good, (args, done.stdout, done.stderr)
+            return done
+
+        run("start", good=False)
+        run("install", kit)
+        with open(os.path.join(farm_dir, "data", "pfx", "pfx", "user.reg")) as f:
+            reg = f.read()
+        assert '[Software\\\\Wine\\\\Drivers]\n"Graphics"="null"' in reg, reg
+        with open(log) as f:
+            calls = f.read().splitlines()
+        started = [c for c in calls if c.startswith("run -d")]
+        assert len(started) == 1 and "--cap-drop ALL" in started[0] and "unless-stopped" \
+            in started[0] and started[0].endswith("work --dir Z:\\farm\\w"), calls
+        run("install", kit)                     # again: nothing is joined twice
+        with open(log) as f:
+            assert sum(" join --dir" in c for c in f) == 1
+        run("remove")
+        assert not os.path.exists(farm_dir)
+        os.makedirs(os.path.join(farm_dir, "precious"))
+        run("remove", good=False)               # not a folder of ours
+        assert os.path.exists(os.path.join(farm_dir, "precious"))
+        shutil.rmtree(farm_dir)
+        with open(os.path.join(state, "boot", "farm.zip"), "ab") as f:
+            f.write(b"not what was promised")
+        assert "farm.zip" in run("install", kit, good=False).stderr
 
 
 def test_server_kit():

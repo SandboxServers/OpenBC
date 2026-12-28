@@ -80,6 +80,21 @@ A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) un
 it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
 name is paired anew.
 
+## A Linux server
+
+The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
+who may use docker, without any rights in the container. Carry the join file and
+`tools/farm/linux.sh` there, keep the tunnel up, then
+
+    ./linux.sh install join-NAME.cmd     # fetches Proton and the image, joins, starts
+    ./linux.sh status | stop | start
+    ./linux.sh remove [--image]          # everything it put there
+
+The prefix is told to use no graphics and no sound driver. The container shares the
+server's network; the games are held to 127.0.0.1 by `openbc-clock.dll`. Docker starts the
+worker again after a reboot, unless it was stopped. A server is trusted like any other
+machine: after `qualify`.
+
 ## One copy of the game
 
 A worker keeps the game once, in its cache; each fight's lab links the files the game never
