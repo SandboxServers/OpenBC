@@ -166,6 +166,24 @@ TEST(a_name_that_is_not_found_again_keeps_its_address)
     ASSERT(bc_ban_listed(address(10, 0, 0, 1)));
 }
 
+TEST(a_name_that_was_not_found_is_looked_up_again)
+{
+    bc_ban_set_lookup(found_sometimes);
+    g_answers = false;
+    write_list("a.invalid\n");
+    bc_ban_refresh(BANLIST, true);
+    g_answers = true;
+    bc_ban_refresh(BANLIST, true);          /* too soon */
+    ASSERT(!bc_ban_listed(address(10, 0, 0, 9)));
+    bc_ban_set_retry(0);
+    bc_ban_refresh(BANLIST, false);         /* somebody would be held up */
+    ASSERT(!bc_ban_listed(address(10, 0, 0, 9)));
+    bc_ban_refresh(BANLIST, true);
+    bc_ban_set_retry(BC_BAN_RETRY_MS);
+    remove(BANLIST);
+    ASSERT(bc_ban_listed(address(10, 0, 0, 9)));
+}
+
 TEST(a_list_put_back_bans_its_names_again)
 {
     start_counting();
@@ -222,6 +240,7 @@ TEST_MAIN_BEGIN()
     RUN(a_file_that_cannot_be_read_keeps_the_list);
     RUN(an_empty_file_bans_nobody);
     RUN(a_name_that_is_not_found_again_keeps_its_address);
+    RUN(a_name_that_was_not_found_is_looked_up_again);
     RUN(a_list_put_back_bans_its_names_again);
     RUN(the_password_is_compared_without_regard_to_case);
     RUN(a_password_is_compared_as_wide_characters);

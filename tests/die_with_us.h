@@ -83,9 +83,13 @@ static inline void bc_test_watch_child(pid_t child)
     if (between != 0) {
         if (between > 0)
             while (waitpid(between, NULL, 0) < 0 && errno == EINTR) { }
+        else
+            kill(child, SIGKILL);       /* nobody would watch it: let the test fail */
         return;
     }
-    if (fork() != 0) _exit(0);
+    pid_t watcher = fork();
+    if (watcher < 0) kill(child, SIGKILL);
+    if (watcher != 0) _exit(0);
     setsid();                           /* a signal to the test's group spares it */
     for (int fd = 0; fd < 1024; fd++) close(fd);
     int kq = kqueue();
