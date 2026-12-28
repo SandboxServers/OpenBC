@@ -988,17 +988,7 @@ int main(int argc, char **argv)
             if (g_registry_loaded) bc_updates_tick();
 
             /* Win condition: time limit */
-            if (g_registry_loaded && !g_game_ended && g_round_end_time >= 0.0f) {
-                if (g_game_time >= g_round_end_time) {
-                    u8 eg[8];
-                    int eglen = bc_build_end_game(eg, sizeof(eg),
-                                                   BC_END_REASON_TIME_UP);
-                    if (eglen > 0) bc_send_to_all(eg, eglen, true);
-                    g_game_ended = true;
-                    g_accept_new_players = false;
-                    LOG_INFO("game", "Time limit reached (%.0f sec)", g_game_time);
-                }
-            }
+            if (g_registry_loaded) bc_check_time_limit();
 
             /* Respawn: countdown dead players, re-create ships */
             if (g_registry_loaded && !g_game_ended) {

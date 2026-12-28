@@ -336,6 +336,14 @@ static void end_game_locked(i32 reason, const char *why)
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
 }
 
+void bc_check_time_limit(void)
+{
+    if (g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
+    if (bc_server_ships_dying()) return;
+    end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
+    LOG_INFO("game", "Time limit reached (%.0f sec)", g_game_time);
+}
+
 void bc_end_round(i32 reason, const char *why)
 {
     end_game_locked(reason, why);
@@ -397,7 +405,7 @@ static void broadcast_team_scores(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_game_ended || g_frag_limit <= 0) return;
+    if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;
 
     i32 threshold = g_use_score_limit
                   ? (i32)(g_frag_limit * 10000)
@@ -440,6 +448,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
     bool base = victim_slot == BC_BASE_SLOT;
+    if (!base && bc_server_ships_dying()) return;
     i32 victim_player_id = base ? 0 : bc_player_id_of(&g_player_ids, victim_slot);
     if (!base && !bc_is_valid_player_id(victim_player_id)) return;
 
