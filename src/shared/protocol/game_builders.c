@@ -250,6 +250,21 @@ int bc_build_python_subsystem_event(u8 *buf, int buf_size,
     return (int)b.pos;
 }
 
+int bc_build_system_switch(u8 *buf, int buf_size, i32 system_id, bool on)
+{
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+
+    if (!bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS)) return -1;
+    if (!bc_buf_write_i32(&b, BC_FACTORY_SUBSYSTEM_CONTROL_EVENT)) return -1;
+    if (!bc_buf_write_i32(&b, BC_EVENT_SUBSYSTEM_STATE_CHANGED)) return -1;
+    if (!bc_buf_write_i32(&b, 0)) return -1;
+    if (!bc_buf_write_i32(&b, system_id)) return -1;
+    if (!bc_buf_write_u8(&b, on ? 1 : 0)) return -1;
+
+    return (int)b.pos;
+}
+
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id)
 {
     bc_buffer_t b;
