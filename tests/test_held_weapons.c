@@ -421,6 +421,13 @@ TEST(a_beam_starts_only_within_the_maximum_range)
     ASSERT(beyond > 0.0f);
 }
 
+TEST(a_beam_is_no_longer_than_the_maximum_range)
+{
+    bc_vec3_t from = {0, 1.3f, 0};
+    ASSERT(bc_combat_beam_reaches(from, (bc_vec3_t){0, 701.2f, 0}));
+    ASSERT(!bc_combat_beam_reaches(from, (bc_vec3_t){0, 701.4f, 0}));
+}
+
 TEST(a_power_plant_all_but_gone_feeds_no_beam)
 {
     int entry = g_galaxy->ser_list.reactor_entry_idx;
@@ -660,6 +667,7 @@ TEST_MAIN_BEGIN()
     RUN(banks_keep_time_by_clocks_of_their_own);
     RUN(range_power_setting_and_wear_weaken_phasers);
     RUN(a_beam_starts_only_within_the_maximum_range);
+    RUN(a_beam_is_no_longer_than_the_maximum_range);
     RUN(a_power_plant_all_but_gone_feeds_no_beam);
     RUN(banks_fire_until_their_charge_is_gone);
     RUN(firing_banks_do_not_recharge);

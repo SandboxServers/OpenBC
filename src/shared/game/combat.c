@@ -364,6 +364,11 @@ f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     return total;
 }
 
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point)
+{
+    return bc_vec3_dist(from, point) <= BC_PHASER_MAX_RANGE;
+}
+
 /* The output of the power plant has to cover what a bank discharges a second: 1 at
  * normal and high power, DISCHARGE at low. Only a plant all but gone falls short. */
 static bool plant_feeds(const bc_ship_state_t *ship, const bc_ship_class_t *cls)

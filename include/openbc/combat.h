@@ -66,6 +66,10 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
  * range, which no script of the game changes); one that fires goes on beyond it. */
 #define BC_PHASER_MAX_RANGE 700.0f
 
+/* A beam is that long, from where it leaves the bank to what it meets first: what is
+ * farther takes nothing, though the bank goes on firing. */
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point);
+
 /* Let the discharge clocks run while the phasers are not held. */
 void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
 

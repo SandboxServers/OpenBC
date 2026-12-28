@@ -1113,6 +1113,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     if (nearest_ship(shooter_slot, from, to, &id, &point))
         slot = find_peer_by_object(id);
     if (bc_world_stops(&g_world, from, point, true, &rock)) return -1;
+    if (!bc_combat_beam_reaches(from, point)) return -1;
     if (slot >= 0 && slot != target_slot)
         *aim = seen_from_ship(&g_peers.peers[slot].ship, point);
     return slot;
