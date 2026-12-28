@@ -48,6 +48,10 @@ STATE, IN_GAME, EVENT = 0x1C, 0x2A, 0x06
 PASSED_WITHIN = 3.0             # seconds in which a server passes a message on
 GAP = 40                        # numbered messages held before a missing one is given up
 DECODED = 2                     # raise when decoding changes, to decode anew
+# The kinds the records have a row for (RX and TX): each is reported, also when no
+# recording of either side has it, or two that lack it would seem to agree
+ROWS = (*range(0x00, 0x20), 0x28, 0x29, 0x2A, 0x2C, 0x2D, 0x35, 0x36, 0x37, 0x38, 0x39,
+        0x3F, 0x40, 0x41)
 SAME_SENDING = 0.25             # copies of one message to several players
 
 
@@ -133,6 +137,7 @@ class Side:
         self.bytes = {}                                             # (key, length)
         self.before = collections.defaultdict(collections.Counter)
         self.joins = collections.Counter()
+        self.order = collections.Counter()
         self.runs = collections.defaultdict(set)
         self.files = 0
 
@@ -189,6 +194,7 @@ def audit(side, run, messages, bots):
         if way == "S>C" and body[0] != STATE:
             to_players[body].append(i)
     taken = set()
+    latest = {}                                     # (sender, receiver): last one passed
     times = [m[0] for m in ways]
 
     for when, way, player, reliable, body in ways:
@@ -206,6 +212,12 @@ def audit(side, run, messages, bots):
             if i not in taken and p2 not in got:
                 got[p2] = r2
                 taken.add(i)
+                if p2 != player:
+                    side.order["passed"] += 1
+                    if i < latest.get((player, p2), -1):
+                        side.order["before an earlier one of the same sender"] += 1
+                        side.order[key_of(body)[0]] += 1
+                    latest[player, p2] = max(i, latest.get((player, p2), -1))
         side.sent[key]["reliable" if reliable else "unreliable"] += 1
         side.seen(key, run)
         side.lengths["client", key][len(body)] += 1
@@ -301,7 +313,9 @@ def constants(side, key, length):
 
 
 def report(sides, out):
-    keys = sorted(set().union(*(s.runs for s in sides.values())))
+    keys = set().union(*(s.runs for s in sides.values()))
+    keys = sorted(keys | {(code, "") for code in ROWS
+                          if not any(k[0] == code for k in keys)})
     for key in keys:
         out.write(f"\n## {name_of(key)}\n")
         for label, side in sides.items():
@@ -343,6 +357,8 @@ def report(sides, out):
         if only and key in a.own and key in b.own:
             out.write(f"- own lengths on one side only: {sorted(only)[:12]}\n")
     for label, side in sides.items():
+        out.write(f"\n## Order of what is passed on, {label}\n- "
+                  + counts(side.order).replace("; ", "\n- ") + "\n")
         out.write(f"\n## Order to somebody joining, {label}\n")
         for order, n in side.joins.most_common(8):
             out.write(f"- {n}: {' '.join('%02X' % b for b in order[:60])}\n")
