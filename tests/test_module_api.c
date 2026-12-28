@@ -299,5 +299,5 @@ int main(void)
     RUN(test_function_pointer_compatibility);
     RUN(test_module_load_fn_typedef);
     RUN(test_obc_module_export_defined);
-    return 0;
+    return test_fail > 0 ? 1 : 0;
 }

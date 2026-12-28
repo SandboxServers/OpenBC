@@ -299,6 +299,26 @@ TEST(smoke_lua_only_starts)
     smoke_cleanup(log);
 }
 
+TEST(smoke_no_start_without_the_ban_list_asked_for)
+{
+    const char *toml = "build/tests/smoke_ban_list.toml";
+    const char *log  = "build/tests/smoke_ban_list.log";
+    char more[128];         /* the words after --config: more than its file */
+
+    smoke_cleanup(log);
+    ASSERT_EQ_INT(0, smoke_write_file(toml, "[server]\nname = \"x\"\n"));
+    snprintf(more, sizeof(more), "%s --banlist build/tests/no_such_list.txt", toml);
+
+    smoke_proc_t proc;
+    ASSERT_EQ_INT(0, smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6));
+    int code = smoke_wait(&proc, 5000);
+    ASSERT_EQ_INT(1, code);
+    ASSERT(smoke_log_contains(log, "Cannot read the ban list"));
+
+    smoke_cleanup(toml);
+    smoke_cleanup(log);
+}
+
 TEST(smoke_empty_module_aborts)
 {
     const char *toml = "build/tests/smoke_empty_mod.toml";
@@ -368,6 +388,7 @@ int main(void)
     RUN(smoke_nonexistent_dll);
     RUN(smoke_path_traversal);
     RUN(smoke_lua_only_starts);
+    RUN(smoke_no_start_without_the_ban_list_asked_for);
     RUN(smoke_empty_module_aborts);
     RUN(smoke_wrong_extension);
 

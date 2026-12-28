@@ -1079,6 +1079,33 @@ TEST(cloak_disabled_subsystem_prevents_cloak)
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKED);
 }
 
+TEST(damaged_cloak_waits_for_repair)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    int ss = -1;
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (strcmp(cls->subsystems[i].type, "cloak") == 0) ss = i;
+    ASSERT(ss >= 0);
+    f32 whole = ship.subsystem_hp[ss];
+
+    /* Disabled, not destroyed: no cloak, and the shields stay */
+    ship.subsystem_hp[ss] = whole * (cls->subsystems[ss].disabled_pct - 0.02f);
+    ASSERT(bc_cloak_disabled(&ship, cls));
+    ASSERT(!bc_cloak_start(&ship, cls));
+    ASSERT(bc_cloak_shields_active(&ship));
+
+    /* The owner asked: nothing until it is repaired, then it cloaks, once */
+    ship.cloak_waiting = true;
+    ASSERT(!bc_cloak_resume(&ship, cls));
+    ship.subsystem_hp[ss] = whole * (cls->subsystems[ss].disabled_pct + 0.02f);
+    ASSERT(bc_cloak_resume(&ship, cls));
+    ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKING);
+    ASSERT(!ship.cloak_waiting);
+    ASSERT(!bc_cloak_resume(&ship, cls));
+}
+
 /* === Repair system tests === */
 
 TEST(repair_heals_subsystem)
@@ -1262,6 +1289,7 @@ TEST_MAIN_BEGIN()
     RUN(cloak_prevents_phaser_fire);
     RUN(phasers_charge_while_cloaked);
     RUN(cloak_disabled_subsystem_prevents_cloak);
+    RUN(damaged_cloak_waits_for_repair);
     RUN(repair_heals_subsystem);
     RUN(repair_removes_when_full);
     RUN(repair_clicks_reorder_the_queue);

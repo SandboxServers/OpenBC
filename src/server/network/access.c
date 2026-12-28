@@ -100,13 +100,13 @@ static void unread(const char *path)
 /* A list that cannot be read, for a moment or for good, leaves the one of before in
  * force: only a file that is there and empty bans nobody. The original bans nobody
  * when its file is gone. */
-void bc_ban_refresh(const char *path, bool may_look_up)
+bool bc_ban_refresh(const char *path, bool may_look_up)
 {
-    if (!path) return;
+    if (!path) return false;
     FILE *f = fopen(path, "r");
     if (!f) {
         unread(path);
-        return;
+        return false;
     }
     ban_t *before = g_bans;
     int had = g_ban_count, had_room = g_ban_room;
@@ -174,12 +174,13 @@ void bc_ban_refresh(const char *path, bool may_look_up)
         g_ban_count = had;
         g_ban_room = had_room;
         unread(path);
-        return;
+        return false;
     }
     free(before);
     g_unread = false;
     if (pending) g_looked = 0;          /* look them up as soon as it may be done */
     else if (look) g_looked = mark;
+    return true;
 }
 
 bool bc_ban_listed(u32 ip)
