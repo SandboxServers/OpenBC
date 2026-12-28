@@ -523,6 +523,12 @@ def main():
             broken(KeyboardInterrupt()), lambda: closed.append(2)])
     check("all are closed, whatever the others do", closed, [1, 2])
     check("and an interrupt is not lost", type(stopped), KeyboardInterrupt)
+    with contextlib.redirect_stdout(io.StringIO()):
+        mild = [broken(IndexError("cut line")), broken(OSError("busy"))]
+        kinds = [type(stock_controls.close_all(mild)),
+                 type(stock_controls.close_all(mild, every=True))]
+    check("another failure is given back where it is asked for", kinds,
+          [type(None), IndexError])
     kept = Game.__exit__
     closed = []
 
