@@ -70,5 +70,11 @@ run of either had a hull, shield, system or missing-ship disagreement.
 match away (INCONCLUSIVE): when a run has no records, when something judged on the
 original was never looked at on ours (facing aside, our track has none), or when ours
 disagreed for longer than 1.5 times the original's longest plus 3 s.
+
+Every record the scene calls for has to be there and cover its time: the host's and that of
+each player who was in. A host may say nothing while the games show no living ship.
+Recordings from before the steps had times (26 December, M0b) can only be held against
+each other, which does not find what all of them lack; the output says so. Regraded on
+2026-12-28: none of the 44 runs of ours behind a Matched row changes.
 - **Turning is shown late (both).** A turning ship's facing on another screen trails the
   owner's by several seconds, up to 100 degrees and more, for up to about 15 s.

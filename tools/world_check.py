@@ -33,6 +33,9 @@ LAG, LEAD = 2.0, 0.7        # seconds the other's words may be older or newer
 GAP = 3.0                   # seconds; further apart, two samples say nothing about between
 EDGE = 3.0                  # seconds at a ship's beginning and end in which it may be missing
 SAME_CYCLE = 0.05           # seconds; lines this close were written in one go
+FRESH_ROW = 3.0             # seconds; older, a game is no longer listing ships
+SLACK = 1.5                 # seconds; how late a game may be with a death or a new ship
+COVER = 5.0                 # seconds a record may be silent while ships are listed
 STALE_AFTER = 5.0           # seconds a ship may stay listed live after it has ended
 # What may differ, and for how long before it is told of. From the original's own runs,
 # see docs/validation/world-consistency.md.
@@ -154,6 +157,8 @@ def read_track(path, view):
                 continue
             if field[2] == "death":
                 gone.add(number)
+            elif field[2] == "spawn":
+                gone.discard(number)            # the number is used again
             systems = systems_of(field[12].split("|")) if field[12] != "-" else None
             view.ships[number, known_as(field[4])].append(
                 Sample(t, at, speed, None, percent(field[10]), percents(field[11]),
@@ -365,26 +370,32 @@ def stretches_of(times):
 def clashes(views, found):
     """One number for two ships at the same time: a game shows only one of them under it,
     and what is sent about the number cannot say which is meant. One after the other is
-    how numbers are used again, and is not this."""
-    live = collections.defaultdict(lambda: collections.defaultdict(set))  # number, name
-    seen_by = {}
+    how numbers are used again, and is not this. One game hears of that later than
+    another, so what two games say has to overlap for longer than LAG."""
+    spans = collections.defaultdict(list)       # number -> (first, last, name, view)
     for view in views.values():
         for (number, name), samples in view.ships.items():
-            for s in samples:
-                if not s.dead:
-                    live[number][name].add(s.t)
-                    seen_by.setdefault((number, name), view.name)
-    for number, names in live.items():
-        spans = sorted((first, last, name) for name, times in names.items()
-                       for first, last in stretches_of(times))
-        for i, (first, last, name) in enumerate(spans):
-            for later, until, other in spans[i + 1:]:
-                if other != name and later <= last:
-                    episode = Episode("clash", number, f"{name} and {other}",
-                                      seen_by[number, other], seen_by[number, name], later)
-                    episode.add(later, 1.0)
-                    episode.add(min(last, until), 1.0)
-                    found.append(episode)
+            times = [s.t for s in samples if not s.dead]
+            spans[number] += [(first, last, name, view.name)
+                              for first, last in stretches_of(times)]
+    both = collections.defaultdict(list)        # (number, names) -> (start, end, views)
+    for number, listed in spans.items():
+        listed.sort()
+        for i, (first, last, name, seer) in enumerate(listed):
+            for later, until, other, second in listed[i + 1:]:
+                end = min(last, until)
+                if other != name and later <= end and (seer == second or end - later > LAG):
+                    both[number, f"{name} and {other}"].append((later, end, second, seer))
+    for (number, names), overlaps in both.items():
+        overlaps.sort()
+        episode = None
+        for start, end, seer, against in overlaps:
+            if episode is None or start > episode.end + GAP:
+                episode = Episode("clash", number, names, seer, against, start)
+                episode.add(start, 1.0)
+                found.append(episode)
+            if end > episode.end:
+                episode.add(end, 1.0)
 
 
 def check(views):
@@ -516,6 +527,131 @@ GRADED = ("place", "speed", "hull", "shields", "systems", "missing", "leftover",
 LONGER, AND = 1.5, 3.0
 
 
+def listed_then(step):
+    """Was any game listing ships when the step ended?"""
+    return any(ship.get("at") is not None and (ship.get("age") or 0.0) < FRESH_ROW
+               and ship.get("dead") != "1"
+               for screen in step.values() if isinstance(screen, dict)
+               for ship in screen.get("ships", {}).values())
+
+
+def steps_of(folder):
+    """The steps of a run, or None."""
+    try:
+        with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def untimed(folder):
+    """Is it from before the steps said when they were?"""
+    steps = steps_of(folder)
+    return bool(steps) and not any("began" in s for s in steps)
+
+
+def nothing_to_list(a, b, seen):
+    """Did the games, recording then, show no living ship from a to b? A host's record
+    lists no wrecks, so it says nothing while everybody is dead."""
+    inside = [alive for t, alive in seen if a + SLACK < t < b - SLACK]
+    return bool(inside) and not any(inside)
+
+
+def silences(name, marks, seen):
+    """The stretches in which a record says nothing and ought to."""
+    return [(a, b) for a, b in zip(marks, marks[1:])
+            if b - a > COVER and not (name == "server" and nothing_to_list(a, b, seen))]
+
+
+def behind_the_others(folder, said, seen, there):
+    """For a run whose steps have no times: a record may not stop, or fall silent, while
+    another still says there is a ship. What all of them lack is not found. seen: the
+    (time, alive) of every ship in every game."""
+    out = []
+    end = max((t[-1] for t in said.values() if t), default=0.0)
+    for name, mine in said.items():
+        if not mine:
+            out.append(f"the record of {name} is empty in {folder}")
+            continue
+        others = sorted(t for other, times in said.items() if other != name for t in times)
+        at_the_end = name == "server" or name.capitalize() in there[-1]
+        for a, b in silences(name, [*mine, end] if at_the_end else mine, seen):
+            i = bisect.bisect_right(others, a + FRESH_ROW)
+            if i < len(others) and others[i] < b - FRESH_ROW:
+                out.append(f"the record of {name} is silent while others are not, "
+                           f"in {folder}")
+                break
+    return out
+
+
+def unseen(folder, views, there, bot=False):
+    """Why a run's records do not show all that they have to; nothing if they do.
+    there: who was in the game at each step of the scene, from steps.json's own steps.
+    The host and everybody who was in have to have said, for as long as they were and
+    ships were listed, what ships there were and how they stood. With bot, Beta is a bot:
+    its track writes of its own ship only."""
+    steps = steps_of(folder)
+    if not steps:
+        return [f"no steps in {folder}"]
+    if len(steps) != len(there):
+        return [f"{len(steps)} steps instead of {len(there)} in {folder}"]
+    names = ["server", *sorted({p.lower() for who in there for p in who})]
+    old = untimed(folder)
+    if not old:
+        try:
+            times = [(float(s["began"]), float(s["ended"])) for s in steps]
+        except (KeyError, ValueError, TypeError):
+            return [f"no telling when some steps of {folder} were"]
+    listed = [listed_then(s) for s in steps]
+    if not any(listed):
+        return [f"no step of {folder} tells that ships were listed"]
+    seen = sorted((s.t, not s.dead) for v in views.values() if not v.host
+                  for samples in v.ships.values() for s in samples)
+    out, kept = [], {}
+    for name in names:
+        # A player who comes back may do so with another copy of the game: beta2.
+        mine = [v for v in views.values()
+                if v.name == name or v.player == name.capitalize()]
+        if not mine:
+            out.append(f"no record of what {name} saw in {folder}")
+            continue
+        track = bot and name == "beta"
+        said = sorted({s.cycle for v in mine for samples in v.ships.values()
+                       for s in samples if track or s.systems is not None})
+        if old:
+            if not track:
+                kept[name] = said
+            continue
+        asked = [listed[i] and (name == "server" or name.capitalize() in there[i])
+                 for i in range(len(steps))]
+        for i, (began, ended) in enumerate(times):
+            if not asked[i]:
+                continue
+            # A bot writes nothing while it has no ship.
+            if track and not any("at" in x and x.get("dead") != "1" for x in
+                                 (s.get("ships", {}).get("Beta", {})
+                                  for s in steps[i].values() if isinstance(s, dict))):
+                continue
+            joins = str(steps[i].get("what", "")).startswith(f"join {name.capitalize()}")
+            since = (None if joins else times[i - 1][1] if i and asked[i - 1]
+                     else began if not i else None)
+            if since is None:       # it has only just come: at the end of the step
+                silent = not any(abs(t - ended) <= COVER for t in said)
+            else:
+                marks = [since, *(t for t in said if since < t < ended), ended]
+                # The whole silence, also what of it is outside this step.
+                silent = any(silences(name, [max((t for t in said if t <= a), default=a),
+                                             min((t for t in said if t >= b), default=b)],
+                                      seen)
+                             for a, b in silences(name, marks, []))
+            if silent:
+                out.append(f"the record of {name} is silent in step {i + 1} of {folder}")
+                break
+    if old:
+        out += behind_the_others(folder, kept, seen, there)
+    return out
+
+
 def longest(folder):
     """({quantity: seconds of its longest disagreement}, what was looked at) of a run,
     or None if it has no two records to hold against each other."""
@@ -529,13 +665,17 @@ def longest(folder):
     return out, looked
 
 
-def against_originals(originals, ours):
+def against_originals(originals, ours, there=None, bot=False):
     """Why a run on our server cannot count as seeing the world as the original's runs
-    did; nothing if it can."""
+    did; nothing if it can. With there (see unseen), the records of every run have to be
+    of everybody and of all the time."""
     theirs = [longest(folder) for folder in originals]
     mine = longest(ours)
     out = [f"no records of what was seen in {folder}" for folder, found
            in zip([*originals, ours], [*theirs, mine]) if found is None]
+    if there is not None:
+        for folder in [*originals, ours]:
+            out += unseen(folder, views_of(folder), there, bot)
     if out:
         return out
     # Not facing: our host's track has none, so a scene with one ship could never have it.
