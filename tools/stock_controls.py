@@ -1046,6 +1046,11 @@ def main():
                                   a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --tap, --own-clock and --manual")
+    if game_clock.SPEED != 1:       # an older helper would leave the games at 1
+        helper = os.path.join(os.path.dirname(os.path.abspath(a.launcher)), "openbc-clock.dll")
+        with open(helper, "rb") as f:
+            if b"OPENBC_GAME_SPEED" not in f.read():
+                ap.error(f"{helper} is too old to run games faster")
     run(a)
     return 0
 
