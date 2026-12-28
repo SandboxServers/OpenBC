@@ -87,4 +87,8 @@ void bc_check_time_limit(void);
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);
 
+/* What the mission's script settles about the limit, whatever was asked for: Mission5
+ * has no score limit. Call once the map is known; true if that changed the setting. */
+bool bc_mission_limit_rules(void);
+
 #endif /* OPENBC_SERVER_DISPATCH_H */

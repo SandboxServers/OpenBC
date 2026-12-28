@@ -9,6 +9,7 @@ calls them. Everything it keeps is in one folder:
     queue.json      every job and how far it is
     machines.json   every worker: when last heard, what it has, whether it is trusted
 """
+import base64
 import glob
 import http.server
 import json
@@ -20,6 +21,8 @@ import threading
 import time
 import zipfile
 
+import lane
+import report
 import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
@@ -30,12 +33,21 @@ BOOT = ("python.zip", "farm.zip")
 FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",
                 "minutes", "switches", "build", "programs", "tools", "game"]
 UPLOADS = 2         # recordings read at once
+MACHINE_FILE = 20 << 20      # each of a machine's log and load files
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
-         "POST": re.compile(r"/v1/(poll|blobs|done/[A-Za-z0-9_-]{1,32}"
+         "POST": re.compile(r"/v1/(poll|telemetry|blobs|done/[A-Za-z0-9_-]{1,32}"
                             r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
-class Farm:
+def discard(path):
+    """Remove a file that another thread may be removing, or reading, just now."""
+    try:
+        os.remove(path)
+    except (FileNotFoundError, PermissionError):
+        pass
+
+
+class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
         self.store = wire.Store(self.path("store"))
@@ -46,6 +58,7 @@ class Farm:
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
         self.started = time.time()
+        self.records, self.paged = threading.Lock(), 0
         self.queue = wire.read_json(self.path("queue.json"), {})
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
@@ -68,8 +81,14 @@ class Farm:
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
 
+    def names(self, name):
+        """The key files of this name, however it is spelled: a file system that does not
+        tell KITCHEN from kitchen must not make two machines of one."""
+        return [x for x in os.listdir(self.path("keys"))
+                if x.lower() == name.lower() + ".key"]
+
     def key(self, worker):
-        if not wire.NAME.fullmatch(worker):
+        if not wire.NAME.fullmatch(worker) or worker + ".key" not in self.names(worker):
             return None
         try:
             with open(self.path("keys", worker + ".key"), encoding="ascii") as f:
@@ -90,7 +109,7 @@ class Farm:
             if record and record["expires"] > now:
                 out[name[:-5]] = record
             elif record:
-                os.remove(path)
+                discard(path)
         return out
 
     def pair(self, asked):
@@ -104,13 +123,17 @@ class Farm:
             once = bytes.fromhex(record["once"])
             if not wire.hmac.compare_digest(proof, wire.pair_hello(once, name, kit, nonce)):
                 return None
+            if any(x != name + ".key" for x in self.names(name)):
+                self.log(f"not paired: {name} is another spelling of a machine there is")
+                return None
             ours = secrets.token_hex(32)
             with open(self.path("keys", name + ".key"), "w", encoding="ascii") as f:
                 f.write(wire.lasting_key(once, name, nonce, ours).hex())
-            os.remove(self.path("pending", kit + ".json"))      # it works once
+            discard(self.path("pending", kit + ".json"))        # it works once
             # What the machine of this name had qualified for is not this one's.
             for old in glob.glob(wire.trust_path(self.folder, name, "*")):
                 os.remove(old)
+            discard(self.path("keys", name + ".local"))     # nor is it this PC's worker
             # Until it has qualified for a kind of fight it gets only jobs for it by name.
             self.machines[name] = {"paired": int(time.time()), "newcomer": True}
             self.save_machines()
@@ -140,6 +163,15 @@ class Farm:
     def add(self, record):
         """Queue one job. One that is refused is kept as failed, so that whoever handed
         it in is told."""
+        def text(key, or_none=False):
+            value = record.get(key)
+            return isinstance(value, str) or (or_none and value is None)
+
+        if not (isinstance(record, dict) and isinstance(record.get("job"), dict)
+                and text("name") and text("out") and text("pin", True)
+                and text("owner", True) and text("group", True)
+                and type(record.get("priority", 0)) is int):
+            raise ValueError("not a job's record")
         job = record["job"] = wire.filled(record["job"])
         ident = str(job.get("id", ""))
         if not wire.NAME.fullmatch(ident):
@@ -164,7 +196,9 @@ class Farm:
     def expire(self, now=None):
         now = now or time.time()
         for ident, record in self.queue.items():
-            if record["state"] == "leased" and now - record["heard"] > LEASE:
+            if record["state"] == "leased" and lane.is_campaign(record):
+                self.campaign_expire(record, now)
+            elif record["state"] == "leased" and now - record["heard"] > LEASE:
                 record["lost"] += 1
                 record["state"] = "failed" if record["lost"] > LOST else "queued"
                 record["note"] = f"{record['worker']} was not heard from"
@@ -176,18 +210,24 @@ class Farm:
         paired = self.machines.get(worker, {}).get("paired")
         return wire.trusted(self.folder, worker, paired)
 
+    def trusts(self, worker, job):
+        """What the machine qualified for that covers this job: the kind of fight, on the
+        game copy it was shown with. None if nothing does."""
+        said = self.trusted(worker).get("drawn" if job.get("draw") else str(job.get("speed")))
+        return said if said and said.get("game") in (None, job.get("game")) else None
+
     def alive(self, worker, now):
         return now - max(self.machines.get(worker, {}).get("heard", 0), self.started) < LEASE
 
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
         fights of this kind come out as this PC's do."""
-        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer"):
+        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer") \
+                or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
-        job = record["job"]
-        return ("drawn" if job.get("draw") else str(job.get("speed"))) in self.trusted(worker)
+        return bool(self.trusts(worker, record["job"]))
 
-    def next_for(self, worker, kinds=(False, True), fields=None, now=None):
+    def next_for(self, worker, kinds=(False, True), fields=None, now=None, has=()):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
         oldest. A job of a group goes where its group went, as long as that machine is
@@ -198,8 +238,8 @@ class Farm:
             if r["state"] == "leased":
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
         best = None
-        for order, record in enumerate(self.queue.values()):
-            if record["state"] != "queued" or record.get("pin") not in (None, worker) \
+        for order, (ident, record) in enumerate(self.queue.items()):
+            if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
                     or record["job"].get("draw", False) not in kinds \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
@@ -218,8 +258,9 @@ class Farm:
             self.take_in()
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
-            machine["info"] = said.get("info", {})
-            running = [str(x) for x in said.get("running", [])][:64]
+            machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
+            # What it flies and what it has flown and not yet handed over.
+            running = [str(x) for x in said.get("running", [])][:1000]
             cancel = []
             for ident in running:
                 record = self.queue.get(ident)
@@ -230,18 +271,21 @@ class Farm:
             # What it was given and no longer says it flies is free again.
             for ident, record in self.queue.items():
                 if record["state"] == "leased" and record["worker"] == worker and \
-                        ident not in running and now - record["heard"] > 30:
+                        ident not in running and now - record["heard"] > 30 \
+                    and not lane.is_campaign(record):
                     record["heard"] = 0
             self.expire(now)
             jobs = []
             # False: fights that draw nothing; True: drawn ones, where it can.
             free = {False: min(int(said.get("free", 0)), 20),
                     True: min(int(said.get("free drawn", 0)), 20)}
+            if any(n > 0 for n in free.values()):
+                machine["asked"] = int(now)
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             while True:
                 record = self.next_for(worker, [k for k, n in free.items() if n > 0],
-                                       fields, now)
+                                       fields, now, set(running))
                 if not record:
                     break
                 free[record["job"]["draw"]] -= 1
@@ -251,12 +295,61 @@ class Farm:
                     if record.get("group") and other.get("group") == record["group"]:
                         other["grouped"] = worker
                 jobs.append(wire.for_worker(record["job"], fields))
+            sessions, end = self.campaign_poll(worker, said, running, now)
+            jobs += sessions
             if jobs:
                 self.save_queue()
             machine["running"] = [i for i, r in self.queue.items()
                                   if r["state"] == "leased" and r["worker"] == worker]
             self.save_machines()
-        return {"jobs": jobs, "cancel": cancel}
+        return {"jobs": jobs, "cancel": cancel, **({"end": end} if end else {})}
+
+    def telemetry(self, worker, said, now=None):
+        """A worker's log as it grows and its load readings, kept by the machine. The
+        readings come with their age and get this PC's time."""
+        now = now or time.time()
+        folder = self.path("machines", worker)
+        os.makedirs(folder, exist_ok=True)
+        answer = {}
+        with self.records:
+            rows = []
+            for age, sample in said.get("samples", [])[:200]:
+                words = [str(int(now - max(0.0, float(age))))]
+                for key in report.LOAD[1:]:
+                    value = sample.get(key)
+                    if isinstance(value, float):
+                        value = round(value, 1)
+                    words.append("" if value is None else
+                                 str(value).replace("\t", " ").replace("\n", " ")[:2000])
+                rows.append("\t".join(words) + "\n")
+            if rows:
+                self.grow(folder, "load", "tsv", "".join(rows).encode())
+            log = said.get("log")
+            if log:
+                kept = wire.read_json(os.path.join(folder, "log.json"), {})
+                at, data = int(log["at"]), base64.b64decode(log["data"], validate=True)
+                have = kept.get("at", 0) if kept.get("id") == log["id"] else 0
+                if at + len(data) > have:       # else sent again: had already
+                    self.grow(folder, "worker", "log", data[max(0, have - at):])
+                    have = at + len(data)
+                    wire.write_json(os.path.join(folder, "log.json"),
+                                    {"id": str(log["id"])[:64], "at": have})
+                answer["at"] = have
+        return answer
+
+    def grow(self, folder, stem, kind, data):
+        """Append, keeping one older file when it has grown to its size."""
+        path = os.path.join(folder, f"{stem}.{kind}")
+        if os.path.exists(path) and os.path.getsize(path) + len(data) > MACHINE_FILE:
+            os.replace(path, os.path.join(folder, f"{stem}.1.{kind}"))
+        with open(path, "ab") as f:
+            f.write(data)
+
+    def fleet_page(self, now=None):
+        now = now or time.time()
+        if now - self.paged > 60:
+            self.paged = now
+            wire.write_bytes(self.path("fleet.html"), report.page(self.folder).encode())
 
     def may_send(self, worker, ident):
         """The job, if this worker was ever given it and no run of it has ended well or
@@ -272,10 +365,10 @@ class Farm:
             record = self.may_send(worker, ident)
             if not record or not 1 <= attempt <= 9:
                 return None
-            record["heard"] = time.time()
+            if record["worker"] == worker:      # not another's lease
+                record["heard"] = time.time()
             # trust is for a machine at a speed; farm.py qualify gives it
-            kind = "drawn" if record["job"]["draw"] else str(record["job"]["speed"])
-            trusted = kind in self.trusted(worker)
+            trusted = self.trusts(worker, record["job"])
             split = bool(record.get("group")) and any(
                 other is not record and other.get("group") == record["group"]
                 and other.get("worker") not in (None, worker)
@@ -303,7 +396,17 @@ class Farm:
                     shutil.copyfileobj(packed, f)
         run = os.path.join(folder, "run.json")
         about = wire.read_json(run)
+        session = os.path.join(folder, "session.json")
+        if lane.is_campaign(record) and isinstance(wire.read_json(session), dict):
+            wire.write_json(session, {**wire.read_json(session), "machine": worker,
+                                      "machine trusted": bool(trusted)})
+        # Shown with so many at once: with more beside it, a fight is not evidence.
+        beside = about.get("fights beside") if isinstance(about, dict) else None
+        most = (trusted or {}).get("at once")
+        trusted = bool(trusted) and not (most and type(beside) is int and beside >= most)
         if isinstance(about, dict):     # the scheduler's word, not the worker's
+            if isinstance(about.get("machine info"), dict):
+                about["machine info"].pop("computer", None)
             about.update({"machine": worker, "machine trusted": trusted})
             if split:   # its other half was flown on another machine
                 about["pair split"] = True
@@ -319,11 +422,28 @@ class Farm:
             if not record:
                 return None
             rc = said.get("rc")
+            if rc != 0 and record["state"] == "leased" and record["worker"] != worker:
+                # Its lease ran out and another flies the job now: that run decides.
+                self.log(f"{ident}: {worker}, late, rc={rc}; {record['worker']} flies it")
+                return {}
             record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
             self.save_queue()
         self.log(f"{ident} on {worker}: {record['state']}, rc={rc} {record['note']}")
         return {}
+
+    def tick(self):
+        """What is done every few seconds, whether a worker asks or not."""
+        with self.lock:
+            self.take_in()
+            self.expire()
+            # farm.py forget takes a machine's key away: then it is not listed either.
+            for name, machine in list(self.machines.items()):
+                if "paired" in machine and not os.path.exists(self.path("keys", name + ".key")):
+                    del self.machines[name]
+                    self.save_machines()
+            wire.write_json(self.path("status.json"), self.status())
+        self.pending()
 
     def status(self):
         """For the board and whoever looks: the machines and the queue."""
@@ -332,7 +452,9 @@ class Farm:
                  "scene": r["job"].get("scene"), "server": r["job"].get("server"),
                  "speed": r["job"].get("speed"), "machine": r["worker"],
                  **{k: r.get(k) for k in ("owner", "priority", "rc", "note", "submitted",
-                                          "started", "ended")}}
+                                          "started", "ended", "live")},
+                 "runner": r["job"].get("runner"), "session": r["job"].get("session"),
+                 "build": r["job"].get("build")}
                 for ident, r in self.queue.items()]
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")
@@ -486,6 +608,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if total > 2 * wire.BATCH and len(found) > 1:
                     return None
             return wire.pack(found)
+        if words[1] == "telemetry":
+            return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":
             return wire.canonical(farm.poll(worker, json.loads(data)))
         if words[1] != "done":
@@ -519,17 +643,19 @@ def serve(folder, address, port):
     stop = farm.path("stop")
     if os.path.exists(stop):
         os.remove(stop)
+    # Until then every request is refused for its time (wire.Guard): better not to answer.
+    time.sleep(max(0, farm.guard.started + wire.AHEAD + 1 - time.time()))
     with Server(farm, address, port) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         log(f"listening on {address}:{server.server_address[1]}")
         try:
             while not os.path.exists(stop):
-                with farm.lock:
-                    farm.take_in()
-                    farm.expire()
-                    wire.write_json(farm.path("status.json"), farm.status())
-                farm.pending()
+                try:
+                    farm.tick()
+                    farm.fleet_page()
+                except Exception as error:  # nothing handed in is a reason to stop
+                    log(f"will try again: {error!r}")
                 time.sleep(2)
         except KeyboardInterrupt:
             pass

@@ -50,12 +50,12 @@ uint32_t FileHash(const uint8_t *data, size_t len) {
         hash ^= dwords[i];
         hash = (hash << 1) | (hash >> 31);  // ROL 1
     }
-    // Remaining bytes (len % 4): NOT what a stock client does, see below
+    // Remaining bytes (len % 4): the FIRST of them, once for each, as the original
     size_t remainder = len % 4;
     if (remainder > 0) {
         const uint8_t *tail = data + (count * 4);
         for (size_t i = 0; i < remainder; i++) {
-            int32_t extended = (int8_t)tail[i];
+            int32_t extended = (int8_t)tail[0];
             hash ^= (uint32_t)extended;
             hash = (hash << 1) | (hash >> 31);
         }
@@ -64,7 +64,7 @@ uint32_t FileHash(const uint8_t *data, size_t len) {
 }
 ```
 
-**Open question:** for files whose length is not a multiple of 4 this gives a wrong low byte. A stock client's answers differ from it for 56 of the 108 checked files, always in the low byte only, so the whole-DWORD part is right and the last 1-3 bytes are handled some other way. Until that rule is known, `manifests/vanilla-1.1.json` holds the client's own answers, and manifests made with `openbc-hash generate` cannot be trusted for such files.
+The original does not advance over the last 1-3 bytes, so the first of them is folded in that many times. With that rule, the hashes computed from a 1.1 install match a real client's answers for every file in `manifests/vanilla-1.1.json` (136 of 136, 2026-12-28).
 
 Deliberately skips bytes 4-7 (.pyc modification timestamp) so that the same bytecode produces the same hash regardless of compile time.
 

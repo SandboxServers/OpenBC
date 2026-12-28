@@ -29,11 +29,6 @@ static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e
     return "";
 }
 
-static u8 battery_byte(f32 now, f32 limit)
-{
-    return limit > 0.0f ? (u8)(now / limit * 255.0f) : 0;
-}
-
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls, u8 *buf, int size)
 {
@@ -61,10 +56,9 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
         if (cloaked && strcmp(type, "cloak") == 0) power = 100;
 
         if (e->format == BC_SS_FORMAT_POWER) {              /* batteries */
-            ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->main_battery, cls->main_battery_limit)) &&
-                 bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->backup_battery, cls->backup_battery_limit));
+            /* A host writes them full into a spawn, whatever they hold; what is
+             * left comes with the state updates. */
+            ok = ok && bc_buf_write_u8(&b, 0xFF) && bc_buf_write_u8(&b, 0xFF);
         } else if (e->format == BC_SS_FORMAT_POWERED) {
             ok = ok && bc_buf_write_u8(&b, (u8)power);
         }
@@ -101,9 +95,6 @@ static bool byte_up_to(bc_buffer_t *b, u8 most)
 
 bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
 {
-    int kinds = 0;                              /* of torpedo the ship carries */
-    while (kinds < BC_MAX_AMMO_TYPES && cls->torpedo_types[kinds]) kinds++;
-    const u8 last_kind = (u8)(kinds ? kinds - 1 : 0);
     bc_buffer_t b;
     bool ok = len >= 0, bit;
     bc_buf_init(&b, (u8 *)state, ok ? (size_t)len : 0);
@@ -124,7 +115,11 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
             for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
                 ok = ok && byte_up_to(&b, 0xFF);
         } else if (strcmp(type, "torpedo_tube") == 0) {
-            ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, last_kind);
+            /* The loaded slot: the one a ship starts with, or one whose kind the
+             * data names. A mod may leave slots between them empty. */
+            u8 slot = 0;
+            ok = ok && bc_buf_read_bit(&b, &bit) && bc_buf_read_u8(&b, &slot) &&
+                 (slot == 0 || (slot < BC_MAX_AMMO_TYPES && cls->torpedo_types[slot]));
         } else if (strcmp(type, "phaser") == 0) {
             ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, 2);
         } else if (strcmp(type, "tractor_beam") == 0) {

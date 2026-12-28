@@ -312,6 +312,7 @@ def scrape_hardpoint(filepath):
     has_tractor = False
     max_repair_points = 0.0
     num_repair_teams = 0
+    sensor_range = 0.0
     # Power plant parameters (from PowerProperty)
     power_output = 0.0
     main_battery_limit = 0.0
@@ -379,6 +380,10 @@ def scrape_hardpoint(filepath):
                 parse_float(pos_m.group(2)),
                 parse_float(pos_m.group(3)),
             ]
+
+        # Sensors: how far they see, at full power and whole
+        if category == "sensor":
+            sensor_range = parse_float(get_set("SetBaseSensorRange", "0"))
 
         # Hull-specific: only the subsystem named "Hull" sets top-level hull_hp
         # (other HullProperty subsystems like "Bridge" are separate)
@@ -575,6 +580,7 @@ def scrape_hardpoint(filepath):
         "tractor_beams": tractor_beams,
         "max_repair_points": max_repair_points,
         "num_repair_teams": num_repair_teams,
+        "sensor_range": sensor_range,
         "torpedo_scripts": torpedo_scripts,
         "power_output": power_output,
         "main_battery_limit": main_battery_limit,
@@ -633,6 +639,7 @@ def scrape_ships(scripts_dir):
             "tractor_beams": data["tractor_beams"],
             "max_repair_points": data["max_repair_points"],
             "num_repair_teams": data["num_repair_teams"],
+            "sensor_range": data["sensor_range"],
             "torpedo_scripts": data["torpedo_scripts"],
             "power_output": data["power_output"],
             "main_battery_limit": data["main_battery_limit"],
@@ -845,7 +852,7 @@ def file_hash(data):
     remainder = len(data) % 4
     if remainder > 0:
         tail = data[dword_count * 4:]
-        for b in tail:
+        for b in tail[:1] * remainder:      # the first one each time, as the original
             extended = b if b < 128 else b - 256  # sign-extend
             h ^= extended & 0xFFFFFFFF
             h = ((h << 1) | (h >> 31)) & 0xFFFFFFFF
@@ -1051,7 +1058,8 @@ def split_monolith(monolith_path, output_dir):
             "shield_hp", "shield_recharge",
             "phasers_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
-            "max_repair_points", "num_repair_teams", "torpedo_types",
+            "max_repair_points", "num_repair_teams", "sensor_range",
+            "torpedo_types",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)
@@ -1120,7 +1128,8 @@ def write_registry_dir(ships, projectiles, output_dir):
             "shield_hp", "shield_recharge",
             "phasers_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
-            "max_repair_points", "num_repair_teams", "torpedo_types",
+            "max_repair_points", "num_repair_teams", "sensor_range",
+            "torpedo_types",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)

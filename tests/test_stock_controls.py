@@ -1,4 +1,5 @@
 """The comparison of two runs has to see what differs: python tests/test_stock_controls.py"""
+import argparse
 import contextlib
 import copy
 import io
@@ -6,6 +7,8 @@ import json
 import os
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import scenes  # noqa: E402
@@ -518,6 +521,21 @@ def recorded(speed=1, slow=None):
     return [s["what"] for s in steps], about, [g.orders for g in games]
 
 
+def scene_by_itself(name):
+    """(name, what a whole run of it is held to be, the steps that may come to nothing on
+    both without the comparison noticing; None for a scene judged by its packets alone)."""
+    run, steps = play(name), scenes.SCENES[name][0]["steps"]
+    whole = compare(name, run, run)
+    if not any(r["events"] for r in steps):
+        return name, whole, None
+    # What the screens listed was held together just above and is the same for every step.
+    with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
+        return name, whole, [
+            r["do"] for i, r in enumerate(steps)
+            if undone(run, i)[i]["alpha"] != run[i]["alpha"]
+            and compare(name, undone(run, i), undone(run, i), world=lambda _: None) == MATCHED]
+
+
 def main():
     results = []
 
@@ -578,15 +596,11 @@ def main():
     check("what was seen takes no difference away",
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
-    for name, versions in scenes.SCENES.items():
-        run = play(name)
-        check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
-        if not any(r["events"] for r in versions[0]["steps"]):
-            continue                # only packets are looked at
-        idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
-                if undone(run, i)[i]["alpha"] != run[i]["alpha"]
-                and compare(name, undone(run, i), undone(run, i)) == MATCHED]
-        check(f"{name}: no step may come to nothing on both", idle, [])
+    with ProcessPoolExecutor(4) as together:        # a hundred scenes take minutes in a row
+        for name, whole, idle in together.map(scene_by_itself, scenes.SCENES):
+            check(f"{name}: all that has to happen does", whole, MATCHED)
+            if idle is not None:
+                check(f"{name}: no step may come to nothing on both", idle, [])
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",
@@ -705,6 +719,34 @@ def main():
         Game.__exit__ = kept
     check("a run whose first game fails to close ends the others", len(closed), 3)
     check("and is still recorded", [len(done), bool(about)], [len(SHIELDS), True])
+
+    with tempfile.TemporaryDirectory() as where:
+        def write(path, text):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+        lab, third = os.path.join(where, "lab"), os.path.join(where, "third")
+        games = [os.path.join(lab, "client"), os.path.join(lab, "client2"),
+                 os.path.join(third, "client")]
+        for game in games:
+            write(os.path.join(game, "stbc.exe"), "program")
+            write(os.path.join(game, "scripts", "a.pyc"), "script")
+        asked = argparse.Namespace(
+            lab=lab, third=None, copy="client", other="client", server="stock",
+            scene=next(iter(scenes.SCENES)), launcher=None, own_clock=False, bin=where,
+            build=None, link=None, tap=True, minimize=False, manual=False)
+
+        def of(third_lab):
+            asked.third = third_lab
+            found = stock_controls.facts(asked, where)
+            return found["client_build"], found["client_scripts"]
+        without, alike = of(None), of(third)
+        check("a third lab of the same files is recorded as without one", alike, without)
+        write(os.path.join(games[2], "stbc.exe"), "another program")
+        check("Gamma's program is noticed", of(third)[0] != without[0], True)
+        write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
+        check("and its scripts", of(third)[1] != without[1], True)
+        check("and neither without a third", of(None), without)
 
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1

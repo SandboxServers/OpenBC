@@ -177,7 +177,9 @@ def facts(a, data):
                                                      "openbc-clock.dll")))
         helper += ", own clock" if a.own_clock else ""
     ours = a.server == "ours"
-    copies = {a.copy, *(["client2"] if a.other == "client" else [])}
+    games = [(a.lab, x) for x in {a.copy, *(["client2"] if a.other == "client" else [])}]
+    if getattr(a, "third", None):               # Gamma's, from another lab
+        games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
@@ -187,13 +189,13 @@ def facts(a, data):
             "link seed": slow_link.SEEDS[getattr(a, "link_seed", 0)]
             if a.link or getattr(a, "lose", 0.0) or link_faults(a) else None, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
-                {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
+                {str(scripts_digest(os.path.join(lab, x, "scripts"))) for lab, x in games})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
                                                 locale.getpreferredencoding(False))),
             # The original draws its own, and the lab neither sets nor reads it.
             "seed": "unknown",
-            "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
-                                             for x in copies})),
+            "client_build": " ".join(sorted({str(digest(os.path.join(lab, x, "stbc.exe")))
+                                             for lab, x in games})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
             "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
             "data": digest(data) if ours else None,
@@ -617,8 +619,8 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
-        if about["no_draw"] or about["speed"]:
-            found = rates(a.out)
+        found = rates(a.out)        # a drawn run at speed 1 has its pace told too
+        if about["no_draw"] or about["speed"] or found:
             ran = {n: g.ended - g.began for n, g in timed.items()}
             slow, unjudged, halts = pace(ran, found, float(about["no_draw"] or 64),
                                          game_clock.SPEED)
