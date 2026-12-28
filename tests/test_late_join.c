@@ -927,6 +927,117 @@ TEST(a_number_given_again_has_no_old_entry)
     ASSERT(!g_gone_scores[BC_FIRST_PLAYER_ID].listed);
 }
 
+/* Seat 1 loses a ship of this number, which the player in seat 2 has seen. */
+static void lose_seat_one(i32 number)
+{
+    bc_peer_t *p = &g_peers.peers[1];
+    p->has_ship = true;
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, number, 1, 0);
+    bc_lose_leaving_ship(1);
+}
+
+static void fill(bc_reliable_queue_t *q, int count)
+{
+    const u8 other = 0;
+    bc_reliable_clear(q);
+    while (q->count < count)
+        if (!bc_reliable_add(q, 0x32, &other, 1, 0)) break;
+}
+
+static bc_reliable_queue_t *wreck_setup(void)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_clear_wrecks = true;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    return &g_peers.peers[2].reliable_out;
+}
+
+static void wreck_done(bc_reliable_queue_t *q)
+{
+    bc_reliable_clear(q);
+    g_clear_wrecks = false;
+    g_registry_loaded = false;
+}
+
+/* The seat's next loss does not take over a removal still owed. */
+TEST(a_second_loss_keeps_the_owed_removal)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    lose_seat_one(0x3fffffff);
+    fill(q, BC_RELIABLE_MAX_ENTRIES);
+    bc_clear_seat_wreck(1);
+    lose_seat_one(0x3ffffff0);
+    bc_reliable_clear(q);
+    bc_wrecks_tick();
+    const int sent_then = removals_queued(q);
+    i32 number = 0;
+    if (q->first) memcpy(&number, q->first->data + 6, 4);
+    wreck_done(q);
+    ASSERT_EQ_INT(sent_then, 1);
+    ASSERT_EQ_INT(number, 0x3fffffff);
+}
+
+/* Due when the newcomer connected, so still sent when the checks end late. */
+TEST(a_wreck_due_at_connect_is_removed_after_late_checks)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    const f32 now = g_game_time;
+    lose_seat_one(0x3fffffff);
+    bc_forget_seat_wrecks(1);
+    g_game_time = now + 60.0f;
+    bc_clear_seat_wreck(1);
+    const int sent_then = removals_queued(q);
+    g_game_time = now;
+    wreck_done(q);
+    ASSERT_EQ_INT(sent_then, 1);
+}
+
+/* The last places of a queue are left to a ship's creation. */
+TEST(a_wreck_removal_leaves_room_for_a_creation)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    lose_seat_one(0x3fffffff);
+    fill(q, BC_RELIABLE_MAX_ENTRIES - 2);
+    bc_clear_seat_wreck(1);
+    bc_wrecks_tick();
+    const int sent_then = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(sent_then, 0);
+}
+
+/* A removal still owed under a new ship's number would delete that ship. */
+TEST(an_owed_removal_is_dropped_when_its_number_is_used_again)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    lose_seat_one(bc_make_ship_id(0));
+    fill(q, BC_RELIABLE_MAX_ENTRIES);
+    bc_clear_seat_wreck(1);
+
+    bc_ship_state_t ship;
+    u8 msg[512];
+    const u8 number = (u8)bc_player_id_take(&g_player_ids, 1, 0);
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, number);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "New",
+                                   g_system_table[g_system_index].key, msg, sizeof(msg));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    g_peers.peers[1].has_ship = false;
+    g_peers.peers[1].object_id = -1;
+    bc_reliable_clear(q);
+    bc_handle_payload(1, msg, len);
+    bc_wrecks_tick();
+    const int sent_then = removals_queued(q);
+    wreck_done(q);
+    ASSERT(len > 3);
+    ASSERT_EQ_INT(sent_then, 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -955,4 +1066,8 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
+    RUN(a_second_loss_keeps_the_owed_removal);
+    RUN(a_wreck_due_at_connect_is_removed_after_late_checks);
+    RUN(a_wreck_removal_leaves_room_for_a_creation);
+    RUN(an_owed_removal_is_dropped_when_its_number_is_used_again);
 TEST_MAIN_END()
