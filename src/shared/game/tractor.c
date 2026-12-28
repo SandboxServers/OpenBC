@@ -61,6 +61,32 @@ void bc_tractor_release(bc_ship_state_t *ship)
     ship->tractor_beam = -1;
 }
 
+/* The sensors' place among the systems that are switched, or -1. */
+static int find_sensors(const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        f32 max;
+        const bc_subsystem_def_t *part =
+            bc_ship_part(cls, cls->ser_list.entries[i].hp_index, &max);
+        if (part && strcmp(part->type, "sensor") == 0) return i;
+    }
+    return -1;
+}
+
+bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
+                         const bc_ship_state_t *target, bool in_nebula)
+{
+    if (!bc_ship_sees(observer, cls) || target->cloak_state == BC_CLOAK_CLOAKED)
+        return false;
+    int i = find_sensors(cls);
+    f32 power = (f32)observer->power_pct[i] / 100.0f;
+    if (observer->power_pct[i] > 120 && !in_nebula) return true;
+    if (cls->sensor_range <= 0.0f) return true;
+    f32 range = cls->sensor_range * power *
+                condition(observer, cls, cls->ser_list.entries[i].hp_index);
+    return bc_vec3_len(bc_vec3_sub(target->pos, observer->pos)) <= range;
+}
+
 bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     for (int i = 0; i < cls->ser_list.count; i++) {
