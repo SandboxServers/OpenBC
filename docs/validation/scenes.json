@@ -283,6 +283,41 @@
       {"do": "do hold", "watch": 6, "answer": "ordered", "look": "hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "volley": [{
+    "version": 1,
+    "about": "One ship's weapons on another that sits still and is whole, one kind after another, with the original's host writing down every hit.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0, "often": 1}, "limits": {"often": 1, "survey": 5}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do torpedoes", "watch": 14, "answer": "ordered", "look": "hurt", "events": ["Beta shield 1 falls"]},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do pulse", "watch": 14, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do phasers", "watch": 30, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do hold", "watch": 4, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do attack until Beta", "watch": 3, "answer": "lost", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]}
+    ]
+  }],
+  "rammed": [{
+    "version": 1,
+    "about": "The match up to its first kill: Alpha flies into Beta, starts afresh and fires at the ship it left turning, with the original's host writing down every hit.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0, "often": 1}, "limits": {"often": 1, "survey": 5}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear players", "events": ["Beta here"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]},
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores lost", "events": ["Alpha deaths +1", "Alpha new ship"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 3, "answer": "lost", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]}
+    ]
+  }],
   "match": [{
     "version": 1,
     "about": "An ordinary match from an empty server to the second round. Nobody leaves: that is the scene late, where a returning player keeps the score on ours on purpose.",
