@@ -596,7 +596,9 @@ def cut_short(name, i, since, ended, said, seen, over):
     alive = [t for t, living in seen if living and since < t <= ended]
     ends = [t for t in over if since < t <= ended]
     # Over just before the step: what the step before still listed was a row a moment old.
-    if not alive and any(since - FRESH_ROW < t <= since for t in over):
+    before = [t for t in over if since - FRESH_ROW < t <= since]
+    if (not alive and before
+            and not any(living and before[-1] < t < since for t, living in seen)):
         return None
     until = max([*alive, *ends[:1]], default=since)
     # Somebody has to have seen how it ended, or nobody knows how long it was: a wreck

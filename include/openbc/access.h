@@ -26,8 +26,9 @@
 /* Where the original looks for its list; most servers have none. */
 #define BC_BANLIST_DEFAULT "banlist.txt"
 
-/* Read the file again. may_look_up: nobody would be held up by a lookup now. */
-void bc_ban_refresh(const char *path, bool may_look_up);
+/* Read the file again. may_look_up: nobody would be held up by a lookup now.
+ * False if it could not be read whole; then the list is what it was. */
+bool bc_ban_refresh(const char *path, bool may_look_up);
 
 /* Is the address (network order) on the list as last read? Never waits. */
 bool bc_ban_listed(u32 ip);
