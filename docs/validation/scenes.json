@@ -1639,6 +1639,37 @@
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": []}
     ]
   }],
+  "alertburst": [{"version": 1, "about": "Beta goes from red to green alert six times. The game switches several systems in one frame: whether every switch reaches the server.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 2.0}, "tolerance_from": "Nothing is fired; the switches are read from the packets.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]}
+    ]
+  }],
+  "cloakfire": [{"version": 1, "about": "A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire: what still hits during the fade and after it, and what the ship has left, on both screens.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 8, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -40 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 5.0, "shield": 8.0}, "tolerance_from": "Set before the first run from the shot scenes: one torpedo more or less in a sample.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "cloak 1", "watch": 12, "answer": "done", "look": "hurt gear", "events": []},
+      {"do": "beta fire secondary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "hurt gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "cloak 1", "watch": 12, "answer": "done", "look": "hurt gear", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "hurt gear", "events": []}
+    ]
+  }],
   "repairs": [{"version": 1, "about": "The Vor'cha lowers its shields, is hit from behind for a while and is then left to repair: two jobs moved to the front, somebody joins while it works. What the subsystems do is compared from the parts in the logs.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
     "steps": [
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
