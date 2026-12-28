@@ -1042,10 +1042,10 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.tap or a.manual or
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.manual or
                                   a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
-                 "without --link, --tap, --own-clock and --manual")
+                 "without --link, --own-clock and --manual")
     if game_clock.SPEED != 1:       # an older helper would leave the games at 1
         helper = os.path.join(os.path.dirname(os.path.abspath(a.launcher)), "openbc-clock.dll")
         with open(helper, "rb") as f:

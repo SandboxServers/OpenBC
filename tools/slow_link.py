@@ -15,6 +15,8 @@ import socket
 import threading
 import time
 
+import game_clock      # a recording is stamped with the games' time
+
 
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
@@ -48,7 +50,7 @@ class Link:
 
     def note(self, way, player, data):
         if self.record:
-            self.record.write(f"{time.time():.3f}\t{way}\t{player[0]}:{player[1]}\t"
+            self.record.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
                               f"{data.hex()}\n")
 
     def later(self, sock, data, to):
