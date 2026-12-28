@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/access.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
@@ -2266,6 +2267,27 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
 /* --- Packet handler --- */
 
+/* A banned address or a wrong password is turned away before anything else, as by the
+ * original. asked: the connect message. */
+static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key)
+{
+    u8 reason;
+
+    /* [flags][number:u16][ip:4][key:4][password] */
+    const int before = 11;
+    if (bc_ban_listed(g_banlist_path, from->ip))
+        reason = BC_BOOT_BANNED;
+    else if (!bc_password_matches(g_password,
+                                  asked->payload_len > before ? asked->payload + before : NULL,
+                                  asked->payload_len - before))
+        reason = BC_BOOT_WRONG_PASSWORD;
+    else
+        return true;
+    LOG_INFO("net", "Turning a connect away, reason %d", reason);
+    bc_refuse_at_door(from, key, reason);
+    return false;
+}
+
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 {
     /* Update peer timestamp if known */
@@ -2305,15 +2327,17 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
          * be processed normally. */
         bool has_connect = false;
         u32 key = 0;
+        const bc_transport_msg_t *asked = NULL;
         for (int i = 0; i < pkt.msg_count; i++) {
             if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT) {
                 has_connect = true;
                 key = bc_connect_key(&pkt.msgs[i]);
+                asked = &pkt.msgs[i];
                 break;
             }
         }
         if (slot < 0) {
-            if (has_connect) bc_handle_connect(from, key);
+            if (has_connect && may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -2321,7 +2345,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
-            bc_handle_connect(from, key);
+            if (may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect) {

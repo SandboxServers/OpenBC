@@ -166,6 +166,8 @@ extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;
 extern bool             g_no_checksum;
+extern const char      *g_password;     /* "" = none */
+extern const char      *g_banlist_path; /* see openbc/access.h */
 
 extern bc_master_list_t g_masters;
 

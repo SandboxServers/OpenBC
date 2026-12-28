@@ -101,6 +101,8 @@ bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 bc_manifest_t g_manifest;
 bool          g_manifest_loaded = false;
 bool          g_no_checksum = false;  /* auto-set when no manifest */
+const char   *g_password = "";
+const char   *g_banlist_path = "banlist.txt";   /* as the original's, where it runs */
 
 /* Master servers */
 bc_master_list_t g_masters;
