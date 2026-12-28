@@ -1075,5 +1075,16 @@
       {"do": "cloak 0", "watch": 20, "answer": "done", "look": "", "events": []},
       {"do": "leave Alpha", "watch": 12, "answer": "left", "look": "", "events": []}
     ]
+  }],
+  "starbaseliving": [{
+    "version": 1,
+    "about": "The host restarts Mission5 with the starbase unharmed: the old one has to be gone and the new one there once (MODE-05, END-11). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 20, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }

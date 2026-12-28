@@ -626,10 +626,17 @@ void bc_keep_empty_server_open(void)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(void)
 {
-    /* Restart game is all the original sends: each client clears the ships itself. */
+    /* Restart game, and then the original takes away its own starbase, burning or not.
+     * It says nothing of the players' ships: each client clears those itself. */
+    i32 base = bc_server_ships_object();
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
+    if (base) {
+        u8 dpkt[8];
+        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), base);
+        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
+    }
     reset_round_for_restart();
     bc_server_ships_tell_all();
 }

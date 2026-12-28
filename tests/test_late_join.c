@@ -497,6 +497,45 @@ TEST(a_client_creates_nothing_but_its_ship)
     p->has_ship = false;
 }
 
+/* A restart says 0x39 and then takes the starbase away, living or burning, and no
+ * player's ship. A starbase that has burnt out is not there to take away. */
+TEST(a_restart_takes_the_starbase_away)
+{
+    for (int burnt = 0; burnt < 3; burnt++) {
+        ASSERT(mission5());
+        g_game_ended = false;
+        bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+        bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        const i32 old = base->ship.object_id;
+        if (burnt) {
+            base->has_ship = false;
+            base->ship.alive = false;
+            base->ship.dying_time = burnt == 1 ? 3.0f : 0.0f;
+        }
+        bc_reliable_clear(heard);
+        u8 restart[1] = { BC_MSG_RESTART };
+        bc_handle_payload(1, restart, 1);
+
+        int said = 0, gone = 0;
+        bool after = false;
+        for (const bc_reliable_entry_t *e = heard->first; e; e = e->next) {
+            if (e->data[5] == BC_MSG_RESTART) said++;
+            if (e->data[5] != BC_OP_DESTROY_OBJ) continue;
+            i32 id;
+            memcpy(&id, e->data + 6, 4);
+            ASSERT_EQ(id, old);
+            after = said == 1;
+            gone++;
+        }
+        ASSERT_EQ(said, 1);
+        ASSERT_EQ(gone, burnt < 2);
+        ASSERT_EQ(after, burnt < 2);
+        p->has_ship = false;
+    }
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -561,4 +600,5 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_has_no_seat_to_take);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
+    RUN(a_restart_takes_the_starbase_away);
 TEST_MAIN_END()
