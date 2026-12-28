@@ -219,7 +219,7 @@ class Round:
         self.server.server_close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def join(self, name="kitchen"):
+    def join(self, name="kitchen", newcomer=False):
         kit = farm.make_kit(self.state, name, "127.0.0.1", self.port, 1, self.tmp)
         folder = os.path.join(self.tmp, name)
         os.makedirs(folder)
@@ -229,6 +229,7 @@ class Round:
                                            "min_free_disk_gb": 0, "slots": 2}) == 0
         finally:
             worker.preflight = look
+        self.farm.machines[name]["newcomer"] = newcomer
         return folder, kit
 
     def submit(self, *jobs, pin=None, tag="t"):
@@ -555,6 +556,23 @@ def test_tunnel():
         open(os.path.join(tmp, "tunnel.stop"), "w").close()
         t.join(20)
         assert not t.is_alive() and began == ["one"]
+
+
+def test_newcomer():
+    with Round() as r:
+        folder, _ = r.join(newcomer=True)
+        r.submit({})
+
+        def given():
+            return [j["id"] for j in r.farm.poll("kitchen", {"free": 2, "running": [],
+                                                             "fields": wire.FIELDS})["jobs"]]
+
+        assert given() == [], "not qualified, not addressed to it"
+        r.submit({}, pin="kitchen", tag="mine")
+        assert given() == ["mine-0"]
+        wire.write_json(os.path.join(r.state, "machines.json"),
+                        {"kitchen": {"qualified": {"1": {"when": 1}}}})
+        assert given() == ["t-0"]
 
 
 def test_server_kit():

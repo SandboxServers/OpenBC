@@ -93,7 +93,8 @@ class Farm:
             with open(self.path("keys", name + ".key"), "w", encoding="ascii") as f:
                 f.write(wire.lasting_key(once, name, nonce, ours).hex())
             os.remove(self.path("pending", kit + ".json"))      # it works once
-            self.machines[name] = {"paired": int(time.time())}
+            # Until it has qualified for a kind of fight it gets only jobs for it by name.
+            self.machines[name] = {"paired": int(time.time()), "newcomer": True}
             self.save_machines()
         self.log(f"paired: {name}")
         return {"nonce": ours, "proof": wire.pair_answer(once, name, kit, nonce, ours)}
@@ -153,6 +154,16 @@ class Farm:
                 record["worker"] = None
                 self.save_queue()
 
+    def may_take(self, worker, record):
+        """Nobody's ordinary job goes to a machine that joined and has not shown that its
+        fights of this kind come out as this PC's do."""
+        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer"):
+            return True
+        said = wire.read_json(self.path("machines.json"), {}).get(worker, {})
+        job = record["job"]
+        return bool((said.get("qualified") or {}).get(
+            "drawn" if job.get("draw") else str(job.get("speed"))))
+
     def next_for(self, worker, kinds=(False, True), fields=None):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
@@ -165,7 +176,8 @@ class Farm:
         for order, record in enumerate(self.queue.values()):
             if record["state"] != "queued" or record.get("pin") not in (None, worker) \
                     or record["job"].get("draw", False) not in kinds \
-                    or (fields and wire.for_worker(record["job"], fields) is None):
+                    or (fields and wire.for_worker(record["job"], fields) is None) \
+                    or not self.may_take(worker, record):
                 continue
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
             if best is None or key < best[0]:

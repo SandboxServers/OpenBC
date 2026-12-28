@@ -75,6 +75,9 @@ The games draw nothing and need no card. Without a logged-on user they run in a 
 station nobody sees; on this PC eight fights at once in such a station all flew. A server
 without a sound device or with less desktop memory has not been tried.
 
+A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) until
+`qualify` has trusted it for that speed, or drawn.
+
 ## One copy of the game
 
 A worker keeps the game once, in its cache; each fight's lab links the files the game never
