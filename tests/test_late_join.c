@@ -108,6 +108,8 @@ TEST(a_joiner_is_told_of_the_starbase)
     const bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
     ASSERT(base->has_ship);
     ASSERT_EQ(base->ship.object_id, 0x3fffffff);
+    f32 off = bc_vec3_len(base->ship.pos);
+    ASSERT(off > 380.0f && off < 393.0f);
     ASSERT_EQ(bc_server_ship_slot(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(find_peer_by_object(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 1);

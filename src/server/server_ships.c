@@ -22,6 +22,13 @@ static f32 between(f32 low, f32 high)
     return low + (high - low) * ((f32)rand() / (f32)RAND_MAX);
 }
 
+static bc_vec3_t any_direction(void)
+{
+    f32 turn = between(0.0f, 6.2831853f), z = between(-1.0f, 1.0f);
+    f32 flat = sqrtf(1.0f - z * z);
+    return (bc_vec3_t){ flat * cosf(turn), flat * sinf(turn), z };
+}
+
 void bc_server_ships_start(void)
 {
     if (!g_registry_loaded || !g_map_name || !strstr(g_map_name, "Mission5")) return;
@@ -37,12 +44,13 @@ void bc_server_ships_start(void)
     bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(0), 0, STARBASE_TEAM);
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_shuffle_clocks(&p->ship);
-    /* Mission5.CreateStarbase: a random place within 150 of the middle, any way up. */
-    bc_ship_place(&p->ship, between(-150.0f, 150.0f), between(-150.0f, 150.0f),
-                  between(-150.0f, 150.0f));
-    f32 turn = between(0.0f, 6.2831853f), up_z = between(-1.0f, 1.0f);
-    f32 flat = sqrtf(1.0f - up_z * up_z);
-    bc_vec3_t up = { flat * cosf(turn), flat * sinf(turn), up_z };
+    /* Mission5.CreateStarbase looks for a free place while the new starbase still sits in
+     * the middle, so it takes itself for in the way and walks out until it is clear: the
+     * original's came to rest 382 to 391 from the middle, in any direction. */
+    bc_vec3_t out = any_direction();
+    f32 off = between(381.0f, 392.0f);
+    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);
+    bc_vec3_t up = any_direction();             /* and any way up */
     bc_vec3_t side = fabsf(up.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
                                         : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
     p->ship.up = up;

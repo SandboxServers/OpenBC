@@ -23,13 +23,14 @@ From one run of Mission5 with the wire recorded (scene `starbase`, fights-life/k
 and from the scripts. One run: the timings are not yet a measure.
 
 - **Made by the host** when the game starts (`Mission5.CreateStarbase`): species 30
-  (`FedStarbase`), a free random place and attitude, collision damage off, its AI
-  `StarbaseAttack` against the ships of team 0.
+  (`FedStarbase`), 382 to 391 units from the middle in a random direction (the script takes
+  the new starbase itself for in the way and walks out), a random attitude, collision damage
+  off, its AI `StarbaseAttack` against the ships of team 0.
 - **Told** with create object (0x02, not create player object): player number 0, the same ship
   state as a player's ship, name `Starbase`, the map's system name, object id `0x3FFFFFFF`.
   A newcomer is told it the same way, followed by its hull holes (0x29).
-- **Updates** (0x1C): place and attitude (flags 0x3D) and subsystem health (0x20), about twice
-  a second to each player.
+- **Updates** (0x1C): place and attitude (flags 0x3D) and subsystem health (0x20), as seldom as once a
+  second to a ship more than 343 away, as any ship (`IsUpdateDue`).
 - **Weapons**: the host forwards "start firing" (0x07) for the starbase's phaser system to the
   clients, which run the beams themselves. No torpedo was seen.
 - **Restart**: destroy object (0x14), then a new one with an ordinary object id of the host's
