@@ -34,6 +34,7 @@
 
 #ifdef _WIN32
 #  include <windows.h>  /* For Sleep(), GetTickCount() */
+#  include <mmsystem.h> /* For timeBeginPeriod() */
 #else
 #  include <unistd.h>   /* For usleep() */
 #  include <time.h>     /* For time(), localtime() */
@@ -816,6 +817,12 @@ int main(int argc, char **argv)
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.
      * 30 Hz is more than sufficient: a player is told of a ship ten times a second at most
      * and most game timers fire at 1-second intervals. */
+    /* Without this Sleep(1) lasts about 15.6 ms on Windows: ticks come unevenly and
+     * a packet waits that long to be read. Linux and macOS sleep the 1 ms asked. */
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
+
     u8 recv_buf[2048];
     u32 last_tick = bc_ms_now();
     u32 next_tick = last_tick + BC_TICK_MS;
@@ -1141,6 +1148,9 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
 
     /* Close all sockets */
     if (g_query_socket_open) {
