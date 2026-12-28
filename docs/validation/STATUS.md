@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**6 of 340 checks are closed.** 219 runs are on record.
+**7 of 340 checks are closed.** 234 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 27 | 5 | 2 |  |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
-| M3 Ship simulation | 37 | 25 | 11 | 1 |  |  |  |  |
+| M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **261** | **71** | **4** | **1** | **1** |  | **2** |
+| **All** | **340** | **258** | **73** | **5** | **1** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -90,9 +90,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
-| CLOAK-01 | Engage from raised and lowered shields, attempt on incapable ship | Engage and disengage with shields up: cloak state the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: from lowered shields, on a ship that cannot cloak |  |
-| CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after |  |
+| CLOAK-01 | Engage from raised and lowered shields, attempt on incapable ship | Engage and disengage with shields up: cloak state the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: from lowered shields, on a ship that cannot cloak. Engaged with shields lowered and raised, asked of a ship without a device: cloak state and power settings the same on both screens; the Sovereign has no cloak on either, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: whether a lock on the ship is lost, and the shields going down themselves |  |
+| CLOAK-02 | Toggle during both transitions and repeat rapidly when cooldown ends | Reversed while engaging and again straight after: every reversal taken and the final state the same on both screens, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: toggling during the decloak, and repeats at the moment the cooldown ends |  |
+| CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after. Shot at while hidden, primary fire from the decloak on: a cloaked ship takes nothing; its phasers take the same from the other shield after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: the other weapon groups, the earliest legal shot, raising shields after |  |
 | CLOAK-04 | Exhaust power or destroy device while hidden, repair and re-engage | Power exhausted while cloaked: both batteries empty at the same rates and the cloak drops after 166 s, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: a destroyed device, repair and engaging again, what others and a late joiner see |  |
+| CLOAK-06 | Join during fade, fully hidden and appearing | Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: joining during the fade and while appearing, targeting |  |
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start and release on one target: phasers on and off and the Sovereign shield falling, the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: repeats and release after switching targets |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
@@ -122,6 +124,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08 |  |
 | JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19 |  |
+| CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 
 ## Different on purpose
@@ -135,23 +138,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| c3-ram | CONTACT-02 | 2026-12-27 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
-| a1-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
-| a2-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
-| a3-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
-| a1-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| a2-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| a3-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| a1-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
-| a2-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
-| a3-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
-| v1-starbasefires | MODE-06 | 2026-12-27 | 3a0f51b (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 90 against 91. The defender lost none on both |
-| w1-starbasefires | MODE-06 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 89 against 96. The defender lost none on both |
-| w2-starbasefires | MODE-06 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 44 against 88. The defender lost none on both |
-| u1-starbaseshared | MODE-07 | 2026-12-27 | 96cd0e3 (mission5) 790a10b5ca13 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 448+280 against 497+268 |
-| w1-starbaseshared | MODE-07 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 608+274 against 502+263 |
 | w2-starbaseshared | MODE-07 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 500+301 against 500+263 |
 | h1-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
 | h2-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
 | h3-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
 | r1-evening | SPAWN-04 | 2026-12-27 | 03af467 (lifecycle) af6c3800aa27 | Inconclusive | Join during torpedo fire: original 1 to 2 torpedoes and 25 to 26 holes to the joiner, ours 1 and 23 |
+| cn1-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
+| cn2-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
+| cn3-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
+| cn1-cloaks | CLOAK-02 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
+| cn2-cloaks | CLOAK-02 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
+| cn3-cloaks | CLOAK-02 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
+| cn1-cloaks | CLOAK-03 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | A cloaked ship takes nothing; its phasers take the same from the other shield after the decloak |
+| cn2-cloaks | CLOAK-03 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | A cloaked ship takes nothing; its phasers take the same from the other shield after the decloak |
+| cn3-cloaks | CLOAK-03 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | A cloaked ship takes nothing; its phasers take the same from the other shield after the decloak |
+| cn1-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
+| cn2-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
+| cn3-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
+| cn1-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
+| cn2-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
+| cn3-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
