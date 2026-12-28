@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 408 runs are on record.
+**25 of 344 checks are closed.** 411 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 35 | 13 | 14 | 5 |  | 1 |  |  | 2 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
-| M3 Ship simulation | 37 | 16 | 18 | 3 |  |  |  |  |  |
+| M3 Ship simulation | 37 | 15 | 19 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 7 | 26 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **144** | **172** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **143** | **173** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -130,6 +130,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CLOAK-02 | Toggle during both transitions and repeat rapidly when cooldown ends | Reversed while engaging and again straight after: every reversal taken and the final state the same on both screens, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: toggling during the decloak, and repeats at the moment the cooldown ends. Asked for again 1 s into the decloak, and on/off/on/off at 1 to 2 s apart (scene cloaks 4, en41 to en46, build 5ce8f37): cloak state and power settings the same at every step on both screens. In the second after the first decloak the other player's game had its lock back in 2 of 3 runs of ours and in none of the original's; from the next second on the same, and the pilot's rows are a second apart, so whether ours is earlier is not settled |  |
 | CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after. Primary fire from the decloak on: the phasers take the same from the other ship's shield, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: the other weapon groups, the earliest legal shot, raising shields after. Under fire (scene decloaks 2, rw1-decloaks to rw3-decloaks, build 03aafc5): the shields go off at the cloak and come back a second after the decloak, and the shots take the same from shields and hull in two pairs; in the third one hull reading lies between the original's. Stated difference: ours always sends the shield generator's switch (0x0A) and the original sends it in about half of its recordings, otherwise only the cloaking device's. That ours holds the shields while the owner still says cloaked is proven by the test suite only. Also differing in these runs: the departed ship's hull at the last step, 0 against 4 to 19 |  |
 | CLOAK-04 | Exhaust power or destroy device while hidden, repair and re-engage | Power exhausted while cloaked: both batteries empty at the same rates and the cloak drops after 166 s, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: a destroyed device, repair and engaging again, what others and a late joiner see |  |
+| CLOAK-05 | Cloak under lock with homing shot, beam and tractor active. Ram or take splash while hidden | A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire (scene cloakfire, enf1 to enf6, three pairs, build b4d7a10): hull loss alike on both screens. The first torpedo arrives about 1.9 s after it is fired and the cloak order came 1.8 to 2.1 s after, so it lands as the shields drop: it took the rear face on the original 1, 1 and 2 torpedoes and on ours 1, 0 and 1. Three pairs can neither confirm nor rule out a difference; our torpedo steering and hiding follow the reference. To do: the same with the order well before and well after an arrival, many times, with packets; a tractor held on a ship that cloaks; a ram and splash while hidden |  |
 | CLOAK-06 | Join during fade, fully hidden and appearing | Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: joining during the fade and while appearing, targeting |  |
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start and release on one target: phasers on and off and the Sovereign shield falling, the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: repeats and release after switching targets |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
@@ -261,9 +262,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| sb-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sc-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | en31-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
@@ -281,3 +279,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | ua-map7 | MAP-Multi7 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 7: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map8 | MAP-Albirea | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 8: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map9 | MAP-Poseidon | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 9: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| enf1-cloakfire | CLOAK-05 | 2026-12-28 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
+| enf3-cloakfire | CLOAK-05 | 2026-12-28 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
+| enf5-cloakfire | CLOAK-05 | 2026-12-28 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
