@@ -1663,8 +1663,6 @@ TEST_MAIN_BEGIN()
     RUN(a_returner_who_is_still_loading_gets_the_points);
     RUN(two_wrecks_of_one_seat_each_end_with_their_repairs);
     RUN(damage_to_a_replaced_ship_counts_for_nobody);
-}
-
     RUN(mission5_ends_on_the_defenders_kills_only);
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);
 TEST_MAIN_END()
