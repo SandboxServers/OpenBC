@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Did the captains of a long run see the world the server had?
+
+    python tools/long_run_check.py RUN TO [--jobs N]
+
+Puts RUN (a folder of long_run.py) into TO as world_check.py reads a run: the server's
+track, and one track per stay of a captain. RUN is only read, and may still be running. Then world_check.py looks at TO.
+"""
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+
+
+def alias(seat, stay):
+    """A name of its own for one stay of one captain, in letters only: world_check.py
+    takes a digit for another run's number."""
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    return "Cap" + letters[seat - 1] + letters[stay // 26] + letters[stay % 26]
+
+
+def first_time(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        next(f, None)
+        line = f.readline()
+    return int(line.split("\t")[0]) if line.endswith("\n") else None
+
+
+def copy(path, to, begun):
+    """A track, whole lines only, each captain's name that of the stay it was then in: a
+    captain who comes back uses the same ship numbers again."""
+    with open(path, encoding="utf-8", errors="replace") as f, \
+            open(to, "w", encoding="utf-8", newline="\n") as out:
+        out.write(f.readline())
+        for line in f:
+            if not line.endswith("\n"):
+                continue
+            field = line.split("\t")
+            found = len(field) > 4 and re.fullmatch(r"Cap([1-8])", field[4])
+            if found:
+                seat = int(found[1])
+                stay = sum(t <= int(field[0]) for t in begun.get(seat, ()))
+                field[4] = alias(seat, max(stay - 1, 0))
+            out.write("\t".join(field))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("run")
+    ap.add_argument("to")
+    ap.add_argument("--jobs", type=int, default=1)
+    a = ap.parse_args()
+    os.makedirs(a.to)
+    stays, begun = [], {}
+    for seat in range(1, 9):
+        for path in sorted(glob.glob(os.path.join(a.run, f"seat{seat}-*.tsv"))):
+            t = first_time(path)
+            if t is not None:
+                stays.append((seat, len(begun.setdefault(seat, [])), path))
+                begun[seat].append(t)
+    copy(os.path.join(a.run, "server.tsv"), os.path.join(a.to, "server.tsv"), begun)
+    for seat, stay, path in stays:
+        name = alias(seat, stay).lower()
+        copy(path, os.path.join(a.to, name + ".tsv"), begun)
+        open(os.path.join(a.to, name + ".log"), "w", encoding="utf-8").close()
+    return subprocess.run([sys.executable, "-B",
+                           os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                        "world_check.py"),
+                           a.to, "--json", os.path.join(a.to, "found.json"),
+                           "--jobs", str(a.jobs)], check=False).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
