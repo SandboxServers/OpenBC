@@ -30,6 +30,8 @@
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
 #define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
 #define TORPEDO_RANGE    100.0f
+#define PULSE_RANGE      60.0f
+#define PULSE_GAP_SEC    0.8f
 
 void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
                    i32 object_id, u8 slot, u8 team, bc_vec3_t pos)
@@ -45,6 +47,7 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     bc_ship_place(&s->st, pos.x, pos.y, pos.z);
     s->home = pos;
     s->sent_abs = pos;
+    s->aim_sub = -1;
 }
 
 /* --- Spawn message --- */
@@ -100,7 +103,7 @@ int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
          bc_buf_write_cf16(&b, st->speed);
     if (full && s->cls->can_cloak) {
         dirty |= BC_DIRTY_CLOAK_STATE;
-        ok = ok && bc_buf_write_bit(&b, false);
+        ok = ok && bc_buf_write_bit(&b, s->cloak_on);
     }
     if (!ok) return -1;
     return bc_build_state_update(buf, size, st->object_id, game_time, dirty,
@@ -191,11 +194,19 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
     }
     }
 
+    bot_ship_steer(s, aim, wanted,
+                   wanted > 0.0f || (s->behavior == BOT_ATTACK && target), dt);
+}
+
+void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
+{
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
         bc_ship_turn_toward(&s->st, s->cls, aim, dt);
-    } else if (wanted > 0.0f || (s->behavior == BOT_ATTACK && target)) bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+    } else if (turn) {
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+    }
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
 
@@ -338,10 +349,10 @@ bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *beh
 
 /* The middle of a ship's hull, which is what a client aims at, as packed on the
  * wire. */
-static bc_hull_point_t hull_aim(const bc_ship_class_t *cls)
+static bc_hull_point_t hull_aim(const bc_ship_class_t *cls, int sub)
 {
     bc_hull_point_t aim = { 0, 0, 0, 0 };
-    int hull = bc_ship_hull_index(cls);
+    int hull = sub >= 0 && sub < cls->subsystem_count ? sub : bc_ship_hull_index(cls);
     if (hull < 0 || cls->radius <= 0.0f) return aim;
     bc_vec3_t at = cls->subsystems[hull].position;
     f32 len = bc_vec3_len(at);
@@ -366,8 +377,8 @@ static i32 phaser_group(const bot_ship_t *s)
 }
 
 /* A client's StartFiring, or its StopFiring without a target. */
-static void emit_firing(i32 group, const bot_target_t *target, bot_emit_fn emit,
-                        void *ctx)
+static void emit_firing(i32 group, const bot_target_t *target, int sub,
+                        bot_emit_fn emit, void *ctx)
 {
     u8 msg[32];
     bc_buffer_t b;
@@ -377,7 +388,7 @@ static void emit_firing(i32 group, const bot_target_t *target, bot_emit_fn emit,
               bc_buf_write_i32(&b, target ? 0x008000D8 : 0x008000DA) &&
               bc_buf_write_i32(&b, 0) && bc_buf_write_i32(&b, group);
     if (target) {
-        bc_hull_point_t aim = hull_aim(target->cls);
+        bc_hull_point_t aim = hull_aim(target->cls, sub);
         ok = ok && bc_buf_write_i32(&b, target->object_id) &&
              bc_buf_write_u8(&b, (u8)aim.dir_x) &&
              bc_buf_write_u8(&b, (u8)aim.dir_y) &&
@@ -394,7 +405,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     i32 group = phaser_group(s);
     if (group < 0) return;
     if (s->holding && (!target || s->st.phaser_target_id != target->object_id)) {
-        emit_firing(group, NULL, emit, ctx);
+        emit_firing(group, NULL, -1, emit, ctx);
         bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
         s->holding = false;
     }
@@ -412,13 +423,13 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
     if (lit && !s->holding) {
-        emit_firing(group, target, emit, ctx);
-        emit_firing(group, target, emit, ctx);
+        emit_firing(group, target, s->aim_sub, emit, ctx);
+        emit_firing(group, target, s->aim_sub, emit, ctx);
         s->st.phaser_target_id = target->object_id;
         s->holding = true;
         s->phasers_held++;
     } else if (!lit && s->holding) {
-        emit_firing(group, NULL, emit, ctx);
+        emit_firing(group, NULL, -1, emit, ctx);
         bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
         s->holding = false;
     }
@@ -463,11 +474,49 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
                                         (u8)(s->st.owner_slot + 2),
                                         dir.x, dir.y, dir.z, true,
-                                        target->object_id, hull_aim(target->cls));
+                                        target->object_id,
+                                        hull_aim(target->cls, s->aim_sub));
         if (len > 0) emit(ctx, msg, len);
         s->tube_wait = TUBE_GAP_SEC;
         s->torpedoes_fired++;
         return;
+    }
+}
+
+/* Every cannon that is charged, bears and has waited fires a bolt at where the
+ * target will be. A shot takes discharge_rate off the charge; no stock run has
+ * measured that, and the server allows four a second. */
+static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
+                        bot_emit_fn emit, void *ctx)
+{
+    int bank = -1;
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        bool pulse = strcmp(ss->type, "pulse_weapon") == 0;
+        if (!pulse && strcmp(ss->type, "phaser") != 0) continue;
+        if (++bank >= BC_MAX_PHASER_BANKS) return;
+        if (!pulse) continue;
+        if (s->pulse_wait[i] > 0.0f) s->pulse_wait[i] -= dt;
+        if (!target || s->pulse_wait[i] > 0.0f || s->pulse_speed <= 0.0f ||
+            !bc_combat_can_fire_phaser(&s->st, s->cls, bank))
+            continue;
+        f32 dist = bc_vec3_dist(s->st.pos, target->pos);
+        bc_vec3_t to = bc_vec3_add(target->pos,
+                                   bc_vec3_scale(target->vel, dist / s->pulse_speed));
+        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, s->st.pos));
+        bc_vec3_t out = bc_vec3_sub(bc_combat_ship_to_world(&s->st, ss->forward),
+                                    s->st.pos);
+        if (dist > PULSE_RANGE ||
+            bc_vec3_dot(bc_vec3_normalize(out), dir) < cosf(ss->arc_width[1]))
+            continue;
+        u8 msg[32];
+        int len = bc_build_pulse_fire(msg, sizeof(msg), s->st.subsys_obj_id[i],
+                                      (u8)(s->st.owner_slot + 2), dir.x, dir.y, dir.z,
+                                      true, target->object_id);
+        if (len > 0) emit(ctx, msg, len);
+        s->st.phaser_charge[bank] = fmaxf(0.0f, s->st.phaser_charge[bank] -
+                                                ss->discharge_rate);
+        s->pulse_wait[i] = PULSE_GAP_SEC;
     }
 }
 
@@ -480,5 +529,6 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
+    fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, dt, emit, ctx);
     if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
 }

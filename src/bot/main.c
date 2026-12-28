@@ -5,12 +5,14 @@
  * record what a client is told about every ship. */
 
 #include "bot/bot_client.h"
+#include "bot/bot_mind.h"
 #include "bot/bot_ship.h"
 #include "bot/world_view.h"
 
 #include "openbc/player_ids.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
+#include "openbc/combat.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
@@ -65,6 +67,11 @@ typedef struct {
     int  power;               /* all power sliders, percent; 0 = as they are */
     int  shown_hull;          /* last hull percentage printed */
     bot_state_t shown_state;
+    bot_mind_t mind;          /* with --mind */
+    int  deck[BC_MAX_SHIPS];  /* with --deck: the ships, shuffled */
+    int  dealt;               /* of them */
+    bool cloak_told;          /* the cloak as the last full update had it */
+    int  shown_move;
 } bot_t;
 
 static bc_game_registry_t g_reg;
@@ -77,6 +84,10 @@ static int                g_team = -1;
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
+static bool               g_mind = false;       /* the bots decide for themselves */
+static bool               g_deck = false;       /* and take another ship each time */
+static int                g_seed = 1;
+static f32                g_rate = 1.0f;
 
 static void on_signal(int sig)
 {
@@ -195,6 +206,20 @@ static const rc_ship_t *pick_target(const bot_t *b)
     return best;
 }
 
+/* A torpedo on its way to us: the captain hears of it from where it came. */
+static void on_torpedo(bot_t *b, const u8 *payload, int len)
+{
+    bc_torpedo_event_t ev;
+    if (!b->flying || !bc_parse_torpedo_fire(payload, len, &ev) || !ev.has_target ||
+        ev.target_id != b->ship.st.object_id)
+        return;
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (s->present && ev.shooter_id > s->id && ev.shooter_id - s->id < RESPAWN_ID_STEP)
+            bot_mind_threat(&b->mind, (bc_vec3_t){ s->pos[0], s->pos[1], s->pos[2] });
+    }
+}
+
 static void on_message(void *ctx, const u8 *payload, int len)
 {
     bot_t *b = (bot_t *)ctx;
@@ -219,6 +244,7 @@ static void on_message(void *ctx, const u8 *payload, int len)
         b->spawn_at_ms = now + FIRST_SPAWN_MS;
     }
     if (payload[0] == BC_MSG_CHAT) on_chat(b, payload, len);
+    if (g_mind && payload[0] == BC_OP_TORPEDO_FIRE) on_torpedo(b, payload, len);
 
     int bad = b->world.malformed;
     rc_on_message(&b->world, payload, len);
@@ -311,12 +337,33 @@ static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
         b->start.x -= (f32)(g_bot_count * g_spacing);
 }
 
+/* The next ship of the captain's deck; when all have been flown it is shuffled. */
+static void deal(bot_t *b)
+{
+    int n = 0;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (!g_reg.ships[i].server_only) n++;
+    if (n == 0) return;
+    if (b->dealt % n == 0) {
+        int at = 0;
+        for (int i = 0; i < g_reg.ship_count; i++)
+            if (!g_reg.ships[i].server_only) b->deck[at++] = i;
+        for (int i = n - 1; i > 0; i--) {
+            int j = bot_mind_roll(&b->mind, i + 1), t = b->deck[i];
+            b->deck[i] = b->deck[j];
+            b->deck[j] = t;
+        }
+    }
+    b->class_index = b->deck[b->dealt++ % n];
+}
+
 static void spawn(bot_t *b, u32 now)
 {
     static const char *const systems[] = {
         "Multi1", "Multi1", "Multi2", "Multi3", "Multi4",
         "Multi5", "Multi6", "Multi7", "Albirea", "Poseidon",
     };
+    if (g_deck) deal(b);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, b->class_index);
     u8 msg[512];
     int sys = b->net.system_index;
@@ -340,6 +387,14 @@ static void spawn(bot_t *b, u32 now)
     }
     b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
     memset(b->touching, 0, sizeof(b->touching));
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        if (strcmp(cls->subsystems[i].type, "pulse_weapon") != 0) continue;
+        const bc_projectile_def_t *bolt =
+            bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
+        if (bolt) b->ship.pulse_speed = bolt->launch_speed;
+    }
+    bot_mind_new_ship(&b->mind);
+    b->cloak_told = false;
 
     int n = bot_build_spawn(&b->ship, b->net.name, systems[sys], msg, sizeof(msg));
     if (n < 0 || !bot_client_send(&b->net, msg, n, true)) {
@@ -368,6 +423,14 @@ static void spawn(bot_t *b, u32 now)
 static void emit(void *ctx, const u8 *msg, int len)
 {
     bot_t *b = (bot_t *)ctx;
+    u8 timed[128];
+    if (msg[0] == BC_OP_STATE_UPDATE && len >= 9 && len <= (int)sizeof(timed)) {
+        f32 time = b->net.host_time +
+                   (f32)(bc_ms_now() - b->net.host_time_ms) / 1000.0f;
+        memcpy(timed, msg, (size_t)len);
+        memcpy(timed + 5, &time, sizeof(time));
+        msg = timed;
+    }
     bot_client_send(&b->net, msg, len, true);
     if (msg[0] == BC_OP_TORPEDO_FIRE)
         LOG_DEBUG("bot", "%s: torpedo %d", b->net.name, b->ship.torpedoes_fired + 1);
@@ -413,6 +476,51 @@ static void fight(bot_t *b, const rc_ship_t *me, const rc_ship_t *target, u32 no
         LOG_INFO("bot", "%s: phasers on %s", b->net.name, target->name);
 }
 
+/* Let the captain decide, fly and fire. */
+static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
+{
+    bot_contact_t others[RC_MAX_SHIPS];
+    bot_self_t self;
+    int count = 0;
+    f32 hull;
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (!s->present || s == me || s->exploding) continue;
+        bot_obstacle_t at = as_obstacle(b, s, now);
+        bot_contact_t *c = &others[count++];
+        c->ship.object_id = s->id;
+        c->ship.cls = at.cls;
+        c->ship.pos = at.pos;
+        c->ship.vel = at.vel;
+        c->ship.fwd = at.fwd;
+        c->ship.up = at.up;
+        c->ship.cloaked = s->cloak_bit == 1;
+        c->radius = at.radius;
+        f32 its_hull, sum = 0.0f;
+        health_table(s, at.cls, &its_hull);
+        c->hull = its_hull >= 0.0f ? its_hull / 100.0f : 1.0f;
+        for (int f = 0; f < 6; f++) sum += (f32)s->shields[f];
+        c->shields = s->shields_seen ? sum / (6.0f * 255.0f) : 1.0f;
+        c->enemy = g_team < 0 || b->world.team_of[s->team] != g_team + 1;
+    }
+    health_table(me, b->ship.cls, &hull);
+    self.hull = hull >= 0.0f ? hull / 100.0f : -1.0f;
+    for (int f = 0; f < 6; f++)
+        self.shields[f] = me->shields_seen ? (f32)me->shields[f] / 255.0f : -1.0f;
+
+    int held = b->ship.phasers_held, moves = b->mind.move_count;
+    learn_health(b, me);
+    const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
+                                                count, dt, emit, b);
+    if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
+        b->shown_move = (int)b->mind.move;
+        LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
+    }
+    if (b->ship.phasers_held > held && target)
+        LOG_DEBUG("bot", "%s: phasers on 0x%08X", b->net.name,
+                  (unsigned)target->ship.object_id);
+}
+
 static void fly(bot_t *b, u32 now, f32 dt)
 {
     rc_ship_t *me = own_ship(b);
@@ -443,8 +551,12 @@ static void fly(bot_t *b, u32 now, f32 dt)
         around[count++] = as_obstacle(b, s, now);
     }
     bot_ship_look_out(&b->ship, around, count);
-    bot_ship_fly(&b->ship, target ? &goal : NULL, dt);
-    fight(b, me, target, now, dt);
+    if (g_mind) {
+        think(b, me, now, dt);
+    } else {
+        bot_ship_fly(&b->ship, target ? &goal : NULL, dt);
+        fight(b, me, target, now, dt);
+    }
 
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
@@ -484,13 +596,17 @@ static void fly(bot_t *b, u32 now, f32 dt)
     }
 
     if ((i32)(now - b->update_ms) < UPDATE_MS || b->round_over) return;
-    bool full = (i32)(now - b->full_ms) >= FULL_UPDATE_MS;
+    bool full = (i32)(now - b->full_ms) >= FULL_UPDATE_MS ||
+                b->ship.cloak_on != b->cloak_told;
     u8 msg[128];
     f32 time = b->net.host_time + (f32)(now - b->net.host_time_ms) / 1000.0f;
     int n = bot_build_update(&b->ship, time, full, msg, sizeof(msg));
     if (n > 0) bot_client_send(&b->net, msg, n, false);
     b->update_ms = now;
-    if (full) b->full_ms = now;
+    if (full) {
+        b->full_ms = now;
+        b->cloak_told = b->ship.cloak_on;
+    }
 }
 
 static void bot_tick(bot_t *b, u32 now, f32 dt)
@@ -536,6 +652,10 @@ static void usage(void)
         "                       (default 10)\n"
         "  --track FILE         Record every ship as the bots are shown it\n"
         "  --capture FILE       Record every message (> <) and packet (} {)\n"
+        "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
+        "                       fly and what to do with their ship. Implies attack\n"
+        "  --rate X             How often they do something of choice (default 1)\n"
+        "  --deck               Each takes all the ships in turn, one a life\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
         "                       (default manifests/vanilla-1.1-answers.txt)\n"
@@ -597,6 +717,7 @@ int main(int argc, char **argv)
             return 0;
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
+        if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
         bool ok = val != NULL;
         if (!val) { /* reported below */ }
@@ -618,6 +739,15 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--spacing") == 0) ok = parse_int(val, 0, 10000, &g_spacing);
         else if (strcmp(opt, "--respawn") == 0) ok = parse_int(val, 1, 3600, &g_respawn_sec);
         else if (strcmp(opt, "--from") == 0) from = val;
+        else if (strcmp(opt, "--mind") == 0) {
+            ok = parse_int(val, 0, 1000000000, &g_seed);
+            g_mind = true;
+        }
+        else if (strcmp(opt, "--rate") == 0) {
+            char *end;
+            g_rate = strtof(val, &end);
+            ok = end != val && *end == '\0' && g_rate >= 0.0f && g_rate <= 100.0f;
+        }
         else if (strcmp(opt, "--duration") == 0) ok = parse_int(val, 1, 86400, &duration);
         else if (strcmp(opt, "--pos") == 0) {
             for (const char *p = val; ok && p && placed < MAX_BOTS; ) {
@@ -692,6 +822,16 @@ int main(int argc, char **argv)
             return 2;
         }
         b->follow_id = -1;
+        if (g_mind) {
+            /* Captains of one seed differ by their place and name. */
+            u32 seed = (u32)g_seed + (u32)i * 7919u;
+            for (const char *p = b->net.name; *p; p++) seed = seed * 31u + (u8)*p;
+            bot_mind_init(&b->mind, seed, g_rate);
+            b->ship.behavior = BOT_ATTACK;
+            b->ship.weapons = b->ship.weapons ? b->ship.weapons | BOT_PULSES : 0;
+        } else if (g_deck) {
+            bot_mind_init(&b->mind, (u32)i + 1u, 0.0f);
+        }
         b->placed = i < placed;
         if (placed == 0) placed = 1;
         b->start = places[i < placed ? i : placed - 1];

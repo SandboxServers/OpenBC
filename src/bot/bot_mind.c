@@ -1,0 +1,462 @@
+#include "bot/bot_mind.h"
+
+#include "openbc/buffer.h"
+#include "openbc/combat.h"
+#include "openbc/game_builders.h"
+#include "openbc/movement.h"
+#include "openbc/opcodes.h"
+#include "openbc/ship_power.h"
+#include "openbc/tractor.h"
+
+#include <math.h>
+#include <string.h>
+
+#define CHOICE_SEC       12.0f   /* between two things of choice, on average */
+#define THREAT_SEC       4.0f
+#define BREAK_HULL       0.35f
+#define BREAK_AGAIN_SEC  60.0f
+#define WEAK_SHIELD      0.2f
+#define GOOD_SHIELD      0.6f
+#define TRACTOR_RANGE    40.0f
+#define SWEEP_GAP        25.0f
+
+static u32 next(bot_mind_t *m)
+{
+    u32 x = m->chance;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return m->chance = x;
+}
+
+int bot_mind_roll(bot_mind_t *m, int n)
+{
+    return n > 1 ? (int)(next(m) % (u32)n) : 0;
+}
+
+/* Between low and high. */
+static f32 some(bot_mind_t *m, f32 low, f32 high)
+{
+    return low + (high - low) * (f32)(next(m) % 1000u) / 999.0f;
+}
+
+void bot_mind_init(bot_mind_t *m, u32 seed, f32 rate)
+{
+    memset(m, 0, sizeof(*m));
+    m->chance = seed * 2654435761u + 1u;
+    if (m->chance == 0) m->chance = 1;
+    m->rate = rate;
+    bot_mind_new_ship(m);
+}
+
+void bot_mind_new_ship(bot_mind_t *m)
+{
+    m->move = MOVE_RUN;
+    m->move_sec = 0.0f;
+    m->choice_sec = some(m, 1.0f, CHOICE_SEC);
+    m->threat_sec = m->broke_off_sec = m->tractor_sec = m->shields_off_sec = 0.0f;
+    m->target_id = 0;
+}
+
+void bot_mind_threat(bot_mind_t *m, bc_vec3_t from)
+{
+    /* One salvo in three is worth dodging; the rest a captain takes on the shields. */
+    if (m->threat_sec > 0.0f || bot_mind_roll(m, 3) != 0) return;
+    m->threat_sec = THREAT_SEC;
+    m->threat = from;
+}
+
+const char *bot_move_name(bot_move_t move)
+{
+    static const char *const names[] = {
+        "attack run", "pass", "sweep", "evade", "shield away", "break off", "ambush",
+    };
+    return move <= MOVE_AMBUSH ? names[move] : "?";
+}
+
+/* --- Systems --- */
+
+/* The first subsystem of a type, or -1. */
+static int part_of(const bc_ship_class_t *cls, const char *type)
+{
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (strcmp(cls->subsystems[i].type, type) == 0) return i;
+    return -1;
+}
+
+/* The object id of the group a weapon of this type belongs to, or -1. */
+static i32 group_id(const bot_ship_t *s, const char *type)
+{
+    int i = part_of(s->cls, type);
+    int parent = i >= 0 ? s->cls->subsystems[i].parent_idx : -1;
+    return parent >= 0 && parent < BC_MAX_SUBSYSTEMS ? s->st.subsys_obj_id[parent] : -1;
+}
+
+static void emit_switch(i32 id, bool on, bot_emit_fn emit, void *ctx)
+{
+    u8 msg[32];
+    int len = id > 0 ? bc_build_system_switch(msg, sizeof(msg), id, on) : -1;
+    if (len > 0) emit(ctx, msg, len);
+}
+
+/* The event messages of a client's menus: class, event, source, destination, then
+ * one byte or another object. */
+static void emit_event(u8 opcode, u32 kind, u32 event, i32 source, i32 dest,
+                       i32 extra, bool byte, bot_emit_fn emit, void *ctx)
+{
+    u8 msg[32];
+    bc_buffer_t b;
+    bc_buf_init(&b, msg, sizeof(msg));
+    bool ok = bc_buf_write_u8(&b, opcode) && bc_buf_write_i32(&b, (i32)kind) &&
+              bc_buf_write_i32(&b, (i32)event) && bc_buf_write_i32(&b, source) &&
+              bc_buf_write_i32(&b, dest) &&
+              (byte ? bc_buf_write_u8(&b, (u8)extra) : bc_buf_write_i32(&b, extra));
+    if (ok) emit(ctx, msg, (int)b.pos);
+}
+
+/* The sliders, each between low and high percent. */
+static void set_power(bot_mind_t *m, bot_ship_t *s, int weapons, int engines,
+                      int shields, bot_emit_fn emit, void *ctx)
+{
+    u8 pairs[2 * BC_SS_MAX_ENTRIES], msg[128];
+    int len = 0;
+    for (int i = 0; i < s->cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &s->cls->ser_list.entries[i];
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD)
+            continue;
+        const char *type = e->hp_index >= 0 && e->hp_index < s->cls->subsystem_count
+                         ? s->cls->subsystems[e->hp_index].type : "";
+        int want = e->format == BC_SS_FORMAT_SHIELD ? shields
+                 : strstr(type, "engine") ? engines : weapons;
+        want += bot_mind_roll(m, 11) - 5;
+        if (want > 125) want = 125;
+        pairs[len++] = (u8)i;
+        pairs[len++] = (u8)((want * 255 + 124) / 125);
+    }
+    int n = bc_build_state_update(msg, sizeof(msg), s->st.object_id, 0.0f,
+                                  BC_DIRTY_POWER, pairs, len);
+    if (n > 0) emit(ctx, msg, n);
+}
+
+static void set_cloak(bot_ship_t *s, bool on)
+{
+    if (!s->cls->can_cloak || s->cloak_on == on) return;
+    if (on && !bc_cloak_start(&s->st, s->cls)) return;
+    if (!on) bc_cloak_stop(&s->st);
+    s->cloak_on = on;
+}
+
+/* One thing of choice: what a player does now and then in the middle of a fight. */
+static void choose(bot_mind_t *m, bot_ship_t *s, const bot_contact_t *target,
+                   bot_emit_fn emit, void *ctx)
+{
+    switch (bot_mind_roll(m, 8)) {
+    case 0:                                 /* somebody else */
+        m->target_id = 0;
+        break;
+    case 1:                                 /* another part of the target */
+        s->aim_sub = -1;
+        if (target && bot_mind_roll(m, 4)) {
+            const bc_ship_class_t *cls = target->ship.cls;
+            int i = bot_mind_roll(m, cls->subsystem_count);
+            if (cls->subsystems[i].is_targetable) s->aim_sub = i;
+        }
+        break;
+    case 2: {                               /* power to weapons, engines or shields */
+        int which = bot_mind_roll(m, 3);
+        set_power(m, s, which == 0 ? 125 : 100, which == 1 ? 125 : 100,
+                  which == 2 ? 125 : 100, emit, ctx);
+        break;
+    }
+    case 3: {                               /* phasers high, medium or low */
+        i32 id = group_id(s, "phaser");
+        if (id > 0) {
+            s->st.phaser_level = (u8)(bot_mind_roll(m, 4) ? 2 : bot_mind_roll(m, 2));
+            emit_event(BC_OP_SET_PHASER_LEVEL, 0x105, 0x008000E0, 0, id,
+                       s->st.phaser_level, true, emit, ctx);
+        }
+        break;
+    }
+    case 4: {                               /* the other torpedoes */
+        i32 id = group_id(s, "torpedo_tube");
+        if (id > 0 && s->cls->torpedo_types[1]) {
+            u8 slot = (u8)(s->st.torpedo_type == 0 ? 1 : 0);
+            bc_combat_switch_torpedo_type(&s->st, s->cls, slot);
+            emit_event(BC_OP_TORP_TYPE_CHANGE, 0x105, 0x008000FE, id, id, slot, true,
+                       emit, ctx);
+        }
+        break;
+    }
+    case 5: {                               /* the worst damaged system first */
+        int repair = part_of(s->cls, "repair"), worst = -1;
+        f32 least = 0.99f;
+        for (int i = 0; i < s->cls->subsystem_count; i++) {
+            const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+            if (ss->max_condition <= 0.0f || s->st.subsystem_hp[i] <= 0.0f) continue;
+            f32 part = s->st.subsystem_hp[i] / ss->max_condition;
+            if (part < least) { least = part; worst = i; }
+        }
+        if (repair >= 0 && worst >= 0)
+            emit_event(BC_OP_REPAIR_PRIORITY, 0x10C, 0x00800076, 0,
+                       s->st.subsys_obj_id[repair], s->st.subsys_obj_id[worst], false,
+                       emit, ctx);
+        break;
+    }
+    case 6:                                 /* the tractor beam */
+        if (target && s->cls->has_tractor && m->tractor_sec <= 0.0f &&
+            bc_vec3_dist(s->st.pos, target->ship.pos) < TRACTOR_RANGE) {
+            i32 id = bc_tractor_system_id(&s->st, s->cls);
+            u8 msg[32];
+            int len = bc_build_start_firing(msg, sizeof(msg), id, target->ship.object_id);
+            if (id > 0 && len > 0 && !s->cloak_on) {
+                emit(ctx, msg, len);
+                m->tractor_sec = some(m, 3.0f, 9.0f);
+            }
+        }
+        break;
+    default: {                              /* shields down for a moment */
+        int i = part_of(s->cls, "shield");
+        if (i >= 0 && m->shields_off_sec <= 0.0f && bot_mind_roll(m, 3) == 0) {
+            emit_switch(s->st.subsys_obj_id[i], false, emit, ctx);
+            m->shields_off_sec = some(m, 1.0f, 3.0f);
+        }
+        break;
+    }
+    }
+}
+
+static void let_go(bot_mind_t *m, bot_ship_t *s, f32 dt, bot_emit_fn emit, void *ctx)
+{
+    if (m->tractor_sec > 0.0f && (m->tractor_sec -= dt) <= 0.0f) {
+        u8 msg[32];
+        i32 id = bc_tractor_system_id(&s->st, s->cls);
+        int len = id > 0 ? bc_build_stop_firing(msg, sizeof(msg), id) : -1;
+        if (len > 0) emit(ctx, msg, len);
+    }
+    if (m->shields_off_sec > 0.0f && (m->shields_off_sec -= dt) <= 0.0f) {
+        int i = part_of(s->cls, "shield");
+        if (i >= 0) emit_switch(s->st.subsys_obj_id[i], true, emit, ctx);
+    }
+}
+
+/* --- Flying --- */
+
+/* A direction at right angles to `way`, by the dice. */
+static bc_vec3_t across(bot_mind_t *m, bc_vec3_t way)
+{
+    bc_vec3_t any = { some(m, -1.0f, 1.0f), some(m, -1.0f, 1.0f), some(m, -0.6f, 0.6f) };
+    bc_vec3_t side = bc_vec3_cross(way, any);
+    if (bc_vec3_len(side) < 0.05f) side = bc_vec3_cross(way, (bc_vec3_t){ 0, 0, 1 });
+    return bc_vec3_normalize(side);
+}
+
+/* The shield that faces a ship lying in direction `to`. */
+static int facing(const bot_ship_t *s, bc_vec3_t to)
+{
+    return bc_combat_shield_facing(&s->st, to);
+}
+
+static int strongest(const f32 shields[6])
+{
+    int best = 0;
+    for (int f = 1; f < 6; f++)
+        if (shields[f] > shields[best]) best = f;
+    return best;
+}
+
+/* Turn about the line of flight until the ship's `up` is as near `want` as it gets. */
+static void roll_toward(bot_ship_t *s, bc_vec3_t want, f32 dt)
+{
+    bc_vec3_t fwd = s->st.fwd, up = s->st.up;
+    want = bc_vec3_sub(want, bc_vec3_scale(fwd, bc_vec3_dot(want, fwd)));
+    if (bc_vec3_len(want) < 0.05f) return;
+    want = bc_vec3_normalize(want);
+    f32 angle = atan2f(bc_vec3_dot(bc_vec3_cross(up, want), fwd), bc_vec3_dot(up, want));
+    f32 most = s->cls->max_angular_velocity * dt;
+    angle = fminf(fmaxf(angle, -most), most);
+    s->st.up = bc_vec3_normalize(
+        bc_vec3_add(bc_vec3_scale(up, cosf(angle)),
+                    bc_vec3_scale(bc_vec3_cross(fwd, up), sinf(angle))));
+}
+
+static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
+{
+    m->move = move;
+    m->move_sec = sec;
+    m->move_count++;
+}
+
+/* Which move now: what presses first, else one of the ways of attacking. */
+static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
+                 const bot_contact_t *target)
+{
+    bc_vec3_t to = bc_vec3_sub(target->ship.pos, s->st.pos);
+    f32 dist = bc_vec3_len(to);
+    bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
+    bool over = m->move_sec <= 0.0f;
+
+    if (self->hull >= 0.0f && self->hull < BREAK_HULL && m->broke_off_sec <= 0.0f) {
+        begin(m, MOVE_BREAK_OFF, some(m, 15.0f, 35.0f));
+        m->broke_off_sec = m->move_sec + BREAK_AGAIN_SEC;
+        m->side = across(m, way);
+        return;
+    }
+    if (m->move == MOVE_BREAK_OFF && !over) return;
+    if (m->threat_sec > 0.0f && m->move != MOVE_EVADE) {
+        m->threat_sec = 0.0f;
+        begin(m, MOVE_EVADE, some(m, 2.0f, 5.0f));
+        m->side = across(m, bc_vec3_normalize(bc_vec3_sub(m->threat, s->st.pos)));
+        return;
+    }
+    int f = facing(s, way);
+    if (self->shields[f] >= 0.0f && self->shields[f] < WEAK_SHIELD &&
+        self->shields[strongest(self->shields)] > GOOD_SHIELD &&
+        m->move != MOVE_SHIELD && m->move != MOVE_AMBUSH) {
+        begin(m, MOVE_SHIELD, some(m, 4.0f, 9.0f));
+        m->side = across(m, way);
+        return;
+    }
+    /* An attack run that has arrived goes past rather than stopping there. */
+    if (m->move == MOVE_RUN && dist < target->radius + bot_hull_reach(s->cls) + 14.0f)
+        over = true;
+    if (!over) return;
+
+    if (m->move == MOVE_RUN && dist < 40.0f) {
+        begin(m, MOVE_PASS, some(m, 3.0f, 7.0f));
+    } else if (s->cls->can_cloak && dist > 25.0f && bot_mind_roll(m, 3) == 0) {
+        begin(m, MOVE_AMBUSH, some(m, 8.0f, 20.0f));
+    } else if (dist < 60.0f && bot_mind_roll(m, 5) < 2) {
+        begin(m, MOVE_SWEEP, some(m, 6.0f, 15.0f));
+    } else {
+        begin(m, MOVE_RUN, some(m, 8.0f, 20.0f));
+    }
+    m->side = across(m, way);
+}
+
+static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
+                const bot_contact_t *target, f32 dt)
+{
+    bc_vec3_t to = bc_vec3_sub(target->ship.pos, s->st.pos);
+    f32 dist = bc_vec3_len(to);
+    bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
+    f32 full = s->cls->max_speed;
+    bc_vec3_t head = way;                 /* where to point */
+    f32 wanted = full;
+    bc_vec3_t up = s->st.up;              /* and which way up */
+    bool roll = false;
+
+    switch (m->move) {
+    case MOVE_RUN:
+        head = bc_vec3_add(way, bc_vec3_scale(target->ship.vel,
+                                              dist > 1.0f ? 2.0f / dist : 0.0f));
+        wanted = dist > 45.0f ? full : full * 0.5f;
+        break;
+    case MOVE_PASS:
+        head = bc_vec3_add(bc_vec3_scale(way, -0.4f), m->side);
+        break;
+    case MOVE_SWEEP: {
+        /* Round the target, and in or out to keep the distance. */
+        f32 off = (dist - SWEEP_GAP) / SWEEP_GAP;
+        off = fminf(fmaxf(off, -1.0f), 1.0f);
+        bc_vec3_t round = bc_vec3_sub(m->side,
+                                      bc_vec3_scale(way, bc_vec3_dot(m->side, way)));
+        head = bc_vec3_add(bc_vec3_normalize(round), bc_vec3_scale(way, off));
+        wanted = full * 0.6f;
+        up = way;                         /* the top banks towards it */
+        roll = true;
+        break;
+    }
+    case MOVE_EVADE:
+        /* Across their path, weaving. */
+        head = bc_vec3_add(m->side,
+                           bc_vec3_scale(s->st.up, sinf(m->move_sec * 3.0f) * 0.6f));
+        break;
+    case MOVE_SHIELD: {
+        int f = strongest(self->shields);
+        bc_vec3_t round = bc_vec3_sub(m->side,
+                                      bc_vec3_scale(way, bc_vec3_dot(m->side, way)));
+        round = bc_vec3_normalize(round);
+        if (f == 0) { head = way; wanted = full * 0.3f; }
+        else if (f == 1) head = bc_vec3_scale(way, -1.0f);
+        else {
+            head = round;
+            wanted = full * 0.7f;
+            up = f == 2 ? way : f == 3 ? bc_vec3_scale(way, -1.0f)
+               : f == 5 ? bc_vec3_cross(way, s->st.fwd)
+                        : bc_vec3_cross(s->st.fwd, way);
+            roll = true;
+        }
+        break;
+    }
+    case MOVE_BREAK_OFF:
+        head = bc_vec3_add(bc_vec3_scale(way, -1.0f), bc_vec3_scale(m->side, 0.5f));
+        break;
+    case MOVE_AMBUSH: {
+        bc_vec3_t behind = bc_vec3_sub(target->ship.pos,
+                                       bc_vec3_scale(target->ship.fwd, 18.0f));
+        bc_vec3_t there = bc_vec3_sub(behind, s->st.pos);
+        if (bc_vec3_len(there) < 8.0f || dist < 22.0f) {
+            begin(m, MOVE_RUN, some(m, 6.0f, 14.0f));
+            set_cloak(s, false);
+        }
+        head = there;
+        break;
+    }
+    }
+    bot_ship_steer(s, bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_normalize(head),
+                                                          100.0f)),
+                   wanted, true, dt);
+    if (roll) roll_toward(s, up, dt);
+}
+
+/* The one gone for before; else most often the easiest prey, near and already
+ * hurt, so that ships gang up and some die, and now and then anybody. */
+static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
+                                 const bot_contact_t *others, int count)
+{
+    const bot_contact_t *nearest = NULL, *seen[64];
+    int n = 0;
+    f32 best = 0.0f;
+    for (int i = 0; i < count; i++) {
+        const bot_contact_t *c = &others[i];
+        if (!c->enemy || c->ship.cloaked || !c->ship.cls) continue;
+        if (c->ship.object_id == m->target_id) return c;
+        f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 30.0f) *
+                (0.2f + c->hull * c->hull) * (0.4f + c->shields);
+        if (!nearest || d < best) { nearest = c; best = d; }
+        if (n < 64) seen[n++] = c;
+    }
+    const bot_contact_t *chosen = nearest;
+    if (n > 1 && bot_mind_roll(m, 4) == 0) chosen = seen[bot_mind_roll(m, n)];
+    m->target_id = chosen ? chosen->ship.object_id : 0;
+    return chosen;
+}
+
+const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
+                                   const bot_contact_t *others, int count, f32 dt,
+                                   bot_emit_fn emit, void *ctx)
+{
+    const bot_contact_t *target = pick(m, s, others, count);
+    m->move_sec -= dt;
+    m->threat_sec -= dt;
+    m->broke_off_sec -= dt;
+    let_go(m, s, dt, emit, ctx);
+    if (s->cloak_on) bc_cloak_tick(&s->st, 1.0f, dt);
+
+    if (target) {
+        plan(m, s, self, target);
+        /* Cloaked only to get there or to get away. */
+        bool hide = m->move == MOVE_AMBUSH || m->move == MOVE_BREAK_OFF;
+        if (hide != s->cloak_on) set_cloak(s, hide);
+        fly(m, s, self, target, dt);
+    } else {
+        bot_ship_steer(s, s->home, s->cls->max_speed * 0.4f,
+                       bc_vec3_dist(s->home, s->st.pos) > 30.0f, dt);
+    }
+    if (m->rate > 0.0f && (m->choice_sec -= dt * m->rate) <= 0.0f) {
+        m->choice_sec = some(m, 0.3f * CHOICE_SEC, 1.7f * CHOICE_SEC);
+        choose(m, s, target, emit, ctx);
+    }
+    bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
+    return target;
+}
