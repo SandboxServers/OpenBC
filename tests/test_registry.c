@@ -86,6 +86,7 @@ TEST(starbase_is_the_servers_own)
     const bc_ship_class_t *base = bc_registry_find_ship(&g_reg, 30);
     ASSERT(base != NULL);
     ASSERT(base->server_only);
+    ASSERT(base->hull.known);              /* or it is hit as a ball */
     ASSERT(!bc_registry_find_ship(&g_reg, 1)->server_only);
     ASSERT_EQ(base->phaser_banks, 8);
     ASSERT_EQ(base->torpedo_tubes, 0);

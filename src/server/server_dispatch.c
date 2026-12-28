@@ -1622,6 +1622,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
     LOG_DEBUG("game", "slot=%d dispatch opcode=0x%02X (%s) len=%d state=%d",
               peer_slot, opcode, name ? name : "?", payload_len, peer->state);
 
+    if (bc_server_ships_spoken_for(payload, payload_len)) {
+        LOG_WARN("cheat", "slot=%d sent 0x%02X for a ship of the server's, dropped",
+                 peer_slot, opcode);
+        return;
+    }
+
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
         bc_handle_checksum_response(peer_slot, msg);
@@ -2012,6 +2018,11 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_WARN("cheat", "slot=%d ship created nowhere, rejecting", peer_slot);
             break;
         }
+        if (have_ship_blob && bc_server_ships_owns(bhdr.object_id)) {
+            LOG_WARN("cheat", "slot=%d ship created under the number of the server's, "
+                     "rejecting", peer_slot);
+            break;
+        }
         if (have_ship_blob && g_registry_loaded) {
             const bc_ship_class_t *asked =
                 bc_registry_find_ship(&g_registry, bhdr.species_id);
@@ -2303,6 +2314,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 }
 
 /* --- Packet handler --- */
+
+void bc_handle_payload(int peer_slot, u8 *payload, int len)
+{
+    bc_transport_msg_t msg = { .payload = payload, .payload_len = len };
+    handle_game_message(peer_slot, &msg);
+}
 
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 {

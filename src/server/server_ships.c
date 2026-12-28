@@ -5,6 +5,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
+#include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
@@ -138,6 +139,40 @@ void bc_server_ships_tick(f32 dt)
     bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
     if (!g_game_ended && p->ship.dying_time <= 0.0f)
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
+}
+
+bool bc_server_ships_owns(i32 id)
+{
+    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    if (p->state != PEER_IN_GAME || id == 0) return false;
+    if (p->ship.object_id == id) return true;
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        if (p->ship.subsys_obj_id[i] == id) return true;
+    return false;
+}
+
+bool bc_server_ships_spoken_for(const u8 *payload, int len)
+{
+    int at;                     /* where the message names whose it is */
+    switch (len > 0 ? payload[0] : 0) {
+    case BC_OP_START_FIRING: case BC_OP_STOP_FIRING: case BC_OP_STOP_FIRING_AT:
+    case BC_OP_SUBSYS_STATUS: case BC_OP_ADD_REPAIR_LIST: case BC_OP_CLIENT_EVENT:
+    case BC_OP_START_CLOAK: case BC_OP_STOP_CLOAK: case BC_OP_START_WARP:
+    case BC_OP_REPAIR_PRIORITY: case BC_OP_SET_PHASER_LEVEL:
+    case BC_OP_TORP_TYPE_CHANGE:
+        at = 13;                /* what the event is addressed to */
+        break;
+    case BC_OP_TORPEDO_FIRE: case BC_OP_PULSE_FIRE:      /* who fires */
+    case BC_OP_EXPLOSION: case BC_OP_DESTROY_OBJ:        /* what it happens to */
+        at = 1;
+        break;
+    default:
+        return false;
+    }
+    if (len < at + 4) return false;
+    u32 id = (u32)payload[at] | (u32)payload[at + 1] << 8 |
+             (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
+    return bc_server_ships_owns((i32)id);
 }
 
 int bc_server_ship_slot(i32 object_id)

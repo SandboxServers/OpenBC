@@ -51,6 +51,43 @@ and from the scripts. One run: the timings are not yet a measure.
 - **Not seen yet**: its repair, and whether points count damage beyond the hull left: with
   600 hull the original gave 105 for one kill where ours gave 65 and 92.
 
+## What our server has now
+
+One server-owned ship, Mission5's starbase, standing still.
+
+- **A seat without a connection**: peer slot `BC_BASE_SLOT`, after the players' nine. It is
+  "in game" and has a ship, so combat, damage, repair, holes and position updates find it;
+  whatever goes over connections stops before it, so no newcomer is given it.
+- **Its own rules apart** (`server_ships`): when it appears and where, when it fires at whom,
+  what its death does to score and round. **Phaser fire** for any such ship is
+  `server_gunnery`: a target list, `0x07`/`0x08`, one `bc_phaser_aim_at` per tick.
+- **Closed to clients**, each with a test in `test_late_join` or `test_registry`: choosing its
+  species, creating a ship under its number or a part's, moving it, reporting a collision
+  as it, and sending a message that fires, switches, blows up or destroys something of it.
+
+## What a moving, chat-ordered ship still needs
+
+- **More than one seat**: `BC_SHIP_SLOTS` is the players' nine and one. Several ships need
+  a range of slots, and `== BC_BASE_SLOT` becomes "is the server's" (names, collisions,
+  restart, the world's hazards).
+- **Numbers**: the starbase takes ids from the first player's range, 0x1000 apart. Many
+  ships that die and return need a proper supply, with their parts' ids.
+- **Movement**: nothing moves a ship here. Each tick it needs `bc_ship_turn_toward` and
+  `bc_ship_move_tick`, and `ship.told` filled as a client's update fills it, or the other
+  players are never told. The piloting in `src/bot/bot_ship.c` can drive it.
+- **Collisions**: the server believes the hit ship's client, and these ships have none. The
+  server must find their collisions itself.
+- **Weapons**: phasers only. Torpedoes and pulse shots must be launched into the server's
+  tracker and announced (`0x19`, `0x1A`); a target list per weapon system.
+- **Damage and repair**: no new path, but power, cloak and repair orders are a client's
+  doing today and would be the ship's own.
+- **Orders**: `bot_parse_order` reads the chat lines already; needed are who may order which
+  ship, and replies.
+- **Score**: a kill by or of the starbase is handled as the script does. For other ships the
+  decision below applies, and a damage ledger that holds them as attackers.
+- **Stock clients**: a flying ship with player 0, sent as create object, has not been tried.
+  Lab first: seen, targeted, moving smoothly, dying.
+
 ## Steps
 
 1. One such ship before two stock clients: do both see it, target it, hurt it, and see

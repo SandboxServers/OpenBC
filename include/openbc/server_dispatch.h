@@ -11,6 +11,9 @@
 /* Handle an incoming game packet (decrypt, parse transport, dispatch). */
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len);
 
+/* Handle one game message of a player's, already taken out of its packet. */
+void bc_handle_payload(int peer_slot, u8 *payload, int len);
+
 /* Handle a GameSpy query or master server challenge. */
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                        const u8 *data, int len);

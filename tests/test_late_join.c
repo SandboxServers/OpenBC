@@ -1,7 +1,9 @@
 #include "test_util.h"
 #include "openbc/opcodes.h"
+#include "openbc/hull.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
+#include "openbc/ship_power.h"
 #include "openbc/server_state.h"
 #include "server_ships.h"
 #include "server_updates.h"
@@ -182,9 +184,18 @@ TEST(killing_the_starbase_scores)
     bc_reliable_queue_t *told = &g_peers.peers[2].reliable_out;
     bc_reliable_clear(told);
 
+    /* A torpedo coming down on it, onto its skin. */
+    const bc_hull_shape_t *h =
+        &bc_registry_get_ship(&g_registry, base->class_index)->hull;
+    bc_vec3_t above = { 0.0f, 0.0f, h->high.z + 50.0f };
+    bc_vec3_t below = { 0.0f, 0.0f, h->low.z - 50.0f }, skin;
+    ASSERT(bc_hull_trace(bc_registry_get_ship(&g_registry, base->class_index),
+                         above, below, &skin));
     bc_torpedo_t torpedo = { .shooter_slot = 1, .damage = 500.0f,
-                             .damage_radius = 0.2f, .target_id = base->ship.object_id };
-    bc_torpedo_hit(&torpedo, base->ship.object_id, base->ship.pos, NULL);
+                             .damage_radius = 0.2f, .target_id = base->ship.object_id,
+                             .dir = bc_vec3_scale(base->ship.up, -1.0f) };
+    bc_torpedo_hit(&torpedo, base->ship.object_id,
+                   bc_combat_ship_to_world(&base->ship, skin), NULL);
 
     ASSERT(!base->has_ship);
     ASSERT_EQ(g_player_kills[1], 1);
@@ -272,6 +283,121 @@ TEST(the_starbase_fires_on_attackers)
     mission1();
 }
 
+/* A client's message of one number after the usual event's head: factory, event,
+ * nobody, then what it is addressed to. */
+static void player_sends_event(u8 opcode, i32 addressed_to)
+{
+    u8 msg[32] = { opcode };
+    memcpy(msg + 13, &addressed_to, 4);
+    bc_handle_payload(1, msg, 25);
+}
+
+/* What no client may do to a ship of the server's. */
+TEST(a_client_cannot_touch_the_starbase)
+{
+    ASSERT(mission5());
+    g_game_ended = false;
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    const i32 id = base->ship.object_id;
+    const f32 hull = base->ship.hull_hp;
+    const bc_vec3_t at = base->ship.pos;
+    f32 before[BC_MAX_SUBSYSTEMS];
+    memcpy(before, base->ship.subsystem_hp, sizeof(before));
+    i32 system = base->ship.subsys_obj_id[0];
+    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = false;
+    p->object_id = -1;
+
+    /* A ship of its own under the starbase's number, or that of one of its parts. */
+    for (int i = 0; i < 2; i++) {
+        bc_ship_state_t mine;
+        u8 msg[512];
+        bc_ship_init(&mine, cls, idx, i ? system : id, 0, 0);
+        int len = bc_ship_build_create(&mine, cls, NULL, true, "Mine",
+                                       g_system_table[g_system_index].key,
+                                       msg, sizeof(msg));
+        ASSERT(len > 0);
+        bc_handle_payload(1, msg, len);
+        ASSERT(!p->has_ship);
+        ASSERT_EQ(p->object_id, -1);
+    }
+
+    /* Moving it: a position for its number, with no ship and with one. */
+    u8 update[] = { BC_OP_STATE_UPDATE, 0, 0, 0, 0, 0, 0, 0, 0, 0x01,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    memcpy(update + 1, &id, 4);
+    bc_handle_payload(1, update, sizeof(update));
+    bc_ship_init(&p->ship, cls, idx, 0x4000000e, 1, 0);
+    p->has_ship = true;
+    bc_handle_payload(1, update, sizeof(update));
+    ASSERT(base->ship.pos.x == at.x && base->ship.pos.y == at.y);
+
+    /* Running it over: a report that the starbase was hit, from a ship beside it, and
+     * one in which its own ship is the one hit. Only the latter is its sender's. */
+    bc_ship_place(&p->ship, at.x, at.y + 190.0f, at.z);
+    p->ship.told.pos = p->ship.pos;
+    base->ship.told.pos = at;
+    for (int i = 0; i < 2; i++) {
+        u8 hit[22] = { BC_OP_COLLISION_EFFECT };
+        i32 source = i ? id : p->ship.object_id, target = i ? p->ship.object_id : id;
+        f32 force = 100000.0f;
+        memcpy(hit + 9, &source, 4);
+        memcpy(hit + 13, &target, 4);
+        memcpy(hit + 18, &force, 4);
+        bc_handle_payload(1, hit, sizeof(hit));
+    }
+    ASSERT(base->ship.hull_hp == hull);
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        ASSERT(base->ship.subsystem_hp[i] == before[i]);
+
+    /* Speaking for it: nobody else hears any of it. */
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    player_sends_event(BC_OP_START_FIRING, system);
+    player_sends_event(BC_OP_STOP_FIRING, system);
+    player_sends_event(BC_OP_SUBSYS_STATUS, system);
+    u8 gone[5] = { BC_OP_DESTROY_OBJ };
+    memcpy(gone + 1, &id, 4);
+    bc_handle_payload(1, gone, sizeof(gone));
+    u8 boom[14] = { BC_OP_EXPLOSION };
+    memcpy(boom + 1, &id, 4);
+    bc_handle_payload(1, boom, sizeof(boom));
+    u8 shot[24] = { BC_OP_TORPEDO_FIRE };
+    memcpy(shot + 1, &system, 4);
+    bc_handle_payload(1, shot, sizeof(shot));
+    ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    ASSERT(base->has_ship && base->ship.hull_hp == hull);
+
+    /* Its own messages still go round. */
+    player_sends_event(BC_OP_START_FIRING, p->ship.subsys_obj_id[0] ?
+                                           p->ship.subsys_obj_id[0] : 0x4000000f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 1);
+
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    p->has_ship = false;
+    mission1();
+}
+
+/* The server's ship has no connection: no newcomer is given its place, however full the
+ * server, and no packet is taken for one of its. */
+TEST(the_starbase_has_no_seat_to_take)
+{
+    ASSERT(mission5());
+    const bc_peer_t before = g_peers.peers[BC_BASE_SLOT];
+    static bc_peer_mgr_t full;
+    full = g_peers;
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        bc_peers_add(&g_peers, &(bc_addr_t){ .ip = 100u + (u32)i, .port = 1 });
+    ASSERT_EQ(bc_peers_add(&g_peers, &(bc_addr_t){ .ip = 200u, .port = 1 }), -1);
+    ASSERT(bc_peers_find(&g_peers, &before.addr) != BC_BASE_SLOT);
+    ASSERT_EQ(g_peers.peers[BC_BASE_SLOT].ship.object_id, before.ship.object_id);
+    ASSERT(strcmp(g_peers.peers[BC_BASE_SLOT].name, "Starbase") == 0);
+    g_peers = full;
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -332,4 +458,6 @@ TEST_MAIN_BEGIN()
     RUN(the_round_ends_with_the_starbase);
     RUN(killing_the_starbase_scores);
     RUN(the_starbase_fires_on_attackers);
+    RUN(a_client_cannot_touch_the_starbase);
+    RUN(the_starbase_has_no_seat_to_take);
 TEST_MAIN_END()

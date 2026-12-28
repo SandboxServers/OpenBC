@@ -269,7 +269,7 @@ def main():
     parser.add_argument("--often", type=int, default=0)
     parser.add_argument("--address", default="127.0.0.1")
     parser.add_argument("--name", default="Stock")
-    parser.add_argument("--ship", type=int, default=3)
+    parser.add_argument("--ship", type=int, help="client: species (3); --survey 2: the first ship")
     parser.add_argument("--at", default="0 0 0")
     parser.add_argument("--do", default="hold")
     parser.add_argument("--target", default="nearest")
@@ -278,10 +278,11 @@ def main():
         game = dedi(a.lab, a.log, a.launcher, a.system, a.mission, survey=a.survey, cells=a.cells,
                     **({"rays": a.rays} if a.rays else {}),
                     **({"points": 1} if a.points else {}),
+                    **({"ship": a.ship} if a.ship else {}),
                     often=a.often, time=a.time, frags=a.frags)
     else:
         game = client(a.lab, a.log, a.launcher, a.address, a.name,
-                      ship=a.ship, at=a.at, do=a.do, target=a.target)
+                      ship=a.ship or 3, at=a.at, do=a.do, target=a.target)
     game.doing({0: "running", 1: "measuring ships", 2: "measuring hull shapes",
                 3: "watching ships and torpedoes"}.get(a.survey, "running")
                + f", {a.seconds:.0f} s", "ORIGINAL" if a.role == "dedi" else None)

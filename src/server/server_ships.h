@@ -18,6 +18,13 @@ void bc_server_ships_tell_all(void);
  * the round ends, as the original's script does. Call each tick. */
 void bc_server_ships_tick(f32 dt);
 
+/* Whether a client's message speaks for one of the server's ships: it fires or switches
+ * one of its systems, or says it blew up or was destroyed. No client may. */
+bool bc_server_ships_spoken_for(const u8 *payload, int len);
+
+/* Whether a number is one of the server's ships' or of a part of one. */
+bool bc_server_ships_owns(i32 id);
+
 /* The slot of the server's ship with this object id, or -1. */
 int bc_server_ship_slot(i32 object_id);
 

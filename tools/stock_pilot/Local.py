@@ -847,10 +847,10 @@ def Shapes():
         iShip, pShip, iStep, iPlace, lBox = g_lShape
         if pShip is None:
             iShip = iShip + 1
-            if iShip > 15:
-                if iShip == 16:
+            if (iShip > 15 and iShip != 30) or iShip > 30:    # 30 is the starbase
+                if iShip == 16 or iShip == 31:
                     Log("shapes", "done")
-                    g_lShape[0] = 16
+                    g_lShape[0] = 31
                 return
             pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
             pShip.SetTranslateXYZ(0.0, 0.0, 0.0)
