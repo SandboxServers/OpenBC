@@ -311,6 +311,7 @@ typedef struct {
     u8           recv_buf[2048];
     int          recv_len;
     bool         connected;
+    u32          sent_at;      /* when it last sent anything */
     /* Cached parsed packet for multi-message iteration */
     bc_packet_t  cached_pkt;
     int          cached_idx;   /* Next message index to check */
@@ -324,6 +325,16 @@ static void tc_send_raw(bc_test_client_t *c, u8 *pkt, int len)
 {
     alby_cipher_encrypt(pkt, (size_t)len);
     bc_socket_send(&c->sock, &c->server_addr, pkt, len);
+    c->sent_at = bc_ms_now();
+}
+
+/* Internal: a game that has sent nothing for five seconds says that it is there. Without
+ * it the server takes a client that only watches for gone. */
+static void tc_keep_line_alive(bc_test_client_t *c)
+{
+    if (!c->connected || bc_ms_now() - c->sent_at < 5000) return;
+    u8 pkt[3] = { (u8)(BC_DIR_CLIENT + c->slot), 1, BC_TRANSPORT_NOTHING };
+    tc_send_raw(c, pkt, (int)sizeof(pkt));
 }
 
 /* Internal: receive and decrypt a packet. Returns length, 0 if none. */
@@ -332,6 +343,7 @@ static int tc_recv_raw(bc_test_client_t *c, int timeout_ms)
     u32 start = bc_ms_now();
     bc_addr_t from;
 
+    tc_keep_line_alive(c);
     while ((int)(bc_ms_now() - start) < timeout_ms) {
         int got = bc_socket_recv(&c->sock, &from, c->recv_buf, sizeof(c->recv_buf));
         if (got > 0) {

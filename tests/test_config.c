@@ -119,6 +119,19 @@ TEST(test_load_str_server_section)
     ASSERT_EQ_INT(-1, cfg.time_limit);
 }
 
+TEST(test_a_long_password_is_kept_whole)
+{
+    static obc_server_cfg_t cfg;
+    char word[121], toml[200];
+    memset(word, 'p', sizeof(word) - 1);        /* about the most a game can send */
+    word[sizeof(word) - 1] = '\0';
+    snprintf(toml, sizeof(toml), "[server]\npassword = \"%s\"\n", word);
+    obc_config_defaults(&cfg);
+    ASSERT(obc_config_load_str(toml, &cfg));
+    ASSERT(strcmp(cfg.password, word) == 0);
+    obc_config_free(&cfg);
+}
+
 TEST(test_load_str_game_section)
 {
     obc_server_cfg_t cfg;
@@ -511,6 +524,7 @@ int main(void)
 {
     RUN(test_defaults);
     RUN(test_load_str_server_section);
+    RUN(test_a_long_password_is_kept_whole);
     RUN(test_load_str_game_section);
     RUN(test_load_str_int_range_validation);
     RUN(test_load_str_int_range_valid_boundaries);
