@@ -1359,6 +1359,22 @@ def test_campaign_worker():
         assert who.campaign_free(None) == 0, "not before the last one is handed over"
         shutil.rmtree(results)
 
+        # Its state is being replaced just as it is read: the session goes on.
+        real = wire.read_json
+
+        def busy(path, default=None):
+            if path.endswith("state.json"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, default)
+
+        wire.read_json = busy
+        try:
+            who.fly_campaign(job, threading.Event(), threading.Event())
+        finally:
+            wire.read_json = real
+        assert pending()["rc"] == 0, (pending(), said)
+        shutil.rmtree(results)
+
         end = threading.Event()
         end.set()
         os.environ["SECONDS_TO_FLY"] = "60"
@@ -1507,6 +1523,53 @@ def test_leftovers():
         worker.port_free = lambda port: False
         assert who.take_port(142) is None
         worker.port_free = others
+
+
+def test_orders():
+    """A paused machine is given nothing new, priorities and repeats come through the inbox,
+    and the status says why a machine has nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        for i, owner in (("a", "x"), ("b", "y")):
+            sched.add({"job": {**JOB, "id": i}, "name": f"n-{i}", "out": tmp, "owner": owner})
+
+        def poll(free=1):
+            return [j["id"] for j in sched.poll("box", {"fields": wire.FIELDS,
+                                                        "free": free})["jobs"]]
+
+        farm.main(["priority", "y", "5", "--state", tmp])
+        farm.main(["pause", "box", "--why", "in use", "--state", tmp])
+        assert poll() == []
+        sched.tick()
+        said = wire.read_json(os.path.join(tmp, "status.json"))["machines"]["box"]
+        assert said["waits"] == "paused by hand: in use" and said["paused by hand"]["since"]
+        farm.main(["resume", "box", "--state", tmp])
+        assert poll() == ["b"] and sched.queue["b"]["priority"] == 5
+        sched.machines["box"].update(newcomer=True)
+        sched.save_machines()
+        sched.tick()
+        assert "1 queued are of a kind it is not trusted" in \
+            sched.status()["machines"]["box"]["waits"]
+        sched.queue["a"].update(state="done")
+        farm.main(["again", "a", "--state", tmp])
+        farm.main(["again", "nothing", "--state", tmp])
+        sched.tick()
+        again = [r for i, r in sched.queue.items() if i.startswith("again-")]
+        assert len(again) == 1 and again[0]["state"] == "queued" and again[0]["name"] == "n-a"
+        assert any(x.endswith(".bad") for x in os.listdir(os.path.join(tmp, "inbox")))
+
+
+def test_kit_imports():
+    """The files a machine is sent are enough to start a worker."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm.farm_zip(os.path.join(tmp, "farm.zip"))
+        with zipfile.ZipFile(os.path.join(tmp, "farm.zip")) as z:
+            z.extractall(os.path.join(tmp, "farm"))
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, telemetry",
+             os.path.join(tmp, "farm")], capture_output=True, text=True, cwd=tmp, check=False)
+        assert done.returncode == 0, done.stderr
 
 
 def test_server_kit():

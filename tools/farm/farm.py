@@ -133,9 +133,13 @@ def python_zip(target, prefix=None):
                     z.write(full, os.path.relpath(full, prefix).replace(os.sep, "/"))
 
 
+# What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+
+
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py"):
+        for name in KIT:
             z.write(os.path.join(HERE, name), name)
 
 
@@ -713,6 +717,11 @@ def status(state):
                  ", not yet trusted"))
 
 
+def order(state, kind, said):
+    """Leave an order in the scheduler's inbox: it reads it within seconds."""
+    wire.write_json(os.path.join(state, "inbox", f"{secrets.token_hex(8)}.{kind}"), said)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -756,6 +765,11 @@ def main(argv=None):
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
+    for name in ("pause", "resume"):
+        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""))
+    command("priority", arg("what", help="an owner, a mark, or how a name begins"),
+            arg("priority", type=int), state)
+    command("again", arg("id", help="a finished job"), state)
     command("campaign", arg("what", choices=("build", "start", "stop", "status")),
             arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
             arg("--out", help="where the sessions' records go"),
@@ -821,6 +835,13 @@ def main(argv=None):
     elif a.do == "cancel":
         wire.write_json(os.path.join(a.state, "inbox", secrets.token_hex(8) + ".cancel"),
                         a.what)
+    elif a.do in ("pause", "resume"):
+        for host in a.hosts:
+            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why})
+    elif a.do == "priority":
+        order(a.state, "priority", {"what": a.what, "priority": a.priority})
+    elif a.do == "again":
+        order(a.state, "again", {"id": a.id})
     elif a.do == "forget":
         if not wire.NAME.fullmatch(a.name):
             ap.error("no such name")
