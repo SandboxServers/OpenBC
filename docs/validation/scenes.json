@@ -2631,5 +2631,75 @@
       {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "hurt", "events": []},
       {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}
     ]
-  }]
+  }],
+ "torpedoleave": [
+  {
+   "version": 1,
+   "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -300 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
