@@ -84,7 +84,7 @@ TEST(join_sends_delete_player_ui_to_self)
 
         /* 2. Receive ConnectAck + ChecksumReq round 0 */
         CHECK(tc_recv_raw(&cli, 2000) > 0);
-        bc_packet_t first_pkt;
+        bc_packet_t first_pkt, parsed;
         CHECK(bc_transport_parse(cli.recv_buf, cli.recv_len, &first_pkt));
         bc_transport_msg_t *round0_msg = tc_find_reliable_payload(&cli, &first_pkt);
         CHECK(round0_msg != NULL);
@@ -104,7 +104,6 @@ TEST(join_sends_delete_player_ui_to_self)
                 u32 round_start = bc_ms_now();
                 while ((int)(bc_ms_now() - round_start) < 2000) {
                     if (tc_recv_raw(&cli, 200) <= 0) continue;
-                    bc_packet_t parsed;
                     if (!bc_transport_parse(cli.recv_buf, cli.recv_len, &parsed))
                         continue;
                     msg = tc_find_reliable_payload(&cli, &parsed);
