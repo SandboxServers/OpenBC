@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**23 of 344 checks are closed.** 369 runs are on record.
+**23 of 344 checks are closed.** 378 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 16 | 17 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 7 | 26 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **156** | **162** | **8** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **147** | **171** | **8** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -153,6 +153,15 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
 | HULL-sovereign | sovereign — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Takes damage, dies, respawns: deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: firing each group, maneuvering, repair, joining late |  |
 | HULL-vorcha | vorcha — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late |  |
+| MAP-Multi1 | Multi1 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map1 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi2 | Multi2 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map2 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi3 | Multi3 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map3 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi4 | Multi4 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map4 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi5 | Multi5 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map5 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi6 | Multi6 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map6 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Multi7 | Multi7 — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map7 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Albirea | Albirea — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map8 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
+| MAP-Poseidon | Poseidon — Test availability for each dedicated mission, browse, join, spawn together, visit landmarks, die, respawn and rejoin | One pair (map9 1, Mission1): same map number sent, both join and see each other, chat and a death as on the original. Not tried: the browser, landmarks, the other missions. |  |
 | RX-SELF_DESTRUCT_REQUEST | self destruct request — trigger through a legitimate stock action and identify the matching wire row | 129 recordings, 0x13. Original: 33 from clients (reliable, 7 runs), never passed unchanged to others, never sent back to the sender. Ours: 25 from clients (reliable, 6 runs), never passed unchanged to others, never sent back to the sender. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
 | RX-CLIENT_READY | client ready — trigger through a legitimate stock action and identify the matching wire row | 129 recordings, 0x2A. Original: 233 from clients (reliable, 80 runs), never passed unchanged to others, never sent back to the sender. Ours: 175 from clients (reliable, 45 runs), never passed unchanged to others, never sent back to the sender. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
 | RX-CREATE_OBJECT | create object — trigger through a legitimate stock action and identify the matching wire row | 129 recordings, 0x02. Original: 54 of the server's own, reliable, 68 to 90 bytes, 20 runs. Ours: 77 of the server's own, reliable, 68 to 90 bytes, 24 runs. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
@@ -249,15 +258,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ob-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
-| oc-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
-| pa-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
-| pb-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original; team chat after the round: the original gave it to the other player only (its script) |
-| pc-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
-| pa-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
-| pb-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
-| pc-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original; team chat after the round: the original gave it to the other player only (its script) |
-| qa-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
 | qb-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
 | qc-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
 | sa-matesram | END-05 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
@@ -269,3 +269,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
+| ua-map1 | MAP-Multi1 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 1: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map2 | MAP-Multi2 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 2: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map3 | MAP-Multi3 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 3: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map4 | MAP-Multi4 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 4: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map5 | MAP-Multi5 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 5: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map6 | MAP-Multi6 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 6: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map7 | MAP-Multi7 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 7: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map8 | MAP-Albirea | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 8: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| ua-map9 | MAP-Poseidon | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 9: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
