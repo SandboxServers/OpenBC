@@ -1014,5 +1014,53 @@
       {"do": "restart", "watch": 20, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 15, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "starbaselate": [{
+    "version": 1,
+    "about": "A newcomer joins a remade starbase while torpedoes and pulses fly: every number told has to be its own and the starbase has to go on taking damage (MODE-05, MODE-08). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "restart", "watch": 10, "answer": "sent", "look": "", "events": []},
+      {"do": "beside Starbase 0 -260 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Beta", "watch": 2, "answer": "joined", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 25, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "torpedolate": [{
+    "version": 1,
+    "about": "As starbaselate in Mission1: after a restart a newcomer joins while torpedoes and pulses fly at a bot. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "", "events": []},
+      {"do": "crowd 1 200 galaxy 0,-250,0", "watch": 5, "answer": "started", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "restart", "watch": 10, "answer": "sent", "look": "", "events": []},
+      {"do": "do attack Gamma", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Beta", "watch": 2, "answer": "joined", "look": "", "events": []},
+      {"do": "do attack Gamma", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "starbaseburning": [{
+    "version": 1,
+    "about": "The host restarts while the starbase is still burning: what of it stays on the screens (END-11, END-12). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 600, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 600", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 1, "answer": "over", "look": "", "events": []},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 20, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 15, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
