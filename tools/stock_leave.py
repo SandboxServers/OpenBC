@@ -26,6 +26,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import read_trace                                           # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
 import wire_view                                            # noqa: E402
@@ -69,7 +70,8 @@ def left_when(wire, marked):
             when, way, player, data = line.rstrip("\n").split("\t")
             if way == "C>S" and player.startswith(LEAVER + ":"):
                 data = bytes.fromhex(data)
-                if data[0] != 0x5C and decrypt(data)[2:3] == bytes([GOODBYE]):
+                if data[0] != 0x5C and any(kind == GOODBYE for kind, *_ in
+                                           read_trace.parts(decrypt(data))):
                     return float(when)
     return marked
 

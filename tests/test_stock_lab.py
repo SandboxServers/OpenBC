@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_lab import StockGame, hold                        # noqa: E402
+from stock_lab import StockGame, hold, start_with_us         # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
                   "-", "0"])
@@ -101,6 +101,43 @@ def keeps_device(folder):
                             b"Display Depth|32\r\n")
 
 
+RUNNER = """
+import subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+from stock_lab import start_with_us
+starts = "import subprocess, sys, time;" \\
+         "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);" \\
+         "print(p.pid, flush=True); time.sleep(60)"
+kept = start_with_us([sys.executable, "-c", starts], stdout=subprocess.PIPE, text=True)
+print(kept[0].pid, kept[0].stdout.readline().strip(), flush=True)
+time.sleep(60)
+"""
+
+
+def ends_with_its_runner(folder):
+    """A runner that is killed takes its game along, and what the launcher started."""
+    if os.name != "nt":
+        return True                     # the games run on Windows only
+    import ctypes
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    path = os.path.join(folder, "runner.py")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(RUNNER)
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
+    runner = subprocess.Popen([sys.executable, path, tools], stdout=subprocess.PIPE, text=True)
+    pids = [int(x) for x in runner.stdout.readline().split()]
+    handles = [ctypes.c_void_p(kernel.OpenProcess(0x100000, False, pid)) for pid in pids]
+    lived = [kernel.WaitForSingleObject(h, 0) == 0x102 for h in handles]
+    runner.kill()
+    runner.wait()
+    ended = [kernel.WaitForSingleObject(h, 5000) == 0 for h in handles]
+    for h in handles:
+        kernel.CloseHandle(h)
+    runner.stdout.close()
+    return len(pids) == 2 and all(h.value for h in handles) and all(lived) and all(ended)
+
+
 def state_now(folder):
     """The state it is in is told without waiting: the last one it reported."""
     g = game(folder)
@@ -117,7 +154,8 @@ def state_now(folder):
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
-             ("one game to a folder", one_game_to_a_folder)]
+             ("one game to a folder", one_game_to_a_folder),
+             ("a killed runner takes its game along", ends_with_its_runner)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

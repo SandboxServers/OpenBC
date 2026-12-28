@@ -54,6 +54,48 @@ def hold(folder):
     return lock
 
 
+def start_with_us(command, **how):
+    """Start a program that does not outlive this one, nor does what it starts itself: a
+    game left over would go on in a folder whose lock is free again. Returns the process
+    and what to close when it has ended; on Windows a job that ends all in it when the last
+    handle on it goes, as it does when this program is killed."""
+    if os.name != "nt":                 # only the tests run here
+        return subprocess.Popen(command, **how), None
+    import ctypes
+    from ctypes import wintypes
+
+    class Limits(ctypes.Structure):     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", wintypes.DWORD),
+                    ("sizes", ctypes.c_size_t * 2), ("active", wintypes.DWORD),
+                    ("affinity", ctypes.c_size_t), ("classes", wintypes.DWORD * 2),
+                    ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    kernel.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int,
+                                               ctypes.c_void_p, wintypes.DWORD)
+    kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    resume = ctypes.WinDLL("ntdll").NtResumeProcess
+    resume.argtypes = (wintypes.HANDLE,)
+
+    job = kernel.CreateJobObjectW(None, None)
+    limits = Limits(flags=0x2000)                           # kill on job close
+    if not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits),
+                                                     ctypes.sizeof(limits)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    # It waits until it is in the job, or what it starts at once would not be.
+    process = subprocess.Popen(command, creationflags=0x4, **how)      # suspended
+    if not kernel.AssignProcessToJobObject(job, int(process._handle)) or \
+            resume(int(process._handle)):
+        why = ctypes.WinError(ctypes.get_last_error())
+        process.kill()
+        kernel.CloseHandle(job)
+        raise why
+    return process, lambda: kernel.CloseHandle(job)
+
+
 class StockGame:
     """One running copy of the game."""
 
@@ -122,8 +164,8 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
-        self.process = subprocess.Popen(start + [self.exe] + self.options,
-                                        cwd=self.folder, env=environment)
+        self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
+                                                  cwd=self.folder, env=environment)
         self.began = time.monotonic()
         return self
 
@@ -142,6 +184,8 @@ class StockGame:
         else:               # only the tests run here, and have no launcher in between
             self.process.kill()
         self.process.wait()
+        if getattr(self, "let_go", None):
+            self.let_go()
         self.keep_device()
         if getattr(self, "lock", None):
             self.lock.close()

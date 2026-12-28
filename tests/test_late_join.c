@@ -320,6 +320,63 @@ static void player_sends_event(u8 opcode, i32 addressed_to)
     bc_handle_payload(1, msg, 25);
 }
 
+/* What the phasers slot 1 holds on slot 2 take off its shields and hull. */
+static f32 phasers_do(int tenths)
+{
+    const bc_ship_state_t *t = &g_peers.peers[2].ship;
+    f32 before = t->hull_hp, after;
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) before += t->shield_hp[i];
+    for (int i = 0; i < tenths; i++) bc_phaser_hold_step(1, 0.1f);
+    after = t->hull_hp;
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) after += t->shield_hp[i];
+    return before - after;
+}
+
+/* Phasers a player holds hurt nothing while the own sensors are off, without power or
+ * broken, and hurt again after it without another message. */
+TEST(held_phasers_wait_for_the_sensors)
+{
+    one_ship();
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 2; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        bc_ship_place(&p->ship, 0.0f, slot == 1 ? 0.0f : 40.0f, 0.0f);
+    }
+    bc_ship_state_t *s = &g_peers.peers[1].ship;
+    int entry = -1;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        int hp = cls->ser_list.entries[i].hp_index;
+        if (hp < cls->subsystem_count && strcmp(cls->subsystems[hp].type, "sensor") == 0)
+            entry = i;
+    }
+    ASSERT(entry >= 0);
+    f32 *health = &s->subsystem_hp[cls->ser_list.entries[entry].hp_index];
+    const f32 whole = *health;
+
+    s->phaser_target_id = g_peers.peers[2].ship.object_id;
+    ASSERT(phasers_do(30) > 0.0f);
+    for (int way = 0; way < 3; way++) {
+        const u8 power = s->power_pct[entry];
+        if (way == 0) s->subsys_enabled[entry] = false;
+        if (way == 1) s->power_pct[entry] = 0;
+        if (way == 2) *health = 0.0f;
+        phasers_do(1);          /* what the beam still owed when it went out */
+        ASSERT(phasers_do(30) == 0.0f);
+        ASSERT_EQ(s->phaser_target_id, g_peers.peers[2].ship.object_id);
+        s->subsys_enabled[entry] = true;
+        s->power_pct[entry] = power;
+        *health = whole;
+        for (int i = 0; i < 100; i++) bc_combat_charge_tick(s, cls, 1.0f, 0.1f);
+        ASSERT(phasers_do(30) > 0.0f);
+    }
+    one_ship();
+}
+
 /* What no client may do to a ship of the server's. */
 TEST(a_client_cannot_touch_the_starbase)
 {
@@ -836,6 +893,7 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_makes_the_starbase_again);
     RUN(the_round_ends_with_the_starbase);
     RUN(killing_the_starbase_scores);
+    RUN(held_phasers_wait_for_the_sensors);
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
