@@ -325,12 +325,19 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "left"
-            elif words[0] == "drop":        # gone without a word, as on a dead line
+            elif words[0] in ("drop", "close"):
+                # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())
+                since = time.time()
+                if words[0] == "close":
+                    gone.window.close()
+                    try:
+                        gone.process.wait(20)
+                    except subprocess.TimeoutExpired:
+                        print(f"{words[1]} did not close")
                 gone.__exit__()
                 left.append(gone.crashes())
                 games.remove(gone)
-                since = time.time()
                 out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
                                  words[1] not in f[3], 120)
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
@@ -488,7 +495,7 @@ def present(scene):
         words = rule["do"].split()
         if words[0] == "join":
             there.add(words[1])
-        elif words[0] in ("leave", "drop"):
+        elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
         yield frozenset(there)
 

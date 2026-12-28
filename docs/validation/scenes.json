@@ -503,5 +503,20 @@
       {"do": "query list", "watch": 1, "answer": "answered", "look": "", "events": []},
       {"do": "knock Beta", "watch": 3, "answer": "knocked", "look": "", "events": []}
     ]
+  }],
+  "leaving": [{
+    "version": 1,
+    "about": "What the server hears from each way of leaving, for wire.tsv with --tap: quit from the menu (leave), the window closed (close), the program ended (drop). 'gone after' in steps.json is the seconds until the name was out of the list. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 30 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "close Beta", "watch": 16, "answer": "gone", "look": "", "events": []},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "drop Beta", "watch": 16, "answer": "gone", "look": "", "events": []}
+    ]
   }]
 }

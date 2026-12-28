@@ -29,7 +29,7 @@ def play(name):
         words = rule["do"].split()
         if words[0] == "join":
             there.append(words[1])
-        elif words[0] in ("leave", "drop"):
+        elif words[0] in ("leave", "drop", "close"):
             there.remove(words[1])
             numbers[words[1]] += 1          # the next one to come gets another
         for event in rule["events"]:
