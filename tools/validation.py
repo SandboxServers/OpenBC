@@ -338,8 +338,15 @@ def block(text, start):
 
 
 def definitions(reference, name):
-    """The texts of a Class::Function (every overload) or a Class::constant."""
+    """The texts of a Class::Function (every overload), a Class::constant or a macro."""
     cls, _, member = name.partition("::")
+    if not member:                                  # #define NAME, in any file
+        found = []
+        for path in sorted(glob.glob(os.path.join(reference, "*.[ch]*"))):
+            with open(path, encoding="latin-1") as f:
+                found += re.findall(r"^[ \t]*#[ \t]*define[ \t]+" + re.escape(name) +
+                                    r"\b(?:[^\n]*\\\n)*[^\n]*", plain(f.read()), re.M)
+        return found
     files = [os.path.join(reference, cls + e) for e in (".cpp", ".h")]
     files = [f for f in files if os.path.isfile(f)] or sorted(
         glob.glob(os.path.join(reference, "*.cpp")))
