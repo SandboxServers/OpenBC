@@ -5,6 +5,7 @@ back. It opens no port. Everything it has is in one folder; deleting the folder 
 It runs what its scheduler sends, so whoever holds worker.key and can answer at the
 scheduler's address can run programs as this user.
 """
+import concurrent.futures
 import ctypes
 import glob
 import io
@@ -23,6 +24,7 @@ import zipfile
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
+AT_ONCE = 3             # requests for the game at the same time
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -314,19 +316,41 @@ class Worker:
             missing = {one: size for one, size in files.values()
                        if not self.store.has(one, size)}
             if missing:
+                # The list first, marked unfinished: what has come stays when the line
+                # breaks, and only the rest is asked for next time.
+                os.makedirs(os.path.dirname(known), exist_ok=True)
+                with open(known, "wb") as f:
+                    f.write(data)
+                open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
-            for batch in wire.batches(missing):
-                got = list(wire.unpack(self.scheduler.ask(
-                    "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
-                if [wire.sha(one) for one in got] != batch:
-                    raise Refused("the files are not the ones asked for")
-                for one in got:
-                    self.store.put(one)
+                self.download(wire.batches(missing))
             os.makedirs(os.path.dirname(known), exist_ok=True)
             with open(known, "wb") as f:
                 f.write(data)
+            if os.path.exists(known + ".partial"):
+                os.remove(known + ".partial")
         return files
+
+    def download(self, batches):
+        """A few requests at once; each batch is kept as soon as it has come."""
+        def one(batch):
+            got = list(wire.unpack(self.scheduler.ask(
+                "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
+            if [wire.sha(x) for x in got] != batch:
+                raise Refused("the files are not the ones asked for")
+            for x in got:
+                self.store.put(x)
+
+        with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+            waiting = [pool.submit(one, batch) for batch in batches]
+            try:
+                for done in concurrent.futures.as_completed(waiting):
+                    done.result()
+            except BaseException:
+                for left in waiting:
+                    left.cancel()
+                raise
 
     def unpack(self, kind, mark):
         """The folder with a bundle of programs or tools, made once."""
@@ -375,6 +399,11 @@ class Worker:
                 wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
+        for note in glob.glob(self.path("cache", "bundles", "*.partial")):
+            if time.time() - os.path.getmtime(note) < 7 * 86400:    # still being got
+                marks.add(os.path.basename(note)[:16])
+            else:
+                os.remove(note)
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:

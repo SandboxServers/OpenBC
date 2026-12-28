@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
 with a stand-in for the fight runner."""
+import glob
 import json
 import os
 import shutil
@@ -558,6 +559,14 @@ def test_tunnel():
         assert not t.is_alive() and began == ["one"]
 
 
+def raises_os(call, *args):
+    try:
+        call(*args)
+    except OSError:
+        return True
+    return False
+
+
 def test_newcomer():
     with Round() as r:
         folder, _ = r.join(newcomer=True)
@@ -593,6 +602,42 @@ def test_restart_keeps_leases():
         f = scheduler.Farm(tmp, log=lambda _: None)
         f.expire()
         assert f.queue["j1-0"]["state"] == "leased"
+
+
+def test_cut_line():
+    """Half a download, then the line breaks and the cache is tidied: only the rest is
+    fetched the next time."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        game = wire.Store(os.path.join(r.state, "store")).add(
+            {f"dedi/data/{i}": b"file %d" % i for i in range(5)})
+        asked, real = [], w.scheduler.ask
+        cut = [True]
+
+        def ask(method, path, body=b"", **more):
+            if path == "/v1/blobs":
+                want = json.loads(body)["want"]
+                if cut[0] and asked:
+                    raise ConnectionResetError("cut")
+                asked.append(want)
+            return real(method, path, body, **more)
+
+        w.scheduler.ask = ask
+        keep, wire.BATCH_FILES = wire.BATCH_FILES, 1
+        once, worker.AT_ONCE = worker.AT_ONCE, 1
+        try:
+            assert raises_os(w.fetch, game)
+            came = len(asked)
+            assert came == 1
+            w.tidy()
+            cut[0] = False
+            files = w.fetch(game)
+        finally:
+            wire.BATCH_FILES, worker.AT_ONCE = keep, once
+        wanted = [one for batch in asked for one in batch]
+        assert len(wanted) == len(set(wanted)) == len({one for one, _ in files.values()})
+        assert not glob.glob(w.path("cache", "bundles", "*.partial"))
 
 
 def test_server_kit():
