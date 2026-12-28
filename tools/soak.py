@@ -88,10 +88,14 @@ def main():
     answers = os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt")
     chance = random.Random(a.seed)
 
+    children = []
+
     def program(name, out, *options):
         with open(path(out), "w", encoding="utf-8") as f:
-            return subprocess.Popen([exe(name), *options], cwd=ROOT, stdout=f,
-                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            children.append(subprocess.Popen([exe(name), *options], cwd=ROOT, stdout=f,
+                                             stderr=subprocess.STDOUT,
+                                             stdin=subprocess.DEVNULL))
+            return children[-1]
 
     def bots(tag, port, *options):
         return program("openbc-bot", tag + ".out", "--join", f"127.0.0.1:{port}",
@@ -103,10 +107,9 @@ def main():
                      "--time-limit", "1", "--restart-after", "5",
                      "--log-file", path("server.log"))
     groups, samples, started, killed, asked, wave = [], [], time.time(), 0, 0, 0
-    link_port, late, newcomer = a.port + 500, None, None
-    link = slow_link.Link(link_port, a.port, 10, 120, lose=a.lose, seed=a.seed)
+    link_port, late = a.port + 500, None
     try:
-        with link:
+        with slow_link.Link(link_port, a.port, 10, 120, lose=a.lose, seed=a.seed) as link:
             time.sleep(1)
             sampled = 0.0
             while time.time() - started < a.seconds:
@@ -151,11 +154,16 @@ def main():
         told = collections.Counter(
             "%02X" % body[0] for _, way, _, _, body in wire_view.messages(path("wire.tsv"))
             if way == "S>C" and body)
-        late = {"ships created": told["02"] + told["03"], "messages": sum(told.values())}
+        with open(path("Last.out"), encoding="utf-8", errors="replace") as f:
+            joined = newcomer.returncode == 0 and "Last: in game" in f.read()
+        late = {"joined": joined, "ships created": told["02"] + told["03"],
+                "messages": sum(told.values())}
         alive = server.poll() is None
     finally:
-        server.terminate()
-        server.wait()
+        for child in children:                  # the server too, and whatever failed
+            child.kill()
+        for child in children:
+            child.wait()
     with open(path("server.log"), encoding="utf-8", errors="replace") as f:
         log = f.read().splitlines()
     # Another server on this PC may hold the port the game's LAN search asks on.
@@ -177,7 +185,7 @@ def main():
     with open(path("report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     print(json.dumps(report, indent=1))
-    bad = (not alive or left != 0 or report["errors"] or not late["messages"]
+    bad = (not alive or left != 0 or report["errors"] or not late["joined"]
            or late["ships created"])
     print("FAIL" if bad else "PASS")
     return 1 if bad else 0
