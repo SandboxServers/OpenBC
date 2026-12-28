@@ -109,6 +109,31 @@ tried on a machine.
 pilot, helper, the game's scripts and executables): where they differ, nothing is flown.
 Runs that cannot be compared are not flown again and leave the machine's trust as it was.
 
+## What comes back from every machine
+
+Besides the recordings, each worker sends its `worker.log` as it grows and a reading of the
+machine's load every 15 s while fights run, once a minute otherwise. They are in the
+scheduler's `machines/NAME/`: `worker.log` and `load.tsv`, each with one older file kept
+beyond 20 MB. The time of a reading is the scheduler's, since machines' clocks differ.
+
+`load.tsv` has: time, processor % of the whole machine, memory free (MB), how busy the drive
+of the worker's folder is (Linux: the busiest disk), graphics card load and clocks where
+`nvidia-smi` is there, the fights of that worker in the air by kind and speed, and the cores
+each game process used. In a container these are what its `/proc` shows, and the game
+processes only those inside it. A blank is a figure the machine does not give. Two workers
+on one machine each report the whole machine.
+
+`run.json` of each try says how many fights flew beside it on its worker (`fights beside`),
+and, drawn or not, the pictures a second and the longest halt from the `.frames` files.
+
+```
+python tools/farm/farm.py report --state S --since 24h [--out FOLDER]
+```
+
+writes `report.txt`, `fights.tsv`, `halts.tsv` and `load.tsv`, with farm names only: no
+addresses, computer or account names, paths or keys. The scheduler also writes
+`fleet.html` in its folder once a minute, for a board on this PC.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

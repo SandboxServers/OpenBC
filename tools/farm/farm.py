@@ -126,7 +126,7 @@ def python_zip(target, prefix=None):
 
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py"):
+        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py"):
             z.write(os.path.join(HERE, name), name)
 
 
@@ -525,14 +525,30 @@ def would_be(state, game, programs, scenes_flown):
         }
 
 
+def references(reference, scene):
+    """The runs of the original to hold a scene against, and those left out: a run that
+    itself halted longer than the scene allows says nothing about another."""
+    with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
+              encoding="utf-8") as f:
+        limit = json.load(f).get(scene, {}).get("halt_ms")
+    counted, left_out = [], []
+    for folder in sorted(glob.glob(os.path.join(reference or "", f"*-{scene}-stock-*"))) \
+            if reference else []:
+        halts = wire.read_json(os.path.join(folder, "run.json"), {}).get("halt ms") or {}
+        worst = max((x for x in halts.values() if x is not None), default=0)
+        (left_out if limit and worst > limit else counted).append(folder)
+    return counted, left_out
+
+
 def unlike(expected, reference):
     """Why runs made as expected could not be held against the reference, [] if they can.
     Asked before anything is flown: the grader would only say it afterwards."""
     out = []
     for scene, name in expected["scene"].items():
-        found = sorted(glob.glob(os.path.join(reference or "", f"*-{scene}-stock-*")))
+        found, halted = references(reference, scene)
         if len(found) < 3:
-            out.append(f"{scene}: {len(found)} runs of the original there, 3 are needed")
+            out.append(f"{scene}: {len(found)} runs of the original there, 3 are needed"
+                       + (f" ({len(halted)} more halted too long to count)" if halted else ""))
             continue
         for folder in found:
             about = wire.read_json(os.path.join(folder, "run.json"), {})
@@ -559,8 +575,8 @@ def judge(runs, reference, speed=1, again=None):
         return verdict == "MATCHED"
 
     for scene in QUALIFY:
-        theirs[scene] = sorted(glob.glob(os.path.join(reference, f"*-{scene}-stock-*"))) \
-            if reference else []
+        theirs[scene], halted = references(reference, scene)
+        lines += [f"{scene}: not counted, halted too long: {x}" for x in halted]
         if len(theirs[scene]) < 3:
             lines.append(f"{scene}: no three runs of the original from this PC to hold it "
                          "against: it cannot be trusted")
@@ -583,6 +599,14 @@ def judge(runs, reference, speed=1, again=None):
             elif not one(key, more[key].pop(0)):
                 good = False
     return lines, None if unjudged else good
+
+
+def fleet_report(args):
+    import report
+    since = report.seconds_of(args.since)
+    print(*report.write(args.state, args.out or os.path.join(args.state, "report"), since),
+          sep="\n")
+    return 0
 
 
 def qualify(args):
@@ -689,6 +713,8 @@ def main(argv=None):
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
+    command("report", state, arg("--since", default="24h", help="as 90m, 24h, 7d"),
+            arg("--out", help="default: report/ in the scheduler's folder"))
     command("stop", arg("--state"), arg("--dir"))
     command("submit", state, *flown, arg("tag"), arg("jobs", nargs="+"),
             arg("--speed", type=int, default=1), arg("--seed", type=int, default=0),
@@ -729,6 +755,8 @@ def main(argv=None):
     elif a.do == "work":
         import worker
         worker.Worker(a.dir).work()
+    elif a.do == "report":
+        return fleet_report(a)
     elif a.do == "status":
         status(a.state)
     elif a.do == "lists":

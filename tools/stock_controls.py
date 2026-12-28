@@ -615,8 +615,8 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
-        if about["no_draw"] or about["speed"]:
-            found = rates(a.out)
+        found = rates(a.out)        # a drawn run at speed 1 has its pace told too
+        if about["no_draw"] or about["speed"] or found:
             ran = {n: g.ended - g.began for n, g in timed.items()}
             slow, unjudged, halts = pace(ran, found, float(about["no_draw"] or 64),
                                          game_clock.SPEED)

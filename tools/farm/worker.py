@@ -21,6 +21,7 @@ import time
 import urllib.request
 import zipfile
 
+import telemetry
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
@@ -191,7 +192,7 @@ def on_battery():
 
 
 def machine_info(folder):
-    return {"computer": platform.node(), "system": platform.platform(),
+    return {"system": platform.platform(),
             "cpus": os.cpu_count(), "memory free mb": memory_free_mb(),
             "disk free gb": round(shutil.disk_usage(folder).free / 1e9, 1),
             "uptime h": uptime_hours()}
@@ -328,6 +329,7 @@ class Worker:
         self.python = python
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
+        self.aloft, self.counting = {}, threading.Lock()
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
             sys.path.insert(0, self.config["gate"])
@@ -578,6 +580,7 @@ class Worker:
         """Fly a job's tries, keep their recordings and note what is to be handed over."""
         ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
+        unpacked = None         # a try begun whose recording is not yet packed
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
@@ -590,11 +593,14 @@ class Worker:
                 shutil.rmtree(out, ignore_errors=True)
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
+                unpacked = (attempt, out, began)
+                self.takes_off(ident, True)
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
                                        self.environment(job), tools, out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
+                    beside = self.takes_off(ident, False)
                     if slot:
                         self.gate.give(slot)
                 if stop.is_set():
@@ -602,7 +608,8 @@ class Worker:
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.pack(out, began)
+                self.pack(out, began, beside)
+                unpacked = None
                 tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
                 # counts neither way. Flown again by that alone, each try kept.
@@ -618,10 +625,16 @@ class Worker:
             note = f"{type(error).__name__}: {error}"
             rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
+        if unpacked:        # what there is of a try that broke off is handed over too
+            try:
+                self.pack(unpacked[1], unpacked[2])
+                tries.append(unpacked[0])
+            except (OSError, ValueError):
+                pass
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
-    def pack(self, out, began):
+    def pack(self, out, began, beside=None):
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -629,6 +642,8 @@ class Worker:
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
+            if beside is not None:
+                about["fights beside"] = beside
             wire.write_json(run, about)
         with zipfile.ZipFile(out + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
             for path, _, names in os.walk(out):
@@ -691,6 +706,26 @@ class Worker:
             return "too many recordings wait to be handed over"
         return None
 
+    def flying_now(self):
+        """What flies at this moment by kind and speed, as "drawn-x1:2 undrawn-x4:6"."""
+        count = {}
+        for ident in list(self.aloft):
+            record = self.running.get(ident)
+            if record:
+                kind = f"{'drawn' if record['draw'] else 'undrawn'}-x{record['speed']}"
+                count[kind] = count.get(kind, 0) + 1
+        return " ".join(f"{kind}:{n}" for kind, n in sorted(count.items()))
+
+    def takes_off(self, ident, up):
+        """Note a try starting or ending, and the most that flew beside each."""
+        with self.counting:
+            if up:
+                self.aloft[ident] = 0
+                for other in self.aloft:
+                    self.aloft[other] = max(self.aloft[other], len(self.aloft) - 1)
+                return None
+            return self.aloft.pop(ident, None)
+
     def once(self):
         """One sign of life, and the jobs that come back with it."""
         ended = [i for i, r in self.running.items() if not r["thread"].is_alive()]
@@ -736,7 +771,7 @@ class Worker:
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
             self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
-                                       "draw": job["draw"]}
+                                       "draw": job["draw"], "speed": job["speed"]}
             thread.start()
         return why
 
@@ -756,6 +791,8 @@ class Worker:
         self.log(f"{self.config['name']} asks {self.config['scheduler']}, "
                  f"{self.config['slots']} fights at once")
         said = object()
+        ended = threading.Event()
+        telemetry.Telemetry(self.folder, self.scheduler, self.flying_now, ended).start()
         try:
             while not os.path.exists(stop):
                 try:
@@ -774,6 +811,7 @@ class Worker:
                     time.sleep(0.5)
         except KeyboardInterrupt:
             pass
+        ended.set()
         for record in self.running.values():
             record["stop"].set()
         for record in self.running.values():

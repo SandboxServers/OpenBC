@@ -9,6 +9,7 @@ calls them. Everything it keeps is in one folder:
     queue.json      every job and how far it is
     machines.json   every worker: when last heard, what it has, whether it is trusted
 """
+import base64
 import glob
 import http.server
 import json
@@ -20,6 +21,7 @@ import threading
 import time
 import zipfile
 
+import report
 import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
@@ -30,8 +32,9 @@ BOOT = ("python.zip", "farm.zip")
 FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",
                 "minutes", "switches", "build", "programs", "tools", "game"]
 UPLOADS = 2         # recordings read at once
+MACHINE_FILE = 20 << 20      # each of a machine's log and load files
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
-         "POST": re.compile(r"/v1/(poll|blobs|done/[A-Za-z0-9_-]{1,32}"
+         "POST": re.compile(r"/v1/(poll|telemetry|blobs|done/[A-Za-z0-9_-]{1,32}"
                             r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
@@ -54,6 +57,7 @@ class Farm:
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
         self.started = time.time()
+        self.records, self.paged = threading.Lock(), 0
         self.queue = wire.read_json(self.path("queue.json"), {})
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
@@ -245,7 +249,7 @@ class Farm:
             self.take_in()
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
-            machine["info"] = said.get("info", {})
+            machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             # What it flies and what it has flown and not yet handed over.
             running = [str(x) for x in said.get("running", [])][:1000]
             cancel = []
@@ -285,6 +289,53 @@ class Farm:
                                   if r["state"] == "leased" and r["worker"] == worker]
             self.save_machines()
         return {"jobs": jobs, "cancel": cancel}
+
+    def telemetry(self, worker, said, now=None):
+        """A worker's log as it grows and its load readings, kept by the machine. The
+        readings come with their age and get this PC's time."""
+        now = now or time.time()
+        folder = self.path("machines", worker)
+        os.makedirs(folder, exist_ok=True)
+        answer = {}
+        with self.records:
+            rows = []
+            for age, sample in said.get("samples", [])[:200]:
+                words = [str(int(now - max(0.0, float(age))))]
+                for key in report.LOAD[1:]:
+                    value = sample.get(key)
+                    if isinstance(value, float):
+                        value = round(value, 1)
+                    words.append("" if value is None else
+                                 str(value).replace("\t", " ").replace("\n", " ")[:2000])
+                rows.append("\t".join(words) + "\n")
+            if rows:
+                self.grow(folder, "load", "tsv", "".join(rows).encode())
+            log = said.get("log")
+            if log:
+                kept = wire.read_json(os.path.join(folder, "log.json"), {})
+                at, data = int(log["at"]), base64.b64decode(log["data"], validate=True)
+                have = kept.get("at", 0) if kept.get("id") == log["id"] else 0
+                if at + len(data) > have:       # else sent again: had already
+                    self.grow(folder, "worker", "log", data[max(0, have - at):])
+                    have = at + len(data)
+                    wire.write_json(os.path.join(folder, "log.json"),
+                                    {"id": str(log["id"])[:64], "at": have})
+                answer["at"] = have
+        return answer
+
+    def grow(self, folder, stem, kind, data):
+        """Append, keeping one older file when it has grown to its size."""
+        path = os.path.join(folder, f"{stem}.{kind}")
+        if os.path.exists(path) and os.path.getsize(path) + len(data) > MACHINE_FILE:
+            os.replace(path, os.path.join(folder, f"{stem}.1.{kind}"))
+        with open(path, "ab") as f:
+            f.write(data)
+
+    def fleet_page(self, now=None):
+        now = now or time.time()
+        if now - self.paged > 60:
+            self.paged = now
+            wire.write_bytes(self.path("fleet.html"), report.page(self.folder).encode())
 
     def may_send(self, worker, ident):
         """The job, if this worker was ever given it and no run of it has ended well or
@@ -333,6 +384,8 @@ class Farm:
         run = os.path.join(folder, "run.json")
         about = wire.read_json(run)
         if isinstance(about, dict):     # the scheduler's word, not the worker's
+            if isinstance(about.get("machine info"), dict):
+                about["machine info"].pop("computer", None)
             about.update({"machine": worker, "machine trusted": trusted})
             if split:   # its other half was flown on another machine
                 about["pair split"] = True
@@ -532,6 +585,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if total > 2 * wire.BATCH and len(found) > 1:
                     return None
             return wire.pack(found)
+        if words[1] == "telemetry":
+            return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":
             return wire.canonical(farm.poll(worker, json.loads(data)))
         if words[1] != "done":
@@ -573,6 +628,7 @@ def serve(folder, address, port):
             while not os.path.exists(stop):
                 try:
                     farm.tick()
+                    farm.fleet_page()
                 except Exception as error:  # nothing handed in is a reason to stop
                     log(f"will try again: {error!r}")
                 time.sleep(2)
