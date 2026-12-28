@@ -152,8 +152,8 @@ each other, which does not find what all of them lack; the output says so. Regra
 A ship that takes the number of a wreck still on a viewer's screen is ignored by that
 viewer, and its parts then have the old wreck's numbers. A torpedo launch names the tube
 by number, and the client takes whatever has it for a tube without looking
-(MultiplayerGame::ReceiveCreateTorpMessage): an access violation in
-TorpedoTube::CreateNetTorpedo (0x57D218) or Torpedo::Create (0x5781BF). Seen first in a
+(MultiplayerGame::ReceiveCreateTorpMessage): an access violation while
+it makes the torpedo. Seen first in a
 long run with stock watcher and bots (B:/openbc/fights-headless/long/w2).
 
 Forced with tools/wreck_rejoin.py (work/headless-lab): two seats, a captain who leaves and
