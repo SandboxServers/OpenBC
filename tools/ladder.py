@@ -197,8 +197,9 @@ class Ladder:
                 if not self.jobs:
                     self.lock.notify_all()
                     return
-                # Drawn runs first: they wait longest for a slot.
-                job = min(self.jobs, key=lambda j: j[1] != 1)
+                # Scene by scene, so results come as they go and drawn and undrawn fights
+                # are up side by side. Within a scene, the drawn runs first.
+                job = min(self.jobs, key=lambda j: (self.a.scenes.index(j[0]), j[1] != 1))
                 self.jobs.remove(job)
                 self.flying += 1
             try:
