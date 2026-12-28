@@ -31,6 +31,9 @@ SERVERS = ("stock", "ours")
 LEAST, MOST = 3, 10
 # Why a scene stays where it is, whatever is flown.
 NEVER = {"manual": "a person plays it at the screen"}
+# Why a scene stays at speed 1.
+SLOW = {"restartwreck": "the restart halts every game about 2.7 game s at 4x",
+        "match": "halts break its limit under load even at 2x"}
 
 
 def step_of(about):
@@ -157,6 +160,8 @@ def main():
             need = f"never: {NEVER[name]}"
         elif top == 3:
             need = "at the top"
+        elif top == 2 and name in SLOW:
+            need = f"no higher than 2: {SLOW[name]}"
         else:
             step = top + 1
             short = [max(0, LEAST - len(valid(runs, step, s))) for s in SERVERS]
