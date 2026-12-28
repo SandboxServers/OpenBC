@@ -1604,13 +1604,42 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
 
 /* --- Game message dispatch --- */
 
+/* True the first time a player is dropped for this kind of message, to say so once. */
+static bool first_drop(int peer_slot, u8 opcode)
+{
+    static struct { i32 player; u64 told; } warned[BC_MAX_PLAYERS];
+    i32 player = bc_player_id_of(&g_player_ids, peer_slot);
+    if (warned[peer_slot].player != player) {
+        warned[peer_slot].player = player;
+        warned[peer_slot].told = 0;
+    }
+    bool first = !(warned[peer_slot].told & (u64)1 << (opcode & 63));
+    warned[peer_slot].told |= (u64)1 << (opcode & 63);
+    return first;
+}
+
+/* A client announces its ship, with a header that can be read, and creates nothing else:
+ * no stock client sent 0x02 in 129 recorded games. Anything else would be kept as its
+ * ship and passed on with none of the checks a ship gets. */
+static bool creates_unreadably(int peer_slot, const u8 *payload, int len)
+{
+    bc_ship_blob_header_t ship;
+    if (payload[0] != BC_OP_OBJ_CREATE && payload[0] != BC_OP_OBJ_CREATE_TEAM) return false;
+    if (payload[0] == BC_OP_OBJ_CREATE_TEAM && len >= 3 &&
+        bc_parse_ship_blob_header(payload + 3, len - 3, &ship))
+        return false;
+    if (first_drop(peer_slot, payload[0]))
+        LOG_WARN("cheat", "slot=%d sent 0x%02X that announces no ship, dropped (said once)",
+                 peer_slot, payload[0]);
+    return true;
+}
+
 /* A player's ships, torpedoes and systems have numbers from the player's own range, the
  * seat's. Over 129 recorded games no stock client went outside it to create a ship or to
  * fire. It does to switch another ship's system (0x0A) or stop its beams (0x08), so those
  * are passed on as the original passes them. */
 static bool names_anothers(int peer_slot, const u8 *payload, int len)
 {
-    static struct { i32 player; u32 told; } warned[BC_MAX_PLAYERS];
     int at;
     switch (payload[0]) {
     case BC_OP_OBJ_CREATE_TEAM: at = 7; break;          /* the new ship */
@@ -1624,13 +1653,7 @@ static bool names_anothers(int peer_slot, const u8 *payload, int len)
              (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
     if (bc_object_id_to_slot((i32)id) == peer_slot - 1) return false;
 
-    i32 player = bc_player_id_of(&g_player_ids, peer_slot);
-    if (warned[peer_slot].player != player) {
-        warned[peer_slot].player = player;
-        warned[peer_slot].told = 0;
-    }
-    if (!(warned[peer_slot].told & 1u << payload[0])) {
-        warned[peer_slot].told |= 1u << payload[0];
+    if (first_drop(peer_slot, payload[0])) {
         LOG_WARN("cheat", "slot=%d sent 0x%02X with 0x%08X, not a number of its own, "
                  "dropped (said once)", peer_slot, payload[0], id);
     }
@@ -1662,6 +1685,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                   peer_slot, opcode);
         return;
     }
+    if (creates_unreadably(peer_slot, payload, payload_len)) return;
     if (names_anothers(peer_slot, payload, payload_len)) return;
 
     /* Dispatch checksum responses to the handshake handler */
