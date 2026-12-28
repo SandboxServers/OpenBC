@@ -647,5 +647,22 @@
       {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
     ]
+  },{
+    "version": 2,
+    "about": "As starbasefalls with the hull at 6000 (at 1500 Beta killed it alone) and two attackers: Beta hurts it first, Alpha finishes it. For how the points are shared. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 6000, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 6000", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 230 0 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }

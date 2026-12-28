@@ -299,7 +299,7 @@ static void sync_peer_score_slot(int slot)
 
 static void clear_target_damage_ledger(int target_slot)
 {
-    if (target_slot < 0 || target_slot >= BC_MAX_PLAYERS) return;
+    if (target_slot < 0 || target_slot >= BC_SHIP_SLOTS) return;
     memset(g_damage_ledger[target_slot], 0, sizeof(g_damage_ledger[target_slot]));
 }
 
@@ -309,7 +309,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
                                  f32 shield_damage, f32 hull_damage)
 {
     if (attacker_slot <= 0 || attacker_slot >= BC_MAX_PLAYERS) return;
-    if (target_slot <= 0 || target_slot >= BC_MAX_PLAYERS) return;
+    if (target_slot <= 0 || target_slot >= BC_SHIP_SLOTS) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
@@ -337,6 +337,11 @@ static void end_game_locked(i32 reason, const char *why)
     g_game_ended = true;
     g_accept_new_players = false;
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
+}
+
+void bc_end_round(i32 reason, const char *why)
+{
+    end_game_locked(reason, why);
 }
 
 /* --- Friendly-fire tracking (Issue #203) --- */
@@ -428,13 +433,18 @@ static void check_limit_after_kill(void)
     }
 }
 
+static i32 g_base_deaths;      /* how often the starbase has died this round */
+
 static void process_ship_kill(int killer_slot, int victim_slot)
 {
     if (g_game_ended) return;
-    if (victim_slot <= 0 || victim_slot >= BC_MAX_PLAYERS) return;
+    if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
-    i32 victim_player_id = bc_player_id_of(&g_player_ids, victim_slot);
-    if (!bc_is_valid_player_id(victim_player_id)) return;
+    /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
+     * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
+    bool base = victim_slot == BC_BASE_SLOT;
+    i32 victim_player_id = base ? 0 : bc_player_id_of(&g_player_ids, victim_slot);
+    if (!base && !bc_is_valid_player_id(victim_player_id)) return;
 
     bool has_killer = (killer_slot > 0 && killer_slot < BC_MAX_PLAYERS);
     i32 killer_player_id = 0;
@@ -446,7 +456,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         }
     }
 
-    g_player_deaths[victim_slot]++;
+    i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
     sync_peer_score_slot(victim_slot);
 
     if (has_killer) {
@@ -458,7 +468,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
             u8 team = g_player_teams[killer_slot];
             if (g_team_mode && team < 2) g_team_kills[team]++;
         }
-    } else if (strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
+    } else if (!base && strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
         /* Only where team 1 defends the starbase: an attacker lost to nobody, by its own
          * hand or a collision, counts for the defenders. Elsewhere it counts for nobody. */
         g_team_kills[1]++;
@@ -496,7 +506,6 @@ static void process_ship_kill(int killer_slot, int victim_slot)
 
     i32 killer_kills = has_killer ? g_player_kills[killer_slot] : 0;
     i32 killer_score = has_killer ? g_player_scores[killer_slot] : 0;
-    i32 victim_deaths = g_player_deaths[victim_slot];
 
     if (has_killer) sync_peer_score_slot(killer_slot);
     sync_peer_score_slot(victim_slot);
@@ -571,6 +580,7 @@ static void reset_round_for_restart(void)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
         g_gone_scores[i].kills = g_gone_scores[i].deaths = 0;

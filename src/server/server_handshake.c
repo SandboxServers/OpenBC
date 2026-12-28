@@ -54,7 +54,7 @@ static void clear_slot_score_state(int slot)
     g_player_deaths[slot] = 0;
     g_player_teams[slot] = BC_TEAM_NONE;
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
-    for (int t = 0; t < BC_MAX_PLAYERS; t++) {
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -558,7 +558,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
 
     /* Clear any pending damage ledger entries tied to this slot. */
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
-    for (int t = 0; t < BC_MAX_PLAYERS; t++) {
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }

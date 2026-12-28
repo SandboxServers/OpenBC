@@ -142,6 +142,7 @@ int bc_build_team_message(u8 *buf, int buf_size, i32 player_id, u8 team_id);
 #define BC_END_REASON_TIME_UP       1
 #define BC_END_REASON_FRAG_LIMIT    2
 #define BC_END_REASON_SCORE_LIMIT   3
+#define BC_END_REASON_STARBASE_DEAD 4
 int bc_build_end_game(u8 *buf, int buf_size, i32 reason);
 
 /* RestartGame: [0x39]

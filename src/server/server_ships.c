@@ -4,6 +4,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -83,6 +84,14 @@ void bc_server_ships_tell_all(void)
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME)
             bc_send_ship_as_it_is(i, BC_BASE_SLOT);
+}
+
+void bc_server_ships_tick(void)
+{
+    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    if (g_game_ended || p->state != PEER_IN_GAME || p->has_ship ||
+        p->ship.dying_time > 0.0f) return;
+    bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
 }
 
 int bc_server_ship_slot(i32 object_id)

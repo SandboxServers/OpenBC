@@ -144,6 +144,68 @@ TEST(a_new_round_makes_the_starbase_again)
     mission1();
 }
 
+/* Its death ends the round when it has burned out, not before. */
+TEST(the_round_ends_with_the_starbase)
+{
+    ASSERT(mission5());
+    g_game_ended = false;
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    bc_server_ships_tick();
+    ASSERT(!g_game_ended);
+    base->has_ship = false;
+    base->ship.dying_time = 1.0f;
+    bc_server_ships_tick();
+    ASSERT(!g_game_ended);
+    base->ship.dying_time = 0.0f;
+    bc_server_ships_tick();
+    ASSERT(g_game_ended);
+    g_game_ended = false;
+    mission1();
+}
+
+/* To the original's script the starbase is player 0, on no team: whoever finishes it has
+ * a kill and the points, a defender too. */
+TEST(killing_the_starbase_scores)
+{
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    i32 id = bc_player_id_take(&g_player_ids, 1, 0);
+    g_game_ended = false;
+    g_team_mode = true;
+    g_player_teams[1] = 1;
+    g_player_kills[1] = g_player_scores[1] = 0;
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 1);
+    bc_ship_set_hull_hp(&base->ship,
+                        bc_registry_get_ship(&g_registry, base->class_index), 100.0f);
+    bc_reliable_queue_t *told = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(told);
+
+    bc_torpedo_t torpedo = { .shooter_slot = 1, .damage = 500.0f,
+                             .damage_radius = 0.2f, .target_id = base->ship.object_id };
+    bc_torpedo_hit(&torpedo, base->ship.object_id, base->ship.pos, NULL);
+
+    ASSERT(!base->has_ship);
+    ASSERT_EQ(g_player_kills[1], 1);
+    ASSERT(g_player_scores[1] > 0);
+    ASSERT(!g_game_ended);                          /* it still has to burn out */
+    bool scored = false;
+    for (const bc_reliable_entry_t *e = told->first; e; e = e->next) {
+        const u8 *msg = e->data + 5;
+        if (msg[0] != BC_MSG_SCORE_CHANGE) continue;
+        i32 killer, victim;
+        memcpy(&killer, msg + 1, 4);
+        memcpy(&victim, msg + 13, 4);
+        scored = killer == id && victim == 0;
+    }
+    ASSERT(scored);
+    bc_reliable_clear(told);
+    g_team_mode = false;
+    g_player_teams[1] = BC_TEAM_NONE;
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -201,4 +263,6 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(other_missions_have_no_starbase);
     RUN(a_new_round_makes_the_starbase_again);
+    RUN(the_round_ends_with_the_starbase);
+    RUN(killing_the_starbase_scores);
 TEST_MAIN_END()

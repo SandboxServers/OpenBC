@@ -957,6 +957,7 @@ int main(int argc, char **argv)
                     bc_tractor_hold_step(i, dt);
                 }
 
+                bc_server_ships_tick();
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
