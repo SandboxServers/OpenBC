@@ -3,6 +3,7 @@
  */
 #include "test_util.h"
 #include "openbc/access.h"
+#include "openbc/net.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -42,9 +43,15 @@ TEST(a_part_of_255_stands_for_any)
     ASSERT(!listed("10.255.255.255\n", address(11, 4, 5, 6)));
 }
 
+TEST(a_host_name_bans_its_address)
+{
+    ASSERT(listed("localhost\r\n", address(127, 0, 0, 1)));
+    ASSERT(!listed("localhost\r\n", address(127, 0, 0, 2)));
+}
+
 TEST(other_lines_ban_nobody)
 {
-    ASSERT(!listed("\r\nAlpha\r\n127.0.0\r\n127.0.0.2x\r\n", address(127, 0, 0, 2)));
+    ASSERT(!listed("\r\nno-such-host.invalid\r\n127.0.0.2x\r\n", address(127, 0, 0, 2)));
     ASSERT(!bc_ban_listed("no_such_file.tmp", address(127, 0, 0, 2)));
 }
 
@@ -67,7 +74,9 @@ TEST(no_password_takes_anything)
 }
 
 TEST_MAIN_BEGIN()
+    bc_net_init();
     RUN(a_listed_address_is_banned);
+    RUN(a_host_name_bans_its_address);
     RUN(a_part_of_255_stands_for_any);
     RUN(other_lines_ban_nobody);
     RUN(the_password_is_compared_without_regard_to_case);

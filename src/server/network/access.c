@@ -3,6 +3,38 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef _WIN32
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+#else
+#  include <sys/socket.h>
+#  include <netinet/in.h>
+#  include <netdb.h>
+#endif
+
+/* The four parts of the address a line stands for: a dotted address, else the first
+ * IPv4 address of the host it names. */
+static bool parts_of(const char *line, u8 part[4])
+{
+    unsigned n[4];
+    char rest;
+    if (sscanf(line, "%u.%u.%u.%u%c", &n[0], &n[1], &n[2], &n[3], &rest) == 4 &&
+        n[0] <= 255 && n[1] <= 255 && n[2] <= 255 && n[3] <= 255) {
+        for (int i = 0; i < 4; i++) part[i] = (u8)n[i];
+        return true;
+    }
+    struct addrinfo hints, *found = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    if (!line[0] || getaddrinfo(line, NULL, &hints, &found) != 0) return false;
+    struct sockaddr_in first;
+    memcpy(&first, found->ai_addr, sizeof(first));
+    memcpy(part, &first.sin_addr, 4);
+    freeaddrinfo(found);
+    return true;
+}
+
 bool bc_ban_listed(const char *path, u32 ip)
 {
     FILE *f = path ? fopen(path, "r") : NULL;
@@ -14,14 +46,12 @@ bool bc_ban_listed(const char *path, u32 ip)
     char line[256];
     bool banned = false;
     while (!banned && fgets(line, sizeof(line), f)) {
-        unsigned part[4];
-        char rest;
+        u8 part[4];
         line[strcspn(line, "\r\n")] = '\0';
-        if (sscanf(line, "%u.%u.%u.%u%c", &part[0], &part[1], &part[2], &part[3], &rest) != 4)
-            continue;
+        if (!parts_of(line, part)) continue;
         banned = true;
         for (int i = 0; i < 4; i++)
-            if (part[i] > 255 || (part[i] != 255 && part[i] != who[i])) banned = false;
+            if (part[i] != 255 && part[i] != who[i]) banned = false;
     }
     fclose(f);
     return banned;

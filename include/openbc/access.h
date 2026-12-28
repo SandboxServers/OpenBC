@@ -8,9 +8,11 @@
  * Both are asked of a connect request, before anything else is.
  */
 
-/* Is the address on the ban list? The file holds a dotted address to a line, where a
- * 255 stands for any value of its part; other lines are passed over. ip is in network
- * order. A file that is not there bans nobody. */
+/* Is the address on the ban list? The file holds a dotted address or a host name to a
+ * line; a 255 stands for any value of its part. A name is looked up when asked, as by
+ * the original, which can hold the server up while the answer takes; lines that are
+ * neither are passed over. ip is in network order. A file that is not there bans
+ * nobody. On Windows the network has to be up (bc_net_init). */
 bool bc_ban_listed(const char *path, u32 ip);
 
 /* Is the password of a connect request the server's? given is the UTF-16 text the
