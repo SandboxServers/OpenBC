@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 109 runs are on record.
+**3 of 340 checks are closed.** 157 runs are on record.
 
 ## By milestone
 
@@ -10,20 +10,18 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
-| M2 World consistency | 102 | 94 | 6 |  | 2 |  |  |  |
+| M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **279** | **53** | **1** | **4** | **1** |  | **2** |
+| **All** | **340** | **278** | **56** | **1** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
-| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | 1b76482 | Ours does not tell a late joiner of torpedoes in flight; the reference sends them. From our code and the reference, not seen in a game | #211 |
-| SPAWN-05 | Join after repeated hull hits and during death | 1b76482 | Ours does not tell a late joiner of holes in a hull. From our code and the reference, not seen in a game | #212 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 1b76482 | Hull falls as on the original but the inside does not: in the full match d1 to d3, 29 s after the first attack the Sovereign's warp core is at 4 to 6 percent on the original and 20 to 25 on ours, and the first kill takes 31 to 32 s there and 79 to 82 s on ours (measured by Astra). Coarse hull shapes, which kept shots from the systems inside, were fixed before that build | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
 
@@ -31,6 +29,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | 4d49f99 | Ours did not tell a late joiner of torpedoes in flight; it does now. In a game, join during torpedo fire: the original sends the joiner 1 to 2 torpedoes (three runs), ours 1 (one run); test torpedo_object_as_the_original. To do: repeated pairs, and held beam, tractor and pulse flight (fights-life) | #211 |
+| SPAWN-05 | Join after repeated hull hits and during death | 4d49f99 | Ours did not tell a late joiner of holes in a hull; it does now. In a game the original tells 36 holes in three runs of the scene holes, ours 32 to 35 in four counting runs; the difference is in how many shots landed before the join, not in what is kept. Not compared hole by hole. To do: that, a third smaller radius the original sent once, and a join during death (fights-life) | #212 |
 | VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | 6b8203d | Before 6b8203d ours sent ten updates a second at every distance. Now a ship is told of less often from 170, 228 and 343 units on, as the original does (Astra counted 100, 50, 20 and 10 in 10 s on 1b76482). To do: paired runs against the original at and around the three distances | #210 |
 | VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | 6b8203d | Before 6b8203d ours treated every viewer alike. Now the own ship is at the full rate and a viewer without a ship is told nothing until the next spawn. A player's target is left out on purpose: the original's host never learns it. To do: paired runs with a third player, a shipless one and a target chosen but not shot at | #210 |
 | REPAIR-04 | Disable, damage, depower and restore repair facilities during work | bd6f8d6 | Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring | #222 |
@@ -45,12 +45,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|---|
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | 3b2e4b5 | Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. To do: other planets and stars, landing slowly | #218 |
 | CONTACT-06 | Enter, remain, overlap and exit nebula volumes | 3b2e4b5 | Three pairs in one nebula for a minute (z-nebula): the same. To do: going in and out, overlapping nebulae, the other maps | #218 |
-| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | d751882 | The points are for the full damage of every hit, also for what a lost system had no health for, which hits again. With that, kills pay as on the original in three pairs of deaths and frags (a-). To do: the cases of this check one at a time |  |
+| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | d751882 | The points are for the full damage of every hit, also for what a lost system had no health for, which hits again. With that, kills pay as on the original in three pairs of deaths and frags (a-). To do: the cases of this check one at a time. The original's points for one and the same kill fall in two groups some 250 apart (teams: 1439 to 1455 and 1628 to 1702). In eight runs with the host's hits written down (scene teamshits) the points are the hits' damage over ten, without the killing torpedo's 1400 in the low runs; in the high runs that torpedo hit a second time with what was left over and both counted. Ours was in the low group three times of three. The cause is which torpedo kills: a hit event counts while the ship lives, the explosion event is queued, so a ship that survives the first torpedo of the last pair adds the second and its overflow. Ours counts the same way; over teams runs ours was high in 2 of 9, the original in 7 of 20. Teams and mates v2 grade points by group (mates matched 6 of 6 pairs, g1 to g6) |  |
 | NET-08 | Silence a client for 25, 35, 44 and 46 s in a match; then let it send but never acknowledge for 60 s; also stop one before it has an ID | 91d3d1c | 36 s of silence match in three pairs. 44 and 46 s, and a client that never acknowledges, are still to do | #221 |
 | NET-10 | Stop the server in lobby, combat and results, with 0 and 30 percent loss | 91d3d1c | Stopping during a game matches in three pairs, without loss on the line. Lobby, results and loss are still to do | #221 |
 
@@ -78,6 +78,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
@@ -91,7 +92,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
-| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
+| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
@@ -117,23 +118,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| c1-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| b2-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
-| c2-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
-| c2-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| b3-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
-| c3-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
-| c3-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| m0-q1-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-q2-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| lab11-1 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
-| lab11-2 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
-| m0-h1-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg1-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-h2-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg2-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-h3-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg3-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-neg2-shields | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
-| lab11-3 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | 10 reports a second, pauses 2.5 s at most; 2 of 24 rams with no hull lost |
+| s2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
+| s3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
+| s1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| s2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| s3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| h1-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| h2-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| h3-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| g1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g4-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g5-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g6-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
+| g1-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| g2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| g3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| g4-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| g5-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| g6-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |

@@ -28,6 +28,7 @@
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
 #   collisions=1  write down every collision this copy raises, or is told of
+#   draws=1       on a flying client: what each system of its ship draws, once a second
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -45,7 +46,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "sound", "often", "banks", "act",
-         "join", "collisions")
+         "join", "collisions", "draws")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -491,6 +492,8 @@ def Pilot():
         State("dead")
         return
     State("flying")
+    if Order("draws", "") == "1" and g_iTicks % 10 == 0:
+        Draws(pShip)
     Fly(pShip)
 
 
@@ -548,9 +551,15 @@ def Account(pGame):
     if g_iTicks % 10:
         return
     for pShip in Ships(None):
+        Draws(pShip)
+
+
+# draws: game time, ship, main and backup battery, output, taken from them, and what
+# each system wants, is set to, gets, and whether it is on
+def Draws(pShip):
         pPower = pShip.GetPowerSubsystem()
         if pPower is None or App.IsNull(pPower):
-            continue
+            return
         lLine = []
         for pSystem in pShip.GetSubsystems():
             pDraws = App.PoweredSubsystem_Cast(pSystem)
