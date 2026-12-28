@@ -22,7 +22,7 @@
 #endif
 
 #define RC_MAX_SHIPS   16
-#define RC_MAX_PLAYERS 16
+#define RC_MAX_PLAYERS 128      /* the numbers go up to 126 before one is used again */
 #define RC_MAX_ENTRIES 16
 #define RC_MAX_CHILDREN 8
 
@@ -229,6 +229,8 @@ RC_FN void rc_create(rc_world_t *w, rc_rd_t *r, bool has_team)
     rc_ship_t *slot = rc_find_ship(w, s.id);  /* respawn replaces */
     for (int i = 0; !slot && i < RC_MAX_SHIPS; i++)
         if (!w->ships[i].present) slot = &w->ships[i];
+    for (int i = 0; !slot && i < RC_MAX_SHIPS; i++)
+        if (w->ships[i].exploding) slot = &w->ships[i];     /* no word comes when a wreck is gone */
     if (slot) *slot = s;
     else r->bad = true;
 }
