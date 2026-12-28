@@ -244,7 +244,8 @@ class WorkerLane:
                     time.sleep(1)
                 said = glimpse(os.path.join(out, "session.json"), {})
                 why = why or str((said or {}).get("why") or (said or {}).get("ended")
-                                 or state.get("ended") or "")
+                                 or (state.get("ended") if isinstance(state, dict) else "")
+                                 or "")
                 return process.returncode, why[:300]
             finally:
                 tree.kill(process)

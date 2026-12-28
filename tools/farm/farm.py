@@ -133,9 +133,13 @@ def python_zip(target, prefix=None):
                     z.write(full, os.path.relpath(full, prefix).replace(os.sep, "/"))
 
 
+# What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+
+
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py"):
+        for name in KIT:
             z.write(os.path.join(HERE, name), name)
 
 
