@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**21 of 344 checks are closed.** 333 runs are on record.
+**21 of 344 checks are closed.** 336 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 19 | 14 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 18 | 15 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **163** | **157** | **6** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **162** | **158** | **6** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -141,6 +141,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
+| END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
 | END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Not tried: slot one gone, held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1). |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | NET-02 | Delay, lose, duplicate and reorder reliable sends and acknowledgements | Loss only, 40 to 90 ms late each way. Our server refused what was more than 64 behind a lost message, and at 3% new ships reached it up to 16 s late (fights-world/v*; 4 of 39 over 2 s, original 0 of 42). With 512 held (ff119cc, 4491564): at 3% 1 of 60 at 2.5 s, original 0 of 62 (w*); at 10% 0 of 42, original 0 of 45 (x*). Not done: duplicates, reordering, retry cadence, sequence wrap |  |
@@ -242,9 +243,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| rb-thirty-four-rounds | END-11 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Thirty-four restarts: on both the last starbase is on both screens and takes damage. Ours used a number again after 32 (32 different of 35), the original never; no client minded |
-| lab11-alone | LAB-11 | 2026-12-28 | 31c0e1b | Matched | Then three runs with no other fight or build on the PC (alone-0424 r2 and r3, alone-0429 r1; one game left open by another session, not flying): 18 Vor'cha tube intervals, 30.02 to 30.36 s, and the cannon pulses in the same place in the three within 0.10 s. The loaded runs have the same shortest and middle time, and a longer longest one |
-| rw1 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
 | rw2 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Inconclusive | Alpha's hull reads 99.61 where the original's other runs read 98.82 or 100; shields alike |
 | rw3 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
 | rw1 | POWER-02 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | Reserve falls 590 a second and the main battery is full when it is empty (original 607); the cloaking device is switched off for the client at run-out on both (ours 167 s, original 162 s). Ours also sends the shields off at the cloak, which the original did not in this run |
@@ -262,3 +260,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | pa-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
 | pb-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
 | pc-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original; team chat after the round: the original gave it to the other player only (its script) |
+| qa-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
+| qb-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
+| qc-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
