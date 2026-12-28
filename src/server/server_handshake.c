@@ -425,6 +425,9 @@ void bc_send_late_join_state(int peer_slot)
     send_holes(peer_slot);
 }
 
+/* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
+static u32 g_seat_held;
+
 static void send_settings_and_gameinit(int peer_slot)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
@@ -645,10 +648,13 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         return;
     }
 
+    f32 burning[BC_MAX_PLAYERS] = { 0.0f };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) burning[i] = bc_seat_wreck_seconds(i);
+
     /* The seats the server list shows are the seats there are. */
     slot = g_peers.count - 1 >= g_info.maxplayers
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now());
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now(), burning);
     if (slot < 0) {
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
@@ -668,6 +674,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     }
 
     bc_forget_seat_wrecks(slot);
+    g_seat_held &= ~(1u << slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
@@ -779,6 +786,13 @@ void bc_handle_checksum_response(int peer_slot,
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
                   "(%d files, %d subdirs, dir=0x%08X)",
                   peer_slot, resp.file_count, resp.subdir_count, resp.dir_hash);
+        if (bc_seat_wreck_seconds(peer_slot) > 0.0f) {
+            if (!(g_seat_held >> peer_slot & 1u))
+                LOG_INFO("handshake", "slot=%d waits %.1f s for the seat's wreck to go",
+                         peer_slot, bc_seat_wreck_seconds(peer_slot));
+            g_seat_held |= 1u << peer_slot;
+            return;
+        }
         send_settings_and_gameinit(peer_slot);
         return;
     }
@@ -848,5 +862,17 @@ void bc_handle_checksum_response(int peer_slot,
             bc_flush_peer(peer_slot);
         }
         peer->state = PEER_CHECKSUMMING_FINAL;
+    }
+}
+
+void bc_seat_wait_tick(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS && g_seat_held; i++) {
+        if (!(g_seat_held >> i & 1u)) continue;
+        if (g_peers.peers[i].state == PEER_CHECKSUMMING_FINAL) {
+            if (bc_seat_wreck_seconds(i) > 0.0f) continue;
+            send_settings_and_gameinit(i);
+        }
+        g_seat_held &= ~(1u << i);      /* started, or gone meanwhile */
     }
 }

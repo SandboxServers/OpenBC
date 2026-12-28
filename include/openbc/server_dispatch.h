@@ -54,10 +54,16 @@ bool bc_world_step(int slot, f32 dt);
 /* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
 void bc_lose_leaving_ship(int slot);
 
-/* A trial (OPENBC_CLEAR_WRECK). Who gets a seat has not been told of any wreck; and once
+/* Who gets a seat has not been told of any wreck; and once
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* No seat has flown anything: for a server that starts over. */
+void bc_forget_ship_numbers(void);
+/* How long the seat's last wreck may still burn on somebody's screen; 0 if it does not,
+ * and with --keep-wrecks. A newcomer is not started in the seat meanwhile: the new ship
+ * would have the wreck's number and its parts' numbers. */
+f32 bc_seat_wreck_seconds(int slot);
 /* Once a tick: whoever had no room for a wreck's removal is sent it now. */
 void bc_wrecks_tick(void);
 
