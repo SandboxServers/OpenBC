@@ -25,11 +25,14 @@ static const u8 PHASERS[] = { 0x12, 0x05,0x01,0,0, 0xE0,0,0x80,0, 0,0,0,0,
                               0x05,0,0,0x40, 0x00 };
 static const u8 TORPEDOES[] = { 0x1B, 0x05,0x01,0,0, 0xFE,0,0x80,0, 0x07,0,0,0x40,
                                 0x07,0,0,0x40, 0x01 };
+static const u8 WARP[] = { 0x10, 0x2A,0x81,0,0, 0xED,0,0x80,0, 0,0,0,0, 0xFF,0xFF,0xFF,0x3F,
+                           4, 'V','e','g','a', 0,0,0x80,0x3F, 0,0,0,0x40, 0,0,0x40,0x40,
+                           0,0,0x80,0x40 };             /* where to, and how long */
 
 #define SAMPLE(x) { x, (int)sizeof(x) }
 static const sample_t SAMPLES[] = {
     SAMPLE(START), SAMPLE(STOP), SAMPLE(SWITCH), SAMPLE(PRIORITY), SAMPLE(PHASERS),
-    SAMPLE(TORPEDOES)
+    SAMPLE(TORPEDOES), SAMPLE(WARP)
 };
 #define SAMPLE_COUNT ((int)(sizeof(SAMPLES) / sizeof(SAMPLES[0])))
 
@@ -132,7 +135,21 @@ TEST(a_ship_of_no_ships_class_reaches_nobody)
     ASSERT_EQ_INT(reaches(ship, 40), 0);
 }
 
+/* The original takes the length of the name for a signed number. */
+TEST(a_warp_to_a_name_too_long_reaches_nobody)
+{
+    static u8 warp[34 + 255];
+    memcpy(warp, WARP, 17);
+    warp[17] = 127;
+    ASSERT(bc_event_message_is_stock(warp, 34 + 127));
+    warp[17] = 128;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 128));
+    warp[17] = 255;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_warp_to_a_name_too_long_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);
     RUN(a_class_the_message_does_not_carry_reaches_nobody);

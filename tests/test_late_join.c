@@ -356,7 +356,7 @@ TEST(the_starbase_fires_on_attackers)
  * nobody, then what it is addressed to. */
 static void player_sends_event(u8 opcode, i32 addressed_to)
 {
-    u8 msg[32];
+    u8 msg[64];
     int len = test_event_message(msg, opcode, (u32)addressed_to);
     bc_handle_payload(1, msg, len);
 }
@@ -561,7 +561,7 @@ TEST(a_client_fires_only_what_is_its_own)
                                 BC_OP_PULSE_FIRE };
     for (int i = 0; i < 3; i++) {
         for (int own = 0; own < 2; own++) {
-            u8 msg[32] = { KINDS[i] };
+            u8 msg[64] = { KINDS[i] };
             i32 id = (own ? mine : theirs) + 3;
             int len = KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14;
             if (KINDS[i] == BC_OP_START_FIRING)

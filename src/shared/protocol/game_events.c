@@ -306,7 +306,6 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     /* [op][class:4][event:4][source:4][dest:4][what the class adds] */
     u32 cls, event = 0;
     int size;
-    bool longer = false;
     if (len < 1) return false;
     switch (payload[0]) {
     case BC_OP_START_FIRING:     cls = 0x8128; size = 25; break;
@@ -315,7 +314,11 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     case BC_OP_STOP_CLOAK:       cls = 0x0101; size = 17; break;
     case BC_OP_STOP_FIRING_AT:   cls = 0x010C; size = 21; break;
     case BC_OP_SUBSYS_STATUS:    cls = 0x0104; size = 18; break;
-    case BC_OP_START_WARP:       cls = 0x812A; size = 17; longer = true; break;
+    /* A name with its length before it, then four floats. The receiver takes the length
+     * for a signed number and trusts it. */
+    case BC_OP_START_WARP:
+        if (len < 18 || payload[17] > 127) return false;
+        cls = 0x812A; size = 34 + payload[17]; break;
     /* The receiver keeps the sender's event number for these two */
     case BC_OP_REPAIR_PRIORITY:  cls = 0x010C; size = 21; event = 0x00800076; break;
     case BC_OP_SET_PHASER_LEVEL: cls = 0x0105; size = 18; event = 0x008000E0; break;
@@ -327,7 +330,7 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     case BC_OP_EXPLOSION:        return false;
     default:                     return true;
     }
-    if (longer ? len < size : len != size) return false;
+    if (len != size) return false;
     u32 has_cls = (u32)payload[1] | (u32)payload[2] << 8 |
                   (u32)payload[3] << 16 | (u32)payload[4] << 24;
     u32 has_event = (u32)payload[5] | (u32)payload[6] << 8 |

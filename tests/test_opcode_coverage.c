@@ -163,7 +163,7 @@ static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 {
     /* Newly-connected client has max HP, so StartWarp should relay */
-    u8 payload[32];
+    u8 payload[64];
     int len = test_event_message(payload, BC_OP_START_WARP, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
 
