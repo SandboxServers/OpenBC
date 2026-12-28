@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 157 runs are on record.
+**4 of 340 checks are closed.** 164 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
-| M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
+| M3 Ship simulation | 37 | 31 | 5 | 1 |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **278** | **56** | **1** | **2** | **1** |  | **2** |
+| **All** | **340** | **278** | **55** | **2** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -46,6 +46,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
+| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | 32e87e7 | A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client). OpenBC charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed, then four runs like the original's three (q1-drain, q2-drain, q3-drain, q4-drain): same order, same rates, cloak dropped after 166 s. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | 3b2e4b5 | Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. To do: other planets and stars, landing slowly | #218 |
@@ -83,7 +84,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
-| POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | In a replay of Valentine the same ships run low as in the recording, by other amounts (run valentine-run7). Needs a controlled drain on both servers. Do it with a ship that stands still and is not shot at, with set demands, and read both batteries at regular times. Do not tune anything to the Valentine replay |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
@@ -118,13 +118,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| s2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
-| s3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
-| s1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
-| s2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
-| s3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
-| h1-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| h2-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
 | h3-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
 | g1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
 | g2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
@@ -138,3 +131,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | g4-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | g5-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | g6-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
+| p1-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| p2-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
+| p3-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
+| q1-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| q2-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| q3-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| q4-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
