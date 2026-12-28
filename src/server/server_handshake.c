@@ -580,7 +580,9 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
         g_gone_scores[number] = (bc_gone_score_t){
             true, g_player_kills[slot], g_player_deaths[slot], g_player_scores[slot],
-            g_player_teams[slot] };
+            g_player_teams[slot], "" };
+        snprintf(g_gone_scores[number].name, sizeof(g_gone_scores[number].name),
+                 "%s", g_peers.peers[slot].name);
     }
 
     /* What the leaver did to others is kept under their number; the rest of what is

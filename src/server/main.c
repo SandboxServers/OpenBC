@@ -107,6 +107,7 @@ static void usage(const char *prog)
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
         "                     With 1 there is still room for one player\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
+        "  --tick-report       Say once a minute how long the ticks took\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -232,6 +233,7 @@ int main(int argc, char **argv)
     const char *track_path = NULL;
     const char *record_path = NULL;
     bool banlist_asked_for = false;
+    bool tick_report = false;
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
@@ -316,6 +318,8 @@ int main(int argc, char **argv)
             if (g_system_index > 9) g_system_index = 9;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             g_time_limit = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--tick-report") == 0) {
+            tick_report = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
             g_restart_after = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
@@ -857,6 +861,8 @@ int main(int argc, char **argv)
     u32 last_track = last_tick;
     bc_match_clock_t match_clock = { 0 };
     u64 longest_tick = 0;      /* microseconds */
+    struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
+    minute.since = last_tick;
 
     while (g_running) {
         /* Receive all pending packets on game port */
@@ -1124,6 +1130,25 @@ int main(int argc, char **argv)
             if (took > longest_tick) {
                 longest_tick = took;
                 LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);
+            }
+            if (tick_report) {
+                minute.ticks++;
+                minute.sum += took;
+                if (took > minute.longest) minute.longest = took;
+                if (took > BC_TICK_MS * 1000u) minute.late++;
+                if (minute.began && began - minute.began > minute.gap)
+                    minute.gap = began - minute.began;
+                minute.began = began;
+                if (now - minute.since >= 60000u) {
+                    LOG_INFO("tick", "Last minute: %u ticks, longest %u us, mean %u us, "
+                             "%u over %u ms, longest gap %u us",
+                             (unsigned)minute.ticks, (unsigned)minute.longest,
+                             (unsigned)(minute.sum / minute.ticks), (unsigned)minute.late,
+                             (unsigned)BC_TICK_MS, (unsigned)minute.gap);
+                    minute.ticks = minute.late = 0;
+                    minute.longest = minute.sum = minute.gap = 0;
+                    minute.since = now;
+                }
             }
         }
 
