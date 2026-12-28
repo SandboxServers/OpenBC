@@ -84,7 +84,7 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None, calibrate=False):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -102,7 +102,7 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False)
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
                                              None if about else name, calibrate)
         if said is not None:
-            said.append(out.getvalue().strip().split("\n")[-1])
+            said.append(out.getvalue().strip().split("\n")[line])
         return verdict
 
 
@@ -445,8 +445,28 @@ def main():
     said = told("shields", lambda i: {**helped(i), "host_errors": [] if i == 1 else ["boom"]})
     check("a match says that the original's host was helped", "assisted" in said, True)
     check("and a run that was not says nothing", "assisted" in told("shields", helped), False)
+    # Where a scene says so, the original's points may fall in groups
+    for step in scenes.SCENES["deaths"][0]["steps"]:
+        step["groups"] = ["points"]
+    low, high = (points(1440), points(1450)), (points(1680), points(1690))
+    said = []
+    check("points like a run of one group of the original's",
+          compare("deaths", points(1440), points(1685), low[1], *high, said=said), MATCHED)
+    check("and the groups are counted", "1680 to 1690 (original 2, ours 1)" in said[0], True)
+    check("points between the groups",
+          compare("deaths", points(1440), points(1560), low[1], *high), DIFFERENT)
+    check("a group seen only once settles nothing",
+          compare("deaths", points(1440), points(1445), low[1], high[0]), INCONCLUSIVE)
+    for step in scenes.SCENES["deaths"][0]["steps"]:
+        del step["groups"]
+    check("and without the scene's word, groups are not enough",
+          compare("deaths", points(1440), points(1685), low[1], *high), INCONCLUSIVE)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    for changes, noted in (({"no_draw": "64"}, True), ({}, False)):
+        said = []
+        compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
+        check("drawn against undrawn is said", said[0].startswith("note: drawn and"), noted)
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)

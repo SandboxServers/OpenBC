@@ -18,6 +18,8 @@ what has to be the same on both servers ("look") and what must have happened ("e
     NAME new ship|alive|moves      round over|on
     NAME SETTING=VALUE or NAME power[N]=VALUE, on that player's own screen
 Tolerances are points of a percentage for hull and shields, and points of the score.
+A step may name measured numbers as "groups" (so far "points"): the original's fall in
+groups there, and being like a run of any group will do once each was seen twice.
 """
 import hashlib
 import json

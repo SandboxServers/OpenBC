@@ -226,7 +226,7 @@ cleanup:
 
 TEST(subsystem_hp_zero_gates_weapon_fire)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;      /* too large for the stack on Windows */
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, AC_REGISTRY_DIR));
 

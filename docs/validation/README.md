@@ -114,7 +114,10 @@ What `stock_controls.py --compare` holds a pair to, and what it says:
 - `INCONCLUSIVE`: something a step needs is not there, for one ship on one screen: its
   position at every step, and its settings, hull, shields or whether it is dead where the
   scene looks at them. A ship's row older than 5 s counts as not there, as does one of
-  another player's ship. Also when the original's own runs do not agree.
+  another player's ship. Also when the original's own runs do not agree. One exception:
+  where a step of a scene names its points as falling in groups (the original scores one
+  and the same kill in one of two ways, END-13), being like a run of any group will do
+  once every group was seen in two runs of the original. The last line counts them.
 - `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
   (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
 - The last line says `assisted` when the pilot had the original's host step over errors

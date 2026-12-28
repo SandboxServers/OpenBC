@@ -65,7 +65,7 @@ static int build_single_entry_power_update(const bc_ship_state_t *ship,
 
 TEST(remote_power_state_updates_percentage)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -117,7 +117,7 @@ TEST(a_system_that_is_off_keeps_its_percentage_in_updates)
 
 TEST(remote_power_state_ignores_non_subsystem_updates)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -167,7 +167,7 @@ TEST(power_bits_share_one_byte)
      * is written. Later powered systems add their bit to it, even with other
      * bytes or unpowered systems in between. The captured owner window in
      * test_stock_vectors.c shows this from stock. */
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -202,7 +202,7 @@ TEST(whole_cycle_round_trips)
     /* Build a real remote health window spanning several entries (so it
      * crosses powered/base boundaries), apply it
      * on a fresh ship, and confirm the powered entries decode correctly. */
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
