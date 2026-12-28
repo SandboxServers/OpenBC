@@ -642,6 +642,8 @@ def serve(folder, address, port):
     stop = farm.path("stop")
     if os.path.exists(stop):
         os.remove(stop)
+    # Until then every request is refused for its time (wire.Guard): better not to answer.
+    time.sleep(max(0, farm.guard.started + wire.AHEAD + 1 - time.time()))
     with Server(farm, address, port) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
