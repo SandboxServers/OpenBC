@@ -1703,6 +1703,45 @@ TEST(a_leavers_wreck_that_is_dropped_is_not_told_of)
     ASSERT_EQ(updates_for(2), dropped);
 }
 
+/* In a team game the points of who has left count for their side, once, and can end
+ * the round; of who came back on the other side, for that side only. */
+TEST(a_leavers_points_count_for_one_team)
+{
+    i32 number = damage_and_leave("Gone");      /* 100 points pending */
+    g_gone_scores[number].team_id = 0;
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    g_damage_ledger[1][3].hull_damage = 0.0f;
+    g_team_mode = true;
+    g_team_scores[0] = 9900;
+    g_frag_limit = 1;
+    g_use_score_limit = true;
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_team_scores[0], 10000);
+    ASSERT_EQ(g_team_scores[1], 0);
+    ASSERT(g_game_ended);
+    g_game_ended = false;
+
+    number = damage_and_leave("Gone");
+    g_gone_scores[number].team_id = 0;
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    g_damage_ledger[1][3].hull_damage = 0.0f;
+    g_team_mode = true;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Gone");
+    bc_player_id_take(&g_player_ids, 2, 0);
+    bc_try_restore_reconnect_score(2, "Gone");
+    g_player_teams[2] = 1;                      /* comes back on the other side */
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_team_scores[0], 0);
+    ASSERT_EQ(g_team_scores[1], 100);
+    ASSERT_EQ(g_player_scores[2], 100);
+    g_game_ended = false;
+    g_frag_limit = -1;
+    g_team_mode = false;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -1749,6 +1788,7 @@ TEST_MAIN_BEGIN()
     RUN(who_comes_back_has_what_was_earned_meanwhile);
     RUN(more_contributors_than_one_message_takes_are_all_told);
     RUN(who_has_left_can_reach_the_score_limit);
+    RUN(a_leavers_points_count_for_one_team);
     RUN(a_returner_who_is_still_loading_gets_the_points);
     RUN(two_wrecks_of_one_seat_each_end_with_their_repairs);
     RUN(damage_to_a_replaced_ship_counts_for_nobody);
