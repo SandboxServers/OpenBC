@@ -104,9 +104,11 @@ class StockGame:
             environment["OPENBC_FRAME_LOG"] = self.frames
         self.process = subprocess.Popen(start + [self.exe] + self.options,
                                         cwd=self.folder, env=environment)
+        self.began = time.monotonic()
         return self
 
     def __exit__(self, *_):
+        self.ended = time.monotonic()
         try:
             self.poll()         # what was reported last
         finally:                # whatever that brings, the game is not left running
@@ -114,8 +116,11 @@ class StockGame:
 
     def end(self):
         # The launcher waits for the game: end it with everything it started.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
-                       capture_output=True, check=False)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                           capture_output=True, check=False)
+        else:               # only the tests run here, and have no launcher in between
+            self.process.kill()
         self.process.wait()
         self.keep_device()
         self.log.close()
@@ -234,21 +239,32 @@ class StockGame:
             game_clock.sleep(0.25)
         return None
 
+    def in_state(self, name):
+        """Whether the last state it has reported is this one. Does not wait."""
+        for game in self.together:
+            game.poll()
+        states = [f[3] for f in self.lines if f[2] == "state"]
+        return bool(states) and states[-1].startswith(name)
+
     def state(self, name, seconds):
         # Mostly for a game to start or load, which is not done sooner at speed.
         return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds,
                          clock=time.time)
 
 
-def dedi(lab, log, launcher=None, system=3, mission="Mission1", **orders):
-    return StockGame(os.path.join(lab, "dedi"), ["-Dedicated", "-Mission", mission],
+def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):
+    return StockGame(os.path.join(lab, "dedi"),
+                     ["-Dedicated", "-Mission", mission]
+                     + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
-           **orders):
+           password=None, **orders):
     return StockGame(os.path.join(lab, copy),
-                     ["-Client", "-IP", address, "-Name", name], log, launcher, **orders)
+                     ["-Client", "-IP", address, "-Name", name]
+                     + (["-Password", password] if password else []), log, launcher,
+                     **orders)
 
 
 def main():

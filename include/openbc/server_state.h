@@ -99,6 +99,7 @@ extern f32         g_round_end_time;
 extern bool        g_use_score_limit;
 extern bool        g_team_mode;
 extern bool        g_accept_new_players;
+extern bool        g_dedi_listed;        /* "Dedicated Server" in the query's players */
 
 extern bool             g_game_ended;
 
@@ -165,6 +166,8 @@ extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;
 extern bool             g_no_checksum;
+extern const char      *g_password;     /* "" = none */
+extern const char      *g_banlist_path; /* see openbc/access.h */
 
 extern bc_master_list_t g_masters;
 

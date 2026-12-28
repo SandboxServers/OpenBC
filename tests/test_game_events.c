@@ -403,8 +403,8 @@ TEST(host_msg_extra_bytes)
 
 TEST(delete_player_anim_happy_path)
 {
-    /* Build a valid 0x18 message: [0x18][len:u16 LE]["Cady"] */
-    u8 buf[] = { 0x18, 0x04, 0x00, 'C', 'a', 'd', 'y' };
+    /* As the original sends it: [0x18][len:u32 LE]["Cady"] */
+    u8 buf[] = { 0x18, 0x04, 0x00, 0x00, 0x00, 'C', 'a', 'd', 'y' };
     bc_delete_player_anim_event_t ev;
     ASSERT(bc_parse_delete_player_anim(buf, sizeof(buf), &ev));
     ASSERT_EQ_INT(ev.name_len, 4);
@@ -415,11 +415,8 @@ TEST(delete_player_anim_happy_path)
 TEST(delete_player_anim_long_name)
 {
     /* 16-char name */
-    u8 buf[3 + 16];
-    buf[0] = 0x18;
-    buf[1] = 16;
-    buf[2] = 0;
-    memcpy(buf + 3, "SixteenCharName!", 16);
+    u8 buf[5 + 16] = { 0x18, 16 };
+    memcpy(buf + 5, "SixteenCharName!", 16);
     bc_delete_player_anim_event_t ev;
     ASSERT(bc_parse_delete_player_anim(buf, sizeof(buf), &ev));
     ASSERT_EQ_INT(ev.name_len, 16);
@@ -429,7 +426,7 @@ TEST(delete_player_anim_long_name)
 TEST(delete_player_anim_truncated)
 {
     /* Name length says 4 but only 2 bytes available */
-    u8 buf[] = { 0x18, 0x04, 0x00, 'A', 'B' };
+    u8 buf[] = { 0x18, 0x04, 0x00, 0x00, 0x00, 'A', 'B' };
     bc_delete_player_anim_event_t ev;
     ASSERT(!bc_parse_delete_player_anim(buf, sizeof(buf), &ev));
 }

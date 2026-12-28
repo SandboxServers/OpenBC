@@ -46,6 +46,7 @@ typedef struct {
     uint16_t port;
     int      max_players;
     char     name[64];        /* Capped at GameSpy hostname field size */
+    char     password[512];   /* "" = anybody may join; longer than a game can send */
     char     log_level[16];   /* quiet|error|warn|info|debug|trace */
     char     log_file[256];   /* empty = auto-generate */
 

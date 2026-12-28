@@ -11,12 +11,14 @@ ifeq ($(PLATFORM),Windows)
     EXE      := .exe
     NET_LIBS := -lws2_32
     DL_LIBS  :=
+    TIMER_LIBS := -lwinmm
     POSIX_DEFS :=
 else
     CC       := cc
     CXX      := c++
     EXE      :=
     NET_LIBS :=
+    TIMER_LIBS :=
     # macOS: dlopen lives in libSystem (always linked); Linux needs -ldl
     ifeq ($(PLATFORM),Darwin)
         DL_LIBS :=
@@ -45,7 +47,7 @@ PYTHON   ?= $(if $(filter Windows_NT,$(OS)),python,python3)
 # Source files by component
 CHECKSUM_SRC := src/shared/checksum/string_hash.c src/shared/checksum/file_hash.c src/shared/checksum/hash_tables.c src/shared/checksum/manifest.c
 PROTOCOL_SRC := src/shared/protocol/cipher.c src/shared/protocol/buffer.c src/shared/protocol/opcodes.c src/shared/protocol/handshake.c src/shared/protocol/game_events.c src/shared/protocol/game_builders.c src/shared/protocol/client_transport.c
-SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/inbox.c src/server/network/master.c
+SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/inbox.c src/server/network/master.c src/server/network/access.c
 JSON_SRC     := src/shared/json/json_parse.c
 GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c
 MANIFEST_SRC := tools/manifest.c
@@ -143,7 +145,7 @@ server: $(BUILD)/openbc-server$(EXE)
 
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(TIMER_LIBS) $(DL_LIBS)
 
 # --- Headless bot client ---
 bot: $(BUILD)/openbc-bot$(EXE)
@@ -202,10 +204,11 @@ test: $(TEST_BIN)
 	@pass=0; fail=0; \
 	for t in $(TEST_BIN); do \
 		printf "  %-40s " "$$(basename $$t)"; \
-		if $$t > /dev/null 2>&1; then \
+		if $$t > $(BUILD)/tests/said.txt 2>&1; then \
 			echo "PASS"; pass=$$((pass+1)); \
 		else \
-			echo "FAIL"; $$t; fail=$$((fail+1)); \
+			echo "FAIL (exit $$?), and said:"; cat $(BUILD)/tests/said.txt; \
+			fail=$$((fail+1)); \
 		fi; \
 	done; \
 	echo "=== $$pass passed, $$fail failed ===";\

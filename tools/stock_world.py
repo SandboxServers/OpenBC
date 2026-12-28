@@ -56,19 +56,24 @@ class Table:
                 self.__exit__()
                 raise SystemExit("the original server did not start")
             return self
+        self.start_ours(*(["--max", str(self.seats + 1)] if self.seats else []))
+        return self
+
+    def start_ours(self, *words):
+        """Our server, with these words of the command line besides the usual ones."""
+        a = self.a
         self.server = subprocess.Popen(
             [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")), "-p", str(a.port),
              "--no-master", "--bind", "127.0.0.1",
              "--data", os.path.abspath(os.path.join(a.bin, "data", "vanilla-1.1")),
              "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
-             *(["--max", str(self.seats + 1)] if self.seats else []),
+             *words,
              "--log-file", self.path("server.log"), "-v", "--system", str(self.system),
              "-m", "Multiplayer.Episode.Mission1.Mission1"],
             cwd=ROOT, env=dict(os.environ, __COMPAT_LAYER="RunAsInvoker"),
             stdin=subprocess.DEVNULL, stdout=open(self.path("server.out"), "w"),
             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         time.sleep(1)
-        return self
 
     def __exit__(self, *_):
         stopped = stock_controls.close_all(

@@ -22,6 +22,9 @@ void bc_server_ships_tick(f32 dt);
  * one of its systems, or says it blew up or was destroyed. No client may. */
 bool bc_server_ships_spoken_for(const u8 *payload, int len);
 
+/* The number of the starbase while its object is there, burning too; 0 without. */
+i32 bc_server_ships_object(void);
+
 /* Whether a number is one of the server's ships' or of a part of one. */
 bool bc_server_ships_owns(i32 id);
 

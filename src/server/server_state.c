@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "openbc/access.h"
 
 bc_holes_t g_holes[BC_SHIP_SLOTS];
 
@@ -69,6 +70,7 @@ f32         g_game_time = 0.0f;
 f32         g_round_end_time = -1.0f;
 bool        g_team_mode = false;
 bool        g_accept_new_players = true;
+bool        g_dedi_listed = true;
 
 /* Win condition */
 bool g_game_ended = false;
@@ -100,6 +102,8 @@ bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 bc_manifest_t g_manifest;
 bool          g_manifest_loaded = false;
 bool          g_no_checksum = false;  /* auto-set when no manifest */
+const char   *g_password = "";
+const char   *g_banlist_path = BC_BANLIST_DEFAULT;   /* as the original's, where it runs */
 
 /* Master servers */
 bc_master_list_t g_masters;

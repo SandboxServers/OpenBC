@@ -22,8 +22,8 @@ static void str_copy(char *dst, size_t dstsz, const char *src)
     size_t copy_len = src_len;
     if (copy_len >= dstsz) {
         fprintf(stderr,
-                "config: warning: truncating value to %zu chars: '%.32s...'\n",
-                dstsz - 1, src);
+                "config: warning: truncating a value to %zu chars\n",
+                dstsz - 1);         /* not which: it may be the password */
         copy_len = dstsz - 1;
     }
 
@@ -102,6 +102,12 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
     value = toml_table_string(server, "name");
     if (value.ok) {
         str_copy(cfg->name, sizeof(cfg->name), value.u.s);
+        free(value.u.s);
+    }
+
+    value = toml_table_string(server, "password");
+    if (value.ok) {
+        str_copy(cfg->password, sizeof(cfg->password), value.u.s);
         free(value.u.s);
     }
 

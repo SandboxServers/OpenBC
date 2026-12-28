@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/access.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
@@ -38,6 +39,18 @@
 
 /* --- GameSpy query handler --- */
 
+typedef struct {
+    bc_socket_t     *sock;
+    const bc_addr_t *to;
+    bool             failed;     /* a datagram did not go out */
+} gs_to_t;
+
+static void send_answer(void *ctx, const u8 *data, int len)
+{
+    gs_to_t *to = ctx;
+    if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
+}
+
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                        const u8 *data, int len)
 {
@@ -49,60 +62,48 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
-    /* Rebuild player list: player_0 = "Dedicated Server" (always),
-     * then one entry per connected human player. */
-    g_info.player_count = 1;  /* slot 0 = dedi, already set at init */
-    for (int i = 1; i < BC_MAX_PLAYERS && g_info.player_count < BC_MAX_PLAYERS; i++) {
-        if (g_peers.peers[i].state != PEER_EMPTY) {
-            snprintf(g_info.player_names[g_info.player_count],
-                     sizeof(g_info.player_names[0]),
-                     "%s", g_peers.peers[i].name);
-            g_info.player_count++;
+    /* The players by number, which is the order they came in. The server's own
+     * entry is listed only until the first of them has got in, as by the original. */
+    g_info.player_count = 0;
+    if (g_dedi_listed) {
+        snprintf(g_info.player_names[g_info.player_count++],
+                 sizeof(g_info.player_names[0]), "Dedicated Server");
+    }
+    for (i32 above = 0;;) {
+        int next = -1;
+        i32 id = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            i32 its = bc_player_id_of(&g_player_ids, i);
+            if (g_peers.peers[i].state == PEER_EMPTY || its <= above) continue;
+            if (next < 0 || its < id) { next = i; id = its; }
         }
+        if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
+        above = id;
+        snprintf(g_info.player_names[g_info.player_count++],
+                 sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
 
-    /* Handle \secure\ challenge from master server */
+    gs_to_t to = { sock, from, false };
+    g_stats.gamespy_queries++;
+    bc_gamespy_answer(&g_info, data, len, send_answer, &to);
+
     if (bc_gamespy_is_secure(data, len)) {
-        char challenge[64];
-        int clen = bc_gamespy_extract_secure(data, len,
-                                              challenge, sizeof(challenge));
-        if (clen > 0) {
-            u8 response[512];
-            int resp_len = bc_gamespy_build_validate(
-                response, sizeof(response), challenge);
-            if (resp_len > 0) {
-                bc_socket_send(sock, from, response, resp_len);
-                const char *master = bc_master_mark_verified(&g_masters, from);
-                if (master)
-                    LOG_INFO("master", "Registered with %s", master);
-                else
-                    LOG_DEBUG("gamespy", "Sent validate to %s (challenge: %s)",
-                              addr_str, challenge);
-            }
-        }
+        bool answered = !to.failed && bc_gamespy_validates(data, len);
+        const char *master = bc_master_mark_verified(&g_masters, from, answered);
+        if (master)
+            LOG_INFO("master", "Registered with %s", master);
+        else if (!answered)
+            LOG_DEBUG("gamespy", "No validate for %s", addr_str);
+        else
+            LOG_DEBUG("gamespy", "Sent validate to %s", addr_str);
         return;
     }
-
-    /* Regular GameSpy query -- respond with server info */
-    u8 response[1024];
-    int resp_len = bc_gamespy_build_response(response, sizeof(response),
-                                             &g_info, data, len);
-    if (resp_len > 0) {
-        g_stats.gamespy_queries++;
-        int sent = bc_socket_send(sock, from, response, resp_len);
-
-        /* Check if this is a master server status-checking us */
-        const char *listed = bc_master_record_status_check(&g_masters, from);
-        if (listed) {
-            LOG_INFO("master", "Listed on %s (status check)", listed);
-        } else if (bc_master_is_from_master(&g_masters, from)) {
-            LOG_DEBUG("master", "Status check from known master %s", addr_str);
-        } else {
-            LOG_DEBUG("gamespy", "Response to %s (%d bytes, sent=%d)",
-                      addr_str, resp_len, sent);
-        }
-        (void)sent;
-    }
+    /* Check if this is a master server status-checking us */
+    const char *listed = bc_master_record_status_check(&g_masters, from);
+    if (listed)
+        LOG_INFO("master", "Listed on %s (status check)", listed);
+    else if (bc_master_is_from_master(&g_masters, from))
+        LOG_DEBUG("master", "Status check from known master %s", addr_str);
 }
 
 /* --- Static combat/utility helpers --- */
@@ -630,22 +631,17 @@ void bc_keep_empty_server_open(void)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(void)
 {
-    /* Explicitly destroy active ships before reset so all clients
-     * clear world objects even if they missed local state transitions. */
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
-        bc_peer_t *rp = &g_peers.peers[i];
-        if (!rp->has_ship) continue;
-        i32 obj_id = rp->ship.object_id;
-        if (obj_id <= 0) obj_id = rp->object_id;
-        if (obj_id <= 0) continue;
-        u8 dpkt[8];
-        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), obj_id);
-        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-    }
-
+    /* Restart game, and then the original takes away its own starbase, burning or not.
+     * It says nothing of the players' ships: each client clears those itself. */
+    i32 base = bc_server_ships_object();
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
+    if (base) {
+        u8 dpkt[8];
+        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), base);
+        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
+    }
     reset_round_for_restart();
     bc_server_ships_tell_all();
 }
@@ -2210,6 +2206,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->state = PEER_IN_GAME;
+        g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
@@ -2385,6 +2382,34 @@ void bc_handle_payload(int peer_slot, u8 *payload, int len)
     handle_game_message(peer_slot, &msg);
 }
 
+/* A banned address or a wrong password is turned away before anything else, as by the
+ * original. asked: the connect message. */
+static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key)
+{
+    u8 reason;
+
+    /* [flags][number:u16][ip:4][key:4][password] */
+    const int before = 11;
+    /* The original looks up the address the client says it has, which behind a router
+     * is not the one its packets come from; ours looks up both. */
+    u32 said = from->ip;
+    if (asked->payload_len >= 7) memcpy(&said, asked->payload + 3, sizeof(said));
+
+    /* slot 0 is the server's own seat */
+    bc_ban_refresh(g_banlist_path, g_peers.count <= 1);
+    if (bc_ban_listed(from->ip) || bc_ban_listed(said))
+        reason = BC_BOOT_BANNED;
+    else if (!bc_password_matches(g_password,
+                                  asked->payload_len > before ? asked->payload + before : NULL,
+                                  asked->payload_len - before))
+        reason = BC_BOOT_WRONG_PASSWORD;
+    else
+        return true;
+    LOG_INFO("net", "Turning a connect away, reason %d", reason);
+    bc_refuse_at_door(from, key, reason);
+    return false;
+}
+
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 {
     /* Update peer timestamp if known */
@@ -2399,15 +2424,8 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     /* Parse transport envelope */
     bc_packet_t pkt;
     if (!bc_transport_parse(data, len, &pkt)) {
-        {
-            char hex[128];
-            int hpos = 0;
-            for (int j = 0; j < len && hpos < 120; j++)
-                hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos),
-                                  "%02X ", data[j]);
-            LOG_DEBUG("net", "Transport parse failed: len=%d decrypted=[%s]",
-                      len, hex);
-        }
+        /* Not what is in it: it may be somebody's password. */
+        LOG_DEBUG("net", "Transport parse failed: len=%d", len);
         return;
     }
 
@@ -2424,15 +2442,17 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
          * be processed normally. */
         bool has_connect = false;
         u32 key = 0;
+        const bc_transport_msg_t *asked = NULL;
         for (int i = 0; i < pkt.msg_count; i++) {
             if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT) {
                 has_connect = true;
                 key = bc_connect_key(&pkt.msgs[i]);
+                asked = &pkt.msgs[i];
                 break;
             }
         }
         if (slot < 0) {
-            if (has_connect) bc_handle_connect(from, key);
+            if (has_connect && may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -2440,7 +2460,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
-            bc_handle_connect(from, key);
+            if (may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect) {

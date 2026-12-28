@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
+#include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
@@ -103,6 +104,24 @@ static void mission1(void)
 {
     g_map_name = "Multiplayer.Episode.Mission1.Mission1";
     g_registry_loaded = false;
+}
+
+/* The original's starbase points anywhere, up and down too. Its RandomOrientation turns
+ * it by a random angle about an axis of three parts drawn from -1000 to 999, each made
+ * unsigned: a part below zero comes out near 2^32 and outweighs those that are not. */
+TEST(the_starbase_is_turned_any_way)
+{
+    ASSERT(mission5());
+    const bc_ship_state_t *s = &g_peers.peers[BC_BASE_SLOT].ship;
+    int tilted = 0;
+    for (int i = 0; i < 64; i++) {
+        bc_server_ships_start();
+        ASSERT(fabsf(bc_vec3_len(s->fwd) - 1.0f) < 0.001f);
+        ASSERT(fabsf(bc_vec3_len(s->up) - 1.0f) < 0.001f);
+        ASSERT(fabsf(bc_vec3_dot(s->fwd, s->up)) < 0.001f);
+        tilted += fabsf(s->fwd.z) > 0.2f;
+    }
+    ASSERT(tilted > 8);
 }
 
 TEST(a_joiner_is_told_of_the_starbase)
@@ -543,6 +562,77 @@ TEST(the_starbase_stays_as_it_was_turned)
     mission1();
 }
 
+/* A restart says 0x39 and then takes the starbase away, living or burning, and no
+ * player's ship. A starbase that has burnt out is not there to take away. */
+TEST(a_restart_takes_the_starbase_away)
+{
+    one_ship();
+    for (int burnt = 0; burnt < 3; burnt++) {
+        ASSERT(mission5());
+        g_game_ended = false;
+        bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+        bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+        p->state = g_peers.peers[2].state = PEER_IN_GAME;
+        p->has_ship = true;
+        const i32 old = base->ship.object_id;
+        if (burnt) {
+            base->has_ship = false;
+            base->ship.alive = false;
+            base->ship.dying_time = burnt == 1 ? 3.0f : 0.0f;
+        }
+        bc_reliable_clear(heard);
+        u8 restart[1] = { BC_MSG_RESTART };
+        bc_handle_payload(1, restart, 1);
+
+        int said = 0, gone = 0;
+        bool after = false;
+        for (const bc_reliable_entry_t *e = heard->first; e; e = e->next) {
+            if (e->data[5] == BC_MSG_RESTART) said++;
+            if (e->data[5] != BC_OP_DESTROY_OBJ) continue;
+            i32 id;
+            memcpy(&id, e->data + 6, 4);
+            ASSERT_EQ(id, old);
+            after = said == 1;
+            gone++;
+        }
+        ASSERT_EQ(said, 1);
+        ASSERT_EQ(gone, burnt < 2);
+        ASSERT_EQ(after, burnt < 2);
+        p->has_ship = false;
+    }
+    g_peers.peers[BC_BASE_SLOT].has_ship = false;
+    mission1();
+}
+
+/* As on the original: while the attacker is cloaked the starbase says at every look that
+ * it fires on it, never that it stops, and no beam reaches it. */
+TEST(the_starbase_keeps_calling_a_cloaked_attacker)
+{
+    one_ship();
+    ASSERT(mission5());
+    g_game_ended = false;
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    p->ship.alive = true;
+    p->ship.cloak_state = BC_CLOAK_CLOAKED;
+    p->ship.pos = bc_vec3_add(base->ship.pos, (bc_vec3_t){ 250.0f, 0.0f, 0.0f });
+    g_team_mode = true;
+    g_player_teams[1] = 0;
+    seconds_of_defence(7.5f);
+    bc_reliable_clear(heard);
+    seconds_of_defence(9.0f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 3);
+    ASSERT_EQ(told_of(2, BC_OP_STOP_FIRING), 0);
+    ASSERT_EQ(base->ship.phaser_target_id, -1);
+    bc_reliable_clear(heard);
+    p->ship.cloak_state = BC_CLOAK_DECLOAKED;
+    p->has_ship = false;
+    g_team_mode = false;
+    g_player_teams[1] = BC_TEAM_NONE;
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -605,8 +695,11 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
+    RUN(a_restart_takes_the_starbase_away);
+    RUN(the_starbase_keeps_calling_a_cloaked_attacker);
 TEST_MAIN_END()

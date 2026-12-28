@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "openbc/server_state.h"
+#include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
@@ -35,6 +36,7 @@
 
 #ifdef _WIN32
 #  include <windows.h>  /* For Sleep(), GetTickCount() */
+#  include <mmsystem.h> /* For timeBeginPeriod() */
 #else
 #  include <unistd.h>   /* For usleep() */
 #  include <time.h>     /* For time(), localtime() */
@@ -97,6 +99,9 @@ static void usage(const char *prog)
         "  -p <port>          Listen port (default: 22101)\n"
         "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
+        "  --password <text>  Ask players for this password (default: none)\n"
+        "  --banlist <path>   Addresses or host names that may not join, one to a line,\n"
+        "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
@@ -222,6 +227,7 @@ int main(int argc, char **argv)
     bool no_log_file = false;
     const char *track_path = NULL;
     const char *record_path = NULL;
+    bool banlist_asked_for = false;
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
@@ -244,6 +250,7 @@ int main(int argc, char **argv)
     if (max_players < 1)             max_players = 1;
     if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
+    g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
@@ -289,6 +296,11 @@ int main(int argc, char **argv)
             name = argv[++i];
         } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
             map = argv[++i];
+        } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
+            g_password = argv[++i];
+        } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
+            g_banlist_path = argv[++i];
+            banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max_players = atoi(argv[++i]);
             if (max_players < 1) max_players = 1;
@@ -634,6 +646,15 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    /* Names on the ban list are looked up now, while nobody is held up by it. A list
+     * that was asked for has to be there: without it everybody would get in. */
+    if (!bc_ban_refresh(g_banlist_path, true) && banlist_asked_for) {
+        LOG_ERROR("init", "Cannot read the ban list %s", g_banlist_path);
+        bc_net_shutdown();
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
@@ -674,17 +695,13 @@ int main(int argc, char **argv)
      * system = display name (e.g. "Asteroids"), maxplayers excludes dedi slot. */
     memset(&g_info, 0, sizeof(g_info));
     snprintf(g_info.hostname, sizeof(g_info.hostname), "%s", name);
+    g_info.password = g_password[0] != '\0';
     snprintf(g_info.missionscript, sizeof(g_info.missionscript), "%s", map);
     /* mapname = game mode display (e.g. "DM"), system = system key (e.g. "Multi1").
      * Verified from stock trace + live client: Type column shows mapname,
      * Game Info panel shows system. */
-    if (g_team_mode && strstr(g_map_name, "Mission3") != NULL) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "FactionDM");
-    } else if (g_team_mode) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "TDM");
-    } else {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "DM");
-    }
+    snprintf(g_info.mapname, sizeof(g_info.mapname), "%s",
+             bc_gamespy_mission_name(g_map_name, g_team_mode));
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
@@ -819,6 +836,12 @@ int main(int argc, char **argv)
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.
      * 30 Hz is more than sufficient: a player is told of a ship ten times a second at most
      * and most game timers fire at 1-second intervals. */
+    /* Without this Sleep(1) lasts about 15.6 ms on Windows: ticks come unevenly and
+     * a packet waits that long to be read. Linux and macOS sleep the 1 ms asked. */
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
+
     u8 recv_buf[2048];
     u32 last_tick = bc_ms_now();
     u32 next_tick = last_tick + BC_TICK_MS;
@@ -1145,6 +1168,9 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
 
     /* Close all sockets */
     if (g_query_socket_open) {

@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "test_harness.h"
+#include "openbc/access.h"
 #include "openbc/handshake.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
@@ -27,6 +28,9 @@ typedef struct {
     struct { u8 type, flags; u16 seq; int len; u8 body[BC_MAX_PACKET_SIZE]; } m[32];
     int packets;
 } got_t;
+
+/* A guest that is not open yet: closing it does nothing. */
+#define NO_GUEST { { -1 }, 0 }
 
 static void take_packets(void)
 {
@@ -537,7 +541,73 @@ done:
 }
 #endif
 
+/* Refused at once: the connect message is acknowledged and nothing but a boot follows,
+ * for the ID that stands for everybody. */
+static bool turned_away(const got_t *got, u8 reason)
+{
+    return got->count == 2 && got->m[0].type == BC_TRANSPORT_ACK &&
+           got->m[1].type == BC_TRANSPORT_BOOT && got->m[1].len == 5 &&
+           got->m[1].body[3] == reason && got->m[1].body[4] == 0xFF;
+}
+
+TEST(wrong_password_is_told_nothing_but_to_go)
+{
+    static got_t got;
+    guest_t a = NO_GUEST;
+    ASSERT(open_server(2));
+    CHECK(open_guest(&a));
+    g_password = "Secret";
+    ask_in(&a, 1);
+    hear(&a, &got);
+    CHECK(turned_away(&got, BC_BOOT_WRONG_PASSWORD));
+    CHECK(g_peers.count == 1);
+done:
+    g_password = "";
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* ask_in() comes from 127.0.0.1 and says that address; this one says another. */
+static void ask_in_saying(guest_t *g, u8 key, u8 last)
+{
+    const u8 msg[] = { 0x03, 15, 0xC0, 0, 0, 10, 0, 0, last, key, 1, 1, 1, 0, 0 };
+    say(g, msg, (int)sizeof(msg), 1);
+    take_packets();
+}
+
+TEST(banned_by_either_address)
+{
+    static got_t got;
+    guest_t a = NO_GUEST, b = NO_GUEST;
+    ASSERT(open_server(3));
+    FILE *f = fopen("test_door_banlist.tmp", "w");
+    CHECK(f != NULL);
+    fputs("10.0.0.7\n", f);
+    fclose(f);
+    CHECK(open_guest(&a) && open_guest(&b));
+    g_banlist_path = "test_door_banlist.tmp";
+    ask_in_saying(&a, 1, 7);        /* the address it says, as the original */
+    hear(&a, &got);
+    CHECK(turned_away(&got, BC_BOOT_BANNED));
+    f = fopen("test_door_banlist.tmp", "w");
+    CHECK(f != NULL);
+    fputs("127.0.0.1\n", f);
+    fclose(f);
+    ask_in_saying(&b, 2, 8);        /* the address it comes from */
+    hear(&b, &got);
+    CHECK(turned_away(&got, BC_BOOT_BANNED));
+done:
+    g_banlist_path = "banlist.txt";
+    bc_ban_set_lookup(NULL);            /* the list outlives its file: forget it */
+    remove("test_door_banlist.tmp");
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
 TEST_MAIN_BEGIN()
+    RUN(wrong_password_is_told_nothing_but_to_go);
+    RUN(banned_by_either_address);
     RUN(full_server_says_so);
     RUN(refused_player_can_try_again);
     RUN(between_rounds_a_player_waits);

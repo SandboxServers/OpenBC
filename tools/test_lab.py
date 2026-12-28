@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -41,8 +42,9 @@ def main(folder=os.path.join(ROOT, "tests"), records=True):
         jobs.append(("the records in docs/validation",
                      [os.path.join(ROOT, "tools", "validation.py"), "check"], False))
     wrong = 0
-    for name, command, wants_count in jobs:
-        why = failed(command, wants_count)
+    with ThreadPoolExecutor(4) as together:     # each is a program of its own, in its own folder
+        reasons = list(together.map(lambda job: failed(*job[1:]), jobs))
+    for (name, _, _), why in zip(jobs, reasons):
         wrong += bool(why)
         print(f"  {name:40} {'FAIL' if why else 'PASS'}")
         if why:
