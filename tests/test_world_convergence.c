@@ -192,7 +192,8 @@ static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
     memcpy(blob + 9, &x, 4);
     memcpy(blob + 13, &y, 4);
     memcpy(blob + 17, &z, 4);
-    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)i,
+    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)i,
+                                          (u8)(BC_DIR_CLIENT + g_lab.c[i].slot),
                                           blob, sizeof(blob));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
@@ -408,7 +409,7 @@ TEST(observers_match_owner)
         for (int v = 1; v < 3; v++) {
             const rc_ship_t *s = seen(v, 0);
             CHECK(same_dir(s->fwd, fwd) && same_dir(s->up, up));
-            CHECK(s->owner == 0 && s->team == 0 && s->species == SPECIES_GALAXY);
+            CHECK(s->owner == 0 && s->team == BC_DIR_CLIENT && s->species == SPECIES_GALAXY);
         }
     }
     CHECK(clean_decode());
@@ -606,7 +607,7 @@ TEST(late_joiner_sees_the_same_world)
     CHECK(rc_ship_count(&g_lab.w[2]) == 2);
     CHECK(seen(2, 0)->species == SPECIES_GALAXY);
     CHECK(seen(2, 1)->species == SPECIES_BIRD_OF_PREY);
-    CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == 1);
+    CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == BC_DIR_CLIENT + 1);
     SETTLES(sees_ship_at(2, 0, -40.0f, 60.0f, 80.0f) &&
             sees_ship_at(2, 1, 90.0f, 0.0f, 0.0f));
     lab_pump(WC_HEALTH_CYCLE_MS);

@@ -183,11 +183,11 @@ static const rc_ship_t *pick_target(const bot_t *b)
             if (bot_same_word(s->name, b->target)) return s;
             continue;
         }
-        /* The create message has the player's number where bots in team games put
-         * their team, and those are not followed. */
+        /* s->team is the create message's byte, the player's number. */
         if (s->team == b->follow_id) return s;
-        if (b->ship.behavior == BOT_ATTACK ? s->team == b->ship.st.team_id
-                                           : is_our_slot(s->owner)) continue;
+        bool mate = g_team >= 0 ? b->world.team_of[s->team] == g_team + 1
+                                : s->team == b->ship.st.team_id;
+        if (b->ship.behavior == BOT_ATTACK ? mate : is_our_slot(s->owner)) continue;
         f32 d = bc_vec3_dist(b->ship.st.pos,
                              (bc_vec3_t){ s->pos[0], s->pos[1], s->pos[2] });
         if (!best || d < best_dist) { best = s; best_dist = d; }
@@ -331,8 +331,13 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
-    u8 team = g_team >= 0 ? (u8)g_team : b->net.wire_slot;
-    bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, team, b->start);
+    /* The create's third byte is the player's number; a team is told on its own. */
+    bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
+                  b->start);
+    if (g_team >= 0) {
+        int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
+        if (t > 0) bot_client_send(&b->net, msg, t, true);
+    }
     b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
     memset(b->touching, 0, sizeof(b->touching));
 
