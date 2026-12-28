@@ -21,6 +21,7 @@ static void one_ship(void)
 {
     memset(&g_peers, 0, sizeof(g_peers));
     memset(g_holes, 0, sizeof(g_holes));
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_forget_seat_wrecks(i);  /* of earlier tests */
     bc_torpedo_mgr_init(&g_torpedoes);
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[1].has_ship = true;
@@ -85,6 +86,45 @@ TEST(a_new_ship_has_no_holes)
     hit(1.0f);
     bc_updates_new_ship(1);
     ASSERT_EQ_INT(holes_sent(NULL), 0);
+}
+
+static int removals_queued(const bc_reliable_queue_t *q)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+        if (e->data[5] == BC_OP_DESTROY_OBJ) n++;
+    return n;
+}
+
+/* A viewer with no room for the removal gets it once there is, with no new ship near. */
+TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_clear_wrecks = true;
+    g_peers.peers[1].class_index = 0;
+    bc_ship_init(&g_peers.peers[1].ship, bc_registry_get_ship(&g_registry, 0), 0,
+                 0x3fffffff, 1, 0);
+    bc_lose_leaving_ship(1);
+
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    const u8 other = 0;
+    bc_reliable_clear(q);
+    while (q->count < BC_RELIABLE_MAX_ENTRIES)
+        if (!bc_reliable_add(q, 0x32, &other, 1, 0)) break;
+    ASSERT_EQ_INT(q->count, BC_RELIABLE_MAX_ENTRIES);
+    bc_clear_seat_wreck(1);
+    bc_wrecks_tick();
+    const int while_full = removals_queued(q);
+    bc_reliable_clear(q);
+    bc_wrecks_tick();
+    bc_wrecks_tick();
+    const int after = removals_queued(q);
+    bc_reliable_clear(q);
+    g_clear_wrecks = false;
+    g_registry_loaded = false;
+    ASSERT_EQ_INT(while_full, 0);
+    ASSERT_EQ_INT(after, 1);
 }
 
 /* Mission5: the server's own starbase, told to whoever joins as the original does. */
@@ -850,4 +890,5 @@ TEST_MAIN_BEGIN()
     RUN(leaving_after_the_round_is_over_is_still_a_death);
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
+    RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
 TEST_MAIN_END()

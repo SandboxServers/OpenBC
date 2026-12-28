@@ -87,6 +87,7 @@ extern bc_world_t          g_world;
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
 extern bool        g_collision_dmg;
+extern bool        g_clear_wrecks;    /* a trial, see clear_wreck_under() */
 extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
