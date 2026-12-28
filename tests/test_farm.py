@@ -808,6 +808,7 @@ def linux_round():
 printf '%s\\n' "$*" >> "$LOG"
 case "$*" in
   "image inspect"*) echo image@sha256:abc ;;
+  "inspect --type container"*) [ -n "$MOUNTS" ] || exit 1; printf '%s\\n' "$MOUNTS" ;;
   *"cmd.exe /c ver"*) mkdir -p "$D/data/pfx/pfx"; printf 'WINE\\n' > "$D/data/pfx/pfx/user.reg" ;;
   *" join --dir"*) : > "$D/data/w/worker.key" ;;
 esac
@@ -835,6 +836,12 @@ esac
             return done
 
         run("start", good=False)
+        os.makedirs(farm_dir)
+        with open(os.path.join(farm_dir, "mine"), "w") as f:
+            f.write("somebody's")
+        assert "not the farm's" in run("install", kit, good=False).stderr
+        assert os.listdir(farm_dir) == ["mine"]
+        os.remove(os.path.join(farm_dir, "mine"))
         run("install", kit)
         with open(os.path.join(farm_dir, "data", "pfx", "pfx", "user.reg")) as f:
             reg = f.read()
@@ -847,6 +854,18 @@ esac
         run("install", kit)                     # again: nothing is joined twice
         with open(log) as f:
             assert sum(" join --dir" in c for c in f) == 1
+        with open(log) as f:
+            rms = f.read().count("\nrm ")
+        for what in (("start",), ("install", kit), ("remove",), ("stop",)):
+            assert "does not use" in run(*what, good=False,
+                                         MOUNTS="/home/other:/data;").stderr, what
+        with open(log) as f:
+            assert f.read().count("\nrm ") == rms
+        os.remove(log)
+        run("stop", MOUNTS=farm_dir + "/data:/farm;/x:/proton;")
+        with open(log) as f:        # before the stop file can end the worker
+            assert [c for c in f if not c.startswith(("info", "inspect"))][0].startswith(
+                "update --restart no")
         run("remove")
         assert not os.path.exists(farm_dir)
         os.makedirs(os.path.join(farm_dir, "precious"))
@@ -1037,6 +1056,35 @@ def test_desktop_script_order():
     runs = text.index("cmd /c $copy")
     opened = text.index('/grant "*${sid}')
     assert closed < runs < opened and text.count("${sid}") == 1
+    remove = text[text.index("if ($Remove) {"):text.index("if (-not $Kit")]
+    asked = max(remove.index("'.openbc-farm'"), remove.index(".WorkingDirectory -ne $dir"))
+    for change in ("New-Item", "Stop-ScheduledTask", "Unregister-", "rmdir /s"):
+        assert asked < remove.index(change), change
+
+
+def test_names_and_forgetting():
+    """No name Windows keeps for itself, and this PC's mark goes with its name."""
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "boot"))
+        with open(os.path.join(tmp, "boot", "python.zip"), "wb") as f:
+            f.write(b"x")
+        for name in ("NUL", "con", "COM1", "lpt9"):
+            assert raises(farm.make_kit, tmp, name, "127.0.0.1", 22190, 1, tmp), name
+        keys = os.path.join(tmp, "keys")
+        os.makedirs(keys, exist_ok=True)
+        mark = os.path.join(keys, "box.local")
+        for name in ("box.key", "box.local"):
+            open(os.path.join(keys, name), "w").close()
+        farm.main(["forget", "box", "--state", tmp])
+        assert not os.listdir(keys)
+        sched = scheduler.Farm(tmp, lambda _: None)
+        open(mark, "w").close()
+        kit = farm.read_kit(farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp))
+        nonce = "0" * 64
+        once = bytes.fromhex(kit["once"])
+        assert sched.pair({"kit": kit["kit"], "name": "box", "nonce": nonce,
+                           "proof": wire.pair_hello(once, "box", kit["kit"], nonce)})
+        assert not os.path.exists(mark)
 
 
 def test_server_kit():

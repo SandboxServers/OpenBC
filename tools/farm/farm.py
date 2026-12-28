@@ -178,8 +178,9 @@ def make_kit(state, name, address, port, hours, out, python=None, server=False,
              settings=None):
     """settings: worker.json values to start with, of SETTABLE.
     Writes join-NAME.cmd; returns its path."""
-    if not wire.NAME.fullmatch(name):
-        raise ValueError("a machine's name: letters, digits, - and _, at most 32")
+    if not wire.NAME.fullmatch(name) or not wire.safe_name(name):   # no NUL, COM1, ...
+        raise ValueError("a machine's name: letters, digits, - and _, at most 32, and not "
+                         "one Windows keeps for itself")
     wire.parse_address(f"{address}:{port}")
     keys = os.path.join(state, "keys")
     for other in os.listdir(keys) if os.path.isdir(keys) else []:
@@ -676,6 +677,10 @@ def main(argv=None):
         if not wire.NAME.fullmatch(a.name):
             ap.error("no such name")
         os.remove(os.path.join(a.state, "keys", a.name + ".key"))
+        # Another machine of this name is not this PC's own worker: it proves itself.
+        local_mark = os.path.join(a.state, "keys", a.name + ".local")
+        if os.path.exists(local_mark):
+            wire.remove(local_mark)
         print(f"{a.name} is forgotten; delete its folder there to remove it")
     elif a.do == "stop":
         target = a.state or a.dir

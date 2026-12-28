@@ -16,18 +16,23 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path $Root 'openbc-farm'
 
 if ($Remove) {
+    # Whether these are ours is asked before anything is written, stopped or removed.
+    if ((Test-Path $Root) -and -not (Test-Path (Join-Path $Root '.openbc-farm'))) {
+        throw "$Root does not look like the farm's folder: left alone"
+    }
+    $there = Get-ScheduledTask $Task -ErrorAction SilentlyContinue
+    if ($there -and $there.Actions[0].WorkingDirectory -ne $dir) {
+        throw "the task $Task does not run from $dir`: left alone"
+    }
     # Not -Force: what is there may be a link to something else, and must not be emptied.
     $stop = Join-Path $dir 'stop'
     if ((Test-Path $dir) -and -not (Test-Path $stop)) { New-Item -ItemType File $stop | Out-Null }
-    if (Get-ScheduledTask $Task -ErrorAction SilentlyContinue) {
+    if ($there) {
         Start-Sleep 15      # the worker ends its fights by itself
         Stop-ScheduledTask $Task
         Unregister-ScheduledTask $Task -Confirm:$false
     }
     if (Test-Path $Root) {
-        if (-not (Test-Path (Join-Path $Root '.openbc-farm'))) {
-            throw "$Root does not look like the farm's folder: left alone"
-        }
         # rmdir takes a junction away without going into it, and takes read-only files.
         cmd /c rmdir /s /q $Root
         if (Test-Path $Root) { throw "$Root could not be removed altogether" }
@@ -42,6 +47,9 @@ $sid = (New-Object Security.Principal.NTAccount($User)).Translate(
 # The kit runs here as administrator, with the Python it downloads. So the folder is ours
 # alone until it has run: made by us, closed to everybody else, and empty when closed.
 if (Test-Path $Root) { throw "$Root is there already: desktop.ps1 -Remove first" }
+if (Get-ScheduledTask $Task -ErrorAction SilentlyContinue) {
+    throw "there is a task $Task already: desktop.ps1 -Remove first"
+}
 New-Item -ItemType Directory $Root | Out-Null
 icacls $Root /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
 if ($LASTEXITCODE -ne 0 -or (Get-ChildItem -Force $Root)) { throw "$Root could not be made our own" }
