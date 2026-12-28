@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**8 of 341 checks are closed.** 249 runs are on record.
+**13 of 341 checks are closed.** 249 runs are on record.
 
 ## By milestone
 
-| | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
-| M1 Host compatibility | 35 | 22 | 9 | 2 | 1 |  |  | 1 |
-| M2 World consistency | 102 | 16 | 86 |  |  |  |  |  |
-| M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
-| M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  | 1 |  | 2 |
-| M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **341** | **176** | **154** | **5** | **2** | **1** |  | **3** |
+| | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| M0 Trust the laboratory | 14 |  | 9 |  | 5 |  |  |  |  |
+| M1 Host compatibility | 35 | 22 | 9 | 2 |  | 1 |  |  | 1 |
+| M2 World consistency | 102 | 16 | 86 |  |  |  |  |  |  |
+| M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
+| M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
+| M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  |  | 1 |  | 2 |
+| M6 Release qualification | 33 | 29 | 4 |  |  |  |  |  |  |
+| **All** | **341** | **176** | **149** | **5** | **5** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -66,6 +66,16 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | NET-08 | Silence a client for 25, 35, 44 and 46 s in a match; then let it send but never acknowledge for 60 s; also stop one before it has an ID | 91d3d1c | 36 s of silence match in three pairs. 44 and 46 s, and a client that never acknowledges, are still to do | #221 |
 | NET-10 | Stop the server in lobby, combat and results, with 0 and 30 percent loss | 91d3d1c | Stopping during a game matches in three pairs, without loss on the line. Lobby, results and loss are still to do | #221 |
 
+## Proven
+
+| Check | | Way | With what |
+|---|---|---|---|
+| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | audit | The seven scenes each have at least three pairs on disk (fights-20261226 and -27): every step with its order, the pilot's answer and what each screen had then, ships and places included, the run's scene, data, pilot and builds in run.json. The logs hold the timed track. Late joining lacks a player in the steps before the join, as the scene says |
+| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | test | tests/test_stock_controls.py: a log that was empty, a run cut off, another scene, a player missing, a pilot that failed, a step skipped, nobody killed, and 95 percent of hull left against 1 each fail or are inconclusive |
+| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | test | tests/test_stock_controls.py: both cut short, no damage on either side, our hull damage removed, one kill too many and a player number used again each fail; kills, seats and teams have no tolerance. A server built to halve hull damage was found in three of three paired runs of scene hull, and the right server matched in three |
+| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | test | tests/test_validation.py: mixed variants, builds, data, pilot, helper, maps or missions never add up, one row never stands for three pairs, and a row without its digests or ages closes nothing |
+| LAB-09 | Run every Python test and the record check with one command, make test-lab | test | tests/test_lab_runner.py: a script that fails, crashes, runs nothing or has no cases fails the command; every .py file in tests is run, so there is no list to be left off. make test-lab ran 11 of 11 on Linux, the same script on Windows. Limits: not run on macOS, and no make on the Windows of the lab |
+
 ## Could not be settled yet
 
 | Check | | What is known | Issue |
@@ -77,14 +87,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | Check | | What is known | Issue |
 |---|---|---|---|
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | The original against itself: controls 28 of 34 steps the same at first, 1749 to 1790 points for a kill. In the recorded scenes ships at rest are in the same place in every run of the original, flying ones up to 9 units apart. How much each scene's numbers vary is in stock-scatter.md. To do: the record of client files, locale and seed, and a rule for points, which vary by hundreds |  |
-| LAB-02 | Run controls, deaths, frags, time, teams, mates and late separately | Three pairs of all seven scenes. As on the original: time, controls (z), deaths (a). The kill limit gives the points of the original now (a-frags: 11204 to 11239, 11181 to 11254 there). Team games are the same but for points on which the original itself varies. A leaving player is to be run again (JOIN-12) |  |
-| LAB-03 | Inject empty log, wrong scene, missing player, pilot error, skipped action, zero kills and 95 vs 1 percent hull | tests/test_stock_controls.py fails or calls inconclusive: empty, cut or unfinished runs, a missing player, a pilot error, skipped actions, no kills, other maps, a log that stops, a field or ship that is missing or old, a ship in the wrong place and another original server or client |  |
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (Steve), and the same within hours of a restart |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py --cut writes the recording up to the first lasting difference: of the replayed team game, 3100 of 11043 messages, ending where Beta's system 25 parts at 30.9 s. To do: fly such a cut on both servers, and clocks and object lifetimes |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. From a cold start through the game's own LAN browser (movies, Multiplayer, Join Game, LAN, Start Query, the game, Start, a ship, flying), three times each on the original and on ours (tools/stock_join.py, fights-20261227-join j5 to j7). The row listed is the same, 0/8 players included (j9; ours said 0/5 until the default became eight players). Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: the host's menus and the debrief on a running game |  |
-| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | Each scene's verdict holds the run, the events, the numbers, the paths of the ships and the evidence each by itself; Astra's alterations of copies no longer match. A server built wrong on purpose (hits do half their damage to the hull, branch scratch/m0-negative-control) comes out DIFFERENT in three runs of three on scene hull, where the right server matches in three of three. The scene shields did not catch it: in its runs the client kept the shield switch back, so the hull was never hit. A scene proves only what it makes happen |  |
-| LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. END-16 is closed by three such pairs and opens again when one is swapped for an older pair or one of another client, server, build or map (tests/test_validation.py) |  |
-| LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
@@ -204,8 +209,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
-| JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08 |  |
-| JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19 |  |
+| JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
+| JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 

@@ -7,6 +7,9 @@
 The records are docs/validation/checks.csv (what to check, and how it stands) and
 runs.csv (one line for each experiment). See docs/validation/README.md.
 
+Not everything is proven by paired games. A check that is Proven has a line in closures.csv
+saying which way (WAYS) and with what.
+
 A line of runs.csv that is to close a check stands for one pair of runs. It has
   pair        the name of the pair, as in the folders under evidence: sh4-shields
   scene       from its run.json: the inputs, the expected result and the tolerance are in
@@ -33,9 +36,15 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOME = os.path.join(ROOT, "docs", "validation")
 REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
              "778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/")
-STATUSES = ["Open", "In progress", "Matched", "Different", "Inconclusive", "Excluded",
-            "Deviation"]
-CLOSED = {"Matched", "Excluded", "Deviation"}
+STATUSES = ["Open", "In progress", "Matched", "Proven", "Different", "Inconclusive",
+            "Excluded", "Deviation"]
+CLOSED = {"Matched", "Proven", "Excluded", "Deviation"}
+# The other ways to prove a check; paired games make it Matched, a decision a Deviation.
+WAYS = {"packets": "What a message holds and who gets it, from captures",
+        "test": "A test of our own tools or code that fails when the thing is broken",
+        "hand": "Looked at and worked by a person",
+        "statistics": "Many runs of something that varies",
+        "audit": "An inventory of sources or records"}
 MILESTONES = {
     "M0": "Trust the laboratory",
     "M1": "Host compatibility",
@@ -91,7 +100,32 @@ def lacking(run):
     return None
 
 
-def problems(checks, runs, exists=os.path.exists):
+def closure_problems(checks, closures, exists):
+    """What is wrong with the checks proven another way than by paired games."""
+    out = []
+    status = {c["id"]: c for c in checks}
+    lines = collections.Counter(x["id"] for x in closures)
+    out += [f"{i}: closures.csv has {n} lines for it" for i, n in lines.items() if n > 1]
+    out += [f"{c['id']}: Proven takes a line in closures.csv"
+            for c in checks if c["status"] == "Proven" and c["id"] not in lines]
+    for x in closures:
+        c, way, proof = status.get(x["id"]), field(x, "way"), field(x, "proof")
+        if not c or c["status"] != "Proven":
+            out.append(f"{x['id']}: has a line in closures.csv and is not Proven")
+            continue
+        if way not in WAYS or not proof:
+            out.append(f"{x['id']}: needs a way of {', '.join(WAYS)} and its proof")
+        files = re.findall(r"\btests/[\w./-]*\w", proof)
+        if way == "test" and not (files and all(
+                exists(os.path.join(ROOT, f)) for f in files)):
+            out.append(f"{x['id']}: proven by a test it has to name, one that is there")
+        if field(c, "finding") in ("seen", "fixed"):
+            out.append(f"{x['id']}: a difference not held against the original cannot be "
+                       "Proven")
+    return out
+
+
+def problems(checks, runs, exists=os.path.exists, closures=()):
     """What is wrong with the records, one line each."""
     out = []
     ids = collections.Counter(c["id"] for c in checks)
@@ -158,7 +192,7 @@ def problems(checks, runs, exists=os.path.exists):
         if c["status"] == "Matched" and most < REPEATS:
             out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant, "
                        f"build and setup and none that differs, there are {most}")
-    return out
+    return out + closure_problems(checks, closures, exists)
 
 
 def cell(text):
@@ -178,7 +212,7 @@ def count_table(checks, key, names):
     return lines
 
 
-def status_page(checks, runs):
+def status_page(checks, runs, closures=()):
     lines = ["# Stock parity: where it stands", "",
              "Written by `python tools/validation.py report`. Do not edit; change "
              "[checks.csv](checks.csv) or [runs.csv](runs.csv).", "",
@@ -194,6 +228,11 @@ def status_page(checks, runs):
             lines += [f"| {c['id']} | {cell(c['action'])} | {cell(c['build'])} | "
                       f"{cell(c['evidence'])} | {'#' + c['issue'] if c['issue'] else ''} |"
                       for c in some]
+    if closures:
+        action = {c["id"]: c["action"] for c in checks}
+        lines += ["", "## Proven", "", "| Check | | Way | With what |", "|---|---|---|---|"]
+        lines += [f"| {x['id']} | {cell(action.get(x['id'], ''))} | {cell(x['way'])} | "
+                  f"{cell(x['proof'])} |" for x in closures]
     for status, title in (("Inconclusive", "Could not be settled yet"),
                           ("In progress", "Under way"), ("Matched", "Matched"),
                           ("Deviation", "Different on purpose"), ("Excluded", "Excluded")):
@@ -234,8 +273,9 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] not in ("report", "check"):
         sys.exit(__doc__)
     checks, runs = load("checks.csv"), load("runs.csv")
-    wrong = problems(checks, runs)
-    pages = {"STATUS.md": status_page(checks, runs), "CHECKLIST.md": checklist_page(checks)}
+    closures = load("closures.csv")
+    wrong = problems(checks, runs, closures=closures)
+    pages = {"STATUS.md": status_page(checks, runs, closures), "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():
         path = os.path.join(HOME, name)
         if sys.argv[1] == "report":

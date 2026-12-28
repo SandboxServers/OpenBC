@@ -178,7 +178,7 @@ def rates(folder):
 
 
 def end(program):
-    if game_clock.SPEED != 1:       # behind the launcher: end what it started too
+    if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
                        capture_output=True, check=False)
     program.terminate()

@@ -50,10 +50,18 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 | Open | Nobody has looked yet |
 | In progress | Part of it is known, or being worked on |
 | Matched | At least three pairs of runs, alike in variant, builds and setup, agree with the original, and no such pair differs |
+| Proven | Shown another way, which [closures.csv](closures.csv) says (see below) |
 | Different | A confirmed difference. It gets a GitHub issue |
 | Inconclusive | Tried, and the evidence does not settle it |
 | Excluded | Shown to be out of reach in dedicated multiplayer |
 | Deviation | Different on purpose. Never counts as a match |
+
+Not everything needs paired games. Behaviour of the original does. What a message holds and
+who gets it is proven by `packets`, tools and rules of our own by a `test` that fails when
+the thing is broken, menus and looks by `hand`, what varies by `statistics` over runs, an
+inventory by an `audit`. Such a check is `Proven` and has its way and proof in
+closures.csv; a wanted difference is a decision, `Deviation`. That a message occurs, that it
+reaches the right players and that it does the same there are three claims; say which is shown.
 
 ## Differences
 
