@@ -8,7 +8,8 @@
 
 /* Queue a reliable message into a peer's outbox + track for retransmit. A long one
  * goes in parts, which a client puts together again. */
-void bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len);
+/* False when the message was dropped: the player has too many unacknowledged. */
+bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len);
 
 /* The same for a message of the transport's own (type below 0x32), such as a boot. */
 void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len);

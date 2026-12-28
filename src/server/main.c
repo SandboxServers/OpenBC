@@ -264,6 +264,7 @@ int main(int argc, char **argv)
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
+    g_clear_wrecks   = getenv("OPENBC_CLEAR_WRECK") != NULL;     /* a trial */
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -401,6 +402,7 @@ int main(int argc, char **argv)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i < BC_MAX_PLAYERS; i++) g_player_teams[i] = BC_TEAM_NONE;
 
@@ -918,6 +920,7 @@ int main(int argc, char **argv)
             /* === Simulation tick (every 100ms when registry loaded) === */
             if (g_registry_loaded) {
 
+                bc_wrecks_burn_out(dt);
                 for (int i = 1; i < BC_SHIP_SLOTS; i++) {
                     bc_peer_t *p = &g_peers.peers[i];
                     if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
@@ -997,6 +1000,7 @@ int main(int argc, char **argv)
                 }
 
                 bc_server_ships_tick(dt);
+                bc_wrecks_tick();
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */

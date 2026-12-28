@@ -76,6 +76,8 @@ def main():
     check("nothing in a break", through(count=10, cut=(0, 60)) == [0] * 10)
     check("and all before it", through(count=10, cut=(60, 1)) == [1] * 10)
     check("all lost, also in runs", through(count=10, lose=1.0, burst=2) == [0] * 10)
+    check("more loss than such runs can hold is refused", not slow_link.possible(0.9, 2)
+          and slow_link.possible(0.9, 9) and slow_link.possible(0.1, 2))
     check("nothing on its way arrives in a break", arriving(cut=None) == 1
           and arriving(cut=(0, 60)) == 0)
     print(f"{sum(results)}/{len(results)} passed")

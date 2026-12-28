@@ -45,9 +45,12 @@ ANNOUNCED = {"Alpha": 3, "Beta": 7}
 # A scene in which that decides what happens: the step, who looks at whom, the place of
 # the system in the power list, and what has to happen when it was kept back. A run is
 # held only against runs of the original in which the same was announced.
-KINDS = {"shields": {
-    "do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1,
-    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}}
+SHIELDS_OFF = {"do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1}
+KINDS = {"shields": dict(SHIELDS_OFF, **{
+    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}),
+    # The same announcement, but no step of these names what has to happen.
+    "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
+    "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
 
 
 def fight(alpha, ended, until):
@@ -399,8 +402,11 @@ def run(a):
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
-        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
-                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        # with --third, another lab's copy, so that Beta can stay
+        third = getattr(a, "third", None)
+        lab, copy = (third, "client") if third else (a.lab, "client2")
+        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
+                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
         if not gamma.state("flying", 40):
             raise SystemExit("Gamma got no ship")
         return gamma
@@ -1280,6 +1286,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lab", nargs="?")
+    ap.add_argument("--third", metavar="LAB",
+                    help="another lab, whose client copy plays Gamma while Beta is still there")
     ap.add_argument("--launcher")
     ap.add_argument("--minimize", action="store_true",
                     help="keep the players' windows out of the way too")
@@ -1322,6 +1330,8 @@ def main():
         return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
+    if not slow_link.possible(a.lose / 100, a.burst):
+        ap.error("so much loss cannot come in runs that short: a longer --burst")
     a.scene = a.scene or "controls"
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]

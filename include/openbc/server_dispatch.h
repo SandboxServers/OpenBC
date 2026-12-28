@@ -32,6 +32,8 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
 void bc_queue_repairs(int slot);
+/* Say what a wreck's repair list gets when its explosion ends. Every simulation tick. */
+void bc_wrecks_burn_out(f32 dt);
 
 /* Do dt worth of damage with the phasers a ship holds on its target, if any.
  * Called from the main loop's simulation tick: beams advance every frame. */
@@ -52,8 +54,12 @@ bool bc_world_step(int slot, f32 dt);
 /* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
 void bc_lose_leaving_ship(int slot);
 
-/* A trial: a newcomer gets the seat, whose last wreck may still burn on others' screens. */
+/* A trial (OPENBC_CLEAR_WRECK). Who gets a seat has not been told of any wreck; and once
+ * they have passed the file checks, their seat's last wreck goes from the others' screens. */
+void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* Once a tick: whoever had no room for a wreck's removal is sent it now. */
+void bc_wrecks_tick(void);
 
 /* Pull at the ship a player holds in a tractor beam, if any, for dt. */
 void bc_tractor_hold_step(int slot, f32 dt);

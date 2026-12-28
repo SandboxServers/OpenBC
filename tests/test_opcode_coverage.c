@@ -16,9 +16,11 @@
  */
 
 #include "test_harness.h"
+#include "event_message.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -37,10 +39,10 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     /* Minimum: opcode(1) + owner(1) + team(1) + blob.
      * Blob must be >= 16 bytes for the server to parse the ship header.
      * Format: [prefix:4][object_id:i32][species_id:u8][pos:3xf32] = 21 bytes */
-    u8 blob[64];
+    u8 blob[256];
     memset(blob, 0, sizeof(blob));
-    /* prefix bytes */
-    blob[0] = 0x01; blob[1] = 0x00; blob[2] = 0x00; blob[3] = 0x00;
+    /* the class of a ship */
+    blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;
     /* object_id (i32 LE) - computed from game_slot */
     i32 obj_id = bc_make_ship_id(owner_slot);
     memcpy(blob + 4, &obj_id, 4);
@@ -48,7 +50,8 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     blob[8] = 1;
     /* pos_x, pos_y, pos_z (f32 LE) = (0, 0, 0) */
     /* Already zeroed */
-    int blob_len = 21;
+    int blob_len = test_ship_systems(blob, (int)sizeof(blob));
+    if (blob_len < 0) return -1;
 
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
                                         blob, blob_len);
@@ -90,11 +93,8 @@ static int g_fail  = 0;
 
 static void stop_firing_at_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 {
-    u8 data[] = { 0xDE, 0xAD, 0xBE, 0xEF };
-    u8 payload[8];
-    int len = bc_build_event_forward(payload, sizeof(payload),
-                                      BC_OP_STOP_FIRING_AT, data, 4);
-    CHECK(len == 5);
+    u8 payload[32];
+    int len = test_event_message(payload, BC_OP_STOP_FIRING_AT, (u32)bc_make_ship_id(0) + 3);
     CHECK(test_client_send_reliable(cA, payload, len));
 
     int recv_len = 0;
@@ -105,21 +105,15 @@ static void stop_firing_at_relay(bc_test_client_t *cA, bc_test_client_t *cB)
     CHECK(memcmp(msg, payload, (size_t)len) == 0);
 }
 
-static void client_event_relay(bc_test_client_t *cA, bc_test_client_t *cB)
+/* No stock client sends 0x0C, and its receiver would act on any event number. */
+static void client_event_dropped(bc_test_client_t *cA, bc_test_client_t *cB)
 {
-    u8 data[] = { 0x01, 0x02, 0x03, 0x04 };
-    u8 payload[8];
-    int len = bc_build_event_forward(payload, sizeof(payload),
-                                      BC_OP_CLIENT_EVENT, data, 4);
-    CHECK(len == 5);
+    u8 payload[32];
+    int len = test_event_message(payload, BC_OP_CLIENT_EVENT, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
 
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(cB, BC_OP_CLIENT_EVENT,
-                                                &recv_len, OC_TIMEOUT);
-    CHECK(msg != NULL);
-    CHECK_EQ(recv_len, len);
-    CHECK(memcmp(msg, payload, (size_t)len) == 0);
+    CHECK(test_client_expect_opcode(cB, BC_OP_CLIENT_EVENT, &recv_len, 500) == NULL);
 }
 
 static void python_event2_absorbed(bc_test_client_t *cA, bc_test_client_t *cB)
@@ -152,11 +146,8 @@ static void python_event2_absorbed(bc_test_client_t *cA, bc_test_client_t *cB)
 
 static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 {
-    u8 data[] = { 0xAA, 0xBB, 0xCC, 0xDD };
-    u8 payload[8];
-    int len = bc_build_event_forward(payload, sizeof(payload),
-                                      BC_OP_TORP_TYPE_CHANGE, data, 4);
-    CHECK(len == 5);
+    u8 payload[32];
+    int len = test_event_message(payload, BC_OP_TORP_TYPE_CHANGE, (u32)bc_make_ship_id(0) + 3);
     CHECK(test_client_send_reliable(cA, payload, len));
 
     int recv_len = 0;
@@ -174,19 +165,16 @@ static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 {
     /* Newly-connected client has max HP, so StartWarp should relay */
-    u8 payload[8];
-    int len = bc_build_event_forward(payload, sizeof(payload),
-                                      BC_OP_START_WARP, NULL, 0);
-    CHECK(len == 1);
-    CHECK_EQ(payload[0], BC_OP_START_WARP);
+    u8 payload[64];
+    int len = test_event_message(payload, BC_OP_START_WARP, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
 
     int recv_len = 0;
     const u8 *msg = test_client_expect_opcode(cB, BC_OP_START_WARP,
                                                 &recv_len, OC_TIMEOUT);
     CHECK(msg != NULL);
-    CHECK_EQ(recv_len, 1);
-    CHECK_EQ(msg[0], BC_OP_START_WARP);
+    CHECK_EQ(recv_len, len);
+    CHECK(memcmp(msg, payload, (size_t)len) == 0);
 }
 
 /* ======================================================================
@@ -212,7 +200,7 @@ static void request_obj_found_resends_spawn(bc_test_client_t *cA,
 {
     /* Client A must first send ObjCreateTeam so the server caches its spawn.
      * First joiner = internal slot 1, game_slot 0, ship = bc_make_ship_id(0). */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(cA, spawn, spawn_len));
@@ -280,10 +268,9 @@ static void netfile_opcodes_no_crash(bc_test_client_t *cA, bc_test_client_t *cB)
     Sleep(200);
 
     /* Verify server still alive: relay a normal opcode */
-    u8 data[] = { 0x11, 0x22 };
-    u8 normal_payload[8];
-    int normal_len = bc_build_event_forward(normal_payload, sizeof(normal_payload),
-                                             BC_OP_START_FIRING, data, 2);
+    u8 normal_payload[32];
+    int normal_len = test_event_message(normal_payload, BC_OP_START_FIRING,
+                                        (u32)bc_make_ship_id(0) + 3);
     CHECK(test_client_send_reliable(cA, normal_payload, normal_len));
 
     int recv_len = 0;
@@ -321,7 +308,7 @@ static void graceful_disconnect_removes_peer(void)
 
     /* Client A must have a ship for the server to tell of its end.
      * First joiner = internal slot 1, game_slot 0. */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(&cA, spawn, spawn_len));
@@ -402,7 +389,7 @@ int main(void)
 } while (0)
 
     RUN2(stop_firing_at_relay);
-    RUN2(client_event_relay);
+    RUN2(client_event_dropped);
     RUN2(python_event2_absorbed);
     RUN2(torp_type_change_relay);
     RUN2(start_warp_alive_relays);

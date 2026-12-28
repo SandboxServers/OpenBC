@@ -167,6 +167,8 @@ void bc_start_checksums(int slot)
 /* Identities are kept as they came: three bytes of flags and number, then
  * [wire slot][ip:4][name utf-16, ends with a zero]. */
 #define IDENTITY_HEAD 3
+/* In what is told: [player][address:4], then the name */
+#define IDENTITY_NAME 5
 
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
@@ -176,10 +178,11 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
 
     memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
-    if (body[len - 2] != 0 || body[len - 1] != 0) {
-        body[len++] = 0;
-        body[len++] = 0;
-    }
+    /* The name, two bytes a letter, goes out ended whatever came in */
+    int end = IDENTITY_NAME;
+    while (end + 1 < len && (body[end] != 0 || body[end + 1] != 0)) end += 2;
+    body[end] = body[end + 1] = 0;
+    len = end + 2;
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
@@ -463,6 +466,7 @@ static void send_settings_and_gameinit(int peer_slot)
 
     peer->state = PEER_LOBBY;
     LOG_INFO("handshake", "slot=%d reached LOBBY state", peer_slot);
+    bc_clear_seat_wreck(peer_slot);
 
     /* Scores, the player list and existing ships are NOT sent here.  Stock
      * sends them after MissionInit (0x35), in reply to NewPlayerInGame (0x2A);
@@ -573,12 +577,21 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
         g_gone_scores[number] = (bc_gone_score_t){
             true, g_player_kills[slot], g_player_deaths[slot], g_player_scores[slot],
-            g_player_teams[slot] };
+            g_player_teams[slot], "" };
+        snprintf(g_gone_scores[number].name, sizeof(g_gone_scores[number].name),
+                 "%s", g_peers.peers[slot].name);
     }
 
-    /* Clear any pending damage ledger entries tied to this slot. */
+    /* What the leaver did to others is kept under their number; the rest of what is
+     * tied to this slot goes. */
+    const bool numbered = g_peers.peers[slot].state >= PEER_IN_GAME &&
+                          bc_is_valid_player_id(number);
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
+    memset(g_gone_damage[slot], 0, sizeof(g_gone_damage[slot]));
     for (int t = 0; t < BC_SHIP_SLOTS; t++) {
+        if (numbered && t != slot)
+            g_gone_damage[t][number] += g_damage_ledger[t][slot].shield_damage +
+                                        g_damage_ledger[t][slot].hull_damage;
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -654,10 +667,11 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
-    bc_clear_seat_wreck(slot);
+    bc_forget_seat_wrecks(slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;
@@ -746,6 +760,21 @@ void bc_handle_checksum_response(int peer_slot,
             LOG_WARN("handshake", "  hex=[%s]", hex);
             reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, "Scripts/Multiplayer");
             return;
+        }
+        if (!g_no_checksum && g_manifest_loaded &&
+            g_manifest.dir_count > BC_MANIFEST_MULTIPLAYER) {
+            /* The original sends the player its own copy of a file that differs. We
+             * have no game files to send, so it is refused like any other. */
+            char path[3 * BC_MANIFEST_MAX_NAME];
+            bc_checksum_result_t result = bc_checksum_final_validate(
+                msg->payload, msg->payload_len,
+                &g_manifest.dirs[BC_MANIFEST_MULTIPLAYER], path, sizeof(path));
+            if (result != CHECKSUM_OK) {
+                LOG_WARN("handshake", "slot=%d round 0xFF FAILED: %s", peer_slot,
+                         bc_checksum_result_name(result));
+                reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, path);
+                return;
+            }
         }
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
                   "(%d files, %d subdirs, dir=0x%08X)",

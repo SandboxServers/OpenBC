@@ -13,6 +13,7 @@
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
 #include "openbc/world.h"
+#include "ship_systems.h"
 
 #include <math.h>
 #include <string.h>
@@ -273,7 +274,7 @@ static bc_test_client_t g_cli[3];
 static bool spawn_at(int slot, bc_vec3_t at)
 {
     bc_test_client_t *c = &g_cli[slot];
-    u8 blob[44], msg[96];
+    u8 blob[256] = { 0 }, msg[320];
     bc_buffer_t b;
     bc_buf_init(&b, blob, sizeof(blob));
     bool ok = bc_buf_write_i32(&b, 0x8008) && bc_buf_write_i32(&b, bc_make_ship_id(slot)) &&
@@ -282,7 +283,7 @@ static bool spawn_at(int slot, bc_vec3_t at)
               bc_buf_write_f32(&b, 1.0f);
     for (int i = 0; i < 3; i++) ok = ok && bc_buf_write_f32(&b, 0.0f);
     int len = bc_build_object_create_team(msg, sizeof(msg), (u8)slot, (u8)(slot + 2), blob,
-                                          (int)b.pos);
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     return ok && len > 0 && test_client_send_reliable(c, msg, len);
 }
 
@@ -340,7 +341,7 @@ static bool play(int port, const char *system, const bc_vec3_t *places, int ship
         bc_buffer_t b;
         bc_buf_init(&b, msg, sizeof(msg));
         ok = shields < akira->subsystem_count &&
-             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
              bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
              bc_buf_write_i32(&b, g_ship.subsys_obj_id[shields]) &&
              bc_buf_write_u8(&b, 0) && test_client_send_reliable(&g_cli[0], msg, (int)b.pos);

@@ -178,17 +178,20 @@ def summary(table):
         for server in SERVERS:
             g = groups.setdefault((r["code"], r["speed"], server), {
                 k: 0 for k in ("runs", "left out", "player_s", "joins", "failed", "ships",
-                               "crashes", "dropped", "world_s", "unchecked")})
+                               "crashes", "dropped", "world_s", "rated_s", "unchecked")})
             if not counts(r, server):
                 g["left out"] += 1
                 continue
             g["runs"] += 1
             for k in ("player_s", "joins", "failed", "ships", "crashes", "dropped"):
                 g[k] += int(r.get(f"{server}_{k}") or 0)
-            # A run not looked at all through says nothing about the rate.
+            # What was seen to differ counts; a run not looked at all through says
+            # nothing about the rate.
+            seen = float(r.get(f"{server}_world_s") or 0)
+            g["world_s"] += seen
             looked = "blind:" not in r.get(f"{server}_quantities", "")
             if r.get(f"{server}_world_s") and looked:
-                g["world_s"] += float(r[f"{server}_world_s"])
+                g["rated_s"] += seen
             else:
                 g["unchecked"] += int(r.get(f"{server}_player_s") or 0)
     out = ["code\tspeed\tserver\truns\tleft out\tplayer hours\tjoins\tfailed\tcrashes\t"
@@ -198,7 +201,7 @@ def summary(table):
         out.append("\t".join([code, speed, server, str(g["runs"]), str(g["left out"]),
                               f"{g['player_s'] / 3600:.2f}", str(g["joins"]), str(g["failed"]),
                               str(g["crashes"]), str(g["dropped"]), f"{g['world_s']:.0f}",
-                              f"{g['world_s'] / checked:.0f}" if checked else "-"]))
+                              f"{g['rated_s'] / checked:.0f}" if checked else "-"]))
     return out
 
 
@@ -306,6 +309,8 @@ class Campaign:
             self.write(past)
 
     def fly(self, lab, scene, speed, server, name):
+        if self.a.farm:
+            return self.farmed(scene, speed, server, name)
         env = dict(os.environ, OPENBC_NO_DRAW="64")
         env.pop("OPENBC_GAME_EPOCH", None)
         env.pop("OPENBC_GAME_SPEED", None)
@@ -343,6 +348,19 @@ class Campaign:
             if r.returncode != 3 or attempt == TRIES:
                 return out, attempt, r
             attempt += 1
+
+    def farmed(self, scene, speed, server, name):
+        """The same flight handed to the farm's scheduler; the lab is its worker's own."""
+        import farm_run
+        out, tries, rc = farm_run.fly(self.a.farm, self.a.bin, self.a.out, name, scene, server,
+                                      speed, self.a.code, "campaign", -1)
+        console = os.path.join(out, "console.txt")
+        said = ""
+        if os.path.exists(console):
+            with open(console, encoding="utf-8", errors="replace") as f:
+                said = f.read()
+        os.makedirs(out, exist_ok=True)
+        return out, tries, subprocess.CompletedProcess([], rc, said, "")
 
     def pair(self, lab, scene):
         speed = speed_of(scene, self.a.shared)
@@ -451,6 +469,8 @@ def main():
     ap.add_argument("--labs", dest="labs_root", help="where the stock-labN folders are "
                     "(default: beside SHARED)")
     ap.add_argument("--shared", required=True)
+    ap.add_argument("--farm", help="hand the flights to the farm's scheduler, in this folder;"
+                    " LABS then only says how many at once")
     ap.add_argument("--sum", action="store_true", help="add up campaign.tsv and leave")
     a = ap.parse_args()
     if a.sum:

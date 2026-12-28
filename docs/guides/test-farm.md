@@ -1,0 +1,216 @@
+# The test farm: other PCs in the house fly fights
+
+Fights that draw nothing need no graphics card ([staged fights](staged-fights.md)), so a
+spare PC can fly them. One PC, the **scheduler**, hands out jobs; each **worker** asks for
+one, flies it and sends the recording back. The code is `tools/farm/`, Python's standard
+library only.
+
+## Adding a machine
+
+The machine needs Windows 10 or 11, a logged-in user and about 2 GB of free disk per four
+fights flown at once. Nothing is installed: no Python, no game, no runtime.
+
+Once, on the scheduler's PC (here `S` is `B:\openbc\farm\scheduler`, the address is this
+PC's own in the house, from `ipconfig`):
+
+1. Make the clean copy of the game that workers fetch:
+   `python tools\farm\farm.py game --state S --from <a lab with dedi, client, client2>`
+2. Start the scheduler and leave it running:
+   `python tools\farm\farm.py scheduler --state S --listen 192.168.x.y`
+   To have it start at logon: `farm.py startup --state S --listen 192.168.x.y` writes
+   `start-scheduler.cmd` in `S`; put a shortcut to it in `shell:startup`.
+3. Let the house reach it: one rule, made in an administrator PowerShell. Bind it to the
+   adapter the house is on, so that a VPN's side stays shut, whatever Windows calls the
+   network (`Get-NetConnectionProfile` gives the name; here `Wi-Fi`):
+
+       New-NetFirewallRule -DisplayName "OpenBC farm" -Direction Inbound -Protocol TCP -LocalPort 22190 -Action Allow -InterfaceAlias "Wi-Fi" -RemoteAddress LocalSubnet -Profile Any
+
+   To take it away: `Remove-NetFirewallRule -DisplayName "OpenBC farm"`.
+
+   A rule that blocks `python.exe`, as Windows leaves behind when its own question was
+   dismissed, wins over this one. To see whether there is one:
+
+       Get-NetFirewallApplicationFilter | Where-Object Program -match 'python' | Get-NetFirewallRule | Format-Table DisplayName,Action,Enabled,Profile
+
+For each machine:
+
+1. On the scheduler's PC:
+   `python tools\farm\farm.py kit KITCHEN --state S --address 192.168.x.y --out <USB stick or folder>`
+2. Carry `join-KITCHEN.cmd` to the machine yourself. **Do not mail or post it:** it holds
+   the secret with which that machine joins. It works once, for an hour.
+3. On the machine, put the file in a folder of its own (say `C:\openbc-farm-join`) and
+   double-click it. Delete the copy left on the stick.
+
+It downloads Python and the farm's code from the scheduler's PC (and runs them only if
+they match the hashes written in the file), looks the PC over and says what is missing,
+pairs, and starts asking for work. The first job also fetches the game, about 560 MB.
+Windows may warn about a downloaded script, or a virus scanner about `openbc-play.exe`,
+which puts our clock DLL into the game: neither has been tried on a second PC.
+
+Afterwards, in the `openbc-farm` folder beside the file:
+
+| To | Do |
+|---|---|
+| Work again after a restart or a stop | start `join-KITCHEN.cmd` again |
+| Stop at once | run `stop-worker.cmd` or close the window: nothing is left running |
+| Start it at logon | put a shortcut to the join file in `shell:startup` |
+| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN` |
+
+`worker.json` there has the limits: `slots` (fights at once; by default a quarter of the
+processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` and
+`priority`. No new job is taken while the machine was used within `idle_minutes`, while
+something has the whole screen or a presentation runs, or on battery; running fights
+finish (0 minutes: always work). The games run at below-normal priority (`priority`),
+silent and with their windows minimized; the windows are still there to be seen.
+
+## A server reached over ssh
+
+No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC
+opens a tunnel, so that a worker on the server asks its own 127.0.0.1.
+
+    python tools/farm/farm.py kit NAME --server --address 127.0.0.1 --out DIR --state S
+    python tools/farm/farm.py tunnel SERVER [SERVER ...] --state S     # keeps them open
+
+The games draw nothing and need no card. Without a logged-on user they run in a window
+station nobody sees; on this PC eight fights at once in such a station all flew. A server
+without a sound device or with less desktop memory has not been tried.
+
+A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) until
+`qualify` has trusted it for that speed, or drawn. What
+it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
+name is paired anew.
+
+## One copy of the game
+
+A worker keeps the game once, in its cache; each fight's lab links the files the game never
+writes and copies the rest (measured here: 18 labs, 28.9 GB as listed, 510 MB not linked,
+about 28 MB a seat). Cached files are unwritable, and are read again against their hashes
+at start and every `check_hours` while nothing flies; one that changed is fetched again. A
+disk without hard links is refused. Recordings are removed once the scheduler has them; a
+worker takes no more jobs while more than `max_results_gb` wait.
+
+## This PC as a worker
+
+    python tools/farm/farm.py local --state S --dir W --gate <shared folder>
+    python tools/farm/farm.py work --dir W
+
+It takes its fights' slots from the lab's shared ones (`--gate`), so runs started directly
+and farm runs count against the same limit. Its labs are 40 to 59 (ports 22640-22659,
+links 23140-23159).
+
+Run the scheduler and worker of this PC from a committed copy, not from a worktree
+somebody edits, and do not restart them while jobs fly:
+
+    git archive <commit> tools/farm | tar -x -C B:/openbc/farm/run/<commit>
+
+A job may leave out any field added after the first ones; the scheduler fills it in. A
+job it refuses is in the queue as `failed`, with why.
+
+## Flying as with pool.py
+
+    python tools/farm/farm.py lists --state S <shared folder>          # once
+    FARM=S FARM_OWNER=WHO OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
+
+`FARM_OWNER` is whose jobs they are, and `pool` does not start without it: the session's
+short word, one of `m0`, `combat`, `headless`, `life`, `world`, `eng`, `ladder`,
+`messages`, `sweeps`, `ops`. The board shows it, and the queue is shared out by it.
+
+The same environment and words as the shared `pool.py` (`LABS` is ignored), `DRAW` and
+`LINK` among them, the same folder names; a stock and ours run of one `n` and scene are
+flown on one machine. A scene not listed as the same undrawn is flown drawn, on a machine
+whose `worker.json` has `drawn` above 0 (`farm.py local --drawn 7` on this PC). `submit`
+takes `--drawn` and `--link "40 90 --lose 3"`, and `qualify --drawn` trusts a machine for
+drawn runs. The other runners (`stock_leave`, `seats`, `files`, `queries`, `roster`,
+the campaign, long runs) are not farm jobs yet.
+
+Jobs are handed out the most urgent first (`--priority`, `FARM_PRIORITY`), then to the
+owner who has fewest flying, then the oldest. `farm.py cancel WHAT --state S` calls off an
+owner's jobs or those whose folder names begin so. `status.json` in `S` has the machines
+and the queue.
+
+## Flying on it
+
+    python tools/farm/farm.py submit --state S --bin BIN --out OUT --build "abc123 (name)" \
+        --lists <shared folder> --wait TAG 1:controls:stock 1:controls:ours
+    python tools/farm/farm.py status --state S
+
+`n:scene:server[:other]` and the folder names are those of the shared `pool.py`, so the
+same grading works on them. `--lists` holds a submission to the scenes listed as the same
+undrawn (`undrawn-scenes`) and their speeds (`speed-scenes`). `--machine NAME` gives the
+jobs to one machine. The programs in `BIN` and the runner of this worktree are sent along
+by hash, so every machine flies the same. Only `stock_controls.py` scenes go to the farm.
+
+A recording that cannot be handed over stays in the worker's `results` folder and goes
+later, also after either side was started again.
+
+A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
+for it; its window says by how much. The worker keeps the programs and tools of the last
+three submissions and drops older ones.
+
+A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
+up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
+any scene and a speed up to 4 may be submitted, for proving one.
+
+`run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
+days up) and `machine trusted`.
+
+## A new machine is not yet trusted
+
+Its results count only after it has flown known scenes with the known verdicts on both
+servers, and those of this PC's original:
+
+    python tools/farm/farm.py qualify KITCHEN --state S --bin BIN --out OUT --reference RUNS
+
+It flies `controls`, `deaths` and `ram` three times on each server on that machine and
+grades every run against three runs of the original flown on this PC at speed 1, in
+`RUNS` (folders `*-controls-stock-*` and so on, same programs and runner), as
+`compare_drawn.py` judges a faster clock. Without those it is never trusted. A run that
+does not match is flown once more before it counts (points scatter on the original too);
+both are listed.
+
+Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says
+nothing about speed 1, and the other way round. `machine trusted` in `run.json` goes by
+the job's speed. Qualify again after its Windows or hardware changes.
+
+## Who is let in, and what a worker will do
+
+- Workers only call out. The scheduler listens on one address, a private one, and drops
+  anything from outside `127/8`, `10/8`, `172.16/12` and `192.168/16`. No router changes.
+- Every request and every answer is signed (HMAC-SHA256) with the machine's own key, with
+  a time and a number used once. Nothing is encrypted: somebody listening on the house's
+  network can see the game files and recordings go by, not forge them.
+- The scheduler looks at the signature, the time and, for a recording, whose job it is
+  before it reads what was sent, and reads two recordings at once at most.
+- Unsigned: only the download of Python and the farm's code, while a pairing is open, and
+  the pairing itself, which proves the join file's secret without sending it.
+- The lasting key is made from that secret and a number from each side. A copy of the join
+  file kept after use, together with a recording of the pairing from the network, would
+  give the key: delete the copies.
+- A job is data: scene, server, speed, hashes. The worker builds the command itself and
+  runs only our runner. But the runner and programs come from the scheduler, so **whoever
+  controls the scheduler's PC, or holds a worker's key, can run programs on that worker.**
+  `farm.py forget NAME` ends a key.
+- Games run on the worker's loopback with `--no-master`; every game copy's master server
+  file is written as `127.0.0.1` by the worker itself.
+- The game files go only to machines Steve pairs. They are never in the repository.
+
+## What is shown, and what is not
+
+Measured 2026-12-28 on the scheduler's own PC, worker and scheduler over loopback, three
+fights at once, joined with the join file as a new machine would be:
+
+- The game (14,222 files, 559 MB) reached the worker in about a minute; its folder is then
+  about 710 MB.
+- `qualify`: `controls`, `deaths` and `ram`, three runs on each server. Ours against the
+  farm's original 9 of 9 `MATCHED`, the farm's original against three runs flown the usual
+  way on the same PC 9 of 9 `MATCHED`.
+- `stop-worker.cmd` in the middle of a fight, and killing only the worker's process: no
+  game, server or runner was left either time.
+
+- 18 fights handed in with `farm.py pool` to this PC's local worker, among other sessions' fights in
+  the shared slots: all flew, 18 of 18 `MATCHED`, longest halt 362 ms.
+
+**Not tried:** a second PC at all; a PC without the game ever installed (the game should
+need no registry key, since on this PC its key holds no values and it uses its own folder);
+a PC with nobody logged in; the pause while somebody uses the machine; speed above 1 on
+the farm; the real network between two PCs; the firewall rule; a virus scanner.

@@ -28,9 +28,17 @@ SEEDS = [1, (101, 201), (102, 202), (103, 203), (104, 204), (105, 205), (106, 20
          (107, 207), (108, 208), (109, 209)]
 
 
+def possible(lose, burst):
+    """Whether so much can be lost in runs of that length: a run would have to start more
+    often than there are packets between two of them."""
+    return burst <= 1 or lose >= 1 or lose <= burst * (1 - lose) + 1e-9
+
+
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
                  lose=0.0, record=None, dup=0.0, burst=1.0, cut=None):
+        if not possible(lose, burst):
+            raise ValueError(f"{lose:.0%} lost cannot come in runs of {burst:g} packets")
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
         self.front = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.front.bind((address, listen))

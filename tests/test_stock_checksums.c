@@ -70,6 +70,58 @@ TEST(manifest_accepts_a_stock_client)
     }
 }
 
+/* The last check, of the multiplayer scripts and the folders two deep in them. */
+TEST(the_multiplayer_scripts_are_judged)
+{
+    static bc_manifest_t m;
+    char wrong[256];
+    ASSERT(load_answers());
+    ASSERT(bc_manifest_load(&m, SC_MANIFEST));
+    ASSERT_EQ_INT(m.dir_count, BC_MANIFEST_MULTIPLAYER + 1);
+    const bc_manifest_dir_t *dir = &m.dirs[BC_MANIFEST_MULTIPLAYER];
+    const sc_answer_t *a = &g_answers[4];
+    ASSERT_EQ_INT(bc_checksum_final_validate(a->data, a->len, dir, wrong, sizeof(wrong)),
+                  CHECKSUM_OK);
+
+    /* A changed file, at the top and two folders down: each is named. */
+    int tried = 0;
+    for (int s = -1; s < dir->subdir_count; s++) {
+        const bc_manifest_file_t *f = s < 0 ? &dir->files[0] : &dir->subdirs[s].files[0];
+        static u8 copy[SC_MAX];
+        memcpy(copy, a->data, (size_t)a->len);
+        for (int at = 6; at + 8 <= a->len; at++) {
+            u32 name, content;
+            memcpy(&name, copy + at, 4);
+            memcpy(&content, copy + at + 4, 4);
+            if (name != f->name_hash || content != f->content_hash) continue;
+            copy[at + 4] ^= 1;
+            ASSERT_EQ_INT(bc_checksum_final_validate(copy, a->len, dir, wrong,
+                                                     sizeof(wrong)),
+                          CHECKSUM_FILE_MISMATCH);
+            ASSERT(strncmp(wrong, "scripts/Multiplayer/", 20) == 0);
+            ASSERT(strstr(wrong, f->name) != NULL);
+            tried++;
+            break;
+        }
+    }
+    ASSERT_EQ_INT(tried, dir->subdir_count + 1);
+
+    /* One file more than we know of is let be; one less is not. */
+    bc_manifest_dir_t *d = &m.dirs[BC_MANIFEST_MULTIPLAYER];
+    d->file_count--;
+    ASSERT_EQ_INT(bc_checksum_final_validate(a->data, a->len, d, wrong, sizeof(wrong)),
+                  CHECKSUM_OK);
+    d->file_count++;
+    bc_manifest_file_t *added = &d->files[d->file_count++];
+    *added = d->files[0];
+    added->name_hash ^= 1;
+    ASSERT_EQ_INT(bc_checksum_final_validate(a->data, a->len, d, wrong, sizeof(wrong)),
+                  CHECKSUM_FILE_MISSING);
+    d->file_count--;
+    ASSERT_EQ_INT(bc_checksum_final_validate(a->data, a->len - 3, d, wrong,
+                                             sizeof(wrong)), CHECKSUM_PARSE_ERROR);
+}
+
 TEST(folder_hash_covers_the_whole_path)
 {
     static const char *const paths[SC_ROUNDS] = {
@@ -246,6 +298,17 @@ TEST(refused_player_is_told_unreadable_answer)
     ASSERT(strcmp(s.why, "scripts") == 0);
 }
 
+/* A changed multiplayer script: the last byte but one is in the last file's hash. */
+TEST(refused_player_is_told_wrong_multiplayer_script)
+{
+    sc_seen_t s;
+    ASSERT(run_case(6, 4, 0, &s));
+    ASSERT_EQ_INT(s.asked, 0xFF);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strncmp(s.why, "scripts/Multiplayer/", 20) == 0);
+    ASSERT(!s.settings);
+}
+
 TEST(refused_player_is_told_our_version)
 {
     sc_seen_t s;
@@ -266,6 +329,8 @@ TEST(refused_player_is_told_unreadable_last_answer)
 
 TEST_MAIN_BEGIN()
     RUN(manifest_accepts_a_stock_client);
+    RUN(the_multiplayer_scripts_are_judged);
+    RUN(refused_player_is_told_wrong_multiplayer_script);
     RUN(folder_hash_covers_the_whole_path);
     RUN(server_admits_a_stock_client);
     RUN(refused_player_is_told_wrong_file);

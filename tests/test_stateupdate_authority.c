@@ -5,6 +5,7 @@
 #include "openbc/game_events.h"
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 
 #include <math.h>
 #include <string.h>
@@ -17,16 +18,17 @@
 /* Minimal ObjCreateTeam with parseable ship blob header. */
 static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_id)
 {
-    u8 blob[64];
+    u8 blob[256];
     memset(blob, 0, sizeof(blob));
-    blob[0] = 0x01; blob[1] = 0x00; blob[2] = 0x00; blob[3] = 0x00;
+    blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;   /* a ship */
     {
         i32 obj_id = bc_make_ship_id(owner_slot);
         memcpy(blob + 4, &obj_id, 4);
     }
     blob[8] = 1; /* species_id */
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
-                                       blob, 21);
+                                       blob,
+                                       test_ship_systems(blob, (int)sizeof(blob)));
 }
 
 static int build_owner_stateupdate(i32 object_id,
@@ -95,7 +97,7 @@ TEST(stateupdate_downstream_is_server_shaped)
 
     /* Ensure both peers have ships so the 10 Hz lane broadcaster is active. */
     {
-        u8 spawn_a[96], spawn_b[96];
+        u8 spawn_a[320], spawn_b[320];
         int len_a = build_synthetic_spawn(spawn_a, sizeof(spawn_a), 0, 0);
         int len_b = build_synthetic_spawn(spawn_b, sizeof(spawn_b), 1, 1);
         CHECK(len_a > 0);

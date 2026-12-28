@@ -6,6 +6,18 @@
 
 CodeRabbit automatically reviews every push to an open PR. The review process is autonomous — fixes are applied iteratively until CodeRabbit is satisfied and CI passes. No human intervention needed until the final approval step.
 
+## Copilot Reviews Too
+
+Every PR is also reviewed by GitHub Copilot. It is not started by a push: ask for it when the PR is opened, and again after a push with substantial changes:
+
+```bash
+PR=123   # the number of the pull request
+gh api -X POST "repos/SandboxServers/OpenBC/pulls/$PR/requested_reviewers" \
+  -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
+```
+
+Its comments are checked and fixed like CodeRabbit's. When CodeRabbit is rate limited for long (about half an hour), a PR does not wait for its next look: green builds and all comments made so far dealt with are enough.
+
 ## The Loop
 
 ### 1. Push a commit

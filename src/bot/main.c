@@ -62,6 +62,7 @@ typedef struct {
     int  moves[RC_MAX_SHIPS];       /* its transform_updates when last looked at */
     u32  moved_ms[RC_MAX_SHIPS];    /* when it was last told to be somewhere */
     u32  died_ms[RC_MAX_SHIPS];     /* 0 = alive */
+    int  made[RC_MAX_SHIPS];        /* the ship that is the time of */
     int  follow_id;           /* number of the player who gave the order, or -1 */
     char target[32];          /* only this player's ship, if set */
     int  power;               /* all power sliders, percent; 0 = as they are */
@@ -154,8 +155,9 @@ static void watch_ships(bot_t *b, u32 now)
             b->moves[i] = s->transform_updates;
             b->moved_ms[i] = now;
         }
-        if (!s->present || !s->exploding) b->died_ms[i] = 0;
-        else if (b->died_ms[i] == 0) b->died_ms[i] = now;
+        if (!s->present || !s->exploding || b->made[i] != s->made) b->died_ms[i] = 0;
+        b->made[i] = s->made;
+        if (s->present && s->exploding && b->died_ms[i] == 0) b->died_ms[i] = now;
     }
 }
 

@@ -132,15 +132,15 @@ TEST(file_hash_deterministic)
 
 TEST(manifest_load_vanilla)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
-    ASSERT_EQ_INT(m.dir_count, 4);
+    ASSERT_EQ_INT(m.dir_count, 5);
     ASSERT_EQ(m.version_hash, 0x7E0CE243);
 }
 
 TEST(manifest_dir_hashes)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 0: scripts/ */
     ASSERT_EQ(m.dirs[0].dir_name_hash, 0x4DAFCB2F);
@@ -152,7 +152,7 @@ TEST(manifest_dir_hashes)
 
 TEST(manifest_file_count)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 0: 1 file (App.pyc) */
     ASSERT_EQ_INT(m.dirs[0].file_count, 1);
@@ -164,7 +164,7 @@ TEST(manifest_file_count)
 
 TEST(manifest_known_hashes)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* App.pyc in round 0 */
     ASSERT_EQ(m.dirs[0].files[0].name_hash, 0x373EB677);
@@ -176,7 +176,7 @@ TEST(manifest_known_hashes)
 
 TEST(manifest_subdirs)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 2 has 1 subdir: Hardpoints */
     ASSERT_EQ_INT(m.dirs[2].subdir_count, 1);
@@ -186,7 +186,7 @@ TEST(manifest_subdirs)
 
 TEST(manifest_find_file)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Find App.pyc by hash */
     const bc_manifest_file_t *f = bc_manifest_find_file(&m.dirs[0], 0x373EB677);
@@ -198,7 +198,7 @@ TEST(manifest_find_file)
 
 TEST(manifest_find_subdir)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Find Hardpoints subdir */
     const bc_manifest_subdir_t *sd = bc_manifest_find_subdir(&m.dirs[2], 0xCAAFFDD4);
