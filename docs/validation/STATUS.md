@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**23 of 344 checks are closed.** 360 runs are on record.
+**23 of 344 checks are closed.** 369 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 18 | 15 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 16 | 17 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **158** | **160** | **8** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **156** | **162** | **8** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -141,6 +141,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: one client delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
+| END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
+| END-06 | Contributor leaves, switches team, changes ship or dies before victim | The one who did damage leaves or dies before the victim: same score messages (contribleaves, contribdies 1, three pairs each). Not tried: changing team or ship first, three players. |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
@@ -247,15 +249,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| roster-p3 | JOIN-17 | 2026-12-28 | work/m1-host, quiet line | Matched | every message 0 the same: receivers, numbers, names, order and how often |
-| waiting-q3 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
-| seats-r1 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| seats-r2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| seats-r3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| seats-h1 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
-| seats-h2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
-| seats-h3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
-| oa-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
 | ob-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
 | oc-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
 | pa-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
@@ -267,3 +260,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | qa-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
 | qb-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
 | qc-results-actions | END-10 | 2026-12-28 | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
+| sa-matesram | END-05 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
+| sb-matesram | END-05 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
+| sc-matesram | END-05 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
+| sa-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
+| sb-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
+| sc-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
+| sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
+| sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
+| sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
