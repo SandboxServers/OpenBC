@@ -284,6 +284,22 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x0E | StartCloak — correlate 0x0E with stock captures and the dispatcher or mission script | In none of the recordings of either server. Nothing in the original posts the event that would send it (read from the rebuilt source); cloaking travels in the state update's flag. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). |  |
 | TX-0x0F | StopCloak — correlate 0x0F with stock captures and the dispatcher or mission script | In none of the recordings of either server. Nothing in the original posts the event that would send it (read from the rebuilt source); decloaking travels in the state update's flag. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). |  |
 
+## Rules of the original
+
+From [rules/](rules). The counts say what has been read and compared, not how much is left.
+
+| Stream | Rules | Not there | Decides differently | Unread | Same | Flown on both | Agreed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| combat | 3 | 2 | 2 | 1 |  |  |  |
+| messages | 8 |  | 4 | 1 | 3 | 3 | 2 |
+
+### High priority, not settled
+
+| Rule | | There | Decides |
+|---|---|---|---|
+| combat-phaser-start-range | A bank that is not firing starts only at a point within 700 units of it; one that fires is not held to it | no | differs |
+| combat-phaser-generator | No bank fires when its discharge factor (0.35 at low, else 1) is more than the power plant's output times its condition | no | differs |
+
 ## Latest runs
 
 | Run | Check | Date | Build | Result | |
