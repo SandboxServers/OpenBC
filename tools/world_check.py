@@ -35,7 +35,7 @@ EDGE = 3.0                  # seconds at a ship's beginning and end in which it 
 SAME_CYCLE = 0.05           # seconds; lines this close were written in one go
 # How many systems the pilot lists for a ship of each type flown in the scenes, measured
 # from the recordings (every one of some 300,000 samples), and the shield faces.
-WHOLE = {3: 34, 5: 33, 7: 24}
+WHOLE = {3: 34, 5: 33, 6: 16, 7: 24, 8: 26}
 FACES = 6
 PART_LINES_LOST = 0.02      # of a record's samples may lack them: a log cut mid-write
 FRESH_ROW = 3.0             # seconds; older, a game is no longer listing ships
@@ -601,7 +601,9 @@ def cut_short(name, i, since, ended, said, seen, over):
     alive = [t for t, living in seen if living and since < t <= ended]
     ends = [t for t in over if since < t <= ended]
     # Over just before the step: what the step before still listed was a row a moment old.
-    if not alive and any(since - FRESH_ROW < t <= since for t in over):
+    before = [t for t in over if since - FRESH_ROW < t <= since]
+    if (not alive and before
+            and not any(living and before[-1] < t < since for t, living in seen)):
         return None
     until = max([*alive, *ends[:1]], default=since)
     # Somebody has to have seen how it ended, or nobody knows how long it was: a wreck

@@ -376,7 +376,7 @@ TEST(low_shots_from_ahead_meet_the_bottom_shield)
 }
 
 /* Through a shield that is gone, a shot hurts what is near the hull it meets, not what
- * it was aimed at deep inside. At low power phasers spare the hull for a system. */
+ * it was aimed at deep inside. */
 TEST(shots_stop_at_the_hull)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -388,7 +388,7 @@ TEST(shots_stop_at_the_hull)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, 60.0f }, { aim.x, aim.y, aim.z - 10.0f },
-                       100.0f, 0.15f, false, false };
+                       100.0f, 0.15f, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));    /* from above */
     ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
     ASSERT(ship.subsystem_hp[sensors] == cls->subsystems[sensors].max_condition);
@@ -396,11 +396,10 @@ TEST(shots_stop_at_the_hull)
     /* Straight up from below, the sensors are right behind the hull. */
     shot.from = (bc_vec3_t){ aim.x, aim.y, -60.0f };
     shot.to = (bc_vec3_t){ aim.x, aim.y, 10.0f };
-    shot.spare_hull = true;
     f32 hull = ship.hull_hp;
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] < cls->subsystems[sensors].max_condition);
-    ASSERT(ship.hull_hp == hull);
+    ASSERT(ship.hull_hp == hull - 100.0f);    /* a system does not spare the hull */
 
     shot.from = (bc_vec3_t){ 0.0f, 60.0f, 9.0f };
     shot.to = (bc_vec3_t){ 0.0f, -60.0f, 9.0f };
@@ -419,11 +418,11 @@ TEST(hits_count_with_their_full_strength)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false, true };
+                       100.0f, 0.15f, false };
 
-    /* No shields, and only a system hurt: it counts all the same. */
+    /* No shields, hull and system hurt: the points count the hit once. */
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
-    ASSERT(ship.hull_hp == cls->hull_hp);
+    ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
     ASSERT(hits.shields == 0.0f && hits.hull == 100.0f);
 
     /* A shield at half strength lets 12 % through. */
@@ -437,7 +436,6 @@ TEST(hits_count_with_their_full_strength)
     /* More than the ship had left: all of it, and the 90 it had no health for again */
     bare_galaxy(&ship, cls);
     bc_ship_set_hull_hp(&ship, cls, 10.0f);
-    shot.spare_hull = false;
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(!ship.alive && hits.hull == 190.0f);
 }
@@ -474,7 +472,7 @@ TEST(damage_left_over_hits_again)
     ship.subsystem_hp[sensors] = 30.0f;
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false, false };
+                       100.0f, 0.15f, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] == 0.0f);
     ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
@@ -492,7 +490,7 @@ TEST(the_last_blow_counts_whole)
     ship.subsystem_hp[core] = 550.0f;
     bc_vec3_t aim = cls->subsystems[core].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       1400.0f, 0.2f, true, false };
+                       1400.0f, 0.2f, true };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(!ship.alive);
     ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
@@ -511,7 +509,7 @@ TEST(damage_left_over_behind_a_shield)
         for (int i = 0; i < 6; i++) ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
         ship.subsystem_hp[sensors] = 30.0f;
         bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                           1000.0f, 0.6f, torpedo != 0, false };
+                           1000.0f, 0.6f, torpedo != 0 };
         ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
         ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
         printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);

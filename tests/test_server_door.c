@@ -4,6 +4,8 @@
 #include "openbc/handshake.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/game_builders.h"
+#include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
@@ -145,6 +147,45 @@ static void close_server(void)
         goto done; \
     } \
 } while (0)
+
+/* Comes in from an address of its own and returns the seat it got, -1 for none. */
+static int sits_down(int host)
+{
+    const bc_addr_t from = { htonl(0x7F000000u + (u32)host), htons(SD_PORT + 1) };
+    bc_handle_connect(&from, (u32)host);
+    return bc_peers_find(&g_peers, &from);
+}
+
+static void leaves(int seat, bool had_flown)
+{
+    if (had_flown) g_peers.peers[seat].object_id = bc_make_ship_id(seat - 1);
+    bc_handle_peer_disconnect(seat, false);
+}
+
+/* SPAWN-08: a newcomer in the seat of who just left is not seen by a screen that still
+ * has the wreck, so that seat is passed over while another is free. */
+TEST(a_seat_just_left_is_passed_over)
+{
+    ASSERT(open_server(3));
+    CHECK(sits_down(11) == 1 && sits_down(12) == 2);
+    leaves(1, true);
+    CHECK(sits_down(13) == 3);          /* not the lowest: that one was just left */
+    CHECK(sits_down(14) == 1);          /* the last one is given at once */
+    CHECK(sits_down(15) == -1);
+    leaves(2, true);
+    Sleep(20);
+    leaves(1, true);
+    CHECK(sits_down(16) == 2);          /* both just left: the one left longer */
+    CHECK(sits_down(17) == 1);
+    leaves(1, true);
+    leaves(2, false);                   /* never had a ship: nothing to rest from */
+    CHECK(sits_down(18) == 2);
+    leaves(2, false);
+    g_peers.vacated_ms[1] -= BC_SEAT_REST_MS + 1;
+    CHECK(sits_down(19) == 1);          /* rested: the lowest again */
+done:
+    close_server();
+}
 
 TEST(full_server_says_so)
 {
@@ -608,6 +649,7 @@ done:
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
+    RUN(a_seat_just_left_is_passed_over);
     RUN(full_server_says_so);
     RUN(refused_player_can_try_again);
     RUN(between_rounds_a_player_waits);

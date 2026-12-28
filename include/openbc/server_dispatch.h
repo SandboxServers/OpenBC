@@ -52,6 +52,9 @@ bool bc_world_step(int slot, f32 dt);
 /* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
 void bc_lose_leaving_ship(int slot);
 
+/* A trial: a newcomer gets the seat, whose last wreck may still burn on others' screens. */
+void bc_clear_seat_wreck(int slot);
+
 /* Pull at the ship a player holds in a tractor beam, if any, for dt. */
 void bc_tractor_hold_step(int slot, f32 dt);
 
