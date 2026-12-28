@@ -7,6 +7,5 @@
  "shields": {"speed": 4, "halt_ms": 750},
  "match": {"speed": 2, "halt_ms": 1250},
  "cloaks": {"speed": 4, "halt_ms": 2500},
- "restartwreck": {"speed": 4, "halt_ms": 1500},
  "starbaseliving": {"speed": 4, "halt_ms": 750}
 }

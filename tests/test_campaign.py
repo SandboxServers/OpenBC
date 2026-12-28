@@ -28,7 +28,10 @@ def main():
         write("server.log", line(0, "ship", "Gamma", "1"))  # not a player
         write("steps.json", json.dumps([{"what": "leave Beta"}, {"what": "hold"}]))
         got = stats(folder)
+        write("steps.json", json.dumps([{"what": "leave Beta"}, {"what": "crowd 1 120 x"}]))
+        crowded = stats(folder)["dropped"]
     want = {"player_s": 90, "joins": 3, "failed": 1, "ships": 2, "dropped": 1}
+    assert crowded == 0, crowded    # the second was a bot that was to leave
     print("ok  " if got == want else f"FAIL {got}", "players, joins, ships and drops")
     print(f"{int(got == want)}/1 passed")
     return 0 if got == want else 1

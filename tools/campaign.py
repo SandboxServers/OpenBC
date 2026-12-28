@@ -79,8 +79,11 @@ def stats(folder):
     steps = os.path.join(folder, "steps.json")
     if os.path.exists(steps):
         with open(steps, encoding="utf-8") as f:
-            ordered = sum(s["what"].split(" ")[0] in ("leave", "drop", "close", "knock")
-                          for s in json.load(f))
+            for words in (s["what"].split(" ") for s in json.load(f)):
+                if words[0] in ("leave", "drop", "close", "knock"):
+                    ordered += 1
+                elif words[0] == "crowd":   # its bots leave by themselves
+                    ordered += int(words[1])
     return {"player_s": round(player_s), "joins": len(logs), "failed": failed,
             "ships": len(ships), "dropped": max(0, removed - ordered)}
 
@@ -234,7 +237,9 @@ class Campaign:
                         ("NO COMPARISON", "DIFFERENT", "INCONCLUSIVE", "MATCHED")
                         if line.startswith(w)), "no verdict")
         if verdict not in ("MATCHED", "INCONCLUSIVE"):
-            odd.append(verdict)
+            why = next((line for line in r.stdout.splitlines()
+                        if line.startswith("NO COMPARISON")), verdict)
+            odd.append(why.split(" (", 1)[0][:140])
         with self.lock:
             self.used(bytes_)
         row.update({"start": start, "pair": name, "scene": scene, "speed": speed, "seed": "-",
