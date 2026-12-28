@@ -1237,6 +1237,64 @@ TEST(repair_no_duplicates)
 
 /* === Run all tests === */
 
+/* A system made of parts that are all disabled is disabled; a part exactly at its
+ * threshold is not. */
+TEST(disabled_is_below_the_threshold_or_every_part)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int engines = find_subsystem_by_type(cls, "impulse_engine");
+    ASSERT(engines >= 0);
+    const bc_subsystem_def_t *e = &cls->subsystems[engines];
+    ASSERT(e->disabled_pct > 0.0f);
+
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct;
+    ASSERT(bc_ship_engine_power(&ship, cls) > 0.0f);
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct * 0.99f;
+    ASSERT(bc_ship_engine_power(&ship, cls) == 0.0f);
+
+    /* The phasers' own condition is whole, every bank is gone: no power drawn. */
+    int entry = find_ser_entry_for_type(cls, "phaser");
+    ASSERT(entry >= 0);
+    const bc_ss_entry_t *g = &cls->ser_list.entries[entry];
+    ASSERT(g->child_count > 1);
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);
+    for (int c = 1; c < g->child_count; c++) ship.subsystem_hp[g->child_hp_index[c]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);         /* one bank still works */
+    ship.subsystem_hp[g->child_hp_index[0]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 0.0f);
+}
+
+TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    int entry = find_ser_entry_for_type(cls, "cloak");
+    int shield = find_subsystem_by_type(cls, "shield");
+    ASSERT(entry >= 0 && shield >= 0);
+    ASSERT(bc_cloak_start(&ship, cls));
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 1.0f, 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_CLOAKED);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], false) >= 0);
+
+    ship.subsystem_hp[cls->ser_list.entries[entry].hp_index] = 1.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    bc_cloak_tick(&ship, ship.efficiency[entry], 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_DECLOAKING);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 0.0f, 0.1f);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
@@ -1297,4 +1355,6 @@ TEST_MAIN_BEGIN()
     RUN(repair_auto_queue_takes_anything_damaged);
     RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);
+    RUN(disabled_is_below_the_threshold_or_every_part);
+    RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
 TEST_MAIN_END()
