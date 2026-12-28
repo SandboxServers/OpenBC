@@ -148,6 +148,35 @@ def busy_screen():
     return state.value in (2, 3, 4)     # busy, full-screen Direct3D, presentation
 
 
+def screen_locked():
+    """The input desktop is not ours to open while the screen is locked. Behind a screen
+    saver it is, but it is another one, and no game can start its 3D graphics then."""
+    if os.name != "nt":
+        return False
+    user32 = ctypes.windll.user32
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    desktop = user32.OpenInputDesktop(0, False, 0x101)      # to read, to switch
+    if not desktop:
+        return True
+    name = ctypes.create_unicode_buffer(64)
+    known = user32.GetUserObjectInformationW(ctypes.c_void_p(desktop), 2, name,
+                                             ctypes.sizeof(name), None)
+    user32.CloseDesktop(ctypes.c_void_p(desktop))
+    return bool(known) and name.value != "Default"
+
+
+def can_draw_now():
+    """Drawn fights need somebody's desktop, there and not locked."""
+    return not nobody_can_sit_here() and not screen_locked()
+
+
+def keep_screen_on(on):
+    """No screen saver and no dark screen while this thread asks for it; Windows forgets
+    it with the thread, and no setting is changed."""
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000003 if on else 0x80000000)
+
+
 def on_battery():
     if os.name != "nt":
         return False
@@ -184,15 +213,21 @@ def links_work(folder):
                 os.remove(path)
 
 
-def preflight(folder, config, game_mb=700):
-    """(what keeps this machine from flying, what to know about it)."""
-    wrong, notes = [], []
+def unfit(folder):
+    """What keeps this machine from ever flying, as it is."""
+    wrong = []
     if os.name != "nt":
         wrong.append("the game runs on Windows only")
     elif sys.getwindowsversion().major < 10:
         wrong.append("Windows 10 or 11 is needed")
     if not links_work(folder):
         wrong.append("this disk has no hard links: every seat would be a full copy")
+    return wrong
+
+
+def preflight(folder, config, game_mb=700):
+    """(what keeps this machine from flying, what to know about it)."""
+    wrong, notes = unfit(folder), []
     free = shutil.disk_usage(folder).free / 1e9
     need = config["min_free_disk_gb"] + game_mb / 1000
     if free < need:
@@ -269,7 +304,8 @@ class Scheduler:
 
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
-DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+# "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
+DEFAULTS = {"slots": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -282,6 +318,7 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.unfit = []         # set by work(): no job is taken while anything is here
         self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
@@ -318,10 +355,14 @@ class Worker:
         """A bundle's files, all of them here and checked."""
         with self.fetching:
             known = self.store.bundle_path(mark)
+            data = None
             if os.path.exists(known):
                 with open(known, "rb") as f:
                     data = f.read()
-            else:
+                if wire.sha(data) != mark:      # damaged here: asked for again
+                    wire.remove(known)
+                    data = None
+            if data is None:
                 data = self.scheduler.ask("GET", f"/v1/bundle/{mark}")
             files = wire.manifest(data, mark)
             missing = {one: size for one, size in files.values()
@@ -329,16 +370,12 @@ class Worker:
             if missing:
                 # The list first, marked unfinished: what has come stays when the line
                 # breaks, and only the rest is asked for next time.
-                os.makedirs(os.path.dirname(known), exist_ok=True)
-                with open(known, "wb") as f:
-                    f.write(data)
+                wire.write_bytes(known, data)
                 open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
                 self.download(wire.batches(missing))
-            os.makedirs(os.path.dirname(known), exist_ok=True)
-            with open(known, "wb") as f:
-                f.write(data)
+            wire.write_bytes(known, data)
             if os.path.exists(known + ".partial"):
                 os.remove(known + ".partial")
         return files
@@ -418,9 +455,12 @@ class Worker:
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:
-                used.update(one for one, _ in wire.read_json(known)["files"].values())
-            else:
-                os.remove(known)
+                try:
+                    used.update(one for one, _ in wire.read_json(known)["files"].values())
+                    continue
+                except (ValueError, KeyError, TypeError):
+                    pass        # damaged: asked for again when it is wanted
+            os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
                 wire.remove(blob)
@@ -460,7 +500,9 @@ class Worker:
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
-        argv += ["--other", job["other"], "--minimize", "--build", job["build"],
+        if not (job["draw"] and self.config["show"]):
+            argv.append("--minimize")
+        argv += ["--other", job["other"], "--build", job["build"],
                  "--link-seed", str(job["seed"])]
         link = job["link"]
         if "delay" in link:
@@ -484,7 +526,9 @@ class Worker:
 
     def run_once(self, argv, env, cwd, console, stop, seconds):
         """The runner's exit code, or None if it was ended."""
-        flags = 0x4000 if os.name == "nt" and self.config["priority"] == "below" else 0
+        flags = 0
+        if os.name == "nt":     # no console window for the runner or what it starts
+            flags = 0x08000000 | (0x4000 if self.config["priority"] == "below" else 0)
         with open(console, "wb") as out:
             tree = Tree()
             process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
@@ -610,14 +654,16 @@ class Worker:
 
     def paused(self):
         """Why no new job is taken now, None if one may be. Running fights finish."""
+        if self.unfit:
+            return "cannot fly: " + "; ".join(self.unfit)
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
                 return "somebody uses this machine"
             if busy_screen():
                 return "something has the whole screen"
-            if on_battery():
-                return "on battery"
+        if on_battery():        # also where nobody sits: a laptop without its cable
+            return "on battery"
         memory = memory_free_mb()
         if memory is not None and memory < self.config["min_free_mem_mb"]:
             return "memory is short"
@@ -645,11 +691,16 @@ class Worker:
             self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
-        free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
-        free_drawn = 0 if why else min(self.config["drawn"] - drawn, MOST - len(self.running))
-        said = {"fields": wire.FIELDS,
-                "free": max(0, min(free, MOST - len(self.running))),
-                "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
+        if self.config["show"]:     # between fights too: a locked screen takes no more
+            keep_screen_on(not on_battery())
+        room = MOST - len(self.running)     # the labs, for both kinds together
+        free_drawn = 0
+        if not why and self.config["drawn"] > drawn and can_draw_now():
+            free_drawn = max(0, min(self.config["drawn"] - drawn, room))
+        free = 0 if why else max(0, min(self.config["slots"] - (len(self.running) - drawn),
+                                        room - free_drawn))
+        said = {"fields": wire.FIELDS, "free": free,
+                "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
@@ -678,6 +729,8 @@ class Worker:
         if os.path.exists(stop):
             os.remove(stop)
         wrong, notes = preflight(self.folder, self.config)
+        # What does not pass by itself: it asks on, and offers nothing.
+        self.unfit = unfit(self.folder)
         for text in notes:
             self.log("note: " + text)
         if wrong:

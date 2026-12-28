@@ -7,8 +7,10 @@ library only.
 
 ## Adding a machine
 
-The machine needs Windows 10 or 11, a logged-in user and about 2 GB of free disk per four
-fights flown at once. Nothing is installed: no Python, no game, no runtime.
+The machine needs Windows 10 or 11, a logged-in user and 6 GB of free disk: joining is
+refused below `min_free_disk_gb` (5) plus the game (0.7). The seats add little (see "One
+copy of the game"), recordings more while they wait. Nothing is installed: no Python, no
+game, no runtime.
 
 Once, on the scheduler's PC (here `S` is `B:\openbc\farm\scheduler`, the address is this
 PC's own in the house, from `ipconfig`):
@@ -54,7 +56,7 @@ Afterwards, in the `openbc-farm` folder beside the file:
 | Work again after a restart or a stop | start `join-KITCHEN.cmd` again |
 | Stop at once | run `stop-worker.cmd` or close the window: nothing is left running |
 | Start it at logon | put a shortcut to the join file in `shell:startup` |
-| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN` |
+| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN --state S` |
 
 `worker.json` there has the limits: `slots` (fights at once; by default a quarter of the
 processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` and
@@ -79,6 +81,44 @@ A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) un
 `qualify` has trusted it for that speed, or drawn. What
 it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
 name is paired anew.
+
+## Drawn fights on a machine somebody uses
+
+A drawn fight needs a desktop, which the worker of a server does not have. A second worker
+runs in a user's logged-on session, with that user's ordinary rights, and takes drawn jobs
+only while the session is there and unlocked. No jobs on battery, for either worker.
+
+    python tools/farm/farm.py kit NAME-drawn --server --drawn 2 --slots 0 --idle-minutes 5 \
+        --first-lab 60 --address 127.0.0.1 --out DIR --state S
+
+then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop.ps1`:
+
+    .\desktop.ps1 -Kit join-NAME-drawn.cmd -User SOMEBODY      # joins and makes the task
+    .\desktop.ps1 -Remove
+
+With `--show 1` the windows are up, side by side, for somebody to watch, and the screen
+saver stays away while the worker runs, except on battery: behind a screen saver no game
+starts its 3D graphics, and one that asks for a password ends the drawn fights. With `--idle-minutes 0` a
+fight starts whether or not somebody uses the machine.
+
+It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
+workers do not know of each other's fights: give the headless one fewer slots. Not yet
+tried on a machine.
+
+## A Linux server
+
+The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
+who may use docker, without any rights in the container. Carry the join file and
+`tools/farm/linux.sh` there, keep the tunnel up, then
+
+    ./linux.sh install join-NAME.cmd     # fetches Proton and the image, joins, starts
+    ./linux.sh status | stop | start
+    ./linux.sh remove [--image]          # everything it put there
+
+The prefix is told to use no graphics and no sound driver. The container shares the
+server's network; the games are held to 127.0.0.1 by `openbc-clock.dll`. Docker starts the
+worker again after a reboot, unless it was stopped. A server is trusted like any other
+machine: after `qualify`.
 
 ## One copy of the game
 
@@ -144,7 +184,8 @@ A recording that cannot be handed over stays in the worker's `results` folder an
 later, also after either side was started again.
 
 A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
-for it; its window says by how much. The worker keeps the programs and tools of the last
+for it; its window says by how much. A scheduler just started answers nothing for its first
+few seconds, so that a request seen before cannot be played to it again. The worker keeps the programs and tools of the last
 three submissions and drops older ones.
 
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
@@ -189,7 +230,7 @@ the job's speed. Qualify again after its Windows or hardware changes.
 - A job is data: scene, server, speed, hashes. The worker builds the command itself and
   runs only our runner. But the runner and programs come from the scheduler, so **whoever
   controls the scheduler's PC, or holds a worker's key, can run programs on that worker.**
-  `farm.py forget NAME` ends a key.
+  `farm.py forget NAME --state S` ends a key.
 - Games run on the worker's loopback with `--no-master`; every game copy's master server
   file is written as `127.0.0.1` by the worker itself.
 - The game files go only to machines Steve pairs. They are never in the repository.

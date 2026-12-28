@@ -20,7 +20,8 @@ import time
 NETWORKS = [ipaddress.ip_network(n) for n in
             ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 PORT = 22190
-SKEW = 90           # seconds a request's time may be off
+SKEW = 90           # seconds a request's time may be behind
+AHEAD = 5           # and ahead: a refused clock is told the right time, and tries again
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
@@ -82,8 +83,9 @@ def response_sign(key, nonce, status, body):
 
 
 class Guard:
-    """Lets a signed request through once. Times before the scheduler's start are refused,
-    so that forgetting the numbers over a restart lets nothing in a second time."""
+    """Lets a signed request through once. One let in before a restart is stamped at most
+    AHEAD after it, so only later times pass: forgetting the numbers over a restart lets
+    nothing in a second time."""
 
     def __init__(self, started=None):
         self.started = int(time.time() if started is None else started)
@@ -103,7 +105,7 @@ class Guard:
         want = _mac(key, "request", method, path, t, nonce, worker, mark)
         if not hmac.compare_digest(want, sign):
             return None
-        if abs(now - int(t)) > SKEW or int(t) < self.started:
+        if not -AHEAD <= now - int(t) <= SKEW or int(t) <= self.started + AHEAD:
             return "clock"
         if (worker, nonce) in self.seen:
             return None
@@ -187,21 +189,27 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_json(path, value):
+def write_bytes(path, data):
+    """Put a file in place in one step, with a staging file of this write's own: another
+    writer of the same file has another."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
-    # A staging file of this write's own: another writer of the same file has another.
     handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
-    with open(handle, "w", encoding="utf-8") as f:
-        json.dump(value, f, indent=1)
+    with open(handle, "wb") as f:
+        f.write(data)
     for attempt in range(50):
         try:
             os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
+                os.remove(staged)
                 raise
             time.sleep(0.05)
+
+
+def write_json(path, value):
+    write_bytes(path, json.dumps(value, indent=1).encode())
 
 
 def read_json(path, default=None):
@@ -249,11 +257,7 @@ class Store:
     def put(self, data):
         mark = sha(data)
         if not self.has(mark, len(data)):
-            path = self.blob(mark)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(f"{path}.{os.getpid()}", "wb") as f:
-                f.write(data)
-            os.replace(f"{path}.{os.getpid()}", path)
+            write_bytes(self.blob(mark), data)
         return mark
 
     def bundle_path(self, mark):
@@ -275,10 +279,7 @@ class Store:
         mark = sha(data)
         path = self.bundle_path(mark)
         if not os.path.exists(path):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "wb") as f:
-                f.write(data)
-            os.replace(path + ".new", path)
+            write_bytes(path, data)
         return mark
 
 

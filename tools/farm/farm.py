@@ -153,6 +153,9 @@ mkdir farm 2>nul
 del python.zip farm.zip
 python\python.exe -E -s -B farm\farm.py join --dir . --kit "%~f0" || goto fail
 :run
+rem A kit for a machine nobody sits at only joins: a task or a service starts the worker,
+rem under the account meant for it and not under whoever installs.
+%SystemRoot%\System32\findstr.exe /b /l /c:"rem server=1" "%~f0" >nul && exit /b 0
 cd /d "%here%" || goto fail
 python\python.exe -E -s -B farm\farm.py work --dir .
 pause
@@ -168,16 +171,22 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes")       # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
              settings=None):
     """settings: worker.json values to start with, of SETTABLE.
     Writes join-NAME.cmd; returns its path."""
-    if not wire.NAME.fullmatch(name):
-        raise ValueError("a machine's name: letters, digits, - and _, at most 32")
+    if not wire.NAME.fullmatch(name) or not wire.safe_name(name):   # no NUL, COM1, ...
+        raise ValueError("a machine's name: letters, digits, - and _, at most 32, and not "
+                         "one Windows keeps for itself")
     wire.parse_address(f"{address}:{port}")
+    keys = os.path.join(state, "keys")
+    for other in os.listdir(keys) if os.path.isdir(keys) else []:
+        if other.lower() == name.lower() + ".key" and other != name + ".key":
+            raise ValueError(f"there is a machine {other[:-4]}: names differ in more "
+                             "than capital letters")
     boot = os.path.join(state, "boot")
     os.makedirs(boot, exist_ok=True)
     python_path = os.path.join(boot, "python.zip")
@@ -450,6 +459,8 @@ def local(state, folder, address, port, gate=None, slots=None, drawn=0, name="th
         os.makedirs(where, exist_ok=True)
         with open(os.path.join(where, file), "w", encoding="ascii") as f:
             f.write(key)
+    # This PC is what others are judged against: never a newcomer, whatever it did before.
+    open(os.path.join(state, "keys", name + ".local"), "w").close()
     wire.write_json(os.path.join(folder, "worker.json"),
                     {"name": name, "scheduler": f"{address}:{port}", "slots": slots,
                      "drawn": drawn,
@@ -594,7 +605,9 @@ def main(argv=None):
             arg("--hours", type=float, default=1.0),
             arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
             arg("--slots", type=int), arg("--drawn", type=int),
-            arg("--idle-minutes", type=int))
+            arg("--idle-minutes", type=int),
+            arg("--first-lab", type=int, help="for a second worker on one machine"),
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)
@@ -664,6 +677,10 @@ def main(argv=None):
         if not wire.NAME.fullmatch(a.name):
             ap.error("no such name")
         os.remove(os.path.join(a.state, "keys", a.name + ".key"))
+        # Another machine of this name is not this PC's own worker: it proves itself.
+        local_mark = os.path.join(a.state, "keys", a.name + ".local")
+        if os.path.exists(local_mark):
+            wire.remove(local_mark)
         print(f"{a.name} is forgotten; delete its folder there to remove it")
     elif a.do == "stop":
         target = a.state or a.dir

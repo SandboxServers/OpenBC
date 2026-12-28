@@ -14,6 +14,7 @@ and what the server browser was told. Loopback only.
 import argparse
 import json
 import os
+import struct
 import subprocess
 import sys
 import time
@@ -31,8 +32,10 @@ STAGES = (("set up", 0), ("another comes", SECOND_JOINS), ("ready", FIRST_READY)
 READY = "2a20"
 # Not compared: state updates, which go by the frame.
 NOISE = (0x1C,)
-# What must be there on both sides before two runs can be called the same.
-NEEDED = ("First", "Second", "browser")
+# What must be there on both sides before two runs can be called the same: each was sent
+# something when it should have been, and the server list answered all three times.
+NEEDED = (("First", "set up"), ("First", "ready"), ("Second", "another comes"))
+ASKED = 3
 
 
 def said(record):
@@ -60,19 +63,36 @@ def script(first, second, ship):
     return "".join(f"{when:.3f}\tC>S\t{who}\tr\t{m}\n" for when, who, m in lines)
 
 
+def evened(data):
+    """The message without what differs between any two runs of one server."""
+    data = bytearray(data)
+    if data[0] == 0x00:                     # settings: the game's clock
+        data[1:5] = bytes(len(data[1:5]))
+    elif data[0] == 0x35 and len(data) == 9:    # the game's end, on that clock
+        data[5:] = bytes(4)
+    elif data[0] == 0x17 and len(data) == 18:   # the event's destination, a number of
+        data[13:17] = bytes(4)                  # the sender's that the receiver writes over
+    elif data[0] == 0x03 and len(data) >= 40:   # a ship: the original's turn has a tail
+        for at in (28, 32, 36):                 # of up to a ten-thousandth where it is nought
+            if abs(struct.unpack_from("<f", data, at)[0]) < 1e-3:
+                data[at:at + 4] = bytes(4)
+    return data.hex()
+
+
 def heard(out):
-    """What each client was sent, by stage: the messages' kinds in order, and whole those
-    that do not carry a clock."""
-    clients = {"First": {}, "Second": {}}
+    """What each client was sent, by stage: each message in order, whether it came
+    reliably ("r") or not ("-"), and its bytes."""
+    clients = {"First": {}, "Second": {}, "delivery recorded": False}
     with open(out, encoding="ascii") as f:
         for line in f:
-            when, way, who, _, data = line.rstrip("\n").split("\t")
+            when, way, who, kind, data = line.rstrip("\n").split("\t")
             data = bytes.fromhex(data)
             if way != "S>C" or not data or data[0] in NOISE:
                 continue
             stage = [name for name, at in STAGES if float(when) >= at - 0.5][-1]
             client = clients["First" if who == "0" else "Second"]
-            client.setdefault(stage, []).append(f"0x{data[0]:02X}/{len(data)}")
+            client.setdefault(stage, []).append(f"{kind} {evened(data)}")
+            clients["delivery recorded"] |= kind == "r"
     return clients
 
 
@@ -106,10 +126,19 @@ def scene(table, a):
 
 
 def differences(stock, ours):
-    lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
-             for what in NEEDED if not run.get(what)]
+    lines = [f"{side}: {who} was sent nothing at \"{stage}\""
+             for side, run in (("original", stock), ("ours", ours))
+             for who, stage in NEEDED if not run.get(who, {}).get(stage)]
+    for side, run in (("original", stock), ("ours", ours)):
+        answers = run.get("browser") or []
+        if len(answers) != ASKED or any(x.get("numplayers") is None for x in answers):
+            lines.append(f"{side}: the server list did not answer {ASKED} times")
     lines += [f"{who}: the replay failed" for who, run in (("original", stock), ("ours", ours))
               if run.get("replay") != 0]
+    # A replay from before it wrote this down says "-" for every message.
+    lines += [f"{who}: how the messages came was not recorded"
+              for who, run in (("original", stock), ("ours", ours))
+              if not run.get("delivery recorded")]
     for who in ("First", "Second"):
         for stage, _ in STAGES:
             a, b = stock.get(who, {}).get(stage, []), ours.get(who, {}).get(stage, [])
@@ -122,7 +151,10 @@ def differences(stock, ours):
 
 def read_run(folder):
     with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
-        return json.load(f)
+        run = json.load(f)
+    # What was heard is read again, so a run made by an older tool compares alike.
+    out = os.path.join(folder, "heard.tsv")
+    return {**run, **heard(out)} if os.path.exists(out) else run
 
 
 def main():

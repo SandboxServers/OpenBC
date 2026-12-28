@@ -461,7 +461,7 @@ static i32 g_base_deaths;      /* how often the starbase has died this round */
 static int seat_of_name(const char *name)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state >= PEER_IN_GAME && name[0] != '\0' &&
+        if (g_peers.peers[i].state != PEER_EMPTY && name[0] != '\0' &&
             strcmp(g_peers.peers[i].name, name) == 0)
             return i;
     return -1;
@@ -648,10 +648,6 @@ static struct {
     f32       radius;
     f32       gone;             /* game time by which no screen burns it */
     u32       told;             /* bit per seat: who had the ship when it was lost */
-    f32       burns;            /* seconds of the explosion left */
-    i32       repair_obj;       /* its Repair System */
-    i32       late[2];          /* what goes on the repair list when it ends */
-    int       late_count;
 } g_wrecks[BC_SHIP_SLOTS];
 
 /* Removals begun and not yet queued for everybody. They are kept apart from the wrecks:
@@ -659,6 +655,19 @@ static struct {
 #define WRECKS_OWED (2 * BC_SHIP_SLOTS)
 static struct { i32 object_id; u32 told; } g_owed[WRECKS_OWED];
 static int g_owed_next;         /* the one given up when all are taken */
+
+/* What a burning wreck puts on the repair list when its explosion ends, kept apart
+ * too: the seat's next ship can be lost while this one still burns. */
+static struct {
+    i32 object_id;              /* the wreck */
+    f32 burns;                  /* seconds of the explosion left */
+    i32 repair_obj;             /* its Repair System */
+    i32 late[2];                /* what goes on the list */
+    int late_count;             /* 0: free */
+    bool ended;                 /* burned out, being told */
+    u32 owed[2];                /* of each of them: bit per seat still to get it */
+} g_late[WRECKS_OWED];
+static int g_late_next;         /* the one given up when all are taken */
 
 /* The wreck that was still burning when a seat was given out. */
 static i32 g_due[BC_MAX_PLAYERS];
@@ -698,7 +707,8 @@ static void delete_wreck(int slot, const char *why)
     if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
     g_owed[w].object_id = g_wrecks[slot].object_id;
     g_owed[w].told = g_wrecks[slot].told;
-    g_wrecks[slot].late_count = 0;      /* nothing more is said of it */
+    for (int l = 0; l < WRECKS_OWED; l++)   /* nothing more is said of it */
+        if (g_late[l].object_id == g_wrecks[slot].object_id) g_late[l].late_count = 0;
     g_wrecks[slot].object_id = 0;
     send_owed_removals();
 }
@@ -711,7 +721,11 @@ void bc_wrecks_tick(void)
 void bc_forget_seat_wrecks(int slot)
 {
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
-    for (int w = 0; w < WRECKS_OWED; w++) g_owed[w].told &= ~(1u << slot);
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        g_owed[w].told &= ~(1u << slot);
+        g_late[w].owed[0] &= ~(1u << slot);
+        g_late[w].owed[1] &= ~(1u << slot);
+    }
     g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
@@ -751,36 +765,65 @@ static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
  * Generator on the repair list, unless they are on it: in recordings of deaths of
  * three ship types, also of a player who has left by then. Kept with the wreck, as
  * the player's slot may be empty by that time. */
-static void note_late_repairs(int slot, const bc_ship_class_t *cls)
+static void note_late_repairs(int slot, const bc_ship_class_t *cls, f32 burns)
 {
     static const char *const types[2] = { "power", "shield" };
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
 
-    g_wrecks[slot].repair_obj = ship->repair_subsys_obj_id;
-    g_wrecks[slot].late_count = 0;
+    int l = 0;
+    while (l < WRECKS_OWED && g_late[l].late_count) l++;
+    if (l == WRECKS_OWED) l = g_late_next++ % WRECKS_OWED;
+    g_late[l].object_id = ship->object_id;
+    g_late[l].burns = burns;
+    g_late[l].ended = false;
+    g_late[l].repair_obj = ship->repair_subsys_obj_id;
+    g_late[l].late_count = 0;
     for (int t = 0; t < 2; t++)
         for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
             if (strcmp(cls->subsystems[i].type, types[t]) != 0) continue;
             if (!bc_repair_listed(ship, (u8)i))
-                g_wrecks[slot].late[g_wrecks[slot].late_count++] = ship->subsys_obj_id[i];
+                g_late[l].late[g_late[l].late_count++] = ship->subsys_obj_id[i];
             break;
         }
 }
 
+/* Who has no room for one is sent it on a later tick, the others only once. */
+static void send_late_repairs(int l)
+{
+    u32 still = 0;
+    for (int i = 0; i < g_late[l].late_count; i++) {
+        u8 evt[17];
+        int len = bc_build_python_subsystem_event(
+            evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
+            g_late[l].late[i], g_late[l].repair_obj);
+        for (int v = 1; v < BC_MAX_PLAYERS; v++) {
+            const bc_peer_t *p = &g_peers.peers[v];
+            if (!(g_late[l].owed[i] >> v & 1u)) continue;
+            if (len <= 0 || p->state < PEER_IN_GAME ||
+                (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                 p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                 bc_queue_reliable(v, evt, len)))
+                g_late[l].owed[i] &= ~(1u << v);
+        }
+        still |= g_late[l].owed[i];
+    }
+    if (!still) g_late[l].late_count = 0;
+}
+
 void bc_wrecks_burn_out(f32 dt)
 {
-    for (int w = 0; w < BC_SHIP_SLOTS; w++) {
-        if (!g_wrecks[w].late_count) continue;
-        g_wrecks[w].burns -= dt;
-        if (g_wrecks[w].burns > 0.0f) continue;
-        for (int i = 0; i < g_wrecks[w].late_count; i++) {
-            u8 evt[17];
-            int len = bc_build_python_subsystem_event(
-                evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
-                g_wrecks[w].late[i], g_wrecks[w].repair_obj);
-            if (len > 0) bc_send_to_all(evt, len, true);
+    for (int l = 0; l < WRECKS_OWED; l++) {
+        if (!g_late[l].late_count) continue;
+        if (!g_late[l].ended) {
+            g_late[l].burns -= dt;
+            if (g_late[l].burns > 0.0f) continue;
+            g_late[l].ended = true;
+            u32 in_game = 0;
+            for (int v = 1; v < BC_MAX_PLAYERS; v++)
+                if (g_peers.peers[v].state >= PEER_IN_GAME) in_game |= 1u << v;
+            g_late[l].owed[0] = g_late[l].owed[1] = in_game;
         }
-        g_wrecks[w].late_count = 0;
+        send_late_repairs(l);
     }
 }
 
@@ -824,8 +867,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     bc_repair_drop_destroyed(&peer->ship, gone, BC_MAX_SUBSYSTEMS, &count);
     bc_send_repair_events(slot, gone, count);
 
-    g_wrecks[slot].burns = seconds;
-    note_late_repairs(slot, cls);
+    note_late_repairs(slot, cls, seconds);
 }
 
 static void reset_round_for_restart(void)
@@ -838,6 +880,7 @@ static void reset_round_for_restart(void)
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
     memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
+    memset(g_late, 0, sizeof(g_late));
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
     g_base_deaths = 0;
@@ -2465,6 +2508,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * ObjCreateTeam can introduce a new object_id on respawn, so use
          * the blob header ID when available (fallback: slot-derived ship ID). */
         if (have_ship_blob) {
+            /* The original keeps damage by ship: what was done to one that was
+             * replaced without dying counts for nobody. */
+            if (peer->object_id != bhdr.object_id)
+                clear_target_damage_ledger(peer_slot);
             peer->object_id = bhdr.object_id;
         } else {
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;

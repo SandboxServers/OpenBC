@@ -1,4 +1,5 @@
 """The comparison of two runs has to see what differs: python tests/test_stock_controls.py"""
+import argparse
 import contextlib
 import copy
 import io
@@ -705,6 +706,34 @@ def main():
         Game.__exit__ = kept
     check("a run whose first game fails to close ends the others", len(closed), 3)
     check("and is still recorded", [len(done), bool(about)], [len(SHIELDS), True])
+
+    with tempfile.TemporaryDirectory() as where:
+        def write(path, text):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+        lab, third = os.path.join(where, "lab"), os.path.join(where, "third")
+        games = [os.path.join(lab, "client"), os.path.join(lab, "client2"),
+                 os.path.join(third, "client")]
+        for game in games:
+            write(os.path.join(game, "stbc.exe"), "program")
+            write(os.path.join(game, "scripts", "a.pyc"), "script")
+        asked = argparse.Namespace(
+            lab=lab, third=None, copy="client", other="client", server="stock",
+            scene=next(iter(scenes.SCENES)), launcher=None, own_clock=False, bin=where,
+            build=None, link=None, tap=True, minimize=False, manual=False)
+
+        def of(third_lab):
+            asked.third = third_lab
+            found = stock_controls.facts(asked, where)
+            return found["client_build"], found["client_scripts"]
+        without, alike = of(None), of(third)
+        check("a third lab of the same files is recorded as without one", alike, without)
+        write(os.path.join(games[2], "stbc.exe"), "another program")
+        check("Gamma's program is noticed", of(third)[0] != without[0], True)
+        write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
+        check("and its scripts", of(third)[1] != without[1], True)
+        check("and neither without a third", of(None), without)
 
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1

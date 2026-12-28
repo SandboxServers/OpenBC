@@ -101,9 +101,6 @@ static bool byte_up_to(bc_buffer_t *b, u8 most)
 
 bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
 {
-    int kinds = 0;                              /* of torpedo the ship carries */
-    while (kinds < BC_MAX_AMMO_TYPES && cls->torpedo_types[kinds]) kinds++;
-    const u8 last_kind = (u8)(kinds ? kinds - 1 : 0);
     bc_buffer_t b;
     bool ok = len >= 0, bit;
     bc_buf_init(&b, (u8 *)state, ok ? (size_t)len : 0);
@@ -124,7 +121,11 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
             for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
                 ok = ok && byte_up_to(&b, 0xFF);
         } else if (strcmp(type, "torpedo_tube") == 0) {
-            ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, last_kind);
+            /* The loaded slot: the one a ship starts with, or one whose kind the
+             * data names. A mod may leave slots between them empty. */
+            u8 slot = 0;
+            ok = ok && bc_buf_read_bit(&b, &bit) && bc_buf_read_u8(&b, &slot) &&
+                 (slot == 0 || (slot < BC_MAX_AMMO_TYPES && cls->torpedo_types[slot]));
         } else if (strcmp(type, "phaser") == 0) {
             ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, 2);
         } else if (strcmp(type, "tractor_beam") == 0) {

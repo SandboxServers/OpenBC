@@ -39,7 +39,7 @@ CHANGES = {
 }
 EXTRA_FROM = "ships/Hardpoints/akira.pyc"
 THIRD = "127.0.0.3"
-ASKS, REFUSALS = 0x20, (0x22, 0x23)
+ASKS_KEY, REFUSALS = "0x20", (0x22, 0x23)
 # What must be there on both sides before two runs can be called the same.
 NEEDED = ("change", "changed", "changed said", "changed sent", "browser", "again said",
           "again sent", "browser again")
@@ -76,6 +76,13 @@ def changed(scripts, kind):
         put(before)
 
 
+def settled(row):
+    """Whether a report says how the join ended. "no game" does not: the pilot says it
+    before it has tried, and while it waits."""
+    return (row[2] == "state" and row[3] == "flying" or
+            row[2] == "told" and row[3].startswith("Disconnected"))
+
+
 def sent(messages, since):
     """What the server sent the third client from `since` on: how many messages of each
     kind, and the refusals whole."""
@@ -101,7 +108,7 @@ def scene(table, a):
     def join(what, log):
         began = time.time()
         gamma = start(log, THIRD, a.third, "client", VORCHA, "0 -15 0")
-        gamma.wait(lambda f: f[2] == "state" and f[3] in ("no game", "flying"), 60)
+        gamma.wait(settled, 60)
         table.watch(20)                 # a refused one takes up to 15 s to go
         gamma.poll()
         found[f"{what} said"] = news(gamma, began)
@@ -133,6 +140,10 @@ def names(answer):
 def differences(stock, ours):
     lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
              for what in NEEDED if not run.get(what)]
+    for who, run in (("original", stock), ("ours", ours)):
+        for what in ("changed sent", "again sent"):
+            if ASKS_KEY not in (run.get(what) or {}).get("kinds", {}):
+                lines.append(f"{who}: {what}: no file check was asked")
     for what in ("changed said", "again said"):
         a, b = outcome(stock.get(what, [])), outcome(ours.get(what, []))
         if a != b:
