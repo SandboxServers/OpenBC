@@ -10,7 +10,6 @@ calls them. Everything it keeps is in one folder:
     machines.json   every worker: when last heard, what it has, whether it is trusted
 """
 import http.server
-import io
 import json
 import os
 import re
@@ -24,8 +23,8 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
-UPLOAD = 300e6      # bytes: the largest recording taken
-UNPACKED = 1e9
+UPLOAD = 2e9        # bytes: the largest recording taken
+UNPACKED = 8e9
 BOOT = ("python.zip", "farm.zip")
 UPLOADS = 2         # recordings read at once
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
@@ -41,7 +40,7 @@ class Farm:
         self.guard = wire.Guard()
         self.log = log
         self.uploads = threading.BoundedSemaphore(UPLOADS)
-        for name in ("keys", "pending", "inbox", "boot"):
+        for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
         self.queue = wire.read_json(self.path("queue.json"), {})
         self.machines = wire.read_json(self.path("machines.json"), {})
@@ -97,18 +96,33 @@ class Farm:
     # Jobs.
 
     def take_in(self):
-        """Read what was handed in."""
+        """Read what was handed in. What cannot be read is set aside, not stumbled over."""
         for name in sorted(os.listdir(self.path("inbox"))):
-            if not name.endswith(".json"):
+            if not name.endswith((".json", ".cancel")):
                 continue
             path = self.path("inbox", name)
-            for record in wire.read_json(path, []):
-                wire.check_job(record["job"])
-                self.queue.setdefault(record["job"]["id"], {
-                    **record, "state": "queued", "worker": None, "heard": 0, "lost": 0,
-                    "rc": None, "note": ""})
-            os.remove(path)
+            try:
+                if name.endswith(".cancel"):
+                    self.cancel(wire.read_json(path))
+                else:
+                    for record in wire.read_json(path):
+                        wire.check_job(record["job"])
+                        self.queue.setdefault(record["job"]["id"], {
+                            **record, "state": "queued", "worker": None, "heard": 0,
+                            "lost": 0, "had": [], "rc": None, "note": "",
+                            "submitted": int(time.time())})
+                os.remove(path)
+            except (ValueError, KeyError, TypeError) as error:
+                self.log(f"set aside {name}: {error!r}")
+                os.replace(path, path + ".bad")
             self.save_queue()
+
+    def cancel(self, what):
+        """Jobs by owner or by the start of their folder's name, those not yet ended."""
+        for record in self.queue.values():
+            if record["state"] in ("queued", "leased") and (
+                    record.get("owner") == what or record["name"].startswith(what)):
+                record.update(state="failed", note="cancelled", ended=int(time.time()))
 
     def expire(self, now=None):
         now = now or time.time()
@@ -120,6 +134,23 @@ class Farm:
                 self.log(f"{ident}: {record['note']}, {record['state']}")
                 record["worker"] = None
                 self.save_queue()
+
+    def next_for(self, worker):
+        """The queued job this machine should take now: the most urgent; among those the
+        owner who has the fewest flying, so that a long queue starves nobody; then the
+        oldest. A job of a group goes where its group went."""
+        flying = {}
+        for r in self.queue.values():
+            if r["state"] == "leased":
+                flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
+        best = None
+        for order, record in enumerate(self.queue.values()):
+            if record["state"] != "queued" or record.get("pin") not in (None, worker):
+                continue
+            key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
+            if best is None or key < best[0]:
+                best = (key, record)
+        return best and best[1]
 
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
@@ -144,13 +175,17 @@ class Farm:
                     record["heard"] = 0
             self.expire(now)
             jobs = []
-            free = min(int(said.get("free", 0)), 16)
-            for ident, record in self.queue.items():
-                if len(jobs) >= free:
+            free = min(int(said.get("free", 0)), 20)
+            while len(jobs) < free:
+                record = self.next_for(worker)
+                if not record:
                     break
-                if record["state"] == "queued" and record.get("pin") in (None, worker):
-                    record.update(state="leased", worker=worker, heard=now)
-                    jobs.append(record["job"])
+                record.update(state="leased", worker=worker, heard=now, started=int(now))
+                record["had"] = sorted({*record.get("had", []), worker})
+                for other in self.queue.values():       # its group comes to the same
+                    if record.get("group") and other.get("group") == record["group"]:
+                        other["pin"] = worker
+                jobs.append(record["job"])
             if jobs:
                 self.save_queue()
             machine["running"] = [i for i, r in self.queue.items()
@@ -158,15 +193,17 @@ class Farm:
             self.save_machines()
         return {"jobs": jobs, "cancel": cancel}
 
-    def mine(self, worker, ident):
+    def may_send(self, worker, ident):
+        """The job, if this worker was ever given it and no run of it has ended well or
+        been called off: a recording that comes late is not thrown away."""
         record = self.queue.get(ident)
-        return record if record and record["state"] == "leased" and \
-            record["worker"] == worker else None
+        return record if record and worker in record.get("had", []) and \
+            record["state"] != "done" and record["note"] != "cancelled" else None
 
-    def result(self, worker, ident, attempt, data):
+    def result(self, worker, ident, attempt, source):
         """Unpack the recording of one try where the job said, never over another."""
         with self.lock:
-            record = self.mine(worker, ident)
+            record = self.may_send(worker, ident)
             if not record or not 1 <= attempt <= 9:
                 return None
             record["heard"] = time.time()
@@ -178,7 +215,7 @@ class Farm:
         while os.path.exists(folder):
             n += 1
             folder = os.path.join(record["out"], f"{name}-r{n}")
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
+        with zipfile.ZipFile(source) as z:
             entries = [e for e in z.infolist() if not e.is_dir()]
             if sum(e.file_size for e in entries) > UNPACKED or \
                     not all(wire.safe_name(e.filename) for e in entries):
@@ -200,15 +237,29 @@ class Farm:
 
     def done(self, worker, ident, said):
         with self.lock:
-            record = self.mine(worker, ident)
+            record = self.may_send(worker, ident)
             if not record:
                 return None
             rc = said.get("rc")
-            record.update(rc=rc, note=str(said.get("note", ""))[:400],
+            record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
             self.save_queue()
         self.log(f"{ident} on {worker}: {record['state']}, rc={rc} {record['note']}")
         return {}
+
+    def status(self):
+        """For the board and whoever looks: the machines and the queue."""
+        said = wire.read_json(self.path("machines.json"), {})
+        jobs = [{"id": ident, "name": r["name"], "state": r["state"],
+                 "scene": r["job"]["scene"], "server": r["job"]["server"],
+                 "speed": r["job"]["speed"], "machine": r["worker"],
+                 **{k: r.get(k) for k in ("owner", "priority", "rc", "note", "submitted",
+                                          "started", "ended")}}
+                for ident, r in self.queue.items()]
+        now = int(time.time())
+        jobs = [j for j in jobs if j["state"] in ("queued", "leased")
+                or now - (j["ended"] or now) < 86400]
+        return {"written": now, "machines": said, "jobs": jobs}
 
     def save_queue(self):
         wire.write_json(self.path("queue.json"), self.queue)
@@ -299,22 +350,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.body(1 << 20)
             answer = wire.canonical({"time": int(time.time())})
             return self.reply(403, answer, (key, nonce))
-        upload = self.path.startswith("/v1/result/")
-        if upload:
-            with farm.lock:
-                if not farm.mine(worker, self.path.split("/")[3]):
-                    return self.refuse(404)
-            if not farm.uploads.acquire(blocking=False):
-                return self.refuse(503)     # it tries again
-        try:
-            data = self.body(int(UPLOAD) if upload else 1 << 20)
-            if wire.sha(data) != self.headers["X-Farm-Body"]:
-                return self.reply(403)
-            out = self.route(farm, worker, method, data)
-        finally:
-            if upload:
-                farm.uploads.release()
+        if self.path.startswith("/v1/result/"):
+            return self.upload(farm, worker, key, nonce)
+        data = self.body(1 << 20)
+        if wire.sha(data) != self.headers["X-Farm-Body"]:
+            return self.reply(403)
+        out = self.route(farm, worker, method, data)
         self.reply(200 if out is not None else 404, out or b"", (key, nonce))
+
+    def upload(self, farm, worker, key, nonce):
+        """A recording: to a file, not to memory, and only a few at once."""
+        _, _, _, ident, attempt = self.path.split("/")
+        with farm.lock:
+            if not farm.may_send(worker, ident):
+                return self.refuse(404)
+        if not farm.uploads.acquire(blocking=False):
+            return self.refuse(503)     # it tries again
+        kept = farm.path("tmp", f"{worker}-{nonce}.zip")
+        try:
+            left = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= left <= UPLOAD:
+                raise ValueError("too long")
+            with open(kept, "wb") as f:
+                while left:
+                    block = self.rfile.read(min(left, 1 << 20))
+                    if not block:
+                        raise ValueError("cut off")
+                    f.write(block)
+                    left -= len(block)
+            if wire.sha_file(kept) != self.headers["X-Farm-Body"]:
+                return self.reply(403)
+            out = farm.result(worker, ident, int(attempt), kept)
+            out = None if out is None else wire.canonical(out)
+            self.reply(200 if out is not None else 404, out or b"", (key, nonce))
+        finally:
+            farm.uploads.release()
+            if os.path.exists(kept):
+                os.remove(kept)
 
     def route(self, farm, worker, method, data):
         words = self.path.strip("/").split("/")
@@ -340,12 +412,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return wire.pack(found)
         if words[1] == "poll":
             return wire.canonical(farm.poll(worker, json.loads(data)))
-        if words[1] == "result" and re.fullmatch(r"[1-9]", words[3]):
-            out = farm.result(worker, words[2], int(words[3]), data)
-        elif words[1] == "done":
-            out = farm.done(worker, words[2], json.loads(data))
-        else:
+        if words[1] != "done":
             return None
+        out = farm.done(worker, words[2], json.loads(data))
         return None if out is None else wire.canonical(out)
 
 
@@ -383,6 +452,7 @@ def serve(folder, address, port):
                 with farm.lock:
                     farm.take_in()
                     farm.expire()
+                    wire.write_json(farm.path("status.json"), farm.status())
                 farm.pending()
                 time.sleep(2)
         except KeyboardInterrupt:

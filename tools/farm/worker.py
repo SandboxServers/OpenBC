@@ -10,6 +10,7 @@ import glob
 import io
 import json
 import os
+import pathlib
 import platform
 import shutil
 import subprocess
@@ -22,8 +23,7 @@ import zipfile
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
-JOB_LIMIT = 1800        # real seconds after which a runner is ended
-KEEP_TRYING = 600       # real seconds to hand a recording over before it is left on disk
+MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
 class Refused(Exception):
@@ -125,6 +125,29 @@ def uptime_hours():
     return round(ctypes.windll.kernel32.GetTickCount64() / 3.6e6, 1)
 
 
+def busy_screen():
+    """Somebody watches a full screen or presents, without touching anything."""
+    if os.name != "nt":
+        return False
+    state = ctypes.c_int()
+    if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)):
+        return False
+    return state.value in (2, 3, 4)     # busy, full-screen Direct3D, presentation
+
+
+def on_battery():
+    if os.name != "nt":
+        return False
+
+    class Power(ctypes.Structure):
+        _fields_ = [("line", ctypes.c_byte), ("flags", ctypes.c_byte * 3),
+                    ("seconds", ctypes.c_uint32 * 2)]
+
+    power = Power()
+    return bool(ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(power))) \
+        and power.line == 0
+
+
 def machine_info(folder):
     return {"computer": platform.node(), "system": platform.platform(),
             "cpus": os.cpu_count(), "memory free mb": memory_free_mb(),
@@ -166,16 +189,24 @@ class Scheduler:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def ask(self, method, path, body=b"", timeout=60, again=True):
-        headers = wire.request_headers(self.key, self.name, method, path, body,
-                                       now=time.time() + self.offset)
-        request = urllib.request.Request(self.base + path, data=body if method == "POST"
-                                         else None, headers=headers, method=method)
+        """body: bytes, or a pathlib.Path whose file is sent."""
+        is_file = isinstance(body, pathlib.Path)
+        headers = wire.request_headers(
+            self.key, self.name, method, path, b"" if is_file else body,
+            now=time.time() + self.offset,
+            mark=wire.sha_file(body) if is_file else None)
+        sent = open(body, "rb") if is_file else body
+        if is_file:
+            headers["Content-Length"] = str(os.path.getsize(body))
 
         def genuine(answer, status, data):
             want = wire.response_sign(self.key, headers["X-Farm-Nonce"], status, data)
             return wire.hmac.compare_digest(answer.headers.get("X-Farm-Sign", ""), want)
 
         try:
+            request = urllib.request.Request(
+                self.base + path, data=sent if method == "POST" else None,
+                headers=headers, method=method)
             with self.opener.open(request, timeout=timeout) as answer:
                 data = answer.read()
                 if not genuine(answer, answer.status, data):
@@ -189,16 +220,24 @@ class Scheduler:
             self.offset = json.loads(data)["time"] - time.time()
             self.told(self.offset)
             return self.ask(method, path, body, timeout, again=False)
+        finally:
+            if is_file:
+                sent.close()
+
+
+# priority "below": the games give way to whatever else the machine does.
+DEFAULTS = {"slots": None, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+            "idle_minutes": 5, "gate": None, "priority": "below"}
 
 
 class Worker:
     def __init__(self, folder, python=sys.executable):
         self.folder = os.path.abspath(folder)
-        self.config = {"slots": None, "first_lab": 33, "min_free_mem_mb": 1500,
-                       "min_free_disk_gb": 5, "idle_minutes": 5, "gate": None,
-                       **wire.read_json(self.path("worker.json"))}
+        self.config = {**DEFAULTS, **wire.read_json(self.path("worker.json"))}
         if self.config["slots"] is None:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
+        self.config["slots"] = min(self.config["slots"], MOST)
+        self.delivering = None
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
         self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
@@ -330,17 +369,20 @@ class Worker:
         env["OPENBC_NO_DRAW"] = "64"
         if job["speed"] != 1:
             env["OPENBC_GAME_SPEED"] = str(job["speed"])
+        for name in job["switches"]:
+            env[wire.SWITCHES[name]] = "1"
         return env
 
-    def run_once(self, argv, env, cwd, console, stop):
+    def run_once(self, argv, env, cwd, console, stop, seconds):
         """The runner's exit code, or None if it was ended."""
+        flags = 0x4000 if os.name == "nt" and self.config["priority"] == "below" else 0
         with open(console, "wb") as out:
             tree = Tree()
             process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
                                        stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                       start_new_session=os.name != "nt")
+                                       creationflags=flags, start_new_session=os.name != "nt")
             tree.add(process)
-            end = time.monotonic() + JOB_LIMIT
+            end = time.monotonic() + seconds
             try:
                 while process.poll() is None:
                     if stop.is_set() or time.monotonic() > end:
@@ -350,29 +392,36 @@ class Worker:
             finally:
                 tree.kill(process)      # nothing a fight started outlives it
 
-    def check_version(self, job, tools):
+    def check_mark(self, job, tools):
+        """The tools have the very version of the scene the job is for."""
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
         versions = scenes.get(job["scene"]) or []
-        if not versions or versions[-1]["version"] != job["version"]:
-            raise Refused(f"the tools have no version {job['version']} of {job['scene']}")
+        have = None
+        if versions:
+            text = json.dumps(versions[-1], sort_keys=True).encode()
+            have = f"{job['scene']} {versions[-1]['version']} {wire.sha(text)[:8]}"
+        if have != job["mark"]:
+            raise Refused(f"the tools have {have or 'no such scene'}, not {job['mark']}")
 
     def fly(self, job, number, stop):
-        ident, rc, note = job["id"], None, ""
+        """Fly a job's tries, keep their recordings and note what is to be handed over."""
+        ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
         try:
+            os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
+            self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
             lab = self.lab(number, job["game"])
-            self.check_version(job, tools)
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
-                os.makedirs(results, exist_ok=True)
                 slot = self.gate.take(undrawn=True) if self.gate else None
                 began = time.time()
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
-                                       self.environment(job), tools, out + ".console", stop)
+                                       self.environment(job), tools, out + ".console", stop,
+                                       60 * job["minutes"])
                 finally:
                     if slot:
                         self.gate.give(slot)
@@ -381,21 +430,24 @@ class Worker:
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.send(ident, attempt, out, began)
+                self.pack(out, began)
+                tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
                 # counts neither way. Flown again by that alone, each try kept.
                 if rc not in (1, 3):
                     break
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
+            if not tries:       # nothing flown: the lease runs out and it is flown again
+                self.log(f"{ident}: the scheduler could not be reached: {error}")
+                return
+            note = f"{type(error).__name__}: {error}"
         except Exception as error:      # one job lost is no reason to end the rest
             note = f"{type(error).__name__}: {error}"
             self.log(f"{ident}: {note}")
-        try:
-            self.hand_over("POST", f"/v1/done/{ident}", wire.canonical({"rc": rc, "note": note}))
-            shutil.rmtree(results, ignore_errors=True)     # the scheduler has it all
-        except Exception as error:
-            self.log(f"{ident}: could not be handed over, kept in {results}: {error}")
+        wire.write_json(os.path.join(results, "pending.json"),
+                        {"rc": rc, "note": note, "tries": tries})
 
-    def send(self, ident, attempt, out, began):
+    def pack(self, out, began):
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -404,37 +456,59 @@ class Worker:
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
             wire.write_json(run, about)
-        data = io.BytesIO()
-        with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(out + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
             for path, _, names in os.walk(out):
                 for name in names:
                     full = os.path.join(path, name)
                     z.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
-        self.hand_over("POST", f"/v1/result/{ident}/{attempt}", data.getvalue())
 
-    def hand_over(self, method, path, body):
-        end = time.monotonic() + KEEP_TRYING
-        while True:
+    def pending(self):
+        """Jobs flown here whose recordings the scheduler does not have yet."""
+        found = glob.glob(self.path("results", "*", "pending.json"))
+        return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
+
+    def deliver(self):
+        """Hand over what is waiting. What cannot go now stays, and goes later, also after
+        this program or the scheduler was started again."""
+        for ident in self.pending():
+            results = self.path("results", ident)
+            note = os.path.join(results, "pending.json")
+            said = wire.read_json(note)
             try:
-                return self.scheduler.ask(method, path, body, timeout=600)
-            except OSError as error:
-                if getattr(error, "code", 503) != 503:
-                    raise           # it answered, and no; 503 is "not just now"
-                if time.monotonic() > end:
-                    raise
-                time.sleep(10)
+                for attempt in list(said["tries"]):
+                    self.scheduler.ask(
+                        "POST", f"/v1/result/{ident}/{attempt}",
+                        pathlib.Path(results, f"try{attempt}.zip"), timeout=600)
+                    said["tries"].remove(attempt)
+                    wire.write_json(note, said)
+                self.scheduler.ask("POST", f"/v1/done/{ident}", wire.canonical(
+                    {"rc": said["rc"], "note": said["note"]}))
+                shutil.rmtree(results, ignore_errors=True)     # the scheduler has it all
+            except urllib.error.HTTPError as error:
+                if error.code == 404:       # it wants none of it: kept, not asked again
+                    os.replace(note, os.path.join(results, "refused.json"))
+                    self.log(f"{ident}: the scheduler wants it no more, kept in {results}")
+                elif error.code != 503:
+                    self.log(f"{ident}: not handed over: {error}")
+            except (OSError, Refused) as error:
+                self.log(f"{ident}: not handed over yet: {error}")
+                return
 
     # The loop.
 
     def paused(self):
-        """Why no new job is taken now, None if one may be."""
-        idle = idle_seconds()
-        if self.config["idle_minutes"] and idle is not None and \
-                idle < self.config["idle_minutes"] * 60:
-            return "somebody uses this machine"
+        """Why no new job is taken now, None if one may be. Running fights finish."""
+        if self.config["idle_minutes"]:
+            idle = idle_seconds()
+            if idle is not None and idle < self.config["idle_minutes"] * 60:
+                return "somebody uses this machine"
+            if busy_screen():
+                return "something has the whole screen"
+            if on_battery():
+                return "on battery"
         memory = memory_free_mb()
         if memory is not None and memory < self.config["min_free_mem_mb"]:
-            return f"only {memory} MB of memory free"
+            return "memory is short"
         if shutil.disk_usage(self.folder).free < self.config["min_free_disk_gb"] * 1e9:
             return "the disk is too full"
         return None
@@ -444,6 +518,10 @@ class Worker:
         ended = [i for i, r in self.running.items() if not r["thread"].is_alive()]
         for ident in ended:
             del self.running[ident]
+        waiting = [i for i in self.pending() if i not in self.running]
+        if waiting and not (self.delivering and self.delivering.is_alive()):
+            self.delivering = threading.Thread(target=self.deliver, daemon=True)
+            self.delivering.start()
         if ended and not self.running:      # nothing is being unpacked now
             try:
                 self.tidy()
@@ -451,7 +529,7 @@ class Worker:
                 self.log(f"could not tidy the cache: {error}")
         why = self.paused()
         free = 0 if why else self.config["slots"] - len(self.running)
-        said = {"free": max(0, free), "running": list(self.running),
+        said = {"free": max(0, free), "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
@@ -508,4 +586,6 @@ class Worker:
             record["stop"].set()
         for record in self.running.values():
             record["thread"].join(30)
+        if self.delivering:
+            self.delivering.join(30)
         self.log("stopped")

@@ -23,6 +23,10 @@ SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
+RUNNERS = ("scene",)        # tools/stock_controls.py
+# What a job may switch on in the runner's environment, by name: nothing else.
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
 
@@ -58,11 +62,11 @@ def _mac(key, *parts):
     return hmac.new(key, "\n".join(parts).encode(), hashlib.sha256).hexdigest()
 
 
-def request_headers(key, worker, method, path, body, now=None):
+def request_headers(key, worker, method, path, body=b"", now=None, mark=None):
     """The body's hash is in a header and signed with the rest, so that the scheduler
     knows who asks before it reads what they send."""
     t, nonce = str(int(now or time.time())), secrets.token_hex(12)
-    mark = sha(body)
+    mark = mark or sha(body)
     return {"X-Farm-Worker": worker, "X-Farm-Time": t, "X-Farm-Nonce": nonce,
             "X-Farm-Body": mark,
             "X-Farm-Sign": _mac(key, "request", method, path, t, nonce, worker, mark)}
@@ -288,8 +292,9 @@ def place(store, files, folder, shared=lambda rel: False):
 
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
-    want = {"id": NAME, "scene": SCENE, "server": SERVERS, "other": OTHERS, "speed": int,
-            "seed": int, "version": int, "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
+    want = {"id": NAME, "runner": RUNNERS, "scene": SCENE, "mark": MARK, "server": SERVERS,
+            "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
+            "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
             "programs": HASH, "tools": HASH, "game": HASH}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
@@ -297,12 +302,16 @@ def check_job(job):
         value = job[key]
         if rule is int:
             good = type(value) is int
+        elif rule is list:
+            good = isinstance(value, list) and all(
+                isinstance(x, str) and x in SWITCHES for x in value)
         elif isinstance(rule, tuple):
             good = value in rule
         else:
             good = isinstance(value, str) and rule.fullmatch(value) is not None
         if not good:
             raise ValueError(f"a job's {key} is not to be trusted: {value!r}")
-    if not (1 <= job["speed"] <= 4 and 0 <= job["seed"] <= 9 and 0 <= job["version"] < 1000):
+    if not (1 <= job["speed"] <= 4 and 0 <= job["seed"] <= 9 and 1 <= job["minutes"] <= 720
+            and job["mark"].split(" ")[0] == job["scene"]):
         raise ValueError("a job's numbers are out of range")
     return job
