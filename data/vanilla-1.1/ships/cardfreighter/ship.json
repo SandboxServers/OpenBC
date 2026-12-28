@@ -34,5 +34,6 @@
   "pulse_weapons": 0,
   "tractor_beams": 1,
   "max_repair_points": 6.0,
-  "num_repair_teams": 1
+  "num_repair_teams": 1,
+  "torpedo_store": []
 }

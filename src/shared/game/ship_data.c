@@ -475,6 +475,13 @@ static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "torpedo_types"), types, BC_MAX_AMMO_TYPES);
     for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
         ship->torpedo_types[i] = (u8)types[i];
+
+    /* A slot the list leaves out holds none; without a list nothing is known. */
+    const json_value_t *store = json_get(obj, "torpedo_store");
+    f32 carried[BC_MAX_AMMO_TYPES] = { 0.0f };
+    read_float_array(store, carried, BC_MAX_AMMO_TYPES);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
+        ship->torpedo_store[i] = store ? (i32)carried[i] : -1;
 }
 
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)

@@ -38,5 +38,8 @@
   "num_repair_teams": 4,
   "torpedo_types": [
     6
+  ],
+  "torpedo_store": [
+    300
   ]
 }

@@ -38,6 +38,16 @@ typedef struct {
     bool      cloaked;
 } bot_target_t;
 
+#define BOT_MAX_READY 8
+
+/* A torpedo tube as its owner keeps it: what is in it, and a reload time for each
+ * place that was emptied (below 0: not reloading). */
+typedef struct {
+    int ready;
+    f32 reload[BOT_MAX_READY];
+    f32 fired;                    /* when, by weapon_time */
+} bot_tube_t;
+
 /* Takes a message the bot wants sent. */
 typedef void (*bot_emit_fn)(void *ctx, const u8 *msg, int len);
 
@@ -64,7 +74,10 @@ typedef struct {
     int pulse_last;               /* the cannon that did, counting cannons; -1 */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     bool holding;                 /* phasers are being held on their target */
-    f32 tube_wait;                /* seconds before another tube may fire */
+    bot_tube_t tube[BC_MAX_TORPEDO_TUBES];
+    int store[BC_MAX_AMMO_TYPES]; /* left of each kind, in tubes too; -1: no end */
+    f32 torpedo_fired;            /* when a tube fired last */
+    int tube_last;                /* which, counting tubes; -1 */
     int torpedoes_fired, phasers_held;    /* since the ship appeared */
 } bot_ship_t;
 

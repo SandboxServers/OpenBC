@@ -787,6 +787,81 @@ TEST(a_torpedo_leaves_along_its_tube_not_at_the_target)
     ASSERT(g_shots.dir[0][1] < -0.999f);
 }
 
+static void expect_shots(const f32 *when, int n, bool *ok)
+{
+    *ok = g_shots.count == n;
+    for (int i = 0; *ok && i < n; i++) *ok = fabsf(g_shots.when[i] - when[i]) < 0.02f;
+    if (!*ok)
+        for (int i = 0; i < g_shots.count; i++)
+            printf("\n    shot %d at %.2f", i, (double)g_shots.when[i]);
+}
+
+/* A Warbird tube holds two, fires the second 2 s after the first and reloads each
+ * place in 10 s. At 0.33 s an update that is 2.31 and 10.23. */
+TEST(a_tube_holds_its_ready_torpedoes_and_reloads_each_place)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    ASSERT_EQ_INT(s->tube[0].ready, 2);
+    ASSERT_EQ_INT(s->tube[1].ready, 2);
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 0, 60, 0 });
+    bool ok;
+    shoot(s, &t, 13.0f);
+    const f32 full[] = { 0.0f, 2.31f, 10.23f, 12.54f };
+    expect_shots(full, 4, &ok);
+    ASSERT(ok);
+
+    /* At half power a place takes twice as long: 61 updates, 20.13 s. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    int tube = 0;
+    while (strcmp(s->cls->subsystems[tube].type, "torpedo_tube") != 0) tube++;
+    int entry = -1;
+    for (int i = 0; i < s->cls->ser_list.count; i++)
+        if (s->cls->ser_list.entries[i].hp_index == s->cls->subsystems[tube].parent_idx)
+            entry = i;
+    ASSERT(entry >= 0);
+    s->st.power_pct[entry] = 50;
+    s->st.efficiency[entry] = 1.0f;
+    shoot(s, &t, 23.0f);
+    const f32 slow[] = { 0.0f, 2.31f, 20.13f, 22.44f };
+    expect_shots(slow, 4, &ok);
+    ASSERT(ok);
+}
+
+/* A shot takes one of the store, and a tube reloads only while one is left that
+ * is in no tube: of four the aft tube holds two, of five one is spare. */
+TEST(a_ship_carries_only_so_many_torpedoes_of_a_kind)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *sov = ship_named("Sovereign");
+    ASSERT(sov && sov->torpedo_store[0] == 200 && sov->torpedo_store[1] == 60 &&
+           sov->torpedo_store[2] == 0);
+    ASSERT_EQ_INT(ship_named("Warbird")->torpedo_store[0], 300);
+
+    static bc_ship_class_t few;
+    static bot_ship_t s;
+    bool ok;
+    for (int carried = 4; carried <= 5; carried++) {
+        few = *ship_named("Warbird");
+        few.torpedo_store[0] = carried;
+        memset(&s, 0, sizeof(s));
+        s.weapons = BOT_TORPEDOES;
+        bot_ship_init(&s, &few, 0, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+        s.torpedo = bc_registry_get_torpedo(&g_reg, &few, 0);
+        bot_target_t t = still_at(&few, (bc_vec3_t){ 0, 60, 0 });
+        shoot(&s, &t, 14.0f);
+        const f32 when[] = { 0.0f, 2.31f, 10.23f };
+        expect_shots(when, carried == 4 ? 2 : 3, &ok);
+        ASSERT(ok);
+        ASSERT_EQ_INT(s.store[0], carried - g_shots.count);
+    }
+
+    few.torpedo_store[0] = 1;               /* one for two tubes */
+    bot_ship_init(&s, &few, 0, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT_EQ_INT(s.tube[0].ready, 1);
+    ASSERT_EQ_INT(s.tube[1].ready, 0);
+}
+
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
 TEST(collision_reports_match_a_stock_client)
 {
@@ -1389,6 +1464,8 @@ TEST_MAIN_BEGIN()
     RUN(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach);
     RUN(a_tube_bears_on_where_the_target_is_within_a_square_arc);
     RUN(a_torpedo_leaves_along_its_tube_not_at_the_target);
+    RUN(a_tube_holds_its_ready_torpedoes_and_reloads_each_place);
+    RUN(a_ship_carries_only_so_many_torpedoes_of_a_kind);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);

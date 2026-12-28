@@ -163,6 +163,7 @@ typedef struct {
     u8      pulse_weapons;
     u8      tractor_beams;
     u8      torpedo_types[BC_MAX_AMMO_TYPES]; /* net_type_id per slot, 0 = not known */
+    i32     torpedo_store[BC_MAX_AMMO_TYPES]; /* carried per slot, -1 = not known */
     f32     max_repair_points;
     i32     num_repair_teams;
     f32     damage_radius_multiplier;  /* 1.0 = normal, 0.0 = immune */

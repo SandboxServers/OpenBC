@@ -34,6 +34,75 @@
 /* A stock ship looks at what its cannons and tubes can do this often. */
 #define WEAPON_UPDATE_SEC 0.33f
 
+/* The class's tubes, as subsystem indices; returns how many. */
+static int tubes_of(const bc_ship_class_t *cls, int at[BC_MAX_TORPEDO_TUBES])
+{
+    int n = 0;
+    for (int i = 0; i < cls->subsystem_count && n < BC_MAX_TORPEDO_TUBES; i++)
+        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0) at[n++] = i;
+    return n;
+}
+
+static int tube_holds(const bc_subsystem_def_t *tube)
+{
+    if (tube->max_ready < 1) return 1;
+    return tube->max_ready < BOT_MAX_READY ? tube->max_ready : BOT_MAX_READY;
+}
+
+/* Puts a torpedo in a tube that has room, if one of the kind is left that is in no
+ * tube. The place that has reloaded longest stops. */
+static void load_tube(bot_ship_t *s, int tube, int holds)
+{
+    bot_tube_t *t = &s->tube[tube];
+    int left = s->store[s->st.torpedo_type], in_tubes = 0;
+    for (int i = 0; i < BC_MAX_TORPEDO_TUBES; i++) in_tubes += s->tube[i].ready;
+    if (t->ready >= holds || (left >= 0 && left - in_tubes <= 0)) return;
+    t->ready++;
+    int longest = -1;
+    for (int i = 0; i < holds; i++)
+        if (t->reload[i] > (longest < 0 ? -1.0f : t->reload[longest])) longest = i;
+    if (longest >= 0) t->reload[longest] = -1.0f;
+}
+
+/* A new ship's tubes are full, as far as what it carries goes. */
+static void fill_tubes(bot_ship_t *s)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++) s->store[i] = s->cls->torpedo_store[i];
+    for (int k = 0; k < n; k++) {
+        int holds = tube_holds(&s->cls->subsystems[at[k]]);
+        for (int i = 0; i < BOT_MAX_READY; i++) s->tube[k].reload[i] = -1.0f;
+        s->tube[k].fired = -1000.0f;
+        for (int i = 0; i < holds; i++) load_tube(s, k, holds);
+    }
+    s->torpedo_fired = -1000.0f;
+    s->tube_last = -1;
+}
+
+/* Each emptied place reloads by itself, at the power the torpedo system gets. */
+static void reload_tubes(bot_ship_t *s, f32 dt)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    for (int k = 0; k < n; k++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[at[k]];
+        int holds = tube_holds(ss);
+        f32 power = bc_ship_power_to(&s->st, s->cls, at[k]);
+        for (int i = 0; i < holds && s->tube[k].ready < holds; i++) {
+            if (s->tube[k].reload[i] < 0.0f) continue;
+            s->tube[k].reload[i] += power * dt;
+            if (s->tube[k].reload[i] > ss->reload_delay) load_tube(s, k, holds);
+        }
+    }
+}
+
+/* Has a tube a torpedo in it that it could launch, but for the time? */
+static bool tube_loaded(const bot_ship_t *s, int tube)
+{
+    return s->tube[tube].ready > 0 && bc_combat_can_fire_torpedo(&s->st, s->cls, tube);
+}
+
 void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
                    i32 object_id, u8 slot, u8 team, bc_vec3_t pos)
 {
@@ -52,6 +121,7 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     s->weapon_due = WEAPON_UPDATE_SEC;        /* the first update is at once */
     for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) s->pulse_fired[i] = -1000.0f;
     s->pulse_last = -1;
+    fill_tubes(s);
     s->phaser_range = 60.0f;
     s->torpedo_range = TORPEDO_RANGE;
 }
@@ -509,10 +579,9 @@ static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
 bool bot_ship_volley_ready(const bot_ship_t *s)
 {
     int tubes = 0, ready = 0;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
-        if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
-        ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
-    }
+    int at[BC_MAX_TORPEDO_TUBES];
+    tubes = tubes_of(s->cls, at);
+    for (int k = 0; k < tubes; k++) ready += tube_loaded(s, k) ? 1 : 0;
     /* Half of them bear at most, ahead or astern. */
     int need = tubes > 2 ? tubes / 2 : tubes;
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
@@ -521,19 +590,25 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
-    if (!s->torpedo || s->tube_wait > 0.0f ||
-        bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+    if (!s->torpedo || bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
         return;
-    int tube = -1;
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    bool waiting = false;
+    /* From the tube after the one that fired last. */
+    for (int tried = 0; tried < n; tried++) {
+        int tube = (s->tube_last + 1 + tried) % n, i = at[tube];
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
-        if (strcmp(ss->type, "torpedo_tube") != 0) continue;
-        tube++;
-        if (!bc_combat_can_fire_torpedo(&s->st, s->cls, tube)) continue;
-
-        if (!tube_bears(s, ss, aim_point(target, s->aim_sub))) continue;
+        bot_tube_t *t = &s->tube[tube];
+        if (!tube_loaded(s, tube) || !tube_bears(s, ss, aim_point(target, s->aim_sub)))
+            continue;
+        if (s->weapon_time - s->torpedo_fired < TUBE_GAP_SEC ||
+            s->weapon_time - t->fired < ss->immediate_delay) {
+            waiting = true;
+            continue;
+        }
 
         /* It leaves along the tube at the ship's velocity plus its launch speed,
          * and the message says which way that is. */
@@ -544,19 +619,26 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
 
         u8 msg[32];
         i32 tube_id = s->st.subsys_obj_id[i];
-        s->st.torpedo_cooldown[tube] = ss->reload_delay;
         int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
                                         (u8)(s->st.owner_slot + 2),
                                         dir.x, dir.y, dir.z, true,
                                         target->object_id,
                                         hull_aim(target->cls, s->aim_sub));
         if (len > 0) emit(ctx, msg, len);
-        s->tube_wait = TUBE_GAP_SEC;
+        t->ready--;
+        t->fired = s->torpedo_fired = s->weapon_time;
+        if (s->store[s->st.torpedo_type] > 0) s->store[s->st.torpedo_type]--;
+        for (int place = 0; place < tube_holds(ss); place++) {
+            if (t->reload[place] > 0.0f) continue;
+            t->reload[place] = 0.0f;
+            break;
+        }
+        s->tube_last = tube;
         s->in_volley = true;
         s->torpedoes_fired++;
         return;
     }
-    s->in_volley = false;
+    if (!waiting) s->in_volley = false;
 }
 
 /* Can a bolt of this cannon still arrive, and which way is it to be sent? It
@@ -638,8 +720,6 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx)
 {
     bc_combat_charge_tick(&s->st, s->cls, 1.0f, dt);
-    bc_combat_torpedo_tick(&s->st, s->cls, dt);
-    if (s->tube_wait > 0.0f) s->tube_wait -= dt;
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
@@ -650,4 +730,5 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
     s->weapon_time += step;
     fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, emit, ctx);
     if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
+    reload_tubes(s, step);
 }

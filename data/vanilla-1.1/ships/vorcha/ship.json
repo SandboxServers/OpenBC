@@ -39,5 +39,9 @@
   "torpedo_types": [
     6,
     2
+  ],
+  "torpedo_store": [
+    200,
+    80
   ]
 }
