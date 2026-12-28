@@ -19,6 +19,7 @@
 #include "test_harness.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/ship_power.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -796,6 +797,7 @@ static int run_networked_battle(void)
         g_bp[i].cls = &g_reg.ships[ship_idx];
         bc_ship_init(&g_bp[i].ship, g_bp[i].cls, ship_idx,
                      bc_make_ship_id(i), (u8)i, (u8)(i % 2));
+        bc_ship_assign_subsystem_ids(&g_bp[i].ship, g_bp[i].cls);
 
         g_bp[i].ship.pos = (bc_vec3_t){
             nb_rng_float(-100.0f, 100.0f),
@@ -858,8 +860,10 @@ static int run_networked_battle(void)
     printf("    Spawning ships...\n");
     for (int i = 0; i < g_num_players; i++) {
         u8 pkt[512];
-        int n = bc_ship_build_create_packet(&g_bp[i].ship, g_bp[i].cls,
-                                              pkt, sizeof(pkt));
+        char name[32];
+        snprintf(name, sizeof(name), "Bot%d", i);
+        int n = bc_ship_build_create(&g_bp[i].ship, g_bp[i].cls, NULL, true,
+                                     name, "Multi1", pkt, sizeof(pkt));
         if (n <= 0) {
             fprintf(stderr, "  ship create packet build failed for %d\n", i);
             goto cleanup;
