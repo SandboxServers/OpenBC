@@ -54,6 +54,7 @@ typedef struct {
     i32  killer;                  /* player number the death event gave; 0 = none */
     int  health_updates;
     int  transform_updates;
+    int  made;                    /* which creation this is, counted over all ships */
 } rc_ship_t;
 
 typedef struct {
@@ -66,6 +67,7 @@ typedef struct {
     int       undocumented_events;     /* 0x17 codes the spec page does not list */
     int       orphan_updates;          /* 0x1C for a ship not in this world */
     int       destroys;
+    int       creations;
 } rc_world_t;
 
 /* --- Bounds-checked little-endian reader --- */
@@ -231,8 +233,13 @@ RC_FN void rc_create(rc_world_t *w, rc_rd_t *r, bool has_team)
         if (!w->ships[i].present) slot = &w->ships[i];
     for (int i = 0; !slot && i < RC_MAX_SHIPS; i++)
         if (w->ships[i].exploding) slot = &w->ships[i];     /* no word comes when a wreck is gone */
-    if (slot) *slot = s;
-    else r->bad = true;
+    if (slot) {
+        s.made = ++w->creations;
+        s.transform_updates = slot->transform_updates + 1;  /* a new place, for who looks at the count */
+        *slot = s;
+    } else {
+        r->bad = true;
+    }
 }
 
 RC_FN void rc_state_update(rc_world_t *w, rc_rd_t *r)

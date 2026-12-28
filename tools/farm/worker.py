@@ -5,6 +5,7 @@ back. It opens no port. Everything it has is in one folder; deleting the folder 
 It runs what its scheduler sends, so whoever holds worker.key and can answer at the
 scheduler's address can run programs as this user.
 """
+import concurrent.futures
 import ctypes
 import glob
 import io
@@ -23,6 +24,7 @@ import zipfile
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
+AT_ONCE = 3             # requests for the game at the same time
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -125,6 +127,17 @@ def uptime_hours():
     return round(ctypes.windll.kernel32.GetTickCount64() / 3.6e6, 1)
 
 
+def nobody_can_sit_here():
+    """Session 0: services and ssh. Nobody's desktop is there to be in the way of, and
+    what Windows says about the screen there means nothing."""
+    if os.name != "nt":
+        return False
+    session = ctypes.c_uint32()
+    kernel32 = ctypes.windll.kernel32
+    return bool(kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))) \
+        and session.value == 0
+
+
 def busy_screen():
     """Somebody watches a full screen or presents, without touching anything."""
     if os.name != "nt":
@@ -133,6 +146,24 @@ def busy_screen():
     if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)):
         return False
     return state.value in (2, 3, 4)     # busy, full-screen Direct3D, presentation
+
+
+def screen_locked():
+    """The input desktop is not ours to open while the screen is locked."""
+    if os.name != "nt":
+        return False
+    user32 = ctypes.windll.user32
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    desktop = user32.OpenInputDesktop(0, False, 0x100)      # to switch desktops
+    if not desktop:
+        return True
+    user32.CloseDesktop(ctypes.c_void_p(desktop))
+    return False
+
+
+def can_draw_now():
+    """Drawn fights need somebody's desktop, there and not locked."""
+    return not nobody_can_sit_here() and not screen_locked()
 
 
 def on_battery():
@@ -155,13 +186,37 @@ def machine_info(folder):
             "uptime h": uptime_hours()}
 
 
-def preflight(folder, config, game_mb=700):
-    """(what keeps this machine from flying, what to know about it)."""
-    wrong, notes = [], []
+def links_work(folder):
+    one, two = os.path.join(folder, "link.a"), os.path.join(folder, "link.b")
+    try:
+        open(one, "w").close()
+        if os.path.exists(two):
+            os.remove(two)
+        os.link(one, two)
+        return True
+    except OSError:
+        return False
+    finally:
+        for path in (one, two):
+            if os.path.exists(path):
+                os.remove(path)
+
+
+def unfit(folder):
+    """What keeps this machine from ever flying, as it is."""
+    wrong = []
     if os.name != "nt":
         wrong.append("the game runs on Windows only")
     elif sys.getwindowsversion().major < 10:
         wrong.append("Windows 10 or 11 is needed")
+    if not links_work(folder):
+        wrong.append("this disk has no hard links: every seat would be a full copy")
+    return wrong
+
+
+def preflight(folder, config, game_mb=700):
+    """(what keeps this machine from flying, what to know about it)."""
+    wrong, notes = unfit(folder), []
     free = shutil.disk_usage(folder).free / 1e9
     need = config["min_free_disk_gb"] + game_mb / 1000
     if free < need:
@@ -179,6 +234,15 @@ def preflight(folder, config, game_mb=700):
 
 
 # Talking to the scheduler.
+
+class Unsigned(ConnectionError):
+    """An error that does not carry the scheduler's signature: anybody may have sent it,
+    so it says nothing about a job."""
+
+    def __init__(self, code):
+        super().__init__(f"HTTP {code} without the scheduler's signature")
+        self.code = code
+
 
 class Scheduler:
     def __init__(self, address, name, key, offset=0, told=lambda offset: None):
@@ -214,8 +278,10 @@ class Scheduler:
             return data
         except urllib.error.HTTPError as error:
             # Refused for the time: the scheduler says its own, signed.
-            data = error.read() if error.code == 403 else b""
-            if not (again and data and genuine(error, 403, data)):
+            data = error.read()
+            if not genuine(error, error.code, data):
+                raise Unsigned(error.code) from None
+            if not (error.code == 403 and again and data):
                 raise
             self.offset = json.loads(data)["time"] - time.time()
             self.told(self.offset)
@@ -226,8 +292,10 @@ class Scheduler:
 
 
 # priority "below": the games give way to whatever else the machine does.
-DEFAULTS = {"slots": None, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
-            "idle_minutes": 5, "gate": None, "priority": "below"}
+# "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
+DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+            "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
+            "check_hours": 6}
 
 
 class Worker:
@@ -238,6 +306,8 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.unfit = []         # set by work(): no job is taken while anything is here
+        self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
         self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
@@ -282,19 +352,41 @@ class Worker:
             missing = {one: size for one, size in files.values()
                        if not self.store.has(one, size)}
             if missing:
+                # The list first, marked unfinished: what has come stays when the line
+                # breaks, and only the rest is asked for next time.
+                os.makedirs(os.path.dirname(known), exist_ok=True)
+                with open(known, "wb") as f:
+                    f.write(data)
+                open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
-            for batch in wire.batches(missing):
-                got = list(wire.unpack(self.scheduler.ask(
-                    "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
-                if [wire.sha(one) for one in got] != batch:
-                    raise Refused("the files are not the ones asked for")
-                for one in got:
-                    self.store.put(one)
+                self.download(wire.batches(missing))
             os.makedirs(os.path.dirname(known), exist_ok=True)
             with open(known, "wb") as f:
                 f.write(data)
+            if os.path.exists(known + ".partial"):
+                os.remove(known + ".partial")
         return files
+
+    def download(self, batches):
+        """A few requests at once; each batch is kept as soon as it has come."""
+        def one(batch):
+            got = list(wire.unpack(self.scheduler.ask(
+                "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
+            if [wire.sha(x) for x in got] != batch:
+                raise Refused("the files are not the ones asked for")
+            for x in got:
+                self.store.put(x)
+
+        with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+            waiting = [pool.submit(one, batch) for batch in batches]
+            try:
+                for done in concurrent.futures.as_completed(waiting):
+                    done.result()
+            except BaseException:
+                for left in waiting:
+                    left.cancel()
+                raise
 
     def unpack(self, kind, mark):
         """The folder with a bundle of programs or tools, made once."""
@@ -308,6 +400,29 @@ class Worker:
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
 
+    def check(self):
+        """Read every cached file again. The seats share the game's files, so one that was
+        written to is wrong for all of them: it and the labs go, and are fetched and made
+        anew. Call it only while nothing flies."""
+        bad = []
+        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            if wire.sha_file(blob) == os.path.basename(blob):
+                os.chmod(blob, 0o444)
+            else:
+                bad.append(blob)
+        if bad:
+            self.log(f"{len(bad)} cached files are not what they were: fetched again")
+            for lab in glob.glob(self.path("labs", "*")):
+                wire.remove_tree(lab)
+            for blob in bad:
+                wire.remove(blob)
+        self.checked, self.bad = time.time(), self.bad + len(bad)
+        return len(bad)
+
+    def waiting_mb(self):
+        return sum(os.path.getsize(x) for x in
+                   glob.glob(self.path("results", "*", "*.zip"))) / 1e6
+
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
@@ -317,9 +432,14 @@ class Worker:
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
             for old in made[keep:]:
-                shutil.rmtree(old, ignore_errors=True)
+                wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
+        for note in glob.glob(self.path("cache", "bundles", "*.partial")):
+            if time.time() - os.path.getmtime(note) < 7 * 86400:    # still being got
+                marks.add(os.path.basename(note)[:16])
+            else:
+                os.remove(note)
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:
@@ -328,7 +448,7 @@ class Worker:
                 os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
-                os.remove(blob)
+                wire.remove(blob)
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
@@ -337,7 +457,7 @@ class Worker:
         note = os.path.join(folder, "game.id")
         have = wire.read_json(note)
         if have != mark:
-            shutil.rmtree(folder, ignore_errors=True)     # our own copy, of another game
+            wire.remove_tree(folder)        # our own copy, of another game
 
         def shared(rel):        # what the game never writes, as tools/make_lab.py has it
             parts = rel.lower().split("/")
@@ -357,16 +477,30 @@ class Worker:
 
     def command(self, job, tools, programs, lab, number, out):
         """What is run, made here from the job's checked values: our own runner only."""
-        return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", "stock_controls.py"),
-                lab, "--scene", job["scene"], "--server", job["server"],
-                "--other", job["other"], "--minimize", "--build", job["build"],
+        runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
+        argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
+                "--scene", job["scene"], "--server", job["server"],
                 "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
-                "--port", str(22600 + number), "--lane", str(number),
-                "--link-seed", str(job["seed"]), "--out", out]
+                "--port", str(22600 + number),
+                "--lane", str(number - self.config["first_lab"]), "--out", out]
+        if job["runner"] == "world":
+            return argv
+        argv += ["--other", job["other"], "--minimize", "--build", job["build"],
+                 "--link-seed", str(job["seed"])]
+        link = job["link"]
+        if "delay" in link:
+            argv += ["--link", *(str(int(x)) for x in link["delay"])]
+        for key in ("lose", "dup", "burst"):
+            if key in link:
+                argv += [f"--{key}", str(link[key])]
+        if "cut" in link:
+            argv += ["--cut", *map(str, link["cut"])]
+        return argv + (["--tap"] if job["tap"] else [])
 
     def environment(self, job):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
-        env["OPENBC_NO_DRAW"] = "64"
+        if not job["draw"]:
+            env["OPENBC_NO_DRAW"] = "64"
         if job["speed"] != 1:
             env["OPENBC_GAME_SPEED"] = str(job["speed"])
         for name in job["switches"]:
@@ -375,7 +509,9 @@ class Worker:
 
     def run_once(self, argv, env, cwd, console, stop, seconds):
         """The runner's exit code, or None if it was ended."""
-        flags = 0x4000 if os.name == "nt" and self.config["priority"] == "below" else 0
+        flags = 0
+        if os.name == "nt":     # no console window for the runner or what it starts
+            flags = 0x08000000 | (0x4000 if self.config["priority"] == "below" else 0)
         with open(console, "wb") as out:
             tree = Tree()
             process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
@@ -410,13 +546,14 @@ class Worker:
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
-            self.check_mark(job, tools)
+            if job["runner"] == "scene":
+                self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
             lab = self.lab(number, job["game"])
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
-                slot = self.gate.take(undrawn=True) if self.gate else None
+                slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
@@ -441,8 +578,10 @@ class Worker:
                 self.log(f"{ident}: the scheduler could not be reached: {error}")
                 return
             note = f"{type(error).__name__}: {error}"
+            rc = None if rc == 0 else rc
         except Exception as error:      # one job lost is no reason to end the rest
             note = f"{type(error).__name__}: {error}"
+            rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
@@ -498,19 +637,23 @@ class Worker:
 
     def paused(self):
         """Why no new job is taken now, None if one may be. Running fights finish."""
-        if self.config["idle_minutes"]:
+        if self.unfit:
+            return "cannot fly: " + "; ".join(self.unfit)
+        if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
                 return "somebody uses this machine"
             if busy_screen():
                 return "something has the whole screen"
-            if on_battery():
-                return "on battery"
+        if on_battery():        # also where nobody sits: a laptop without its cable
+            return "on battery"
         memory = memory_free_mb()
         if memory is not None and memory < self.config["min_free_mem_mb"]:
             return "memory is short"
         if shutil.disk_usage(self.folder).free < self.config["min_free_disk_gb"] * 1e9:
             return "the disk is too full"
+        if self.waiting_mb() > 1000 * self.config["max_results_gb"]:
+            return "too many recordings wait to be handed over"
         return None
 
     def once(self):
@@ -527,11 +670,19 @@ class Worker:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
+        if not self.running and time.time() - self.checked > 3600 * self.config["check_hours"]:
+            self.check()
         why = self.paused()
-        free = 0 if why else self.config["slots"] - len(self.running)
-        said = {"free": max(0, free), "running": [*self.running, *waiting],
+        drawn = sum(r["draw"] for r in self.running.values())
+        free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
+        free_drawn = 0
+        if not why and self.config["drawn"] > drawn and can_draw_now():
+            free_drawn = min(self.config["drawn"] - drawn, MOST - len(self.running))
+        said = {"fields": wire.FIELDS,
+                "free": max(0, min(free, MOST - len(self.running))),
+                "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
-                         "paused": why}}
+                         "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
             if ident in self.running:
@@ -546,7 +697,8 @@ class Worker:
             number = next(n for n in range(self.config["first_lab"], 1000) if n not in taken)
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
-            self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop}
+            self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
+                                       "draw": job["draw"]}
             thread.start()
         return why
 
@@ -557,6 +709,8 @@ class Worker:
         if os.path.exists(stop):
             os.remove(stop)
         wrong, notes = preflight(self.folder, self.config)
+        # What does not pass by itself: it asks on, and offers nothing.
+        self.unfit = unfit(self.folder)
         for text in notes:
             self.log("note: " + text)
         if wrong:

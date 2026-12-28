@@ -26,8 +26,9 @@ message did not reach exactly the others who were in, "odd" says who it was:
   not to one leaving  a player whose last packet came less than 2 s after
   not to one in       none of these: to be looked at
 
-Bots are not the original's client: what they send is left out unless
---bots is given. Nothing of a message is printed but its bytes, lengths and counts;
+Bots are not the original's client: what they send is left out of the counts unless
+--bots is given. Who was a bot is what the run says of itself (run.json, and the bot
+crowds in steps.json), never the address alone: a stock client may have any. Nothing of a message is printed but its bytes, lengths and counts;
 player names stay in the recordings.
 """
 import argparse
@@ -65,8 +66,25 @@ def load_tsv(path):
     return out
 
 
+def bots_of(where, run):
+    """The addresses the run's bots played from."""
+    bots = {"127.0.0.2"} if run.get("other") == "bot" else set()
+    try:
+        with open(os.path.join(where, "steps.json"), encoding="utf-8") as f:
+            steps = json.load(f)
+    except (OSError, ValueError):
+        return bots
+    for step in steps:
+        # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]: from that address up
+        words = str(step.get("what", "")).split()
+        if words[:1] == ["crowd"] and len(words) > 1:
+            net, _, last = (words[7] if len(words) > 7 else "127.0.0.3").rpartition(".")
+            bots |= {f"{net}.{int(last) + i}" for i in range(int(words[1]))}
+    return bots
+
+
 def find(roots):
-    """(side, path, bots) for each run below the roots."""
+    """(side, path, addresses of its bots) for each run below the roots."""
     for root in roots:
         for where, _, files in os.walk(root):
             if "wire.tsv" not in files or "run.json" not in files:
@@ -78,7 +96,7 @@ def find(roots):
                 continue
             side = {"stock": "original", "ours": "ours"}.get(run.get("server"))
             if side:
-                yield side, os.path.join(where, "wire.tsv"), run.get("other") == "bot"
+                yield side, os.path.join(where, "wire.tsv"), bots_of(where, run)
 
 
 class GapStream(read_trace.Stream):
@@ -152,8 +170,9 @@ class Side:
                 cell.add(value)
 
 
-def audit(side, run, messages, bots):
-    """Take one recording into the side's counts."""
+def audit(side, run, messages, bots=frozenset()):
+    """Take one recording into the side's counts. bots: the addresses whose messages
+    are not to be counted."""
     side.files += 1
     ways = [m for m in messages if m[4]]
     ways.sort(key=lambda m: m[0])
@@ -200,8 +219,6 @@ def audit(side, run, messages, bots):
     for when, way, player, reliable, body in ways:
         if way != "C>S" or body[0] == STATE:
             continue
-        if not bots and player.startswith("127.0.0.") and int(player.rsplit(".", 1)[1]) >= 3:
-            continue
         key = key_of(body)
         got = {}
         where = to_players.get(body, [])
@@ -218,6 +235,8 @@ def audit(side, run, messages, bots):
                         side.order["before an earlier one of the same sender"] += 1
                         side.order[key_of(body)[0]] += 1
                     latest[player, p2] = max(i, latest.get((player, p2), -1))
+        if player in bots:          # its copies are taken, so none counts as the server's
+            continue
         side.sent[key]["reliable" if reliable else "unreliable"] += 1
         side.seen(key, run)
         side.lengths["client", key][len(body)] += 1
@@ -323,6 +342,10 @@ def report(sides, out):
                           if not any(k[0] == code for k in keys)})
     for key in keys:
         out.write(f"\n## {name_of(key)}\n")
+        if key[0] == STATE:     # not looked for, so not to be called absent
+            out.write("- left out on purpose: state updates go by the frame and are not "
+                      "compared here\n")
+            continue
         for label, side in sides.items():
             if key not in side.runs:
                 out.write(f"- {label}: in none of {side.files} recordings\n")
@@ -405,12 +428,9 @@ def main():
     for (side, path, bot_run), name in zip(runs, names):
         with open(name, "rb") as f:
             got = pickle.load(f)
-        if bot_run and not a.bots:
-            got = [m for m in got if not (m[1] == "C>S" and m[2].startswith("127.0.0.")
-                                          and int(m[2].rsplit(".", 1)[1]) >= 3)]
-        audit(sides[side], path, got, a.bots)
+        audit(sides[side], path, got, set() if a.bots else bot_run)
     for path in a.original:
-        audit(sides["original"], path, load_tsv(path), True)
+        audit(sides["original"], path, load_tsv(path))
     out = sys.stdout if a.out == "-" else open(a.out, "w", encoding="utf-8", newline="\n")
     out.write("# " + ", ".join(f"{k}: {s.files} recordings" for k, s in sides.items()) + "\n")
     report(sides, out)

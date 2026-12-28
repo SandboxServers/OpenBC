@@ -63,6 +63,65 @@ something has the whole screen or a presentation runs, or on battery; running fi
 finish (0 minutes: always work). The games run at below-normal priority (`priority`),
 silent and with their windows minimized; the windows are still there to be seen.
 
+## A server reached over ssh
+
+No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC
+opens a tunnel, so that a worker on the server asks its own 127.0.0.1.
+
+    python tools/farm/farm.py kit NAME --server --address 127.0.0.1 --out DIR --state S
+    python tools/farm/farm.py tunnel SERVER [SERVER ...] --state S     # keeps them open
+
+The games draw nothing and need no card. Without a logged-on user they run in a window
+station nobody sees; on this PC eight fights at once in such a station all flew. A server
+without a sound device or with less desktop memory has not been tried.
+
+A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) until
+`qualify` has trusted it for that speed, or drawn. What
+it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
+name is paired anew.
+
+## Drawn fights on a machine somebody uses
+
+A drawn fight needs a desktop, which the worker of a server does not have. A second worker
+runs in a user's logged-on session, with that user's ordinary rights, and takes drawn jobs
+only while the session is there and unlocked. No jobs on battery, for either worker.
+
+    python tools/farm/farm.py kit NAME-drawn --server --drawn 2 --slots 0 --idle-minutes 5 \
+        --first-lab 60 --address 127.0.0.1 --out DIR --state S
+
+then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop.ps1`:
+
+    .\desktop.ps1 -Kit join-NAME-drawn.cmd -User SOMEBODY      # joins and makes the task
+    .\desktop.ps1 -Remove
+
+It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
+workers do not know of each other's fights: give the headless one fewer slots. Not yet
+tried on a machine.
+
+## A Linux server
+
+The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
+who may use docker, without any rights in the container. Carry the join file and
+`tools/farm/linux.sh` there, keep the tunnel up, then
+
+    ./linux.sh install join-NAME.cmd     # fetches Proton and the image, joins, starts
+    ./linux.sh status | stop | start
+    ./linux.sh remove [--image]          # everything it put there
+
+The prefix is told to use no graphics and no sound driver. The container shares the
+server's network; the games are held to 127.0.0.1 by `openbc-clock.dll`. Docker starts the
+worker again after a reboot, unless it was stopped. A server is trusted like any other
+machine: after `qualify`.
+
+## One copy of the game
+
+A worker keeps the game once, in its cache; each fight's lab links the files the game never
+writes and copies the rest (measured here: 18 labs, 28.9 GB as listed, 510 MB not linked,
+about 28 MB a seat). Cached files are unwritable, and are read again against their hashes
+at start and every `check_hours` while nothing flies; one that changed is fetched again. A
+disk without hard links is refused. Recordings are removed once the scheduler has them; a
+worker takes no more jobs while more than `max_results_gb` wait.
+
 ## This PC as a worker
 
     python tools/farm/farm.py local --state S --dir W --gate <shared folder>
@@ -72,14 +131,30 @@ It takes its fights' slots from the lab's shared ones (`--gate`), so runs starte
 and farm runs count against the same limit. Its labs are 40 to 59 (ports 22640-22659,
 links 23140-23159).
 
+Run the scheduler and worker of this PC from a committed copy, not from a worktree
+somebody edits, and do not restart them while jobs fly:
+
+    git archive <commit> tools/farm | tar -x -C B:/openbc/farm/run/<commit>
+
+A job may leave out any field added after the first ones; the scheduler fills it in. A
+job it refuses is in the queue as `failed`, with why.
+
 ## Flying as with pool.py
 
     python tools/farm/farm.py lists --state S <shared folder>          # once
-    FARM=S OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
+    FARM=S FARM_OWNER=WHO OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
 
-The same environment and words as the shared `pool.py` (`LABS` is ignored), the same
-folder names; a stock and ours run of one `n` and scene are flown on one machine. Drawn
-runs, `LINK` and the `stock_world` scenes still go through `pool.py`.
+`FARM_OWNER` is whose jobs they are, and `pool` does not start without it: the session's
+short word, one of `m0`, `combat`, `headless`, `life`, `world`, `eng`, `ladder`,
+`messages`, `sweeps`, `ops`. The board shows it, and the queue is shared out by it.
+
+The same environment and words as the shared `pool.py` (`LABS` is ignored), `DRAW` and
+`LINK` among them, the same folder names; a stock and ours run of one `n` and scene are
+flown on one machine. A scene not listed as the same undrawn is flown drawn, on a machine
+whose `worker.json` has `drawn` above 0 (`farm.py local --drawn 7` on this PC). `submit`
+takes `--drawn` and `--link "40 90 --lose 3"`, and `qualify --drawn` trusts a machine for
+drawn runs. The other runners (`stock_leave`, `seats`, `files`, `queries`, `roster`,
+the campaign, long runs) are not farm jobs yet.
 
 Jobs are handed out the most urgent first (`--priority`, `FARM_PRIORITY`), then to the
 owner who has fewest flying, then the oldest. `farm.py cancel WHAT --state S` calls off an

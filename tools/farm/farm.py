@@ -22,6 +22,7 @@ import json
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 import time
 import zipfile
@@ -90,7 +91,8 @@ def tools_files(root):
     """The runner and what it reads, from this worktree."""
     return under(root, "tools/*.py", "tools/stock_pilot/Local.py",
                  "docs/validation/scenes.json", "docs/validation/speed-limits.json",
-                 "manifests/vanilla-1.1-answers.txt", "data/vanilla-1.1/**")
+                 "manifests/vanilla-1.1-answers.txt", "manifests/vanilla-1.1.json",
+                 "data/vanilla-1.1/**")
 
 
 def programs_files(folder):
@@ -151,6 +153,9 @@ mkdir farm 2>nul
 del python.zip farm.zip
 python\python.exe -E -s -B farm\farm.py join --dir . --kit "%~f0" || goto fail
 :run
+rem A kit for a machine nobody sits at only joins: a task or a service starts the worker,
+rem under the account meant for it and not under whoever installs.
+%SystemRoot%\System32\findstr.exe /b /l /c:"rem server=1" "%~f0" >nul && exit /b 0
 cd /d "%here%" || goto fail
 python\python.exe -E -s -B farm\farm.py work --dir .
 pause
@@ -164,8 +169,15 @@ exit /b 1
 """
 
 
-def make_kit(state, name, address, port, hours, out, python=None):
-    """Writes join-NAME.cmd; returns its path."""
+# What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
+SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab")      # numbers a kit may set
+
+
+def make_kit(state, name, address, port, hours, out, python=None, server=False,
+             settings=None):
+    """settings: worker.json values to start with, of SETTABLE.
+    Writes join-NAME.cmd; returns its path."""
     if not wire.NAME.fullmatch(name):
         raise ValueError("a machine's name: letters, digits, - and _, at most 32")
     wire.parse_address(f"{address}:{port}")
@@ -186,6 +198,12 @@ def make_kit(state, name, address, port, hours, out, python=None):
                         ("PYTHON", wire.sha_file(python_path)),
                         ("FARM", wire.sha_file(os.path.join(boot, "farm.zip")))):
         text = text.replace(f"@{word}@", value)
+    if server:
+        text = text.replace("rem once=", "rem server=1\nrem once=")
+    for key, value in (settings or {}).items():
+        if value is not None:
+            assert key in SETTABLE
+            text = text.replace("rem once=", f"rem {key}={int(value)}\nrem once=")
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, f"join-{name}.cmd")
     with open(path, "w", encoding="ascii", newline="\r\n") as f:
@@ -197,7 +215,9 @@ def read_kit(path):
     with open(path, "rb") as f:
         lines = f.read().decode("ascii").splitlines()
     found = dict(x[4:].split("=", 1) for x in lines if x.startswith("rem ") and "=" in x)
-    return {k: found[k] for k in ("name", "scheduler", "kit", "once")}
+    want = ("name", "scheduler", "kit", "once")
+    return {**{k: found[k] for k in want},
+            **{k: found[k] for k in ("server", *SETTABLE) if k in found}}
 
 
 def use_up(path, once):
@@ -214,7 +234,8 @@ def join(folder, kit_path, extra=None):
     import worker
     kit = read_kit(kit_path)
     config = {"name": kit["name"], "scheduler": kit["scheduler"], **worker.DEFAULTS,
-              **(extra or {})}
+              **(SERVER if kit.get("server") else {}),
+              **{k: int(kit[k]) for k in SETTABLE if k in kit}, **(extra or {})}
     wrong, notes = worker.preflight(folder, config)
     print("This PC:", json.dumps(worker.machine_info(folder)))
     for text in notes:
@@ -275,11 +296,26 @@ def scene_lists(shared):
             {x[0]: int(x[1]) for x in read("speed-scenes") if len(x) == 2})
 
 
+def needs_third(setup):
+    """Whether somebody joins while Beta's client is still there, which takes a third copy
+    of the game: a worker has two."""
+    beta = True
+    for step in setup.get("steps", []):
+        words = step["do"].split()
+        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
+            beta = words[0] == "join"
+        elif words[:2] == ["join", "Gamma"] and beta:
+            return True
+    return False
+
+
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
-              owner=None, priority=0, switches=(), minutes=30, paired=False):
+              owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
+              link=None, tap=False):
     """Records for the inbox, from n:scene:server[:other] as pool.py has them; the folders
     are named as pool.py names them, so that the same scripts grade them. paired: the
-    jobs of one n and scene are flown on one machine."""
+    jobs of one n and scene are flown on one machine. With lists, a scene not listed as
+    the same undrawn is flown drawn, as pool.py does."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))     # on the scheduler's PC only
     import scenes
     records = []
@@ -287,21 +323,26 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
     for i, word in enumerate(words):
         n, scene, server, *other = word.split(":")
         other = other[0] if other else "client"
-        if scene not in scenes.SCENES:
-            raise ValueError(f"{scene}: not a scene of stock_controls.py")
+        world = scene in wire.WORLD
+        if not world and scene not in scenes.SCENES:
+            raise ValueError(f"{scene}: not a scene of stock_controls.py or stock_world.py")
+        if other == "client" and not world and needs_third(scenes.SCENES[scene][-1]):
+            raise ValueError(f"{scene} takes a third client, which workers do not have yet")
+        drawn = draw
         if lists:
             undrawn, speeds = lists
-            if scene not in undrawn:
-                raise ValueError(f"{scene} is not listed for flying undrawn")
-            if speed > speeds.get(scene, 1):
+            drawn = draw or scene not in undrawn
+            if speed > 1 and (drawn or speed > speeds.get(scene, 1)):
                 raise ValueError(f"{scene} is not listed for speed {speed}")
-        job = {"id": f"j{stamp}-{i}", "runner": "scene", "scene": scene, "server": server,
-               "other": other, "speed": speed, "seed": seed, "minutes": minutes,
-               "switches": list(switches),
-               "mark": scenes.name_of(scene, scenes.SCENES[scene][-1]),
+        job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
+               "scene": scene, "server": server, "other": other, "speed": speed,
+               "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
+               "link": link or {}, "tap": tap,
+               "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
                "build": build, **marks}
         wire.check_job(job)
-        records.append({"job": job, "name": f"{tag}{n}-{scene}-{server}-{other}",
+        records.append({"job": job,
+                        "name": f"{tag}{n}-{scene}-{server}" + ("" if world else f"-{other}"),
                         "out": os.path.abspath(out), "pin": pin,
                         "owner": owner or tag, "priority": priority,
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
@@ -331,13 +372,14 @@ def wait(state, idents, every=5, say=None):
 
 def pool(tag, words, env=os.environ):
     """As the shared pool.py, with its environment and its words: OUT, BIN, BUILD, OTHER,
-    OPENBC_GAME_SPEED; FARM is the scheduler's folder. It flies what pool.py would fly
-    undrawn; for anything else, say drawn or over a slow link, use pool.py still."""
-    state = env.get("FARM")
+    OPENBC_GAME_SPEED, DRAW, LINK; FARM is the scheduler's folder."""
+    state, owner = env.get("FARM"), env.get("FARM_OWNER", "")
     if not state:
         raise ValueError("FARM: the scheduler's folder")
-    if env.get("DRAW") or env.get("LINK"):
-        raise ValueError("the farm flies no drawn runs and no links yet: use pool.py")
+    if not wire.NAME.fullmatch(owner):
+        raise ValueError("FARM_OWNER: whose jobs these are, the session's short word "
+                         "(m0, combat, headless, ...): see docs/guides/test-farm.md")
+    link, tap = wire.parse_link(env.get("LINK", ""))
     other = env.get("OTHER", "client")
     words = [w if w.count(":") > 2 else f"{w}:{other}" for w in words]
     speed = int(env.get("OPENBC_GAME_SPEED") or 1)
@@ -346,10 +388,10 @@ def pool(tag, words, env=os.environ):
         raise ValueError("farm.py lists first: where undrawn-scenes is")
     args = argparse.Namespace(bin=env["BIN"])
     records = make_jobs(tag, words, env["OUT"], register(state, args), env.get("BUILD", ""),
-                        speed, lists=scene_lists(shared), owner=env.get("FARM_OWNER"),
+                        speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
                         switches=["clear-wreck"] if env.get("OPENBC_CLEAR_WRECK") else [],
-                        paired=True)
+                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap)
     hand_in(state, records)
 
     def say(record):
@@ -362,7 +404,47 @@ def pool(tag, words, env=os.environ):
     return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
 
 
-def local(state, folder, address, port, gate=None, slots=None, name="this-pc"):
+def tunnel_command(host, port, ssh="ssh"):
+    """ssh that lets a worker on host reach this PC's scheduler at its own 127.0.0.1:port,
+    with nothing opened on either side but the ssh both have already."""
+    if not wire.re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,62}", host):
+        raise ValueError("a host is a name from ~/.ssh/config")
+    return [ssh, "-N", "-T", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+            "-o", "ConnectTimeout=20", "-R", f"127.0.0.1:{port}:127.0.0.1:{port}", host]
+
+
+def tunnel(state, hosts, port, command=tunnel_command):
+    """Keep a tunnel to each host, opened again when it drops, until tunnel.stop."""
+    stop = os.path.join(state, "tunnel.stop")
+    if os.path.exists(stop):
+        os.remove(stop)
+    lines = {host: command(host, port) for host in hosts}
+    running, again = {}, {host: (0.0, 5) for host in hosts}     # not before, wait
+    try:
+        while not os.path.exists(stop):
+            for host, line in lines.items():
+                process, began = running.get(host, (None, 0.0))
+                if process and process.poll() is None:
+                    continue
+                if process:
+                    wait = 5 if time.time() - began > 60 else min(again[host][1] * 2, 300)
+                    print(f"{host}: the tunnel ended ({process.returncode}), again in "
+                          f"{wait} s", flush=True)
+                    again[host] = (time.time() + wait, wait)
+                    del running[host]
+                if time.time() >= again[host][0]:
+                    running[host] = (subprocess.Popen(line, stdin=subprocess.DEVNULL),
+                                     time.time())
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for process, _ in running.values():
+            process.kill()
+
+
+def local(state, folder, address, port, gate=None, slots=None, drawn=0, name="this-pc"):
     """A worker on the scheduler's own PC: paired by writing both ends at once. It works
     all the time, at normal priority, and shares the lab's slots through gate."""
     wire.parse_address(f"{address}:{port}")
@@ -371,8 +453,11 @@ def local(state, folder, address, port, gate=None, slots=None, name="this-pc"):
         os.makedirs(where, exist_ok=True)
         with open(os.path.join(where, file), "w", encoding="ascii") as f:
             f.write(key)
+    # This PC is what others are judged against: never a newcomer, whatever it did before.
+    open(os.path.join(state, "keys", name + ".local"), "w").close()
     wire.write_json(os.path.join(folder, "worker.json"),
                     {"name": name, "scheduler": f"{address}:{port}", "slots": slots,
+                     "drawn": drawn,
                      "idle_minutes": 0, "priority": "normal",
                      "gate": gate and os.path.abspath(gate)})
 
@@ -436,12 +521,15 @@ def judge(runs, reference, speed=1, again=None):
 def qualify(args):
     out = os.path.abspath(args.out)
     marks = register(args.state, args)
+    # Taken before flying: a machine paired anew meanwhile is not the one that qualified.
+    paired = wire.read_json(os.path.join(args.state, "machines.json"), {}).get(
+        args.name, {}).get("paired")
     flown = []      # the game copy the jobs named
 
     def fly(keys, tag):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
-                            args.build, args.speed, pin=args.name)
+                            args.build, args.speed, pin=args.name, draw=args.drawn)
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])
@@ -457,13 +545,11 @@ def qualify(args):
     lines, good = judge(fly(keys, ""), args.reference, args.speed,
                         lambda odd: fly(odd, "again-"))
     print(*lines, sep="\n")
-    path = os.path.join(args.state, "machines.json")
-    machines = wire.read_json(path, {})
-    trust = machines.setdefault(args.name, {}).get("qualified") or {}
-    trust[str(args.speed)] = {"when": int(time.time()), "game": flown[0]} if good else False
-    machines[args.name]["qualified"] = trust
-    wire.write_json(path, machines)
-    print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} at speed {args.speed}")
+    kind = "drawn" if args.drawn else str(args.speed)
+    wire.write_json(wire.trust_path(args.state, args.name, kind), {
+        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired})
+    print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} "
+          + ("drawn" if args.drawn else f"at speed {args.speed}"))
     return 0 if good else 1
 
 
@@ -481,7 +567,7 @@ def status(state):
                              "never heard from")
               + f", flies {len(m.get('running', []))}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
-              + (f", trusted at speed {', '.join(trusted)}" if trusted else
+              + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
 
 
@@ -510,14 +596,20 @@ def main(argv=None):
     command("kit", arg("name"), state, arg("--out", required=True),
             arg("--address", help="of this PC in the house's network"),
             arg("--port", type=int, default=wire.PORT),
-            arg("--hours", type=float, default=1.0))
+            arg("--hours", type=float, default=1.0),
+            arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
+            arg("--slots", type=int), arg("--drawn", type=int),
+            arg("--idle-minutes", type=int),
+            arg("--first-lab", type=int, help="for a second worker on one machine"))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)
     command("lists", arg("folder"), state)
     command("local", state, folder, arg("--address", default="127.0.0.1"),
             arg("--port", type=int, default=wire.PORT), arg("--gate"),
-            arg("--slots", type=int))
+            arg("--slots", type=int), arg("--drawn", type=int, default=0))
+    command("tunnel", arg("hosts", nargs="+", help="names from ~/.ssh/config"), state,
+            arg("--port", type=int, default=wire.PORT))
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
@@ -529,10 +621,13 @@ def main(argv=None):
             arg("--wait", action="store_true"), arg("--owner"),
             arg("--priority", type=int, default=0), arg("--minutes", type=int, default=30),
             arg("--switch", action="append", default=[], choices=sorted(wire.SWITCHES)),
-            arg("--paired", action="store_true", help="one n and scene on one machine"))
+            arg("--paired", action="store_true", help="one n and scene on one machine"),
+            arg("--drawn", action="store_true"),
+            arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""))
     command("startup", state, arg("--listen", required=True),
             arg("--port", type=int, default=wire.PORT))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
+            arg("--drawn", action="store_true"),
             arg("--reference", help="folder of runs on the original flown on this PC"))
     a = ap.parse_args(argv)
 
@@ -549,7 +644,8 @@ def main(argv=None):
         if not a.address:
             ap.error("--address: this PC's address in the house (ipconfig), "
                      "the one the scheduler listens on")
-        path = make_kit(a.state, a.name, a.address, a.port, a.hours, a.out)
+        path = make_kit(a.state, a.name, a.address, a.port, a.hours, a.out,
+                        server=a.server, settings={k: getattr(a, k) for k in SETTABLE})
         print(f"{path}: carry it to {a.name} and start it there within {a.hours:g} h. "
               "Do not mail or post it.")
     elif a.do == "join":
@@ -562,7 +658,9 @@ def main(argv=None):
     elif a.do == "lists":
         wire.write_json(os.path.join(a.state, "lists.json"), os.path.abspath(a.folder))
     elif a.do == "local":
-        local(a.state, a.dir, a.address, a.port, a.gate, a.slots)
+        local(a.state, a.dir, a.address, a.port, a.gate, a.slots, a.drawn)
+    elif a.do == "tunnel":
+        tunnel(a.state, a.hosts, a.port)
     elif a.do == "pool":
         return pool(a.tag, a.jobs)
     elif a.do == "cancel":
@@ -579,9 +677,11 @@ def main(argv=None):
             ap.error("--state or --dir")
         open(os.path.join(target, "stop"), "w").close()
     elif a.do == "submit":
+        link, tap = wire.parse_link(a.link)
         records = make_jobs(a.tag, a.jobs, a.out, register(a.state, a), a.build, a.speed,
                             a.seed, a.machine, scene_lists(a.lists) if a.lists else None,
-                            a.owner, a.priority, a.switch, a.minutes, a.paired)
+                            a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
+                            link, tap)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:

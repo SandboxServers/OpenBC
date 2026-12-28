@@ -20,6 +20,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -38,7 +39,7 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     /* Minimum: opcode(1) + owner(1) + team(1) + blob.
      * Blob must be >= 16 bytes for the server to parse the ship header.
      * Format: [prefix:4][object_id:i32][species_id:u8][pos:3xf32] = 21 bytes */
-    u8 blob[64];
+    u8 blob[256];
     memset(blob, 0, sizeof(blob));
     /* the class of a ship */
     blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;
@@ -49,7 +50,8 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     blob[8] = 1;
     /* pos_x, pos_y, pos_z (f32 LE) = (0, 0, 0) */
     /* Already zeroed */
-    int blob_len = 21;
+    int blob_len = test_ship_systems(blob, (int)sizeof(blob));
+    if (blob_len < 0) return -1;
 
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
                                         blob, blob_len);
@@ -163,7 +165,7 @@ static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 {
     /* Newly-connected client has max HP, so StartWarp should relay */
-    u8 payload[32];
+    u8 payload[64];
     int len = test_event_message(payload, BC_OP_START_WARP, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
 
@@ -198,7 +200,7 @@ static void request_obj_found_resends_spawn(bc_test_client_t *cA,
 {
     /* Client A must first send ObjCreateTeam so the server caches its spawn.
      * First joiner = internal slot 1, game_slot 0, ship = bc_make_ship_id(0). */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(cA, spawn, spawn_len));
@@ -306,7 +308,7 @@ static void graceful_disconnect_removes_peer(void)
 
     /* Client A must have a ship for the server to tell of its end.
      * First joiner = internal slot 1, game_slot 0. */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(&cA, spawn, spawn_len));

@@ -3,6 +3,8 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import glob
+import tempfile
 import hashlib
 import hmac
 import ipaddress
@@ -11,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import time
 
 # The house's own networks and this PC. Nothing else is talked to or listened to.
@@ -23,7 +26,8 @@ SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
-RUNNERS = ("scene",)        # tools/stock_controls.py
+RUNNERS = ("scene", "world")    # tools/stock_controls.py and tools/stock_world.py
+WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
@@ -183,18 +187,27 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_json(path, value):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path + ".new", "w", encoding="utf-8") as f:
-        json.dump(value, f, indent=1)
+def write_bytes(path, data):
+    """Put a file in place in one step, with a staging file of this write's own: another
+    writer of the same file has another."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
+    with open(handle, "wb") as f:
+        f.write(data)
     for attempt in range(50):
         try:
-            os.replace(path + ".new", path)
+            os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
+                os.remove(staged)
                 raise
             time.sleep(0.05)
+
+
+def write_json(path, value):
+    write_bytes(path, json.dumps(value, indent=1).encode())
 
 
 def read_json(path, default=None):
@@ -203,6 +216,23 @@ def read_json(path, default=None):
             return json.load(f)
     except FileNotFoundError:
         return default
+
+
+def trust_path(state, name, kind):
+    """One file for a machine and a kind of fight ("1", "4", "drawn"): farm.py qualify
+    writes it while the scheduler runs, and neither overwrites what the other wrote."""
+    return os.path.join(state, "trust", f"{name}.{kind}.json")
+
+
+def trusted(state, name, paired):
+    """{kind: what was said} for what this machine has qualified for since it was last
+    paired (paired: when; None for one that never was, this PC)."""
+    out = {}
+    for path in glob.glob(trust_path(state, glob.escape(name), "*")):
+        said = read_json(path)
+        if said and said.get("good") and said.get("paired") == paired:
+            out[os.path.basename(path).split(".")[1]] = said
+    return out
 
 
 class Store:
@@ -225,11 +255,7 @@ class Store:
     def put(self, data):
         mark = sha(data)
         if not self.has(mark, len(data)):
-            path = self.blob(mark)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(f"{path}.{os.getpid()}", "wb") as f:
-                f.write(data)
-            os.replace(f"{path}.{os.getpid()}", path)
+            write_bytes(self.blob(mark), data)
         return mark
 
     def bundle_path(self, mark):
@@ -251,10 +277,7 @@ class Store:
         mark = sha(data)
         path = self.bundle_path(mark)
         if not os.path.exists(path):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "wb") as f:
-                f.write(data)
-            os.replace(path + ".new", path)
+            write_bytes(path, data)
         return mark
 
 
@@ -270,9 +293,33 @@ def manifest(data, mark):
     return files
 
 
+def remove(path):
+    """Delete a file, also one that was made unwritable."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, 0o644)
+        os.remove(path)
+
+
+def remove_tree(folder):
+    """Delete a folder of ours with whatever is unwritable in it. Gone or partly left."""
+    def again(function, path, _):
+        try:
+            os.chmod(path, 0o755)
+            function(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(folder, onexc=again)
+    else:
+        shutil.rmtree(folder, onerror=again)
+
+
 def place(store, files, folder, shared=lambda rel: False):
-    """Put a bundle's files into a folder. A shared one is linked to the store, for those
-    that are never written to; every other is copied anew."""
+    """Put a bundle's files into a folder. A shared one is linked to the store and made
+    unwritable, for those that are never written to; every other is copied anew. A file
+    system without links is an error, not a reason to fill the disk with copies."""
     for rel, (mark, size) in files.items():
         target = inside(folder, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -281,27 +328,90 @@ def place(store, files, folder, shared=lambda rel: False):
             if os.path.exists(target):
                 if os.path.samefile(source, target):
                     continue
-                os.remove(target)
-            try:
-                os.link(source, target)
-                continue
-            except OSError:         # a file system without links
-                pass
+                remove(target)
+            os.chmod(source, 0o444)
+            os.link(source, target)
+            continue
         shutil.copyfile(source, target)
+
+
+FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
+          "switches", "draw", "tap", "link", "build", "programs", "tools", "game"]
+
+
+def check_link(link):
+    """{} for this PC's own network, or what a slow one does: delay [least, most] ms,
+    lose and dup in percent, burst in packets, cut [at, seconds]."""
+    def number(x, most):
+        return type(x) in (int, float) and 0 <= x <= most
+
+    limits = {"delay": 2000, "lose": 100, "dup": 100, "burst": 1000, "cut": 3600}
+    if not isinstance(link, dict) or not set(link) <= set(limits):
+        raise ValueError("not a link")
+    for key, value in link.items():
+        pair = key in ("delay", "cut")
+        if not (pair == isinstance(value, list) and (not pair or len(value) == 2) and
+                all(number(x, limits[key]) for x in (value if pair else [value]))):
+            raise ValueError(f"a link's {key} is not to be trusted: {value!r}")
+    return link
+
+
+def parse_link(words):
+    """The words of pool.py's LINK: "LEAST MOST [--lose P] [--dup P] [--burst N]
+    [--cut AT SECONDS] [--tap]". Returns (link, tap)."""
+    words, link, tap = words.split(), {}, False
+    if words and not words[0].startswith("--"):
+        link["delay"], words = [int(words[0]), int(words[1])], words[2:]
+    while words:
+        flag = words.pop(0)
+        if flag == "--tap":
+            tap = True
+        elif flag == "--cut":
+            link["cut"] = [float(words.pop(0)), float(words.pop(0))]
+        elif flag in ("--lose", "--dup", "--burst"):
+            link[flag[2:]] = float(words.pop(0))
+        else:
+            raise ValueError(f"LINK: {flag} is not known")
+    return check_link(link), tap
+
+
+# What a job may leave out, with what it then means. Every field added to jobs from now on
+# goes here too: sessions merge this code at different times, and machines that joined
+# earlier keep the code they got.
+OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
+            "link": {}}
+
+
+def filled(job):
+    return {**{k: type(v)(v) for k, v in OPTIONAL.items()}, **job} \
+        if isinstance(job, dict) else job
+
+
+def for_worker(job, fields):
+    """The job as a worker that knows these fields can read it, or None if it asks for
+    something that worker does not know."""
+    if any(k not in fields and job[k] != OPTIONAL.get(k) for k in job):
+        return None
+    return {k: v for k, v in job.items() if k in fields}
 
 
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
-    want = {"id": NAME, "runner": RUNNERS, "scene": SCENE, "mark": MARK, "server": SERVERS,
+    want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
+            "mark": re.compile(r"[a-z0-9 _-]{0,48}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
+            "draw": bool, "tap": bool, "link": dict,
             "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
             "programs": HASH, "tools": HASH, "game": HASH}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():
         value = job[key]
-        if rule is int:
-            good = type(value) is int
+        if rule is int or rule is bool:
+            good = type(value) is rule
+        elif rule is dict:
+            check_link(value)
+            good = True
         elif rule is list:
             good = isinstance(value, list) and all(
                 isinstance(x, str) and x in SWITCHES for x in value)
@@ -311,7 +421,14 @@ def check_job(job):
             good = isinstance(value, str) and rule.fullmatch(value) is not None
         if not good:
             raise ValueError(f"a job's {key} is not to be trusted: {value!r}")
-    if not (1 <= job["speed"] <= 4 and 0 <= job["seed"] <= 9 and 1 <= job["minutes"] <= 720
-            and job["mark"].split(" ")[0] == job["scene"]):
+    if not (1 <= job["speed"] <= 4 and 0 <= job["seed"] <= 9 and 1 <= job["minutes"] <= 720):
         raise ValueError("a job's numbers are out of range")
+    if job["speed"] > 1 and (job["draw"] or job["tap"] or job["link"]):
+        raise ValueError("a run at speed draws nothing and has no link")
+    if job["runner"] == "world":
+        if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
+                or job["link"]:
+            raise ValueError("not a job for stock_world.py")
+    elif not (MARK.fullmatch(job["mark"]) and job["mark"].split(" ")[0] == job["scene"]):
+        raise ValueError("a job's mark is not its scene's")
     return job
