@@ -369,13 +369,14 @@ def run(a):
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
         return None
 
-    def crowd(count, seconds, ship, at):
-        """Bots, Gamma and on, that leave by themselves."""
+    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
+        """Bots, the name and on, that leave by themselves."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
+                "--from", address, "--name", name, "--count", str(count),
+                *(["--team", str(team)] if team is not None else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -481,7 +482,7 @@ def run(a):
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
                 print(f"{words[1]} was out of the list after {step['gone after']} s")
                 answer = "gone" if out else "never gone"
-            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z]
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
             elif words[0] == "query":

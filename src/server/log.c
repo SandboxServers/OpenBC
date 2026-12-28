@@ -27,6 +27,21 @@ u32 bc_ms_now(void)
 #endif
 }
 
+u64 bc_us_now(void)
+{
+#ifdef _WIN32
+    LARGE_INTEGER count, rate;
+    QueryPerformanceFrequency(&rate);
+    QueryPerformanceCounter(&count);
+    return (u64)(count.QuadPart / rate.QuadPart) * 1000000u +
+           (u64)(count.QuadPart % rate.QuadPart) * 1000000u / (u64)rate.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (u64)ts.tv_sec * 1000000u + (u64)ts.tv_nsec / 1000u;
+#endif
+}
+
 static const char *level_names[] = {
     "QUIET", "ERROR", "WARN ", "INFO ", "DEBUG", "TRACE"
 };

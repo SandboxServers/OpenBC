@@ -296,6 +296,14 @@ TEST(the_starbase_fires_on_attackers)
     ASSERT_EQ(told_of(2, BC_OP_STOP_FIRING), 1);
     ASSERT_EQ(base->ship.phaser_target_id, -1);
 
+    /* Its sensors back, it takes the attacker again at once. */
+    const bc_ship_class_t *own = bc_registry_get_ship(&g_registry, base->class_index);
+    for (int i = 0; i < own->subsystem_count; i++)
+        base->ship.subsystem_hp[i] = own->subsystems[i].max_condition;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    seconds_of_defence(0.3f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 1);
+
     bc_reliable_clear(&g_peers.peers[2].reliable_out);
     p->has_ship = false;
     g_team_mode = false;
@@ -678,6 +686,30 @@ TEST(nothing_counts_while_the_starbase_burns)
     mission1();
 }
 
+/* Whoever joins while the starbase burns gets no ship made for it, then the end. */
+TEST(a_joiner_while_the_starbase_burns)
+{
+    one_ship();
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    g_game_ended = false;
+    bc_reliable_clear(heard);
+    bc_send_late_join_state(2);
+    int living = told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM);
+    base->has_ship = false;
+    base->ship.dying_time = 1.0f;
+    bc_reliable_clear(heard);
+    bc_send_late_join_state(2);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM), living - 1);
+    base->ship.dying_time = 0.0f;
+    bc_server_ships_tick(0.1f);
+    ASSERT_EQ(told_of(2, BC_MSG_END_GAME), 1);
+    g_game_ended = false;
+    bc_reliable_clear(heard);
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -748,4 +780,5 @@ TEST_MAIN_BEGIN()
     RUN(a_restart_takes_the_starbase_away);
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
     RUN(nothing_counts_while_the_starbase_burns);
+    RUN(a_joiner_while_the_starbase_burns);
 TEST_MAIN_END()

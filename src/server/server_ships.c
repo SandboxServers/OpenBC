@@ -132,6 +132,7 @@ static void defend(bc_peer_t *p, f32 dt)
 {
     if (blind(p)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+        g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
     }
     g_wait -= dt;

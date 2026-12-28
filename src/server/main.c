@@ -840,6 +840,7 @@ int main(int argc, char **argv)
     u32 tick_counter = 0;
     u32 last_track = last_tick;
     bc_match_clock_t match_clock = { 0 };
+    u64 longest_tick = 0;      /* microseconds */
 
     while (g_running) {
         /* Receive all pending packets on game port */
@@ -868,6 +869,8 @@ int main(int argc, char **argv)
         /* Tick at ~33ms intervals (~30 Hz) */
         u32 now = bc_ms_now();
         if (bc_tick_due(&next_tick, now)) {
+            u64 began = bc_us_now();
+
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
@@ -1103,6 +1106,12 @@ int main(int argc, char **argv)
             }
 
             last_tick = now;
+
+            u64 took = bc_us_now() - began;
+            if (took > longest_tick) {
+                longest_tick = took;
+                LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);
+            }
         }
 
         /* Don't burn CPU -- sleep 1ms between polls */
