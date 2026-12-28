@@ -528,6 +528,8 @@ def scene_by_itself(name):
     whole = compare(name, run, run)
     if not any(r["events"] for r in steps):
         return name, whole, None
+    if name == "contribreturns":
+        return name, whole, None    # by packets too; flown before its events named the leave
     # What the screens listed was held together just above and is the same for every step.
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [
@@ -596,25 +598,11 @@ def main():
     check("what was seen takes no difference away",
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
-<<<<<<< HEAD
     with ProcessPoolExecutor(4) as together:        # a hundred scenes take minutes in a row
         for name, whole, idle in together.map(scene_by_itself, scenes.SCENES):
             check(f"{name}: all that has to happen does", whole, MATCHED)
             if idle is not None:
                 check(f"{name}: no step may come to nothing on both", idle, [])
-=======
-    for name, versions in scenes.SCENES.items():
-        run = play(name)
-        check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
-        if not any(r["events"] for r in versions[0]["steps"]):
-            continue                # only packets are looked at
-        if name == "contribreturns":
-            continue                # read from packets too; flown before its events named the leave
-        idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
-                if undone(run, i)[i]["alpha"] != run[i]["alpha"]
-                and compare(name, undone(run, i), undone(run, i)) == MATCHED]
-        check(f"{name}: no step may come to nothing on both", idle, [])
->>>>>>> 06faf7c
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",
