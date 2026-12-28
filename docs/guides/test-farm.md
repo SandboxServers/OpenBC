@@ -170,6 +170,11 @@ The report counts usable pairs (a fight on both servers, both to the end) and th
 and keeps apart the jobs that were never flown for how they were handed in, as when a
 scene changed while they waited.
 
+Each try is given a port that is free then: the seat's own (22600 + its number) or a spare
+from 22700-22799. Proton's `wineserver` can keep the socket of a game that was cut off until
+the container ends; `worker.log` says which ports are held. The campaign takes 22690 or the
+next free one up to 22699.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

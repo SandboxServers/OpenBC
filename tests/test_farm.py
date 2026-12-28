@@ -1418,7 +1418,8 @@ def test_leftovers():
     """A process left in a seat is ended; a seat whose port is taken is not used."""
     with tempfile.TemporaryDirectory() as tmp:
         who = worker.Worker.__new__(worker.Worker)
-        who.folder, who.held = tmp, set()
+        who.folder, who.held, who.ports = tmp, set(), {}
+        who.counting = threading.Lock()
         said = []
         who.log = said.append
         worker.port_free, others = PORT_FREE, worker.port_free
@@ -1436,15 +1437,21 @@ def test_leftovers():
         child = subprocess.Popen(argv, stdout=subprocess.DEVNULL)
         try:
             time.sleep(0.5)
-            assert who.usable(977) and child.wait(10) is not None, said
-            assert any("left running" in x for x in said), said
+            who.clear(977)
+            assert child.wait(10) is not None and any("left running" in x for x in said), said
         finally:
             child.kill()
             child.wait()
+        # Ports: the seat's own, a spare when somebody has it, and no spare given twice.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.bind(("127.0.0.1", 22600 + 977))
-            assert not who.usable(977) and not who.usable(977)
-        assert sum("holds port" in x for x in said) == 1 and who.usable(977)
+            s.bind(("127.0.0.1", 22640 + 100))
+            first, second = who.take_port(140), who.take_port(141)
+            assert first in worker.SPARE_PORTS and first != 22740, first
+            assert second != first
+            assert who.take_port(140) != second
+        assert sum("port 22740 is held" in x for x in said) == 1, said
+        worker.port_free = lambda port: False
+        assert who.take_port(142) is None
         worker.port_free = others
 
 

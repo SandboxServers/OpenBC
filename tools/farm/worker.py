@@ -95,6 +95,9 @@ class Tree:
         process.wait()
 
 
+SPARE_PORTS = range(22700, 22800)
+
+
 def end_leftovers(folder):
     """End every process whose program lies in this folder of ours: a game that outlived
     its fight, as happens under Proton. Returns their names."""
@@ -387,7 +390,8 @@ class Worker(lane.WorkerLane):
         self.checking = None
         self.fetched = {}       # a bundle's files, all of them here
         self.air = {}           # drawn or not: a seat in the air for each fight
-        self.held = set()       # seats whose port somebody else has
+        self.held = set()       # ports of seats that somebody else has
+        self.ports = {}         # seat: the port its fight was given
         self.live = {}          # the session's live state, by job
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
@@ -627,7 +631,7 @@ class Worker(lane.WorkerLane):
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
                 "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
-                "--port", str(22600 + number),
+                "--port", str(self.ports.get(number, 22600 + number)),
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
@@ -694,14 +698,25 @@ class Worker(lane.WorkerLane):
             self.log(f"lab {number}: ended what an earlier fight left running: "
                      + ", ".join(ended))
 
-    def usable(self, number):
-        """A seat a fight can be given: nothing left in it, and nobody on its port."""
-        self.clear(number)
-        free = port_free(22600 + number)
-        if not free and number not in self.held:
-            self.log(f"lab {number}: something else holds port {22600 + number}; not used")
-        self.held = (self.held - {number}) | (set() if free else {number})
-        return free
+    def take_port(self, number):
+        """A port for this seat's next fight: the seat's own, 22600 + its number, unless
+        something holds it, then a spare. A held one stays held: Proton's wineserver can
+        keep the socket of a game that was cut off, until its container ends. None if no
+        port is to be had."""
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != number}
+            for port in (22600 + number, *SPARE_PORTS):
+                if port <= 22799 and port not in taken and port_free(port) \
+                        and port_free(port + 500):      # the slow link's
+                    break
+                if port == 22600 + number and port not in self.held:
+                    self.held.add(port)
+                    self.log(f"lab {number}: port {port} is held, another is taken")
+            else:
+                self.ports.pop(number, None)
+                return None
+            self.ports[number] = port
+            return port
 
     def fly(self, job, number, stop):
         """Fly a job's tries, keep their recordings and note what is to be handed over."""
@@ -724,6 +739,8 @@ class Worker(lane.WorkerLane):
                         return
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
+                if self.take_port(number) is None:
+                    raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
                 self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
@@ -936,9 +953,9 @@ class Worker(lane.WorkerLane):
             taken = {r["lab"] for r in self.running.values()}
             first = self.config["first_lab"]
             number = next((n for n in range(first, first + 2 * MOST)
-                           if n not in taken and self.usable(n)), None)
+                           if n not in taken), None)
             if number is None:
-                self.log(f"{job['id']}: no seat is usable; the job's lease will run out")
+                self.log(f"{job['id']}: no seat is free; the job's lease will run out")
                 continue
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)

@@ -160,6 +160,12 @@ class WorkerLane:
         wire.write_json(self.path("results", ident, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
+    def campaign_port(self):
+        """The lane's own port, or the next one up that nothing holds: see Worker.take_port."""
+        from worker import port_free
+        return next((p for p in range(PORT, PORT + 10) if port_free(p) and port_free(p + 500)),
+                    PORT)
+
     def fly_campaign(self, job, stop, end):
         """One session, for hours. stop: the worker ends; end: the session is to."""
         ident, began = job["id"], time.time()
@@ -187,7 +193,7 @@ class WorkerLane:
             self.log(f"{ident}: session {job['session']} starts, {hours:g} h "
                      f"on {plan.get('server')}")
             argv = [self.python, "-E", "-s", "-u", "-B", script, *who, "--bin", programs,
-                    "--labs", ",".join(labs), "--port", str(PORT), "--out", out]
+                    "--labs", ",".join(labs), "--port", str(self.campaign_port()), "--out", out]
             rc, note = self.session(argv, env, tools, out, ident, stop, end,
                                     3600 * hours + 1800)
         except Exception as error:      # nothing of the fights' is to suffer from it
