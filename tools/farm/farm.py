@@ -24,6 +24,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 
@@ -172,6 +173,9 @@ exit /b 1
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
 SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show")      # numbers a kit may set
+
+
+NO_COMPARISON = "NO COMPARISON"      # as tools/stock_controls.py has it
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -480,22 +484,78 @@ def register(state, args):
 def grade(reference, run):
     """The verdict on one run held against runs of the original, as tools/compare_drawn.py
     judges a faster clock against speed 1: a run at speed also has to keep its scene's
-    limit."""
+    limit. Where the runs cannot be held against each other, with why."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import compare_drawn
-    return compare_drawn.grade(reference, run)[0]
+    verdict, report = compare_drawn.grade(reference, run)
+    if verdict == NO_COMPARISON:
+        why = [x for x in report.splitlines() if x.startswith(NO_COMPARISON)]
+        return why[-1] if why else verdict
+    return verdict
+
+
+def would_be(state, game, programs, scenes_flown):
+    """What run.json would say, of all the grader wants alike, for a fight of these
+    programs on the game copy the workers fetch: {key: value or, for scene, {scene: it}}."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import scenes
+    import stock_controls
+    store = wire.Store(os.path.join(state, "store"))
+    with open(store.bundle_path(game), "rb") as f:
+        files = wire.manifest(f.read(), game)
+    wanted = {rel: mark for rel, mark in files.items()
+              if rel.lower().endswith("/stbc.exe") or "/scripts/" in rel.lower()}
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.place(store, wanted, tmp)
+
+        def both(mark, *under):
+            return " ".join(sorted({str(mark(os.path.join(tmp, x, *under)))
+                                    for x in ("client", "client2")}))
+
+        return {
+            "scene": {x: scenes.name_of(x, scenes.SCENES[x][-1]) for x in scenes_flown},
+            "records": stock_controls.RECORDS,
+            "pilot": stock_controls.digest(stock_controls.stock_lab.PILOT),
+            "helper": str(stock_controls.digest(
+                os.path.join(programs, "openbc-play.exe"),
+                os.path.join(programs, "openbc-clock.dll"))),
+            "client_scripts": both(stock_controls.scripts_digest, "scripts"),
+            "client_build": both(stock_controls.digest, "stbc.exe"),
+            "reference_build": stock_controls.digest(os.path.join(tmp, "dedi", "stbc.exe")),
+        }
+
+
+def unlike(expected, reference):
+    """Why runs made as expected could not be held against the reference, [] if they can.
+    Asked before anything is flown: the grader would only say it afterwards."""
+    out = []
+    for scene, name in expected["scene"].items():
+        found = sorted(glob.glob(os.path.join(reference or "", f"*-{scene}-stock-*")))
+        if len(found) < 3:
+            out.append(f"{scene}: {len(found)} runs of the original there, 3 are needed")
+            continue
+        for folder in found:
+            about = wire.read_json(os.path.join(folder, "run.json"), {})
+            for key, value in {**expected, "scene": name}.items():
+                if about.get(key) != value:
+                    out.append(f"{folder}: not the same {key}: {about.get(key)} there, "
+                               f"{value} here")
+    return out
 
 
 def judge(runs, reference, speed=1, again=None):
     """What a new machine's runs say: every one held against the original's runs flown on
     this PC at speed 1. A run that does not match is flown once more before it counts, as
     any odd fight in the lab is; both are listed. runs: {(scene, server): [folders]};
-    again(keys) flies one run for each and returns them alike. ([lines], trusted)."""
-    lines, good, odd, theirs = [], True, [], {}
+    again(keys) flies one run for each and returns them alike. ([lines], trusted); trusted
+    is None where the runs cannot be judged at all, which says nothing about the machine."""
+    lines, good, odd, theirs, unjudged = [], True, [], {}, []
 
     def one(key, run):
         verdict = grade(theirs[key[0]], run)
         lines.append(f"{key[0]} {key[1]} at speed {speed}: {verdict} ({run})")
+        if verdict.startswith(NO_COMPARISON):
+            unjudged.append(run)
         return verdict == "MATCHED"
 
     for scene in QUALIFY:
@@ -512,6 +572,8 @@ def judge(runs, reference, speed=1, again=None):
                 lines.append(f"{scene} {server}: not all runs came back")
                 good = False
             odd += [(scene, server) for run in found if not one((scene, server), run)]
+    if unjudged:        # flying more would not help
+        return lines, None
     if odd:
         more = again(odd) if again else {}
         for key in odd:
@@ -520,7 +582,7 @@ def judge(runs, reference, speed=1, again=None):
                 good = False
             elif not one(key, more[key].pop(0)):
                 good = False
-    return lines, good
+    return lines, None if unjudged else good
 
 
 def qualify(args):
@@ -529,6 +591,11 @@ def qualify(args):
     # Taken before flying: a machine paired anew meanwhile is not the one that qualified.
     paired = wire.read_json(os.path.join(args.state, "machines.json"), {}).get(
         args.name, {}).get("paired")
+    differ = unlike(would_be(args.state, marks["game"], args.bin, QUALIFY), args.reference)
+    if differ:
+        print("Nothing flown: the runs could not be held against the reference.",
+              *differ[:12], sep="\n  ")
+        return 2
     flown = []      # the game copy the jobs named
 
     def fly(keys, tag):
@@ -550,6 +617,9 @@ def qualify(args):
     lines, good = judge(fly(keys, ""), args.reference, args.speed,
                         lambda odd: fly(odd, "again-"))
     print(*lines, sep="\n")
+    if good is None:
+        print(f"{args.name} could not be judged: what it says of its trust is left as it was")
+        return 2
     kind = "drawn" if args.drawn else str(args.speed)
     wire.write_json(wire.trust_path(args.state, args.name, kind), {
         "when": int(time.time()), "game": flown[0], "good": good, "paired": paired})

@@ -415,9 +415,12 @@ class Worker:
     def check(self):
         """Read every cached file again. The seats share the game's files, so one that was
         written to is wrong for all of them: it and the labs go, and are fetched and made
-        anew. Call it only while nothing flies."""
+        anew. Call it only while nothing flies. Reading them all also has them in memory
+        before the first fight: from a spinning disk a game halts for seconds."""
+        began, read = time.time(), 0
         bad = []
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            read += os.path.getsize(blob)
             if wire.sha_file(blob) == os.path.basename(blob):
                 os.chmod(blob, 0o444)
             else:
@@ -428,6 +431,21 @@ class Worker:
                 wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
+        # What is not a link to the cache: each lab's own copies, our programs and tools.
+        for kind in ("labs", "programs", "tools"):
+            for folder, _, names in os.walk(self.path(kind)):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    try:
+                        if os.stat(path).st_nlink == 1:
+                            with open(path, "rb") as f:
+                                while block := f.read(1 << 20):
+                                    read += len(block)
+                    except OSError:
+                        pass
+        if read:
+            self.log(f"read {read / 1e6:.0f} MB of the game and our programs "
+                     f"in {time.time() - began:.0f} s")
         self.checked, self.bad = time.time(), self.bad + len(bad)
         return len(bad)
 

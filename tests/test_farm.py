@@ -1039,6 +1039,44 @@ def test_desktop_script_order():
     assert closed < runs < opened and text.count("${sid}") == 1
 
 
+def test_qualify_asks_first():
+    """What the grader would refuse is found before anything is flown, and runs that
+    cannot be judged are not flown again nor held against the machine."""
+    with tempfile.TemporaryDirectory() as tmp:
+        programs = os.path.join(tmp, "bin")
+        os.makedirs(programs)
+        for name in ("openbc-play.exe", "openbc-clock.dll"):
+            with open(os.path.join(programs, name), "wb") as f:
+                f.write(name.encode())
+        files = {f"{game}/stbc.exe": b"exe" for game in ("dedi", "client", "client2")}
+        files["client/scripts/a.pyc"] = files["client2/scripts/a.pyc"] = b"script"
+        game = wire.Store(os.path.join(tmp, "store")).add(files)
+        expected = farm.would_be(tmp, game, programs, farm.QUALIFY)
+        assert expected["client_scripts"] and len(expected["client_build"].split()) == 1
+        ref = os.path.join(tmp, "ref")
+        for scene, name in expected["scene"].items():
+            for n in (1, 2, 3):
+                wire.write_json(os.path.join(ref, f"r{n}-{scene}-stock-client", "run.json"),
+                                {**expected, "scene": name})
+        assert farm.unlike(expected, ref) == []
+        differ = farm.unlike({**expected, "helper": "other"}, ref)
+        assert differ and all("not the same helper" in x for x in differ), differ
+        assert "3 are needed" in farm.unlike(expected, tmp)[0]
+
+        runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
+        real = farm.grade
+        try:
+            farm.grade = lambda *a: "NO COMPARISON: not the same helper"
+
+            def again(odd):
+                raise AssertionError("flown again")
+
+            lines, good = farm.judge(runs, ref, 1, again)
+            assert good is None and "not the same helper" in lines[0]
+        finally:
+            farm.grade = real
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

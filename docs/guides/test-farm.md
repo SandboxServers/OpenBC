@@ -105,6 +105,10 @@ It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. Th
 workers do not know of each other's fights: give the headless one fewer slots. Not yet
 tried on a machine.
 
+`qualify` first holds the programs and the game copy against the reference runs (scene,
+pilot, helper, the game's scripts and executables): where they differ, nothing is flown.
+Runs that cannot be compared are not flown again and leave the machine's trust as it was.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
