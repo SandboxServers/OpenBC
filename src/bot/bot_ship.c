@@ -30,7 +30,7 @@
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
 #define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
 #define TORPEDO_RANGE    100.0f
-#define PULSE_RANGE      60.0f
+#define PULSE_LIFETIME   8.0f    /* of a bolt whose script names none */
 /* A stock ship looks at what its cannons and tubes can do this often. */
 #define WEAPON_UPDATE_SEC 0.33f
 
@@ -505,6 +505,75 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
     s->in_volley = false;
 }
 
+/* A world direction in the ship's own frame: right, forward, up. */
+static bc_vec3_t in_ship(const bc_ship_state_t *st, bc_vec3_t v)
+{
+    return (bc_vec3_t){ bc_vec3_dot(v, bc_vec3_cross(st->fwd, st->up)),
+                        bc_vec3_dot(v, st->fwd), bc_vec3_dot(v, st->up) };
+}
+
+static bc_vec3_t own_velocity(const bot_ship_t *s)
+{
+    return bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+}
+
+/* The point of a target that is aimed at, where it is now: the chosen subsystem,
+ * else the hull. */
+static bc_vec3_t aim_point(const bot_target_t *target, int sub)
+{
+    const bc_ship_class_t *cls = target->cls;
+    int i = sub >= 0 && sub < cls->subsystem_count ? sub : bc_ship_hull_index(cls);
+    if (i < 0) return target->pos;
+    bc_vec3_t at = cls->subsystems[i].position;
+    bc_vec3_t right = bc_vec3_cross(target->fwd, target->up);
+    bc_vec3_t world = bc_vec3_add(target->pos, bc_vec3_scale(right, at.x));
+    world = bc_vec3_add(world, bc_vec3_scale(target->fwd, at.y));
+    return bc_vec3_add(world, bc_vec3_scale(target->up, at.z));
+}
+
+/* Is a point, seen from a weapon (in the ship's frame), in front of it and within
+ * the angles sideways and up or down of the way it faces? */
+static bool in_arc(bc_vec3_t off, bc_vec3_t forward, bc_vec3_t right, bc_vec3_t up,
+                   const f32 width[2], const f32 height[2])
+{
+    f32 ahead = bc_vec3_dot(off, forward);
+    if (ahead <= 0.0f) return false;
+    f32 side = atan2f(bc_vec3_dot(off, right), ahead);
+    f32 above = atan2f(bc_vec3_dot(off, up), ahead);
+    return side >= width[0] && side <= width[1] &&
+           above >= height[0] && above <= height[1];
+}
+
+/* Can a bolt of this cannon still arrive, and which way is it to be sent? It
+ * closes at its launch speed plus both ships' speeds towards each other, and has
+ * to get there within its life. The arcs are asked about the place the target
+ * will be, less what the ship's own motion adds to the bolt, from the cannon. */
+static bool cannon_reaches(const bot_ship_t *s, const bc_subsystem_def_t *ss,
+                           const bot_target_t *target, bc_vec3_t *dir)
+{
+    bc_vec3_t from = bc_combat_ship_to_world(&s->st, ss->damage_point);
+    bc_vec3_t at = aim_point(target, s->aim_sub);
+    bc_vec3_t to = bc_vec3_sub(at, from), vel = own_velocity(s);
+    f32 dist = bc_vec3_len(to);
+    if (dist <= 0.0f) return false;
+    f32 closing = s->pulse_speed + bc_vec3_dot(bc_vec3_sub(vel, target->vel), to) / dist;
+    f32 life = s->pulse_lifetime > 0.0f ? s->pulse_lifetime : PULSE_LIFETIME;
+    if (closing <= 0.0f || dist / closing > life) return false;
+    bc_vec3_t lead = bc_vec3_add(at, bc_vec3_scale(bc_vec3_sub(target->vel, vel),
+                                                   dist / closing));
+    bc_vec3_t off = bc_vec3_sub(lead, from);
+    if (bc_vec3_len(off) > 30.0f * closing) return false;
+
+    bc_vec3_t forward = { 0.0f, 1.0f, 0.0f }, up = { 0.0f, 0.0f, 1.0f };
+    if (bc_vec3_len(ss->forward) > 0.5f) forward = ss->forward;
+    if (bc_vec3_len(ss->up) > 0.5f) up = ss->up;
+    if (!in_arc(in_ship(&s->st, off), forward, bc_vec3_cross(forward, up), up,
+                ss->arc_width, ss->arc_height))
+        return false;
+    *dir = bc_vec3_normalize(off);
+    return true;
+}
+
 /* At a weapon update every cannon that is charged, bears and has had its
  * cooldown fires a bolt at where the target will be; a single-fire group only the
  * first such, looking from the one that fired last. A shot takes discharge_rate
@@ -534,15 +603,8 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
         if (s->pulse_fired[i] + ss->cooldown_time > s->weapon_time ||
             !bc_combat_can_fire_phaser(&s->st, s->cls, bank))
             continue;
-        f32 dist = bc_vec3_dist(s->st.pos, target->pos);
-        bc_vec3_t to = bc_vec3_add(target->pos,
-                                   bc_vec3_scale(target->vel, dist / s->pulse_speed));
-        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, s->st.pos));
-        bc_vec3_t out = bc_vec3_sub(bc_combat_ship_to_world(&s->st, ss->forward),
-                                    s->st.pos);
-        if (dist > PULSE_RANGE ||
-            bc_vec3_dot(bc_vec3_normalize(out), dir) < cosf(ss->arc_width[1]))
-            continue;
+        bc_vec3_t dir;
+        if (!cannon_reaches(s, ss, target, &dir)) continue;
         u8 msg[32];
         int len = bc_build_pulse_fire(msg, sizeof(msg), s->st.subsys_obj_id[i],
                                       (u8)(s->st.owner_slot + 2), dir.x, dir.y, dir.z,

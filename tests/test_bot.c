@@ -566,7 +566,10 @@ static bot_ship_t *armed(const char *name, int weapons)
         const bc_projectile_def_t *bolt =
             bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
         if (strcmp(cls->subsystems[i].type, "pulse_weapon") == 0 && bolt)
+        {
             s.pulse_speed = bolt->launch_speed;
+            s.pulse_lifetime = bolt->lifetime;
+        }
     }
     s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
     return &s;
@@ -659,6 +662,60 @@ TEST(a_single_fire_group_fires_one_cannon_a_weapon_update)
     target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
     shoot(s, &target, 0.3f);
     ASSERT_EQ_INT(g_shots.count, 2);
+}
+
+/* Does the first cannon of a resting or moving Warbird fire at a target so placed
+ * from it, closing along -Y if tvy is negative? */
+static bool cannon_fires(const bc_ship_class_t *bare, f32 x, f32 y, f32 z, f32 tvy,
+                         f32 speed)
+{
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    int first = 0;
+    while (first < s->cls->subsystem_count &&
+           strcmp(s->cls->subsystems[first].type, "pulse_weapon") != 0) first++;
+    bc_vec3_t from = s->cls->subsystems[first].damage_point;
+    s->st.speed = speed;
+    bot_target_t t = still_at(bare, (bc_vec3_t){ from.x + x, from.y + y, from.z + z });
+    t.vel.y = tvy;
+    shoot(s, &t, 0.01f);
+    return g_shots.count == 1 && g_shots.weapon[0] == s->st.subsys_obj_id[first];
+}
+
+/* A Warbird cannon bolt is 43 fast and lives 8 s: a resting target is in reach
+ * out to 344 from the cannon, and farther while the two close. The arcs are 20
+ * degrees to each side and up or down of the cannon, and the ship's own motion is
+ * taken off the point they are asked about. */
+TEST(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    ASSERT(s && s->pulse_speed == 43.0f && s->pulse_lifetime == 8.0f);
+
+    /* A target with no hull to aim at, so that the point is where it is. */
+    static bc_ship_class_t bare;
+    bare = *s->cls;
+    bare.subsystem_count = 0;
+    bare.ser_list.count = 0;
+
+    ASSERT(cannon_fires(&bare, 0.0f, 343.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 345.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 380.0f, 0.0f, -5.0f, 0.0f));     /* closing at 48: 384 */
+    ASSERT(!cannon_fires(&bare, 0.0f, 390.0f, 0.0f, -5.0f, 0.0f));
+
+    f32 in = tanf(0.349066f - 0.005f), out = tanf(0.349066f + 0.005f);
+    ASSERT(cannon_fires(&bare, 100.0f * in, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 100.0f * out, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 100.0f, 100.0f * in, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 100.0f, 100.0f * out, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 100.0f, -100.0f * in, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 100.0f, -100.0f * out, 0.0f, 0.0f));
+
+    /* At 4 along +Y a bolt closes at 47 and gains 4 * 100 / 47 = 8.5 forward, so
+     * the arcs see the point 91.5 ahead: a side offset in the arc for a resting
+     * ship is outside it for a moving one. */
+    ASSERT(cannon_fires(&bare, 34.0f, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 34.0f, 100.0f, 0.0f, 0.0f, 4.0f));
+    ASSERT(cannon_fires(&bare, 32.0f, 100.0f, 0.0f, 0.0f, 4.0f));
 }
 
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
@@ -1260,6 +1317,7 @@ TEST_MAIN_BEGIN()
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
     RUN(a_single_fire_group_fires_one_cannon_a_weapon_update);
+    RUN(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);

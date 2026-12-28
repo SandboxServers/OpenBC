@@ -57,6 +57,7 @@ typedef struct {
     int aim_sub;                  /* subsystem of the target aimed at, -1 = its hull */
     bool cloak_on;                /* the cloak is switched on */
     f32 pulse_speed;              /* of this ship's bolts, 0 = no cannons */
+    f32 pulse_lifetime;           /* of them, 0 = the script names none */
     f32 weapon_due;               /* seconds gathered towards a weapon update */
     f32 weapon_time;              /* of the last one, since the ship appeared */
     f32 pulse_fired[BC_MAX_SUBSYSTEMS];  /* when each cannon fired last */

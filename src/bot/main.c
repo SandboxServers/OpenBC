@@ -393,7 +393,10 @@ static void spawn(bot_t *b, u32 now)
         if (strcmp(cls->subsystems[i].type, "pulse_weapon") != 0) continue;
         const bc_projectile_def_t *bolt =
             bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
-        if (bolt) b->ship.pulse_speed = bolt->launch_speed;
+        if (bolt) {
+            b->ship.pulse_speed = bolt->launch_speed;
+            b->ship.pulse_lifetime = bolt->lifetime;
+        }
     }
     bot_mind_new_ship(&b->mind);
     b->cloak_told = false;
