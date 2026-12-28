@@ -22,6 +22,7 @@ import json
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 import time
 import zipfile
@@ -369,6 +370,46 @@ def pool(tag, words, env=os.environ):
     return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
 
 
+def tunnel_command(host, port, ssh="ssh"):
+    """ssh that lets a worker on host reach this PC's scheduler at its own 127.0.0.1:port,
+    with nothing opened on either side but the ssh both have already."""
+    if not wire.re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,62}", host):
+        raise ValueError("a host is a name from ~/.ssh/config")
+    return [ssh, "-N", "-T", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+            "-o", "ConnectTimeout=20", "-R", f"127.0.0.1:{port}:127.0.0.1:{port}", host]
+
+
+def tunnel(state, hosts, port, command=tunnel_command):
+    """Keep a tunnel to each host, opened again when it drops, until tunnel.stop."""
+    stop = os.path.join(state, "tunnel.stop")
+    if os.path.exists(stop):
+        os.remove(stop)
+    lines = {host: command(host, port) for host in hosts}
+    running, again = {}, {host: (0.0, 5) for host in hosts}     # not before, wait
+    try:
+        while not os.path.exists(stop):
+            for host, line in lines.items():
+                process, began = running.get(host, (None, 0.0))
+                if process and process.poll() is None:
+                    continue
+                if process:
+                    wait = 5 if time.time() - began > 60 else min(again[host][1] * 2, 300)
+                    print(f"{host}: the tunnel ended ({process.returncode}), again in "
+                          f"{wait} s", flush=True)
+                    again[host] = (time.time() + wait, wait)
+                    del running[host]
+                if time.time() >= again[host][0]:
+                    running[host] = (subprocess.Popen(line, stdin=subprocess.DEVNULL),
+                                     time.time())
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for process, _ in running.values():
+            process.kill()
+
+
 def local(state, folder, address, port, gate=None, slots=None, drawn=0, name="this-pc"):
     """A worker on the scheduler's own PC: paired by writing both ends at once. It works
     all the time, at normal priority, and shares the lab's slots through gate."""
@@ -528,6 +569,8 @@ def main(argv=None):
     command("local", state, folder, arg("--address", default="127.0.0.1"),
             arg("--port", type=int, default=wire.PORT), arg("--gate"),
             arg("--slots", type=int), arg("--drawn", type=int, default=0))
+    command("tunnel", arg("hosts", nargs="+", help="names from ~/.ssh/config"), state,
+            arg("--port", type=int, default=wire.PORT))
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
@@ -576,6 +619,8 @@ def main(argv=None):
         wire.write_json(os.path.join(a.state, "lists.json"), os.path.abspath(a.folder))
     elif a.do == "local":
         local(a.state, a.dir, a.address, a.port, a.gate, a.slots, a.drawn)
+    elif a.do == "tunnel":
+        tunnel(a.state, a.hosts, a.port)
     elif a.do == "pool":
         return pool(a.tag, a.jobs)
     elif a.do == "cancel":

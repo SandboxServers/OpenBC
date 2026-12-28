@@ -509,6 +509,54 @@ def test_tools_have_what_runners_read():
         assert name in files, name
 
 
+def test_shared_files():
+    """One copy on disk, unwritable, and read again: what was changed is fetched anew."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 0, "running": []}))
+        game = r.marks["game"]
+        one, two = w.lab(40, game), w.lab(41, game)
+        files = [os.path.relpath(os.path.join(p, n), one)
+                 for p, _, names in os.walk(one) for n in names]
+        linked = [f for f in files if os.stat(os.path.join(one, f)).st_nlink > 1]
+        assert linked and all(os.path.samefile(os.path.join(one, f), os.path.join(two, f))
+                              for f in linked)
+        target = os.path.join(one, linked[0])
+        assert not os.stat(target).st_mode & 0o222
+        assert w.check() == 0
+        os.chmod(target, 0o644)
+        with open(target, "ab") as out:
+            out.write(b"changed")
+        assert w.check() == 1 and w.bad == 1 and not os.path.exists(one)
+        again = w.lab(40, game)
+        assert os.path.getsize(os.path.join(again, linked[0])) > 0 and w.check() == 0
+        wire.remove_tree(again)
+        assert not os.path.exists(again)
+        w.tidy(keep=0)
+        assert worker.links_work(folder)
+
+
+def test_tunnel():
+    line = farm.tunnel_command("a-server", 22190)
+    assert line[-2:] == ["127.0.0.1:22190:127.0.0.1:22190", "a-server"]
+    for host in ("-oProxyCommand=calc", "a b", "", "a;b"):
+        assert raises(farm.tunnel_command, host, 1), host
+    with tempfile.TemporaryDirectory() as tmp:
+        began = []
+
+        def command(host, port):
+            began.append(host)
+            return [sys.executable, "-c", "import time; time.sleep(60)"]
+
+        t = threading.Thread(target=farm.tunnel, args=(tmp, ["one"], 1, command))
+        t.start()
+        time.sleep(2)
+        open(os.path.join(tmp, "tunnel.stop"), "w").close()
+        t.join(20)
+        assert not t.is_alive() and began == ["one"]
+
+
 def test_pool_needs_an_owner():
     for env in ({"FARM": "x"}, {"FARM": "x", "FARM_OWNER": ""},
                 {"FARM": "x", "FARM_OWNER": "two words"}):

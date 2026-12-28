@@ -155,6 +155,22 @@ def machine_info(folder):
             "uptime h": uptime_hours()}
 
 
+def links_work(folder):
+    one, two = os.path.join(folder, "link.a"), os.path.join(folder, "link.b")
+    try:
+        open(one, "w").close()
+        if os.path.exists(two):
+            os.remove(two)
+        os.link(one, two)
+        return True
+    except OSError:
+        return False
+    finally:
+        for path in (one, two):
+            if os.path.exists(path):
+                os.remove(path)
+
+
 def preflight(folder, config, game_mb=700):
     """(what keeps this machine from flying, what to know about it)."""
     wrong, notes = [], []
@@ -162,6 +178,8 @@ def preflight(folder, config, game_mb=700):
         wrong.append("the game runs on Windows only")
     elif sys.getwindowsversion().major < 10:
         wrong.append("Windows 10 or 11 is needed")
+    if not links_work(folder):
+        wrong.append("this disk has no hard links: every seat would be a full copy")
     free = shutil.disk_usage(folder).free / 1e9
     need = config["min_free_disk_gb"] + game_mb / 1000
     if free < need:
@@ -228,7 +246,8 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
-            "idle_minutes": 5, "gate": None, "priority": "below"}
+            "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
+            "check_hours": 6}
 
 
 class Worker:
@@ -239,6 +258,7 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
         self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
@@ -309,6 +329,29 @@ class Worker:
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
 
+    def check(self):
+        """Read every cached file again. The seats share the game's files, so one that was
+        written to is wrong for all of them: it and the labs go, and are fetched and made
+        anew. Call it only while nothing flies."""
+        bad = []
+        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            if wire.sha_file(blob) == os.path.basename(blob):
+                os.chmod(blob, 0o444)
+            else:
+                bad.append(blob)
+        if bad:
+            self.log(f"{len(bad)} cached files are not what they were: fetched again")
+            for lab in glob.glob(self.path("labs", "*")):
+                wire.remove_tree(lab)
+            for blob in bad:
+                wire.remove(blob)
+        self.checked, self.bad = time.time(), self.bad + len(bad)
+        return len(bad)
+
+    def waiting_mb(self):
+        return sum(os.path.getsize(x) for x in
+                   glob.glob(self.path("results", "*", "*.zip"))) / 1e6
+
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
@@ -318,7 +361,7 @@ class Worker:
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
             for old in made[keep:]:
-                shutil.rmtree(old, ignore_errors=True)
+                wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
         used = set()
@@ -329,7 +372,7 @@ class Worker:
                 os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
-                os.remove(blob)
+                wire.remove(blob)
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
@@ -338,7 +381,7 @@ class Worker:
         note = os.path.join(folder, "game.id")
         have = wire.read_json(note)
         if have != mark:
-            shutil.rmtree(folder, ignore_errors=True)     # our own copy, of another game
+            wire.remove_tree(folder)        # our own copy, of another game
 
         def shared(rel):        # what the game never writes, as tools/make_lab.py has it
             parts = rel.lower().split("/")
@@ -527,6 +570,8 @@ class Worker:
             return "memory is short"
         if shutil.disk_usage(self.folder).free < self.config["min_free_disk_gb"] * 1e9:
             return "the disk is too full"
+        if self.waiting_mb() > 1000 * self.config["max_results_gb"]:
+            return "too many recordings wait to be handed over"
         return None
 
     def once(self):
@@ -543,6 +588,8 @@ class Worker:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
+        if not self.running and time.time() - self.checked > 3600 * self.config["check_hours"]:
+            self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
         free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
@@ -551,7 +598,7 @@ class Worker:
                 "free": max(0, min(free, MOST - len(self.running))),
                 "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
-                         "paused": why}}
+                         "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
             if ident in self.running:
