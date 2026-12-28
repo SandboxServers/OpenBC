@@ -571,6 +571,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         if (len > 0) bc_relay_to_others(slot, left, len, true);
     }
     bc_lose_leaving_ship(slot);
+    bc_updates_keep_wreck(slot);
 
     /* Preserve score/team entries for reconnect by player name. */
     g_player_scores[slot] = g_peers.peers[slot].score;

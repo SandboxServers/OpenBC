@@ -175,6 +175,20 @@ from 22700-22799. Proton's `wineserver` can keep the socket of a game that was c
 the container ends; `worker.log` says which ports are held. The campaign takes 22690 or the
 next free one up to 22699.
 
+## Orders while it runs
+
+```
+python tools/farm/farm.py pause HOST... --state S [--why TEXT]    nothing new; what flies ends
+python tools/farm/farm.py resume HOST... --state S
+python tools/farm/farm.py priority OWNER|MARK|NAME-START N --state S    queued jobs; higher first
+python tools/farm/farm.py again ID --state S                      a finished fight once more
+```
+
+Each leaves a file in the scheduler's `inbox/` (`*.pause` `{"machine","on","why"}`,
+`*.priority` `{"what","priority"}`, `*.again` `{"id"}`), so another program may write them
+too. One that cannot be read or names nothing stays there as `.bad`. `status.json` says for
+each machine `waits`: why it has nothing more to do, empty when nothing keeps it.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

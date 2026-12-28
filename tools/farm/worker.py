@@ -500,6 +500,9 @@ class Worker(lane.WorkerLane):
                     wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
+            for kind in ("programs", "tools"):      # may have been made from a bad one
+                for done in glob.glob(self.path(kind, "*", "complete")):
+                    wire.remove(done)
         # Our programs and tools too. Not the labs: walking every seat's files takes
         # minutes on a slow system and grows with the seats.
         for kind in ("programs", "tools"):

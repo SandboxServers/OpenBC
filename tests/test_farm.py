@@ -559,6 +559,18 @@ def test_shared_files():
         assert os.path.getsize(os.path.join(again, linked[0])) > 0 and w.check() == 0
         wire.remove_tree(again)
         assert not os.path.exists(again)
+        # Programs and tools made from a file that was bad in the cache are made anew.
+        mark = r.farm.store.add({"a.py": b"as it is", "b.py": b"left alone"})
+        made = w.unpack("tools", mark)
+        blob = w.store.blob(wire.sha(b"as it is"))
+        os.chmod(blob, 0o644)
+        for path in (blob, os.path.join(made, "a.py")):
+            wire.write_bytes(path, b"as it no")
+        before = os.stat(os.path.join(made, "b.py")).st_mtime_ns
+        assert w.check() == 1 and w.unpack("tools", mark) == made
+        with open(os.path.join(made, "a.py"), "rb") as f:
+            assert f.read() == b"as it is"
+        assert os.stat(os.path.join(made, "b.py")).st_mtime_ns == before
         w.tidy(keep=0)
         assert worker.links_work(folder)
 
@@ -1150,7 +1162,7 @@ def test_telemetry():
                 assert (method, path) == ("POST", "/v1/telemetry")
                 if not self.up:
                     raise ConnectionError("away")
-                return wire.canonical(sched.telemetry("mars", json.loads(body), now=1000))
+                return wire.canonical(sched.telemetry("barn", json.loads(body), now=1000))
 
         line = Line()
         tel = telemetry.Telemetry(work, line, lambda: "undrawn-x4:2", None)
@@ -1171,10 +1183,10 @@ def test_telemetry():
         tel.send()
         os.remove(os.path.join(work, "telemetry.json"))    # forgot how far it got
         tel.send()
-        got = os.path.join(state, "machines", "mars")
+        got = os.path.join(state, "machines", "barn")
         with open(os.path.join(got, "worker.log"), "rb") as f:
             assert f.read() == b"one\ntwo\nhalf\n"
-        rows = report.load_of(state, "mars", 0)
+        rows = report.load_of(state, "barn", 0)
         assert len(rows) == 1 and 965 <= int(rows[0]["time"]) <= 971
         assert rows[0]["fights"] == "undrawn-x4:2" and float(rows[0]["mem_free_mb"]) > 0
         with open(os.path.join(work, "worker.log"), "wb") as f:     # a new log
@@ -1185,20 +1197,20 @@ def test_telemetry():
 
         out = os.path.join(tmp, "fight")
         wire.write_json(os.path.join(out, "run.json"), {
-            "machine": "mars", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
+            "machine": "barn", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
             "began": 900})
         wire.write_json(os.path.join(state, "machines.json"), {
-            "mars": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
+            "barn": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
         wire.write_json(os.path.join(state, "queue.json"), {"a-0": {
-            "state": "failed", "worker": "mars", "ended": 960, "rc": 1, "folders": [out],
+            "state": "failed", "worker": "barn", "ended": 960, "rc": 1, "folders": [out],
             "note": "OSError: C:\\Users\\someone\\x on SECRETBOX at 192.168.1.7:5",
             "job": {"scene": "ram", "server": "stock", "speed": 4, "draw": False}}})
         data = report.gather(state, 3600, now=1000)
         said = report.text(data)
         for secret in ("SECRETBOX", "someone", "192.168"):
             assert secret not in said, said
-        assert report.halt_table(data) == [("mars", 8, 1, 4000, 4000, 4000, 1)]
-        assert "<td>mars" in report.page(state)
+        assert report.halt_table(data) == [("barn", 8, 1, 4000, 4000, 4000, 1)]
+        assert "<td>barn" in report.page(state)
 
 
 def test_worker_counts_beside():
@@ -1264,7 +1276,7 @@ def campaign_state(tmp):
     wire.write_json(os.path.join(state, "game.id"), "a" * 64)
     farm.main(["campaign", "build", "--state", state, "--bin", programs, "--build", "b1",
                "--out", os.path.join(tmp, "records")])
-    farm.main(["campaign", "start", "mars", "--state", state])
+    farm.main(["campaign", "start", "barn", "--state", state])
     config = wire.read_json(os.path.join(state, "campaign.json"))
     wire.write_json(os.path.join(state, "campaign.json"), {**config, "floor_gb": 0})
     return state
@@ -1282,32 +1294,32 @@ def test_campaign_scheduler():
         assert any(x.startswith("data/") for x in files) and \
             "manifests/vanilla-1.1.json" in files and "openbc-bot.exe" in files
 
-        def ask(worker="mars", now=1000, running=(), free=1, **more):
+        def ask(worker="barn", now=1000, running=(), free=1, **more):
             return sched.poll(worker, {"fields": wire.FIELDS, "free": 0, "free campaign": free,
                                        "running": list(running), **more}, now=now)
 
-        assert ask("node1")["jobs"] == [] and ask(free=0)["jobs"] == []
+        assert ask("porch")["jobs"] == [] and ask(free=0)["jobs"] == []
         job, = ask()["jobs"]
-        assert job["id"] == "c-mars-0" and job["session"] == 0 and job["runner"] == "campaign"
+        assert job["id"] == "c-barn-0" and job["session"] == 0 and job["runner"] == "campaign"
         wire.check_job(job)
-        live = {"c-mars-0": {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 9,
+        live = {"c-barn-0": {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 9,
                              "computer": "no"}}
-        answer = ask(running=["c-mars-0"], campaign=live, now=1030)
+        answer = ask(running=["c-barn-0"], campaign=live, now=1030)
         assert not answer["jobs"] and not answer["cancel"]
-        record = sched.queue["c-mars-0"]
+        record = sched.queue["c-barn-0"]
         assert record["live"] == {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 5}
         sched.expire(1030 + 3 * 3600)
         assert record["state"] == "leased", "a long silence does not give it up"
-        farm.main(["campaign", "stop", "mars", "--now", "--state", state])
-        assert ask(running=["c-mars-0"], now=1040)["end"] == ["c-mars-0"]
-        farm.main(["campaign", "start", "mars", "--state", state])
+        farm.main(["campaign", "stop", "barn", "--now", "--state", state])
+        assert ask(running=["c-barn-0"], now=1040)["end"] == ["c-barn-0"]
+        farm.main(["campaign", "start", "barn", "--state", state])
         ask(now=1100)                   # it no longer has it: restarted
         assert record["state"] == "failed" and record["note"].startswith("broken off")
         assert ask(now=1500)["jobs"] == [], "it broke off at once: it waits"
         job, = ask(now=1100 + 901)["jobs"]
         assert job["session"] == 1
         sched.expire(1100 + 901 + 60 * job["minutes"] + 3601)
-        assert sched.queue["c-mars-1"]["state"] == "failed"
+        assert sched.queue["c-barn-1"]["state"] == "failed"
         assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
 
 
@@ -1339,15 +1351,15 @@ def test_campaign_worker():
             f.write(FAKE_SESSION)
         who = worker.Worker.__new__(worker.Worker)
         who.folder, who.running, who.live = tmp, {}, {}
-        who.python, who.config = sys.executable, {"name": "mars", "priority": "below",
+        who.python, who.config = sys.executable, {"name": "barn", "priority": "below",
                                                   "campaign": None, "slots": 2}
         who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
         who.lab = lambda number, game: os.path.join(tmp, f"lab{number}")
         said = []
         who.log = said.append
-        job = {**wire.filled({}), "id": "c-mars-0", "session": 0, "programs": "a" * 64,
+        job = {**wire.filled({}), "id": "c-barn-0", "session": 0, "programs": "a" * 64,
                "tools": "b" * 64, "game": "c" * 64, "speed": 1}
-        results = os.path.join(tmp, "results", "c-mars-0")
+        results = os.path.join(tmp, "results", "c-barn-0")
 
         def pending():
             return wire.read_json(os.path.join(results, "pending.json"))
@@ -1357,6 +1369,22 @@ def test_campaign_worker():
         assert pending()["rc"] == 0 and pending()["tries"] == [1], (pending(), said)
         assert os.path.exists(os.path.join(results, "try1.zip"))
         assert who.campaign_free(None) == 0, "not before the last one is handed over"
+        shutil.rmtree(results)
+
+        # Its state is being replaced just as it is read: the session goes on.
+        real = wire.read_json
+
+        def busy(path, default=None):
+            if path.endswith("state.json"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, default)
+
+        wire.read_json = busy
+        try:
+            who.fly_campaign(job, threading.Event(), threading.Event())
+        finally:
+            wire.read_json = real
+        assert pending()["rc"] == 0, (pending(), said)
         shutil.rmtree(results)
 
         end = threading.Event()
@@ -1507,6 +1535,53 @@ def test_leftovers():
         worker.port_free = lambda port: False
         assert who.take_port(142) is None
         worker.port_free = others
+
+
+def test_orders():
+    """A paused machine is given nothing new, priorities and repeats come through the inbox,
+    and the status says why a machine has nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        for i, owner in (("a", "x"), ("b", "y")):
+            sched.add({"job": {**JOB, "id": i}, "name": f"n-{i}", "out": tmp, "owner": owner})
+
+        def poll(free=1):
+            return [j["id"] for j in sched.poll("box", {"fields": wire.FIELDS,
+                                                        "free": free})["jobs"]]
+
+        farm.main(["priority", "y", "5", "--state", tmp])
+        farm.main(["pause", "box", "--why", "in use", "--state", tmp])
+        assert poll() == []
+        sched.tick()
+        said = wire.read_json(os.path.join(tmp, "status.json"))["machines"]["box"]
+        assert said["waits"] == "paused by hand: in use" and said["paused by hand"]["since"]
+        farm.main(["resume", "box", "--state", tmp])
+        assert poll() == ["b"] and sched.queue["b"]["priority"] == 5
+        sched.machines["box"].update(newcomer=True)
+        sched.save_machines()
+        sched.tick()
+        assert "1 queued are of a kind it is not trusted" in \
+            sched.status()["machines"]["box"]["waits"]
+        sched.queue["a"].update(state="done")
+        farm.main(["again", "a", "--state", tmp])
+        farm.main(["again", "nothing", "--state", tmp])
+        sched.tick()
+        again = [r for i, r in sched.queue.items() if i.startswith("again-")]
+        assert len(again) == 1 and again[0]["state"] == "queued" and again[0]["name"] == "n-a"
+        assert any(x.endswith(".bad") for x in os.listdir(os.path.join(tmp, "inbox")))
+
+
+def test_kit_imports():
+    """The files a machine is sent are enough to start a worker."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm.farm_zip(os.path.join(tmp, "farm.zip"))
+        with zipfile.ZipFile(os.path.join(tmp, "farm.zip")) as z:
+            z.extractall(os.path.join(tmp, "farm"))
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, telemetry",
+             os.path.join(tmp, "farm")], capture_output=True, text=True, cwd=tmp, check=False)
+        assert done.returncode == 0, done.stderr
 
 
 def test_server_kit():

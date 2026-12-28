@@ -152,8 +152,8 @@ each other, which does not find what all of them lack; the output says so. Regra
 A ship that takes the number of a wreck still on a viewer's screen is ignored by that
 viewer, and its parts then have the old wreck's numbers. A torpedo launch names the tube
 by number, and the client takes whatever has it for a tube without looking
-(MultiplayerGame::ReceiveCreateTorpMessage): an access violation in
-TorpedoTube::CreateNetTorpedo (0x57D218) or Torpedo::Create (0x5781BF). Seen first in a
+(MultiplayerGame::ReceiveCreateTorpMessage): an access violation while
+it makes the torpedo. Seen first in a
 long run with stock watcher and bots (B:/openbc/fights-headless/long/w2).
 
 Forced with tools/wreck_rejoin.py (work/headless-lab): two seats, a captain who leaves and
@@ -207,6 +207,14 @@ So the deletes run at a restart as well, after the restart message, to whoever w
 the ship and is in the game. A deviation from the original, under the same setting
 (decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
 a seat are kept, the lowest ones, which a new connection comes to first.
+
+**The captain's own seat too, at a restart.** A captain's own old ship stays on their own
+screen when it is second in their list, so the restart deletes go to them as well (not at
+a seat's give-out). Scene ownsurvivor 1, stock clients, five restarts, each followed by
+flying, firing, dying and coming back, two with the ship choice open over the restart:
+without the change the first ship stayed on the captain's screen to the end; with it none
+stayed and the game lived (n11); also with the deletes held back 12 s by a trial build
+(n21).
 
 **Forced (scene ghostrejoin 2, stock clients, a third ship, restart, Beta leaves and is
 back as another class and fires):**

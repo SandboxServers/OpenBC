@@ -728,10 +728,10 @@ static void send_old_removals(void)
 }
 
 /* Whoever was given one of the seat's ships is to delete it, but for one number. */
-static void remove_old_ships(int slot, i32 but)
+static void remove_old_ships(int slot, i32 but, bool own_too)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        if (i == slot || g_peers.peers[i].state < PEER_IN_GAME) continue;
+        if ((i == slot && !own_too) || g_peers.peers[i].state < PEER_IN_GAME) continue;
         for (int k = 0; k < g_used[slot].count; k++) {
             if (g_used[slot].id[k] == but || !(g_held[slot][k] >> i & 1u)) continue;
             g_held[slot][k] &= ~(1u << i);
@@ -760,7 +760,7 @@ static void note_ship_number(int slot, i32 object_id)
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         g_old[i][slot] &= ~((u64)1 << k);
-        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME) g_held[slot][k] |= 1u << i;
+        if (g_peers.peers[i].state >= PEER_IN_GAME) g_held[slot][k] |= 1u << i;
     }
 }
 
@@ -798,8 +798,16 @@ static void send_owed_removals(void)
     }
 }
 
+/* Nothing more is said of a wreck's repairs. */
+static void forget_late_repairs(i32 object_id)
+{
+    for (int l = 0; l < WRECKS_OWED; l++)
+        if (g_late[l].object_id == object_id) g_late[l].late_count = 0;
+}
+
 static void delete_wreck(int slot, const char *why)
 {
+    bc_updates_drop_wreck(g_wrecks[slot].object_id);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
@@ -808,8 +816,7 @@ static void delete_wreck(int slot, const char *why)
     if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
     g_owed[w].object_id = g_wrecks[slot].object_id;
     g_owed[w].told = g_wrecks[slot].told;
-    for (int l = 0; l < WRECKS_OWED; l++)   /* nothing more is said of it */
-        if (g_late[l].object_id == g_wrecks[slot].object_id) g_late[l].late_count = 0;
+    forget_late_repairs(g_wrecks[slot].object_id);
     g_wrecks[slot].object_id = 0;
     send_owed_removals();
 }
@@ -851,7 +858,10 @@ void bc_clear_seat_wreck(int slot)
         wreck = g_wrecks[slot].object_id;
         delete_wreck(slot, "seat given out");
     }
-    if (g_clear_wrecks) remove_old_ships(slot, wreck);
+    if (g_clear_wrecks) {
+        bc_updates_drop_seat_wrecks(slot);  /* its numbers are being deleted */
+        remove_old_ships(slot, wreck, false);
+    }
     g_due[slot] = 0;
 }
 
@@ -999,6 +1009,7 @@ static void reset_round_for_restart(void)
     memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
     memset(g_late, 0, sizeof(g_late));
+    bc_updates_drop_wreck(-1);
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
     /* g_used stays: a new connection meets its numbers again */
@@ -1067,7 +1078,7 @@ static void start_new_round(void)
     reset_round_for_restart();
     /* Every ship of the round is gone, and a client can keep one anyway, on the
      * original's server too: after the restart message, so it has cleared its own. */
-    for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0);
+    for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0, true);
     bc_server_ships_tell_all();
 }
 
@@ -2561,6 +2572,16 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                      "rejecting", peer_slot);
             break;
         }
+        /* The original builds no object a second time, and passes such a message on to
+         * nobody (PhysicsObjectClass::CreateFromNetBuffer). A ship that has been lost
+         * keeps its number while it burns. */
+        if (have_ship_blob && (peer->has_ship || peer->ship.dying_time > 0.0f) &&
+            bhdr.object_id == peer->object_id) {
+            if (first_drop(peer_slot, opcode))
+                LOG_WARN("cheat", "slot=%d created a ship it has, dropped (said once)",
+                         peer_slot);
+            break;
+        }
         if (have_ship_blob) {
             const bc_ship_class_t *asked = g_registry_loaded
                 ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
@@ -2640,6 +2661,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);
         }
+        forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
 
         /* Initialize server-side ship state from the ship blob */
         if (g_registry_loaded && opcode == BC_OP_OBJ_CREATE_TEAM &&
@@ -2676,6 +2698,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
             ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+        if (appearing)      /* its number may be that of a ship still burning */
+            bc_updates_drop_wreck(bhdr.object_id);
         if (appearing)
             clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },

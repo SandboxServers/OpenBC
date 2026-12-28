@@ -372,7 +372,7 @@ static int hash_game_files(bot_client_t *c, const u8 *payload, int len,
         : bc_client_scan_directory(c->game_dir, req.directory, req.filter,
                                    req.recursive, &scan);
     if (!found) {
-        LOG_WARN("bot", "%s: cannot read %s%s", c->name, c->game_dir,
+        LOG_WARN("bot", "%s: cannot read %s%s, or it holds more than an answer can", c->name, c->game_dir,
                  req.directory);
         return bc_client_build_checksum_final(resp, size, 0);
     }
