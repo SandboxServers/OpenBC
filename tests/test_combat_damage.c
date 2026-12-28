@@ -554,6 +554,37 @@ TEST(shields_are_where_the_original_has_them)
     }
 }
 
+/* Where two sides are as near, the original takes front, top, right, rear, bottom,
+ * left, in that order. A little more of either part, and that side has it. */
+TEST(sides_as_near_as_each_other_are_taken_in_order)
+{
+    static const struct { bc_vec3_t a, b; int first, second; } pairs[] = {
+        /* a and b are the two parts of a tie; first is the side the tie goes to */
+        { { 0, 1, 0 }, { 0, 0, 1 }, BC_SHIELD_FRONT, BC_SHIELD_TOP },
+        { { 0, 1, 0 }, { 0, 0, -1 }, BC_SHIELD_FRONT, BC_SHIELD_BOTTOM },
+        { { 0, 1, 0 }, { 1, 0, 0 }, BC_SHIELD_FRONT, BC_SHIELD_RIGHT },
+        { { 0, 1, 0 }, { -1, 0, 0 }, BC_SHIELD_FRONT, BC_SHIELD_LEFT },
+        { { 0, 0, 1 }, { 1, 0, 0 }, BC_SHIELD_TOP, BC_SHIELD_RIGHT },
+        { { 0, 0, 1 }, { -1, 0, 0 }, BC_SHIELD_TOP, BC_SHIELD_LEFT },
+        { { 0, 0, 1 }, { 0, -1, 0 }, BC_SHIELD_TOP, BC_SHIELD_REAR },
+        { { 1, 0, 0 }, { 0, -1, 0 }, BC_SHIELD_RIGHT, BC_SHIELD_REAR },
+        { { 1, 0, 0 }, { 0, 0, -1 }, BC_SHIELD_RIGHT, BC_SHIELD_BOTTOM },
+        { { 0, -1, 0 }, { 0, 0, -1 }, BC_SHIELD_REAR, BC_SHIELD_BOTTOM },
+        { { 0, -1, 0 }, { -1, 0, 0 }, BC_SHIELD_REAR, BC_SHIELD_LEFT },
+        { { 0, 0, -1 }, { -1, 0, 0 }, BC_SHIELD_BOTTOM, BC_SHIELD_LEFT },
+    };
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
+        bc_vec3_t a = pairs[i].a, b = pairs[i].b;
+        ASSERT_EQ_INT(pairs[i].first, bc_shield_side(bc_vec3_add(a, b)));
+        ASSERT_EQ_INT(pairs[i].first,
+                      bc_shield_side(bc_vec3_add(bc_vec3_scale(a, 1.001f), b)));
+        ASSERT_EQ_INT(pairs[i].second,
+                      bc_shield_side(bc_vec3_add(a, bc_vec3_scale(b, 1.001f))));
+    }
+    ASSERT_EQ_INT(BC_SHIELD_FRONT, bc_shield_side((bc_vec3_t){ 1, 1, 1 }));
+    ASSERT_EQ_INT(BC_SHIELD_REAR, bc_shield_side((bc_vec3_t){ -1, -1, -1 }));
+}
+
 /* A mod's ship may be larger than the collision grid has room for: it still collides. */
 TEST(a_ship_too_large_for_the_grid_still_collides)
 {
@@ -659,6 +690,7 @@ TEST_MAIN_BEGIN()
     RUN(damage_left_over_behind_a_shield);
     RUN(hits_between_two_charges_bleed_alike);
     RUN(shields_are_where_the_original_has_them);
+    RUN(sides_as_near_as_each_other_are_taken_in_order);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);

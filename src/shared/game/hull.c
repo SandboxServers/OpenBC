@@ -359,12 +359,18 @@ int bc_shield_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
     return bc_shield_side(bc_vec3_add(a, bc_vec3_scale(d, t)));
 }
 
+/* The largest of the direction's parts and their negatives names the side. Where two
+ * are as large, the original takes the first in this order: every side ahead, above
+ * or to starboard comes before the ones opposite. */
 int bc_shield_side(bc_vec3_t v)
 {
-    f32 ax = fabsf(v.x), ay = fabsf(v.y), az = fabsf(v.z);
-    if (ay >= ax && ay >= az) return v.y > 0.0f ? BC_SHIELD_FRONT : BC_SHIELD_REAR;
-    if (az >= ax) return v.z > 0.0f ? BC_SHIELD_TOP : BC_SHIELD_BOTTOM;
-    return v.x > 0.0f ? BC_SHIELD_RIGHT : BC_SHIELD_LEFT;
+    const f32 toward[] = { v.y, v.z, v.x, -v.y, -v.z, -v.x };
+    static const int side[] = { BC_SHIELD_FRONT, BC_SHIELD_TOP, BC_SHIELD_RIGHT,
+                                BC_SHIELD_REAR, BC_SHIELD_BOTTOM, BC_SHIELD_LEFT };
+    int most = 0;
+    for (int i = 1; i < 6; i++)
+        if (toward[i] > toward[most]) most = i;
+    return side[most];
 }
 
 /* A direction as seen from a ship */
