@@ -1415,8 +1415,34 @@ static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
     }
 }
 
-/* Follow the owner's cloak bit. Stock clients report cloaking only this way. The
- * others are told with the ship's updates, each second again. */
+static i32 system_of_type(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          const char *type)
+{
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (strcmp(cls->subsystems[i].type, type) == 0) return ship->subsys_obj_id[i];
+    return 0;
+}
+
+/* The original's host switches its own copy of the cloaking device as the owner does,
+ * and tells everybody at once. Without that the others learn of a cloak with the next
+ * update of the ship, and their beams go on hitting it until then. */
+static void announce_switch(i32 system_id, bool on)
+{
+    u8 msg[32];
+    int len = system_id ? bc_build_system_switch(msg, sizeof(msg), system_id, on) : -1;
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+/* A cloak takes the shields down and a decloak brings them back, whatever they were. */
+void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               bool on)
+{
+    if (bc_shields_switched_on(ship, cls) == on) return;
+    i32 id = system_of_type(ship, cls, "shield");
+    if (bc_ship_switch_system(ship, cls, id, on) >= 0) announce_switch(id, on);
+}
+
+/* Follow the owner's cloak bit. Stock clients report cloaking only this way. */
 static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
                               const bc_ship_class_t *cls,
                               const bc_state_update_t *su)
@@ -1434,6 +1460,10 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
             return;
         }
         ship->cloak_requested = ship->cloak_said = su->cloaked;
+        announce_switch(system_of_type(ship, cls, "cloak"), su->cloaked);
+        /* Back already if the server saw the cloak end before the owner said so. */
+        if (su->cloaked || bc_cloak_shields_active(ship))
+            bc_cloak_switches_shields(ship, cls, !su->cloaked);
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");
     }

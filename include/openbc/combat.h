@@ -286,12 +286,8 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * drops below this, the cloak fails and decloaking begins. */
 #define BC_CLOAK_ENERGY_THRESHOLD 0.5f
 
-/* Shield-delay window (seconds) for cloak transitions (Issue #192).
- * Wire-protocol trace analysis of a stock dedicated server session shows the
- * shield-active state change is deferred by this delay relative to the cloak
- * transition: shields stay up ~1.0s after cloak-up begins (vulnerability
- * window) and re-enable ~1.0s after decloak completes (grace window).
- * This is a class-level global shared by all cloaking devices. */
+/* How long after a decloak is over the shields come on again (Issue #192). As a cloak
+ * starts they go off at once: the original's ShieldDelay delays the cloaking there. */
 #define BC_CLOAK_SHIELD_DELAY 1.0f
 
 /* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
@@ -316,6 +312,9 @@ bool bc_cloak_can_fire(const bc_ship_state_t *ship);
 
 /* Check if shields are active (only when fully DECLOAKED). */
 bool bc_cloak_shields_active(const bc_ship_state_t *ship);
+
+/* Whether the shield generator is switched on, by its owner or a cloak. */
+bool bc_shields_switched_on(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 /* --- Repair system --- */
 

@@ -893,11 +893,10 @@ TEST(cloak_full_cycle)
 
     /* It can fire until the cloak is up */
     ASSERT(bc_cloak_can_fire(&ship));
-    /* Issue #192: cloak-up vulnerability window — shields stay ACTIVE for the
-     * first ShieldDelay (1.0s) of the transition. */
-    ASSERT(bc_cloak_shields_active(&ship));
+    /* The shields go as the cloak starts, as on the original. */
+    ASSERT(!bc_cloak_shields_active(&ship));
 
-    /* Tick through transition (exceeds ShieldDelay) → shields now inactive. */
+    /* Tick through the transition. */
     bc_cloak_tick(&ship, /* cloak_efficiency */ 1.0f,
                   /* dt */ BC_CLOAK_TRANSITION_TIME + 0.1f);
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKED);
