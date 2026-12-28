@@ -112,6 +112,14 @@ At 10 % loss without forcing (h*, 18 flights each, the same link seeds) a new sh
 thrown in 1 of 143 respawns without the removal, 0 of 128 with it and 2 of 145 on the
 original, and stayed wrong for 69 to 75 s: too rare to show the difference by itself.
 
+One case is left. A viewer so far behind that the removal cannot be queued (4,096
+messages or 512 KB unacknowledged) when the newcomer's ship comes under the wreck's
+number never sees that ship: the owed removal is dropped, since sent later it would
+delete the living ship. In 443 recorded runs a viewer was sent at most 540 reliable
+messages (15.7 KB) in any 45 s, so it takes a client that talks but acknowledges
+nothing for over five minutes. Closing it would mean holding that viewer's creation
+back until the removal had taken effect, and is not done.
+
 ## A client that goes silent
 
 Scene `silentflight`, three runs on each, 2026-12-28: Beta's game is ended while its ship
