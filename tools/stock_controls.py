@@ -164,13 +164,15 @@ def facts(a, data):
 
 
 LOADING = 2     # the first lines of a .frames file, a real second each
+STOOD = 3.0     # real seconds a game may run past its last line: one starting and one unwritten
 
 
 def rates(folder):
-    """For each game of a run that wrote a .frames file, from after its loading: the
-    pictures a second of game time it handed over in the middle one of its seconds and
-    in the slowest, and the longest it took for a picture, in game milliseconds. None
-    for a game that was not there long enough to say."""
+    """What the .frames file of each game of a run says: from after its loading, the
+    pictures a second of game time in the middle one of its seconds and in the slowest,
+    and the longest it took for a picture, in game milliseconds; None if there is no more
+    than the loading. "covered" is the game seconds all its lines cover, "still" the game
+    milliseconds of the lines at its end that have no picture."""
     found = {}
     for name in sorted(os.listdir(folder)):
         if name.endswith(".frames"):
@@ -178,13 +180,44 @@ def rates(folder):
                 lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
             if not lines:
                 continue
-            lines = [x for x in lines[LOADING:] if x[0] > 0]
-            each = sorted(1000 * x[1] / x[0] for x in lines)
-            halts = [x[6] for x in lines if len(x) > 6]
+            later = [x for x in lines[LOADING:] if x[0] > 0]
+            each = sorted(1000 * x[1] / x[0] for x in later)
+            halts = [x[6] for x in later if len(x) > 6]
+            still = 0
+            for x in reversed(lines[LOADING:]):
+                if x[1]:
+                    break
+                still += x[0]
             found[name[:-len(".frames")]] = {
-                "middle": round(each[len(each) // 2], 1), "slowest": round(each[0], 1),
-                "halt": max(halts) if halts else None} if each else None
+                "middle": round(each[len(each) // 2], 1) if each else None,
+                "slowest": round(each[0], 1) if each else None,
+                "halt": max(halts) if halts else None,
+                "covered": sum(x[0] for x in lines) / 1000, "still": still}
     return found
+
+
+def pace(ran, found, asked, speed):
+    """Which games did not hand over pictures enough, which were too short a time in the
+    run to say, and the longest halt of each. ran: the real seconds each game was in it.
+    A line is only written when the game turns, so one that stands still to the end shows
+    by the time its lines do not cover."""
+    slow, unjudged, halts = {}, [], {}
+    for name, seconds in sorted(ran.items()):
+        r = found.get(name)
+        stood = seconds - (r["covered"] / speed if r else 0)
+        halt = [r["halt"], r["still"]] if r else []
+        if stood > STOOD:
+            halt.append((r["still"] if r else 0) + round(1000 * speed * stood))
+        halts[name] = max((h for h in halt if h is not None), default=None)
+        if stood > STOOD:
+            slow[name] = f"{stood:.0f} s after its last line"
+        elif r and r["still"] > 1000 * speed * STOOD:
+            slow[name] = f"no picture in its last {r['still'] / 1000:.0f} game seconds"
+        elif not r or r["middle"] is None:
+            unjudged.append(name)
+        elif r["middle"] < 0.95 * asked:
+            slow[name] = r["middle"]
+    return slow, unjudged, halts
 
 
 def end(program):
@@ -216,14 +249,6 @@ def close_all(closers, every=False):
     return stopped or (failed if every else None)
 
 
-def slow_games(expected, pictures, asked):
-    """The games that handed over too few pictures for the speed, or none that is known.
-    One with no more than its loading in the file (None) is not judged."""
-    return {name: pictures.get(name) for name in sorted(expected)
-            if name not in pictures or
-            pictures[name] is not None and pictures[name] < 0.95 * asked}
-
-
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -238,7 +263,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
-    timed = set()       # the games that count their pictures, by the name of their log
+    timed = {}          # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -248,8 +273,8 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
-        if game_clock.SPEED != 1:
-            timed.add(os.path.splitext(os.path.basename(game.frames))[0])
+        if game_clock.SPEED != 1 or os.environ.get("OPENBC_NO_DRAW"):
+            timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
     def program(name, *options):
@@ -528,11 +553,14 @@ def run(a):
                                 for f in g.lines if f[2] == "error"]
         if about["no_draw"] or about["speed"]:
             found = rates(a.out)
-            for key, what in (("pictures", "middle"), ("slowest", "slowest"),
-                              ("halt ms", "halt")):
-                about[key] = {n: r and r[what] for n, r in found.items()}
+            ran = {n: g.ended - g.began for n, g in timed.items()}
+            slow, unjudged, halts = pace(ran, found, float(about["no_draw"] or 64),
+                                         game_clock.SPEED)
+            for key, what in (("pictures", "middle"), ("slowest", "slowest")):
+                about[key] = {n: r[what] for n, r in found.items()}
+            about["halt ms"] = halts or {n: r["halt"] for n, r in found.items()}
         if about["speed"]:
-            slow = slow_games(timed, about["pictures"], float(about["no_draw"]))
+            about["not judged"] = unjudged
             about["kept up"] = bool(timed) and not slow
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")

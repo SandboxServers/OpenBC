@@ -104,9 +104,11 @@ class StockGame:
             environment["OPENBC_FRAME_LOG"] = self.frames
         self.process = subprocess.Popen(start + [self.exe] + self.options,
                                         cwd=self.folder, env=environment)
+        self.began = time.monotonic()
         return self
 
     def __exit__(self, *_):
+        self.ended = time.monotonic()
         try:
             self.poll()         # what was reported last
         finally:                # whatever that brings, the game is not left running

@@ -517,22 +517,30 @@ def main():
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
     # A fight at speed counts only if every game is known to have kept up
-    slow = stock_controls.slow_games
-    check("all games kept up", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 63.0}, 64), {})
-    check("one was slow", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 30.0}, 64),
-          {"beta": 30.0})
-    check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
-          {"beta": None})
-    check("one only loaded", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": None}, 64), {})
     with tempfile.TemporaryDirectory() as folder:
-        line = "1000\t%d\t0\t80\t1\t1\t%d\n"
-        for name, lines in (("alpha", [(9, 900), (40, 500), (64, 16), (30, 400), (64, 17)]),
-                            ("beta", [(9, 900), (40, 500)])):
+        def game(name, lines, real=True):
             with open(os.path.join(folder, name + ".frames"), "w", encoding="ascii") as f:
-                f.write("".join(line % x for x in lines))
+                f.write("".join("%d\t%d\t0\t80\t1\t1\t%d\n" % x for x in lines))
+        loading, good = [(4000, 36, 900), (4000, 160, 500)], (4000, 256, 16)
+        game("alpha", loading + [good] * 8)
+        game("slow", loading + [(4000, 120, 40)] * 8)
+        game("cut", loading)                    # froze as soon as it had loaded
+        game("middle", loading + [good] * 3)    # stopped in the middle
+        game("still", loading + [good] * 4 + [(4000, 0, 0)] * 4)  # turns, shows nothing
+        game("moment", loading)                 # was there no longer than that
+        found = stock_controls.rates(folder)
+        slow, unjudged, halts = stock_controls.pace(
+            {"alpha": 10.5, "slow": 10.0, "cut": 10.0, "middle": 10.0, "still": 10.0,
+             "moment": 2.5, "silent": 10.0}, found, 64, 4)
         check("loading is left out; the slowest second and the longest halt are told",
-              stock_controls.rates(folder),
-              {"alpha": {"middle": 64.0, "slowest": 30.0, "halt": 400}, "beta": None})
+              (found["alpha"]["middle"], found["alpha"]["slowest"], found["alpha"]["halt"]),
+              (64.0, 64.0, 16))
+        check("too few pictures, or none counted, is not keeping up",
+              sorted(slow), ["cut", "middle", "silent", "slow", "still"])
+        check("only a game there for a moment goes unjudged", unjudged, ["moment"])
+        check("a halt to the end is told, though no picture follows it",
+              (halts["cut"], halts["middle"], halts["still"], halts["alpha"]),
+              (32000, 20000, 16000, 16))
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 
