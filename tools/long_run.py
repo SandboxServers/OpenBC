@@ -30,6 +30,7 @@ from what each captain saw of its own ship; kills, hull and ticks are not known.
 """
 import argparse
 import collections
+import json
 import os
 import random
 import re
@@ -44,6 +45,7 @@ from soak import ROOT, SEATS, memory, players               # noqa: E402
 from stock_controls import close_all                        # noqa: E402
 
 ENOUGH = 100e9
+HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
 SILENT = 60     # seconds the server may take to give such a player up
 
@@ -79,6 +81,7 @@ class Tally:
     def __init__(self):
         self.hour = collections.Counter()
         self.kinds = collections.Counter()
+        self.total = collections.Counter()      # of the rows already summed up
         self.ships = collections.defaultdict(collections.Counter)
         self.flying = {}            # name -> ship class
         self.hull = {}              # ship id -> last hull percentage
@@ -129,6 +132,7 @@ class Tally:
 
     def row(self, number, start, seconds, mem, handles, listed):
         values = dict(self.hour)
+        self.total.update(self.hour)
         values.update({"hour": number, "start": int(start), "seconds": int(seconds),
                        "memory MB": "" if mem is None else round(mem / 1e6, 1),
                        "handles": handles, "listed": listed,
@@ -144,6 +148,19 @@ class Tally:
         for cls, got in sorted(self.ships.items()):
             rows.append("\t".join([cls] + [str(round(got[c])) for c in columns]))
         return "\n".join(rows) + "\n"
+
+
+def state(out, flown, total, news, joins, ended=None):
+    """FOLDER/state.json: how a run stands, for who watches it from elsewhere."""
+    said = {"flown": round(flown), "joins": joins, "deaths": total["deaths"],
+            "findings": total["watcher lost"] + total["dropped unasked"] + total["errors"],
+            "last": list(news), "ended": ended}
+    with open(os.path.join(out, "state.tmp"), "w", encoding="utf-8") as f:
+        json.dump(said, f)
+    try:
+        os.replace(os.path.join(out, "state.tmp"), os.path.join(out, "state.json"))
+    except PermissionError:         # it is being read; the next one will do
+        pass
 
 
 def own_life(line, seat, tally):
@@ -230,7 +247,7 @@ class Watcher:
                 self.slot[0].give(self.slot[1])
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bin", required=True)
@@ -245,9 +262,23 @@ def main():
     ap.add_argument("--watch", metavar="LAB")
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
+    ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
+                    help="of free disk, below which the run stops")
+    return ap
+
+
+def main():
+    ap = parser()
     a = ap.parse_args()
     if a.original and not a.watch:
         ap.error("--original needs --watch")
+    why = run(a)
+    print("stopped:", why)
+    return 0 if why in ("the hours are up", "stop is there") else 1
+
+
+def run(a):
+    """Fly it; returns why it ended."""
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -289,14 +320,25 @@ def main():
     with open(path("hours.tsv"), "w", encoding="utf-8") as f:
         f.write("\t".join(HOUR) + "\n")
 
+    failed, joins, said = 0, 0, 0.0
+    news = collections.deque(maxlen=5)          # "when ship what"
+
+    def tell(ship, what):
+        news.append(f"{time.time() - start:.0f}s {ship} {what}")
+
     def finished(i, cut):
         """Count how the stay in seat i went."""
+        nonlocal failed, joins
         with open(seats[i][1], encoding="utf-8", errors="replace") as f:
             said = f.read()
+        failed = 0 if ": in game" in said else failed + 1
+        joins += ": in game" in said
         if ": in game" not in said:
             tally.hour["join failed"] += 1
+            tell(f"Cap{i + 1}", "could not join")
         elif ": closed: " in said and ": closed: left the game" not in said and not cut:
             tally.hour["dropped unasked"] += 1
+            tell(f"Cap{i + 1}", "was dropped")
 
     def take_lives():
         for i, tails in lives.items():
@@ -337,8 +379,11 @@ def main():
             if os.path.exists(path("stop")):
                 why = "stop is there"
                 break
-            if shutil.disk_usage(a.out).free < ENOUGH:
-                why = "less than 100 GB free"
+            if shutil.disk_usage(a.out).free < a.floor * 1e9:
+                why = f"less than {a.floor:g} GB free"
+                break
+            if failed >= HOPELESS:
+                why = f"{failed} joins failed one after another"
                 break
             for i in range(captains):
                 if seats[i]:
@@ -379,6 +424,9 @@ def main():
             for line in log.lines():
                 tally.log(line)
             take_lives()
+            if now - said >= 30:
+                state(a.out, now - start, tally.total + tally.hour, news, joins)
+                said = now
             if now - hour_start >= 3600:
                 sum_up(now)
                 number += 1
@@ -394,6 +442,7 @@ def main():
                     watcher = None
                     watchers += 1
                     tally.hour["watcher lost"] += 1
+                    tell("Watcher", "its game ended")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
                     watcher = Watcher(a, path, watchers)
@@ -407,8 +456,7 @@ def main():
                             [lambda p=p: p.wait(30) for p in procs], every=True)
         if stopped:
             raise stopped
-    print("stopped:", why)
-    return 0 if why in ("the hours are up", "stop is there") else 1
+    return why
 
 
 if __name__ == "__main__":
