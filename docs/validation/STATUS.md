@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**7 of 340 checks are closed.** 249 runs are on record.
+**7 of 340 checks are closed.** 260 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 16 | 86 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 21 | 12 | 1 |  | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **176** | **154** | **5** | **2** | **1** |  | **2** |
+| **All** | **340** | **174** | **156** | **5** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -42,7 +42,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | DAMAGE-08 | Hit the hull next to a system that lies outside the model, such as the Sovereign's Aft Tractor 1 | 6e85cbf | Before 6e85cbf a system outside the hull was tested where it is listed; the original moves the point to the hull, and so loses the Sovereign's Aft Tractor 1. To do: paired runs that look at the systems | #219 |
 | RX-DELETE_OBJECT_FROM_GAME | delete object from game — trigger through a legitimate stock action and identify the matching wire row | 6117ebe | 129 recordings, 0x14. Original: 4 of the server's own, reliable, 5 bytes, 2 runs. Ours: 62 of the server's own, reliable, 5 bytes, 16 runs. At a restart we used to send one for each ship; the original sends none. Fixed in 6117ebe. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
 | RX-DELETE_PLAYER_FROM_GAME | delete player from game — trigger through a legitimate stock action and identify the matching wire row | 6117ebe | 129 recordings, 0x18. Original: 132 of the server's own, reliable, 9 to 11 bytes, 18 runs. Ours: 179 of the server's own, reliable, 7 to 9 bytes, 23 runs. We used to give the name length in two bytes where the original gives four. Fixed in 6117ebe. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
-| TX-0x14 | DestroyObject — correlate 0x14 with stock captures and the dispatcher or mission script | 6117ebe | 129 recordings, 0x14. Original: 4 of the server's own, reliable, 5 bytes, 2 runs. Ours: 62 of the server's own, reliable, 5 bytes, 16 runs. At a restart we used to send one for each ship; the original sends none. Fixed in 6117ebe. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
+| TX-0x14 | DestroyObject — correlate 0x14 with stock captures and the dispatcher or mission script | 49478e9 | 129 recordings, 0x14. Original: 4 of the server's own, reliable, 5 bytes, 2 runs. Ours: 62 of the server's own, reliable, 5 bytes, 16 runs. At a restart we used to send one for each ship; the original sends none. Fixed in 6117ebe. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. The original does send one for its own starbase after Restart game; ours too since 49478e9. |  |
 | TX-0x18 | DeletePlayerAnim — correlate 0x18 with stock captures and the dispatcher or mission script | 6117ebe | 129 recordings, 0x18. Original: 132 of the server's own, reliable, 9 to 11 bytes, 18 runs. Ours: 179 of the server's own, reliable, 7 to 9 bytes, 23 runs. We used to give the name length in two bytes where the original gives four. Fixed in 6117ebe. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
 
 ## Fixed, and checked against the original
@@ -56,7 +56,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet. Losing the host: in three pairs (d2 to d4, tools/stock_door.py) both clients end the same way on both servers within a second (status 4, boot reason 0, round over) | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
-| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | ab43789 | Mission5 is a team mode with a starbase. Ours had none; it has one now, made, told, fired on and firing as the original's, held against it in pairs (starbase, starbasefalls, starbaseshared, starbasefires). To do: a whole match to its end without a script's help, and Mission4, whose data is gone | #215 |
+| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | ab43789 | Mission5 is a team mode with a starbase. Ours had none; it has one now, made, told, fired on and firing as the original's, held against it in pairs (starbase, starbasefalls, starbaseshared, starbasefires). To do: a whole match to its end without a script's help, and Mission4, whose data is gone Restart: 0x39 then 0x14 for the starbase, living or burning, three pairs each (starbaseliving 1, starbaseburning 1), read from the logs; fixed in 49478e9. | #215 |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | 32e87e7 | A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client). OpenBC charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed, then four runs like the original's three (q1-drain, q2-drain, q3-drain, q4-drain): same order, same rates, cloak dropped after 166 s. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
@@ -92,6 +92,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
+| MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
@@ -120,6 +121,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
+| END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Not tried: slot one gone, held beam, repairs, a torpedo in flight across the restart. |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
@@ -220,17 +222,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| cn2-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn3-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn1-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn2-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn3-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| q8-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q9-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q10-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| s1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| s2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| s3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
 | k1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
 | k2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
 | k3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
@@ -240,3 +231,14 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | q8-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q9-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q10-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
+| zb-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
+| zc-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
+| zd-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
+| ca-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
+| ca-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase |
+| cb-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
+| cb-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase; in the original run the new starbase and Alpha got one number (0x40000030) |
+| cc-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
+| cc-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase |
+| la-newcomer-mission5 | MODE-08 | 2026-12-28 | cea821e next a0cc9877c952 | Inconclusive | A newcomer 26 s after the restart, torpedoes and pulses flying: every number told once, torpedoes in the unused seat's range, all received, the starbase's hull the same on both screens and still falling. One run, ours only |
+| la-newcomer-mission1 | MODE-08 | 2026-12-28 | cea821e next a0cc9877c952 | Inconclusive | As newcomer-mission5 in Mission1: every number told once, all torpedoes received. One run, ours only |
