@@ -7,8 +7,10 @@ library only.
 
 ## Adding a machine
 
-The machine needs Windows 10 or 11, a logged-in user and about 2 GB of free disk per four
-fights flown at once. Nothing is installed: no Python, no game, no runtime.
+The machine needs Windows 10 or 11, a logged-in user and 6 GB of free disk: joining is
+refused below `min_free_disk_gb` (5) plus the game (0.7). The seats add little (see "One
+copy of the game"), recordings more while they wait. Nothing is installed: no Python, no
+game, no runtime.
 
 Once, on the scheduler's PC (here `S` is `B:\openbc\farm\scheduler`, the address is this
 PC's own in the house, from `ipconfig`):
@@ -54,7 +56,7 @@ Afterwards, in the `openbc-farm` folder beside the file:
 | Work again after a restart or a stop | start `join-KITCHEN.cmd` again |
 | Stop at once | run `stop-worker.cmd` or close the window: nothing is left running |
 | Start it at logon | put a shortcut to the join file in `shell:startup` |
-| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN` |
+| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN --state S` |
 
 `worker.json` there has the limits: `slots` (fights at once; by default a quarter of the
 processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` and
@@ -227,7 +229,7 @@ the job's speed. Qualify again after its Windows or hardware changes.
 - A job is data: scene, server, speed, hashes. The worker builds the command itself and
   runs only our runner. But the runner and programs come from the scheduler, so **whoever
   controls the scheduler's PC, or holds a worker's key, can run programs on that worker.**
-  `farm.py forget NAME` ends a key.
+  `farm.py forget NAME --state S` ends a key.
 - Games run on the worker's loopback with `--no-master`; every game copy's master server
   file is written as `127.0.0.1` by the worker itself.
 - The game files go only to machines Steve pairs. They are never in the repository.

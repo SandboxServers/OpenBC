@@ -355,10 +355,14 @@ class Worker:
         """A bundle's files, all of them here and checked."""
         with self.fetching:
             known = self.store.bundle_path(mark)
+            data = None
             if os.path.exists(known):
                 with open(known, "rb") as f:
                     data = f.read()
-            else:
+                if wire.sha(data) != mark:      # damaged here: asked for again
+                    wire.remove(known)
+                    data = None
+            if data is None:
                 data = self.scheduler.ask("GET", f"/v1/bundle/{mark}")
             files = wire.manifest(data, mark)
             missing = {one: size for one, size in files.values()
@@ -366,16 +370,12 @@ class Worker:
             if missing:
                 # The list first, marked unfinished: what has come stays when the line
                 # breaks, and only the rest is asked for next time.
-                os.makedirs(os.path.dirname(known), exist_ok=True)
-                with open(known, "wb") as f:
-                    f.write(data)
+                wire.write_bytes(known, data)
                 open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
                 self.download(wire.batches(missing))
-            os.makedirs(os.path.dirname(known), exist_ok=True)
-            with open(known, "wb") as f:
-                f.write(data)
+            wire.write_bytes(known, data)
             if os.path.exists(known + ".partial"):
                 os.remove(known + ".partial")
         return files
@@ -455,9 +455,12 @@ class Worker:
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:
-                used.update(one for one, _ in wire.read_json(known)["files"].values())
-            else:
-                os.remove(known)
+                try:
+                    used.update(one for one, _ in wire.read_json(known)["files"].values())
+                    continue
+                except (ValueError, KeyError, TypeError):
+                    pass        # damaged: asked for again when it is wanted
+            os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
                 wire.remove(blob)
@@ -690,13 +693,14 @@ class Worker:
         drawn = sum(r["draw"] for r in self.running.values())
         if self.config["show"]:     # between fights too: a locked screen takes no more
             keep_screen_on(not on_battery())
-        free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
+        room = MOST - len(self.running)     # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
-            free_drawn = min(self.config["drawn"] - drawn, MOST - len(self.running))
-        said = {"fields": wire.FIELDS,
-                "free": max(0, min(free, MOST - len(self.running))),
-                "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
+            free_drawn = max(0, min(self.config["drawn"] - drawn, room))
+        free = 0 if why else max(0, min(self.config["slots"] - (len(self.running) - drawn),
+                                        room - free_drawn))
+        said = {"fields": wire.FIELDS, "free": free,
+                "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))

@@ -16,7 +16,9 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path $Root 'openbc-farm'
 
 if ($Remove) {
-    if (Test-Path $dir) { New-Item -ItemType File -Force (Join-Path $dir 'stop') | Out-Null }
+    # Not -Force: what is there may be a link to something else, and must not be emptied.
+    $stop = Join-Path $dir 'stop'
+    if ((Test-Path $dir) -and -not (Test-Path $stop)) { New-Item -ItemType File $stop | Out-Null }
     if (Get-ScheduledTask $Task -ErrorAction SilentlyContinue) {
         Start-Sleep 15      # the worker ends its fights by itself
         Stop-ScheduledTask $Task
@@ -26,28 +28,36 @@ if ($Remove) {
         if (-not (Test-Path (Join-Path $Root '.openbc-farm'))) {
             throw "$Root does not look like the farm's folder: left alone"
         }
-        attrib -r "$Root\*" /s /d
-        Remove-Item -Recurse -Force $Root
+        # rmdir takes a junction away without going into it, and takes read-only files.
+        cmd /c rmdir /s /q $Root
+        if (Test-Path $Root) { throw "$Root could not be removed altogether" }
     }
     "removed. On the scheduler's PC: farm.py forget NAME"
     return
 }
 
 if (-not $Kit -or -not $User) { throw 'desktop.ps1 -Kit join-NAME.cmd -User SOMEBODY' }
-if (-not (Select-String -Path $Kit -Pattern '^rem server=1' -Quiet)) {
-    throw "$Kit is not a --server kit: it would start the worker here, as administrator"
-}
 $sid = (New-Object Security.Principal.NTAccount($User)).Translate(
     [Security.Principal.SecurityIdentifier]).Value
-New-Item -ItemType Directory -Force $Root | Out-Null
-New-Item -ItemType File -Force (Join-Path $Root '.openbc-farm') | Out-Null
-# That user, administrators and the system; nobody else reads the key or the game.
-icacls $Root /inheritance:r /grant "*${sid}:(OI)(CI)M" '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
+# The kit runs here as administrator, with the Python it downloads. So the folder is ours
+# alone until it has run: made by us, closed to everybody else, and empty when closed.
+if (Test-Path $Root) { throw "$Root is there already: desktop.ps1 -Remove first" }
+New-Item -ItemType Directory $Root | Out-Null
+icacls $Root /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
+if ($LASTEXITCODE -ne 0 -or (Get-ChildItem -Force $Root)) { throw "$Root could not be made our own" }
+New-Item -ItemType File (Join-Path $Root '.openbc-farm') | Out-Null
 $copy = Join-Path $Root (Split-Path $Kit -Leaf)
-Copy-Item $Kit $copy -Force
+Copy-Item $Kit $copy
+if (-not (Select-String -Path $copy -Pattern '^rem server=1' -Quiet)) {
+    throw "$Kit is not a --server kit: it would start the worker here, as administrator"
+}
 cmd /c $copy
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $dir 'worker.key'))) { throw 'not joined: see above' }
 Remove-Item $copy
+# Nothing runs as administrator from here on: now that user may write, and nobody else
+# reads the key or the game.
+icacls $Root /grant "*${sid}:(OI)(CI)M" /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "$User could not be given the folder" }
 
 $action = New-ScheduledTaskAction -Execute (Join-Path $dir 'python\pythonw.exe') `
     -Argument '-E -s -B farm\farm.py work --dir .' -WorkingDirectory $dir

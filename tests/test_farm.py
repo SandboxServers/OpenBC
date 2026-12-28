@@ -321,7 +321,9 @@ def test_round():
         lab = os.path.join(folder, "labs", "stock-lab40")
         with open(os.path.join(lab, "dedi", "masterserver.txt"), "rb") as f:
             assert f.read().strip() == b"127.0.0.1"
-        assert not os.listdir(os.path.join(folder, "results")), "handed over, not kept"
+        # The scheduler has it before the worker has cleared it away.
+        assert r.until(w, lambda q: not os.listdir(os.path.join(folder, "results"))), \
+            "handed over, not kept"
         # Never over a recording that is there.
         r.submit({}, tag="u")
         wire.write_json(os.path.join(r.state, "inbox", "u-0.json"),
@@ -493,16 +495,18 @@ def test_old_and_new_jobs():
     with tempfile.TemporaryDirectory() as tmp:
         f = scheduler.Farm(tmp, log=lambda _: None)
         old = {k: v for k, v in JOB.items() if k not in wire.OPTIONAL}
-        f.add({"job": old, "name": "a", "pin": None})
+        f.add({"job": old, "name": "a", "out": "o", "pin": None})
         assert f.queue["j1-0"]["state"] == "queued"
-        f.add({"job": {**JOB, "id": "bad", "command": "calc"}, "name": "b", "pin": None})
+        f.add({"job": {**JOB, "id": "bad", "command": "calc"}, "name": "b", "out": "o",
+               "pin": None})
         assert f.queue["bad"]["state"] == "failed" and "refused" in f.queue["bad"]["note"]
         f.status()
         # A worker that does not know the newer fields gets a plain job without them,
         # and none that needs them.
         first = scheduler.FIRST_FIELDS
         assert "draw" not in first
-        f.add({"job": {**JOB, "id": "drawn", "draw": True}, "name": "c", "pin": None})
+        f.add({"job": {**JOB, "id": "drawn", "draw": True}, "name": "c", "out": "o",
+               "pin": None})
         got = f.poll("a", {"free": 5, "free drawn": 5, "running": []})["jobs"]
         assert [j["id"] for j in got] == ["j1-0"] and sorted(got[0]) == sorted(first)
         assert f.queue["drawn"]["state"] == "queued"
@@ -592,7 +596,7 @@ def test_newcomer_late_result_and_older_machine():
         wire.write_json(os.path.join(tmp, "machines.json"), {"old": {"paired": 1}})
         f = scheduler.Farm(tmp, log=lambda _: None)
         assert f.machines["old"]["newcomer"]
-        f.add({"job": dict(JOB), "name": "a", "pin": None})
+        f.add({"job": dict(JOB), "name": "a", "out": "o", "pin": None})
         f.queue["j1-0"]["had"] = ["old"]        # given to it before this was asked
         assert f.may_send("old", "j1-0") is None
 
@@ -971,6 +975,68 @@ def test_forgotten_is_not_listed():
         open(f.path("keys", "here.key"), "w").close()
         f.tick()
         assert list(wire.read_json(f.path("machines.json"))) == ["here"]
+
+
+def test_review_231_c():
+    with tempfile.TemporaryDirectory() as tmp:
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        inbox = os.path.join(tmp, "inbox")
+        bad = ['[{"job": null}]', '[{"job": {"id": "a"}}]', '[null]', '5', '{',
+               json.dumps([{"job": JOB, "name": "n", "out": "o", "priority": "9"}])]
+        for i, text in enumerate(bad):
+            with open(os.path.join(inbox, f"b{i}.json"), "w") as out:
+                out.write(text)
+        f.tick()
+        assert not f.queue and sorted(os.listdir(inbox)) == \
+            [f"b{i}.json.bad" for i in range(len(bad))], os.listdir(inbox)
+
+        # A late failure does not end the lease another machine has; a late success does.
+        f.add({"job": dict(JOB), "name": "a", "out": tmp, "pin": None})
+        record = f.queue["j1-0"]
+        record.update(state="leased", worker="b", had=["a", "b"], heard=7)
+        assert f.done("a", "j1-0", {"rc": 1}) == {} and record["state"] == "leased"
+        assert f.done("a", "j1-0", {"rc": 0}) == {} and record["state"] == "done"
+
+        # One machine however its name is spelled.
+        with open(f.path("keys", "kitchen.key"), "w") as out:
+            out.write("00" * 32)
+        assert f.key("kitchen") and not f.key("KITCHEN")
+        assert raises(farm.make_kit, tmp, "Kitchen", "127.0.0.1", 22190, 1, tmp)
+
+
+def test_damaged_list_and_shared_room():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        game = r.marks["game"]
+        files = w.fetch(game)
+        with open(w.store.bundle_path(game), "wb") as f:
+            f.write(b'{"files": {"half')
+        w.tidy(keep=0)
+        with open(w.store.bundle_path(game), "wb") as f:
+            f.write(b"{")
+        assert w.fetch(game) == files
+
+        said = []
+        w.scheduler.ask = lambda method, path, body=b"", **more: said.append(
+            json.loads(body)) or b'{"jobs": [], "cancel": []}'
+        w.config.update(slots=20, drawn=2)
+        real, worker.can_draw_now = worker.can_draw_now, lambda: True
+        try:
+            w.once()
+        finally:
+            worker.can_draw_now = real
+        assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
+
+
+def test_desktop_script_order():
+    """What runs as administrator runs from a folder nobody else can write to."""
+    with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:
+        text = f.read()
+    closed = text.index("/inheritance:r /grant '*S-1-5-32-544")
+    runs = text.index("cmd /c $copy")
+    opened = text.index('/grant "*${sid}')
+    assert closed < runs < opened and text.count("${sid}") == 1
 
 
 def test_server_kit():

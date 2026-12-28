@@ -181,6 +181,11 @@ def make_kit(state, name, address, port, hours, out, python=None, server=False,
     if not wire.NAME.fullmatch(name):
         raise ValueError("a machine's name: letters, digits, - and _, at most 32")
     wire.parse_address(f"{address}:{port}")
+    keys = os.path.join(state, "keys")
+    for other in os.listdir(keys) if os.path.isdir(keys) else []:
+        if other.lower() == name.lower() + ".key" and other != name + ".key":
+            raise ValueError(f"there is a machine {other[:-4]}: names differ in more "
+                             "than capital letters")
     boot = os.path.join(state, "boot")
     os.makedirs(boot, exist_ok=True)
     python_path = os.path.join(boot, "python.zip")
