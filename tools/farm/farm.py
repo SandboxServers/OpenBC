@@ -293,6 +293,19 @@ def scene_lists(shared):
             {x[0]: int(x[1]) for x in read("speed-scenes") if len(x) == 2})
 
 
+def needs_third(setup):
+    """Whether somebody joins while Beta's client is still there, which takes a third copy
+    of the game: a worker has two."""
+    beta = True
+    for step in setup.get("steps", []):
+        words = step["do"].split()
+        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
+            beta = words[0] == "join"
+        elif words[:2] == ["join", "Gamma"] and beta:
+            return True
+    return False
+
+
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
               link=None, tap=False):
@@ -310,6 +323,8 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         world = scene in wire.WORLD
         if not world and scene not in scenes.SCENES:
             raise ValueError(f"{scene}: not a scene of stock_controls.py or stock_world.py")
+        if other == "client" and not world and needs_third(scenes.SCENES[scene][-1]):
+            raise ValueError(f"{scene} takes a third client, which workers do not have yet")
         drawn = draw
         if lists:
             undrawn, speeds = lists
@@ -501,6 +516,9 @@ def judge(runs, reference, speed=1, again=None):
 def qualify(args):
     out = os.path.abspath(args.out)
     marks = register(args.state, args)
+    # Taken before flying: a machine paired anew meanwhile is not the one that qualified.
+    paired = wire.read_json(os.path.join(args.state, "machines.json"), {}).get(
+        args.name, {}).get("paired")
     flown = []      # the game copy the jobs named
 
     def fly(keys, tag):
@@ -522,13 +540,9 @@ def qualify(args):
     lines, good = judge(fly(keys, ""), args.reference, args.speed,
                         lambda odd: fly(odd, "again-"))
     print(*lines, sep="\n")
-    path = os.path.join(args.state, "machines.json")
-    machines = wire.read_json(path, {})
-    trust = machines.setdefault(args.name, {}).get("qualified") or {}
     kind = "drawn" if args.drawn else str(args.speed)
-    trust[kind] = {"when": int(time.time()), "game": flown[0]} if good else False
-    machines[args.name]["qualified"] = trust
-    wire.write_json(path, machines)
+    wire.write_json(wire.trust_path(args.state, args.name, kind), {
+        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired})
     print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} "
           + ("drawn" if args.drawn else f"at speed {args.speed}"))
     return 0 if good else 1
