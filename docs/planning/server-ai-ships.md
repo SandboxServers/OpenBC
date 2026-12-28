@@ -39,6 +39,15 @@ and from the scripts. One run: the timings are not yet a measure.
   the score change (the killer's kill and points, victim player 0, the other players' points)
   and both team scores. It is player 0 on no team to the script, so a defender who hurts or
   kills it scores too. End game with reason 4 when it has burned out, 6 to 13 s later.
+- **Fire** (scripts `StarbaseAI`, `AI/Compound/StarbaseAttack`, `AI/PlainAI/StarbaseAttack`):
+  nothing for 7 s; then every 3 s each weapon system starts firing on every team 0 ship it is
+  not firing on; with its sensors disabled, nothing. The host sends one start firing (0x07,
+  its phaser system) per new target, one at itself before anybody is on team 0, and a stop
+  firing when it dies. One phaser bank fires at a time, as the data says (single fire).
+- **On our server** the phaser part is `server_gunnery` (for any ship the server flies) and
+  the rules are in `server_ships`. Flown beside the original (starbasefires): the attacker
+  loses shields at the same pace, the defender nothing. Ours aims at the target's middle,
+  the original at its hull's damage point.
 - **Not seen yet**: its repair, and whether points count damage beyond the hull left: with
   600 hull the original gave 105 for one kill where ours gave 65 and 92.
 
