@@ -778,10 +778,10 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
     lose_ship(target_slot, target_cls, hp_snap, shooter_slot);
 }
 
-/* Let a pulse fly: a projectile like a torpedo. One that cannot steer goes the way its
- * client says, in the bytes it was sent in, as it does for the original: the client has
- * already aimed it at where its target will be. Says false if the ship cannot have fired
- * it. */
+/* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
+ * to where its target will be, as the original does on receiving it (CreateNetPulse): the
+ * direction in the message only counts without a target. Says false if the ship cannot
+ * have fired it. */
 static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
@@ -799,9 +799,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 
     const bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
     bc_torpedo_target_t target;
-    bool guided = kind && kind->max_angular_accel > 0.0f && kind->guidance_lifetime > 0.0f;
-    bool aimed = guided && ev->has_target &&
-                 bc_torpedo_target(ev->target_id, centre, &target, NULL);
+    bool aimed = ev->has_target && bc_torpedo_target(ev->target_id, centre, &target, NULL);
     bc_vec3_t dir = bc_vec3_normalize((bc_vec3_t){ ev->dir_x, ev->dir_y, ev->dir_z });
     bc_vec3_t vel = bc_vec3_add(bc_vec3_scale(dir, kind->launch_speed),
                                 ship->vel);
