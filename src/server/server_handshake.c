@@ -416,6 +416,7 @@ void bc_send_late_join_state(int peer_slot)
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
             bc_send_ship_as_it_is(peer_slot, i);
+            bc_note_ship_held(peer_slot, i);
             LOG_DEBUG("handshake", "slot=%d forwarding spawn from slot %d (%d bytes)",
                       peer_slot, i, other->spawn_len);
         }

@@ -671,12 +671,14 @@ static i32 g_due[BC_MAX_PLAYERS];
 /* A stock client does not always drop a ship it has been told of: seen still listed
  * minutes and a round later, on the original's server too. A new connection numbers its
  * ships from the start again, and one that meets such a leftover is ignored, its parts'
- * numbers naming the leftover's: a torpedo from it then crashes that client. So whoever
- * is given a seat, the others are first told to delete every ship number it has used,
- * which does nothing where the number is unknown. */
-#define SEAT_SHIPS 32           /* more lives than that and the oldest is let go */
-static struct { i32 id[SEAT_SHIPS]; int count, next; } g_used[BC_SHIP_SLOTS];
-static u32 g_old[BC_MAX_PLAYERS][BC_SHIP_SLOTS];    /* viewer, seat: entries to send */
+ * numbers naming the leftover's: a torpedo from it then crashes that client. Leftovers are
+ * born at round restarts. So when a seat is given out, and at a restart, whoever was given
+ * one of its ships is told to delete it, which does nothing where it is gone already. */
+#define SEAT_SHIPS 64           /* past that the highest numbers are let go: a new
+                                 * connection comes to the lowest ones first */
+static struct { i32 id[SEAT_SHIPS]; int count; } g_used[BC_SHIP_SLOTS];
+static u32 g_held[BC_SHIP_SLOTS][SEAT_SHIPS];       /* who was given it, a bit a player */
+static u64 g_old[BC_MAX_PLAYERS][BC_SHIP_SLOTS];    /* viewer, seat: entries to send */
 
 static void send_old_removals(void)
 {
@@ -693,19 +695,22 @@ static void send_old_removals(void)
                         len <= 0 || !bc_queue_reliable(i, msg, len))
                         break;
                 }
-                g_old[i][s] &= ~(1u << k);
+                g_old[i][s] &= ~((u64)1 << k);
             }
     }
 }
 
-/* The others are to delete what the seat's earlier players flew, but for one number. */
+/* Whoever was given one of the seat's ships is to delete it, but for one number. */
 static void remove_old_ships(int slot, i32 but)
 {
-    u32 all = 0;
-    for (int k = 0; k < g_used[slot].count; k++)
-        if (g_used[slot].id[k] != but) all |= 1u << k;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME) g_old[i][slot] = all;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (i == slot || g_peers.peers[i].state < PEER_IN_GAME) continue;
+        for (int k = 0; k < g_used[slot].count; k++) {
+            if (g_used[slot].id[k] == but || !(g_held[slot][k] >> i & 1u)) continue;
+            g_held[slot][k] &= ~(1u << i);
+            g_old[i][slot] |= (u64)1 << k;
+        }
+    }
     send_old_removals();
 }
 
@@ -715,17 +720,36 @@ static void note_ship_number(int slot, i32 object_id)
     int k = 0;
     while (k < g_used[slot].count && g_used[slot].id[k] != object_id) k++;
     if (k == g_used[slot].count) {
-        if (g_used[slot].count < SEAT_SHIPS) g_used[slot].count++;
-        else k = g_used[slot].next++ % SEAT_SHIPS;
+        if (g_used[slot].count < SEAT_SHIPS) {
+            g_used[slot].count++;
+        } else {
+            k = 0;                                  /* the highest of those kept */
+            for (int h = 1; h < SEAT_SHIPS; h++)
+                if (g_used[slot].id[h] > g_used[slot].id[k]) k = h;
+            if (g_used[slot].id[k] < object_id) return;
+        }
         g_used[slot].id[k] = object_id;
+        g_held[slot][k] = 0;
     }
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) g_old[i][slot] &= ~(1u << k);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        g_old[i][slot] &= ~((u64)1 << k);
+        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME) g_held[slot][k] |= 1u << i;
+    }
+}
+
+/* A player has been sent the ship the seat flies now, on joining or on asking. */
+void bc_note_ship_held(int viewer, int slot)
+{
+    for (int k = 0; k < g_used[slot].count; k++)
+        if (g_used[slot].id[k] == g_peers.peers[slot].ship.object_id)
+            g_held[slot][k] |= 1u << viewer;
 }
 
 void bc_forget_ship_numbers(void)
 {
     memset(g_used, 0, sizeof(g_used));
     memset(g_old, 0, sizeof(g_old));
+    memset(g_held, 0, sizeof(g_held));
 }
 
 static void send_owed_removals(void)
@@ -773,6 +797,8 @@ void bc_forget_seat_wrecks(int slot)
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
     for (int w = 0; w < WRECKS_OWED; w++) g_owed[w].told &= ~(1u << slot);
     memset(g_old[slot], 0, sizeof(g_old[slot]));
+    for (int s = 0; s < BC_SHIP_SLOTS; s++)             /* a new player has been given none */
+        for (int k = 0; k < SEAT_SHIPS; k++) g_held[s][k] &= ~(1u << slot);
     g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
@@ -914,7 +940,7 @@ static void reset_round_for_restart(void)
     memset(g_wrecks, 0, sizeof(g_wrecks));
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
-    /* g_used and g_old stay: a client can keep a ship over a restart */
+    /* g_used stays: a new connection meets its numbers again */
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
@@ -978,6 +1004,9 @@ static void start_new_round(void)
         if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
     }
     reset_round_for_restart();
+    /* Every ship of the round is gone, and a client can keep one anyway, on the
+     * original's server too: after the restart message, so it has cleared its own. */
+    for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0);
     bc_server_ships_tell_all();
 }
 
@@ -2769,6 +2798,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             g_peers.peers[owner_slot].ship.object_id == requested_id) {
             /* Object exists -- resend its cached ObjCreateTeam */
             bc_send_ship_as_it_is(peer_slot, owner_slot);
+            bc_note_ship_held(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",
                      peer_slot, (unsigned)requested_id, owner_slot);
         } else {

@@ -58,6 +58,8 @@ void bc_lose_leaving_ship(int slot);
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* The viewer has been sent the ship the seat flies now. */
+void bc_note_ship_held(int viewer, int slot);
 /* No seat has flown anything: for a server that starts over. */
 void bc_forget_ship_numbers(void);
 /* How long the seat's last wreck may still burn on somebody's screen; 0 if it does not,
