@@ -299,6 +299,34 @@ TEST(power_sliders_of_a_stock_client)
     ASSERT(fabsf(boosted.torpedo_cooldown[0] - 28.75f) < 0.001f);
 }
 
+/* A cloaked ship's shields are off and take no power, whether or not its client has
+ * said that it switched them off (the original's host switches them off itself, and the
+ * original's client does not always say). */
+static f32 drawn_cloaked(const bc_ship_class_t *cls, bool said_off)
+{
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 1, 0);
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD && said_off)
+            ship.subsys_enabled[i] = false;
+    if (!bc_cloak_start(&ship, cls)) return -1.0f;
+    for (int i = 0; i < 160; i++) bc_cloak_tick(&ship, 1.0f, 1.0f / 32.0f);
+    f32 before = ship.main_battery + ship.backup_battery;
+    for (int i = 0; i < 320; i++) bc_ship_power_tick(&ship, cls, 1.0f / 32.0f);
+    return before - ship.main_battery - ship.backup_battery;
+}
+
+TEST(a_cloaked_ship_does_not_pay_for_its_shields)
+{
+    bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    f32 kept = drawn_cloaked(vorcha, false), off = drawn_cloaked(vorcha, true);
+    ASSERT(kept > 0.0f);
+    ASSERT(fabsf(kept - off) < 1.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(remote_power_state_updates_percentage);
     RUN(a_system_that_is_off_keeps_its_percentage_in_updates);
@@ -306,4 +334,5 @@ TEST_MAIN_BEGIN()
     RUN(power_bits_share_one_byte);
     RUN(whole_cycle_round_trips);
     RUN(power_sliders_of_a_stock_client);
+    RUN(a_cloaked_ship_does_not_pay_for_its_shields);
 TEST_MAIN_END()
