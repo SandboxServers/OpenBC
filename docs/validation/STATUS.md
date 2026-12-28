@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**7 of 340 checks are closed.** 249 runs are on record.
+**8 of 341 checks are closed.** 249 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
+| M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  | 1 |  | 2 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **253** | **77** | **5** | **2** | **1** |  | **2** |
+| **All** | **341** | **253** | **77** | **5** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -138,6 +138,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | JOIN-22 | Get points, leave, and join again under the same name | The original keeps scores by player number and gives a returning player a new one, so the score starts at zero. Its scripts say it was meant to be kept. Ours keeps it by name. Decided 2026-12-27 | #216 |
 | END-15 | Compare when the clock of the first round starts | From the first flight to the end of a 60 s round: 50 to 52 s on the original, whose clock runs from the start of the server, and 59 s on ours (runs k-time) |  |
+| END-17 | Join after a round has ended and the next one has begun | The original closes the door when a round ends and never opens it again, so nobody can join until its operator starts it anew. Ours lets newcomers wait only while the results are shown and takes them with the next round. Decided 2026-12-28 |  |
 
 ## Latest runs
 

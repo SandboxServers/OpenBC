@@ -283,6 +283,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time a player is shown is right, joining works at each moment, and the next round comes without a request |  | In progress |
 | END-15 | Compare when the clock of the first round starts | Known and wanted: our clock waits for the first player |  | Deviation |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Both players see each round end and the next begin, and have new ships in it | [stock_controls.py](../../tools/stock_controls.py) | Matched |
+| END-17 | Join after a round has ended and the next one has begun | Known and wanted: new players are let in again with every round | [MultiplayerGame.SetReadyForNewPlayers](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/MultiplayerGame.cpp#L2095) | Deviation |
 
 ## Transport and endurance
 
