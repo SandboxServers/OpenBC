@@ -59,6 +59,9 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
 
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
+    /* Who waits for the next round is neither counted nor named, as on the original. */
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state == PEER_WAITING) g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
@@ -74,7 +77,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         i32 id = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
-            if (g_peers.peers[i].state == PEER_EMPTY || its <= above) continue;
+            if (g_peers.peers[i].state == PEER_EMPTY ||
+                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
