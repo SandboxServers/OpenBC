@@ -6,11 +6,16 @@
 
 Reads the flying client's "parts" rows about its own ship (Alpha, a Vor'cha) and says for
 every step after the firing which damaged parts were healed and how many hit points a
-second each got. With --pair, a run of the original and one of ours are held against each
-other step by step: the same parts hurt, the same being worked on, and every rate the one
-the original's rule gives (32 points a second, shared by two crews, over the part's
-complexity). A run in which something that is judged cannot be read is refused.
+second each got. With --pair, a run of the original and one of ours are judged: the same
+parts hurt, the same steps, and each run by the original's rules: the first two of the
+repair list are healed; an order sends a part that is being healed to the end of the list
+and any other to its front; each gets 32 points a second, shared by two crews, over the
+part's complexity. Which part waits at first depends on the order the shots landed, so
+that is taken from the run itself. A run in which something judged is missing is refused.
+
+A client is told a part's health in 255ths, so a rate is judged to within that step.
 """
+import itertools
 import json
 import os
 import sys
@@ -20,7 +25,7 @@ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
 POINTS, CREWS = 32.0, 2
 FROM = "beta fire primary 0"    # the firing is over after this step
 UNTIL = "leave Beta"
-ROOM = 0.10                     # a rate may be this share off: it is timed by the wall clock
+ROOM = 0.10, 1.5                # a gain may be off by this share, and this many 255ths
 
 
 class Incomplete(Exception):
@@ -71,13 +76,6 @@ def samples(path, parts):
     return out
 
 
-def rate(points):
-    t = sum(x for x, _ in points) / len(points)
-    c = sum(y for _, y in points) / len(points)
-    spread = sum((x - t) ** 2 for x, _ in points)
-    return sum((x - t) * (y - c) for x, y in points) / spread if spread else 0.0
-
-
 def work(folder):
     """(hurt parts, [(step, {part: rate})]) of one run. Steps under 5 s are left out: a
     change of the queue falls into them."""
@@ -88,8 +86,10 @@ def work(folder):
     names = [s["what"] for s in steps]
     if FROM not in names or UNTIL not in names:
         raise Incomplete(f"not a run of the scene repairs: no step {FROM!r} or {UNTIL!r}")
-    hurt, out = set(), []
+    hurt, out, orders = set(), [], []
     for step in steps[names.index(FROM) + 1:names.index(UNTIL)]:
+        if step["what"].startswith("repair "):
+            orders.append(step["what"][7:].replace("_", " "))
         if step["ended"] - step["began"] < 5:
             continue
         inside = [(t, v) for t, v in seen if step["began"] + 1 <= t <= step["ended"]]
@@ -102,10 +102,12 @@ def work(folder):
             hurt.add(name)
             # up to where it is whole again: after that nothing is added
             rising = [(t, v[i]) for t, v in inside if v[i] < full - 0.5]
-            if len(rising) >= 3 and rate(rising) > 0.3:
-                healed[name] = rate(rising)
-        out.append((step["what"], healed, {n for n, (name, full, _) in enumerate(parts)
-                                            if inside[-1][1][n] < full - 0.5}))
+            gain = rising[-1][1] - rising[0][1]
+            if gain > 0.6 * full / 255:
+                healed[name] = gain, rising[-1][0] - rising[0][0], full / 255
+        out.append((step["what"], healed, {name for n, (name, full, _) in enumerate(parts)
+                                           if inside[-1][1][n] < full - 0.5}, orders))
+        orders = []
     if not out:
         raise Incomplete("no step to judge")
     return hurt, out
@@ -117,19 +119,38 @@ def rule(name, listed):
 
 
 def judge(run):
-    """Where a run is not as the rule says, as lines."""
+    """Where a run is not as the rules say, as lines."""
     hurt, steps = run
     wrong = []
-    for number, (what, healed, left) in enumerate(steps, 1):
-        if len(left) > len(healed) and len(healed) != CREWS:
-            wrong.append(f"step {number} ({what}): {len(healed)} parts healed, {len(left)} hurt")
-        if len(healed) > CREWS:
-            wrong.append(f"step {number} ({what}): {len(healed)} parts healed at once")
-        for name, got in healed.items():
-            want = [rule(name, 1), rule(name, CREWS)]
-            if all(abs(got - w) > ROOM * w for w in want):
-                wrong.append(f"step {number} ({what}): {name} {got:.2f} a second, "
-                             f"the rule says {want[1]:.2f} or {want[0]:.2f}")
+    queues = [list(q) for q in itertools.permutations(sorted(hurt))]    # what it may be
+    for number, (what, healed, left, orders) in enumerate(steps, 1):
+        where = f"step {number} ({what})"
+        for queue in queues:
+            for name in orders:
+                if name not in queue:
+                    continue
+                busy = queue.index(name) < CREWS
+                queue.remove(name)
+                queue.insert(len(queue) if busy else 0, name)
+        # A part that is whole by the end of the step has left the list during it
+        fits = []
+        for queue in queues:
+            worked = [n for n in queue if n in left][:CREWS]
+            if set(worked) <= set(healed) and set(healed) <= set(worked) | (set(queue) - left):
+                fits.append([n for n in queue if n in left])
+        if not fits:
+            wrong.append(f"{where}: healed {sorted(healed)}, which no order of the list gives "
+                         f"after the orders {orders}")
+            break
+        queues = fits
+        listed = len(left)
+        for name, (gain, span, step) in healed.items():
+            if name not in left:
+                continue
+            want = rule(name, listed) * span
+            if abs(gain - want) > ROOM[0] * want + ROOM[1] * step:
+                wrong.append(f"{where}: {name} gained {gain:.0f} in {span:.0f} s, "
+                             f"the rule says {want:.0f}")
     return wrong
 
 
@@ -140,12 +161,8 @@ def compare(stock, ours):
         wrong.append(f"only {len(stock[0])} parts were hurt: nothing had to wait")
     if stock[0] != ours[0]:
         wrong.append(f"hurt: original {sorted(stock[0])}, ours {sorted(ours[0])}")
-    if [s[0] for s in stock[1]] != [s[0] for s in ours[1]]:
-        return wrong + ["the two runs did not do the same steps"]
-    for number, ((what, one, _), (_, two, _)) in enumerate(zip(stock[1], ours[1]), 1):
-        if set(one) != set(two):
-            wrong.append(f"step {number} ({what}): the original healed {sorted(one)}, "
-                         f"ours {sorted(two)}")
+    if [(s[0], s[3]) for s in stock[1]] != [(s[0], s[3]) for s in ours[1]]:
+        wrong.append("the two runs did not do the same steps")
     return wrong
 
 
@@ -165,8 +182,9 @@ def main():
             print(f"{name}: refused, {why}")
             return 1
         print(name + "  hurt: " + ", ".join(sorted(runs[-1][0])))
-        for what, healed, _ in runs[-1][1]:
-            print(f"    {what:20} " + ", ".join(f"{n} {r:.2f}" for n, r in sorted(healed.items())))
+        for what, healed, _, orders in runs[-1][1]:
+            print(f"    {what:8} {', '.join(orders):14} " + ", ".join(
+                f"{n} {g / t:.2f}" for n, (g, t, _) in sorted(healed.items())))
     if not paired:
         return 0
     for i in range(0, len(runs), 2):

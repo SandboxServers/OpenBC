@@ -15,22 +15,33 @@ HURT = {"Hull": 90.0, "Aft Torpedo": 50.0, "Aft Tractor": 70.0}
 
 
 def made(folder, healed=("Aft Torpedo", "Aft Tractor"), speed=1.0, hurt=HURT,
-         drop=lambda name, t: False, cut=False, steps=("fly 0",)):
-    """A run: these parts are hurt, those are healed at the rule's rate."""
+         drop=lambda name, t: False, cut=False, steps=("fly 0",), obeys=True):
+    """A run: these parts are hurt, the two named are healed at the rule's rate, and an
+    order among the steps is obeyed or not."""
+    queue = list(healed) + [n for n in hurt if n not in healed]
+    crews = len(healed)
     whole = [{"what": repair_rates.FROM, "began": 0, "ended": 1}]
-    t = 1
+    t, at = 1, []
     for what in steps:
-        whole.append({"what": what, "began": t, "ended": t + 30})
-        t += 30
+        long = 2 if what.startswith("repair ") else 30
+        whole.append({"what": what, "began": t, "ended": t + long - 1})     # then the next order
+        if what.startswith("repair ") and obeys:
+            name = what[7:].replace("_", " ")
+            busy = queue.index(name) < 2
+            queue.remove(name)
+            queue.insert(len(queue) if busy else 0, name)
+        at += [list(queue[:crews])] * long
+        t += long
     whole.append({"what": repair_rates.UNTIL, "began": t, "ended": t + 1})
     health = {name: PARTS[AT[name]][1] * percent / 100 for name, percent in hurt.items()}
     lines = []
     for now in range(t):
+        for name in (at[now - 1] if 0 < now <= len(at) else []):
+            full, complexity = PARTS[AT[name]][1:]
+            health[name] = min(full, health[name] + speed * 16.0 / complexity)
         values = []
-        for name, full, complexity in PARTS:
+        for name, full, _ in PARTS:
             got = health.get(name, full)
-            if name in healed:
-                got = min(full, got + speed * 16.0 / complexity * now)
             values.append("*" if got >= full else "%.2f" % (100 * got / full))
         if drop(None, now):
             values = values[:-1]
@@ -66,9 +77,15 @@ def main():
     two_only = {"hurt": {"Aft Torpedo": 50.0, "Aft Tractor": 70.0}}
     nothing = {"healed": ()}
     short = {"drop": lambda name, t: t == 9}
+    ordered = {"steps": ("fly 0", "repair Hull", "fly 0", "repair Aft_Torpedo", "fly 0")}
     cases = [
+        ("orders are obeyed alike", both(ordered, ordered) == "match"),
+        ("another part waited first, the same orders obeyed",
+         both(ordered, {**ordered, "healed": ("Hull", "Aft Tractor")}) == "match"),
+        ("ours ignore the orders", both(ordered, {**ordered, "obeys": False}) == "different"),
+        ("both ignore the orders", both({**ordered, "obeys": False},
+                                        {**ordered, "obeys": False}) == "different"),
         ("alike runs match", verdict() == "match"),
-        ("another part waits", verdict(healed=("Hull", "Aft Tractor")) == "different"),
         ("healed half as fast", verdict(speed=0.5) == "different"),
         ("all three at once", verdict(healed=tuple(HURT)) == "different"),
         ("nothing healed on both sides", both(nothing, nothing) == "different"),
@@ -76,7 +93,7 @@ def main():
         ("a part short in a report on both sides", both(short, short) == "refused"),
         ("the last half of the reports gone on both sides",
          both({"cut": True}, {"cut": True}) == "refused"),
-        ("other steps", verdict(steps=("fly 0", "repair Hull")) == "different"),
+        ("other steps", verdict(steps=("fly 0", "fly 0")) == "different"),
         ("no step to judge on both sides", both({"steps": ()}, {"steps": ()}) == "refused"),
     ]
     good = 0
