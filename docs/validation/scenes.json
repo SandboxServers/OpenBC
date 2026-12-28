@@ -3120,5 +3120,83 @@
     }
    ]
   }
+  ],
+  "contribreturns": [
+  {
+   "version": 1,
+   "about": "As contribleaves, but who did the damage comes back before the victim dies: under which number is it credited, and what does the returner's new number have? The original keeps scores by number; ours by name (JOIN-22).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 16,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
   ]
 }
