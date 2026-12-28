@@ -331,11 +331,17 @@ static void track_world(void)
 
 /* Move a bot that nobody gave a place out of a planet, a sun or a rock. The whole row
  * is the step, so that no two bots end up in one place. */
+static bc_world_t g_map;         /* of the system being played; empty without data */
+
 static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
 {
-    static bc_world_t map;
-    if (b->placed || !bc_world_load(&map, g_data, system)) return;
-    for (int i = 0; i < 100 && !bc_world_is_free(&map, b->start, cls->radius); i++)
+    static int loaded;
+    if (loaded != system) {
+        loaded = system;
+        if (!bc_world_load(&g_map, g_data, system)) memset(&g_map, 0, sizeof(g_map));
+    }
+    if (b->placed) return;
+    for (int i = 0; i < 100 && !bc_world_is_free(&g_map, b->start, cls->radius); i++)
         b->start.x -= (f32)(g_bot_count * g_spacing);
 }
 
@@ -503,6 +509,9 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
+        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
+                       bc_world_in_nebula(&g_map, b->ship.st.pos,
+                                          b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;
         health_table(s, at.cls, &its_hull);
         c->hull = its_hull >= 0.0f ? its_hull / 100.0f : 1.0f;

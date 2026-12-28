@@ -496,6 +496,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
+    ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
     ship->max_accel = (f32)json_number(json_get(obj, "max_accel"));
     ship->max_angular_accel = (f32)json_number(json_get(obj, "max_angular_accel"));
@@ -638,6 +639,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
+    ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
     ship->max_accel = (f32)json_number(json_get(obj, "max_accel"));
     ship->max_angular_accel = (f32)json_number(json_get(obj, "max_angular_accel"));

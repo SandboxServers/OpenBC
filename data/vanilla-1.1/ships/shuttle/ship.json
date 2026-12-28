@@ -36,5 +36,6 @@
   "tractor_beams": 1,
   "max_repair_points": 2.0,
   "num_repair_teams": 1,
-  "torpedo_store": []
+  "torpedo_store": [],
+  "sensor_range": 3000.0
 }

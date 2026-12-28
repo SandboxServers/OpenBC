@@ -148,6 +148,7 @@ typedef struct {
     f32     hull_hp;
     f32     mass;
     f32     rotational_inertia;
+    f32     sensor_range;      /* the hardpoints' BaseSensorRange; 0 if not known */
     f32     max_speed;
     f32     max_accel;
     f32     max_angular_accel;

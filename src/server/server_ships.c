@@ -2,6 +2,7 @@
 #include "server_gunnery.h"
 #include "server_updates.h"
 
+#include "openbc/tractor.h"
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
@@ -114,24 +115,14 @@ void bc_server_ships_tell_all(void)
             bc_send_ship_as_it_is(i, BC_BASE_SLOT);
 }
 
-static bool blind(const bc_peer_t *p)
-{
-    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
-    for (int i = 0; cls && i < cls->subsystem_count; i++) {
-        const bc_subsystem_def_t *ss = &cls->subsystems[i];
-        if (strcmp(ss->type, "sensor") == 0)
-            return p->ship.subsystem_hp[i] <= ss->max_condition * ss->disabled_pct;
-    }
-    return false;
-}
-
 /* The attackers are team 0's ships. One already fired at stays a target whatever team its
  * player chooses then: the original's script takes a ship off its list only when it dies.
  * A cloaked one is told of as a new target at every look, as the original's host does:
  * its weapons drop it and its AI takes it again. */
 static void defend(bc_peer_t *p, f32 dt)
 {
-    if (blind(p)) {
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    if (cls && !bc_ship_sees(&p->ship, cls)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
         g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
