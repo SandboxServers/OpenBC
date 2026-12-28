@@ -354,7 +354,24 @@ def audit(side, run, messages, bots=frozenset()):
                 side.where[key, reason][run] += 1
 
     # The rest is the server's own
+    # One sending's copies go out together, so they are put together by time: a line
+    # written late may be read after a later sending's copy, or before another's first.
     groups, last = [], {}
+    for i in sorted((i for i, m in enumerate(ways)
+                     if i not in taken and m[1] == "S>C" and m[4][0] != STATE),
+                    key=lambda i: (ways[i][0], seq[i])):
+        when, _, player, reliable, body = ways[i]
+        # the same message may be sent twice in a burst, so a copy belongs to the
+        # oldest recent sending its player has none of
+        recent = [g for g in last.get(body, ()) if when - g[0] <= SAME_SENDING]
+        g = next((g for g in recent if player not in g[1]), None)
+        if g is None:
+            g = [when, {}, key_of(body)]
+            recent.append(g)
+            groups.append(g)
+        last[body] = recent
+        g[1][player] = reliable
+
     previous = {}
     join = {}
     for i in sorted(range(len(ways)), key=seq.__getitem__):     # what came before what
@@ -366,16 +383,6 @@ def audit(side, run, messages, bots=frozenset()):
             side.seen(key, run)
             side.lengths["own", key][len(body)] += 1
             side.fields(key, body)
-            # one sending's copies: the same message may be sent twice in a burst, so a
-            # copy belongs to the oldest recent sending its player has none of
-            recent = [g for g in last.get(body, ()) if abs(when - g[0]) <= SAME_SENDING]
-            g = next((g for g in recent if player not in g[1]), None)
-            if g is None:
-                g = [when, {}, key]
-                recent.append(g)
-                groups.append(g)
-            last[body] = recent
-            g[1][player] = reliable
         if player in previous and abs(when - previous[player][0]) <= SAME_SENDING:
             side.before[key][previous[player][1]] += 1
         else:

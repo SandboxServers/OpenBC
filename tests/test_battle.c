@@ -639,7 +639,7 @@ TEST(full_join_flow_multi_client)
                                                       rmsg->payload_len, &req));
             CHECK_EQ(req.round, (u8)round);
 
-            bc_client_dir_scan_t scan;
+            static bc_client_dir_scan_t scan;
             CHECK(bc_client_scan_directory(GAME_DIR, req.directory,
                                              req.filter, req.recursive, &scan));
 
