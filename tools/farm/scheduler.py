@@ -21,6 +21,7 @@ import threading
 import time
 import zipfile
 
+import lane
 import report
 import wire
 
@@ -46,7 +47,7 @@ def discard(path):
         pass
 
 
-class Farm:
+class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
         self.store = wire.Store(self.path("store"))
@@ -194,7 +195,9 @@ class Farm:
     def expire(self, now=None):
         now = now or time.time()
         for ident, record in self.queue.items():
-            if record["state"] == "leased" and now - record["heard"] > LEASE:
+            if record["state"] == "leased" and lane.is_campaign(record):
+                self.campaign_expire(record, now)
+            elif record["state"] == "leased" and now - record["heard"] > LEASE:
                 record["lost"] += 1
                 record["state"] = "failed" if record["lost"] > LOST else "queued"
                 record["note"] = f"{record['worker']} was not heard from"
@@ -262,7 +265,8 @@ class Farm:
             # What it was given and no longer says it flies is free again.
             for ident, record in self.queue.items():
                 if record["state"] == "leased" and record["worker"] == worker and \
-                        ident not in running and now - record["heard"] > 30:
+                        ident not in running and now - record["heard"] > 30 \
+                    and not lane.is_campaign(record):
                     record["heard"] = 0
             self.expire(now)
             jobs = []
@@ -285,12 +289,14 @@ class Farm:
                     if record.get("group") and other.get("group") == record["group"]:
                         other["grouped"] = worker
                 jobs.append(wire.for_worker(record["job"], fields))
+            sessions, end = self.campaign_poll(worker, said, running, now)
+            jobs += sessions
             if jobs:
                 self.save_queue()
             machine["running"] = [i for i, r in self.queue.items()
                                   if r["state"] == "leased" and r["worker"] == worker]
             self.save_machines()
-        return {"jobs": jobs, "cancel": cancel}
+        return {"jobs": jobs, "cancel": cancel, **({"end": end} if end else {})}
 
     def telemetry(self, worker, said, now=None):
         """A worker's log as it grows and its load readings, kept by the machine. The
@@ -385,6 +391,10 @@ class Farm:
                     shutil.copyfileobj(packed, f)
         run = os.path.join(folder, "run.json")
         about = wire.read_json(run)
+        session = os.path.join(folder, "session.json")
+        if lane.is_campaign(record) and isinstance(wire.read_json(session), dict):
+            wire.write_json(session, {**wire.read_json(session), "machine": worker,
+                                      "machine trusted": trusted})
         if isinstance(about, dict):     # the scheduler's word, not the worker's
             if isinstance(about.get("machine info"), dict):
                 about["machine info"].pop("computer", None)
@@ -433,7 +443,9 @@ class Farm:
                  "scene": r["job"].get("scene"), "server": r["job"].get("server"),
                  "speed": r["job"].get("speed"), "machine": r["worker"],
                  **{k: r.get(k) for k in ("owner", "priority", "rc", "note", "submitted",
-                                          "started", "ended")}}
+                                          "started", "ended", "live")},
+                 "runner": r["job"].get("runner"), "session": r["job"].get("session"),
+                 "build": r["job"].get("build")}
                 for ident, r in self.queue.items()]
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")

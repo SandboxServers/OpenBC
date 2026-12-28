@@ -33,7 +33,7 @@ def mark(scene, version=1):
 
 JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
        "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
-       "switches": [], "draw": False, "tap": False, "link": {}, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
        "game": "c" * 64}
 
 
@@ -1183,6 +1183,126 @@ def test_stall_stack():
     finally:
         child.kill()
         child.wait()
+
+
+def campaign_state(tmp):
+    """A scheduler's folder with a build pinned and one host on."""
+    state, programs = os.path.join(tmp, "state"), os.path.join(tmp, "bin")
+    os.makedirs(programs)
+    for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll", "openbc-bot.exe"):
+        with open(os.path.join(programs, name), "wb") as f:
+            f.write(b"x")
+    os.makedirs(state)
+    wire.write_json(os.path.join(state, "game.id"), "a" * 64)
+    farm.main(["campaign", "build", "--state", state, "--bin", programs, "--build", "b1",
+               "--out", os.path.join(tmp, "records")])
+    farm.main(["campaign", "start", "mars", "--state", state])
+    config = wire.read_json(os.path.join(state, "campaign.json"))
+    wire.write_json(os.path.join(state, "campaign.json"), {**config, "floor_gb": 0})
+    return state
+
+
+def test_campaign_scheduler():
+    """One session a host, numbered from the host's own count; silence does not move it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        state = campaign_state(tmp)
+        sched = scheduler.Farm(state, lambda _: None)
+        build = sched.campaign_config()["build"]
+        names = sched.store.bundle_path(build["programs"])
+        with open(names, "rb") as f:
+            files = wire.manifest(f.read(), build["programs"])
+        assert any(x.startswith("data/") for x in files) and \
+            "manifests/vanilla-1.1.json" in files and "openbc-bot.exe" in files
+
+        def ask(worker="mars", now=1000, running=(), free=1, **more):
+            return sched.poll(worker, {"fields": wire.FIELDS, "free": 0, "free campaign": free,
+                                       "running": list(running), **more}, now=now)
+
+        assert ask("node1")["jobs"] == [] and ask(free=0)["jobs"] == []
+        job, = ask()["jobs"]
+        assert job["id"] == "c-mars-0" and job["session"] == 0 and job["runner"] == "campaign"
+        wire.check_job(job)
+        live = {"c-mars-0": {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 9,
+                             "computer": "no"}}
+        answer = ask(running=["c-mars-0"], campaign=live, now=1030)
+        assert not answer["jobs"] and not answer["cancel"]
+        record = sched.queue["c-mars-0"]
+        assert record["live"] == {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 5}
+        sched.expire(1030 + 3 * 3600)
+        assert record["state"] == "leased", "a long silence does not give it up"
+        farm.main(["campaign", "stop", "mars", "--now", "--state", state])
+        assert ask(running=["c-mars-0"], now=1040)["end"] == ["c-mars-0"]
+        farm.main(["campaign", "start", "mars", "--state", state])
+        ask(now=1100)                   # it no longer has it: restarted
+        assert record["state"] == "failed" and record["note"].startswith("broken off")
+        assert ask(now=1500)["jobs"] == [], "it broke off at once: it waits"
+        job, = ask(now=1100 + 901)["jobs"]
+        assert job["session"] == 1
+        sched.expire(1100 + 901 + 60 * job["minutes"] + 3601)
+        assert sched.queue["c-mars-1"]["state"] == "failed"
+        assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
+
+
+FAKE_SESSION = """import json, os, sys, time
+args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+if "--plan" in sys.argv:
+    print(json.dumps({"hours": 1, "server": "ours", "seed": 1}))
+    sys.exit(0)
+assert args["--port"] == "22690" and len(args["--labs"].split(",")) == 2
+out = args["--out"]
+os.makedirs(out)
+json.dump({"flown": 5, "findings": 0}, open(os.path.join(out, "state.json"), "w"))
+for _ in range(int(os.environ.get("SECONDS_TO_FLY", "3"))):
+    if os.path.exists(os.path.join(out, "stop")):
+        json.dump({"why": "stop asked"}, open(os.path.join(out, "session.json"), "w"))
+        sys.exit(3)
+    time.sleep(1)
+json.dump({"why": "the hours are up"}, open(os.path.join(out, "session.json"), "w"))
+"""
+
+
+def test_campaign_worker():
+    """A session is run, told of while it runs, ended when asked and handed over; one a
+    restart cut off goes home as broken off."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tools = os.path.join(tmp, "tools-bundle", "tools")
+        os.makedirs(tools)
+        with open(os.path.join(tools, "campaign_session.py"), "w") as f:
+            f.write(FAKE_SESSION)
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.running, who.live = tmp, {}, {}
+        who.python, who.config = sys.executable, {"name": "mars", "priority": "below",
+                                                  "campaign": None, "slots": 2}
+        who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
+        who.lab = lambda number, game: os.path.join(tmp, f"lab{number}")
+        said = []
+        who.log = said.append
+        job = {**wire.filled({}), "id": "c-mars-0", "session": 0, "programs": "a" * 64,
+               "tools": "b" * 64, "game": "c" * 64, "speed": 1}
+        results = os.path.join(tmp, "results", "c-mars-0")
+
+        def pending():
+            return wire.read_json(os.path.join(results, "pending.json"))
+
+        assert who.campaign_free(None) == 1 and who.campaign_free("on battery") == 0
+        who.fly_campaign(job, threading.Event(), threading.Event())
+        assert pending()["rc"] == 0 and pending()["tries"] == [1], (pending(), said)
+        assert os.path.exists(os.path.join(results, "try1.zip"))
+        assert who.campaign_free(None) == 0, "not before the last one is handed over"
+        shutil.rmtree(results)
+
+        end = threading.Event()
+        end.set()
+        os.environ["SECONDS_TO_FLY"] = "60"
+        try:
+            who.fly_campaign(job, threading.Event(), end)
+        finally:
+            del os.environ["SECONDS_TO_FLY"]
+        assert pending()["rc"] == 3 and pending()["note"].startswith("broken off"), pending()
+
+        os.remove(os.path.join(results, "pending.json"))    # as if killed before it was
+        who.campaign_recover()
+        assert pending()["rc"] == 1 and "restarted" in pending()["note"]
 
 
 def test_server_kit():

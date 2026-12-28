@@ -55,7 +55,7 @@ def fights_of(queue, since):
     """One row for every recorded try that ended since then."""
     rows = []
     for record in queue.values():
-        if (record.get("ended") or 0) < since:
+        if (record.get("ended") or 0) < since or record["job"].get("runner") == "campaign":
             continue
         job = record["job"]
         for folder in record.get("folders", []):
@@ -78,6 +78,44 @@ def fights_of(queue, since):
                 "slowest": min(slowest) if slowest else None,
                 "pictures": min(pictures) if pictures else None})
     return sorted(rows, key=lambda x: x["ended"])
+
+
+SESSION = ("host", "session", "state", "hours", "server", "flown h", "joins", "deaths",
+           "findings", "build", "why", "last findings")
+
+
+def sessions_of(queue, now, since, scrub):
+    """A line for each campaign session that runs or ended in the time asked for."""
+    lines = []
+    for record in queue.values():
+        job = record["job"]
+        if job.get("runner") != "campaign" or (record.get("ended") or now) < now - since:
+            continue
+        live = record.get("live") or {}
+        state = "running" if record["state"] == "leased" else \
+            "done" if record["state"] == "done" else "broken off"
+        lines.append((record.get("worker") or record.get("pin"), job.get("session"), state,
+                      live.get("hours", ""), live.get("server", ""),
+                      round(live.get("flown", 0) / 3600, 2), live.get("joins", ""),
+                      live.get("deaths", ""), live.get("findings", ""),
+                      scrub(job.get("build", "")), scrub(record.get("note", "")),
+                      scrub(" | ".join(live.get("last", [])))))
+    return sorted(lines, key=lambda x: (x[0], x[1]))
+
+
+def session_sums(lines):
+    """(host, hours, server, sessions, broken off, hours flown, findings)."""
+    sums = {}
+    for line in lines:
+        row = sums.setdefault((line[0], line[3], line[4]), [0, 0, 0.0, 0])
+        row[0] += 1
+        row[1] += line[2] == "broken off"
+        row[2] += line[5]
+        row[3] += line[8] or 0
+    return [(*key, v[0], v[1], round(v[2], 2), v[3]) for key, v in sorted(sums.items(), key=str)]
+
+
+SUMS = ("host", "length h", "server", "sessions", "broken off", "hours flown", "findings")
 
 
 def load_of(state, name, since):
@@ -114,7 +152,8 @@ def gather(state, since, now=None):
     out = {}
     for name, machine in sorted(machines.items()):
         mine = [r for r in queue.values() if r.get("worker") == name
-                and (r.get("ended") or 0) >= now - since and r.get("note") != "cancelled"]
+                and (r.get("ended") or 0) >= now - since and r.get("note") != "cancelled"
+                and r["job"].get("runner") != "campaign"]
         info = machine.get("info") or {}
         out[name] = {
             "system": scrub(info.get("system") or "?"), "cpus": info.get("cpus"),
@@ -128,7 +167,8 @@ def gather(state, since, now=None):
             "notes": sorted({scrub(f"rc={r.get('rc')} {r.get('note') or ''}")[:160]
                              for r in mine if r["state"] == "failed"}),
             "load": load_of(state, name, now - since)}
-    return {"now": now, "since": since, "machines": out, "fights": fights}
+    return {"now": now, "since": since, "machines": out, "fights": fights,
+            "sessions": sessions_of(queue, now, since, scrub)}
 
 
 def halt_table(data):
@@ -176,6 +216,11 @@ def text(data):
     out += ["", "Halts against fights at once (on one worker; a machine's drawn worker is",
             "listed by itself). Only tries that recorded how many flew beside them:", ""]
     out += ["\t".join(str(x) for x in line) for line in [HALTS, *halt_table(data)]]
+    out += ["", "Campaign sessions:", ""]
+    out += ["\t".join(str(x) for x in line) for line in [SESSION, *data["sessions"]]]
+    out += ["", "Sums:", ""]
+    out += ["\t".join(str(x) for x in line)
+            for line in [SUMS, *session_sums(data["sessions"])]]
     return "\n".join(out) + "\n"
 
 
@@ -186,6 +231,7 @@ def write(state, folder, since):
     tables = {
         "fights.tsv": [FIGHT] + [[row[k] for k in FIGHT] for row in data["fights"]],
         "halts.tsv": [HALTS, *halt_table(data)],
+        "sessions.tsv": [SESSION, *data["sessions"]],
         "load.tsv": [("machine",) + LOAD] + [
             [name] + [row[k] for k in LOAD]
             for name, m in data["machines"].items() for row in m["load"]]}
@@ -226,7 +272,9 @@ def page(state, since=6 * 3600):
             "td,th{border:1px solid #8886;padding:4px 8px;text-align:left}</style>"
             f"<h2>Fleet</h2><p><a href=/>Board</a> · written "
             f"{time.strftime('%H:%M:%S', time.localtime(data['now']))}</p>"
-            + table(head, now) + f"<h2>Halts against fights at once, last {since // 3600} h</h2>"
+            + table(head, now) + "<h2>Campaign</h2>"
+            + table(SESSION, [x for x in data["sessions"] if x[2] == "running"])
+            + table(SUMS, session_sums(data["sessions"])) + f"<h2>Halts against fights at once, last {since // 3600} h</h2>"
             + table(HALTS, halt_table(data)))
 
 

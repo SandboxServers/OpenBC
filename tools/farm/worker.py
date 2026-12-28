@@ -21,6 +21,7 @@ import time
 import urllib.request
 import zipfile
 
+import lane
 import telemetry
 import wire
 
@@ -306,12 +307,12 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
-DEFAULTS = {"slots": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+DEFAULTS = {"slots": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
 
-class Worker:
+class Worker(lane.WorkerLane):
     def __init__(self, folder, python=sys.executable):
         self.folder = os.path.abspath(folder)
         self.config = {**DEFAULTS, **wire.read_json(self.path("worker.json"))}
@@ -331,6 +332,7 @@ class Worker:
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
         self.aloft, self.counting = {}, threading.Lock()
         self.checking = None
+        self.live = {}          # the session's live state, by job
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
             sys.path.insert(0, self.config["gate"])
@@ -430,8 +432,11 @@ class Worker:
                 bad.append(blob)
         if bad:
             self.log(f"{len(bad)} cached files are not what they were: fetched again")
+            flying = {f"stock-lab{n}" for r in self.running.values()
+                      if r.get("campaign") for n in lane.LABS}
             for lab in glob.glob(self.path("labs", "*")):
-                wire.remove_tree(lab)
+                if os.path.basename(lab) not in flying:
+                    wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
         # Our programs and tools too. Not the labs: walking every seat's files takes
@@ -458,7 +463,7 @@ class Worker:
         to the scheduler rather than leaving the machine silent."""
         if self.checking and self.checking.is_alive():
             return
-        if self.running or time.time() - self.checked <= 3600 * self.config["check_hours"]:
+        if self.fights() or time.time() - self.checked <= 3600 * self.config["check_hours"]:
             return
 
         def look():
@@ -479,12 +484,16 @@ class Worker:
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
         marks = set()
+        used = {m for r in self.running.values() for m in r.get("marks", ())}
         for kind in ("programs", "tools"):
             made = glob.glob(self.path(kind, "*"))
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
             for old in made[keep:]:
-                wire.remove_tree(old)
+                if os.path.basename(old) in used:       # the session's, running
+                    marks.add(os.path.basename(old))
+                else:
+                    wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
         for note in glob.glob(self.path("cache", "bundles", "*.partial")):
@@ -762,35 +771,50 @@ class Worker:
         if waiting and not (self.delivering and self.delivering.is_alive()):
             self.delivering = threading.Thread(target=self.deliver, daemon=True)
             self.delivering.start()
-        if ended and not self.running:      # nothing is being unpacked now
+        if ended and not self.fights():     # nothing of theirs is being unpacked now
             try:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
         self.check_when_due()
         why = self.paused()
-        drawn = sum(r["draw"] for r in self.running.values())
+        drawn = sum(r["draw"] for r in self.fights())
         if self.config["show"]:     # between fights too: a locked screen takes no more
             keep_screen_on(not on_battery())
-        room = MOST - len(self.running)     # the labs, for both kinds together
+        room = MOST - len(self.fights())    # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
             free_drawn = max(0, min(self.config["drawn"] - drawn, room))
-        free = 0 if why else max(0, min(self.config["slots"] - (len(self.running) - drawn),
+        free = 0 if why else max(0, min(self.config["slots"] - (len(self.fights()) - drawn),
                                         room - free_drawn))
         said = {"fields": wire.FIELDS, "free": free,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
+                "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
             if ident in self.running:
                 self.running[ident]["stop"].set()
+        for ident in answer.get("end", []):
+            if ident in self.running and "end" in self.running[ident]:
+                self.running[ident]["end"].set()
         for job in answer["jobs"]:
             try:
+                job = wire.filled(job)
                 wire.check_job(job)
             except ValueError as error:
                 self.log(f"refused a job: {error}")
+                continue
+            if job["runner"] == "campaign":
+                stop, end = threading.Event(), threading.Event()
+                thread = threading.Thread(target=self.fly_campaign, args=(job, stop, end),
+                                          daemon=True)
+                self.running[job["id"]] = {
+                    "thread": thread, "lab": lane.LABS[0], "stop": stop, "end": end,
+                    "draw": False, "speed": 1, "campaign": True,
+                    "marks": (job["programs"][:16], job["tools"][:16])}
+                thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
             number = next(n for n in range(self.config["first_lab"], 1000) if n not in taken)
@@ -807,6 +831,7 @@ class Worker:
         stop = self.path("stop")
         if os.path.exists(stop):
             os.remove(stop)
+        self.campaign_recover()
         wrong, notes = preflight(self.folder, self.config)
         # What does not pass by itself: it asks on, and offers nothing.
         self.unfit = unfit(self.folder)
@@ -841,7 +866,7 @@ class Worker:
         for record in self.running.values():
             record["stop"].set()
         for record in self.running.values():
-            record["thread"].join(30)
+            record["thread"].join(lane.GRACE + 60 if record.get("campaign") else 30)
         if self.delivering:
             self.delivering.join(30)
         self.log("stopped")

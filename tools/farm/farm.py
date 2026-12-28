@@ -127,7 +127,7 @@ def python_zip(target, prefix=None):
 
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py"):
+        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py"):
             z.write(os.path.join(HERE, name), name)
 
 
@@ -173,7 +173,7 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show")      # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show", "campaign")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -344,7 +344,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
                "scene": scene, "server": server, "other": other, "speed": speed,
                "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
-               "link": link or {}, "tap": tap,
+               "link": link or {}, "tap": tap, "session": 0,
                "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
                "build": build, **marks}
         wire.check_job(job)
@@ -590,6 +590,36 @@ def judge(runs, reference, speed=1):
     return lines, None if None in verdicts else all(verdicts)
 
 
+def campaign(args):
+    """Set what the campaign flies and where; the scheduler reads it at the next poll."""
+    path = os.path.join(args.state, "campaign.json")
+    config = wire.read_json(path, {})
+    hosts = config.setdefault("hosts", {})
+    if args.what == "build":
+        if not args.bin or not args.build or not (args.out or config.get("out")):
+            raise ValueError("campaign build takes --bin, --build and, the first time, --out")
+        marks = register(args.state, args)
+        files = {**programs_files(args.bin),
+                 **under(ROOT, "data/vanilla-1.1/**", "manifests/*.json",
+                         "manifests/vanilla-1.1-answers.txt")}
+        marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
+        config["build"] = {"name": args.build, **marks}
+        config["out"] = os.path.abspath(args.out or config["out"])
+    elif args.what in ("start", "stop"):
+        if not args.hosts or not all(wire.NAME.fullmatch(x) for x in args.hosts):
+            raise ValueError("name the hosts")
+        for name in args.hosts:
+            host = hosts.setdefault(name, {})
+            host["on"] = args.what == "start"
+            if args.now:
+                host["end"] = int(time.time())
+    if args.what != "status":
+        wire.write_json(path, config)
+    print(f"build: {(config.get('build') or {}).get('name', 'none yet')}; on: "
+          + (", ".join(sorted(k for k, v in hosts.items() if v.get("on"))) or "no host"))
+    return 0
+
+
 def fleet_report(args):
     import report
     since = report.seconds_of(args.since)
@@ -651,11 +681,12 @@ def status(state):
         heard = m.get("heard")
         info = m.get("info", {})
         trusted = sorted(k for k, v in (m.get("qualified") or {}).items() if v)
+        flies = [i for i in m.get("running", []) if not i.startswith("c-")]
         print(f"{name}: " + (f"heard {time.time() - heard:.0f} s ago" if heard else
                              "never heard from")
               + (f", asked for work {time.time() - m['asked']:.0f} s ago" if m.get("asked")
                  else "")
-              + f", flies {len(m.get('running', []))}/{info.get('slots', '?')}"
+              + f", flies {len(flies)}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
@@ -704,6 +735,10 @@ def main(argv=None):
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
+    command("campaign", arg("what", choices=("build", "start", "stop", "status")),
+            arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
+            arg("--out", help="where the sessions' records go"),
+            arg("--now", action="store_true", help="end the sessions that run"))
     command("report", state, arg("--since", default="24h", help="as 90m, 24h, 7d"),
             arg("--out", help="default: report/ in the scheduler's folder"))
     command("stop", arg("--state"), arg("--dir"))
@@ -747,6 +782,8 @@ def main(argv=None):
     elif a.do == "work":
         import worker
         worker.Worker(a.dir).work()
+    elif a.do == "campaign":
+        return campaign(a)
     elif a.do == "report":
         return fleet_report(a)
     elif a.do == "status":

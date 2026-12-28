@@ -26,7 +26,8 @@ SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
-RUNNERS = ("scene", "world")    # tools/stock_controls.py and tools/stock_world.py
+# tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
+RUNNERS = ("scene", "world", "campaign")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
@@ -336,7 +337,8 @@ def place(store, files, folder, shared=lambda rel: False):
 
 
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
-          "switches", "draw", "tap", "link", "build", "programs", "tools", "game"]
+          "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
+          "session"]
 
 
 def check_link(link):
@@ -379,7 +381,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}}
+            "link": {}, "session": 0}
 
 
 def filled(job):
@@ -402,7 +404,7 @@ def check_job(job):
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
-            "programs": HASH, "tools": HASH, "game": HASH}
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():
@@ -425,7 +427,13 @@ def check_job(job):
         raise ValueError("a job's numbers are out of range")
     if job["speed"] > 1 and (job["draw"] or job["tap"] or job["link"]):
         raise ValueError("a run at speed draws nothing and has no link")
-    if job["runner"] == "world":
+    if not 0 <= job["session"] < 1000000:
+        raise ValueError("a job's numbers are out of range")
+    if job["runner"] == "campaign":
+        if job["scene"] != "campaign" or job["mark"] or job["speed"] != 1 or job["draw"] \
+                or job["tap"] or job["link"]:
+            raise ValueError("not a job for campaign_session.py")
+    elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:
             raise ValueError("not a job for stock_world.py")

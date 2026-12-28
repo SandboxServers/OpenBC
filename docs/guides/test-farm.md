@@ -138,6 +138,30 @@ When a game stalls and the figures do not say why, `tools/farm/stall_stack.py`, 
 machine with the worker's Python while it happens, prints where each game's first thread is
 waiting (`module!export+offset`). It only reads, pausing the thread for a moment.
 
+## The campaign: one long session on every host
+
+Beside its fights each worker (except one for drawn fights only) can fly one campaign
+session, 1, 2 or 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
+slot, no queue holds it up, and it has labs 90 and 91 and port 22690 to itself.
+
+```
+python tools/farm/farm.py campaign build --state S --bin BIN --build NAME --out RECORDS
+python tools/farm/farm.py campaign start HOST... --state S
+python tools/farm/farm.py campaign stop HOST... --state S [--now]
+python tools/farm/farm.py campaign status --state S
+```
+
+`build` pins the programs (with `data/` and `manifests/`), the tools of this worktree and the
+game copy; a running session keeps what it began with, the next takes the new one. The next
+session of a host starts by itself; its number counts up per host, and the session works out
+its own length and server from host and number. A break in the line does not end a session.
+A worker stopped or restarted ends its session as broken off and sends home what there is;
+it is not flown again. A session that broke off within ten minutes makes its host wait a
+quarter of an hour. None starts while the records' disk has under 100 GB free. An untrusted
+host flies too; its `session.json` says `machine trusted: false`.
+
+A worker's `campaign` setting in `worker.json` (0 or 1) turns the lane off or on there.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
