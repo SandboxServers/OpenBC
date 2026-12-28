@@ -1231,6 +1231,15 @@ def Act(pShip, sWhat, lArgs):
                 pOther.GetHull().SetCondition(string.atof(lArgs[1]))
                 return "done"
         return "no ship"
+    if sWhat == "condition":            # ship, value, system name: for the host
+        for pOther in Ships(None):
+            if pOther.GetName() == lArgs[0]:
+                pSystem = Named(pOther, string.join(lArgs[2:], " "))
+                if pSystem is None:
+                    return "no such system"
+                pSystem.SetCondition(string.atof(lArgs[1]))
+                return "done"
+        return "no ship"
     if pShip is None or App.IsNull(pShip):
         return "no ship"
     if sWhat == "fire":

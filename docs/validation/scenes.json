@@ -1441,5 +1441,32 @@
       {"do": "beside Starbase 0 -230 0", "watch": 2, "answer": "done", "look": "", "events": []},
       {"do": "do attack Starbase", "watch": 30, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "starbaseblind": [{
+    "version": 1,
+    "about": "The original starbase loses its sensor array and gets it back, by the host pilot: whether it stops and starts firing (MODE-05). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 15, "answer": "ordered", "look": "", "events": []},
+      {"do": "host condition Starbase 0 Sensor Array", "watch": 15, "answer": "done", "look": "", "events": []},
+      {"do": "host condition Starbase 40000 Sensor Array", "watch": 15, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "The original starbase loses its sensor array and gets it back, by the host pilot: whether it stops and starts firing (MODE-05). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 15, "answer": "ordered", "look": "", "events": []},
+      {"do": "host condition Starbase 0 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []},
+      {"do": "host condition Starbase 40000 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
