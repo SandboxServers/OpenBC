@@ -1303,5 +1303,48 @@
       {"do": "restart", "watch": 20, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "reload": [{
+    "version": 1,
+    "about": "A Vor'cha fires its cannons and then its torpedoes on a Sovereign that sits still, long enough for every tube to reload twice: the time from one shot of a weapon to the next, alone and beside other fights (LAB-11). Read with tools/shot_times.py from a tapped run.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "As in the scene controls; the scene is read for its times.",
+    "steps": [
+      {"do": "target Beta", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do pulse", "watch": 30, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "do torpedoes", "watch": 100, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "A Vor'cha fires its cannons and then its torpedoes on a Sovereign that sits still, long enough for every tube to reload twice: the time from one shot of a weapon to the next, alone and beside other fights (LAB-11). The original host also writes down every torpedo and pulse, which pulses need: they are not on the wire. Read with tools/shot_times.py from a tapped run.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 15 0", "team": 0}, "limits": {"survey": 3}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "As in the scene controls; the scene is read for its times.",
+    "steps": [
+      {"do": "target Beta", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do pulse", "watch": 30, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "do torpedoes", "watch": 100, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "A Vor'cha fires its cannons and then its torpedoes on a Sovereign that sits still, long enough for every tube to reload twice: the time from one shot of a weapon to the next, alone and beside other fights (LAB-11). The original host also writes down every torpedo and pulse, which pulses need: they are not on the wire. Read with tools/shot_times.py from a tapped run.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"survey": 3}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "As in the scene controls; the scene is read for its times.",
+    "steps": [
+      {"do": "target Beta", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do pulse", "watch": 30, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "do torpedoes", "watch": 100, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
