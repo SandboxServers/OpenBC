@@ -12,6 +12,7 @@
 #include "openbc/movement.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_data.h"
+#include "openbc/ship_power.h"
 #include "openbc/viewer_update.h"
 #include <math.h>
 
@@ -39,7 +40,7 @@ static const bc_ship_class_t *ship_class(int species)
 static int spawn_message(u8 *msg, int size, int player, int species, f32 x,
                          const char *star_system)
 {
-    u8 blob[80];
+    u8 blob[256];
     bc_buffer_t b;
     bc_buf_init(&b, blob, sizeof(blob));
     bool ok = bc_buf_write_i32(&b, 0x8008) && bc_buf_write_i32(&b, bc_make_ship_id(player)) &&
@@ -51,13 +52,16 @@ static int spawn_message(u8 *msg, int size, int player, int species, f32 x,
     ok = ok && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_u8(&b, 1) &&
          bc_buf_write_u8(&b, 'A') && bc_buf_write_u8(&b, (u8)strlen(star_system)) &&
          bc_buf_write_bytes(&b, (const u8 *)star_system, strlen(star_system));
-    return ok ? bc_build_object_create_team(msg, size, (u8)player, (u8)player, blob,
-                                            (int)b.pos) : -1;
+    const bc_ship_class_t *cls = ship_class(species);
+    int systems = ok && cls ? bc_ship_build_spawn_health(NULL, cls, blob + b.pos,
+                                                         (int)(sizeof(blob) - b.pos)) : -1;
+    return systems > 0 ? bc_build_object_create_team(msg, size, (u8)player, (u8)player, blob,
+                                            (int)b.pos + systems) : -1;
 }
 
 static bool new_ship(bc_ship_state_t *ship, int species, f32 x)
 {
-    u8 msg[128];
+    u8 msg[320];
     const bc_ship_class_t *cls = ship_class(species);
     if (!cls) return false;
     bc_ship_init(ship, cls, 0, bc_make_ship_id(0), 1, 0);

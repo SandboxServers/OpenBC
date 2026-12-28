@@ -187,21 +187,27 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_json(path, value):
+def write_bytes(path, data):
+    """Put a file in place in one step, with a staging file of this write's own: another
+    writer of the same file has another."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
-    # A staging file of this write's own: another writer of the same file has another.
     handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
-    with open(handle, "w", encoding="utf-8") as f:
-        json.dump(value, f, indent=1)
+    with open(handle, "wb") as f:
+        f.write(data)
     for attempt in range(50):
         try:
             os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
+                os.remove(staged)
                 raise
             time.sleep(0.05)
+
+
+def write_json(path, value):
+    write_bytes(path, json.dumps(value, indent=1).encode())
 
 
 def read_json(path, default=None):
@@ -249,11 +255,7 @@ class Store:
     def put(self, data):
         mark = sha(data)
         if not self.has(mark, len(data)):
-            path = self.blob(mark)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(f"{path}.{os.getpid()}", "wb") as f:
-                f.write(data)
-            os.replace(f"{path}.{os.getpid()}", path)
+            write_bytes(self.blob(mark), data)
         return mark
 
     def bundle_path(self, mark):
@@ -275,10 +277,7 @@ class Store:
         mark = sha(data)
         path = self.bundle_path(mark)
         if not os.path.exists(path):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "wb") as f:
-                f.write(data)
-            os.replace(path + ".new", path)
+            write_bytes(path, data)
         return mark
 
 

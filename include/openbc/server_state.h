@@ -160,6 +160,7 @@ typedef struct {
     bool listed;
     i32  kills, deaths, score;
     u8   team_id;
+    char name[32];          /* whom to give it to, if they come back */
 } bc_gone_score_t;
 
 extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
