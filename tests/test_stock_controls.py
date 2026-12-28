@@ -69,7 +69,8 @@ def play(name):
         step = {"what": rule["do"], "answer": rule["answer"], "alpha": None, "beta": None}
         for n in there:
             step[n.lower()] = {
-                "silent": 0.5, "state": state, "map": "Multi3", "errors": [],
+                "silent": 0.5, "state": state, "errors": [],
+                "map": stock_controls.map_name(scene["setup"]["map"]),
                 "messages": copy.deepcopy(heard[n]),
                 "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
                                     + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
