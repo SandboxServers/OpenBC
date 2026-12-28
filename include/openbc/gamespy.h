@@ -55,7 +55,7 @@ typedef struct {
  * GameSpy packets are NOT encrypted. */
 bool bc_gamespy_is_query(const u8 *data, int len);
 
-/* Check if a packet is a \secure\ challenge from a master server. */
+/* Check if a packet holds a \secure\ challenge from a master server. */
 bool bc_gamespy_is_secure(const u8 *data, int len);
 
 /* Extract the challenge string from a \secure\ packet.
@@ -63,16 +63,19 @@ bool bc_gamespy_is_secure(const u8 *data, int len);
 int bc_gamespy_extract_secure(const u8 *data, int len,
                                char *out, int out_size);
 
-/* Build a GameSpy server info response. Returns bytes written.
- * If query/query_len are provided, extracts queryid and echoes it back. */
-int bc_gamespy_build_response(u8 *out, int out_size,
-                              const bc_server_info_t *info,
-                              const u8 *query, int query_len);
+/* Send one datagram of an answer. */
+typedef void (*bc_gamespy_send_fn)(void *ctx, const u8 *data, int len);
 
-/* Build a \validate\ response to a \secure\ challenge.
- * Uses gsmsalg with the BC secret key. Returns bytes written. */
-int bc_gamespy_build_validate(u8 *out, int out_size,
-                               const char *challenge);
+/* Answer a query as the stock server does: the keys asked and no others (basic,
+ * info, rules, players, status, packets, echo, secure, always in that order),
+ * then \final\ and the query's number, in as many datagrams as it takes. A key
+ * counts only with its closing backslash. Returns the datagrams sent. */
+int bc_gamespy_answer(const bc_server_info_t *info, const u8 *query, int query_len,
+                      bc_gamespy_send_fn send, void *ctx);
+
+/* The short name the server browser shows for a mission script, as the stock
+ * missions name themselves; "TDM" or "DM" for another one. */
+const char *bc_gamespy_mission_name(const char *script, bool team);
 
 /* GameSpy Master Server Algorithm (gsmsalg).
  * Computes challenge-response hash for master server authentication.

@@ -69,128 +69,141 @@ static bool gs_has_key(const char *response, int resp_len, const char *key)
     return gs_find_value(response, resp_len, key, &vlen) != NULL;
 }
 
+/* Every datagram of an answer, each NUL-terminated. */
+typedef struct {
+    int  n, len[8];
+    char data[8][1600];
+} gs_got_t;
+
+static void gs_keep(void *ctx, const u8 *data, int len)
+{
+    gs_got_t *got = ctx;
+    if (got->n >= 8 || len >= (int)sizeof(got->data[0])) return;
+    memcpy(got->data[got->n], data, (size_t)len);
+    got->data[got->n][len] = '\0';
+    got->len[got->n++] = len;
+}
+
+static int gs_ask(const bc_server_info_t *info, const char *query, gs_got_t *got)
+{
+    memset(got, 0, sizeof(*got));
+    return bc_gamespy_answer(info, (const u8 *)query, (int)strlen(query), gs_keep, got);
+}
+
+/* Is the first datagram this, the number of the query left out? */
+static bool gs_is(const gs_got_t *got, int which, const char *expected)
+{
+    const char *qid = strstr(got->data[which], "\\queryid\\");
+    return qid != NULL && (size_t)(qid - got->data[which]) == strlen(expected) &&
+           memcmp(got->data[which], expected, strlen(expected)) == 0;
+}
+
 /* ======================================================================
- * Unit tests: bc_gamespy_build_response (stock BC QR1 format)
+ * Unit tests: bc_gamespy_answer (stock BC QR1 format)
  * ====================================================================== */
 
-TEST(response_basic_fields)
+#define GS_BASIC "\\gamename\\bcommander\\gamever\\60\\location\\1"
+#define GS_RULES "\\timelimit\\15\\fraglimit\\25\\system\\DeepSpace9\\password\\0"
+#define GS_INFO "\\hostname\\Test\\missionscript\\Multi1\\mapname\\DM" \
+                "\\numplayers\\1\\maxplayers\\8\\gamemode\\openplaying"
+
+static void gs_full(bc_server_info_t *info)
 {
-    bc_server_info_t info;
-    gs_test_info(&info, "Test Server", "TestMap", 2, 6);
-
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
-
-    ASSERT(len > 0);
-
-    /* Info callback comes FIRST (verified from stock dedi trace) */
-    ASSERT(memcmp(buf, "\\gamename\\bcommander\\gamever\\60\\location\\1", 41) == 0);
-
-    /* Basic callback fields */
-    ASSERT(gs_has_value((char *)buf, len, "hostname", "Test Server"));
-    ASSERT(gs_has_value((char *)buf, len, "missionscript", "Multi1"));
-    ASSERT(gs_has_value((char *)buf, len, "mapname", "TestMap"));
-    ASSERT(gs_has_value((char *)buf, len, "numplayers", "2"));
-    ASSERT(gs_has_value((char *)buf, len, "maxplayers", "6"));
-    ASSERT(gs_has_value((char *)buf, len, "gamemode", "openplaying"));
-
-    /* Info callback fields (come FIRST in stock BC response) */
-    ASSERT(gs_has_value((char *)buf, len, "gamename", "bcommander"));
-    ASSERT(gs_has_value((char *)buf, len, "gamever", "60"));
-    ASSERT(gs_has_value((char *)buf, len, "location", "1"));
-
-    /* Rules callback fields */
-    ASSERT(gs_has_value((char *)buf, len, "timelimit", "0"));
-    ASSERT(gs_has_value((char *)buf, len, "fraglimit", "0"));
-    ASSERT(gs_has_value((char *)buf, len, "system", "DeepSpace9"));
-    ASSERT(gs_has_value((char *)buf, len, "password", "0"));
-
-    /* Stock QR SDK order: \final\ then \queryid\ (queryid is last field) */
-    ASSERT(gs_has_key((char *)buf, len, "queryid"));
-    ASSERT(gs_has_key((char *)buf, len, "final"));
-
-    /* Verify \final\ comes BEFORE \queryid\ in the response */
-    const char *final_pos = strstr((char *)buf, "\\final\\");
-    const char *qid_pos = strstr((char *)buf, "\\queryid\\");
-    ASSERT(final_pos != NULL);
-    ASSERT(qid_pos != NULL);
-    ASSERT(final_pos < qid_pos);
+    gs_test_info(info, "Test", "DM", 1, 8);
+    info->timelimit = 15;
+    info->fraglimit = 25;
+    info->player_count = 1;
+    snprintf(info->player_names[0], sizeof(info->player_names[0]), "Alpha");
 }
 
-TEST(response_password_field)
+TEST(answer_holds_only_what_was_asked)
 {
     bc_server_info_t info;
-    gs_test_info(&info, "PW Test", "Map", 0, 8);
+    gs_got_t got;
+    gs_full(&info);
 
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
-
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "password", "0"));
+    ASSERT(gs_ask(&info, "\\basic\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, GS_BASIC "\\final\\"));
+    ASSERT(gs_ask(&info, "\\info\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, GS_INFO "\\final\\"));
+    ASSERT(gs_ask(&info, "\\rules\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, GS_RULES "\\final\\"));
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\player_0\\Alpha\\final\\"));
+    ASSERT(gs_ask(&info, "\\status\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, GS_BASIC GS_INFO GS_RULES "\\player_0\\Alpha\\final\\"));
 }
 
-TEST(response_queryid_echoed)
+TEST(answer_order_is_the_servers_not_the_querys)
 {
     bc_server_info_t info;
-    gs_test_info(&info, "QID Test", "Map", 0, 8);
+    gs_got_t got;
+    gs_full(&info);
 
-    /* Query with queryid -- should echo it back */
-    const char *query = "\\basic\\\\queryid\\42.1\\";
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info,
-                                         (const u8 *)query,
-                                         (int)strlen(query));
-
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "queryid", "42.1"));
-
-    /* Stock QR SDK: response ends with \queryid\N.M (no trailing \) */
-    const char *last_qid = strstr((char *)buf, "\\queryid\\42.1");
-    ASSERT(last_qid != NULL);
+    gs_ask(&info, "\\rules\\\\basic\\", &got);
+    ASSERT(gs_is(&got, 0, GS_BASIC GS_RULES "\\final\\"));
+    gs_ask(&info, "\\echo\\hello there\\basic\\", &got);
+    ASSERT(gs_is(&got, 0, GS_BASIC "\\echo\\hello there\\final\\"));
 }
 
-TEST(response_default_queryid)
+TEST(unknown_and_unclosed_keys_get_only_final)
 {
-    /* Query WITHOUT queryid -- response should still have queryid 1.1
-     * (stock BC always appends queryid via qr_flush_send) */
     bc_server_info_t info;
-    gs_test_info(&info, "DefQID", "Map", 0, 8);
+    gs_got_t got;
+    gs_full(&info);
 
-    const char *query = "\\basic\\";
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info,
-                                         (const u8 *)query,
-                                         (int)strlen(query));
-
-    ASSERT(len > 0);
-
-    /* Default queryid 1.1 should be present */
-    ASSERT(gs_has_value((char *)buf, len, "queryid", "1.1"));
-
-    /* \final\ must come before \queryid\ */
-    const char *fp = strstr((char *)buf, "\\final\\");
-    const char *qp = strstr((char *)buf, "\\queryid\\");
-    ASSERT(fp != NULL && qp != NULL && fp < qp);
+    ASSERT(gs_ask(&info, "\\nonsense\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\final\\"));
+    ASSERT(gs_ask(&info, "\\status", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\final\\"));
 }
 
-TEST(response_null_query)
+TEST(query_number_rises_and_parts_count_from_one)
 {
     bc_server_info_t info;
-    gs_test_info(&info, "Null", "Map", 1, 4);
+    gs_got_t got;
+    unsigned first = 0, second = 0, part = 0;
+    gs_full(&info);
 
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
+    gs_ask(&info, "\\basic\\\\queryid\\42.1", &got);
+    ASSERT(sscanf(strstr(got.data[0], "\\queryid\\") + 9, "%u.%u", &first, &part) == 2);
+    ASSERT(part == 1);
+    ASSERT(gs_ask(&info, "\\packets\\", &got) == 4);
+    ASSERT(gs_is(&got, 0, GS_BASIC));
+    ASSERT(gs_is(&got, 1, GS_INFO));
+    ASSERT(gs_is(&got, 2, GS_RULES));
+    ASSERT(gs_is(&got, 3, "\\player_0\\Alpha\\final\\"));
+    for (unsigned i = 0; i < 4; i++) {
+        ASSERT(sscanf(strstr(got.data[i], "\\queryid\\") + 9, "%u.%u", &second, &part) == 2);
+        ASSERT(second == first + 1 && part == i + 1);
+    }
+}
 
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "hostname", "Null"));
+TEST(a_long_answer_is_split_before_1350)
+{
+    bc_server_info_t info;
+    gs_got_t got;
+    char query[1300];
+    int n;
+    gs_full(&info);
 
-    /* Default queryid should be present even with NULL query */
-    ASSERT(gs_has_value((char *)buf, len, "queryid", "1.1"));
+    n = snprintf(query, sizeof(query), "\\status\\\\echo\\");
+    memset(query + n, 'x', 1200);
+    query[n + 1200] = '\0';
+    ASSERT(gs_ask(&info, query, &got) == 2);
+    ASSERT(got.len[0] < 1400 && got.len[1] < 1400);
+    ASSERT(strstr(got.data[0], "\\final\\") == NULL);
+    ASSERT(strstr(got.data[1], "\\final\\") != NULL);
+}
 
-    /* \final\ before \queryid\ */
-    const char *fp = strstr((char *)buf, "\\final\\");
-    const char *qp = strstr((char *)buf, "\\queryid\\");
-    ASSERT(fp != NULL && qp != NULL && fp < qp);
+TEST(missions_are_named_as_by_their_scripts)
+{
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission1.Mission1", false), "DM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission2.Mission2", true), "TDM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission3.Mission3", true), "UVN") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission5.Mission5", true), "DEF") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Mods.Race", true), "TDM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Race", false), "DM") == 0);
 }
 
 TEST(is_query_detection)
@@ -202,43 +215,6 @@ TEST(is_query_detection)
     ASSERT(!bc_gamespy_is_query(game_pkt, sizeof(game_pkt)));
 
     ASSERT(!bc_gamespy_is_query(NULL, 0));
-}
-
-TEST(response_status_query)
-{
-    bc_server_info_t info;
-    gs_test_info(&info, "Status Test", "Map", 3, 8);
-
-    const char *query = "\\status\\\\queryid\\7.1\\";
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info,
-                                         (const u8 *)query,
-                                         (int)strlen(query));
-
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "hostname", "Status Test"));
-    ASSERT(gs_has_value((char *)buf, len, "numplayers", "3"));
-    ASSERT(gs_has_value((char *)buf, len, "queryid", "7.1"));
-    ASSERT(gs_has_value((char *)buf, len, "password", "0"));
-    ASSERT(gs_has_value((char *)buf, len, "timelimit", "0"));
-    ASSERT(gs_has_value((char *)buf, len, "fraglimit", "0"));
-    ASSERT(gs_has_value((char *)buf, len, "system", "DeepSpace9"));
-}
-
-TEST(response_with_limits)
-{
-    /* Verify timelimit/fraglimit are correctly rendered */
-    bc_server_info_t info;
-    gs_test_info(&info, "Limits", "Map", 0, 8);
-    info.timelimit = 15;
-    info.fraglimit = 25;
-
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
-
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "timelimit", "15"));
-    ASSERT(gs_has_value((char *)buf, len, "fraglimit", "25"));
 }
 
 /* ======================================================================
@@ -338,31 +314,17 @@ TEST(gsmsalg_empty_challenge)
     ASSERT(dst[0] == '\0');
 }
 
-TEST(build_validate_response)
+TEST(secure_is_answered_with_the_validation_alone)
 {
-    u8 buf[512];
-    int len = bc_gamespy_build_validate(buf, sizeof(buf), "testch");
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
 
-    ASSERT(len > 0);
-    ASSERT(gs_has_value((char *)buf, len, "gamename", "bcommander"));
-    ASSERT(gs_has_value((char *)buf, len, "gamever", "1.6"));
-
-    int vlen = 0;
-    const char *val = gs_find_value((char *)buf, len, "validate", &vlen);
-    ASSERT(val != NULL);
-    ASSERT(vlen > 0);
-
-    ASSERT(gs_has_value((char *)buf, len, "queryid", "1.1"));
-}
-
-TEST(build_validate_deterministic)
-{
-    u8 buf1[512], buf2[512];
-    int len1 = bc_gamespy_build_validate(buf1, sizeof(buf1), "xyz123");
-    int len2 = bc_gamespy_build_validate(buf2, sizeof(buf2), "xyz123");
-
-    ASSERT(len1 == len2);
-    ASSERT(memcmp(buf1, buf2, (size_t)len1) == 0);
+    /* As the stock server answered "ABCDEF" */
+    ASSERT(gs_ask(&info, "\\secure\\ABCDEF", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\validate\\zfmiAycI\\final\\"));
+    gs_ask(&info, "\\basic\\\\secure\\ABCDEF", &got);
+    ASSERT(gs_is(&got, 0, GS_BASIC "\\validate\\zfmiAycI\\final\\"));
 }
 
 /* Verify player_names[] array is large enough for all peer slots and that
@@ -381,19 +343,18 @@ TEST(player_names_covers_all_slots)
     }
     info.player_count = BC_MAX_PLAYERS;
 
-    u8 buf[2048];
-    const u8 query[] = "\\status\\";
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info,
-                                        query, (int)sizeof(query) - 1);
-    ASSERT(len > 0);
+    gs_got_t got;
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    const char *buf = got.data[0];
+    int len = got.len[0];
 
     /* Every player entry must appear in the response */
-    ASSERT(gs_has_value((char *)buf, len, "player_0", "Dedicated Server"));
+    ASSERT(gs_has_value(buf, len, "player_0", "Dedicated Server"));
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         char key[16], val[16];
         snprintf(key, sizeof(key), "player_%d", i);
         snprintf(val, sizeof(val), "Player%d", i);
-        ASSERT(gs_has_value((char *)buf, len, key, val));
+        ASSERT(gs_has_value(buf, len, key, val));
     }
 }
 
@@ -460,7 +421,7 @@ TEST(server_responds_to_lan_query)
     bc_net_shutdown();
 }
 
-TEST(server_responds_with_queryid)
+TEST(server_numbers_its_answers)
 {
     bc_test_server_t srv;
     ASSERT(bc_net_init());
@@ -473,7 +434,7 @@ TEST(server_responds_with_queryid)
     srv_addr.ip = htonl(0x7F000001);
     srv_addr.port = htons(GS_PORT);
 
-    const char *query = "\\status\\\\queryid\\99.1\\";
+    const char *query = "\\status\\";
     bc_socket_send(&sock, &srv_addr, (const u8 *)query,
                    (int)strlen(query));
 
@@ -485,7 +446,7 @@ TEST(server_responds_with_queryid)
         int got = bc_socket_recv(&sock, &from, resp, sizeof(resp));
         if (got > 0) {
             got_response = true;
-            ASSERT(gs_has_value((char *)resp, got, "queryid", "99.1"));
+            ASSERT(gs_has_key((char *)resp, got, "queryid"));
             ASSERT(gs_has_key((char *)resp, got, "hostname"));
             break;
         }
@@ -524,8 +485,7 @@ TEST(server_responds_to_secure_challenge)
         if (got > 0) {
             got_response = true;
 
-            ASSERT(gs_has_value((char *)resp, got, "gamename", "bcommander"));
-            ASSERT(gs_has_value((char *)resp, got, "gamever", "1.6"));
+            ASSERT(!gs_has_key((char *)resp, got, "gamename"));  /* validation alone */
 
             int vlen = 0;
             const char *val = gs_find_value((char *)resp, got, "validate", &vlen);
@@ -683,8 +643,7 @@ TEST(mock_master_full_handshake)
                     got_validate = true;
 
                     /* Verify gamename and gamever (validate path = "1.6") */
-                    CHECK(gs_has_value((char *)recv_buf, got, "gamename", "bcommander"));
-                    CHECK(gs_has_value((char *)recv_buf, got, "gamever", "1.6"));
+                    CHECK(!gs_has_key((char *)recv_buf, got, "gamename"));  /* validation alone */
 
                     /* Verify the validate hash matches our own computation */
                     char expected_hash[89];
@@ -864,16 +823,17 @@ TEST(sanitize_injection_not_in_response)
                               "Eve\\numplayers\\99");
     info.player_count = 2;
 
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
-    ASSERT(len > 0);
+    gs_got_t got;
+    ASSERT(gs_ask(&info, "\\status\\", &got) == 1);
+    const char *buf = got.data[0];
+    int len = got.len[0];
 
     /* The real numplayers must still be "1", not "99". */
-    ASSERT(gs_has_value((char *)buf, len, "numplayers", "1"));
+    ASSERT(gs_has_value(buf, len, "numplayers", "1"));
 
     /* The sanitized player name "Evenumplayers99" must appear once. */
     int vlen = 0;
-    const char *player_val = gs_find_value((char *)buf, len, "player_1", &vlen);
+    const char *player_val = gs_find_value(buf, len, "player_1", &vlen);
     ASSERT(player_val != NULL);
     ASSERT(vlen == (int)strlen("Evenumplayers99"));
     ASSERT(memcmp(player_val, "Evenumplayers99", (size_t)vlen) == 0);
@@ -889,12 +849,13 @@ TEST(sanitize_hostname_spoof_attempt)
                               "Bad\\hostname\\FakeHost");
     info.player_count = 2;
 
-    u8 buf[1024];
-    int len = bc_gamespy_build_response(buf, sizeof(buf), &info, NULL, 0);
-    ASSERT(len > 0);
+    gs_got_t got;
+    ASSERT(gs_ask(&info, "\\status\\", &got) == 1);
+    const char *buf = got.data[0];
+    int len = got.len[0];
 
     /* The legitimate hostname must be "RealHost", not "FakeHost". */
-    ASSERT(gs_has_value((char *)buf, len, "hostname", "RealHost"));
+    ASSERT(gs_has_value(buf, len, "hostname", "RealHost"));
 }
 
 /* ======================================================================
@@ -904,14 +865,14 @@ TEST(sanitize_hostname_spoof_attempt)
 TEST_MAIN_BEGIN()
 
     /* Unit tests: response building */
-    RUN(response_basic_fields);
-    RUN(response_password_field);
-    RUN(response_queryid_echoed);
-    RUN(response_default_queryid);
-    RUN(response_null_query);
+    RUN(answer_holds_only_what_was_asked);
+    RUN(answer_order_is_the_servers_not_the_querys);
+    RUN(unknown_and_unclosed_keys_get_only_final);
+    RUN(query_number_rises_and_parts_count_from_one);
+    RUN(a_long_answer_is_split_before_1350);
+    RUN(secure_is_answered_with_the_validation_alone);
     RUN(is_query_detection);
-    RUN(response_status_query);
-    RUN(response_with_limits);
+    RUN(missions_are_named_as_by_their_scripts);
 
     /* Unit tests: secure challenge */
     RUN(is_secure_detection);
@@ -935,13 +896,11 @@ TEST_MAIN_BEGIN()
     RUN(gsmsalg_different_challenges);
     RUN(gsmsalg_length_multiple_of_4);
     RUN(gsmsalg_empty_challenge);
-    RUN(build_validate_response);
-    RUN(build_validate_deterministic);
     RUN(player_names_covers_all_slots);
 
     /* Integration tests */
     RUN(server_responds_to_lan_query);
-    RUN(server_responds_with_queryid);
+    RUN(server_numbers_its_answers);
     RUN(server_responds_to_secure_challenge);
 
     /* Mock master server test */
