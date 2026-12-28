@@ -120,7 +120,7 @@ def differences(stock, ours):
     for side, run in (("original", stock), ("ours", ours)):
         if scored:
             lines += [f"{side}: no score table of {who}" for who in tables
-                      if not (run.get("scores") or {}).get(who)]
+                      if not any(table((run.get("scores") or {}).get(who) or ""))]
     for who in sorted(set(stock.get("scores") or {}) | set(ours.get("scores") or {})):
         a, b = [(run.get("scores") or {}).get(who, "") for run in (stock, ours)]
         if not tables_alike(a, b):
@@ -230,7 +230,7 @@ def scene(table, a):
     if a.stage == "results":
         table.watch(30)
         states = [f[3] for f in again.lines if f[2] == "state"]
-        found["comes again"] = states[-1] if states else "no report"
+        found["comes again"] = states[-1] if states else None
     else:
         found["comes again"] = bool(again.state("flying", 60))
         table.watch(5)

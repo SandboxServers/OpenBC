@@ -202,6 +202,7 @@ TEST(players_and_ships_are_known_after_hours)
         w.ships[i].id = 1000 + i;
     }
     w.ships[5].exploding = true;
+    w.ships[5].transform_updates = 1;
     bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
     int len = bot_build_spawn(s, "Bot", "Multi1", msg, sizeof(msg));
     ASSERT(len > 0);
@@ -209,6 +210,12 @@ TEST(players_and_ships_are_known_after_hours)
     ASSERT_EQ_INT(0, w.malformed);
     ASSERT_EQ_INT(s->st.object_id, w.ships[5].id);
     ASSERT_EQ_INT(1004, w.ships[4].id);
+
+    /* A new place shows in the count, also when the new ship moves before anybody looked. */
+    len = bot_build_update(s, 0.1f, true, msg, sizeof(msg));
+    ASSERT(len > 0);
+    rc_on_message(&w, msg, len);
+    ASSERT(w.ships[5].transform_updates > 1);
 }
 
 TEST(updates_place_the_ship_where_it_is)

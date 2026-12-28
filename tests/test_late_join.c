@@ -377,6 +377,7 @@ static f32 phasers_do(int tenths)
 TEST(held_phasers_wait_for_the_sensors)
 {
     one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
     int species = bc_registry_find_ship_index(&g_registry, 5);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
     for (int slot = 1; slot <= 2; slot++) {
@@ -789,6 +790,7 @@ TEST(nothing_counts_while_the_starbase_burns)
 TEST(leaving_after_the_round_is_over_is_still_a_death)
 {
     one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
     bc_peer_t *p = &g_peers.peers[1];
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     bc_player_id_take(&g_player_ids, 1, 0);
