@@ -5351,5 +5351,36 @@
       {"do": "power Repair 100", "watch": 2, "answer": "done", "look": "gear", "events": []},
       {"do": "wait", "watch": 40, "answer": "waited", "look": "hurt", "events": []}
     ]
+  }, {
+    "version": 2,
+    "about": "A shuttle flies at full speed with its engines at 125 percent, is shot until systems are hurt, and repairs; then its repair teams are given no power, it is shot again, and they are given power back. For the shuttle's power draws and its one repair system: flown with the packets kept.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0, "draws": 1, "often": 1}, "Beta": {"apart": 10, "ship": 1, "at": "40 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "A first guess.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "gear", "events": []},
+      {"do": "power Impulse_Engines 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Phasers 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Tractors 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "fly 100", "watch": 5, "answer": "done", "look": "place", "events": []},
+      {"do": "wait", "watch": 60, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "place", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -25 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta phasers Alpha 20", "watch": 22, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "order Beta hold", "watch": 3, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "power Repair 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "order Beta phasers Alpha 14", "watch": 16, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "order Beta hold", "watch": 3, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "power Repair 100", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "hurt", "events": []}
+    ]
   }]
 }
