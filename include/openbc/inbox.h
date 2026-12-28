@@ -11,9 +11,14 @@
  * repeats and waits for a missing one before it goes on. So do we: a repeated
  * spawn would give a player a new ship in the middle of a fight. The parts of a
  * long message have one number and come in any order.
+ *
+ * The original holds any number behind a missing one. What is refused here is not
+ * acknowledged, and the game resends one such message per packet, so a small store
+ * makes its queue back up: at 64, with 3% of packets lost, new ships were up to
+ * 16 s late. 313 ahead is the most seen.
  */
 
-#define BC_INBOX_HELD      64     /* messages and parts waiting */
+#define BC_INBOX_HELD      512    /* messages and parts waiting */
 #define BC_INBOX_RESERVED  16     /* of those, only for the message due next */
 #define BC_INBOX_MAX_PARTS 16
 #define BC_INBOX_WHOLE     8192   /* longest message put together from parts */
