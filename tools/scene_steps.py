@@ -38,7 +38,8 @@ NEVER = {"manual": "a person plays it at the screen",
 BYTOOL = {"repairs": "judge with repair_rates.py, not run against run: passes all classes"}
 # Why a scene stays at speed 1.
 SLOW = {"restartwreck": "the restart halts every game about 2.7 game s at 4x",
-        "match": "halts break its limit under load even at 2x"}
+        "match": "halts break its limit under load even at 2x",
+        "recharge": "stays at 1x: a shield is read while somebody joins, which takes real time"}
 
 
 def step_of(about):
@@ -182,7 +183,7 @@ def main():
         elif top == 3:
             need = "at the top"
         elif top == 2 and name in SLOW:
-            need = f"no higher than 2: {SLOW[name]}"
+            need = SLOW[name] if name == "recharge" else f"no higher than 2: {SLOW[name]}"
         else:
             step = top + 1
             short = [max(0, LEAST - len(valid(runs, step, s))) for s in SERVERS]
