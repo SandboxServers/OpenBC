@@ -357,7 +357,7 @@ def run(a):
         watch(5)
         sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
 
-        counted = False
+        announced_ahead = False
         for at, rule in enumerate(scene["steps"]):
             what, seconds = rule["do"], rule["watch"]
             marks = {n: len(g.lines) for n, g in sides.items()}
@@ -471,7 +471,7 @@ def run(a):
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
             elif a.manual:
-                if not counted:
+                if not announced_ahead:
                     count_down(what, READY, watch)
                 print(f"  NOW\a  ({seconds} s)", flush=True)
                 answer = "done"
@@ -481,8 +481,8 @@ def run(a):
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
             later = scene["steps"][at + 1]["do"] if at + 1 < len(scene["steps"]) else None
-            counted = bool(a.manual) and later in ASK
-            if counted:
+            announced_ahead = bool(a.manual) and later in ASK
+            if announced_ahead:
                 ready = int(min(READY, seconds))
                 watch(seconds - ready)
                 count_down(later, ready, watch)
