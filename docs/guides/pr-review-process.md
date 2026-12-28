@@ -11,7 +11,8 @@ CodeRabbit automatically reviews every push to an open PR. The review process is
 Every PR is also reviewed by GitHub Copilot. It is not started by a push: ask for it when the PR is opened, and again after a push with substantial changes:
 
 ```bash
-gh api -X POST repos/SandboxServers/OpenBC/pulls/PR/requested_reviewers \
+PR=123   # the number of the pull request
+gh api -X POST "repos/SandboxServers/OpenBC/pulls/$PR/requested_reviewers" \
   -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
 ```
 

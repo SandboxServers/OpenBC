@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import zipfile
 import urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -266,7 +267,7 @@ def test_pairing():
             try:
                 with opener.open(url, timeout=10) as answer:
                     return answer.status
-            except urllib.error.HTTPError as error:
+            except (urllib.error.HTTPError, worker.Unsigned) as error:
                 return error.code
 
         assert get(boot) == 403, "no pairing is open"
@@ -361,14 +362,14 @@ def test_refused():
         try:
             w.once()
             raise AssertionError("a wrong key was let in")
-        except urllib.error.HTTPError as error:
+        except (urllib.error.HTTPError, worker.Unsigned) as error:
             assert error.code == 403
         os.remove(os.path.join(r.state, "keys", "kitchen.key"))
         w = worker.Worker(folder)
         try:
             w.once()
             raise AssertionError("a forgotten machine was let in")
-        except urllib.error.HTTPError as error:
+        except (urllib.error.HTTPError, worker.Unsigned) as error:
             assert error.code == 403
 
 
@@ -405,7 +406,7 @@ def test_nothing_read_before_the_door():
         def answered(path):
             try:
                 w.scheduler.ask("POST", path, b"x" * 100)
-            except urllib.error.HTTPError as error:
+            except (urllib.error.HTTPError, worker.Unsigned) as error:
                 return error.code
             return 200
 
@@ -579,8 +580,8 @@ def test_newcomer():
         assert given() == [], "not qualified, not addressed to it"
         r.submit({}, pin="kitchen", tag="mine")
         assert given() == ["mine-0"]
-        wire.write_json(os.path.join(r.state, "machines.json"),
-                        {"kitchen": {"qualified": {"1": {"when": 1}}}})
+        wire.write_json(wire.trust_path(r.state, "kitchen", "1"), {
+            "good": True, "paired": r.farm.machines["kitchen"]["paired"]})
         assert given() == ["t-0"]
 
 
@@ -638,6 +639,128 @@ def test_cut_line():
         wanted = [one for batch in asked for one in batch]
         assert len(wanted) == len(set(wanted)) == len({one for one, _ in files.values()})
         assert not glob.glob(w.path("cache", "bundles", "*.partial"))
+
+
+def test_review_231():
+    """What the review of the pull request found."""
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "machines.json"),
+                        {"old": {"paired": 5, "qualified": {"1": {"when": 1}}}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        assert "1" in f.trusted("old"), "trust from before it had files of its own"
+        # What qualify writes is not lost by the scheduler's own writing.
+        wire.write_json(wire.trust_path(tmp, "old", "4"), {"good": True, "paired": 5})
+        f.save_machines()
+        said = wire.read_json(os.path.join(tmp, "machines.json"))["old"]["qualified"]
+        assert sorted(said) == ["1", "4"]
+        wire.write_json(wire.trust_path(tmp, "old", "4"), {"good": False, "paired": 5})
+        assert sorted(f.trusted("old")) == ["1"]
+        f.machines["old"]["paired"] = 6         # another machine under the same name
+        assert f.trusted("old") == {}
+
+        # A pair waits for its machine only while that is heard from.
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        for ident in ("p-0", "p-1"):
+            f.queue[ident] = {"job": {**JOB, "id": ident}, "name": ident, "state": "queued",
+                              "worker": None, "heard": 0, "lost": 0, "had": [], "note": "",
+                              "owner": "o", "priority": 0, "group": "g", "pin": None}
+        now = f.started
+        assert [j["id"] for j in f.poll("a", {"free": 1, "running": []}, now)["jobs"]] == ["p-0"]
+        assert f.poll("b", {"free": 1, "running": []}, now + 1)["jobs"] == []
+        later = now + scheduler.LEASE + 5
+        got = [j["id"] for j in f.poll("b", {"free": 2, "running": []}, later)["jobs"]]
+        assert got == ["p-0", "p-1"], got
+
+        # Writers of one file do not share a staging file.
+        path = os.path.join(tmp, "one.json")
+        failed = []
+
+        def write():
+            try:
+                for _ in range(40):
+                    wire.write_json(path, {"x": 1})
+            except OSError as error:
+                failed.append(error)
+
+        writers = [threading.Thread(target=write) for _ in range(6)]
+        for t in writers:
+            t.start()
+        for t in writers:
+            t.join()
+        assert not failed and wire.read_json(path) == {"x": 1}, failed
+
+        with_third = {"steps": [{"do": "join Gamma"}]}
+        assert farm.needs_third(with_third)
+        assert not farm.needs_third({"steps": [{"do": "leave Beta"}, {"do": "join Gamma"}]})
+        words = ["1:ffa3:ours"]
+        assert raises(farm.make_jobs, "t", words, tmp, {"programs": "a" * 64,
+                      "tools": "b" * 64, "game": "c" * 64}, "x")
+
+
+def test_two_uploads_two_folders():
+    with Round() as r:
+        out = r.submit({})
+        r.join()
+        r.farm.poll("kitchen", {"free": 1, "running": []})
+        packed = os.path.join(r.tmp, "run.zip")
+        with zipfile.ZipFile(packed, "w") as z:
+            z.writestr("run.json", "{}")
+        real = os.mkdir
+
+        def mkdir(path, *a):        # somebody else takes the name just before us
+            if os.path.basename(path) == "t0":
+                os.mkdir = real
+                real(path)
+            real(path, *a)
+
+        os.mkdir = mkdir
+        try:
+            said = r.farm.result("kitchen", "t-0", 1, packed)
+        finally:
+            os.mkdir = real
+        assert said == {"folder": "t0-r2"} and os.path.exists(
+            os.path.join(out, "t0-r2", "run.json")), said
+
+
+def test_unsigned_errors_say_nothing():
+    """An error anybody could have sent does not make a worker drop a recording."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        r.submit({})
+        w.once()
+        w.running["t-0"]["thread"].join(30)
+        real = scheduler.Handler.reply
+
+        def forged(self, status, body=b"", sign=None):
+            if self.path.startswith("/v1/result/"):
+                return real(self, 404)
+            return real(self, status, body, sign)
+
+        scheduler.Handler.reply = forged
+        try:
+            w.deliver()
+        finally:
+            scheduler.Handler.reply = real
+        assert w.pending() == ["t-0"]
+        w.deliver()
+        assert w.pending() == [] and r.queue()["t-0"]["state"] == "done"
+
+
+def test_pack_failed_is_not_done():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def pack(out, began):
+            raise OSError("disk full")
+
+        w.pack = pack
+        r.submit({})
+        w.once()
+        w.running["t-0"]["thread"].join(30)
+        said = wire.read_json(w.path("results", "t-0", "pending.json"))
+        assert said["rc"] is None and not said["tries"] and "disk full" in said["note"], said
 
 
 def test_server_kit():

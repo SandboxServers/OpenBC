@@ -2,6 +2,7 @@
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_handshake.h"
 #include "openbc/server_state.h"
 #include <string.h>
 
@@ -25,11 +26,14 @@ static const u8 PHASERS[] = { 0x12, 0x05,0x01,0,0, 0xE0,0,0x80,0, 0,0,0,0,
                               0x05,0,0,0x40, 0x00 };
 static const u8 TORPEDOES[] = { 0x1B, 0x05,0x01,0,0, 0xFE,0,0x80,0, 0x07,0,0,0x40,
                                 0x07,0,0,0x40, 0x01 };
+static const u8 WARP[] = { 0x10, 0x2A,0x81,0,0, 0xED,0,0x80,0, 0,0,0,0, 0xFF,0xFF,0xFF,0x3F,
+                           4, 'V','e','g','a', 0,0,0x80,0x3F, 0,0,0,0x40, 0,0,0x40,0x40,
+                           0,0,0x80,0x40 };             /* where to, and how long */
 
 #define SAMPLE(x) { x, (int)sizeof(x) }
 static const sample_t SAMPLES[] = {
     SAMPLE(START), SAMPLE(STOP), SAMPLE(SWITCH), SAMPLE(PRIORITY), SAMPLE(PHASERS),
-    SAMPLE(TORPEDOES)
+    SAMPLE(TORPEDOES), SAMPLE(WARP)
 };
 #define SAMPLE_COUNT ((int)(sizeof(SAMPLES) / sizeof(SAMPLES[0])))
 
@@ -127,12 +131,93 @@ TEST(kinds_no_client_sends_reach_nobody)
 TEST(a_ship_of_no_ships_class_reaches_nobody)
 {
     u8 ship[64] = { 0x03, 0x00, 0x02,  0x08,0x80,0,0,  0xFF,0xFF,0xFF,0x3F, 5 };
-    ASSERT_EQ_INT(reaches(ship, 40) > 0, 1);
+    ASSERT_EQ_INT(reaches(ship, 49) > 0, 1);
     ship[3] = 0x77;
-    ASSERT_EQ_INT(reaches(ship, 40), 0);
+    ASSERT_EQ_INT(reaches(ship, 49), 0);
+}
+
+/* The two names of a ship's create: each within the message, none counted beyond. */
+TEST(a_ship_whose_names_do_not_fit_reaches_nobody)
+{
+    /* [op][seat][player], 44 bytes of the ship, "Ab", "Set" */
+    u8 ship[64] = { 0x03, 0x00, 0x02,  0x08,0x80,0,0,  0xFF,0xFF,0xFF,0x3F, 5 };
+    const int name = 47, set = 50, len = 54;
+    ship[name] = 2; ship[name + 1] = 'A'; ship[name + 2] = 'b';
+    ship[set] = 3; memcpy(ship + set + 1, "Set", 3);
+    ASSERT(reaches(ship, len) > 0);
+    for (int cut = 21; cut < len; cut++) ASSERT_EQ_INT(reaches(ship, cut), 0);
+    const int lengths[] = { name, set };
+    for (int i = 0; i < 2; i++) {
+        u8 bad[64];
+        memcpy(bad, ship, sizeof(bad));
+        bad[lengths[i]] = 60;
+        ASSERT_EQ_INT(reaches(bad, len), 0);
+        bad[lengths[i]] = 0x80;
+        ASSERT_EQ_INT(reaches(bad, len), 0);
+    }
+}
+
+TEST(chat_and_a_team_choice_must_be_complete)
+{
+    u8 chat[16] = { 0x2C, 2,0,0,0, 3,0, 'h','i','!' };
+    ASSERT(bc_message_is_whole(chat, 10));
+    ASSERT(!bc_message_is_whole(chat, 9));
+    ASSERT(!bc_message_is_whole(chat, 11));
+    ASSERT(!bc_message_is_whole(chat, 6));
+    chat[6] = 0xFF;
+    ASSERT(!bc_message_is_whole(chat, 10));
+    ASSERT_EQ_INT(reaches(chat, 10), 0);
+
+    u8 team[8] = { 0x41, 2,0,0,0, 1 };
+    ASSERT(bc_message_is_whole(team, 6));
+    for (int len = 1; len < 6; len++) ASSERT_EQ_INT(reaches(team, len), 0);
+}
+
+/* The type is taken as a place in the ship's list of them. */
+TEST(a_torpedo_type_no_ship_has_reaches_nobody)
+{
+    u8 msg[sizeof(TORPEDOES)];
+    memcpy(msg, TORPEDOES, sizeof(TORPEDOES));
+    msg[17] = 4;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(msg)), 0);
+    msg[17] = 0xFF;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(msg)), 0);
+}
+
+/* A player's name, however it came, is ended when the others are told it. */
+TEST(a_name_without_an_end_is_told_with_one)
+{
+    /* [number, two bytes of head][player][address:4] then "abc" and half a letter */
+    static const u8 SENT[] = { 0xC0,0x01,0x00, 2, 127,0,0,1, 'a',0, 'b',0, 'c',0, 'd' };
+    two_players();
+    g_peers.peers[1].state = PEER_IN_GAME;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_learn_identity(1, SENT, (int)sizeof(SENT));
+
+    /* [type][length][flags][number:2] then what is told */
+    const bc_reliable_entry_t *e = g_peers.peers[1].system_out.first;
+    ASSERT(e != NULL);
+    const u8 *told = e->data + 5;
+    static const u8 NAME[] = { 'a',0, 'b',0, 'c',0, 0,0 };
+    ASSERT_EQ_INT(e->data[1], 5 + 5 + (int)sizeof(NAME));
+    ASSERT(memcmp(told + 5, NAME, sizeof(NAME)) == 0);
+}
+
+/* The original takes the length of the name for a signed number. */
+TEST(a_warp_to_a_name_too_long_reaches_nobody)
+{
+    static u8 warp[34 + 255];
+    memcpy(warp, WARP, 17);
+    warp[17] = 127;
+    ASSERT(bc_event_message_is_stock(warp, 34 + 127));
+    warp[17] = 128;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 128));
+    warp[17] = 255;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_warp_to_a_name_too_long_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);
     RUN(a_class_the_message_does_not_carry_reaches_nobody);
@@ -140,5 +225,9 @@ TEST_MAIN_BEGIN()
     RUN(an_order_to_another_players_system_reaches_nobody);
     RUN(kinds_no_client_sends_reach_nobody);
     RUN(a_ship_of_no_ships_class_reaches_nobody);
+    RUN(a_ship_whose_names_do_not_fit_reaches_nobody);
+    RUN(chat_and_a_team_choice_must_be_complete);
+    RUN(a_torpedo_type_no_ship_has_reaches_nobody);
+    RUN(a_name_without_an_end_is_told_with_one);
     two_players();
 TEST_MAIN_END()

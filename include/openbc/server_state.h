@@ -87,6 +87,7 @@ extern bc_world_t          g_world;
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
 extern bool        g_collision_dmg;
+extern bool        g_clear_wrecks;    /* a trial, see clear_wreck_under() */
 extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
@@ -162,6 +163,10 @@ typedef struct {
 } bc_gone_score_t;
 
 extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
+
+/* What players who have since left did to each ship, by player number. The original
+ * keeps damage by number and never drops it, so they are credited when it dies. */
+extern f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
 
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;

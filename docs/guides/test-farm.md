@@ -76,7 +76,9 @@ station nobody sees; on this PC eight fights at once in such a station all flew.
 without a sound device or with less desktop memory has not been tried.
 
 A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) until
-`qualify` has trusted it for that speed, or drawn.
+`qualify` has trusted it for that speed, or drawn. What
+it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
+name is paired anew.
 
 ## One copy of the game
 

@@ -302,6 +302,7 @@ static void clear_target_damage_ledger(int target_slot)
 {
     if (target_slot < 0 || target_slot >= BC_SHIP_SLOTS) return;
     memset(g_damage_ledger[target_slot], 0, sizeof(g_damage_ledger[target_slot]));
+    memset(g_gone_damage[target_slot], 0, sizeof(g_gone_damage[target_slot]));
 }
 
 static void record_damage_ledger(int attacker_slot, int target_slot,
@@ -520,6 +521,21 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         }
     }
 
+    /* And who has left since they did their damage. */
+    for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+        i32 delta = (i32)(g_gone_damage[victim_slot][id] / 10.0f);
+        if (delta == 0) continue;
+
+        bc_gone_score_t *gone = &g_gone_scores[id];
+        gone->score += delta;
+        if (g_team_mode && gone->team_id < 2) g_team_scores[gone->team_id] += delta;
+        if (extra_count < BC_MAX_PLAYERS) {
+            extra[extra_count].player_id = id;
+            extra[extra_count].score = gone->score;
+            extra_count++;
+        }
+    }
+
     i32 killer_kills = has_killer ? g_player_kills[killer_slot] : 0;
     i32 killer_score = has_killer ? g_player_scores[killer_slot] : 0;
 
@@ -573,51 +589,140 @@ static struct {
     f32       radius;
     f32       gone;             /* game time by which no screen burns it */
     u32       told;             /* bit per seat: who had the ship when it was lost */
+    f32       burns;            /* seconds of the explosion left */
+    i32       repair_obj;       /* its Repair System */
+    i32       late[2];          /* what goes on the repair list when it ends */
+    int       late_count;
 } g_wrecks[BC_SHIP_SLOTS];
 
-static bool clear_wreck_wanted(void)
+/* Removals begun and not yet queued for everybody. They are kept apart from the wrecks:
+ * the seat's next loss must not overwrite them. */
+#define WRECKS_OWED (2 * BC_SHIP_SLOTS)
+static struct { i32 object_id; u32 told; } g_owed[WRECKS_OWED];
+static int g_owed_next;         /* the one given up when all are taken */
+
+/* The wreck that was still burning when a seat was given out. */
+static i32 g_due[BC_MAX_PLAYERS];
+
+/* A removal must never take the room a ship's creation needs: it waits for plenty. */
+#define ROOM_ENTRIES 16
+#define ROOM_BYTES   4096
+
+/* Queue the removals for whoever is still owed them. A player with little room is left
+ * for the next tick, without the warning that queueing would give. */
+static void send_owed_removals(void)
 {
-    static int wanted = -1;
-    if (wanted < 0) wanted = getenv("OPENBC_CLEAR_WRECK") != NULL;
-    return wanted;
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        if (!g_owed[w].told) continue;
+        u8 msg[8];
+        int len = bc_build_destroy_obj(msg, sizeof(msg), g_owed[w].object_id);
+        if (len <= 0) continue;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            const bc_peer_t *p = &g_peers.peers[i];
+            if ((g_owed[w].told >> i & 1u) &&
+                (p->state < PEER_IN_GAME ||
+                 (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                  p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                  bc_queue_reliable(i, msg, len))))
+                g_owed[w].told &= ~(1u << i);
+        }
+    }
 }
 
 static void delete_wreck(int slot, const char *why)
 {
-    u8 msg[8];
-    int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
-    if (len <= 0) return;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if ((g_wrecks[slot].told >> i & 1u) &&
-            (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
-            g_wrecks[slot].told &= ~(1u << i);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
-    /* Whoever could not be told is tried again at the next occasion. */
-    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+    int w = 0;
+    while (w < WRECKS_OWED && g_owed[w].told) w++;
+    if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
+    g_owed[w].object_id = g_wrecks[slot].object_id;
+    g_owed[w].told = g_wrecks[slot].told;
+    g_wrecks[slot].late_count = 0;      /* nothing more is said of it */
+    g_wrecks[slot].object_id = 0;
+    send_owed_removals();
+}
+
+void bc_wrecks_tick(void)
+{
+    send_owed_removals();
 }
 
 void bc_forget_seat_wrecks(int slot)
 {
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
+    for (int w = 0; w < WRECKS_OWED; w++) g_owed[w].told &= ~(1u << slot);
+    g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
 void bc_clear_seat_wreck(int slot)
 {
-    if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
-        g_wrecks[slot].gone > g_game_time)
+    /* Due if it burns now, or did when the seat was given out: a screen that lags may
+     * still have it after the checks. */
+    if (g_clear_wrecks && g_wrecks[slot].object_id &&
+        (g_wrecks[slot].gone > g_game_time || g_wrecks[slot].object_id == g_due[slot]))
         delete_wreck(slot, "seat given out");
+    g_due[slot] = 0;
 }
 
-static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cls)
+/* A removal still owed under a ship's number would delete the ship itself. */
+static void forget_owed(i32 object_id)
 {
-    if (!clear_wreck_wanted() || !g_wrecks[slot].object_id ||
-        g_wrecks[slot].gone <= g_game_time)
-        return;
+    for (int w = 0; w < WRECKS_OWED; w++)
+        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+}
+
+/* Before a ship is announced. */
+static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
+                              const bc_ship_class_t *cls)
+{
+    if (!g_clear_wrecks) return;
+    forget_owed(object_id);
+    send_owed_removals();
+
+    if (!g_wrecks[slot].object_id || g_wrecks[slot].gone <= g_game_time) return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
+    forget_owed(object_id);     /* whoever had no room for it just now goes without */
+}
+
+/* When a wreck's explosion ends the original puts its Warp Core and then its Shield
+ * Generator on the repair list, unless they are on it: in recordings of deaths of
+ * three ship types, also of a player who has left by then. Kept with the wreck, as
+ * the player's slot may be empty by that time. */
+static void note_late_repairs(int slot, const bc_ship_class_t *cls)
+{
+    static const char *const types[2] = { "power", "shield" };
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+
+    g_wrecks[slot].repair_obj = ship->repair_subsys_obj_id;
+    g_wrecks[slot].late_count = 0;
+    for (int t = 0; t < 2; t++)
+        for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+            if (strcmp(cls->subsystems[i].type, types[t]) != 0) continue;
+            if (!bc_repair_listed(ship, (u8)i))
+                g_wrecks[slot].late[g_wrecks[slot].late_count++] = ship->subsys_obj_id[i];
+            break;
+        }
+}
+
+void bc_wrecks_burn_out(f32 dt)
+{
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) {
+        if (!g_wrecks[w].late_count) continue;
+        g_wrecks[w].burns -= dt;
+        if (g_wrecks[w].burns > 0.0f) continue;
+        for (int i = 0; i < g_wrecks[w].late_count; i++) {
+            u8 evt[17];
+            int len = bc_build_python_subsystem_event(
+                evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
+                g_wrecks[w].late[i], g_wrecks[w].repair_obj);
+            if (len > 0) bc_send_to_all(evt, len, true);
+        }
+        g_wrecks[w].late_count = 0;
+    }
 }
 
 /* A ship was destroyed, by the ship of killer_slot or, with -1, by nobody. As on a
@@ -659,6 +764,9 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     int count = 0;
     bc_repair_drop_destroyed(&peer->ship, gone, BC_MAX_SUBSYSTEMS, &count);
     bc_send_repair_events(slot, gone, count);
+
+    g_wrecks[slot].burns = seconds;
+    note_late_repairs(slot, cls);
 }
 
 static void reset_round_for_restart(void)
@@ -669,7 +777,10 @@ static void reset_round_for_restart(void)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
+    memset(g_owed, 0, sizeof(g_owed));
+    memset(g_due, 0, sizeof(g_due));
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
@@ -1823,7 +1934,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
-    if (!bc_event_message_is_stock(payload, payload_len)) {
+    if (!bc_event_message_is_stock(payload, payload_len) ||
+        !bc_message_is_whole(payload, payload_len)) {
         if (first_drop(peer_slot, opcode))
             LOG_WARN("cheat", "slot=%d sent 0x%02X (len=%d) as no stock game does, "
                      "dropped (said once)", peer_slot, opcode, payload_len);
@@ -2029,6 +2141,13 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             ? bc_registry_get_ship(&g_registry, peer->class_index) : NULL;
         if (cls && bc_parse_torpedo_type_change(payload, payload_len, &slot) &&
             slot < BC_MAX_AMMO_TYPES) {
+            /* Only a kind the ship carries. */
+            if (cls->torpedo_types[slot] == 0) {
+                if (first_drop(peer_slot, opcode))
+                    LOG_WARN("cheat", "slot=%d chose a torpedo type its ship lacks, "
+                             "dropped (said once)", peer_slot);
+                break;
+            }
             bc_combat_switch_torpedo_type(&peer->ship, cls, slot);
             LOG_INFO("combat", "%s loads torpedo type %d",
                      peer_name(peer_slot), slot);
@@ -2306,7 +2425,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
             ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
         if (appearing)
-            clear_wreck_under(peer_slot,
+            clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);

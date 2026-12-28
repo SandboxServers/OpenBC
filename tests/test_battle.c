@@ -382,9 +382,14 @@ static int run_battle(void)
         /* Sep and Cady receive it byte-identical */
         int msg_len = 0;
         const u8 *msg;
-        msg = test_client_expect_opcode(&g_sep, BC_OP_REPAIR_PRIORITY,
-                                         &msg_len, TIMEOUT);
+        const u32 since = bc_ms_now();
+        do {
+            msg = test_client_recv_msg(&g_sep, &msg_len, 200);
+            BATTLE_ASSERT(!msg || msg_len < 1 || msg[0] != BC_OP_ADD_REPAIR_LIST);
+        } while ((!msg || msg_len < 1 || msg[0] != BC_OP_REPAIR_PRIORITY) &&
+                 bc_ms_now() - since < TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
+        BATTLE_ASSERT(msg[0] == BC_OP_REPAIR_PRIORITY);
         BATTLE_ASSERT(msg_len == len);
         BATTLE_ASSERT(memcmp(msg, buf, (size_t)len) == 0);
         msg = test_client_expect_opcode(&g_cady, BC_OP_REPAIR_PRIORITY,

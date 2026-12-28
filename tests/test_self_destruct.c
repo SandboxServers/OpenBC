@@ -190,12 +190,17 @@ TEST(self_destruct_pipeline_matches_stock)
     bool saw_destroy_obj = false;
     bool saw_server_respawn = false;
     int add_to_repair_events = 0;
+    int late_events = 0;            /* those that come when the explosion ends */
+    i32 listed[8] = { 0 };
+    int exploded_ms = -1, wait_ms = 6200;
+    f32 lifetime_ms = 0.0f;
     int zero_health_delay_ms = -1;
     const i32 ship_id = bc_make_ship_id(0);
 
-    /* Observe for >5s to catch old auto-respawn timer behavior. */
+    /* Observe for >5s to catch old auto-respawn timer behavior, and until the
+     * explosion is over. */
     u32 start = bc_ms_now();
-    while ((int)(bc_ms_now() - start) < 6200) {
+    while ((int)(bc_ms_now() - start) < wait_ms) {
         int msg_len = 0;
         const u8 *msg = test_client_recv_msg(&cli, &msg_len, 150);
         if (!msg || msg_len <= 0) continue;
@@ -229,6 +234,10 @@ TEST(self_destruct_pipeline_matches_stock)
             i32 event_type = read_i32_le(msg + 5);
             if (factory_id == BC_FACTORY_SUBSYSTEM_EVENT &&
                 event_type == BC_EVENT_ADD_TO_REPAIR) {
+                if (exploded_ms >= 0 && (int)(bc_ms_now() - start) - exploded_ms >
+                                        (int)lifetime_ms - 1000) late_events++;
+                if (add_to_repair_events < 8)
+                    listed[add_to_repair_events] = read_i32_le(msg + 9);
                 add_to_repair_events++;
                 continue;
             }
@@ -243,6 +252,10 @@ TEST(self_destruct_pipeline_matches_stock)
                 CHECK(dest_obj == ship_id);
                 CHECK(lifetime >= 5.0f && lifetime < 15.0f);
                 got_exploding = true;
+                exploded_ms = (int)(bc_ms_now() - start);
+                lifetime_ms = lifetime * 1000.0f;
+                if (exploded_ms + (int)lifetime_ms + 1500 > wait_ms)
+                    wait_ms = exploded_ms + (int)lifetime_ms + 1500;
             }
         }
     }
@@ -253,7 +266,12 @@ TEST(self_destruct_pipeline_matches_stock)
     CHECK(got_score_change);
     CHECK(!saw_destroy_obj);
     CHECK(!saw_server_respawn);
-    CHECK(add_to_repair_events == 4); /* hull, phasers, torpedoes, tractors */
+    /* Hull, phasers, torpedoes, tractors at once; the Warp Core and the Shield
+     * Generator when the explosion ends. */
+    CHECK(add_to_repair_events == 6);
+    CHECK(late_events == 2);
+    for (int i = 4; i < 6; i++)
+        for (int j = 0; j < i; j++) CHECK(listed[i] != listed[j]);
 
 cleanup:
     if (cli_ok) test_client_disconnect(&cli);
