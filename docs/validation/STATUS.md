@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**4 of 340 checks are closed.** 164 runs are on record.
+**4 of 340 checks are closed.** 203 runs are on record.
 
 ## By milestone
 
@@ -11,18 +11,18 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
-| M3 Ship simulation | 37 | 31 | 5 | 1 |  |  |  |  |
-| M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
+| M3 Ship simulation | 37 | 25 | 11 | 1 |  |  |  |  |
+| M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **278** | **55** | **2** | **2** | **1** |  | **2** |
+| **All** | **340** | **265** | **68** | **2** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
-| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 1b76482 | Hull falls as on the original but the inside does not: in the full match d1 to d3, 29 s after the first attack the Sovereign's warp core is at 4 to 6 percent on the original and 20 to 25 on ours, and the first kill takes 31 to 32 s there and 79 to 82 s on ours (measured by Astra). Coarse hull shapes, which kept shots from the systems inside, were fixed before that build | #214 |
+| DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 78a3b6d | Hull falls as on the original. In the match, 29 s into the second attack, the warp core is at 30 to 34 percent on both (u1 to u6 of ours, m1 to m3) and the first kill takes 33 s on ours, 33 to 83 s on the original; it was 79 to 82 s on 1b76482 (hull shapes resurveyed with a point of the hull in every cell, 78a3b6d). Still different in ram then attack, 13 pairs (t1 to t13 against q1 to q10 and r1 to r3): 30 s after the ram the core is at 10 to 18 percent on ours and 2 to 12 on the original, and the kill is slow (60 to 77 s against 31 to 34) 6 times of 13 against 2 of 13, which may be chance. One pulse of the pair catches a thin part aft every time on ours, only sometimes on the original | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
 
 ## Fix in place, not yet checked against the original
@@ -84,13 +84,24 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
+| SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides |  |
+| POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
+| POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
+| CLOAK-01 | Engage from raised and lowered shields, attempt on incapable ship | Engage and disengage with shields up: cloak state the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: from lowered shields, on a ship that cannot cloak |  |
+| CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after |  |
+| CLOAK-04 | Exhaust power or destroy device while hidden, repair and re-engage | Power exhausted while cloaked: both batteries empty at the same rates and the cloak drops after 166 s, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: a destroyed device, repair and engaging again, what others and a late joiner see |  |
+| FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start and release on one target: phasers on and off and the Sovereign shield falling, the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: repeats and release after switching targets |  |
+| BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
+| ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | TRACT-03 | Tow while accelerating, braking and banking | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
+| CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
+| CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: one client delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
@@ -100,6 +111,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
 | AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
 | AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
+| HULL-sovereign | sovereign — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Takes damage, dies, respawns: deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: firing each group, maneuvering, repair, joining late |  |
+| HULL-vorcha | vorcha — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late |  |
 
 ## Matched
 
@@ -118,23 +131,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| h3-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| g1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g4-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g5-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g6-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g1-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g4-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g5-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g6-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| p1-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| p2-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
-| p3-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
-| q1-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q2-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q3-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q4-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| z2-controls | CLOAK-03 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |
+| z3-controls | CLOAK-03 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |
+| q1-drain | CLOAK-04 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Both batteries empty at the same rates and the cloak drops after 166 s |
+| q2-drain | CLOAK-04 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Both batteries empty at the same rates and the cloak drops after 166 s |
+| q3-drain | CLOAK-04 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Both batteries empty at the same rates and the cloak drops after 166 s |
+| q1-drain | POWER-01 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
+| q2-drain | POWER-01 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
+| q3-drain | POWER-01 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
+| c1-ram | CONTACT-02 | 2026-12-27 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
+| c2-ram | CONTACT-02 | 2026-12-27 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
+| c3-ram | CONTACT-02 | 2026-12-27 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
+| a1-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
+| a2-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
+| a3-deaths | CONTACT-03 | 2026-12-27 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
+| a1-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
+| a2-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
+| a3-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
+| a1-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
+| a2-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
+| a3-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
