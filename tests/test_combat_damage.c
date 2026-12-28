@@ -585,6 +585,34 @@ TEST(sides_as_near_as_each_other_are_taken_in_order)
     ASSERT_EQ_INT(BC_SHIELD_REAR, bc_shield_side((bc_vec3_t){ -1, -1, -1 }));
 }
 
+/* At exactly a tenth a facing stops a shot coming in, and lets one out that comes
+ * from within the bubble. */
+TEST(a_facing_at_a_tenth_stops_shots_in_and_not_out)
+{
+    static bc_ship_class_t cls;
+    cls = *bc_registry_find_ship(&g_reg, 1);
+    cls.shield_hp[BC_SHIELD_FRONT] = 1000.0f;      /* so that 100 is a tenth, exactly */
+    bc_vec3_t far = { 0.0f, 50.0f, 0.0f }, centre = { 0.0f, 0.0f, 0.0f }, at;
+    ASSERT_EQ_INT(bc_shield_trace(&cls, far, centre, &at), BC_SHIELD_FRONT);
+    bc_vec3_t within = { at.x, at.y - 0.02f, at.z };
+    ASSERT(bc_shield_encloses(&cls, within));
+
+    static const struct { f32 charge; bool in, out; } cases[] = {
+        { 99.9f, false, false }, { 100.0f, true, false }, { 100.1f, true, true },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, &cls, 0, bc_make_ship_id(0), 0, 0);
+        ship.shield_hp[BC_SHIELD_FRONT] = cases[i].charge;
+        int facing;
+        bc_vec3_t hit;
+        bc_strike_t in = bc_combat_strike(&ship, &cls, far, centre, &facing, &hit);
+        ASSERT((in == BC_STRIKE_SHIELD) == cases[i].in);
+        bc_strike_t out = bc_combat_strike(&ship, &cls, within, far, &facing, &hit);
+        ASSERT_EQ_INT(cases[i].out ? BC_STRIKE_SHIELD : BC_STRIKE_NONE, out);
+    }
+}
+
 /* A mod's ship may be larger than the collision grid has room for: it still collides. */
 TEST(a_ship_too_large_for_the_grid_still_collides)
 {
@@ -691,6 +719,7 @@ TEST_MAIN_BEGIN()
     RUN(hits_between_two_charges_bleed_alike);
     RUN(shields_are_where_the_original_has_them);
     RUN(sides_as_near_as_each_other_are_taken_in_order);
+    RUN(a_facing_at_a_tenth_stops_shots_in_and_not_out);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);
