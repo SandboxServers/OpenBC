@@ -149,3 +149,8 @@ Grade: Source. No flight was made for this.
   an acceleration that holds through the step. Ours does so now
   (`a_follow_step_is_exact_for_a_held_acceleration`). The effect is below 0.2 units a
   second and no player would see it.
+- **Engine limits (MOTION-03, source only; the row stays open).** Damaged and disabled
+  engines, the sliders (boost included) and starved power scale the copy's limits as the
+  original's do. Not copied: the original also slows a ship's engines by the load of the
+  tractor beam it holds another with. The owner's client reports the speed that results,
+  so only the copy's acceleration and turning differ, while that ship tows.
