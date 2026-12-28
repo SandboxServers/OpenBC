@@ -885,7 +885,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 68));
+    CHECK(bot_start("idle", 95));      /* time for a few rams that hurt nobody */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -955,7 +955,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
     /* Leaves without being timed out. */
-    WITHIN(45000, g_ann.goodbyes[3] == 1);
+    WITHIN(80000, g_ann.goodbyes[3] == 1);
     WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
