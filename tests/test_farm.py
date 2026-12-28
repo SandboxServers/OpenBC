@@ -559,6 +559,18 @@ def test_shared_files():
         assert os.path.getsize(os.path.join(again, linked[0])) > 0 and w.check() == 0
         wire.remove_tree(again)
         assert not os.path.exists(again)
+        # Programs and tools made from a file that was bad in the cache are made anew.
+        mark = r.farm.store.add({"a.py": b"as it is", "b.py": b"left alone"})
+        made = w.unpack("tools", mark)
+        blob = w.store.blob(wire.sha(b"as it is"))
+        os.chmod(blob, 0o644)
+        for path in (blob, os.path.join(made, "a.py")):
+            wire.write_bytes(path, b"as it no")
+        before = os.stat(os.path.join(made, "b.py")).st_mtime_ns
+        assert w.check() == 1 and w.unpack("tools", mark) == made
+        with open(os.path.join(made, "a.py"), "rb") as f:
+            assert f.read() == b"as it is"
+        assert os.stat(os.path.join(made, "b.py")).st_mtime_ns == before
         w.tidy(keep=0)
         assert worker.links_work(folder)
 
