@@ -263,12 +263,12 @@ class WorldCheck(unittest.TestCase):
         self.assertIn("no telling", " ".join(missed(False)))
 
     def test_a_round_that_ends_just_before_a_step_does(self):
-        def missed(over):
+        def missed(over, last=19.4):
             steps = [{"began": T0 + a, "ended": T0 + a + 10, "alpha": {"ships": {
                       "Alpha": {"at": [0, 0, 0] if a < 20 else None, "age": 0.5}}}}
                      for a in (0, 10, 20, 30)]
             with tempfile.TemporaryDirectory() as folder:
-                run(folder, lambda view, number, t, s: None if t >= 19.4 else s)
+                run(folder, lambda view, number, t, s: None if t >= last else s)
                 with open(os.path.join(folder, "alpha.log"), "a", encoding="latin-1") as f:
                     f.write(f"99\t{T0 + over:.3f}\tstate\tround over\n")
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
@@ -277,6 +277,7 @@ class WorldCheck(unittest.TestCase):
                                           [{"Alpha", "Beta"}] * 4)
         self.assertEqual(missed(19.5), [])
         self.assertIn("no telling", " ".join(missed(5)))
+        self.assertIn("no telling", " ".join(missed(18.2, 19.9)))   # a new ship since
 
     def test_a_record_has_to_be_whole(self):
         """Taken from both sides alike, two records agree perfectly."""

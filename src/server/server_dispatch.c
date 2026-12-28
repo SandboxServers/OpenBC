@@ -660,6 +660,7 @@ static void reset_round_for_restart(void)
         g_gone_scores[i].team_id = 0;       /* as the original's RestartGame does */
     }
     bc_ff_reset_round();  /* Issue #203: clear FF accumulator on round restart */
+    memset(g_peers.vacated, 0, sizeof(g_peers.vacated));    /* no wrecks are left */
     for (int i = 0; i < BC_MAX_PLAYERS; i++) g_player_teams[i] = BC_TEAM_NONE;
 
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {

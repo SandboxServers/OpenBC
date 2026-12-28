@@ -986,6 +986,25 @@
       {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}
     ]
+  }, {"version": 4, "about": "The cloak asked for again while the ship is still appearing, and reversed several times in a row: what is taken and where it ends, on both screens.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 15, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": []}
+    ]
   }],
  "takeover": [
   {
@@ -1482,6 +1501,30 @@
       {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear", "events": ["Beta target=Alpha"]}
     ]
   }],
+  "underfire": [{"version": 1, "about": "A Vor'cha with its shields up is shot at from behind in short bursts and left alone between them, then turned and shot at again, then cloaks and decloaks: how low each facing gets and how fast it fills again (tools/shield_rates.py).", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 6.0}, "tolerance_from": "The rates are held against each other by tools/shield_rates.py; a burst takes a little more or less each time.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 40, "answer": "done", "look": "", "events": []},
+      {"do": "turn 0 0 30", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "turn 0 0 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "repairs": [{"version": 1, "about": "The Vor'cha lowers its shields, is hit from behind for a while and is then left to repair: two jobs moved to the front, somebody joins while it works. What the subsystems do is compared from the parts in the logs.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
     "steps": [
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
@@ -1514,6 +1557,29 @@
       {"do": "repair Shield_Generator", "watch": 2, "answer": "done", "look": "hurt", "events": []},
       {"do": "fly 0", "watch": 20, "answer": "done", "look": "hurt", "events": []},
       {"do": "repair Impulse_Engines", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }, {"version": 3, "about": "As version 2, but the orders to move a repair go to the three things that are damaged: the hull, the aft torpedo tube and the aft tractor. Versions 1 and 2 named undamaged systems, so their orders changed nothing.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 45, "answer": "done", "look": "hurt", "events": ["Alpha hull falls"]},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Hull", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Aft_Torpedo", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Aft_Tractor", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Hull", "watch": 2, "answer": "done", "look": "hurt", "events": []},
       {"do": "fly 0", "watch": 20, "answer": "done", "look": "hurt", "events": []},
       {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
       {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
@@ -1818,7 +1884,7 @@
       {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
     ]
   }],
- "silentflight": [
+  "silentflight": [
   {
    "version": 1,
    "about": "Beta flies off at half impulse and its game is then ended without a word (drop). What Alpha and the server go on showing of the ship until it is taken out. Not graded: read the logs.",
@@ -1856,7 +1922,9 @@
      "watch": 6,
      "answer": "done",
      "look": "",
-     "events": []
+     "events": [
+      
+     ]
     },
     {
      "do": "drop Beta",
@@ -1868,6 +1936,80 @@
    ]
   }
  ],
+  "results": [{
+    "version": 1,
+    "about": "What players still can do on the results screen: fire, alert, power, tractor, self-destruct and leave, and what each server passes on (END-10). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 4, "answer": "over", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 25", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []}
+    ]
+  }],
+  "matesram": [{
+    "version": 1,
+    "about": "A teammate is rammed: what it takes and what is scored (END-05). Not graded.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "fly 50", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "fly 50", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "contribleaves": [{
+    "version": 1,
+    "about": "Beta damages Alpha and leaves; Alpha then dies: what is scored for the one who left (END-06). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 30 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "contribdies": [{
+    "version": 1,
+    "about": "Beta damages Alpha and dies first; Alpha then dies: what is scored (END-06). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 30 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
  "takeoverfire": [
   {
    "version": 1,
