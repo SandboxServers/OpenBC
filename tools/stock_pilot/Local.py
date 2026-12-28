@@ -10,6 +10,7 @@
 # [Pilot Orders] section of "word=value" lines:
 #   ship=N        species to fly (see Multiplayer/SpeciesToShip); 0 = none
 #   system=N      map, when hosting (see Multiplayer/SpeciesToSystem)
+#   join=1        from the main menu, find a game on the LAN and join it: Join()
 #   time=N        time limit in minutes, when hosting
 #   frags=N       kills that end the round, when hosting
 #   team=N        0 or 1, in a team game
@@ -42,7 +43,8 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "sound", "often", "banks", "act")
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "sound", "often", "banks", "act",
+         "join")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -264,6 +266,95 @@ def Tick(pObject, pEvent):
     pObject.CallNextHandler(pEvent)
 
 
+# The way into a game from the main menu, one press at a time, as a player goes: the
+# multiplayer pane, Join Game, LAN, Start Query, the game found, Start. Nothing is
+# searched unless LAN is chosen, or the game would ask a server on the internet.
+g_iJoin = 0
+g_iWait = 0
+
+
+def Joined(sStep, sWhat=""):
+    global g_iJoin, g_iWait
+    g_iJoin = g_iJoin + 1
+    g_iWait = 0
+    Log("join", sStep, sWhat)
+
+
+class Escape:
+    def GetKeyState(self):
+        return App.TGKeyboardEvent.KS_KEYUP
+
+    def GetUnicode(self):
+        return App.WC_ESCAPE
+
+    def SetHandled(self):
+        pass
+
+    def EventHandled(self):
+        return 1
+
+
+# What the game found says in the other columns of its row, as the player reads it.
+def Listed(pMenus):
+    lCells = []
+    for pColumn in (pMenus.g_pClientGamesTypeMenu, pMenus.g_pClientGamesPingMenu,
+                    pMenus.g_pClientGamesPlayersMenu):
+        try:
+            pCell = App.TGPane_Cast(pColumn.GetNthChild(0))
+            kText = App.TGString()
+            App.TGParagraph_Cast(pCell.GetNthChild(0)).GetString(kText)
+            lCells.append(kText.GetCString())
+        except:
+            lCells.append("?")
+    Log("listed", lCells[0], lCells[1], lCells[2])
+
+
+def Join():
+    global g_iWait
+    g_iWait = g_iWait + 1
+    if g_iWait < 20:                    # two seconds for the menu to settle
+        return
+    import MainMenu.mainmenu
+    import Multiplayer.MultiplayerMenus
+    pMenus = Multiplayer.MultiplayerMenus
+    if g_iJoin == 0:
+        # Nothing happens while the main menu is not up yet: ask again every five seconds.
+        if pMenus.g_pClientButton is not None:
+            Joined("menu")
+        elif g_iWait % 50 == 20:
+            pOptions = App.TopWindow_GetTopWindow().FindMainWindow(App.MWT_OPTIONS)
+            Log("menus", pOptions is not None and pOptions.GetNumChildren(),
+                pMenus.g_bPreGameUIBuilt)
+            if pOptions is not None and pOptions.GetNumChildren() == 0:
+                # Still the movies before the menu. A player presses Escape.
+                MainMenu.mainmenu.HandleKeyboardOpening(None, Escape())
+            else:
+                MainMenu.mainmenu.SwitchMiddlePane("Multiplayer")
+    elif g_iJoin == 1:
+        pMenus.g_pClientButton.SendActivationEvent()
+        Joined("join")
+    elif g_iJoin == 2:
+        pMenus.g_pClientLanButton.SendActivationEvent()
+        Joined("lan")
+    elif g_iJoin == 3:
+        if not pMenus.g_pClientLanButton.IsChosen() or pMenus.g_pClientInternetButton.IsChosen():
+            return
+        pMenus.g_pClientStartQueryButton.SendActivationEvent()
+        Joined("search")
+    elif g_iJoin == 4:
+        pButton = App.STButton_Cast(pMenus.g_pClientGamesNameMenu.GetNthChild(0))
+        if pButton is None or App.IsNull(pButton):
+            return
+        kName = App.TGString()
+        pButton.GetName(kName)
+        Listed(pMenus)
+        pButton.SendActivationEvent()
+        Joined("found", kName.GetCString())
+    elif g_iJoin == 5:
+        pMenus.g_pClientStartButton.SendActivationEvent()
+        Joined("start")
+
+
 # The mission's menu script once the ship selection is up, else None.
 # In team games the score list has a line for the player at this PC, whom a dedicated
 # host has not got: a script error. On a full screen the game prints that and goes on; in
@@ -327,6 +418,8 @@ def Pilot():
     pGame = App.Game_GetCurrentGame()
     if pGame is None or App.IsNull(pGame):
         State("no game")
+        if Order("join", "") == "1":
+            Join()
         return
     pMenus = MissionMenus()
     if pMenus is None:
@@ -335,6 +428,8 @@ def Pilot():
     import Multiplayer.MissionMenusShared
     import Multiplayer.MissionShared
     pShared = Multiplayer.MissionMenusShared
+    if Order("join", "") == "1" and g_iJoin == 6:
+        Joined("in")
 
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
         Guard(pMenus)
@@ -379,6 +474,8 @@ def Pilot():
             State("choosing a ship")
             return
         Finish(pMenus, iShip)
+        if Order("join", "") == "1" and g_iJoin == 7:
+            Joined("ship")
         State("ship %d chosen" % iShip)
         return
     if not g_bPlaced:
