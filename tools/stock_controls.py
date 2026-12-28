@@ -226,7 +226,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
-    counted = set()     # the games that count their pictures, by the name of their log
+    timed = set()       # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -237,7 +237,7 @@ def run(a):
         game.__enter__()
         games.append(game)
         if game_clock.SPEED != 1:
-            counted.add(os.path.splitext(os.path.basename(game.frames))[0])
+            timed.add(os.path.splitext(os.path.basename(game.frames))[0])
         return game
 
     def program(name, *options):
@@ -516,8 +516,8 @@ def run(a):
                                 for f in g.lines if f[2] == "error"]
         if about["speed"]:
             about["pictures"] = rates(a.out)
-            slow = slow_games(counted, about["pictures"], float(about["no_draw"]))
-            about["kept up"] = bool(counted) and not slow
+            slow = slow_games(timed, about["pictures"], float(about["no_draw"]))
+            about["kept up"] = bool(timed) and not slow
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:

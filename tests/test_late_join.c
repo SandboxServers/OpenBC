@@ -404,6 +404,7 @@ TEST(the_starbase_has_no_seat_to_take)
  * clients send those too. */
 TEST(a_client_fires_only_what_is_its_own)
 {
+    one_ship();
     mission1();
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
     g_game_ended = false;
@@ -456,6 +457,7 @@ TEST(a_client_fires_only_what_is_its_own)
  * and leave the sender's ship as it was. */
 TEST(a_client_creates_nothing_but_its_ship)
 {
+    one_ship();
     mission1();
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
     g_game_ended = false;
