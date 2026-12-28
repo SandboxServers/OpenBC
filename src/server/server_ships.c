@@ -125,7 +125,9 @@ static bool blind(const bc_peer_t *p)
 }
 
 /* The attackers are team 0's ships. One already fired at stays a target whatever team its
- * player chooses then: the original's script takes a ship off its list only when it dies. */
+ * player chooses then: the original's script takes a ship off its list only when it dies.
+ * A cloaked one is told of as a new target at every look, as the original's host does:
+ * its weapons drop it and its AI takes it again. */
 static void defend(bc_peer_t *p, f32 dt)
 {
     if (blind(p)) {
@@ -138,7 +140,7 @@ static void defend(bc_peer_t *p, f32 dt)
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             const bc_peer_t *t = &g_peers.peers[i];
             if (t->state >= PEER_IN_GAME && t->has_ship && t->ship.alive &&
-                g_player_teams[i] == 0 && bc_cloak_can_fire(&t->ship))
+                g_player_teams[i] == 0)
                 bc_gunnery_add(&g_guns, BC_BASE_SLOT, t->ship.object_id);
         }
     }
