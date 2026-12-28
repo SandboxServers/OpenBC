@@ -1187,6 +1187,47 @@ TEST(an_old_number_taken_again_is_no_longer_removed)
     ASSERT(!named);
 }
 
+/* A round restart: each who was given a ship of the round is told to delete it, after the
+ * restart itself and once; one who joined later, or is still loading, is told nothing. */
+TEST(a_restart_removes_what_each_was_given)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    seat_one_flies(bc_make_ship_id(0));
+    seat_one_flies(bc_make_ship_id(0) + 0x80);
+    u8 restart = BC_MSG_RESTART;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(q);
+    bc_handle_payload(1, &restart, 1);
+    const int given = removals_queued(q);
+    int before = 0;                                     /* deletes ahead of the restart */
+    for (const bc_reliable_entry_t *e = q->first; e && e->data[5] != BC_MSG_RESTART; e = e->next)
+        before += e->data[5] == BC_OP_DESTROY_OBJ;
+    bc_reliable_clear(q);
+    bc_handle_payload(1, &restart, 1);
+    const int again = removals_queued(q);
+
+    seat_one_flies(bc_make_ship_id(0) + 0x100);
+    bc_forget_seat_wrecks(2);                           /* seat 2 has a new player */
+    bc_reliable_clear(q);
+    bc_handle_payload(1, &restart, 1);
+    const int newcomer = removals_queued(q);
+
+    seat_one_flies(bc_make_ship_id(0) + 0x180);
+    g_peers.peers[2].state = PEER_LOBBY;                /* still loading */
+    bc_reliable_clear(q);
+    bc_handle_payload(1, &restart, 1);
+    const int loading = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(given, 2);
+    ASSERT_EQ_INT(before, 0);
+    ASSERT_EQ_INT(again, 0);
+    ASSERT_EQ_INT(newcomer, 0);
+    ASSERT_EQ_INT(loading, 0);
+}
+
 /* After more lives than are kept, the number a new connection starts with still is; and
  * a watcher without room is sent the rest as room is made. */
 TEST(a_seats_first_number_is_never_let_go)
@@ -1420,6 +1461,7 @@ TEST_MAIN_BEGIN()
     RUN(a_seats_old_ships_are_removed_when_it_is_given_out);
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
+    RUN(a_restart_removes_what_each_was_given);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);
