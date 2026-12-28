@@ -330,6 +330,7 @@ class Worker:
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
         self.aloft, self.counting = {}, threading.Lock()
+        self.checking = None
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
             sys.path.insert(0, self.config["gate"])
@@ -418,7 +419,7 @@ class Worker:
         """Read every cached file again. The seats share the game's files, so one that was
         written to is wrong for all of them: it and the labs go, and are fetched and made
         anew. Call it only while nothing flies. Reading them all also has them in memory
-        before the first fight: from a spinning disk a game halts for seconds."""
+        before the first fight."""
         began, read = time.time(), 0
         bad = []
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
@@ -433,8 +434,9 @@ class Worker:
                 wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
-        # What is not a link to the cache: each lab's own copies, our programs and tools.
-        for kind in ("labs", "programs", "tools"):
+        # Our programs and tools too. Not the labs: walking every seat's files takes
+        # minutes on a slow system and grows with the seats.
+        for kind in ("programs", "tools"):
             for folder, _, names in os.walk(self.path(kind)):
                 for name in names:
                     path = os.path.join(folder, name)
@@ -450,6 +452,24 @@ class Worker:
                      f"in {time.time() - began:.0f} s")
         self.checked, self.bad = time.time(), self.bad + len(bad)
         return len(bad)
+
+    def check_when_due(self, wait=2):
+        """Start a check of the files if one is due, beside the loop: a long one is told
+        to the scheduler rather than leaving the machine silent."""
+        if self.checking and self.checking.is_alive():
+            return
+        if self.running or time.time() - self.checked <= 3600 * self.config["check_hours"]:
+            return
+
+        def look():
+            try:
+                self.check()
+            except (OSError, ValueError) as error:
+                self.log(f"could not check the files: {error}")
+
+        self.checking = threading.Thread(target=look, daemon=True)
+        self.checking.start()
+        self.checking.join(wait)        # most are over at once
 
     def waiting_mb(self):
         return sum(os.path.getsize(x) for x in
@@ -694,6 +714,8 @@ class Worker:
         """Why no new job is taken now, None if one may be. Running fights finish."""
         if self.unfit:
             return "cannot fly: " + "; ".join(self.unfit)
+        if self.checking and self.checking.is_alive():
+            return "checking its files"
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
@@ -745,8 +767,7 @@ class Worker:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
-        if not self.running and time.time() - self.checked > 3600 * self.config["check_hours"]:
-            self.check()
+        self.check_when_due()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
         if self.config["show"]:     # between fights too: a locked screen takes no more

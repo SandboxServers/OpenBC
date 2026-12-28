@@ -653,6 +653,8 @@ def status(state):
         trusted = sorted(k for k, v in (m.get("qualified") or {}).items() if v)
         print(f"{name}: " + (f"heard {time.time() - heard:.0f} s ago" if heard else
                              "never heard from")
+              + (f", asked for work {time.time() - m['asked']:.0f} s ago" if m.get("asked")
+                 else "")
               + f", flies {len(m.get('running', []))}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else

@@ -269,6 +269,8 @@ class Farm:
             # False: fights that draw nothing; True: drawn ones, where it can.
             free = {False: min(int(said.get("free", 0)), 20),
                     True: min(int(said.get("free drawn", 0)), 20)}
+            if any(n > 0 for n in free.values()):
+                machine["asked"] = int(now)
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             while True:
