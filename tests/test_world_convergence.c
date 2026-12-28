@@ -255,11 +255,10 @@ static bool send_collision(int i, i32 other_id, f32 force)
 #define PART_MARAUDER_TRACTORS 11
 #define PART_SHUTTLE_TRACTORS 14
 
-/* Where a stock client aims when it targets a Galaxy's hull or its bridge */
+/* Where a stock client aims when it targets a Galaxy's hull */
 typedef struct { u8 b[4]; } aim_t;
 static const aim_t AIM_HULL   = { { 0x00, 0x88, 0xD8, 0x5C } };
-static const aim_t AIM_BRIDGE = { { 0x00, 0x73, 0x35, 0x4D } };
-/* 0.08 under the bridge */
+/* 0.08 under where it aims for the bridge, which is 00 73 35 4D */
 static const aim_t AIM_UNDER_BRIDGE = { { 0x00, 0x76, 0x2F, 0x4D } };
 
 static bool send_start_firing(int i, int part, i32 target, aim_t aim)

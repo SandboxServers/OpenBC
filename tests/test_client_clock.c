@@ -1,6 +1,7 @@
 /* The launcher for the stock client (tools/steady_clock): a program started by it
- * sees clocks that begin near zero and run at the right speed. This program plays
- * the game's part itself, started with "--as-game". */
+ * sees clocks that begin near zero and run at the right speed, and with
+ * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's
+ * part itself, started with "--as-game" and the like. */
 #include "test_util.h"
 
 #ifndef _WIN32
@@ -13,9 +14,13 @@ TEST_MAIN_BEGIN()
     RUN(launcher_is_for_windows_only);
 TEST_MAIN_END()
 #else
+#define CINTERFACE
+#define COBJMACROS
 #include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include <ddraw.h>
+#include <d3d.h>
 #include <stdbool.h>
 
 enum { TICK = 1, TIME = 2, COUNTER = 4 };
@@ -84,6 +89,115 @@ static int as_server(void)
     return ntohs(addr.sin_port);
 }
 
+static unsigned long long wall_ms(void)
+{
+    SYSTEMTIME now;
+    FILETIME at;
+    GetSystemTime(&now);
+    SystemTimeToFileTime(&now, &at);
+    return ((unsigned long long)at.dwHighDateTime << 32 | at.dwLowDateTime) / 10000;
+}
+
+/* Run at four times the speed: all clocks, the date among them, and Sleep agree with
+ * each other and are four times as fast as ntdll's, which is left alone */
+static int as_fast_game(void)
+{
+    typedef BOOL (WINAPI *counter_fn)(LARGE_INTEGER *);
+    counter_fn read;
+    FARPROC raw = GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlQueryPerformanceCounter");
+    memcpy(&read, &raw, sizeof(read));
+    LARGE_INTEGER per_second, before, after;
+    QueryPerformanceFrequency(&per_second);
+    read(&before);
+    double tick = GetTickCount(), time = timeGetTime(), counter = counter_ms();
+    unsigned long long date = wall_ms();
+    Sleep(2000);                                /* a quarter of that in real time */
+    double by_tick = GetTickCount() - tick, by_time = timeGetTime() - time;
+    double by_counter = counter_ms() - counter, by_date = (double)(wall_ms() - date);
+    read(&after);
+    double real = (double)(after.QuadPart - before.QuadPart) * 1000.0 /
+                  (double)per_second.QuadPart;
+    if (real < 450.0 || real > 900.0) return 1;                 /* Sleep */
+    double want = real * 4.0;
+    if (by_tick < want - 200 || by_tick > want + 200) return 2;
+    if (by_time < want - 200 || by_time > want + 200) return 3;
+    if (by_counter < want - 200 || by_counter > want + 200) return 4;
+    if (by_date < want - 200 || by_date > want + 200) return 5;
+    return 0;
+}
+
+static char g_driver[64];
+
+static BOOL WINAPI note_driver(GUID *guid, LPSTR description, LPSTR name, LPVOID context)
+{
+    (void)guid;
+    (void)name;
+    (void)context;
+    snprintf(g_driver, sizeof(g_driver), "%s", description);
+    return DDENUMRET_OK;
+}
+
+/* Takes the renderer's steps on the stand-in; 0, or the step that failed */
+static int as_renderer(void)
+{
+    typedef HRESULT (WINAPI *create_fn)(GUID *, void **, REFIID, IUnknown *);
+    DirectDrawEnumerateA(note_driver, NULL);
+    if (strcmp(g_driver, "OpenBC no drawing") != 0) return 1;
+
+    FARPROC found = GetProcAddress(GetModuleHandleA("ddraw.dll"), "DirectDrawCreateEx");
+    create_fn create;
+    memcpy(&create, &found, sizeof(create));
+    IDirectDraw7 *dd;
+    IDirect3D7 *d3d;
+    if (create(NULL, (void **)&dd, &IID_IDirectDraw7, NULL) != DD_OK) return 2;
+    if (IDirectDraw7_QueryInterface(dd, &IID_IDirect3D7, (void **)&d3d) != DD_OK) return 3;
+
+    DDSURFACEDESC2 desc;
+    IDirectDrawSurface7 *screen, *back;
+    memset(&desc, 0, sizeof(desc));
+    desc.dwSize = sizeof(desc);
+    desc.dwFlags = DDSD_CAPS;
+    desc.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
+    if (IDirectDraw7_CreateSurface(dd, &desc, &screen, NULL) != DD_OK) return 4;
+    desc.dwFlags |= DDSD_WIDTH | DDSD_HEIGHT;
+    desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_3DDEVICE;
+    desc.dwWidth = 800;
+    desc.dwHeight = 600;
+    if (IDirectDraw7_CreateSurface(dd, &desc, &back, NULL) != DD_OK) return 5;
+
+    DDSURFACEDESC2 locked;
+    locked.dwSize = sizeof(locked);
+    if (IDirectDrawSurface7_Lock(back, NULL, &locked, 0, NULL) != DD_OK) return 6;
+    memset(locked.lpSurface, 0xAB, (size_t)locked.lPitch * locked.dwHeight);
+    IDirectDrawSurface7_Unlock(back, NULL);
+
+    IDirect3DDevice7 *device;
+    if (IDirect3D7_CreateDevice(d3d, &IID_IDirect3DTnLHalDevice, back, &device) != D3D_OK)
+        return 7;
+    D3DVERTEXBUFFERDESC vertices = { sizeof(vertices), 0, D3DFVF_XYZ | D3DFVF_NORMAL, 100 };
+    IDirect3DVertexBuffer7 *buffer;
+    void *data;
+    DWORD size;
+    if (IDirect3D7_CreateVertexBuffer(d3d, &vertices, &buffer, 0) != D3D_OK) return 8;
+    if (IDirect3DVertexBuffer7_Lock(buffer, 0, &data, &size) != D3D_OK || size != 2400) return 9;
+    memset(data, 0, size);
+    IDirect3DVertexBuffer7_Release(buffer);
+    IDirect3DDevice7_Release(device);
+
+    /* 33 pictures at 64 a second take half a second */
+    MSG msg;
+    DWORD began = GetTickCount();
+    for (int i = 0; i < 33; i++) {
+        PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE);
+        IDirectDrawSurface7_Blt(screen, NULL, back, NULL, DDBLT_WAIT, NULL);
+    }
+    DWORD took = GetTickCount() - began;
+    if (took < 450 || took > 900) return 10;
+    IDirectDrawSurface7_Release(back);
+    IDirectDrawSurface7_Release(screen);
+    return 0;
+}
+
 static int launch(const char *options, const char *game_options)
 {
     static char self[MAX_PATH], folder[MAX_PATH], command[4 * MAX_PATH];
@@ -142,9 +256,31 @@ TEST(the_game_can_have_another_port)
     ASSERT_EQ_INT(port, 39301);
 }
 
+TEST(game_time_can_run_faster_than_real_time)
+{
+    char epoch[24];
+    snprintf(epoch, sizeof(epoch), "%llu", wall_ms() - 11644473600000ULL);
+    SetEnvironmentVariableA("OPENBC_GAME_SPEED", "4");
+    SetEnvironmentVariableA("OPENBC_GAME_EPOCH", epoch);
+    int result = launch("", "--as-fast-game");
+    SetEnvironmentVariableA("OPENBC_GAME_SPEED", NULL);
+    SetEnvironmentVariableA("OPENBC_GAME_EPOCH", NULL);
+    ASSERT_EQ_INT(result, 0);
+}
+
+TEST(the_game_can_run_without_drawing)
+{
+    SetEnvironmentVariableA("OPENBC_NO_DRAW", "64");
+    int step = launch("", "--as-renderer");
+    SetEnvironmentVariableA("OPENBC_NO_DRAW", NULL);
+    ASSERT_EQ_INT(step, 0);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
+    if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
     if (argc == 2 && strcmp(argv[1], "--as-server") == 0) return as_server();
     if (argc == 3 && strcmp(argv[1], "--exit-with") == 0)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
@@ -153,6 +289,8 @@ int main(int argc, char **argv)
     RUN(all_clocks_can_be_left_alone);
     RUN(game_options_and_exit_code_pass_through);
     RUN(the_game_can_have_another_port);
+    RUN(the_game_can_run_without_drawing);
+    RUN(game_time_can_run_faster_than_real_time);
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }

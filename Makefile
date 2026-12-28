@@ -166,9 +166,11 @@ $(BUILD)/openbc-play$(EXE): tools/steady_clock/launcher.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
-$(BUILD)/openbc-clock.dll: tools/steady_clock/clock_dll.c
+CLOCK_SRC := $(addprefix tools/steady_clock/,clock_dll.c no_draw.c no_draw_device.c)
+
+$(BUILD)/openbc-clock.dll: $(CLOCK_SRC) tools/steady_clock/no_draw.h
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $< -lwinmm -lws2_32
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $(CLOCK_SRC) -ldxguid -lgdi32 -lwinmm -lws2_32
 
 all: $(PLAY_BIN)
 endif
@@ -227,7 +229,7 @@ $(BUILD)/tests/test_smoke_modules$(EXE): tests/test_smoke_modules.c
 # Starts itself through the launcher
 $(BUILD)/tests/test_client_clock$(EXE): tests/test_client_clock.c $(PLAY_BIN)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(if $(PLAY_BIN),-lwinmm -lwsock32) $(LDLIBS)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(if $(PLAY_BIN),-lddraw -ldxguid -lwinmm -lwsock32) $(LDLIBS)
 
 # The bot test also builds spawn messages with the bot's own code
 $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
