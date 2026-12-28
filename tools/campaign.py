@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Fly the lab's scenes over and over, in spare undrawn slots, and write down how it went.
+
+    python tools/campaign.py --bin PROGRAMS --out FOLDER --shared FOLDER LABS
+
+LABS as 21,22,23. Each lab takes the next scene of SHARED/undrawn-scenes, flies it on the
+original and then on our server, holds what every game saw against each other
+(world_check.py) and the two runs against each other, and adds one line for the pair to
+SHARED/campaign.tsv, also when nothing was unusual. A scene listed for it in
+SHARED/speed-scenes, with a limit in docs/validation/speed-limits.json, is flown at that
+speed; a run that breaks its limit is flown again, up to 3 tries, decided by the runner's
+exit code before anybody sees a result.
+
+It stops when C: has less than 100 GB free or SHARED/campaign.stop exists. It deletes
+nothing. It starts a flight only while SPARE undrawn slots are free, so as to leave the
+others theirs.
+
+For rates over many lines: player_s (game seconds players were in, all clients),
+world_s (seconds of disagreement the world check found, all quantities added), joins,
+failed (a game that never flew), ships (ship numbers the first player saw), dropped
+(players who left the first player's list and were not ordered to)."""
+import argparse
+import glob
+import itertools
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TOOLS)
+ENOUGH = 100e9      # bytes free on the disk, below which it stops
+SPARE = 4           # undrawn slots that have to be free before one is taken
+TRIES = 3
+SERVERS = ("stock", "ours")
+EACH = ("tries", "rc", "within", "player_s", "joins", "failed", "ships", "dropped",
+        "crashes", "episodes", "world_s", "quantities", "folder")
+HEAD = ["start", "pair", "scene", "speed", "seed", "code", "verdict", "unusual", "mb"] + [
+    f"{server}_{what}" for server in SERVERS for what in EACH]
+
+
+def lines(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="latin-1") as f:
+        return [x.split("\t") for x in f.read().split("\n")]
+
+
+def stats(folder):
+    """What one run's logs say, for the rates."""
+    logs = [p for p in glob.glob(os.path.join(folder, "*.log"))
+            if re.fullmatch(r"(alpha|beta|gamma|delta)\d*\.log", os.path.basename(p))]
+    player_s, failed, ships, seen, removed = 0.0, 0, set(), None, 0
+    for path in sorted(logs):
+        first = last = None
+        flew = False
+        for p in lines(path):
+            if len(p) < 4:
+                continue
+            if p[2] == "ship" and len(p) > 4:
+                first = float(p[1]) if first is None else first
+                last = float(p[1])
+                if os.path.basename(path) == "alpha.log":
+                    ships.add(p[4])
+            elif p[2] == "state" and p[3].startswith("flying"):
+                flew = True
+            elif p[2] == "players" and os.path.basename(path) == "alpha.log":
+                names = {x.split(":", 1)[-1] for x in p[3].strip().split(",") if x}
+                if seen is not None:
+                    removed += len(seen - names)
+                seen = names
+        player_s += last - first if first is not None else 0
+        failed += not flew
+    ordered = 0
+    steps = os.path.join(folder, "steps.json")
+    if os.path.exists(steps):
+        with open(steps, encoding="utf-8") as f:
+            ordered = sum(s["what"].split(" ")[0] in ("leave", "drop", "close", "knock")
+                          for s in json.load(f))
+    return {"player_s": round(player_s), "joins": len(logs), "failed": failed,
+            "ships": len(ships), "dropped": max(0, removed - ordered)}
+
+
+def world(folders, scratch):
+    """{folder: (episodes, seconds, "quantity:seconds ...")}."""
+    subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "world_check.py"), *folders,
+                    "--json", scratch], capture_output=True, check=False)
+    with open(scratch, encoding="utf-8") as f:
+        found = json.load(f)
+    os.remove(scratch)
+    out = {}
+    for folder in folders:
+        by = {}
+        episodes = next((v["episodes"] for k, v in found.items()
+                         if os.path.abspath(k) == os.path.abspath(folder)), None)
+        if episodes is None:
+            out[folder] = ("", "", "not checked")
+            continue
+        for e in episodes:
+            by[e["quantity"]] = by.get(e["quantity"], 0) + e["seconds"]
+        out[folder] = (len(episodes), round(sum(by.values()), 1),
+                       " ".join(f"{k}:{round(v, 1)}" for k, v in sorted(by.items())))
+    return out
+
+
+def size(folder):
+    return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(folder) for f in fs)
+
+
+def speed_of(scene, shared):
+    with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
+              encoding="utf-8") as f:
+        limits = json.load(f)
+    for p in lines(os.path.join(shared, "speed-scenes")):
+        words = p[0].split()
+        if len(words) == 2 and words[0] == scene and scene in limits:
+            return min(int(words[1]), limits[scene]["speed"])
+    return 1
+
+
+class Campaign:
+    def __init__(self, a):
+        self.a = a
+        self.lock = threading.Lock()
+        sys.path.insert(0, a.shared)
+        import fightslots
+        self.slots = fightslots
+        self.count = itertools.count()
+        self.started = time.strftime("%m%d%H%M")
+        self.table = os.path.join(a.shared, "campaign.tsv")
+        self.day, self.day_bytes = None, 0
+
+    def stopping(self):
+        if os.path.exists(os.path.join(self.a.shared, "campaign.stop")):
+            return "campaign.stop is there"
+        if shutil.disk_usage(self.a.out).free < ENOUGH:
+            return "less than 100 GB free"
+        return None
+
+    def room(self):
+        taken = sum(int(n) >= 20 for n in os.listdir(self.slots.SD) if n.isdigit())
+        return self.slots.limit(True) - taken >= SPARE
+
+    def write(self, text):
+        with self.lock, open(self.table, "a", encoding="utf-8") as f:
+            if f.tell() == 0:
+                f.write("\t".join(HEAD) + "\n")
+            f.write(text + "\n")
+
+    def used(self, more):
+        day = time.strftime("%Y-%m-%d")
+        if self.day and day != self.day:
+            self.write(f"# {self.day}: {self.day_bytes / 1e6:.0f} MB of recordings")
+            self.day_bytes = 0
+        self.day = day
+        self.day_bytes += more
+
+    def fly(self, lab, scene, speed, server, name):
+        env = dict(os.environ, OPENBC_NO_DRAW="64")
+        env.pop("OPENBC_GAME_EPOCH", None)
+        env.pop("OPENBC_GAME_SPEED", None)
+        if speed != 1:
+            env["OPENBC_GAME_SPEED"] = str(speed)
+        labs = os.path.join(self.a.labs_root, f"stock-lab{lab}")
+        for attempt in range(1, TRIES + 1):
+            out = os.path.join(self.a.out, f"{name}-{server}-client"
+                               + (f"-again{attempt - 1}" if attempt > 1 else ""))
+            slot = self.slots.take(undrawn=True)
+            try:
+                r = subprocess.run(
+                    [sys.executable, "-B", os.path.join(TOOLS, "stock_controls.py"), labs,
+                     "--scene", scene, "--minimize", "--build", self.a.code,
+                     "--launcher", os.path.join(self.a.bin, "openbc-play.exe"),
+                     "--bin", self.a.bin, "--server", server, "--port", str(22600 + lab),
+                     "--lane", str(lab), "--out", out],
+                    cwd=ROOT, env=env, capture_output=True, text=True, errors="replace",
+                    check=False)
+            finally:
+                self.slots.give(slot)
+            os.makedirs(out, exist_ok=True)
+            with open(os.path.join(out, "console.txt"), "w", encoding="utf-8") as f:
+                f.write(r.stdout + r.stderr)
+            if r.returncode != 3:
+                break
+        return out, attempt, r
+
+    def pair(self, lab, scene):
+        speed = speed_of(scene, self.a.shared)
+        number = next(self.count)
+        name = f"c{self.started}-{number}-{scene}"
+        start = int(time.time())
+        row, folders, odd, bytes_ = {}, {}, [], 0
+        for server in SERVERS:
+            out, tries, r = self.fly(lab, scene, speed, server, name)
+            folders[server] = out
+            bytes_ += sum(size(p) for p in glob.glob(os.path.join(
+                self.a.out, f"{name}-{server}-client*")))
+            about = {}
+            if os.path.exists(os.path.join(out, "run.json")):
+                with open(os.path.join(out, "run.json"), encoding="utf-8") as f:
+                    about = json.load(f)
+            crashes = re.search(r"(\d+) crash reports", r.stdout)
+            row.update({f"{server}_{k}": v for k, v in stats(out).items()})
+            row.update({f"{server}_tries": tries, f"{server}_rc": r.returncode,
+                        f"{server}_within": about.get("within limit", ""),
+                        f"{server}_crashes": crashes.group(1) if crashes else "",
+                        f"{server}_folder": os.path.basename(out)})
+            if r.returncode or not about:
+                odd.append(f"{server} did not finish" if r.returncode != 3 or not about
+                           else f"{server} never within its limit")
+            if crashes and int(crashes.group(1)):
+                odd.append(f"{server} crash")
+            for what in ("failed", "dropped"):
+                if row[f"{server}_{what}"]:
+                    odd.append(f"{server} {what}")
+        seen = world(list(folders.values()), os.path.join(self.a.out, f"{name}.world.json"))
+        for server, folder in folders.items():
+            episodes, seconds, quantities = seen[folder]
+            row.update({f"{server}_episodes": episodes, f"{server}_world_s": seconds,
+                        f"{server}_quantities": quantities})
+            if episodes or quantities == "not checked":
+                odd.append(f"{server} world")
+        r = subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "stock_controls.py"),
+                            "--compare", folders["stock"], folders["ours"]],
+                           cwd=ROOT, capture_output=True, text=True, errors="replace",
+                           check=False)
+        with open(os.path.join(folders["ours"], "compared.txt"), "w", encoding="utf-8") as f:
+            f.write(r.stdout + r.stderr)
+        verdict = next((w for line in reversed(r.stdout.splitlines()) for w in
+                        ("NO COMPARISON", "DIFFERENT", "INCONCLUSIVE", "MATCHED")
+                        if line.startswith(w)), "no verdict")
+        if verdict not in ("MATCHED", "INCONCLUSIVE"):
+            odd.append(verdict)
+        with self.lock:
+            self.used(bytes_)
+        row.update({"start": start, "pair": name, "scene": scene, "speed": speed, "seed": "-",
+                    "code": self.a.code, "verdict": verdict, "unusual": "; ".join(odd),
+                    "mb": round(bytes_ / 1e6, 1)})
+        self.write("\t".join(str(row.get(k, "")) for k in HEAD))
+        print(f"{name} speed {speed}: {verdict} {'; '.join(odd)}", flush=True)
+
+    def work(self, lab, scenes):
+        while not self.stopping():
+            if not self.room():
+                time.sleep(10)
+                continue
+            with self.lock:
+                scene = next(scenes)
+            try:
+                self.pair(lab, scene)
+            except Exception as error:      # one pair lost is no reason to end the rest
+                self.write(f"# {int(time.time())} {scene} lab {lab}: {error!r}")
+                time.sleep(30)
+
+
+def rotation(shared):
+    """The listed scenes, one after another for ever, the list read again each round."""
+    while True:
+        names = [p[0].strip() for p in lines(os.path.join(shared, "undrawn-scenes"))
+                 if p[0].strip()]
+        yield from names
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("labs", help="as 21,22,23")
+    ap.add_argument("--bin", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--shared", required=True)
+    a = ap.parse_args()
+    a.bin, a.out, a.shared = map(os.path.abspath, (a.bin, a.out, a.shared))
+    a.labs_root = os.path.dirname(a.shared)
+    os.makedirs(a.out, exist_ok=True)
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                          capture_output=True, text=True, check=False).stdout.strip()
+    a.code = f"{os.path.basename(a.bin)} {head}"
+    campaign = Campaign(a)
+    scenes = rotation(a.shared)
+    threads = [threading.Thread(target=campaign.work, args=(int(lab), scenes))
+               for lab in a.labs.split(",")]
+    for t in threads:
+        t.start()
+        time.sleep(4)
+    for t in threads:
+        t.join()
+    why = campaign.stopping()
+    campaign.write(f"# {int(time.time())} stopped: {why}; "
+                   f"{campaign.day_bytes / 1e6:.0f} MB of recordings on {campaign.day}")
+    print("stopped:", why)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
