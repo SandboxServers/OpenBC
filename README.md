@@ -101,6 +101,7 @@ Options:
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
+  --keep-wrecks      Never remove a wreck early, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
   --no-checksum      Take clients whatever their files

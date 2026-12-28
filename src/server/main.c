@@ -115,6 +115,9 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
+        "                     them from seeing its player's or seat's next ship\n"
+        "                     right, as the original does\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
@@ -262,6 +265,7 @@ int main(int argc, char **argv)
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
+    g_clear_wrecks   = g_server_cfg.clear_wrecks;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -327,6 +331,8 @@ int main(int argc, char **argv)
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
             g_collision_dmg = false;
+        } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
+            g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {

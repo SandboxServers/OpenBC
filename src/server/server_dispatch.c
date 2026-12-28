@@ -550,15 +550,14 @@ static void send_team_chat(int sender_slot, const u8 *payload, int len)
     }
 }
 
-/* A trial, off unless OPENBC_CLEAR_WRECK is set. A new ship can meet its seat's last
- * wreck still burning on another's screen (docs/validation/world-consistency.md), on
- * the original too:
+/* A new ship can meet its seat's last wreck still burning on another's screen
+ * (docs/validation/world-consistency.md), on the original too:
  * - under the same number (a newcomer counts its ships afresh) its creation is ignored
  *   there, and the ship is never seen. A client destroys a deleted object only some
- *   time after the message, so this wreck goes when the seat is given out;
+ *   time after the message, so this wreck goes once the newcomer passed the checks;
  * - appearing where the wreck is, it is pushed off and stays wrong for minutes. The
  *   others are told to delete the wreck before they hear of the new ship.
- * The original does neither. */
+ * The original does neither; --keep-wrecks is its way. */
 #define WRECK_LATE 3.0f         /* seconds; a viewer may hear of the death that late */
 
 static struct {
@@ -568,13 +567,6 @@ static struct {
     f32       gone;             /* game time by which no screen burns it */
     u32       told;             /* bit per seat: who had the ship when it was lost */
 } g_wrecks[BC_SHIP_SLOTS];
-
-static bool clear_wreck_wanted(void)
-{
-    static int wanted = -1;
-    if (wanted < 0) wanted = getenv("OPENBC_CLEAR_WRECK") != NULL;
-    return wanted;
-}
 
 static void delete_wreck(int slot, const char *why)
 {
@@ -599,14 +591,14 @@ void bc_forget_seat_wrecks(int slot)
 
 void bc_clear_seat_wreck(int slot)
 {
-    if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
+    if (g_clear_wrecks && g_wrecks[slot].object_id &&
         g_wrecks[slot].gone > g_game_time)
         delete_wreck(slot, "seat given out");
 }
 
 static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cls)
 {
-    if (!clear_wreck_wanted() || !g_wrecks[slot].object_id ||
+    if (!g_clear_wrecks || !g_wrecks[slot].object_id ||
         g_wrecks[slot].gone <= g_game_time)
         return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <

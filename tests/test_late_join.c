@@ -21,6 +21,7 @@ static void one_ship(void)
 {
     memset(&g_peers, 0, sizeof(g_peers));
     memset(g_holes, 0, sizeof(g_holes));
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_forget_seat_wrecks(i);  /* of earlier tests */
     bc_torpedo_mgr_init(&g_torpedoes);
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[1].has_ship = true;
@@ -85,6 +86,39 @@ TEST(a_new_ship_has_no_holes)
     hit(1.0f);
     bc_updates_new_ship(1);
     ASSERT_EQ_INT(holes_sent(NULL), 0);
+}
+
+/* A wreck of seat 1, which the player in seat 2 has seen go; then how many times that
+ * player is told to delete it. */
+static int wreck_removals(bool wanted, bool seat_was_free)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_clear_wrecks = wanted;
+    g_peers.peers[1].class_index = 0;
+    bc_ship_init(&g_peers.peers[1].ship, bc_registry_get_ship(&g_registry, 0), 0,
+                 0x3fffffff, 1, 0);
+    bc_lose_leaving_ship(1);
+    if (seat_was_free) bc_forget_seat_wrecks(2);
+
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_clear_seat_wreck(1);
+    bc_clear_seat_wreck(1);             /* once it is queued, not again */
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+        if (e->data[5] == BC_OP_DESTROY_OBJ) n++;
+    bc_reliable_clear(q);
+    g_clear_wrecks = true;
+    g_registry_loaded = false;
+    return n;
+}
+
+TEST(a_wreck_under_a_newcomers_number_is_removed_for_those_who_have_it)
+{
+    ASSERT_EQ_INT(wreck_removals(true, false), 1);
+    ASSERT_EQ_INT(wreck_removals(true, true), 0);       /* never had the ship */
+    ASSERT_EQ_INT(wreck_removals(false, false), 0);     /* --keep-wrecks */
 }
 
 /* Mission5: the server's own starbase, told to whoever joins as the original does. */
@@ -826,4 +860,5 @@ TEST_MAIN_BEGIN()
     RUN(nothing_counts_while_the_starbase_burns);
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
+    RUN(a_wreck_under_a_newcomers_number_is_removed_for_those_who_have_it);
 TEST_MAIN_END()

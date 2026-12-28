@@ -52,7 +52,7 @@ bool bc_world_step(int slot, f32 dt);
 /* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
 void bc_lose_leaving_ship(int slot);
 
-/* A trial (OPENBC_CLEAR_WRECK). Who gets a seat has not been told of any wreck; and once
+/* Who gets a seat has not been told of any wreck; and once
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
