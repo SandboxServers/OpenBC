@@ -1466,8 +1466,16 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     if (su->cloaked != ship->cloak_said) {
         if (!su->cloaked) {
             bc_cloak_stop(ship);
+            ship->cloak_waiting = false;
+        } else if (bc_cloak_disabled(ship, cls)) {
+            /* The owner's bit is the device's switch, which goes on whatever its state.
+             * As on the original: the others are told, the shields stay as they are,
+             * and the ship cloaks once the device is repaired (bc_cloak_resume). */
+            ship->cloak_requested = ship->cloak_said = ship->cloak_waiting = true;
+            announce_switch(system_of_type(ship, cls, "cloak"), true);
+            return;
         } else if (!bc_cloak_start(ship, cls)) {
-            /* Still decloaking, or the device is destroyed. */
+            /* Still decloaking. */
             LOG_DEBUG("game", "slot=%d cloak refused (state=%d)",
                       peer_slot, ship->cloak_state);
             return;

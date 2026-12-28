@@ -963,6 +963,21 @@ static int find_cloak_subsys(const bc_ship_class_t *cls)
     return find_subsys_by_type(cls, "cloak");
 }
 
+bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int ss = find_cloak_subsys(cls);
+    if (ss < 0) return false;
+    f32 health = condition(ship, cls, ss);
+    return health <= 0.0f || health < cls->subsystems[ss].disabled_pct;
+}
+
+bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    if (!ship->cloak_waiting || !bc_cloak_start(ship, cls)) return false;
+    ship->cloak_waiting = false;
+    return true;
+}
+
 /* Bug 9: cloak preserves shield HP (does NOT zero them) */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
@@ -971,9 +986,8 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     if (ship->cloak_state != BC_CLOAK_DECLOAKED &&
         ship->cloak_state != BC_CLOAK_DECLOAKING) return false;
 
-    /* Cloaking device subsystem must be alive */
-    int ss = find_cloak_subsys(cls);
-    if (ss >= 0 && ship->subsystem_hp[ss] <= 0.0f) return false;
+    /* A destroyed or disabled device does not cloak (CloakingSubsystem::StartTransition) */
+    if (bc_cloak_disabled(ship, cls)) return false;
 
     /* One that is still coming down goes up again from where it got to. */
     ship->cloak_timer = ship->cloak_state == BC_CLOAK_DECLOAKING
