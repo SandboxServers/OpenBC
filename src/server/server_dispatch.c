@@ -779,7 +779,9 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
 }
 
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
- * to where its target will be. Says false if the ship cannot have fired it. */
+ * to where its target will be, as the original does on receiving it (CreateNetPulse): the
+ * direction in the message only counts without a target. Says false if the ship cannot
+ * have fired it. */
 static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
