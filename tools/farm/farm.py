@@ -153,6 +153,9 @@ mkdir farm 2>nul
 del python.zip farm.zip
 python\python.exe -E -s -B farm\farm.py join --dir . --kit "%~f0" || goto fail
 :run
+rem A kit for a machine nobody sits at only joins: a task or a service starts the worker,
+rem under the account meant for it and not under whoever installs.
+%SystemRoot%\System32\findstr.exe /b /l /c:"rem server=1" "%~f0" >nul && exit /b 0
 cd /d "%here%" || goto fail
 python\python.exe -E -s -B farm\farm.py work --dir .
 pause
@@ -168,7 +171,7 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes")       # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -596,7 +599,8 @@ def main(argv=None):
             arg("--hours", type=float, default=1.0),
             arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
             arg("--slots", type=int), arg("--drawn", type=int),
-            arg("--idle-minutes", type=int))
+            arg("--idle-minutes", type=int),
+            arg("--first-lab", type=int, help="for a second worker on one machine"))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)

@@ -80,6 +80,24 @@ A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) un
 it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
 name is paired anew.
 
+## Drawn fights on a machine somebody uses
+
+A drawn fight needs a desktop, which the worker of a server does not have. A second worker
+runs in a user's logged-on session, with that user's ordinary rights, and takes drawn jobs
+only while the session is there and unlocked. No jobs on battery, for either worker.
+
+    python tools/farm/farm.py kit NAME-drawn --server --drawn 2 --slots 0 --idle-minutes 5 \
+        --first-lab 60 --address 127.0.0.1 --out DIR --state S
+
+then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop.ps1`:
+
+    .\desktop.ps1 -Kit join-NAME-drawn.cmd -User SOMEBODY      # joins and makes the task
+    .\desktop.ps1 -Remove
+
+It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
+workers do not know of each other's fights: give the headless one fewer slots. Not yet
+tried on a machine.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

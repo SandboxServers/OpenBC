@@ -854,6 +854,45 @@ esac
         assert "farm.zip" in run("install", kit, good=False).stderr
 
 
+def test_server_kit_only_joins():
+    """The .cmd of a server kit starts no worker: the one that installs is not the one
+    that flies."""
+    if os.name != "nt":
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "boot"))
+        with open(os.path.join(tmp, "boot", "python.zip"), "wb") as f:
+            f.write(b"x")
+        kit = farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp, server=True)
+        os.makedirs(os.path.join(tmp, "openbc-farm"))
+        open(os.path.join(tmp, "openbc-farm", "worker.key"), "w").close()
+        done = subprocess.run(["cmd", "/c", kit], stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=30)
+        assert done.returncode == 0 and not done.stdout.strip(), done
+
+
+def test_drawn_needs_a_desktop():
+    with Round() as r:
+        folder, _ = r.join()
+        r.submit({"draw": True})
+        w = worker.Worker(folder)
+        w.config["drawn"] = 1
+        real = worker.can_draw_now
+        worker.can_draw_now = lambda: False
+        try:
+            w.once()
+            assert r.queue()["t-0"]["state"] == "queued"
+        finally:
+            worker.can_draw_now = real
+        if worker.can_draw_now():
+            assert r.until(w, lambda q: q["t-0"]["state"] == "done")
+        power, worker.on_battery = worker.on_battery, lambda: True
+        try:
+            assert w.paused() == "on battery"      # with no idle pause at all
+        finally:
+            worker.on_battery = power
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

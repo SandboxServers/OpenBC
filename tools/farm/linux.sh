@@ -75,6 +75,7 @@ get_proton() {
     echo "$SHA  $archive" | sha256sum -c >/dev/null ||
         die "$archive is not the expected download: delete it and try again"
     nice -n 19 tar -xzf "$archive" -C "$DIR/proton"
+    rm -f "$archive"
 }
 
 get_image() {
@@ -138,6 +139,7 @@ join() {
     (umask 077; cp "$file" "$W/$name")
     worker "--rm --name $NAME-join" join --dir 'Z:\farm\w' --kit "Z:\\farm\\w\\$name"
     [ -f "$W/worker.key" ] || die "not joined: see above"
+    rm -f "$W/$name"    # its secret is used up
 }
 
 start() {
@@ -168,6 +170,11 @@ status() {
 install() {
     [ $# -eq 1 ] && [ -f "$1" ] || die "linux.sh install join-NAME.cmd"
     check
+    # The fights' ports (see wire and worker): the container shares the host's network.
+    if [ ! -f "$W/worker.key" ] && command -v ss >/dev/null &&
+            ss -Hlunt 2>/dev/null | grep -qE ':22[67][0-9][0-9] '; then
+        die "ports 22600-22799, which the games use, are in use here"
+    fi
     mkdir -p "$DIR/proton" "$DIR/data/pfx" "$DIR/data/steam" "$DIR/data/home" "$W"
     chmod 700 "$DIR"
     : > "$DIR/.openbc-farm"     # remove takes away only a folder with this
