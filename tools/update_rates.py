@@ -44,23 +44,28 @@ class Places:
         self.times = [s.t for s in samples]
         self.samples = samples
 
-    def at(self, t):
+    def nearest(self, t):
         i = bisect.bisect_left(self.times, t)
         near = [s for s in self.samples[max(0, i - 1):i + 1] if abs(s.t - t) <= 1.5]
-        return min(near, key=lambda s: abs(s.t - t)).at if near else None
+        return min(near, key=lambda s: abs(s.t - t)) if near else None
+
+    def at(self, t):
+        sample = self.nearest(t)
+        return sample and sample.at
 
 
 def intervals(run):
     """{(whose, band): [seconds]} of one run; whose: "own" or "other" ship."""
     views = world_check.views_of(run)
-    own = collections.defaultdict(list)         # player -> samples of the own ship
+    own = collections.defaultdict(list)         # player -> (sample, number) of the own ship
     ships = collections.defaultdict(list)       # number -> samples by the owner
     for view in views.values():
         for (number, name), samples in view.ships.items():
             if view.player == name:
-                own[name] += [s for s in samples if not s.dead]
+                own[name] += [(s, number) for s in samples if not s.dead]
                 ships[number] += samples
-    own = {k: Places(sorted(v, key=lambda s: s.t)) for k, v in own.items()}
+    numbers = {id(s): number for v in own.values() for s, number in v}
+    own = {k: Places(sorted((s for s, _ in v), key=lambda s: s.t)) for k, v in own.items()}
     ships = {k: Places(sorted(v, key=lambda s: s.t)) for k, v in ships.items()}
     out, last = collections.defaultdict(list), {}
     for t, way, host, _, body in wire_view.messages(os.path.join(run, "wire.tsv")):
@@ -71,10 +76,11 @@ def intervals(run):
         before, last[player, number] = last.get((player, number)), t
         if before is None or t - before > QUIET or number not in ships or player not in own:
             continue
-        there, here = ships[number].at(t), own[player].at(t)
-        if there is None or here is None:
+        there, mine_then = ships[number].at(t), own[player].nearest(t)
+        if there is None or mine_then is None:
             continue
-        mine = there == here
+        here = mine_then.at
+        mine = numbers[id(mine_then)] == number
         which = 0 if mine else band(math.dist(there, here))
         if which is not None:
             out["own" if mine else "other", which].append(t - before)

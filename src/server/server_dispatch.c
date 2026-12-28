@@ -822,7 +822,6 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_shot_t shot = {
             from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
             damage_radius, kind == WEAPON_TORPEDO,
-            kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
@@ -1164,8 +1163,10 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     }
 
     bc_vec3_t aim = bc_combat_ship_to_world(target, shooter->ship.phaser_aim);
+    /* A bank is also held back while the own sensors show nothing. */
+    bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
-        shooter->ship.phaser_hidden[bank] = bc_world_hides(
+        shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     f32 hits[BC_MAX_PHASER_BANKS];
@@ -1541,8 +1542,16 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     if (su->cloaked != ship->cloak_said) {
         if (!su->cloaked) {
             bc_cloak_stop(ship);
+            ship->cloak_waiting = false;
+        } else if (bc_cloak_disabled(ship, cls)) {
+            /* The owner's bit is the device's switch, which goes on whatever its state.
+             * As on the original: the others are told, the shields stay as they are,
+             * and the ship cloaks once the device is repaired (bc_cloak_resume). */
+            ship->cloak_requested = ship->cloak_said = ship->cloak_waiting = true;
+            announce_switch(system_of_type(ship, cls, "cloak"), true);
+            return;
         } else if (!bc_cloak_start(ship, cls)) {
-            /* Still decloaking, or the device is destroyed. */
+            /* Still decloaking. */
             LOG_DEBUG("game", "slot=%d cloak refused (state=%d)",
                       peer_slot, ship->cloak_state);
             return;

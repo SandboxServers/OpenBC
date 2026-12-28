@@ -638,6 +638,11 @@ def run(a):
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
+def map_name(number):
+    """What a game calls the map of that number: the last two are the campaign's."""
+    return {8: "Albirea3", 9: "Poseidon2"}.get(number, f"Multi{number}")
+
+
 SCREENS = ("alpha", "beta")
 ORIGINALS = 3       # runs of the original it takes to know what it does alike every time
 SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
@@ -1186,7 +1191,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         if why:
             return refuse(f"{why} in {folder}")
     maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
-    if maps != {f"Multi{scene['setup']['map']}"}:
+    if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
     runs = [sound(steps, scene) for steps in runs]
