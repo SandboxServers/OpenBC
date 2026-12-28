@@ -45,6 +45,9 @@ class Farm:
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
         self.queue = wire.read_json(self.path("queue.json"), {})
+        for record in self.queue.values():      # we were away, not they: a whole lease anew
+            if record["state"] == "leased":
+                record["heard"] = time.time()
         for record in self.queue.values():      # from before these were asked
             for key, value in (("draw", False), ("tap", False), ("link", {})):
                 record["job"].setdefault(key, value)

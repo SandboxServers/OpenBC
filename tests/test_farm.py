@@ -585,6 +585,16 @@ def test_newcomer_late_result_and_older_machine():
         assert f.may_send("old", "j1-0") is None
 
 
+def test_restart_keeps_leases():
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "queue.json"), {"j1-0": {
+            "job": dict(JOB), "name": "a", "state": "leased", "worker": "w", "heard": 0,
+            "lost": 0, "had": ["w"], "note": "", "pin": None}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        f.expire()
+        assert f.queue["j1-0"]["state"] == "leased"
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
