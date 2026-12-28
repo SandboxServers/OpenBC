@@ -27,7 +27,7 @@ def play(name):
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
-        if words[0] == "join":
+        if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.remove(words[1])

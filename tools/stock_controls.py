@@ -276,7 +276,7 @@ def run(a):
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
 
-    joins = {"Alpha": 0, "Beta": 0}
+    joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 
     def log_of(name):
         """A log of its own for every time somebody joins."""
@@ -319,6 +319,15 @@ def run(a):
                 "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
+
+    def join_gamma():
+        """Somebody new, in the second copy after Beta has left it, from an address of
+        their own: whoever comes now gets the seat that is free."""
+        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
+                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", 40):
+            raise SystemExit("Gamma got no ship")
+        return gamma
 
     crowds = []
     try:
@@ -374,7 +383,9 @@ def run(a):
                 answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
             elif words[0] == "join":
                 name = words[1].lower()
-                if name == "alpha":
+                if name == "gamma":
+                    sides["gamma"] = join_gamma()
+                elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
                     beta = join_beta("choosing" in words)
@@ -454,6 +465,8 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "gamma":
+                answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
             elif a.manual:
@@ -583,7 +596,7 @@ def present(scene):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
-        yield frozenset(there)
+        yield frozenset(there & {"Alpha", "Beta"})     # the grader reads only these
 
 
 def sound(steps, scene):
