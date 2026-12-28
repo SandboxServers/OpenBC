@@ -80,7 +80,7 @@ def main():
         if told is not None:
             label += ", switch announced" if told else ", switch kept back"
         for kind, values in sorted(ranges(scene, runs).items()):
-            allowed = sc.AT_REST if kind == "place" else scene["tolerance"].get(kind, 0)
+            allowed = sc.AT_REST if kind == "place" else scene.get("tolerance", {}).get(kind, 0)
             print(f"| {label} | {len(runs)} | {kind} | {len(values)} | "
                   f"{statistics.median(values):.1f} | {max(values):.1f} | {allowed:g} |")
     return 0

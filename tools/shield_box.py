@@ -101,7 +101,7 @@ def measure(a):
             alpha.order(do="hold")
             watch(1)
     finally:
-        stopped = close_all([g.__exit__ for g in reversed(games)])
+        stopped = close_all([g.__exit__ for g in reversed(games)], every=True)
         if stopped:
             raise stopped
     points = []

@@ -44,7 +44,14 @@ def main():
             ok = True
         wrong += not ok
         print("ok  " if ok else "FAIL", "nothing is made over")
-    print(f"{len(FILES) + 2 - wrong}/{len(FILES) + 2} passed")
+        try:
+            make(old, os.path.join(old, "client", "data", "copy"))
+            ok = False
+        except ValueError:
+            ok = not os.path.exists(os.path.join(old, "client", "data", "copy"))
+        wrong += not ok
+        print("ok  " if ok else "FAIL", "no lab is made inside the one it is made from")
+    print(f"{len(FILES) + 3 - wrong}/{len(FILES) + 3} passed")
     return 0 if not wrong else 1
 
 

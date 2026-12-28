@@ -18,6 +18,7 @@ second client is a third copy of the game in it, client2.
 import argparse
 import hashlib
 import json
+import locale
 import os
 import socket
 import shutil
@@ -30,6 +31,7 @@ import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
+import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
@@ -98,6 +100,20 @@ def digest(*paths):
     return mark.hexdigest()[:12]
 
 
+def scripts_digest(folder):
+    """A mark for the game's own scripts: the compiled ones that have no source beside
+    them. The others are the lab's, and what the game makes of them changes by itself."""
+    found = sorted(os.path.join(path, name) for path, _, names in os.walk(folder)
+                   for name in names
+                   if name.lower().endswith(".pyc") and name[:-1] not in names)
+    mark = hashlib.sha256()
+    for file in found:
+        with open(file, "rb") as f:
+            mark.update(os.path.relpath(file, folder).lower().replace("\\", "/").encode()
+                        + b"\0" + f.read() + b"\0")
+    return mark.hexdigest()[:12] if found else None
+
+
 # What a person is asked to do for each step, when one plays in the pilot's place
 ASK = {"target Beta": "make Beta your target",
        "fire primary 1": "start your phasers and keep firing",
@@ -151,6 +167,12 @@ def facts(a, data):
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "client_scripts": " ".join(sorted(
+                {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
+            "locale": " ".join(str(x) for x in (*locale.getlocale(),
+                                                locale.getpreferredencoding(False))),
+            # The original draws its own, and the lab neither sets nor reads it.
+            "seed": "unknown",
             "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
                                              for x in copies})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
@@ -163,22 +185,65 @@ def facts(a, data):
             "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
 
 
+LOADING = 2     # the first lines of a .frames file, a real second each
+STOOD = 3.0     # real seconds a game may run past its last line: one starting and one unwritten
+
+
 def rates(folder):
-    """Pictures a second of game time each game of a run handed over, as a rule: the
-    middle one of its seconds, so that loading does not count."""
+    """What the .frames file of each game of a run says: from after its loading, the
+    pictures a second of game time in the middle one of its seconds and in the slowest,
+    and the longest it took for a picture, in game milliseconds; None if there is no more
+    than the loading. "covered" is the game seconds all its lines cover, "still" the game
+    milliseconds of the lines at its end that have no picture."""
     found = {}
     for name in sorted(os.listdir(folder)):
         if name.endswith(".frames"):
             with open(os.path.join(folder, name), encoding="ascii") as f:
-                lines = [x.split("\t") for x in f.read().split("\n")[:-1]]
-            each = sorted(1000 * int(x[1]) / int(x[0]) for x in lines if int(x[0]) > 0)
-            if each:
-                found[name[:-len(".frames")]] = round(each[len(each) // 2], 1)
+                lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
+            if not lines:
+                continue
+            later = [x for x in lines[LOADING:] if x[0] > 0]
+            each = sorted(1000 * x[1] / x[0] for x in later)
+            halts = [x[6] for x in later if len(x) > 6]
+            still = 0
+            for x in reversed(lines[LOADING:]):
+                if x[1]:
+                    break
+                still += x[0]
+            found[name[:-len(".frames")]] = {
+                "middle": round(each[len(each) // 2], 1) if each else None,
+                "slowest": round(each[0], 1) if each else None,
+                "halt": max(halts) if halts else None,
+                "covered": sum(x[0] for x in lines) / 1000, "still": still}
     return found
 
 
+def pace(ran, found, asked, speed):
+    """Which games did not hand over pictures enough, which were too short a time in the
+    run to say, and the longest halt of each. ran: the real seconds each game was in it.
+    A line is only written when the game turns, so one that stands still to the end shows
+    by the time its lines do not cover."""
+    slow, unjudged, halts = {}, [], {}
+    for name, seconds in sorted(ran.items()):
+        r = found.get(name)
+        stood = seconds - (r["covered"] / speed if r else 0)
+        halt = [r["halt"], r["still"]] if r else []
+        if stood > STOOD:
+            halt.append((r["still"] if r else 0) + round(1000 * speed * stood))
+        halts[name] = max((h for h in halt if h is not None), default=None)
+        if stood > STOOD:
+            slow[name] = f"{stood:.0f} s after its last line"
+        elif r and r["still"] > 1000 * speed * STOOD:
+            slow[name] = f"no picture in its last {r['still'] / 1000:.0f} game seconds"
+        elif not r or r["middle"] is None:
+            unjudged.append(name)
+        elif r["middle"] < 0.95 * asked:
+            slow[name] = r["middle"]
+    return slow, unjudged, halts
+
+
 def end(program):
-    if game_clock.SPEED != 1:       # behind the launcher: end what it started too
+    if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
                        capture_output=True, check=False)
     program.terminate()
@@ -189,10 +254,12 @@ def end(program):
         program.wait()
 
 
-def close_all(closers):
+def close_all(closers, every=False):
     """Run each of these, whatever the others do: a game or a server left behind holds
-    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
-    stopped = None
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise; with
+    `every`, also the first failure of another kind. A fight's logs are whole by then, so
+    it is not lost to one."""
+    stopped = failed = None
     for close in closers:
         try:
             close()
@@ -200,10 +267,12 @@ def close_all(closers):
             print(f"closing failed: {error!r}")
             if not isinstance(error, Exception):
                 stopped = stopped or error
-    return stopped
+            failed = failed or error
+    return stopped or (failed if every else None)
 
 
 def run(a):
+    a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
@@ -216,6 +285,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
+    timed = {}          # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -225,6 +295,8 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
+        if game_clock.SPEED != 1 or os.environ.get("OPENBC_NO_DRAW"):
+            timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
     def program(name, *options):
@@ -263,7 +335,7 @@ def run(a):
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
 
-    joins = {"Alpha": 0, "Beta": 0}
+    joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 
     def log_of(name):
         """A log of its own for every time somebody joins."""
@@ -306,6 +378,15 @@ def run(a):
                 "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
+
+    def join_gamma():
+        """Somebody new, in the second copy after Beta has left it, from an address of
+        their own: whoever comes now gets the seat that is free."""
+        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
+                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", 40):
+            raise SystemExit("Gamma got no ship")
+        return gamma
 
     crowds = []
     try:
@@ -361,7 +442,9 @@ def run(a):
                 answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
             elif words[0] == "join":
                 name = words[1].lower()
-                if name == "alpha":
+                if name == "gamma":
+                    sides["gamma"] = join_gamma()
+                elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
                     beta = join_beta("choosing" in words)
@@ -441,6 +524,8 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "gamma":
+                answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
             elif a.manual:
@@ -501,13 +586,19 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
+        if about["no_draw"] or about["speed"]:
+            found = rates(a.out)
+            ran = {n: g.ended - g.began for n, g in timed.items()}
+            slow, unjudged, halts = pace(ran, found, float(about["no_draw"] or 64),
+                                         game_clock.SPEED)
+            for key, what in (("pictures", "middle"), ("slowest", "slowest")):
+                about[key] = {n: r[what] for n, r in found.items()}
+            about["halt ms"] = halts or {n: r["halt"] for n, r in found.items()}
         if about["speed"]:
-            about["pictures"] = rates(a.out)
-            slow = {n: r for n, r in about["pictures"].items()
-                    if r < 0.95 * float(about["no_draw"])}
-            about["kept up"] = bool(about["pictures"]) and not slow
+            about["not judged"] = unjudged
+            about["kept up"] = bool(timed) and not slow
             if not about["kept up"]:
-                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no pictures counted'}")
+                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
@@ -571,7 +662,7 @@ def present(scene):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
-        yield frozenset(there)
+        yield frozenset(there & {"Alpha", "Beta"})     # the grader reads only these
 
 
 def sound(steps, scene):
@@ -1027,7 +1118,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
     in_groups = {}
-    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names,
+    for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
                                         in_groups)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
@@ -1051,6 +1142,12 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    # What each screen saw over the whole run, not only at the end of a step. It can
+    # only take a match away.
+    unlike = world_check.against_originals(names[:-1], names[-1])
+    print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
+    if unlike and verdict == MATCHED:
+        verdict = INCONCLUSIVE
     notes = list(in_groups.values())
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:

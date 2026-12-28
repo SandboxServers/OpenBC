@@ -21,8 +21,8 @@
 #define STARBASE_TEAM    1      /* the defenders */
 
 /* How often the starbase has been made again: each time it has a new id, as on the
- * original, where its host takes the next of its own. These stay clear of what the first
- * player's ships and torpedoes use up in a round. */
+ * original, where its host takes the next of its own. They are in the first player's range:
+ * that player's client numbers its ships and torpedoes after the starbase it is told of. */
 #define NEW_STARBASE_STEP 0x1000
 static int g_made;
 
@@ -43,6 +43,22 @@ static bc_vec3_t any_direction(void)
     f32 turn = between(0.0f, 6.2831853f), z = between(-1.0f, 1.0f);
     f32 flat = sqrtf(1.0f - z * z);
     return (bc_vec3_t){ flat * cosf(turn), flat * sinf(turn), z };
+}
+
+/* The original's RandomOrientation: a turn by any angle about an axis drawn in three
+ * parts from -1000 to 999. It converts each as unsigned, so a part below zero comes out
+ * near 2^32 and outweighs the others; we draw the same. */
+static f32 axis_part(void)
+{
+    return (f32)(u32)(rand() % 2000 - 1000);
+}
+
+static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
+{
+    f32 c = cosf(angle), s = sinf(angle);
+    return bc_vec3_add(bc_vec3_add(bc_vec3_scale(v, c),
+                                   bc_vec3_scale(bc_vec3_cross(axis, v), s)),
+                       bc_vec3_scale(axis, bc_vec3_dot(axis, v) * (1.0f - c)));
 }
 
 void bc_server_ships_start(void)
@@ -66,12 +82,12 @@ void bc_server_ships_start(void)
      * original's came to rest 382 to 391 from the middle, in any direction. */
     bc_vec3_t out = any_direction();
     f32 off = between(381.0f, 392.0f);
-    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);
-    bc_vec3_t up = any_direction();             /* and any way up */
-    bc_vec3_t side = fabsf(up.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
-                                        : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
-    p->ship.up = up;
-    p->ship.fwd = bc_vec3_normalize(bc_vec3_cross(up, side));
+    bc_vec3_t axis = { axis_part(), axis_part(), axis_part() };
+    axis = bc_vec3_normalize(axis);
+    f32 angle = between(0.0f, 6.2831853f);      /* and any way up */
+    p->ship.fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);
+    p->ship.up = turned((bc_vec3_t){ 0.0f, 0.0f, 1.0f }, axis, angle);
+    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);     /* turned already */
 
     p->class_index = idx;
     p->has_ship = true;
@@ -108,7 +124,8 @@ static bool blind(const bc_peer_t *p)
     return false;
 }
 
-/* The attackers are team 0's ships. */
+/* The attackers are team 0's ships. One already fired at stays a target whatever team its
+ * player chooses then: the original's script takes a ship off its list only when it dies. */
 static void defend(bc_peer_t *p, f32 dt)
 {
     if (blind(p)) {
@@ -139,6 +156,13 @@ void bc_server_ships_tick(f32 dt)
     bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
     if (!g_game_ended && p->ship.dying_time <= 0.0f)
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
+}
+
+i32 bc_server_ships_object(void)
+{
+    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    if (p->state != PEER_IN_GAME) return 0;
+    return p->has_ship || p->ship.dying_time > 0.0f ? p->ship.object_id : 0;
 }
 
 bool bc_server_ships_owns(i32 id)

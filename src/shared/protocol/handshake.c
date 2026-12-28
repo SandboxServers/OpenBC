@@ -196,7 +196,7 @@ int bc_delete_player_ui_build(u8 *buf, int buf_size,
 int bc_delete_player_anim_build(u8 *buf, int buf_size,
                                  const char *player_name)
 {
-    /* Wire format: [0x18][name_len:u16][name:bytes]
+    /* Wire format: [0x18][name_len:u32][name:bytes]
      * Triggers a "Player X has left" floating notification on the client.
      *
      * The client loads data/TGL/Multiplayer.tgl and looks up "Delete Player"
@@ -208,13 +208,15 @@ int bc_delete_player_anim_build(u8 *buf, int buf_size,
     if (!player_name || player_name[0] == '\0') return -1;
 
     int name_len = (int)strlen(player_name);
-    int total = 3 + name_len;  /* opcode + u16 len + name bytes */
+    int total = 5 + name_len;  /* opcode + u32 len + name bytes */
     if (total > buf_size) return -1;
 
     buf[0] = BC_OP_DELETE_PLAYER_ANIM;
     buf[1] = (u8)(name_len & 0xFF);
     buf[2] = (u8)((name_len >> 8) & 0xFF);
-    memcpy(buf + 3, player_name, (size_t)name_len);
+    buf[3] = 0;
+    buf[4] = 0;
+    memcpy(buf + 5, player_name, (size_t)name_len);
     return total;
 }
 

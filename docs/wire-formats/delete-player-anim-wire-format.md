@@ -20,10 +20,12 @@ The message carries the player's name, which is formatted into the localized tem
 Offset  Size  Type     Field            Notes
 ------  ----  ----     -----            -----
 0       1     u8       opcode           Always 0x18
-1       var   stream   player_name      Player name (TGBufferStream encoded)
+1       4     i32      name_len         Length of the name, little-endian
+5       var   bytes    player_name      The name, not terminated
 ```
 
-The player name is encoded using the standard TGBufferStream format: a length-prefixed byte sequence containing the player's display name as it appears on the scoreboard.
+The name is the player's display name as it appears on the scoreboard. The original server
+sends `18 04 00 00 00 42 65 74 61` for "Beta".
 
 ---
 
