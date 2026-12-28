@@ -84,7 +84,7 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None, calibrate=False):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -102,7 +102,7 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False)
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
                                              None if about else name, calibrate)
         if said is not None:
-            said.append(out.getvalue().strip().split("\n")[-1])
+            said.append(out.getvalue().strip().split("\n")[line])
         return verdict
 
 
@@ -447,6 +447,10 @@ def main():
     check("and a run that was not says nothing", "assisted" in told("shields", helped), False)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    for changes, noted in (({"no_draw": "64"}, True), ({}, False)):
+        said = []
+        compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
+        check("drawn against undrawn is said", said[0].startswith("note: drawn and"), noted)
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)

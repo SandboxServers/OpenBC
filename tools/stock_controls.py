@@ -871,6 +871,11 @@ def compare(one, two, more=(), name=None, calibrate=False):
         values = {str(x.get(key)) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    drawn = [x.get("no_draw") is None for x in about if x]
+    if len(set(drawn)) > 1:    # no ground to refuse: see docs/guides/staged-fights.md
+        print(f"note: drawn and undrawn runs are held against each other: ours was "
+              f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
+              f"{len(drawn) - 1} runs of the original were drawn")
     if any(about):
         unfinished = [n for n, x, steps in zip(names, about, runs) if not x or not steps]
         if unfinished:
