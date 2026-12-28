@@ -13,6 +13,19 @@ void bc_updates_player_ready(int slot, bool on_modem);
 /* A player has a new ship. */
 void bc_updates_new_ship(int slot);
 
+/* The player of this seat is leaving while their ship burns: the others go on being
+ * told of it until it has burned out. Call while the seat still holds it. */
+void bc_updates_keep_wreck(int slot);
+
+/* Those ships go on burning and drifting. Call each tick, before bc_updates_tick(). */
+void bc_updates_wrecks_tick(f32 dt);
+
+/* Nothing more is said of the kept ship of this object id, or, with -1, of any. */
+void bc_updates_drop_wreck(i32 object_id);
+
+/* The same for all that were flown from a seat. */
+void bc_updates_drop_seat_wrecks(int slot);
+
 /* Push ships apart that run into each other, see bc_ships_bounce(). Call each tick, after
  * they have moved. */
 void bc_updates_bounce(f32 dt);

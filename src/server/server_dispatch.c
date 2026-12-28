@@ -773,6 +773,7 @@ static void send_owed_removals(void)
 
 static void delete_wreck(int slot, const char *why)
 {
+    bc_updates_drop_wreck(g_wrecks[slot].object_id);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
@@ -819,7 +820,10 @@ void bc_clear_seat_wreck(int slot)
         wreck = g_wrecks[slot].object_id;
         delete_wreck(slot, "seat given out");
     }
-    if (g_clear_wrecks) remove_old_ships(slot, wreck);
+    if (g_clear_wrecks) {
+        bc_updates_drop_seat_wrecks(slot);  /* its numbers are being deleted */
+        remove_old_ships(slot, wreck);
+    }
     g_due[slot] = 0;
 }
 
@@ -938,6 +942,7 @@ static void reset_round_for_restart(void)
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
     memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
+    bc_updates_drop_wreck(-1);
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
     /* g_used stays: a new connection meets its numbers again */
@@ -2610,6 +2615,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
             ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+        if (appearing)      /* its number may be that of a ship still burning */
+            bc_updates_drop_wreck(bhdr.object_id);
         if (appearing)
             clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
