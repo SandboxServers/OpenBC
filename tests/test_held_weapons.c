@@ -402,6 +402,45 @@ TEST(range_power_setting_and_wear_weaken_phasers)
     ASSERT(near(fire(second), near_by * 0.9f, near_by * 0.01f));
 }
 
+/* 700 from the bank: a Galaxy's banks sit some 1.3 forward. */
+TEST(a_beam_starts_only_within_the_maximum_range)
+{
+    face_off(0, 699, 0);
+    ASSERT(fire(1.5f) > 0.0f);
+    face_off(0, 703, 0);
+    ASSERT(fire(1.5f) == 0.0f);
+
+    /* One that fires already goes on beyond. */
+    face_off(0, 699, 0);
+    for (int i = 0; i < 90; i++)
+        bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target, STEP, NULL);
+    g_target.pos.y = 900.0f;
+    f32 beyond = 0.0f;
+    for (int i = 0; i < 30; i++)
+        beyond += bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target, STEP, NULL);
+    ASSERT(beyond > 0.0f);
+}
+
+TEST(a_power_plant_all_but_gone_feeds_no_beam)
+{
+    int entry = g_galaxy->ser_list.reactor_entry_idx;
+    ASSERT(entry >= 0);
+    const bc_ss_entry_t *reactor = &g_galaxy->ser_list.entries[entry];
+    f32 short_of = 1.0f / g_galaxy->power_output; /* the condition that gives 1 */
+
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 1.1f;
+    ASSERT(fire(1.5f) > 0.0f);
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 0.9f;
+    ASSERT(fire(1.5f) == 0.0f);
+    /* At low power a bank asks for less. */
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 0.9f;
+    g_shooter.phaser_level = 0;
+    ASSERT(fire(1.5f) > 0.0f);
+}
+
 TEST(banks_fire_until_their_charge_is_gone)
 {
     face_off(0, 30, 0);
@@ -620,6 +659,8 @@ TEST_MAIN_BEGIN()
     RUN(lumps_are_the_same_at_any_tick_rate);
     RUN(banks_keep_time_by_clocks_of_their_own);
     RUN(range_power_setting_and_wear_weaken_phasers);
+    RUN(a_beam_starts_only_within_the_maximum_range);
+    RUN(a_power_plant_all_but_gone_feeds_no_beam);
     RUN(banks_fire_until_their_charge_is_gone);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
