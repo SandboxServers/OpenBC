@@ -19,6 +19,7 @@ import collections
 import concurrent.futures
 import json
 import os
+import re
 import sys
 
 import compare_drawn
@@ -103,7 +104,14 @@ def judge(job):
             if len(reference) >= LEAST:
                 for run in valid(runs, step, server)[-MOST:]:
                     try:
-                        got[compare_drawn.grade(reference, run)[0]] += 1
+                        verdict, report = compare_drawn.grade(reference, run)
+                        # Runs of one kind only are compared (shields), which can leave
+                        # too few to say anything differs.
+                        held = re.search(r"(\d+) runs of the original \(", report)
+                        if verdict == stock_controls.DIFFERENT and held \
+                                and int(held.group(1)) < LEAST:
+                            verdict = "too few"
+                        got[verdict] += 1
                     except Exception as error:      # said, not counted as anything
                         got[f"not graded ({type(error).__name__})"] += 1
             out[step, server] = got
@@ -111,7 +119,8 @@ def judge(job):
 
 
 def said(grades, step):
-    short = {"MATCHED": "M", "INCONCLUSIVE": "I", "DIFFERENT": "D", "NO COMPARISON": "N"}
+    short = {"MATCHED": "M", "INCONCLUSIVE": "I", "DIFFERENT": "D", "NO COMPARISON": "N",
+             "too few": "F"}
     parts = []
     for server in SERVERS:
         got = grades.get((step, server)) or {}
@@ -187,7 +196,8 @@ and the steps before it. **Step** is what the counts reach; it says nothing abou
 the lists are only added to by hand.
 
 Grades are of the newest {MOST} runs of a step against earlier steps of the same server (M matched,
-I inconclusive, D different, N no comparison), original / ours.
+I inconclusive, D different, N no comparison, F different from fewer than {LEAST} runs of its kind,
+which says nothing), original / ours.
 
 Scenes by the step their counts reach: {', '.join(f'{k}: {tally[k]}' for k in (0, 1, 2, 3))}, of {len(order)}.
 
