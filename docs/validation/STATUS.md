@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**21 of 344 checks are closed.** 327 runs are on record.
+**21 of 344 checks are closed.** 333 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 21 | 12 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 19 | 14 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **165** | **155** | **6** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **163** | **157** | **6** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -104,6 +104,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. The original admits nobody once a round has ended, also after a restart (reopen, three runs), so these scenes cannot be flown on it; our letting them in is a wanted difference. |  |
+| MODE-09 | Send global chat from lobby, alive, dead and debrief with non-ASCII and maximum UI length | Global chat with a long line (150 letters) and accented text, alive, dead and after a round: same bytes to the same players (chatfoes, chatmates 1, three pairs each). Not tried: from the lobby, the UI's own length limit. |  |
+| MODE-10 | Team chat with allies, opponents, unassigned, dead, FFA and newly switched players | Allies and opponents, dead and after a round, Mission2: same recipients on three pairs each, except after a round where the original strays (original-defects.md). Not tried: unassigned, free for all, newly switched. |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | SPAWN-08 | Join while a ship enters, dies or exits between snapshot and ordinary forwarding | A newcomer who takes the seat of a player who just left, while that wreck is still on a screen, gets the same object number; that screen never lists the new ship, not even after the wreck is gone. Scene takeover: on the original 5 of 5 runs where the two overlapped (the original host does not list it either, and the newcomer's self-destruct then gives no new ship) and 4 of 4 visible where the wreck was gone first; ours 3 of 3 invisible with an overlap, and self-destruct gives a visible ship (differs, in the player's favour). takeoverlate (20 s later): visible 3 of 3 on both. The wreck stayed 5 to 16 s. Not tried: whether the unseen ship can hit others; a third watcher; a join while somebody dies or enters. Not changed: a remedy would be a wanted difference, for Steve to decide |  |
@@ -240,12 +242,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| db-cloaked-attacker | MODE-05 | 2026-12-28 | 41edf90+cloak 47f7c53d9706 | Inconclusive | While the attacker is cloaked, start firing again every 3 s and never stop firing, on both; its shields only recharge on both screens of both servers |
-| dc-cloaked-attacker | MODE-05 | 2026-12-28 | 41edf90+cloak 47f7c53d9706 | Inconclusive | While the attacker is cloaked, start firing again every 3 s and never stop firing, on both; its shields only recharge on both screens of both servers |
-| ea-two-attackers | MODE-05 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Two attackers on opposite sides, then one leaves: start firing once for each new target on both, no stop firing on either; the original also sends one at itself first, ours does not |
-| eb-two-attackers | MODE-05 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Two attackers on opposite sides, then one leaves: start firing once for each new target on both, no stop firing on either; the original also sends one at itself first, ours does not |
-| ec-two-attackers | MODE-05 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Two attackers on opposite sides, then one leaves: start firing once for each new target on both, no stop firing on either; the original also sends one at itself first, ours does not |
-| ra-thirty-four-rounds | END-11 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Thirty-four restarts: on both the last starbase is on both screens and takes damage. Ours used a number again after 32 (32 different of 35), the original never; no client minded |
 | rb-thirty-four-rounds | END-11 | 2026-12-28 | 354de6b starbase-cloak 781b2ebddcff | Inconclusive | Thirty-four restarts: on both the last starbase is on both screens and takes damage. Ours used a number again after 32 (32 different of 35), the original never; no client minded |
 | lab11-alone | LAB-11 | 2026-12-28 | 31c0e1b | Matched | Then three runs with no other fight or build on the PC (alone-0424 r2 and r3, alone-0429 r1; one game left open by another session, not flying): 18 Vor'cha tube intervals, 30.02 to 30.36 s, and the cannon pulses in the same place in the three within 0.10 s. The loaded runs have the same shortest and middle time, and a longer longest one |
 | rw1 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
@@ -260,3 +256,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | oa-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
 | ob-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
 | oc-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
+| pa-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
+| pb-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original; team chat after the round: the original gave it to the other player only (its script) |
+| pc-chatfoes | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
+| pa-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
+| pb-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original |
+| pc-chatmates | MODE-10 | 2026-12-28 | 40e3619 starbase-cloak c73f692363da | Inconclusive | Chat and team chat, alive, dead and after the round: each line to the same players as the original; team chat after the round: the original gave it to the other player only (its script) |

@@ -1767,5 +1767,55 @@
       {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 60, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "chatfoes": [{
+    "version": 1,
+    "about": "Chat and team chat between opponents, long and accented text, from a dead ship and after the round: who is sent what (MODE-09, MODE-10). Not graded.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat hello from alpha", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat hello from beta", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat café Zürich ¿qué? 100% [x] \\\\ end", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat long_abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat alpha to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat beta to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "teamchat from the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat to the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat dead but talking", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat side after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
+    ]
+  }],
+  "chatmates": [{
+    "version": 1,
+    "about": "As chatfoes with both on one team (MODE-09, MODE-10). Not graded.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat hello from alpha", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat hello from beta", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat café Zürich ¿qué? 100% [x] \\\\ end", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat long_abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat alpha to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat beta to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "teamchat from the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat to the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat dead but talking", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat side after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
+    ]
   }]
 }
