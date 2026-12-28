@@ -19,6 +19,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_lab                                            # noqa: E402
+from stock_controls import close_all                        # noqa: E402
 
 FAR = 20.0
 SIDES = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)
@@ -100,8 +101,9 @@ def measure(a):
             alpha.order(do="hold")
             watch(1)
     finally:
-        for g in reversed(games):
-            g.__exit__()
+        stopped = close_all([g.__exit__ for g in reversed(games)])
+        if stopped:
+            raise stopped
     points = []
     with open(path("server.log"), encoding="latin-1") as f:
         for line in f:
