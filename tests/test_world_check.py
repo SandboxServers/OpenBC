@@ -218,6 +218,50 @@ class WorldCheck(unittest.TestCase):
         self.assertEqual(self.missed(("beta",), there=[{"Alpha", "Beta"}] + [{"Alpha"}] * 3),
                          [])
 
+    def test_the_step_in_which_the_last_ship_dies(self):
+        def dies(view, number, t, s):
+            return {**s, "dead": "1"} if t >= 28 else s
+
+        def missed(cut):
+            steps = [{"began": T0 + a, "ended": T0 + a + 10, "alpha": {"ships": {
+                      "Alpha": {"at": [0, 0, 0], "age": 0.5,
+                                "dead": "1" if a >= 20 else "0"}}}}
+                     for a in (0, 10, 20, 30)]
+            with tempfile.TemporaryDirectory() as folder:
+                run(folder, dies)
+                for view in cut:
+                    path = os.path.join(folder, view + ".log")
+                    with open(path, encoding="latin-1") as f:
+                        lines = f.readlines()
+                    with open(path, "w", encoding="latin-1") as f:
+                        f.writelines(x for x in lines if float(x.split("\t")[1]) < T0 + 21)
+                with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
+                    json.dump(steps, f)
+                return world_check.unseen(folder, world_check.views_of(folder),
+                                          [{"Alpha", "Beta"}] * 4)
+        self.assertEqual(missed(()), [])
+        self.assertTrue(missed(("beta",)))
+        self.assertTrue(missed(("server",)))
+        self.assertTrue(missed(("alpha", "beta", "server")))
+
+    def test_a_round_that_ends_takes_the_ships_from_the_list(self):
+        def missed(said):
+            steps = [{"began": T0 + a, "ended": T0 + a + 10, "alpha": {"ships": {
+                      "Alpha": {"at": [0, 0, 0] if a < 20 else None, "age": 0.5}}}}
+                     for a in (0, 10, 20, 30)]
+            with tempfile.TemporaryDirectory() as folder:
+                run(folder, lambda view, number, t, s: None if t >= 25 else s)
+                if said:
+                    with open(os.path.join(folder, "alpha.log"), "a",
+                              encoding="latin-1") as f:
+                        f.write(f"99\t{T0 + 25.5:.3f}\tstate\tround over\n")
+                with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
+                    json.dump(steps, f)
+                return world_check.unseen(folder, world_check.views_of(folder),
+                                          [{"Alpha", "Beta"}] * 4)
+        self.assertEqual(missed(True), [])
+        self.assertIn("no telling", " ".join(missed(False)))
+
     def test_an_older_record_has_to_cover_what_the_others_do(self):
         def missed(cut):
             with tempfile.TemporaryDirectory() as folder:

@@ -2463,15 +2463,8 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     /* Parse transport envelope */
     bc_packet_t pkt;
     if (!bc_transport_parse(data, len, &pkt)) {
-        {
-            char hex[128];
-            int hpos = 0;
-            for (int j = 0; j < len && hpos < 120; j++)
-                hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos),
-                                  "%02X ", data[j]);
-            LOG_DEBUG("net", "Transport parse failed: len=%d decrypted=[%s]",
-                      len, hex);
-        }
+        /* Not what is in it: it may be somebody's password. */
+        LOG_DEBUG("net", "Transport parse failed: len=%d", len);
         return;
     }
 

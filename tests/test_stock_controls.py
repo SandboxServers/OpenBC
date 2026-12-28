@@ -380,6 +380,7 @@ RECORDS = [     # name, run.json, verdict
      MATCHED),
     ("at speed, one too slow",
      lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+    ("too slow, whatever is said of the speed", record(**{"kept up": False}), NO_COMPARISON),
     ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
      NO_COMPARISON),
     ("another reference build and a host error",

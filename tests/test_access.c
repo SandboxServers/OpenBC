@@ -140,6 +140,32 @@ TEST(an_empty_file_bans_nobody)
     ASSERT(!bc_ban_listed(address(127, 0, 0, 2)));
 }
 
+/* A name server that works for a while. */
+static bool g_answers;
+
+static bool found_sometimes(const char *name, u8 part[4])
+{
+    static const u8 there[4] = { 10, 0, 0, 9 };
+    (void)name;
+    if (g_answers) memcpy(part, there, sizeof(there));
+    return g_answers;
+}
+
+TEST(a_name_that_is_not_found_again_keeps_its_address)
+{
+    bc_ban_set_lookup(found_sometimes);
+    g_answers = true;
+    write_list("a.invalid\n");
+    bc_ban_refresh(BANLIST, true);
+    ASSERT(bc_ban_listed(address(10, 0, 0, 9)));
+    g_answers = false;
+    write_list("a.invalid\n10.0.0.1\n");
+    bc_ban_refresh(BANLIST, true);
+    remove(BANLIST);
+    ASSERT(bc_ban_listed(address(10, 0, 0, 9)));
+    ASSERT(bc_ban_listed(address(10, 0, 0, 1)));
+}
+
 TEST(a_list_put_back_bans_its_names_again)
 {
     start_counting();
@@ -195,6 +221,7 @@ TEST_MAIN_BEGIN()
     RUN(a_long_list_is_read_whole);
     RUN(a_file_that_cannot_be_read_keeps_the_list);
     RUN(an_empty_file_bans_nobody);
+    RUN(a_name_that_is_not_found_again_keeps_its_address);
     RUN(a_list_put_back_bans_its_names_again);
     RUN(the_password_is_compared_without_regard_to_case);
     RUN(a_password_is_compared_as_wide_characters);

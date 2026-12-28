@@ -85,6 +85,8 @@ static void unread(const char *path)
     if (g_ban_count > 0 && !g_unread)
         LOG_WARN("net", "Ban list: cannot read %s, the %d entries of before stay", path,
                  g_ban_count);
+    else if (!g_unread && strcmp(path, BC_BANLIST_DEFAULT) != 0)
+        LOG_WARN("net", "Ban list: cannot read %s, nobody is banned", path);
     g_unread = true;
 }
 
@@ -138,8 +140,13 @@ void bc_ban_refresh(const char *path, bool may_look_up)
                 if (strcmp(before[i].name, ban->name) == 0) old = &before[i];
             if (look || (may_look_up && !old)) {
                 ban->known = g_look_up(ban->name, ban->part);
-                if (!ban->known)
+                if (!ban->known && old && old->known) {
+                    LOG_WARN("net", "Ban list: no address found for %s, the one of before "
+                             "stays", ban->name);
+                    *ban = *old;
+                } else if (!ban->known) {
                     LOG_WARN("net", "Ban list: no address found for %s", ban->name);
+                }
             } else if (old) {
                 *ban = *old;
             } else {
@@ -152,7 +159,7 @@ void bc_ban_refresh(const char *path, bool may_look_up)
     }
     if (ferror(f)) whole = false;
     fclose(f);
-    if (!whole && had > 0) {
+    if (!whole) {
         free(g_bans);
         g_bans = before;
         g_ban_count = had;
