@@ -138,6 +138,43 @@ TEST(manifest_load_vanilla)
     ASSERT_EQ(m.version_hash, 0x7E0CE243);
 }
 
+/* A manifest of five folders, each with these subfolders. */
+static bool load_folders(bc_manifest_t *m, const char *subdirs)
+{
+    const char *path = "test_manifest_folders.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fprintf(f, "{\"version_string\": \"60\", \"directories\": [");
+    for (int i = 0; i < 5; i++)
+        fprintf(f, "%s{\"path\": \"d\", \"files\": [], \"subdirs\": %s}",
+                i ? ", " : "", subdirs);
+    fprintf(f, "]}");
+    fclose(f);
+    bool ok = bc_manifest_load(m, path);
+    remove(path);
+    return ok;
+}
+
+/* The four rounds' answers keep one level of folders, so a folder inside one is not
+ * asked for there; the last round's are all named by their path. */
+TEST(manifest_folders_in_folders_are_the_last_rounds)
+{
+    static bc_manifest_t m;
+    ASSERT(load_folders(&m, "[{\"name\": \"a\", \"subdirs\": [{\"name\": \"b\"}]}]"));
+    for (int i = 0; i < BC_MANIFEST_MULTIPLAYER; i++)
+        ASSERT_EQ_INT(m.dirs[i].subdir_count, 1);
+    ASSERT_EQ_INT(m.dirs[BC_MANIFEST_MULTIPLAYER].subdir_count, 2);
+    ASSERT(strcmp(m.dirs[BC_MANIFEST_MULTIPLAYER].subdirs[1].name, "a/b") == 0);
+}
+
+TEST(manifest_refuses_a_path_too_long_to_keep)
+{
+    static bc_manifest_t m;
+    ASSERT(!load_folders(&m,
+        "[{\"name\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"subdirs\": "
+        "[{\"name\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}]"));
+}
+
 TEST(manifest_dir_hashes)
 {
     static bc_manifest_t m;
@@ -231,6 +268,8 @@ TEST_MAIN_BEGIN()
 
     /* Manifest */
     RUN(manifest_load_vanilla);
+    RUN(manifest_folders_in_folders_are_the_last_rounds);
+    RUN(manifest_refuses_a_path_too_long_to_keep);
     RUN(manifest_dir_hashes);
     RUN(manifest_file_count);
     RUN(manifest_known_hashes);
