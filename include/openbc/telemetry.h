@@ -2,6 +2,7 @@
 #define OPENBC_TELEMETRY_H
 
 #include "openbc/types.h"
+#include "openbc/transport.h"
 
 /*
  * Telemetry: everything the program does, told as events to a place the operator names.
@@ -62,6 +63,9 @@ u64 bc_tel_new_trace(void);
 
 /* event must be a literal. slot is the player it is about, -1 for none. */
 void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int count);
+
+/* One transport message, as it is on the line. */
+void bc_tel_message(const char *event, int slot, const bc_transport_msg_t *m);
 
 /* Events told and events lost since the start. */
 u64 bc_tel_told(void);

@@ -58,7 +58,7 @@ TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
-TELEMETRY_SRC := src/shared/telemetry/telemetry.c
+TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c
 MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \

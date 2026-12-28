@@ -106,27 +106,6 @@ u32 bc_stel_conn(int slot)
     return slot >= 0 && slot < BC_SHIP_SLOTS ? g_conn_of[slot] : 0;
 }
 
-/* One transport message: what it is, and what game message it carries. */
-static void tell_message(const char *event, int slot, const bc_transport_msg_t *m)
-{
-    int len = m->payload_len;
-    bool game = m->type == BC_TRANSPORT_RELIABLE;
-    bool fragment = game && (m->flags & BC_RELIABLE_FLAG_FRAGMENT) != 0;
-    int opcode = game && !fragment && len > 0 ? m->payload[0] : -1;
-    const char *kind = bc_transport_type_name(m->type);
-    const char *name = opcode >= 0 ? bc_opcode_name((u8)opcode) : NULL;
-    /* A request to connect ends with the password, which is never told. */
-    int shown = len;
-    if (m->type == BC_TRANSPORT_CONNECT && shown > BC_CONNECT_PASSWORD_AT)
-        shown = BC_CONNECT_PASSWORD_AT;
-    TEL(event, slot,
-        TEL_N("type", m->type), TEL_N("flags", m->flags), TEL_N("seq", m->seq),
-        TEL_N("len", len), TEL_N("opcode", opcode), TEL_N("fragment", fragment),
-        TEL_N("reliable", m->type == BC_TRANSPORT_ACK ? 0 : (m->flags & 0x80) != 0),
-        TEL_S("kind", kind ? kind : "?"), TEL_S("name", name ? name : ""),
-        TEL_BYTES("bytes", m->payload, shown));
-}
-
 void bc_stel_packet_in(int slot, const bc_addr_t *from, const bc_packet_t *pkt, int len)
 {
     if (!bc_tel_on) return;
@@ -138,7 +117,7 @@ void bc_stel_packet_in(int slot, const bc_addr_t *from, const bc_packet_t *pkt, 
     TEL("net.packet.in", slot, TEL_N("len", len), TEL_N("msgs", pkt->msg_count),
         TEL_N("direction", pkt->direction), TEL_WHO("from", addr));
     for (int i = 0; i < pkt->msg_count; i++)
-        tell_message("msg.in", slot, &pkt->msgs[i]);
+        bc_tel_message("msg.in", slot, &pkt->msgs[i]);
 }
 
 void bc_stel_done(void)
@@ -164,7 +143,7 @@ void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent)
         TEL_N("msgs", ok ? parsed.msg_count : -1));
     if (ok)
         for (int i = 0; i < parsed.msg_count; i++)
-            tell_message("msg.out", slot, &parsed.msgs[i]);
+            bc_tel_message("msg.out", slot, &parsed.msgs[i]);
     bc_tel_cause(trace, conn);
 }
 

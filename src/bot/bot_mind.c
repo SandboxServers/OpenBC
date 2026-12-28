@@ -7,6 +7,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/ship_power.h"
 #include "openbc/tractor.h"
+#include "openbc/telemetry.h"
 
 #include <math.h>
 #include <string.h>
@@ -300,6 +301,8 @@ static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
     m->move = move;
     m->move_sec = sec;
     m->move_count++;
+    TEL("bot.move", -1, TEL_N("move", move), TEL_S("name", bot_move_name(move)),
+        TEL_N("seconds", sec), TEL_N("count", m->move_count), TEL_N("mind", (size_t)m & 0xffff));
 }
 
 /* Which move now: what presses first, else one of the ways of attacking. */

@@ -18,6 +18,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/ship_data.h"
 #include "openbc/track.h"
+#include "openbc/telemetry.h"
 #include "openbc/world.h"
 
 #include <signal.h>
@@ -611,6 +612,8 @@ static void fly(bot_t *b, u32 now, f32 dt)
     }
 }
 
+static void tell_view(const bot_t *b);
+
 static void bot_tick(bot_t *b, u32 now, f32 dt)
 {
     if (b->net.state == BOT_CLOSED && b->shown_state == BOT_CLOSED) return;
@@ -624,6 +627,42 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
     if (b->flying) fly(b, now, dt);
     else if (b->spawn_due && (i32)(now - b->spawn_at_ms) >= 0) spawn(b, now);
     bot_client_update(&b->net, now);      /* send what was just queued */
+    tell_view(b);
+}
+
+/* What this bot is and what it believes of every ship, each tick. */
+static void tell_view(const bot_t *b)
+{
+    if (!bc_tel_on) return;
+    const int slot = b->net.slot;
+    bc_tel_cause(0, 0);
+    if (b->flying) {
+        const bc_ship_state_t *s = &b->ship.st;
+        TEL("bot.ship", slot, TEL_WHO("bot", b->net.name), TEL_N("object", s->object_id),
+            TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
+            TEL_N("fx", s->fwd.x), TEL_N("fy", s->fwd.y), TEL_N("fz", s->fwd.z),
+            TEL_N("ux", s->up.x), TEL_N("uy", s->up.y), TEL_N("uz", s->up.z),
+            TEL_N("speed", s->speed), TEL_N("behavior", b->ship.behavior),
+            TEL_N("cloak_on", b->ship.cloak_on), TEL_N("move", b->mind.move));
+    }
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (!s->present) continue;
+        TEL("bot.view", slot, TEL_WHO("bot", b->net.name), TEL_OTHER(s->owner),
+            TEL_N("object", s->id), TEL_N("species", s->species),
+            TEL_N("x", s->pos[0]), TEL_N("y", s->pos[1]), TEL_N("z", s->pos[2]),
+            TEL_N("fx", s->fwd[0]), TEL_N("fy", s->fwd[1]), TEL_N("fz", s->fwd[2]),
+            TEL_N("speed", s->speed), TEL_N("cloak", s->cloak_bit),
+            TEL_N("exploding", s->exploding), TEL_N("made", s->made),
+            TEL_N("health_updates", s->health_updates),
+            TEL_N("transform_updates", s->transform_updates),
+            TEL_N("shield.front", s->shields_seen ? s->shields[0] : -1),
+            TEL_N("shield.rear", s->shields_seen ? s->shields[1] : -1),
+            TEL_N("shield.top", s->shields_seen ? s->shields[2] : -1),
+            TEL_N("shield.bottom", s->shields_seen ? s->shields[3] : -1),
+            TEL_N("shield.left", s->shields_seen ? s->shields[4] : -1),
+            TEL_N("shield.right", s->shields_seen ? s->shields[5] : -1));
+    }
 }
 
 /* --- Command line --- */
@@ -667,6 +706,9 @@ static void usage(void)
         "                       each address: on the same PC, use 127.0.0.2\n"
         "  --duration SEC       Leave after this long\n"
         "  -v                   More output\n"
+        "  --telemetry TO       Tell all the bots see and do to file:PATH or\n"
+        "                       http://HOST:PORT (also --telemetry-run, -machine,\n"
+        "                       -scene, -build, -user, -personal)\n"
         "\n"
         "In the game's chat, any player can type stop, circle, ram, come or\n"
         "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n",
@@ -711,6 +753,13 @@ int main(int argc, char **argv)
     int placed = 0;
     int duration = 0;
     bc_log_level_t level = LOG_INFO;
+    bc_tel_config_t tel = { .source = "bot" };
+    tel.run = getenv("OPENBC_TELEMETRY_RUN");
+    tel.machine = getenv("OPENBC_TELEMETRY_MACHINE");
+    tel.scene = getenv("OPENBC_TELEMETRY_SCENE");
+    tel.build = getenv("OPENBC_TELEMETRY_BUILD");
+    tel.password = getenv("OPENBC_TELEMETRY_PASSWORD");
+    tel.key = getenv("OPENBC_TELEMETRY_KEY");
 
     for (int i = 1; i < argc; i++) {
         const char *opt = argv[i];
@@ -720,10 +769,17 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
         bool ok = val != NULL;
         if (!val) { /* reported below */ }
         else if (strcmp(opt, "--join") == 0) join = val;
+        else if (strcmp(opt, "--telemetry") == 0) tel.sink = val;
+        else if (strcmp(opt, "--telemetry-user") == 0) tel.user = val;
+        else if (strcmp(opt, "--telemetry-run") == 0) tel.run = val;
+        else if (strcmp(opt, "--telemetry-machine") == 0) tel.machine = val;
+        else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
+        else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
         else if (strcmp(opt, "--name") == 0) name = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
@@ -769,6 +825,7 @@ int main(int argc, char **argv)
     if (!join) { usage(); return 2; }
 
     bc_log_init(level, NULL);
+    if (bc_tel_start(&tel)) LOG_INFO("bot", "Telemetry goes to %s", tel.sink);
     if (!bc_registry_load_dir(&g_reg, g_data)) {
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
@@ -874,7 +931,9 @@ int main(int argc, char **argv)
     }
     u32 started = bc_ms_now(), last = started, tracked = started;
     int opened = 0;
+    u64 ticks = 0;
     while (!g_stop) {
+        if (bc_tel_on) bc_tel_at(++ticks, (f32)(bc_ms_now() - started) / 1000.0f);
         /* One at a time, so slots follow the bots' order. */
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
@@ -909,6 +968,7 @@ done:
         if (g_bots[i].net.sock_open) bot_client_leave(&g_bots[i].net);
     if (capture_file) fclose(capture_file);
     bc_track_close();
+    bc_tel_stop(3000);
     bc_net_shutdown();
     return rc;
 }
