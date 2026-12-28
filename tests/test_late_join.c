@@ -500,7 +500,8 @@ TEST(a_client_creates_nothing_but_its_ship)
 
     bc_ship_state_t ship;
     u8 mine[512], other[512];
-    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0,
+                 (u8)bc_player_id_of(&g_player_ids, 1));
     int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
                                    g_system_table[g_system_index].key,
                                    mine, sizeof(mine));
@@ -711,6 +712,48 @@ TEST(a_joiner_while_the_starbase_burns)
     mission1();
 }
 
+/* A ship's third byte is its player's number: the sender's own goes on untouched, any
+ * other is replaced, and a late joiner gets the same bytes. */
+TEST(a_ship_is_made_only_in_its_senders_name)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_player_id_leave(&g_player_ids, 1, 0);      /* left, and back under another number */
+    const u8 number = (u8)bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+
+    bc_ship_state_t ship;
+    u8 mine[512], theirs[512];
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, number);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                   g_system_table[g_system_index].key,
+                                   mine, sizeof(mine));
+    ASSERT(len > 3);
+    ASSERT_EQ(mine[2], number);
+    for (int sent_as = 0; sent_as < 2; sent_as++) {
+        memcpy(theirs, mine, (size_t)len);
+        if (sent_as) theirs[2] = BC_HOST_PLAYER_ID;
+        p->has_ship = false;
+        p->object_id = -1;
+        bc_reliable_clear(heard);
+        bc_handle_payload(1, theirs, len);
+        ASSERT(heard->first != NULL);
+        ASSERT(memcmp(heard->first->data + 5, mine, (size_t)len) == 0 ||
+               memcmp(heard->first->data, mine, (size_t)len) == 0);
+        ASSERT_EQ(p->spawn_len, len);
+        ASSERT(memcmp(p->spawn_payload, mine, (size_t)len) == 0);
+    }
+    p->has_ship = false;
+    bc_reliable_clear(heard);
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -782,4 +825,5 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
     RUN(nothing_counts_while_the_starbase_burns);
     RUN(a_joiner_while_the_starbase_burns);
+    RUN(a_ship_is_made_only_in_its_senders_name);
 TEST_MAIN_END()

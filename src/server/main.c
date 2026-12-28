@@ -1054,8 +1054,7 @@ int main(int argc, char **argv)
                     if (clen > (int)sizeof(cpkt)) clen = (int)sizeof(cpkt);
                     memcpy(cpkt, rp->spawn_payload, (size_t)clen);
 
-                    /* Patch team byte and position */
-                    cpkt[2] = team_id;
+                    /* Patch position */
                     {
                         u32 bx, by, bz;
                         memcpy(&bx, &rp->ship.pos.x, 4);

@@ -1748,5 +1748,24 @@
       {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 60, "answer": "ordered", "look": "", "events": []}
     ]
+  }, {
+    "version": 2,
+    "about": "Eight seats in Mission5, bots on both teams, a restart in the middle, one player leaving and joining again, the bots leaving at the end (MODE-05, NET load). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "crowd 3 150 galaxy 300,0,0 0 Gamma 127.0.0.3", "watch": 6, "answer": "started", "look": "", "events": []},
+      {"do": "crowd 3 150 galaxy -300,0,0 1 Delta 127.0.0.13", "watch": 10, "answer": "started", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 10, "answer": "left", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "join Beta", "watch": 5, "answer": "joined", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 60, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
