@@ -12,8 +12,10 @@ acting together were added when it came into the repo.
 
 | File | What it is |
 |---|---|
-| [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why |
+| [checks.csv](checks.csv) | The checks: what to do, what to expect, how each stands, and why; how far a difference it showed has got |
 | [runs.csv](runs.csv) | One line for each experiment and check: builds, setup, result, evidence |
+| [audits.md](audits.md) | The four source audits, and when they and a closed check open again |
+| [stock-scatter.md](stock-scatter.md) | How much the original varies against itself |
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
@@ -38,7 +40,7 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
    `pair` and, from its `run.json`, `scene`, `data`, `pilot`, `helper` and `records`.
-   `reference_build` and `client_version` name the original server and client, with the
+   `reference_build` and `client_build` name the original server and client, with the
    digests `run.json` has of them. Without a scene `inputs`, `expected` and `tolerance`
    are filled in by hand.
 4. Set the status, run the two commands, and commit the tables together with the fix.
@@ -52,6 +54,34 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 | Inconclusive | Tried, and the evidence does not settle it |
 | Excluded | Shown to be out of reach in dedicated multiplayer |
 | Deviation | Different on purpose. Never counts as a match |
+
+## Differences
+
+A difference is told of as what it is now. The column `finding` of checks.csv, with the
+build in `build`:
+
+| Finding | Meaning | Check's status |
+|---|---|---|
+| `seen` | Seen with that build (or read from its code, then the text says so); not fixed | `Different`, or `In progress` if only part of it |
+| `fixed` | Fix in place with that build and covered by our own tests; not held against the original | `In progress` |
+| `checked` | Held against the original with that build in repeated pairs | `In progress` until the whole check is done, then `Matched` |
+
+The text says what was wrong in the past tense once it is fixed, and what is still to do.
+
+## A person in the pilot's place (LAB-04)
+
+Three runs with the pilot, then one with a person at Alpha's window, all on the original
+server, not minimized and shortly after a restart of the PC:
+
+```
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --manual --out m1
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --out p1
+python tools/stock_controls.py --compare p1 m1 --scatter p2 p3 --calibrate
+```
+
+The first takes `--manual`: the terminal says what to do and when, the person does it as
+they usually would. Without `--launcher` the last part, the clock helper's influence, can
+be tried the same way. `run_timing.py` does not apply to this scene.
 
 ## What counts as evidence
 

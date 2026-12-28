@@ -162,6 +162,24 @@ def show_first(one, two, clients, count):
     return found
 
 
+# A cut replay goes on this long past the difference, so that the same comparison still
+# sees it: it has to have lasted.
+PAST = LASTING + WINDOW
+
+
+def cut(source, out, start, until):
+    """Write the recording up to a time (seconds after start), to replay just that."""
+    kept = 0
+    with open(source, encoding="ascii") as f, open(out, "w", encoding="ascii",
+                                                   newline="\n") as g:
+        for line in f:
+            if not line.endswith("\n") or float(line.partition("\t")[0]) - start > until:
+                break
+            g.write(line)
+            kept += 1
+    return kept
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -171,6 +189,8 @@ def main():
     ap.add_argument("--first", type=int, default=8,
                     help="how many lasting differences to list, from the first on")
     ap.add_argument("--ship", type=lambda v: int(v, 0), help="show this ship over time")
+    ap.add_argument("--cut", metavar="OUT.tsv", help="write the recording up to the first "
+                    "lasting difference, to replay only that")
     a = ap.parse_args()
     theirs = list(load(a.stock))
     clients = [r for r in theirs if r[1] == "C>S"]
@@ -186,7 +206,12 @@ def main():
 
     print(f"first {end:.0f} s; not understood: {one[0].unread} | {two[0].unread}")
     if not silent:
-        show_first(one, two, clients, a.first)
+        found = show_first(one, two, clients, a.first)
+        if a.cut and found:
+            until = found[0][0] + PAST
+            n = cut(a.stock, a.cut, clients[0][0], until)
+            print(f"wrote {n} messages up to {until:.1f} s to {a.cut}: replay that, "
+                  "from a freshly started server, to see the first difference again")
 
     print("\nmessages to each client, original | ours")
     kinds = sorted({k[1:] for k in one[1]} | {k[1:] for k in two[1]})

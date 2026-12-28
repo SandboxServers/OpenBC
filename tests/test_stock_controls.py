@@ -23,18 +23,23 @@ def play(name):
     ships = {n: {"gear": {"power": ["100"] * 12}, "hull": 100.0, "shields": [100.0] * 6,
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
     score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
-    state = "flying"
+    state, bots = "flying", []
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
         if words[0] == "join":
             there.append(words[1])
-        elif words[0] == "leave":
+        elif words[0] in ("leave", "drop", "close"):
             there.remove(words[1])
             numbers[words[1]] += 1          # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
-            if who == "round":
+            if who not in NUMBERS and who != "round":      # a bot of a crowd
+                if what[0] == "here":
+                    bots.append(who)
+                elif who in bots:
+                    bots.remove(who)
+            elif who == "round":
                 state = "round over" if what[0] == "over" else "flying"
             elif what[0] == "hull" and what[1] == "falls":
                 ships[who]["hull"] -= 8.0
@@ -61,7 +66,8 @@ def play(name):
             step[n.lower()] = {
                 "silent": 0.5, "state": state, "map": "Multi3", "errors": [],
                 "messages": copy.deepcopy(heard[n]),
-                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]),
+                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
+                                    + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
                 "scores": " ".join(",".join(f"{numbers[x]}:{score[x][k]}" for x in there)
                                    for k in ("kills", "deaths", "points")),
                 "ships": {x: {"gear": " ".join(
@@ -78,7 +84,7 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -94,7 +100,7 @@ def compare(name, original, ours, *more, about=None, said=None):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
-                                             None if about else name)
+                                             None if about else name, calibrate)
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[-1])
         return verdict
@@ -444,10 +450,20 @@ def main():
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
+        if not any(r["events"] for r in versions[0]["steps"]):
+            continue                # only packets are looked at
         idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
                 if undone(run, i)[i]["alpha"] != run[i]["alpha"]
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]
         check(f"{name}: no step may come to nothing on both", idle, [])
+    # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
+    for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
+        check(f"calibrating against a run of {server}",
+              compare("shields", SHIELDS, SHIELDS, about=record(server=server), calibrate=True),
+              want)
+    check("a person can be asked every step of the manual scene",
+          [r["do"] for r in scenes.SCENES["manual"][-1]["steps"]
+           if r["do"] not in stock_controls.ASK], [])
     # A run whose runner died leaves logs and no records
     died = lambda i: {} if i == 1 else record()(i)
     check("a run that did not finish", compare("shields", SHIELDS, [], about=died), NO_COMPARISON)

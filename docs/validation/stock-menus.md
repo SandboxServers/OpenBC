@@ -1,7 +1,8 @@
 # What the original's multiplayer menus offer (LAB-06)
 
 Read from the original's scripts (`MultiplayerMenus.py`, `MissionMenusShared.py` and each
-mission's `...Menus.py`), not yet clicked through on a running game.
+mission's `...Menus.py`). On a running game only the way in from a cold start has been
+clicked through (`tools/stock_join.py`).
 
 ## Host
 
@@ -20,7 +21,7 @@ mission's `...Menus.py`), not yet clicked through on a running game.
 |---|---|---|---|
 | Time limit | none, 5 to 45 minutes in fives; Mission5 has no "none" | none; Mission5: 20 | `--time-limit`, any number |
 | Score limit | none, 1 to 10, shown as 10,000 to 100,000 points | none | `--frag-limit`, any number |
-| Player limit | 2 to 8 | 8 | `--max`, 1 to 9 seats with the server's own, default 6 |
+| Player limit | 2 to 8 | 8 | `--max`, 1 to 9 seats with the server's own, default 9, so 8 players |
 | Star system | 9: Multi1 to Multi7, Albirea, Poseidon | none: must be chosen | `--system`, default 1 |
 | Ship | the 15 that can be flown | none: must be chosen | the client's choice |
 | Team | Mission2, 3 and 5 | | the client's choice |

@@ -222,6 +222,67 @@ TEST(ramming_reaches_the_target_and_coming_stops_short)
     }
 }
 
+/* Three that attack one ship from the same side, and it flies at them: they still get to
+ * firing range, and nobody runs into anybody. In a game with people twelve of sixteen
+ * deaths were collisions, because they all flew straight at their target. */
+TEST(attackers_keep_clear_of_all_ships)
+{
+    static bot_ship_t s[3];
+    ASSERT(load_ships());
+    for (int moving = 0; moving < 2; moving++) {
+        bot_obstacle_t prey, o[3];
+        f32 least = 1e9f;
+        int in_range = 0;
+        memset(&prey, 0, sizeof(prey));
+        prey.pos = (bc_vec3_t){ 25.0f, 150.0f, 0.0f };
+        prey.vel = (bc_vec3_t){ 0.0f, moving ? -3.0f : 0.0f, 0.0f };
+        prey.radius = 4.0f;
+        prey.mass = 100.0f;
+        for (int i = 0; i < 3; i++) {
+            s[i] = *galaxy_at(25.0f * (f32)i, 0.0f, 0.0f);
+            s[i].behavior = BOT_ATTACK;
+        }
+        for (int tick = 0; tick < 12000; tick++) {
+            for (int i = 0; i < 3; i++) {
+                memset(&o[i], 0, sizeof(o[i]));
+                o[i].pos = s[i].st.pos;
+                o[i].vel = bc_vec3_scale(s[i].st.fwd, s[i].st.speed);
+                o[i].radius = bot_hull_reach(s[i].cls);
+            }
+            for (int i = 0; i < 3; i++) {
+                bot_obstacle_t others[3] = { prey, o[(i + 1) % 3], o[(i + 2) % 3] };
+                for (int k = 0; k < 3; k++) {
+                    f32 gap = bc_vec3_dist(others[k].pos, s[i].st.pos) - others[k].radius -
+                              bot_hull_reach(s[i].cls);
+                    if (gap < least) least = gap;
+                }
+                bot_ship_look_out(&s[i], others, 3);
+                bot_ship_fly(&s[i], &prey, 0.01f);
+                if (bc_vec3_dist(s[i].st.pos, prey.pos) < 60.0f) in_range++;
+            }
+            prey.pos = bc_vec3_add(prey.pos, bc_vec3_scale(prey.vel, 0.01f));
+        }
+        printf("    nearest %.1f, in range %d%%\n    ", (double)least, in_range / 360);
+        ASSERT(least > 1.0f);
+        ASSERT(in_range / 360 > 40);
+    }
+}
+
+TEST(orders_name_players_with_spaces)
+{
+    bot_behavior_t did;
+    char whom[32];
+    ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
+    ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
+    ASSERT(bot_parse_order("Bot2 circle Ann", "Bot2", &did, whom));
+    ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
+    ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
+    ASSERT(bot_parse_order("bot2 come ", "Bot2", &did, whom) && did == BOT_COME && !whom[0]);
+    ASSERT(!bot_parse_order("Bot attack Ann", "Bot2", &did, whom));
+    ASSERT(!bot_parse_order("Bot evasive manuvers", "Bot", &did, whom));
+    ASSERT(!bot_parse_order("", "Bot", &did, whom));
+}
+
 /* Too close to turn towards at full speed. */
 TEST(ramming_something_alongside_does_not_circle_it)
 {
@@ -910,6 +971,8 @@ TEST_MAIN_BEGIN()
     RUN(updates_place_the_ship_where_it_is);
     RUN(ramming_reaches_the_target_and_coming_stops_short);
     RUN(ramming_something_alongside_does_not_circle_it);
+    RUN(attackers_keep_clear_of_all_ships);
+    RUN(orders_name_players_with_spaces);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);

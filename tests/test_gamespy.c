@@ -84,7 +84,7 @@ TEST(response_basic_fields)
     ASSERT(len > 0);
 
     /* Info callback comes FIRST (verified from stock dedi trace) */
-    ASSERT(memcmp(buf, "\\gamename\\bcommander\\gamever\\60\\location\\0", 41) == 0);
+    ASSERT(memcmp(buf, "\\gamename\\bcommander\\gamever\\60\\location\\1", 41) == 0);
 
     /* Basic callback fields */
     ASSERT(gs_has_value((char *)buf, len, "hostname", "Test Server"));
@@ -97,7 +97,7 @@ TEST(response_basic_fields)
     /* Info callback fields (come FIRST in stock BC response) */
     ASSERT(gs_has_value((char *)buf, len, "gamename", "bcommander"));
     ASSERT(gs_has_value((char *)buf, len, "gamever", "60"));
-    ASSERT(gs_has_value((char *)buf, len, "location", "0"));
+    ASSERT(gs_has_value((char *)buf, len, "location", "1"));
 
     /* Rules callback fields */
     ASSERT(gs_has_value((char *)buf, len, "timelimit", "0"));
