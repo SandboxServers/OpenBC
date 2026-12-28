@@ -484,7 +484,9 @@ TEST(weapon_kill_emits_score_change)
         u8 pulse[64];
         int plen = bc_build_pulse_fire(pulse, sizeof(pulse),
                                       killer_ship_id + 7, 0x01,
-                                      1.0f, 0.0f, 0.0f,
+                                      /* from the cannon to the shuttle: a pulse
+                                       * flies the way its client says */
+                                      1.0f, -0.019f, 0.0245f,
                                       true, victim_ship_id);
         CHECK(plen > 0);
         CHECK(test_client_send_reliable(&killer, pulse, plen));
