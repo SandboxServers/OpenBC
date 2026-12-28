@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 468 runs are on record.
+**25 of 344 checks are closed.** 477 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 15 | 19 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 62 | 20 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 1 | 32 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **135** | **181** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **134** | **182** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -149,6 +149,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: one client delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
+| END-02 | Kill by each weapon, critical system, collision, self-destruct and environmental hit | The original leaves no hulk or wreck in multiplayer (DamageableObject.cpp#L1108) Torpedoes alone: nine pairs, three drawn, three undrawn, three at 4x (killtorpedo 2, read from the wire): same kill, death and points. Self-destruct and ramming are covered elsewhere (END-06, END-05). Not yet: critical system, environment, the wreck and return timed. |  |
 | END-04 | Two attackers contribute unequal and fractional damage, victim repairs, third lands final hit | Three pairs (assist 1, read from the wire): two damagers, unequal shares, the victim an idle program that dies or leaves: the same credit on both servers (362-371 and 300-305), a death and no kill, also when the damaged ship only leaves. Not tried: repairs between the hits, a kill by the last hitter, the credit cap, teams. |  |
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
 | END-06 | Contributor leaves, switches team, changes ship or dies before victim | Version 2 of contribdies and contribleaves, nine pairs each (three drawn, three undrawn, three at 4x; read from the wire). Damager dies first: same credit. Damager leaves first: the original credits them when the victim dies, ours did not; fixed on fix/leaver-credit and flown again, nine of nine. The version 1 pairs stay withdrawn. Not tried: changing team or ship first, team scores of one who left, a damager who returns before the death. |  |
@@ -270,15 +271,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| drawn3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | drawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
-| drawn3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | drawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
-| undrawn1-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
-| undrawn1-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
-| undrawn1-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
-| undrawn2-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
-| undrawn2-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
-| undrawn2-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
-| undrawn3-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
 | undrawn3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
 | undrawn3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
 | fast1-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
@@ -290,3 +282,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | fast3-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
 | fast3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
 | fast3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | fast: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| drawn1-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | drawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| drawn2-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | drawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| drawn3-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | drawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| undrawn1-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | undrawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| undrawn2-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | undrawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| undrawn3-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | undrawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| fast1-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | fast: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| fast2-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | fast: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| fast3-killed-by-torpedoes | END-02 | 2026-12-28 | a461862 leaver-credit 707011c15474 | Inconclusive | fast: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
