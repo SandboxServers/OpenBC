@@ -14,8 +14,9 @@ scripts only, not flown. A flown case names its check in `checks.csv`.
 | Several players damaged it | Each is given its share of the damage; the last shot's owner also gets the kill | The same | flown (END-04, END-06) |
 | A damager was destroyed first | Still credited | The same | flown (END-06) |
 | A damager left first | Still credited, under its number | The same | flown, nine pairs (END-06) |
-| A damager left and came back first | Credited to the old number; the new one starts at 0 | Credited to the returning player, who keeps the score (JOIN-22, deliberate) | source; ours has unit tests |
+| A damager left and came back first | Credited to the old number; the new one starts at 0 | Credited to the returning player, who keeps the score (JOIN-22, deliberate) | flown, three pairs (scene contribreturns) |
 | A damager's number was given to somebody else | The newcomer has the old number's entry | Pending damage is cleared for the number | source; not flown |
+| Two players of the same name, one of them gone | Two numbers, two scores | Scores are kept by name: the second is "Name1" while the first is there; if the first has left when the second comes back, the second gets the first's score (a limit of JOIN-22) | ours: read from the code; not flown |
 | A damager changed team first | Counts for the team they are on at the death | The same | flown, one pair (scene teamchange) |
 | Torpedoes of a player who has left | Hit and hurt, earn nobody anything | The same | flown (SPAWN-07) |
 | The victim left while damaged | A death, and the damagers are credited | The same | flown (END-06) |
