@@ -69,6 +69,7 @@ f32         g_game_time = 0.0f;
 f32         g_round_end_time = -1.0f;
 bool        g_team_mode = false;
 bool        g_accept_new_players = true;
+bool        g_dedi_listed = true;
 
 /* Win condition */
 bool g_game_ended = false;

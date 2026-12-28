@@ -678,13 +678,8 @@ int main(int argc, char **argv)
     /* mapname = game mode display (e.g. "DM"), system = system key (e.g. "Multi1").
      * Verified from stock trace + live client: Type column shows mapname,
      * Game Info panel shows system. */
-    if (g_team_mode && strstr(g_map_name, "Mission3") != NULL) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "FactionDM");
-    } else if (g_team_mode) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "TDM");
-    } else {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "DM");
-    }
+    snprintf(g_info.mapname, sizeof(g_info.mapname), "%s",
+             bc_gamespy_mission_name(g_map_name, g_team_mode));
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",

@@ -99,6 +99,7 @@ extern f32         g_round_end_time;
 extern bool        g_use_score_limit;
 extern bool        g_team_mode;
 extern bool        g_accept_new_players;
+extern bool        g_dedi_listed;        /* "Dedicated Server" in the query's players */
 
 extern bool             g_game_ended;
 
