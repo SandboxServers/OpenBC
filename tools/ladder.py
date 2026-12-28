@@ -155,6 +155,16 @@ class Ladder:
                 env["OPENBC_GAME_SPEED"] = str(json.load(f)[name]["speed"])
         labs = os.path.join(self.a.labs_root, f"stock-lab{lab}")
         stamp = time.strftime("%m%d%H%M%S")
+        if self.a.farm and step > 1:        # drawn runs stay here until the farm takes them
+            import farm_run
+            speed = int(env.get("OPENBC_GAME_SPEED") or 1)
+            began = time.time()
+            out, tries, rc = farm_run.fly(self.a.farm, folder, self.a.out,
+                                          f"{name}-s{step}-{stamp}-{k}", name, server, speed,
+                                          os.path.basename(folder), "accel")
+            print(f"  {os.path.basename(out)}: rc={rc} {time.time() - began:.0f} s, "
+                  f"try {tries}", flush=True)
+            return
         for attempt in range(1, 4):
             out = os.path.join(self.a.out, f"{name}-s{step}-{server}-{stamp}-{k}"
                                + (f"-again{attempt - 1}" if attempt > 1 else ""))
@@ -215,6 +225,7 @@ def main():
     ap.add_argument("--bins", nargs="*", default=[], help="folders of programs of earlier runs")
     ap.add_argument("--labs", required=True)
     ap.add_argument("--labs-root", default="B:/openbc")
+    ap.add_argument("--farm", help="hand steps 2 and 3 to the farm's scheduler, in this folder")
     ap.add_argument("--runs", type=int, default=3, help="runs a step and server")
     a = ap.parse_args()
     a.shared, a.out, a.bin = map(os.path.abspath, (a.shared, a.out, a.bin))
