@@ -103,7 +103,18 @@ Windows or hardware changes.
 
 ## What is shown, and what is not
 
-Measured on the scheduler's own PC over loopback: see the results file of the operations
-stream. **Not tried:** a second PC at all; a PC without the game ever installed (the game
-should need no registry key, since on this PC its key holds no values and it uses its own
-folder); a PC with nobody logged in; a network that loses packets; a virus scanner.
+Measured 2026-12-28 on the scheduler's own PC, worker and scheduler over loopback, three
+fights at once, joined with the join file as a new machine would be:
+
+- The game (14,222 files, 559 MB) reached the worker in about a minute; its folder is then
+  about 710 MB.
+- `qualify`: `controls`, `deaths` and `ram`, three runs on each server. Ours against the
+  farm's original 9 of 9 `MATCHED`, the farm's original against three runs flown the usual
+  way on the same PC 9 of 9 `MATCHED`.
+- `stop-worker.cmd` in the middle of a fight, and killing only the worker's process: no
+  game, server or runner was left either time.
+
+**Not tried:** a second PC at all; a PC without the game ever installed (the game should
+need no registry key, since on this PC its key holds no values and it uses its own folder);
+a PC with nobody logged in; the pause while somebody uses the machine; speed above 1 on
+the farm; the real network between two PCs; the firewall rule; a virus scanner.
