@@ -25,6 +25,8 @@ def main():
     check("nor the client's own connect",
           not answered([line("C>S", "127.0.0.2", 3)], "127.0.0.2"))
     check("nor a line half written", not answered(["1.0\tS>C"], "127.0.0.2"))
+    check("nor one with no packet yet",
+          not answered(["1.0\tS>C\t127.0.0.2:5000\t\n"], "127.0.0.2"))
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
