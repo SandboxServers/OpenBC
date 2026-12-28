@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 24 | 8 | 1 | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **277** | **57** | **1** | **2** | **1** |  | **2** |
+| **All** | **340** | **278** | **56** | **1** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -92,7 +92,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
-| END-06 | Contributor leaves, switches team, changes ship or dies before victim | A player who leaves from the menu is scored one death on the original and on ours, three pairs (scene late v2, build 96867fb; #216) |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
