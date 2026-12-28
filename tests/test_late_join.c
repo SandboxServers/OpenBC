@@ -1038,6 +1038,86 @@ TEST(an_owed_removal_is_dropped_when_its_number_is_used_again)
     ASSERT_EQ_INT(sent_then, 0);
 }
 
+/* A newcomer is given a seat whose wreck burns only when no other is free. */
+TEST(a_burning_seat_is_the_last_one_given)
+{
+    static bc_peer_mgr_t mgr;
+    memset(&mgr, 0, sizeof(mgr));
+    const bc_addr_t from = { 0x0100007F, 0x0500 };
+    bc_peers_add(&mgr, &from);                          /* the host's own seat */
+    float burning[BC_MAX_PLAYERS] = { 0.0f };
+    burning[1] = 9.0f;
+    ASSERT_EQ_INT(bc_peers_add_player(&mgr, &from, 3, 0, burning), 2);
+    burning[3] = 4.0f;                                  /* both left burn: the soonest */
+    ASSERT_EQ_INT(bc_peers_add_player(&mgr, &from, 3, 0, burning), 3);
+    ASSERT_EQ_INT(bc_peers_add_player(&mgr, &from, 3, 0, burning), 1);
+}
+
+/* The last file check of a newcomer to seat 1 comes in. */
+static void last_check_passed(void)
+{
+    u8 resp[10] = { BC_OP_CHECKSUM_RESP, 0xFF };
+    bc_transport_msg_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.payload = resp;
+    msg.payload_len = (int)sizeof(resp);
+    bc_handle_checksum_response(1, &msg);
+}
+
+/* Started only once the seat's wreck is gone, since its ship would have the number. */
+TEST(a_newcomer_waits_for_the_seats_wreck)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    const f32 now = g_game_time;
+    g_no_checksum = true;
+    lose_seat_one(0x3fffffff);
+    bc_forget_seat_wrecks(1);
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;
+    last_check_passed();
+    last_check_passed();                                /* asked again, it still waits */
+    bc_seat_wait_tick();
+    const int early = (int)g_peers.peers[1].state;
+    g_game_time = now + 60.0f;
+    bc_seat_wait_tick();
+    const int late = (int)g_peers.peers[1].state;
+
+    /* --keep-wrecks: started at once, as the original does */
+    g_game_time = now;
+    lose_seat_one(0x3ffffff0);
+    g_clear_wrecks = false;
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;
+    last_check_passed();
+    const int kept = (int)g_peers.peers[1].state;
+
+    g_no_checksum = false;
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    wreck_done(q);
+    ASSERT_EQ_INT(early, PEER_CHECKSUMMING_FINAL);
+    ASSERT_EQ_INT(late, PEER_LOBBY);
+    ASSERT_EQ_INT(kept, PEER_LOBBY);
+}
+
+/* One who leaves while waiting is not started afterwards. */
+TEST(a_newcomer_who_leaves_while_waiting_is_forgotten)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    const f32 now = g_game_time;
+    g_no_checksum = true;
+    lose_seat_one(0x3fffffff);
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;
+    last_check_passed();
+    g_peers.peers[1].state = PEER_EMPTY;
+    bc_seat_wait_tick();
+    g_game_time = now + 60.0f;
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;   /* somebody else, still checking */
+    bc_seat_wait_tick();
+    const int then = (int)g_peers.peers[1].state;
+    g_game_time = now;
+    g_no_checksum = false;
+    wreck_done(q);
+    ASSERT_EQ_INT(then, PEER_CHECKSUMMING_FINAL);
+}
+
 /* A wreck of seat 1, which the player in seat 2 has seen go; then how many times that
  * player is told to delete it. */
 static int wreck_removals(bool wanted, bool seat_was_free)
@@ -1069,6 +1149,8 @@ TEST(a_wreck_under_a_newcomers_number_is_removed_for_those_who_have_it)
     ASSERT_EQ_INT(wreck_removals(true, false), 1);
     ASSERT_EQ_INT(wreck_removals(true, true), 0);       /* never had the ship */
     ASSERT_EQ_INT(wreck_removals(false, false), 0);     /* --keep-wrecks */
+}
+
 /* The same when the wreck still burns where the new ship appears. */
 TEST(a_wreck_without_room_is_not_removed_under_its_successor)
 {
@@ -1164,5 +1246,8 @@ TEST_MAIN_BEGIN()
     RUN(an_owed_removal_is_dropped_when_its_number_is_used_again);
     RUN(a_wreck_under_a_newcomers_number_is_removed_for_those_who_have_it);
     RUN(a_wreck_without_room_is_not_removed_under_its_successor);
+    RUN(a_burning_seat_is_the_last_one_given);
+    RUN(a_newcomer_waits_for_the_seats_wreck);
+    RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);
 TEST_MAIN_END()

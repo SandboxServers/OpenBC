@@ -58,6 +58,10 @@ void bc_lose_leaving_ship(int slot);
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* How long the seat's last wreck may still burn on somebody's screen; 0 if it does not,
+ * and with --keep-wrecks. A newcomer is not started in the seat meanwhile: the new ship
+ * would have the wreck's number and its parts' numbers. */
+f32 bc_seat_wreck_seconds(int slot);
 /* Once a tick: whoever had no room for a wreck's removal is sent it now. */
 void bc_wrecks_tick(void);
 

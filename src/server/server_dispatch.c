@@ -655,6 +655,13 @@ void bc_forget_seat_wrecks(int slot)
     g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
+f32 bc_seat_wreck_seconds(int slot)
+{
+    if (!g_clear_wrecks || !g_wrecks[slot].object_id) return 0.0f;
+    f32 left = g_wrecks[slot].gone - g_game_time;
+    return left > 0.0f ? left : 0.0f;
+}
+
 void bc_clear_seat_wreck(int slot)
 {
     /* Due if it burns now, or did when the seat was given out: a screen that lags may
