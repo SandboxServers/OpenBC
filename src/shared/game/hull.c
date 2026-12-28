@@ -432,11 +432,12 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
     h->solid_low = (bc_vec3_t){ corner[0], corner[1], corner[2] };
 
     /* A cell of the shape longer than a cube, as the Warbird's are, fills all the cubes it
-     * reaches over, or the outside would get in between them. */
+     * reaches over, or the outside would get in between them. Its parts are a little
+     * shorter than a cube: as long as one, rounding could step over a cube. */
     const bc_vec3_t size = cell_size(h);
     int parts[3];
     for (int i = 0; i < 3; i++) {
-        f32 cubes = ceilf(axis(size, i) / cube);
+        f32 cubes = floorf(axis(size, i) / cube * 1.001f) + 1.0f;
         parts[i] = cubes < 1.0f ? 1 : cubes > (f32)cells[i] ? cells[i] : (int)cubes;
     }
     int count = h->cells[0] * h->cells[1] * h->cells[2];

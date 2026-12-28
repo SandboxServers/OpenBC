@@ -591,6 +591,15 @@ TEST(a_coarse_shape_has_no_gaps)
     }
     b.pos.y = 2.5f;
     ASSERT(!bc_hulls_touch(&a, &b, NULL));
+
+    /* Cells of exactly five cubes: every cube is solid all the same. */
+    h->low = (bc_vec3_t){ -1.5f, -1.5f, -1.5f };
+    h->high = (bc_vec3_t){ 1.5f, 1.5f, 1.5f };
+    bc_hull_build_solid(h);
+    int solid = 0, all = h->solid_cells[0] * h->solid_cells[1] * h->solid_cells[2];
+    for (int n = 0; n < all; n++) solid += h->solid[n / 8] >> (n % 8) & 1;
+    ASSERT_EQ_INT(h->solid_cells[0], 21);
+    ASSERT(solid >= 20 * 20 * 20);
 }
 
 /* A box of no size, or none that ends, is not one to make the shields of. */
