@@ -66,6 +66,7 @@ typedef struct {
     u8         cloak_state;
     bool       cloak_requested;  /* what the others are shown */
     bool       cloak_said;       /* last cloak bit accepted from the owner */
+    bool       cloak_waiting;    /* asked to cloak with a disabled device */
     f32        cloak_timer;
 
     /* Shield-delay window during cloak transitions (Issue #192).
