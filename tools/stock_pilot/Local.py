@@ -799,6 +799,9 @@ def Shapes():
             CELLS[:] = map(string.atoi, string.split(Order("cells", "")))
         global RAYS                 # more find parts too thin for the usual spacing
         RAYS = string.atoi(Order("rays", "40"))
+        if RAYS < 1:                # none would never finish a side
+            Log("shapes", "no rays", RAYS)
+            RAYS = 40
     iParts = CELLS[0] * CELLS[1] / 4 / DIGITS
     fEnd = time.time() + SLICE
     while time.time() < fEnd:
@@ -1126,6 +1129,7 @@ def Named(pShip, sName):
 #   chat TEXT          teamchat TEXT          selfdestruct
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
+#   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
     if sWhat in ("chat", "teamchat"):
@@ -1176,6 +1180,16 @@ def Act(pShip, sWhat, lArgs):
         pShip.SetTranslateXYZ(string.atof(lArgs[0]), string.atof(lArgs[1]),
                               string.atof(lArgs[2]))
         pShip.UpdateNodeOnly()
+    elif sWhat == "beside":             # the same, from where another ship is
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                vAt = pOther.GetWorldLocation()
+                pShip.SetTranslateXYZ(vAt.x + string.atof(lArgs[1]),
+                                      vAt.y + string.atof(lArgs[2]),
+                                      vAt.z + string.atof(lArgs[3]))
+                pShip.UpdateNodeOnly()
+                return "done"
+        return "no such ship"
     elif sWhat == "fly":
         g_fSpeed = string.atof(lArgs[0]) / 100.0
     elif sWhat == "turn":

@@ -48,7 +48,8 @@ value, `points` are score points. Only numbers that something happened to are co
 - **Points are not a number with a tolerance.** One kill scores anything within some
   hundred points, in the match up to 1088, against 35 allowed. A value near any one run
   of the original passes; where the runs are further apart than 35 the step is unclear,
-  and a scene with kills stays `INCONCLUSIVE` however many pairs are flown. Comparing
+  and in the runs recorded here a scene with kills stays `INCONCLUSIVE`, its widest range
+  being over 35; other runs of the original can close one either way. Comparing
   points needs a rule about the range of many runs, or what goes into them (damage),
   before those scenes can close a check.
 - **Shields vary more than the 4 points allowed** where the shield switch was kept back

@@ -125,6 +125,7 @@ typedef struct {
      * and inside it (bc_hull_build_solid) */
     bc_vec3_t solid_low;
     int       solid_cells[3];
+    f32       solid_cube;           /* the side of one */
     u8        solid[BC_SOLID_MAX_CELLS / 8];
 } bc_hull_shape_t;
 

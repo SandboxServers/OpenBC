@@ -16,10 +16,14 @@
 #include <math.h>
 #include <stdlib.h>
 
+#ifndef TB_PORT        /* set apart to run several copies at once */
 #define TB_PORT      29980
+#endif
+#define TB_TEXT_(n)  #n
+#define TB_TEXT(n)   TB_TEXT_(n)
 #define TB_MANIFEST  "tests/fixtures/manifest.json"
 #define TB_GAME_DIR  "tests/fixtures/"
-#define TB_HOST_PORT 29981
+#define TB_HOST_PORT (TB_PORT + 1)
 #define TB_ANSWERS   "manifests/vanilla-1.1-answers.txt"
 #define TB_STOCK_MANIFEST "manifests/vanilla-1.1.json"
 
@@ -276,7 +280,7 @@ TEST(orders_name_players_with_spaces)
     char whom[32];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
-    ASSERT(bot_parse_order("Bot2 circle Ann", "Bot2", &did, whom));
+    ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
     ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
     ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
     ASSERT(bot_parse_order("bot2 come ", "Bot2", &did, whom) && did == BOT_COME && !whom[0]);
@@ -645,7 +649,8 @@ TEST(joins_word_for_word_like_a_stock_client)
     ASSERT(bc_socket_open_at(&h.sock, htonl(0x7F000001), TB_HOST_PORT));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    ASSERT(bot_resolve("127.0.0.1:29981", &addr));
+    ASSERT(bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr));
+    addr.port = htons(TB_HOST_PORT);
     ASSERT(bot_client_open(&bot, &addr));
 
     for (u32 start = bc_ms_now(); bc_ms_now() - start < 3500; Sleep(5)) {
@@ -819,6 +824,33 @@ static int health(i32 id)
     return n > 0 ? sum / n : -1;
 }
 
+/* Is it hurt beyond a scratch, which would be mended in a moment? A ram at speed takes
+ * about 9 points off the hull alone. */
+static bool is_hurt(i32 id, int points_before)
+{
+    int parts;
+    return health_points(id, &parts) <= points_before - 5;
+}
+
+/* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
+ * where she says she is, and may come to rest just as the two touch, which hurts nobody:
+ * then she comes again. */
+static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
+{
+    int parts;
+    const int before = health_points(other_id, &parts);
+    if (!ann_rams(own_id, other_id, speed, force)) return false;
+    for (int wait = 0; wait < 125 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
+        if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
+        for (int wait = 0; wait < 100; wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
+        for (int wait = 0; wait < 100 && !is_hurt(other_id, before); wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
+    }
+    return is_hurt(other_id, before);
+}
+
 /* The bot's own record says the hull of a ship was damaged. */
 static bool track_shows_hull_loss(const char *ship_name)
 {
@@ -855,7 +887,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 68));
+    CHECK(bot_start("idle", 95));      /* time for a few rams that hurt nobody */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -868,7 +900,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(health(bot_ship) == 255);
 
     /* Rammed once: hurt, still there. */
-    CHECK(ann_rams(ann_ship, bot_ship, 3.5f, 400.0f));
+    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
     pump(2500);
     CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
     CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
@@ -922,11 +954,10 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2000);
     before = health(bot_ship2);
     CHECK(before == 255);
-    CHECK(ann_rams(ann_ship2, bot_ship2, 3.5f, 400.0f));
-    WITHIN(2500, health(bot_ship2) < before);
+    CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
     /* Leaves without being timed out. */
-    WITHIN(45000, g_ann.goodbyes[3] == 1);
+    WITHIN(80000, g_ann.goodbyes[3] == 1);
     WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
@@ -953,7 +984,7 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     memset(&bot, 0, sizeof(bot));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    bool opened = bot_resolve("127.0.0.1:29980", &addr) &&
+    bool opened = bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr) &&
                   bot_client_open(&bot, &addr);
     for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
          bot.state != BOT_CLOSED && bc_ms_now() - start < 5000; Sleep(5))

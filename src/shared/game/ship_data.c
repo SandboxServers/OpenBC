@@ -152,7 +152,7 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
         total *= h->cells[i];
         if (total > BC_HULL_MAX_CELLS) return false;
     }
-    if (h->high.x <= h->low.x || h->high.y <= h->low.y || h->high.z <= h->low.z ||
+    if (!bc_hull_box_ok(h->low, h->high) ||
         json_array_len(rows) != (size_t)h->cells[2])
         return false;
     int layer = h->cells[0] * h->cells[1];
@@ -167,6 +167,10 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
     }
     h->has_shield_box = load_vec3(json_get(obj, "shield_low"), &h->shield_low) &&
                         load_vec3(json_get(obj, "shield_high"), &h->shield_high);
+    if (h->has_shield_box && !bc_hull_box_ok(h->shield_low, h->shield_high)) {
+        fprintf(stderr, "ship_data: a shield box of no size: the hull's is used\n");
+        h->has_shield_box = false;
+    }
     h->known = true;
     return true;
 }

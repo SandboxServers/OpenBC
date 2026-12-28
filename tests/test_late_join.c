@@ -181,7 +181,7 @@ TEST(a_number_given_again_has_no_old_entry)
     g_info.maxplayers = 9;
     g_gone_scores[BC_FIRST_PLAYER_ID].listed = true;
 
-    const bc_addr_t from = { htonl(0x7F000001), htons(5) };
+    const bc_addr_t from = { 0x0100007F, 0x0500 };
     bc_handle_connect(&from, 1);
     ASSERT(!g_gone_scores[BC_FIRST_PLAYER_ID].listed);
 }

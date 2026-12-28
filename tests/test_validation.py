@@ -96,6 +96,14 @@ def main():
         one = {**check(status), "finding": finding, "build": build}
         found = validation.problems([one], [])
         results.append((name, (not found) == want, found))
+    three = [run("s1"), run("s2"), run("s3")]     # all of build abc
+    for name, finding, build, want in (
+            ("closed on the build that was checked", "checked", "abc", True),
+            ("checked on a build that has no runs", "checked", "def", False),
+            ("Matched with its fix not checked", "fixed", "abc", False)):
+        found = validation.problems(
+            [{**check("Matched"), "finding": finding, "build": build}], three)
+        results.append((name, (not found) == want, found))
     for name, runs, want in CASES:
         found = validation.problems([check("Matched")], runs)
         results.append((name, (not found) == want, found))
