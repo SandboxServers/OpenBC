@@ -31,7 +31,8 @@ SERVERS = ("stock", "ours")
 LEAST, MOST = 3, 10
 STALL = 5000    # game ms: a longer halt while flying is a fault of the PC, not a run to count
 # Why a scene stays where it is, whatever is flown.
-NEVER = {"manual": "a person plays it at the screen"}
+NEVER = {"manual": "a person plays it at the screen",
+         "cloakorder": "it orders the host to damage a part, which only the original takes"}
 # Why a scene stays at speed 1.
 SLOW = {"restartwreck": "the restart halts every game about 2.7 game s at 4x",
         "match": "halts break its limit under load even at 2x"}
