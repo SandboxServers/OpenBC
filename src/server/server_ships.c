@@ -83,6 +83,7 @@ void bc_server_ships_start(void)
     bc_vec3_t out = any_direction();
     f32 off = between(381.0f, 392.0f);
     bc_vec3_t axis = { axis_part(), axis_part(), axis_part() };
+    if (axis.x + axis.y + axis.z <= 0.0f) axis.z = 1.0f;     /* no part is below zero */
     axis = bc_vec3_normalize(axis);
     f32 angle = between(0.0f, 6.2831853f);      /* and any way up */
     p->ship.fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);

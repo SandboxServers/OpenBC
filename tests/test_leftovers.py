@@ -33,9 +33,16 @@ def main():
             left.kill()
             left.wait()
     check("one that was there before is not new",
-          leftovers.new_ones({5: ["/a/x", ""]}, {5: ("/a/x", "")}, ["/a"]) == [])
+          leftovers.new_ones({5: ["/a/x", "", "1"]}, {5: ("/a/x", "", "1")}, ["/a"]) == [])
+    check("nor one that has since gone elsewhere",
+          leftovers.new_ones({5: ["/a/x", "/a", "1"]}, {5: ("/a/x", "/a/sub", "1")},
+                             ["/a"]) == [])
+    check("the same number and program started later is",
+          leftovers.new_ones({5: ["/a/x", "", "1"]}, {5: ("/a/x", "", "2")},
+                             ["/a"]) == [(5, "/a/x")])
     check("the same number for another program is",
-          leftovers.new_ones({5: ["/a/y", ""]}, {5: ("/a/x", "")}, ["/a"]) == [(5, "/a/x")])
+          leftovers.new_ones({5: ["/a/y", "", "1"]}, {5: ("/a/x", "", "1")},
+                             ["/a"]) == [(5, "/a/x")])
     check("a folder's name is not a beginning",
           not leftovers.under("/ab/x", ["/a"]) and leftovers.under("/a/x", ["/a"]))
     print(f"{sum(results)}/{len(results)} passed")

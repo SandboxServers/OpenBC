@@ -25,6 +25,7 @@ typedef struct {
 static ban_t *g_bans;
 static int    g_ban_count, g_ban_room;
 static u32   g_looked;                  /* the file whose names were last looked up */
+static bool  g_unread;                  /* said once that the file cannot be read */
 
 static bool look_up(const char *name, u8 part[4])
 {
@@ -79,17 +80,30 @@ static char *next_line(FILE *f, char *line, int size)
     return line;
 }
 
+static void unread(const char *path)
+{
+    if (g_ban_count > 0 && !g_unread)
+        LOG_WARN("net", "Ban list: cannot read %s, the %d entries of before stay", path,
+                 g_ban_count);
+    g_unread = true;
+}
+
+/* A list that cannot be read, for a moment or for good, leaves the one of before in
+ * force: only a file that is there and empty bans nobody. The original bans nobody
+ * when its file is gone. */
 void bc_ban_refresh(const char *path, bool may_look_up)
 {
-    FILE *f = path ? fopen(path, "r") : NULL;
+    if (!path) return;
+    FILE *f = fopen(path, "r");
     if (!f) {
-        g_ban_count = 0;
+        unread(path);
         return;
     }
     ban_t *before = g_bans;
-    int had = g_ban_count;
+    int had = g_ban_count, had_room = g_ban_room;
     g_bans = NULL;
     g_ban_count = g_ban_room = 0;
+    bool pending = false, whole = true;     /* a name not yet looked up; all read */
 
     char buf[NAME_MAX_LEN + 8], *line;
     u32 mark = 2166136261u;             /* FNV-1a of the lines: has the file changed? */
@@ -107,6 +121,7 @@ void bc_ban_refresh(const char *path, bool may_look_up)
             ban_t *grown = realloc(g_bans, sizeof(*grown) * (size_t)room);
             if (!grown) {
                 LOG_ERROR("net", "Ban list: no memory past %d entries", g_ban_count);
+                whole = false;
                 break;
             }
             g_bans = grown;
@@ -118,22 +133,37 @@ void bc_ban_refresh(const char *path, bool may_look_up)
             ban->known = true;
         } else if (host_name(line)) {
             snprintf(ban->name, sizeof(ban->name), "%s", line);
-            if (look) {
+            const ban_t *old = NULL;
+            for (int i = 0; i < had && !old; i++)
+                if (strcmp(before[i].name, ban->name) == 0) old = &before[i];
+            if (look || (may_look_up && !old)) {
                 ban->known = g_look_up(ban->name, ban->part);
                 if (!ban->known)
                     LOG_WARN("net", "Ban list: no address found for %s", ban->name);
+            } else if (old) {
+                *ban = *old;
             } else {
-                for (int i = 0; i < had; i++)
-                    if (strcmp(before[i].name, ban->name) == 0) *ban = before[i];
+                pending = true;
             }
         } else {
             continue;                   /* empty, a comment, or no name of anything */
         }
         g_ban_count++;
     }
+    if (ferror(f)) whole = false;
     fclose(f);
+    if (!whole && had > 0) {
+        free(g_bans);
+        g_bans = before;
+        g_ban_count = had;
+        g_ban_room = had_room;
+        unread(path);
+        return;
+    }
     free(before);
-    if (look) g_looked = mark;
+    g_unread = false;
+    if (pending) g_looked = 0;          /* look them up as soon as it may be done */
+    else if (look) g_looked = mark;
 }
 
 bool bc_ban_listed(u32 ip)
@@ -155,14 +185,48 @@ static unsigned lower(unsigned c)
     return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
 }
 
+/* The next character of the configured password as UTF-16 units. Bytes that are no
+ * UTF-8 are taken one for one, as a Windows command line gives its letters. */
+static int next_units(const u8 **at, unsigned unit[2])
+{
+    const u8 *s = *at;
+    unsigned c = s[0];
+    int more = c >= 0xF0 && c <= 0xF4 ? 3 : c >= 0xE0 && c <= 0xEF ? 2
+               : c >= 0xC2 && c <= 0xDF ? 1 : 0;
+    int got = 0;
+    unsigned point = c & (0x7Fu >> (more + 1));
+    while (got < more && (s[got + 1] & 0xC0) == 0x80) {
+        point = point << 6 | (s[got + 1] & 0x3Fu);
+        got++;
+    }
+    if (more > 0 && got == more) {
+        c = point;
+        *at = s + more + 1;
+    } else {
+        *at = s + 1;
+    }
+    if (c < 0x10000) {
+        unit[0] = c;
+        return 1;
+    }
+    unit[0] = 0xD800 + ((c - 0x10000) >> 10);
+    unit[1] = 0xDC00 + ((c - 0x10000) & 0x3FF);
+    return 2;
+}
+
 bool bc_password_matches(const char *wanted, const u8 *given, int len)
 {
     if (!wanted || !wanted[0]) return true;
 
+    /* Wide against wide, as the original: only A to Z are the same in either case. */
     int at = 0;
-    for (const char *w = wanted;; w++, at += 2) {
-        unsigned c = at + 1 < len ? (unsigned)given[at] | (unsigned)given[at + 1] << 8 : 0;
-        if (lower(c) != lower((u8)*w)) return false;
-        if (!*w) return true;
+    for (const u8 *w = (const u8 *)wanted;;) {
+        unsigned unit[2] = { 0, 0 };
+        int units = *w ? next_units(&w, unit) : 1;
+        for (int i = 0; i < units; i++, at += 2) {
+            unsigned c = at + 1 < len ? (unsigned)given[at] | (unsigned)given[at + 1] << 8 : 0;
+            if (lower(c) != lower(unit[i])) return false;
+        }
+        if (!unit[0]) return true;
     }
 }

@@ -596,9 +596,9 @@ def run(a):
             about["halt ms"] = halts or {n: r["halt"] for n, r in found.items()}
         if about["speed"]:
             about["not judged"] = unjudged
-            about["kept up"] = bool(timed) and not slow
+            about["kept up"] = not slow and len(timed) > len(unjudged)
             if not about["kept up"]:
-                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
+                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
@@ -653,8 +653,9 @@ def number(s, name):
     return None
 
 
-def present(scene):
-    """The players who are in the game at each step of a scene."""
+def present(scene, everyone=False):
+    """The players who are in the game at each step of a scene: those the grader reads,
+    or everyone who has a game."""
     there = set(scene["players"])
     for rule in scene["steps"]:
         words = rule["do"].split()
@@ -662,7 +663,8 @@ def present(scene):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
-        yield frozenset(there & {"Alpha", "Beta"})     # the grader reads only these
+        yield frozenset(there & ({"Alpha", "Beta", "Gamma"} if everyone
+                                 else {"Alpha", "Beta"}))
 
 
 def sound(steps, scene):
@@ -1062,8 +1064,12 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if any(x.get("kept up") is False for x in about if x):
-        return refuse("a run could not keep up with its speed")
+    if any(x.get("speed") and x.get("kept up") is not True for x in about if x):
+        return refuse("a run could not keep up with its speed, or nothing shows that it did")
+    for run, x in zip(names, about):
+        if x and x.get("not judged"):
+            print(f"note: {run}: in it too short a time to tell whether it kept up: "
+                  + ", ".join(x["not judged"]))
     if any(about):
         unfinished = [n for n, x, steps in zip(names, about, runs) if not x or not steps]
         if unfinished:
@@ -1144,11 +1150,16 @@ def compare(one, two, more=(), name=None, calibrate=False):
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
     # What each screen saw over the whole run, not only at the end of a step. It can
     # only take a match away.
-    unlike = world_check.against_originals(names[:-1], names[-1])
+    unlike = world_check.against_originals(names[:-1], names[-1],
+                                           list(present(scene, True)),
+                                           about[0].get("other") == "bot")
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if any(world_check.untimed(n) for n in names):
+        notes.append("older recording: what was seen is only known to cover what the "
+                     "other records do")
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
         notes.append(f"assisted: the original's host stepped over {helped} script errors")

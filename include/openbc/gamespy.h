@@ -74,6 +74,12 @@ typedef void (*bc_gamespy_send_fn)(void *ctx, const u8 *data, int len);
 int bc_gamespy_answer(const bc_server_info_t *info, const u8 *query, int query_len,
                       bc_gamespy_send_fn send, void *ctx);
 
+/* A challenge and its end: a longer one gets no validation. */
+#define BC_GAMESPY_CHALLENGE_MAX 64
+
+/* Does the answer to this query carry a validation reply? */
+bool bc_gamespy_validates(const u8 *query, int query_len);
+
 /* The short name the server browser shows for a mission script, as the stock
  * missions name themselves; "TDM" or "DM" for another one. */
 const char *bc_gamespy_mission_name(const char *script, bool team);

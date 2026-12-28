@@ -87,9 +87,10 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
 /* Check if a packet came from a known master address. */
 bool bc_master_is_from_master(const bc_master_list_t *ml, const bc_addr_t *from);
 
-/* Mark a master as verified (registered) if not already.
- * Returns the hostname if newly verified, NULL otherwise. */
-const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from);
+/* Mark a master as verified (registered) if not already, when a validation reply to it
+ * was built and sent. Returns the hostname if newly verified, NULL otherwise. */
+const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from,
+                                    bool answered);
 
 /* Record a \status\ query from a master. Increments status_checks counter.
  * Returns the hostname if this is the first status check (= master listed us),

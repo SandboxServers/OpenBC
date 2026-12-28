@@ -179,7 +179,7 @@ bool bc_parse_host_msg(const u8 *payload, int len);
 bool bc_parse_request_obj(const u8 *payload, int len, i32 *out);
 
 /* DeletePlayerAnim (0x18) -- player join/leave floating notification.
- * Wire: [0x18][name_len:u16 LE][name:bytes]
+ * Wire: [0x18][name_len:i32 LE][name:bytes]
  * Extracts the player name (not null-terminated in wire format). */
 typedef struct {
     char player_name[64];

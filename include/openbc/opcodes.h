@@ -20,6 +20,7 @@
 #define BC_TRANSPORT_ACK           0x01
 #define BC_TRANSPORT_NOTHING       0x02  /* Sent when idle: this byte, no length */
 #define BC_TRANSPORT_CONNECT       0x03
+#define BC_CONNECT_PASSWORD_AT     11    /* [flags][number:u16][ip:4][key:4][password utf-16] */
 #define BC_TRANSPORT_BOOT          0x04  /* [reason][player ID]: that player is out */
 #define BC_TRANSPORT_CONNECT_ACK   0x05  /* In truth the goodbye: [player ID][ip:4], 1 = the host */
 #define BC_TRANSPORT_DISCONNECT    0x06
