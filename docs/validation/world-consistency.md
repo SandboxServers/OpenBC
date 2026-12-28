@@ -88,10 +88,29 @@ off at only 1.3 to 1.6 a second (x1: 725 to 650 in 58 s; x9: 1049 to 893 in 98 s
 ship rests where the pull balances the speed, distance about equal to speed, for minutes.
 More or faster updates would not change that; a server cannot see that it happened.
 
-It can only be prevented. Possible, not tried: before passing on the new ship's creation
-to the others, send them DeleteObject (0x14) for their player's old wreck, which the
-client removes from the set. The original does not, so it would be a wanted difference:
-a wreck would vanish early when its player is back before it has burned out.
+It can only be prevented.
+
+## Removing a wreck before it does harm (trial, off unless OPENBC_CLEAR_WRECK)
+
+The server sends the others DeleteObject (0x14) for a wreck in two cases, neither of
+which the original has. Flights in fights-world, on ours unless said.
+
+- **A newcomer counting its ships afresh takes a wreck's number.** The removal must not
+  come with the creation: the client only takes the object off the map at once and
+  destroys it on a later event, so the number is still taken (every such run failed,
+  c*). Sent once the newcomer has passed the file checks: seen in 8 of 8 takeovers on a
+  server with no other free seat (m*), where 3 of 4 without it were not (n*). With the
+  seat rule of M0 the newcomer normally gets another seat and nothing is removed (p*,
+  16 of 16 seen). The wreck goes up to 9 s early.
+- **The new ship appears where the wreck is.** Its number is its own, so no delay is
+  needed. Forced, by freezing the viewer's game over a death: without the removal thrown
+  in 8 of 8 (still 103 to 175 units off after 30 s), with it in 0 of 8 (k*). The wreck
+  goes 0.7 s after it had burned out on the server, so only a screen that lags loses
+  anything.
+
+At 10 % loss without forcing (h*, 18 flights each, the same link seeds) a new ship was
+thrown in 1 of 143 respawns without the removal, 0 of 128 with it and 2 of 145 on the
+original, and stayed wrong for 69 to 75 s: too rare to show the difference by itself.
 
 ## A client that goes silent
 

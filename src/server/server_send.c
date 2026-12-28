@@ -22,7 +22,7 @@ static void put_message(int peer_slot, const u8 *msg, int len)
     bc_outbox_add_message(outbox, msg, len);
 }
 
-static void queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
+static bool queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
                           const u8 *payload, int payload_len)
 {
     const bc_reliable_entry_t *e = bc_reliable_add(q, type, payload, payload_len,
@@ -30,14 +30,15 @@ static void queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
     if (!e) {
         LOG_WARN("send", "slot=%d has %d messages unacknowledged, another of %d bytes "
                  "dropped", peer_slot, q->count, payload_len);
-        return;
+        return false;
     }
     for (; e; e = e->next) put_message(peer_slot, e->data, e->len);
+    return true;
 }
 
-void bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
+bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
-    queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
+    return queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
                   BC_TRANSPORT_RELIABLE, payload, payload_len);
 }
 
