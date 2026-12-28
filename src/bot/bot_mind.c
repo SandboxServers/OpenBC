@@ -13,12 +13,18 @@
 
 #define CHOICE_SEC       12.0f   /* between two things of choice, on average */
 #define THREAT_SEC       4.0f
-#define BREAK_HULL       0.35f
-#define BREAK_AGAIN_SEC  60.0f
+#define BREAK_HULL       0.35f   /* of the most careful; a hothead never does */
+#define HOTHEAD          0.7f
+#define BREAK_AGAIN_SEC  90.0f
+#define RAM_HULL         0.12f
 #define WEAK_SHIELD      0.2f
 #define GOOD_SHIELD      0.6f
 #define TRACTOR_RANGE    40.0f
-#define SWEEP_GAP        25.0f
+/* Real players fight at range: a quarter of the time under 58, half under 83, a
+ * quarter over 130. */
+#define PHASER_RANGE     120.0f
+#define TORPEDO_REACH    140.0f
+#define HARD_HIT         0.3f    /* of one shield's worth, lost at once */
 
 static u32 next(bot_mind_t *m)
 {
@@ -46,6 +52,8 @@ void bot_mind_init(bot_mind_t *m, u32 seed, f32 rate)
     m->chance = seed * 2654435761u + 1u;
     if (m->chance == 0) m->chance = 1;
     m->rate = rate;
+    m->daring = some(m, 0.0f, 1.0f);
+    m->style = bot_mind_roll(m, 2);
     bot_mind_new_ship(m);
 }
 
@@ -56,12 +64,15 @@ void bot_mind_new_ship(bot_mind_t *m)
     m->choice_sec = some(m, 1.0f, CHOICE_SEC);
     m->threat_sec = m->broke_off_sec = m->tractor_sec = m->shields_off_sec = 0.0f;
     m->target_id = 0;
+    m->look_sec = 0.0f;
+    m->range = 70.0f;
+    m->shields_were = 6.0f;
 }
 
 void bot_mind_threat(bot_mind_t *m, bc_vec3_t from)
 {
-    /* One salvo in three is worth dodging; the rest a captain takes on the shields. */
-    if (m->threat_sec > 0.0f || bot_mind_roll(m, 3) != 0) return;
+    /* The careful dodge more salvoes; the rest are taken on the shields. */
+    if (m->threat_sec > 0.0f || some(m, 0.0f, 1.0f) > 0.5f * (1.0f - m->daring)) return;
     m->threat_sec = THREAT_SEC;
     m->threat = from;
 }
@@ -70,8 +81,9 @@ const char *bot_move_name(bot_move_t move)
 {
     static const char *const names[] = {
         "attack run", "pass", "sweep", "evade", "shield away", "break off", "ambush",
+        "ram", "hold",
     };
-    return move <= MOVE_AMBUSH ? names[move] : "?";
+    return move <= MOVE_HOLD ? names[move] : "?";
 }
 
 /* --- Systems --- */
@@ -290,13 +302,23 @@ static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
 static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
                  const bot_contact_t *target)
 {
+    /* A hard hit: most of the time another face is shown within a few seconds. */
+    f32 sum = 0.0f;
+    for (int i = 0; i < 6; i++) sum += self->shields[i] < 0.0f ? 1.0f : self->shields[i];
+    bool hit = sum < m->shields_were - HARD_HIT;
+    m->shields_were = sum;
     bc_vec3_t to = bc_vec3_sub(target->ship.pos, s->st.pos);
     f32 dist = bc_vec3_len(to);
     bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
     bool over = m->move_sec <= 0.0f;
 
-    if (self->hull >= 0.0f && self->hull < BREAK_HULL && m->broke_off_sec <= 0.0f) {
-        begin(m, MOVE_BREAK_OFF, some(m, 15.0f, 35.0f));
+    if (self->hull >= 0.0f && self->hull < RAM_HULL && m->daring > 0.5f) {
+        if (m->move != MOVE_RAM) begin(m, MOVE_RAM, 60.0f);
+        return;
+    }
+    if (self->hull >= 0.0f && m->daring < HOTHEAD && m->broke_off_sec <= 0.0f &&
+        self->hull < BREAK_HULL * (1.0f - m->daring)) {
+        begin(m, MOVE_BREAK_OFF, some(m, 8.0f, 18.0f));
         m->broke_off_sec = m->move_sec + BREAK_AGAIN_SEC;
         m->side = across(m, way);
         return;
@@ -309,26 +331,29 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         return;
     }
     int f = facing(s, way);
-    if (self->shields[f] >= 0.0f && self->shields[f] < WEAK_SHIELD &&
-        self->shields[strongest(self->shields)] > GOOD_SHIELD &&
-        m->move != MOVE_SHIELD && m->move != MOVE_AMBUSH) {
-        begin(m, MOVE_SHIELD, some(m, 4.0f, 9.0f));
+    if (((hit && bot_mind_roll(m, 2)) ||
+         (m->daring < HOTHEAD && self->shields[f] >= 0.0f && self->shields[f] < WEAK_SHIELD &&
+          self->shields[strongest(self->shields)] > GOOD_SHIELD)) &&
+        m->move != MOVE_SHIELD && m->move != MOVE_AMBUSH && m->move != MOVE_EVADE) {
+        begin(m, MOVE_SHIELD, some(m, 3.0f, 7.0f));
         m->side = across(m, way);
         return;
     }
-    /* An attack run that has arrived goes past rather than stopping there. */
-    if (m->move == MOVE_RUN && dist < target->radius + bot_hull_reach(s->cls) + 14.0f)
-        over = true;
+    /* An attack run that has arrived turns away rather than closing further. */
+    if (m->move == MOVE_RUN && dist < m->range * 0.7f) over = true;
     if (!over) return;
 
-    if (m->move == MOVE_RUN && dist < 40.0f) {
-        begin(m, MOVE_PASS, some(m, 3.0f, 7.0f));
-    } else if (s->cls->can_cloak && dist > 25.0f && bot_mind_roll(m, 3) == 0) {
+    m->range = some(m, 50.0f, 110.0f);
+    if (m->move == MOVE_RUN && dist < 35.0f) {
+        begin(m, MOVE_PASS, some(m, 3.0f, 6.0f));
+    } else if (s->cls->can_cloak && dist > 40.0f && bot_mind_roll(m, 6) == 0) {
         begin(m, MOVE_AMBUSH, some(m, 8.0f, 20.0f));
-    } else if (dist < 60.0f && bot_mind_roll(m, 5) < 2) {
-        begin(m, MOVE_SWEEP, some(m, 6.0f, 15.0f));
+    } else if (bot_mind_roll(m, 100) < (m->style ? 8 : 4)) {
+        begin(m, MOVE_HOLD, some(m, 4.0f, 14.0f));
+    } else if (dist < 1.5f * m->range && bot_mind_roll(m, 3)) {
+        begin(m, MOVE_SWEEP, some(m, 8.0f, 20.0f));
     } else {
-        begin(m, MOVE_RUN, some(m, 8.0f, 20.0f));
+        begin(m, MOVE_RUN, some(m, 6.0f, 16.0f));
     }
     m->side = across(m, way);
 }
@@ -349,21 +374,31 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     case MOVE_RUN:
         head = bc_vec3_add(way, bc_vec3_scale(target->ship.vel,
                                               dist > 1.0f ? 2.0f / dist : 0.0f));
-        wanted = dist > 45.0f ? full : full * 0.5f;
+        wanted = dist > m->range ? full : full * 0.7f;
+        break;
+    case MOVE_HOLD:
+        wanted = 0.0f;
+        break;
+    case MOVE_RAM:
+        head = way;
+        s->dodging = false;
         break;
     case MOVE_PASS:
         head = bc_vec3_add(bc_vec3_scale(way, -0.4f), m->side);
         break;
     case MOVE_SWEEP: {
         /* Round the target, and in or out to keep the distance. */
-        f32 off = (dist - SWEEP_GAP) / SWEEP_GAP;
+        f32 off = (dist - m->range) / (0.5f * m->range);
         off = fminf(fmaxf(off, -1.0f), 1.0f);
         bc_vec3_t round = bc_vec3_sub(m->side,
                                       bc_vec3_scale(way, bc_vec3_dot(m->side, way)));
         head = bc_vec3_add(bc_vec3_normalize(round), bc_vec3_scale(way, off));
-        wanted = full * 0.6f;
-        up = way;                         /* the top banks towards it */
-        roll = true;
+        wanted = full * (m->style ? 0.7f : 0.95f);
+        /* One captain banks over and under the target, the other stays flat. */
+        if (m->style) {
+            up = way;
+            roll = true;
+        }
         break;
     }
     case MOVE_EVADE:
@@ -420,14 +455,16 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
         if (!c->enemy || c->ship.cloaked || !c->ship.cls) continue;
-        if (c->ship.object_id == m->target_id) return c;
-        f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 30.0f) *
-                (0.2f + c->hull * c->hull) * (0.4f + c->shields);
+        if (c->ship.object_id == m->target_id && m->look_sec > 0.0f) return c;
+        /* Weakness counts for more than distance, so that captains gang up. */
+        f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 60.0f) *
+                (0.1f + c->hull * c->hull) * (0.3f + c->shields);
         if (!nearest || d < best) { nearest = c; best = d; }
         if (n < 64) seen[n++] = c;
     }
     const bot_contact_t *chosen = nearest;
     if (n > 1 && bot_mind_roll(m, 4) == 0) chosen = seen[bot_mind_roll(m, n)];
+    m->look_sec = some(m, 20.0f, 40.0f);
     m->target_id = chosen ? chosen->ship.object_id : 0;
     return chosen;
 }
@@ -440,6 +477,7 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     m->move_sec -= dt;
     m->threat_sec -= dt;
     m->broke_off_sec -= dt;
+    m->look_sec -= dt;
     let_go(m, s, dt, emit, ctx);
     if (s->cloak_on) bc_cloak_tick(&s->st, 1.0f, dt);
 
@@ -457,6 +495,9 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
         m->choice_sec = some(m, 0.3f * CHOICE_SEC, 1.7f * CHOICE_SEC);
         choose(m, s, target, emit, ctx);
     }
+    s->phaser_range = PHASER_RANGE;
+    s->torpedo_range = TORPEDO_REACH;
+    s->volley = 4;
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
 }

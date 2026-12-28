@@ -51,6 +51,9 @@ typedef struct {
     bc_vec3_t sent_abs;           /* last absolute position sent */
     bot_behavior_t behavior;
     int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES */
+    f32 phaser_range, torpedo_range;    /* opens fire within these */
+    int volley;                   /* tubes to have ready before the first; 0 = any */
+    bool in_volley;
     int aim_sub;                  /* subsystem of the target aimed at, -1 = its hull */
     bool cloak_on;                /* the cloak is switched on */
     f32 pulse_speed;              /* of this ship's bolts, 0 = no cannons */

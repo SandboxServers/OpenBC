@@ -48,6 +48,8 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     s->home = pos;
     s->sent_abs = pos;
     s->aim_sub = -1;
+    s->phaser_range = 60.0f;
+    s->torpedo_range = TORPEDO_RANGE;
 }
 
 /* --- Spawn message --- */
@@ -418,7 +420,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     s->st.phaser_aim = hull >= 0 ? target->cls->subsystems[hull].position
                                  : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     bool lit = false;
-    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < 60.0f) {
+    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < s->phaser_range) {
         bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
@@ -450,9 +452,19 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
     if (!s->torpedo || s->tube_wait > 0.0f ||
-        bc_vec3_dist(s->st.pos, target->pos) > TORPEDO_RANGE)
+        bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
         return;
     int tube = -1;
+    if (s->volley && !s->in_volley) {       /* wait until enough can go at once */
+        int tubes = 0, ready = 0;
+        for (int i = 0; i < s->cls->subsystem_count; i++) {
+            if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
+            ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
+        }
+        /* Half of them bear at most, ahead or astern. */
+        int need = tubes > 2 ? tubes / 2 : tubes;
+        if (ready < (need < s->volley ? need : s->volley)) return;
+    }
     for (int i = 0; i < s->cls->subsystem_count; i++) {
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
         if (strcmp(ss->type, "torpedo_tube") != 0) continue;
@@ -478,9 +490,11 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                                         hull_aim(target->cls, s->aim_sub));
         if (len > 0) emit(ctx, msg, len);
         s->tube_wait = TUBE_GAP_SEC;
+        s->in_volley = true;
         s->torpedoes_fired++;
         return;
     }
+    s->in_volley = false;
 }
 
 /* Every cannon that is charged, bears and has waited fires a bolt at where the
@@ -513,6 +527,7 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
         int len = bc_build_pulse_fire(msg, sizeof(msg), s->st.subsys_obj_id[i],
                                       (u8)(s->st.owner_slot + 2), dir.x, dir.y, dir.z,
                                       true, target->object_id);
+        if (len > 9) msg[9] |= 0x01;    /* with its sound, as a stock client does */
         if (len > 0) emit(ctx, msg, len);
         s->st.phaser_charge[bank] = fmaxf(0.0f, s->st.phaser_charge[bank] -
                                                 ss->discharge_rate);

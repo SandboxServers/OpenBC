@@ -29,12 +29,19 @@ typedef enum {
     MOVE_EVADE,                   /* torpedoes are coming */
     MOVE_SHIELD,                  /* turn a shield that still holds to the enemy */
     MOVE_BREAK_OFF,               /* badly hurt: away, repair, come back */
-    MOVE_AMBUSH                   /* cloaked, to behind the target */
+    MOVE_AMBUSH,                  /* cloaked, to behind the target */
+    MOVE_RAM,                     /* nothing left to lose: into it */
+    MOVE_HOLD                     /* all stop, nose on the target */
 } bot_move_t;
 
 typedef struct {
     u32 chance;                   /* the state of its own dice */
     f32 rate;                     /* how often it does something of choice; 1 = usual */
+    int style;                    /* 0 and 1, after the two fighters of a recorded battle */
+    f32 range;                    /* the distance this move fights at */
+    f32 shields_were;             /* their sum at the last look, to notice a hit */
+    f32 daring;                   /* 0 careful to 1 reckless, the captain's temper */
+    f32 look_sec;                 /* until it looks again for the best target */
     bot_move_t move;
     f32 move_sec;                 /* left of this move */
     f32 choice_sec;               /* until the next thing of choice */
