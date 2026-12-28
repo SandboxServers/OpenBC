@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**23 of 344 checks are closed.** 342 runs are on record.
+**23 of 344 checks are closed.** 348 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 15 | 13 | 5 |  | 1 |  |  | 1 |
+| M1 Host compatibility | 35 | 14 | 14 | 5 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 21 | 12 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 32 | 4 |  |  |  |  |  |  |
-| **All** | **344** | **163** | **155** | **8** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **162** | **156** | **8** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -100,6 +100,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
+| JOIN-02 | Race two joins for last seat, abandon one halfway, then refill | Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients started at once for the last seat - one gets it, the other is told Too many players, on both. A client ended as soon as its connect was answered still holds the seat 5 s later and no longer a minute later, on both. In one of the original's runs the browser listed three names with numplayers 2 (the winner twice); ours did not. Not measured: the second after which the seat comes free, and the same connect arriving twice. fights-m1-seats |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round |  |
 | JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
@@ -242,12 +243,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| names-m2 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
-| names-m3 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
-| names-s1 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
-| names-s2 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
-| names-s3 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
-| rw1 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
 | rw2 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Inconclusive | Alpha's hull reads 99.61 where the original's other runs read 98.82 or 100; shields alike |
 | rw3 | CLOAK-03 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
 | rw1 | POWER-02 | 2026-12-28 | 03aafc5 (combat) bc10fda97e33 | Matched | Reserve falls 590 a second and the main battery is full when it is empty (original 607); the cloaking device is switched off for the client at run-out on both (ours 167 s, original 162 s). Ours also sends the shields off at the cloak, which the original did not in this run |
@@ -262,3 +257,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | waiting-q2 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
 | roster-p3 | JOIN-17 | 2026-12-28 | work/m1-host, quiet line | Matched | every message 0 the same: receivers, numbers, names, order and how often |
 | waiting-q3 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
+| seats-r1 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
+| seats-r2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
+| seats-r3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
+| seats-h1 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
+| seats-h2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
+| seats-h3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
