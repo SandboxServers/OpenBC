@@ -26,6 +26,8 @@ LOST = 2            # times a job may be lost that way before it has failed
 UPLOAD = 2e9        # bytes: the largest recording taken
 UNPACKED = 8e9
 BOOT = ("python.zip", "farm.zip")
+FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",
+                "minutes", "switches", "build", "programs", "tools", "game"]
 UPLOADS = 2         # recordings read at once
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
          "POST": re.compile(r"/v1/(poll|blobs|done/[A-Za-z0-9_-]{1,32}"
@@ -43,6 +45,9 @@ class Farm:
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
         self.queue = wire.read_json(self.path("queue.json"), {})
+        for record in self.queue.values():      # from before these were asked
+            for key, value in (("draw", False), ("tap", False), ("link", {})):
+                record["job"].setdefault(key, value)
         self.machines = wire.read_json(self.path("machines.json"), {})
 
     def path(self, *parts):
@@ -106,16 +111,29 @@ class Farm:
                     self.cancel(wire.read_json(path))
                 else:
                     for record in wire.read_json(path):
-                        wire.check_job(record["job"])
-                        self.queue.setdefault(record["job"]["id"], {
-                            **record, "state": "queued", "worker": None, "heard": 0,
-                            "lost": 0, "had": [], "rc": None, "note": "",
-                            "submitted": int(time.time())})
+                        self.add(record)
                 os.remove(path)
             except (ValueError, KeyError, TypeError) as error:
                 self.log(f"set aside {name}: {error!r}")
                 os.replace(path, path + ".bad")
             self.save_queue()
+
+    def add(self, record):
+        """Queue one job. One that is refused is kept as failed, so that whoever handed
+        it in is told."""
+        job = record["job"] = wire.filled(record["job"])
+        ident = str(job.get("id", ""))
+        if not wire.NAME.fullmatch(ident):
+            raise ValueError("a job without a proper id")
+        state, note = "queued", ""
+        try:
+            wire.check_job(job)
+        except ValueError as error:
+            state, note = "failed", f"refused: {error}"
+            self.log(f"{ident}: {note}")
+        self.queue.setdefault(ident, {
+            **record, "state": state, "worker": None, "heard": 0, "lost": 0, "had": [],
+            "rc": None, "note": note, "submitted": int(time.time())})
 
     def cancel(self, what):
         """Jobs by owner or by the start of their folder's name, those not yet ended."""
@@ -135,7 +153,7 @@ class Farm:
                 record["worker"] = None
                 self.save_queue()
 
-    def next_for(self, worker):
+    def next_for(self, worker, kinds=(False, True), fields=None):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
         oldest. A job of a group goes where its group went."""
@@ -145,7 +163,9 @@ class Farm:
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
         best = None
         for order, record in enumerate(self.queue.values()):
-            if record["state"] != "queued" or record.get("pin") not in (None, worker):
+            if record["state"] != "queued" or record.get("pin") not in (None, worker) \
+                    or record["job"].get("draw", False) not in kinds \
+                    or (fields and wire.for_worker(record["job"], fields) is None):
                 continue
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
             if best is None or key < best[0]:
@@ -175,17 +195,22 @@ class Farm:
                     record["heard"] = 0
             self.expire(now)
             jobs = []
-            free = min(int(said.get("free", 0)), 20)
-            while len(jobs) < free:
-                record = self.next_for(worker)
+            # False: fights that draw nothing; True: drawn ones, where it can.
+            free = {False: min(int(said.get("free", 0)), 20),
+                    True: min(int(said.get("free drawn", 0)), 20)}
+            # A worker says which fields of a job it knows; the first did not.
+            fields = said.get("fields") or FIRST_FIELDS
+            while True:
+                record = self.next_for(worker, [k for k, n in free.items() if n > 0], fields)
                 if not record:
                     break
+                free[record["job"]["draw"]] -= 1
                 record.update(state="leased", worker=worker, heard=now, started=int(now))
                 record["had"] = sorted({*record.get("had", []), worker})
                 for other in self.queue.values():       # its group comes to the same
                     if record.get("group") and other.get("group") == record["group"]:
                         other["pin"] = worker
-                jobs.append(record["job"])
+                jobs.append(wire.for_worker(record["job"], fields))
             if jobs:
                 self.save_queue()
             machine["running"] = [i for i, r in self.queue.items()
@@ -209,7 +234,8 @@ class Farm:
             record["heard"] = time.time()
             # trust is for a machine at a speed; farm.py qualify gives it
             said = wire.read_json(self.path("machines.json"), {}).get(worker, {})
-            trusted = bool((said.get("qualified") or {}).get(str(record["job"]["speed"])))
+            kind = "drawn" if record["job"]["draw"] else str(record["job"]["speed"])
+            trusted = bool((said.get("qualified") or {}).get(kind))
         name = record["name"] + (f"-again{attempt - 1}" if attempt > 1 else "")
         folder, n = os.path.join(record["out"], name), 1
         while os.path.exists(folder):
@@ -251,8 +277,8 @@ class Farm:
         """For the board and whoever looks: the machines and the queue."""
         said = wire.read_json(self.path("machines.json"), {})
         jobs = [{"id": ident, "name": r["name"], "state": r["state"],
-                 "scene": r["job"]["scene"], "server": r["job"]["server"],
-                 "speed": r["job"]["speed"], "machine": r["worker"],
+                 "scene": r["job"].get("scene"), "server": r["job"].get("server"),
+                 "speed": r["job"].get("speed"), "machine": r["worker"],
                  **{k: r.get(k) for k in ("owner", "priority", "rc", "note", "submitted",
                                           "started", "ended")}}
                 for ident, r in self.queue.items()]
