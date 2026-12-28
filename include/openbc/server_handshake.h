@@ -19,6 +19,9 @@ void bc_handle_checksum_response(int peer_slot,
  * Call after MissionInit: the client has nowhere to put them before that. */
 void bc_send_late_join_state(int peer_slot);
 
+/* A player has fired: keep with the torpedo of this number what a late joiner is told. */
+void bc_torpedo_launched(int index, int shooter_slot);
+
 /* Record who a player is, from their identity message (type 0x00 without its
  * first two bytes), or from their address if body is NULL.  The first time,
  * introduce them and every other known player to each other. */

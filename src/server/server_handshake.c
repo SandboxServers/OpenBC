@@ -245,26 +245,35 @@ void bc_learn_identity(int slot, const u8 *body, int len)
  * numbers ships give their systems. */
 #define LATE_TORPEDO_ID 0x40001000
 
+void bc_torpedo_launched(int index, int shooter_slot)
+{
+    if (index < 0 || index >= BC_MAX_TORPEDOES) return;
+    bc_torpedo_t *t = &g_torpedoes.torpedoes[index];
+    const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
+    int len = 0;
+    const u8 *system = bc_star_system_of(shooter, &len);
+    const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
+    if (!system || len > (int)sizeof(t->system) || !bc_is_valid_player_id(number))
+        return;
+    memcpy(t->system, system, (size_t)len);
+    t->system_len = (u8)len;
+    t->shooter_number = (u8)number;
+    t->shooter_ship = shooter->ship.object_id;
+}
+
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
-        if (!t->active || t->shooter_slot <= 0 || t->shooter_slot >= BC_MAX_PLAYERS)
-            continue;
-        const bc_peer_t *shooter = &g_peers.peers[t->shooter_slot];
-        int system_len = 0;
-        const u8 *system = shooter->has_ship
-                         ? bc_star_system_of(shooter, &system_len) : NULL;
-        const i32 number = bc_player_id_of(&g_player_ids, t->shooter_slot);
-        if (!system || !bc_is_valid_player_id(number)) continue;
+        if (!t->active || t->system_len == 0) continue;
 
         bc_torpedo_object_t object = {
             .id = LATE_TORPEDO_ID + i, .kind = t->net_type,
             .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
-            .system = system, .system_len = system_len,
-            .shooter_ship = shooter->ship.object_id, .target = t->target_id,
-            .shooter_number = (u8)number, .aim = t->aim };
+            .system = t->system, .system_len = t->system_len,
+            .shooter_ship = t->shooter_ship, .target = t->target_id,
+            .shooter_number = t->shooter_number, .aim = t->aim };
         for (int s = 1; s < BC_MAX_PLAYERS; s++) {
             const bc_peer_t *p = &g_peers.peers[s];
             const bc_ship_class_t *cls =
@@ -624,6 +633,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
 
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
+    g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;

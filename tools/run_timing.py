@@ -82,9 +82,10 @@ def rates(changes):
     """Charge a second, of each bank over each stretch of a second or more."""
     out, stretch = [], {}
     for t, i, change in changes:
-        first, last, total = stretch.get(i, (t, t, 0.0))
-        if t - last > 1.0:
-            first, total = t, 0.0
+        if i not in stretch or t - stretch[i][1] > 1.0:
+            stretch[i] = t, t, 0.0      # what changed before this was over an unknown time
+            continue
+        first, last, total = stretch[i]
         total += abs(change)
         if t - first >= 1.0:
             out.append(total / (t - first))

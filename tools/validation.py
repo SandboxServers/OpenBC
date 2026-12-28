@@ -143,13 +143,18 @@ def problems(checks, runs, exists=os.path.exists):
             out.append(f"{c['id']}: Different is a finding seen; once fixed it is In progress")
         if finding == "seen" and c["status"] == "Matched":
             out.append(f"{c['id']}: a difference not fixed cannot be Matched")
+        if finding == "fixed" and c["status"] == "Matched":
+            out.append(f"{c['id']}: a fix not held against the original cannot be Matched")
         if c["hook"] and not exists(os.path.join(ROOT, c["hook"])):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
         # A pair that differed counts against the others like it.
         most = max((len(pairs) for alike, pairs in matched[c["id"]].items()
-                    if alike not in differed[c["id"]]), default=0)
+                    if alike not in differed[c["id"]]
+                    and (finding != "checked"
+                         or alike[ALIKE.index("openbc_build")].split()[:1] == [build])),
+                   default=0)
         if c["status"] == "Matched" and most < REPEATS:
             out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant, "
                        f"build and setup and none that differs, there are {most}")

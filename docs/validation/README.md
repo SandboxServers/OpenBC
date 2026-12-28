@@ -76,6 +76,8 @@ server, not minimized and shortly after a restart of the PC:
 ```
 python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --manual --out m1
 python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --out p1
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --out p2
+python tools/stock_controls.py LAB --scene manual --server stock --launcher openbc-play.exe --out p3
 python tools/stock_controls.py --compare p1 m1 --scatter p2 p3 --calibrate
 ```
 

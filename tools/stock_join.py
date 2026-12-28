@@ -83,9 +83,11 @@ def run(a):
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done])
     finally:
-        stock_controls.close_all(
+        stopped = stock_controls.close_all(
             [g.__exit__ for g in reversed(games)]
             + [lambda p=p: stock_controls.end(p) for p in programs])
+        if stopped:
+            raise stopped
     with open(path("join.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     print(json.dumps(result))
