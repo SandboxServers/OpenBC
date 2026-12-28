@@ -104,9 +104,11 @@ class StockGame:
             environment["OPENBC_FRAME_LOG"] = self.frames
         self.process = subprocess.Popen(start + [self.exe] + self.options,
                                         cwd=self.folder, env=environment)
+        self.began = time.monotonic()
         return self
 
     def __exit__(self, *_):
+        self.ended = time.monotonic()
         try:
             self.poll()         # what was reported last
         finally:                # whatever that brings, the game is not left running
@@ -114,8 +116,11 @@ class StockGame:
 
     def end(self):
         # The launcher waits for the game: end it with everything it started.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
-                       capture_output=True, check=False)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                           capture_output=True, check=False)
+        else:               # only the tests run here, and have no launcher in between
+            self.process.kill()
         self.process.wait()
         self.keep_device()
         self.log.close()
@@ -220,11 +225,11 @@ class StockGame:
         self.lines += new
         return new
 
-    def wait(self, test, seconds):
-        """Wait for a reported line that passes a test."""
-        end = time.time() + seconds
+    def wait(self, test, seconds, clock=game_clock.now):
+        """Wait for a reported line that passes a test, for so much of the games' time."""
+        end = clock() + seconds
         seen = 0
-        while time.time() < end and self.process.poll() is None:
+        while clock() < end and self.process.poll() is None:
             for game in self.together:  # a pilot's file only holds its last lines
                 game.poll()
             for line in self.lines[seen:]:
@@ -235,18 +240,24 @@ class StockGame:
         return None
 
     def state(self, name, seconds):
-        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds)
+        # Mostly for a game to start or load, which is not done sooner at speed.
+        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds,
+                         clock=time.time)
 
 
-def dedi(lab, log, launcher=None, system=3, mission="Mission1", **orders):
-    return StockGame(os.path.join(lab, "dedi"), ["-Dedicated", "-Mission", mission],
+def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):
+    return StockGame(os.path.join(lab, "dedi"),
+                     ["-Dedicated", "-Mission", mission]
+                     + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
-           **orders):
+           password=None, **orders):
     return StockGame(os.path.join(lab, copy),
-                     ["-Client", "-IP", address, "-Name", name], log, launcher, **orders)
+                     ["-Client", "-IP", address, "-Name", name]
+                     + (["-Password", password] if password else []), log, launcher,
+                     **orders)
 
 
 def main():

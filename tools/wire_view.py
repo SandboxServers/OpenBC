@@ -26,8 +26,9 @@ KEY = b"AlbyRules!"
 FIRST_SHIP, SHIPS_APART = 0x3FFFFFFF, 0x40000
 
 
-def decrypt(data):
-    """The packet with the game's stream cipher taken off; the first byte has none."""
+def decrypt(data, sealing=False):
+    """The packet with the game's stream cipher taken off, or put on when sealing; the
+    first byte has none."""
     def signed(x):
         return x - 0x100000000 if x & 0x80000000 else x
     out, key = bytearray(data[:1]), list(KEY)
@@ -44,7 +45,7 @@ def decrypt(data):
             accumulator = mixed if i == 0 else accumulator ^ mixed
         plain = (byte ^ accumulator ^ (accumulator >> 8)) & 0xFF
         out.append(plain)
-        key = [k ^ plain for k in key]
+        key = [k ^ (byte if sealing else plain) for k in key]
     return bytes(out)
 
 

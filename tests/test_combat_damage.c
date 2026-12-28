@@ -603,6 +603,27 @@ TEST(a_coarse_shape_has_no_gaps)
     int solid = 0, all = h->solid_cells[0] * h->solid_cells[1] * h->solid_cells[2];
     for (int n = 0; n < all; n++) solid += h->solid[n / 8] >> (n % 8) & 1;
     ASSERT(solid >= 20 * 20 * 20);
+
+    /* So a sliver wholly inside meets it wherever it is, whichever is asked first. */
+    static bc_ship_class_t thin;
+    memset(&thin, 0, sizeof(thin));
+    thin.hull.known = true;
+    thin.hull.low = (bc_vec3_t){ -0.01f, -0.01f, -0.01f };
+    thin.hull.high = (bc_vec3_t){ 0.01f, 0.01f, 0.01f };
+    thin.hull.cells[0] = thin.hull.cells[1] = thin.hull.cells[2] = 1;
+    thin.hull.filled[0] = 1;
+    bc_hull_build_solid(&thin.hull);
+    b = a;
+    b.cls = &thin;
+    for (int side = 0; side < 3; side++) {
+        for (int i = -28; i <= 28; i++) {       /* 0.75 among them, the gap once found */
+            f32 at = (f32)i * 0.05f;
+            b.pos = (bc_vec3_t){ side == 0 ? at : 0.0f, side == 1 ? at : 0.0f,
+                                 side == 2 ? at : 0.0f };
+            ASSERT(bc_hulls_touch(&a, &b, NULL));
+            ASSERT(bc_hulls_touch(&b, &a, NULL));
+        }
+    }
 }
 
 /* A box of no size, or none that ends, is not one to make the shields of. */
