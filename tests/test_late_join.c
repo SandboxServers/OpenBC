@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
+#include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
@@ -398,6 +399,104 @@ TEST(the_starbase_has_no_seat_to_take)
     mission1();
 }
 
+/* What a stock client sends about its own, and only about its own: a new ship, a beam,
+ * a torpedo, a pulse. A switch or a stop for another's ship is passed on, as stock
+ * clients send those too. */
+TEST(a_client_fires_only_what_is_its_own)
+{
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    const i32 mine = bc_make_ship_id(0), theirs = bc_make_ship_id(1);
+    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+
+    for (int own = 0; own < 2; own++) {
+        bc_ship_state_t ship;
+        u8 msg[512];
+        p->has_ship = false;
+        p->object_id = -1;
+        bc_ship_init(&ship, cls, idx, own ? mine : theirs, 0, 0);
+        int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                       g_system_table[g_system_index].key,
+                                       msg, sizeof(msg));
+        ASSERT(len > 0);
+        bc_handle_payload(1, msg, len);
+        ASSERT_EQ(p->has_ship, own != 0);
+    }
+
+    static const u8 KINDS[] = { BC_OP_START_FIRING, BC_OP_TORPEDO_FIRE,
+                                BC_OP_PULSE_FIRE };
+    for (int i = 0; i < 3; i++) {
+        for (int own = 0; own < 2; own++) {
+            u8 msg[32] = { KINDS[i] };
+            i32 id = (own ? mine : theirs) + 3;
+            memcpy(msg + (KINDS[i] == BC_OP_START_FIRING ? 13 : 1), &id, 4);
+            bc_reliable_clear(heard);
+            bc_handle_payload(1, msg, KINDS[i] == BC_OP_START_FIRING ? 25 :
+                                      KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14);
+            ASSERT_EQ(told_of(2, KINDS[i]), own);
+        }
+    }
+    bc_reliable_clear(heard);
+    player_sends_event(BC_OP_SUBSYS_STATUS, theirs + 1);
+    player_sends_event(BC_OP_STOP_FIRING, theirs + 1);
+    ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
+    ASSERT_EQ(told_of(2, BC_OP_STOP_FIRING), 1);
+
+    bc_reliable_clear(heard);
+    p->has_ship = false;
+}
+
+/* Create object 0x02, and a 0x03 too short to say what ship it is, are not passed on
+ * and leave the sender's ship as it was. */
+TEST(a_client_creates_nothing_but_its_ship)
+{
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = false;
+    p->object_id = -1;
+
+    bc_ship_state_t ship;
+    u8 mine[512], other[512];
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, 0);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                   g_system_table[g_system_index].key,
+                                   mine, sizeof(mine));
+    ASSERT(len > 3);
+    bc_handle_payload(1, mine, len);
+    ASSERT(p->has_ship);
+    const i32 kept = p->object_id;
+    const int kept_len = p->spawn_len;
+
+    memcpy(other, mine, (size_t)len);
+    other[0] = BC_OP_OBJ_CREATE;
+    for (int i = 0; i < 4; i++) other[6 + i] = 0x22;    /* any number at all */
+    bc_reliable_clear(heard);
+    bc_handle_payload(1, other, len - 1);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 0);
+
+    u8 cut[8] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
+    bc_handle_payload(1, cut, sizeof(cut));
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE_TEAM), 0);
+
+    ASSERT_EQ(p->object_id, kept);
+    ASSERT_EQ(p->spawn_len, kept_len);
+    ASSERT(memcmp(p->spawn_payload, mine, (size_t)kept_len) == 0);
+    p->has_ship = false;
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -460,4 +559,6 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(a_client_fires_only_what_is_its_own);
+    RUN(a_client_creates_nothing_but_its_ship);
 TEST_MAIN_END()
