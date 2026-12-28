@@ -1172,7 +1172,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
                                            list(present(scene, True)),
-                                           about[0].get("other") == "bot")
+                                           about[0].get("other") == "bot",
+                                           world_check.kinds_of(scene))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
