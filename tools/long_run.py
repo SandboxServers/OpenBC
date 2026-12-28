@@ -3,7 +3,7 @@
 
     python tools/long_run.py --bin PROGRAMS --out FOLDER [--hours 1] [--seed 1]
                              [--round 10] [--stay 120 900] [--rate 1] [--port 22608]
-                             [--watch LAB [--slots FOLDER]]
+                             [--watch LAB [--slots FOLDER]] [--original LAB]
 
 Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
 leaves after a while and comes back under the same name; now and then its line is cut
@@ -15,8 +15,16 @@ FOLDER/stop exists, and can be read while it runs.
 
 With --watch a client of the original game, drawing nothing, takes one seat and sits
 there, and the captains take the other seven. What it saw is in FOLDER/watcher.log.
+A watcher whose game ends is counted, said with the time, and started again
+(watcher2.log and so on); the lab's crash reports so far are kept as watcher.rpt,
+watcher2.rpt and so on.
 Windows only; openbc-play.exe and openbc-clock.dll are taken from PROGRAMS. --slots is
 the folder of the PC's fightslots.py, where more than one session flies games.
+
+With --original the server is the original game's own, from that lab folder, not ours.
+It needs --watch: a dedicated server does not say when its round is over.
+It keeps its account in server.log as a game does, and flights and deaths are counted
+from what each captain saw of its own ship; kills, hull and ticks are not known.
 """
 import argparse
 import collections
@@ -42,7 +50,7 @@ TICKS = re.compile(r"Last minute: \d+ ticks, longest (\d+) us, mean \d+ us, "
 HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "left", "cut", "join failed", "dropped unasked", "flights", "deaths",
         "rounds", "torpedoes", "bolts", "rammed", "longest tick us", "late ticks",
-        "longest gap us", "warnings", "errors", "kinds")
+        "longest gap us", "watcher lost", "warnings", "errors", "kinds")
 
 
 class Tail:
@@ -136,10 +144,61 @@ class Tally:
         return "\n".join(rows) + "\n"
 
 
+def own_life(line, seat, tally):
+    """A captain's own track, where nobody else counts: its flights and its end."""
+    p = line.split("\t")
+    if len(p) > 6 and p[4] == f"Cap{seat}" and p[2] in ("spawn", "death"):
+        what = "flights" if p[2] == "spawn" else "deaths"
+        tally.hour[what] += 1
+        tally.ships[p[5]][what] += 1
+
+
+class Original:
+    """The original game's server, with nobody playing on it."""
+
+    def __init__(self, a, path):
+        os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
+        self.game = stock_lab.dedi(
+            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"),
+            system=1, seats=getattr(a, "seats", SEATS), time=a.round, frags=-1, survey=0)
+        self.game.together = [self.game]
+        self.game.__enter__()
+        self.game.doing("long run", "ORIGINAL")
+        if not self.game.state("hosting", 120):
+            self.game.__exit__()
+            raise RuntimeError("the original server did not start hosting")
+        self.pid = self.game.process.pid
+        self.returncode = None
+        self.over = None            # since when a round has been over
+        self.watcher = None
+        self.rounds = 0
+
+    def poll(self):
+        """None while it runs, as of a process; a finished round is followed by a new one."""
+        if self.game.process.poll() is not None:
+            self.returncode = self.game.process.returncode
+            return self.returncode
+        if not self.watcher or not self.watcher.game.in_state("round over"):
+            self.over = None
+        elif self.over is None:
+            self.over = time.time()
+        elif time.time() - self.over >= 10:
+            self.game.act("restart")
+            self.over = None
+            self.rounds += 1
+        return None
+
+    def kill(self):
+        self.game.__exit__()
+
+    def wait(self, _seconds):
+        return self.game.process.returncode
+
+
 class Watcher:
     """One stock client in a seat, holding still."""
 
-    def __init__(self, a, path):
+    def __init__(self, a, path, number=1):
         self.slot = None
         if a.slots:
             sys.path.insert(0, a.slots)
@@ -150,11 +209,11 @@ class Watcher:
         os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.20"
         stock_lab.MINIMIZE = True
         self.game = stock_lab.client(
-            a.watch, path("watcher.log"), os.path.join(a.bin, "openbc-play.exe"),
+            a.watch, path(f"watcher{number if number > 1 else ''}.log"), os.path.join(a.bin, "openbc-play.exe"),
             name="Watcher", ship=3, at="0 90 0", do="hold")
         self.game.together = [self.game]
         self.game.__enter__()
-        self.game.doing("long run: watching", "OPENBC")
+        self.game.doing("long run: watching", "ORIGINAL" if a.original else "OPENBC")
 
     def look(self):
         """Take what it reported; False once it is gone."""
@@ -183,7 +242,10 @@ def main():
     ap.add_argument("--port", type=int, default=22608)
     ap.add_argument("--watch", metavar="LAB")
     ap.add_argument("--slots", metavar="FOLDER")
+    ap.add_argument("--original", metavar="LAB")
     a = ap.parse_args()
+    if a.original and not a.watch:
+        ap.error("--original needs --watch")
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -202,7 +264,13 @@ def main():
             return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
-    server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
+    if a.original:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+        os.environ["OPENBC_NO_DRAW"] = "64"
+        stock_lab.MINIMIZE = True
+        server = Original(a, path)
+    else:
+        server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
@@ -211,7 +279,8 @@ def main():
     seats = [None] * captains       # (process, output, when its line is cut, stay)
     due = [time.time() + 1 + 2 * i for i in range(captains)]
     stays = [0] * captains
-    watcher = None
+    lives = {}                      # seat -> the tracks of its stays, on the original
+    watcher, watchers = None, 1
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
     number = 0
@@ -227,7 +296,17 @@ def main():
         elif ": closed: " in said and ": closed: left the game" not in said and not cut:
             tally.hour["dropped unasked"] += 1
 
+    def take_lives():
+        for i, tails in lives.items():
+            for tail in tails:
+                for line in tail.lines():
+                    own_life(line, i + 1, tally)
+
     def sum_up(now):
+        take_lives()
+        if a.original:
+            tally.hour["rounds"] += server.rounds
+            server.rounds = 0
         for line in track.lines():
             tally.track(line)
         for line in log.lines():
@@ -244,6 +323,8 @@ def main():
     try:
         if a.watch:
             watcher = Watcher(a, path)
+            if a.original:
+                server.watcher = watcher
             start = hour_start = time.time()
             due = [start + 30 + 2 * i for i in range(captains)]
         while time.time() - start < a.hours * 3600:
@@ -289,20 +370,34 @@ def main():
                     seats[i] = (proc, path(tag + ".out"),
                                 now + stay if cut else None, stay)
                     tally.hour["stays"] += 1
+                    if a.original:
+                        lives.setdefault(i, []).append(Tail(path(tag + ".tsv")))
             for line in track.lines():
                 tally.track(line)
             for line in log.lines():
                 tally.log(line)
+            take_lives()
             if now - hour_start >= 3600:
                 sum_up(now)
                 number += 1
                 hour_start = now
-            for _ in range(5):          # the watcher's report holds only its last lines
+            for _ in range(5):          # a game's report holds only its last lines
+                if a.original:
+                    server.game.poll()
                 if watcher and not watcher.look():
-                    why = "the watcher's game ended"
+                    report = os.path.join(a.watch, "client", "stbc.RPT")
+                    if os.path.exists(report):
+                        shutil.copy(report, path(f"watcher{watchers}.rpt"))
+                    watcher.leave()
+                    watcher = None
+                    watchers += 1
+                    tally.hour["watcher lost"] += 1
+                    print(f"watcher lost at {time.time():.0f}, after "
+                          f"{time.time() - start:.0f} s", flush=True)
+                    watcher = Watcher(a, path, watchers)
+                    if a.original:
+                        server.watcher = watcher
                 time.sleep(0.2)
-            if why != "the hours are up":
-                break
         sum_up(time.time())
     finally:
         procs = [s[0] for s in seats if s] + [server]

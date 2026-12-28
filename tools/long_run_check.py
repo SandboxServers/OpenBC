@@ -81,9 +81,14 @@ def main():
         name = alias(seat, stay).lower()
         copy(path, os.path.join(a.to, name + ".tsv"), begun)
         open(os.path.join(a.to, name + ".log"), "w", encoding="utf-8").close()
-    seen = os.path.join(a.run, "watcher.log")
-    if os.path.exists(seen):
-        copy_log(seen, os.path.join(a.to, "watcher.log"), begun)
+    # The watcher's log, and the original server's; ours writes its log without tabs.
+    found = glob.glob(os.path.join(a.run, "watcher*.log"))
+    for seen in found + glob.glob(os.path.join(a.run, "server.log")):
+        name = os.path.basename(seen)
+        with open(seen, "rb") as f:
+            theirs = b"\t" in f.readline()
+        if theirs:
+            copy_log(seen, os.path.join(a.to, name), begun)
     return subprocess.run([sys.executable, "-B",
                            os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         "world_check.py"),
