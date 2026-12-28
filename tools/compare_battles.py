@@ -168,9 +168,10 @@ PAST = LASTING + WINDOW
 
 
 def cut(source, out, start, until):
-    """Write the recording up to a time (seconds after start), to replay just that."""
+    """Write the recording up to a time (seconds after start), to replay just that.
+    Into a new file only: a recording is never written over."""
     kept = 0
-    with open(source, encoding="ascii") as f, open(out, "w", encoding="ascii",
+    with open(source, encoding="ascii") as f, open(out, "x", encoding="ascii",
                                                    newline="\n") as g:
         for line in f:
             if not line.endswith("\n") or float(line.partition("\t")[0]) - start > until:
