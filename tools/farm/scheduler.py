@@ -182,7 +182,8 @@ class Farm:
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
         fights of this kind come out as this PC's do."""
-        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer"):
+        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer") \
+                or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
         job = record["job"]
         return ("drawn" if job.get("draw") else str(job.get("speed"))) in self.trusted(worker)
