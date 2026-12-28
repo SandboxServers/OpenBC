@@ -307,7 +307,7 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
-DEFAULTS = {"slots": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+DEFAULTS = {"slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -332,6 +332,8 @@ class Worker(lane.WorkerLane):
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
         self.aloft, self.counting = {}, threading.Lock()
         self.checking = None
+        self.fetched = {}       # a bundle's files, all of them here
+        self.air = {}           # drawn or not: a seat in the air for each fight
         self.live = {}          # the session's live state, by job
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
@@ -431,6 +433,7 @@ class Worker(lane.WorkerLane):
             else:
                 bad.append(blob)
         if bad:
+            self.fetched.clear()
             self.log(f"{len(bad)} cached files are not what they were: fetched again")
             flying = {f"stock-lab{n}" for r in self.running.values()
                       if r.get("campaign") for n in lane.LABS}
@@ -483,6 +486,7 @@ class Worker(lane.WorkerLane):
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
+        self.fetched.clear()
         marks = set()
         used = {m for r in self.running.values() for m in r.get("marks", ())}
         for kind in ("programs", "tools"):
@@ -516,7 +520,9 @@ class Worker(lane.WorkerLane):
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
-        files = self.fetch(mark)
+        began = time.time()
+        files = self.fetched.get(mark) or self.fetch(mark)
+        self.fetched[mark] = files
         folder = self.path("labs", f"stock-lab{number}")
         note = os.path.join(folder, "game.id")
         have = wire.read_json(note)
@@ -528,13 +534,35 @@ class Worker(lane.WorkerLane):
             return len(parts) > 2 and parts[1] in ("data", "sfx") or \
                 len(parts) == 2 and parts[1] in SHARED_FILES
 
-        wire.place(self.store, files, folder, shared)
+        known = os.path.join(folder, "made.json")
+        made = wire.read_json(known) if have == mark else None
+        if made is not None:
+            wire.remove(known)          # until it is right again, it is not known
+            try:
+                wire.restore(self.store, files, folder, made, shared)
+            except OSError as error:
+                self.log(f"lab {number} is made anew: {error}")
+                made = None
+                wire.remove_tree(folder)
+                self.fetched.pop(mark, None)
+                files = self.fetch(mark)
+        if made is None:
+            wire.remove_tree(folder)
+            wire.place(self.store, files, folder, shared)
+            made = wire.snapshot(files, folder, shared)
         for game in os.listdir(folder):     # never a real master server, whatever came
             if os.path.isdir(os.path.join(folder, game)):
                 with open(os.path.join(folder, game, "masterserver.txt"), "w",
                           encoding="ascii") as f:
                     f.write("127.0.0.1\n")
+                key = f"{game}/masterserver.txt"
+                if key in files:
+                    stat = os.stat(os.path.join(folder, game, "masterserver.txt"))
+                    made[key] = [stat.st_size, stat.st_mtime_ns]
+        wire.write_json(known, made)
         wire.write_json(note, mark)
+        if time.time() - began > 1:
+            self.log(f"lab {number} made ready in {time.time() - began:.0f} s")
         return folder
 
     # Flying.
@@ -616,13 +644,14 @@ class Worker(lane.WorkerLane):
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
-            took = time.time()
             lab = self.lab(number, job["game"])
-            if time.time() - took > 1:
-                self.log(f"{ident}: lab {number} made ready in {time.time() - took:.0f} s")
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
+                turn = self.turn(job["draw"])
+                while turn and not turn.acquire(timeout=1):
+                    if stop.is_set():
+                        return
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
                 unpacked = (attempt, out, began)
@@ -637,6 +666,8 @@ class Worker(lane.WorkerLane):
                     beside = self.takes_off(ident, False)
                     if slot:
                         self.gate.give(slot)
+                    if turn:
+                        turn.release()
                 if stop.is_set():
                     return      # the lease runs out and the job is flown elsewhere
                 note = "ended after too long" if rc is None else ""
@@ -742,6 +773,20 @@ class Worker(lane.WorkerLane):
             return "too many recordings wait to be handed over"
         return None
 
+    def turn(self, draw):
+        """What holds the fights in the air to the seats there are, while more than that
+        are being made ready."""
+        with self.counting:
+            if draw not in self.air:
+                seats = self.config["drawn" if draw else "slots"]
+                self.air[draw] = threading.BoundedSemaphore(seats) if seats else None
+            return self.air[draw]
+
+    def ahead(self):
+        """Seats made ready while the others fly: a quarter of them, one at least."""
+        wanted = self.config.get("ahead")
+        return max(1, self.config["slots"] // 4) if wanted is None else wanted
+
     def flying_now(self):
         """What flies at this moment by kind and speed, as "drawn-x1:2 undrawn-x4:6"."""
         count = {}
@@ -785,7 +830,8 @@ class Worker(lane.WorkerLane):
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
             free_drawn = max(0, min(self.config["drawn"] - drawn, room))
-        free = 0 if why else max(0, min(self.config["slots"] - (len(self.fights()) - drawn),
+        free = 0 if why else max(0, min(self.config["slots"] + (self.ahead() if self.config["slots"] else 0)
+                                            - (len(self.fights()) - drawn),
                                         room - free_drawn))
         said = {"fields": wire.FIELDS, "free": free,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],

@@ -1305,6 +1305,50 @@ def test_campaign_worker():
         assert pending()["rc"] == 1 and "restarted" in pending()["note"]
 
 
+def test_seat_used_again():
+    """A seat a fight used is as new: what it added, changed or removed is put right, and
+    what it left alone is not copied again."""
+    with tempfile.TemporaryDirectory() as tmp:
+        store = wire.Store(os.path.join(tmp, "store"))
+        bundle = {"client/data/a.nif": b"model", "client/scripts/b.py": b"script",
+                  "client/scripts/c.py": b"other", "client/masterserver.txt": b"x"}
+        mark = store.add(bundle)
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.store, who.fetched = tmp, store, {}
+        who.log = lambda _: None
+        who.fetch = lambda m: wire.manifest(open(store.bundle_path(m), "rb").read(), m)
+        folder = who.lab(40, mark)
+
+        def at(rel):
+            return os.path.join(folder, *rel.split("/"))
+
+        def everything():
+            out = {}
+            for rel, entry in wire.listing(folder):
+                if "/" in rel:
+                    out[rel] = None if entry.is_dir() else open(at(rel), "rb").read()
+            return out
+
+        fresh = everything()
+        untouched = os.stat(at("client/scripts/c.py")).st_mtime_ns
+        time.sleep(0.05)
+        with open(at("client/scripts/b.py"), "wb") as f:
+            f.write(b"written over")
+        os.remove(at("client/masterserver.txt"))
+        os.makedirs(at("client/logs/deep"))
+        for rel in ("client/logs/deep/x.log", "client/pilot.cfg", "client/scripts/b.pyc"):
+            with open(at(rel), "wb") as f:
+                f.write(b"left behind")
+        assert who.lab(40, mark) == folder and everything() == fresh
+        assert os.stat(at("client/scripts/c.py")).st_mtime_ns == untouched, "copied again"
+        assert os.path.samefile(at("client/data/a.nif"), store.blob(wire.sha(b"model")))
+        os.remove(os.path.join(folder, "made.json"))        # not known: made anew
+        with open(at("client/pilot.cfg"), "wb") as f:
+            f.write(b"left behind")
+        who.lab(40, mark)
+        assert everything() == fresh
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

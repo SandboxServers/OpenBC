@@ -196,6 +196,9 @@ def summary(rows):
         if values:
             said.append(f"{label} {statistics.mean(values):.0f} "
                         f"({'most' if worst is max else 'least'} {worst(values):.0f})")
+    air = [sum(int(x.rpartition(":")[2]) for x in row["fights"].split()) for row in rows]
+    if any(air):
+        said.insert(0, f"fights in the air {statistics.mean(air):.1f} (most {max(air)})")
     return ", ".join(said) or "no readings"
 
 

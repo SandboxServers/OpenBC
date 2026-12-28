@@ -336,6 +336,60 @@ def place(store, files, folder, shared=lambda rel: False):
         shutil.copyfile(source, target)
 
 
+def listing(folder, under=""):
+    """(path from folder with /, DirEntry) of every file and folder in it. A directory's
+    listing gives size and time without asking for each file, which is slow on some."""
+    with os.scandir(os.path.join(folder, under)) as entries:
+        for entry in entries:
+            rel = under + entry.name
+            yield rel, entry
+            if entry.is_dir(follow_symlinks=False):
+                yield from listing(folder, rel + "/")
+
+
+def seen(entry):
+    stat = entry.stat(follow_symlinks=False)
+    return [stat.st_size, stat.st_mtime_ns]
+
+
+def snapshot(files, folder, shared):
+    """How the copies of a bundle just put into folder look: {path: [size, time]}."""
+    return {rel: seen(entry) for rel, entry in listing(folder)
+            if rel in files and not shared(rel)}
+
+
+def restore(store, files, folder, made, shared=lambda rel: False):
+    """A folder a fight used, as it was when made: what it added goes, what it changed or
+    removed is put back, what it left alone is left. made: snapshot() of then. Returns the
+    number of files put back or removed, and leaves made as the folder now is. The folder's
+    own notes (files directly in it) are kept."""
+    keep = {rel: files[rel] for rel in files}
+    parents = {rel.rsplit("/", n)[0] for rel in files for n in range(1, rel.count("/") + 1)}
+    there, gone, changed = set(), [], 0
+    for rel, entry in listing(folder):
+        if "/" not in rel and not entry.is_dir(follow_symlinks=False) and rel not in keep:
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            if rel not in parents:
+                gone.append((rel, True))
+        elif rel in keep and (made.get(rel) == seen(entry) if not shared(rel)
+                              else entry.stat().st_size == keep[rel][1]):
+            there.add(rel)
+        elif rel not in keep:
+            gone.append((rel, False))
+    for rel, is_folder in reversed(gone):       # what is inside before the folder
+        path = os.path.join(folder, *rel.split("/"))
+        os.rmdir(path) if is_folder else remove(path)
+        changed += 1
+    back = {rel: one for rel, one in keep.items() if rel not in there}
+    place(store, back, folder, shared)
+    for rel in back:
+        if not shared(rel):
+            stat = os.stat(os.path.join(folder, *rel.split("/")))
+            made[rel] = [stat.st_size, stat.st_mtime_ns]
+    return changed + len(back)
+
+
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
           "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
           "session"]
