@@ -559,8 +559,13 @@ def Account(pGame):
         Draws(pShip)
 
 
-# draws: game time, ship, main and backup battery, output, taken from them, and what
-# each system wants, is set to, gets, and whether it is on
+# draws: game time, ship, main and backup battery, output, taken from them, then
+# "part/parts/systems" and what some of the systems want, are set to, get, and whether
+# they are on. All systems do not fit on one line of a settings file, so a sample is
+# written in parts, each saying which it is and how many systems there are in all.
+DRAWS = 110
+
+
 def Draws(pShip):
         pPower = pShip.GetPowerSubsystem()
         if pPower is None or App.IsNull(pPower):
@@ -573,10 +578,21 @@ def Draws(pShip):
                     pSystem.GetName(), pDraws.GetNormalPowerWanted(),
                     100 * pDraws.GetPowerPercentageWanted(), pDraws.GetPowerReceived(),
                     pDraws.IsOn()))
-        Log("draws", "%.2f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
-            "%.1f %.1f %.1f %.1f" % (pPower.GetMainBatteryPower(),
-                                     pPower.GetBackupBatteryPower(), pPower.GetPowerOutput(),
-                                     pPower.GetPowerDispensed()), string.join(lLine, "|")[:230])
+        lParts = [""]
+        for sOne in lLine:
+            if lParts[-1] and len(lParts[-1]) + 1 + len(sOne) > DRAWS:
+                lParts.append("")
+            if lParts[-1]:
+                lParts[-1] = lParts[-1] + "|" + sOne
+            else:
+                lParts[-1] = sOne
+        sTime = "%.2f" % App.g_kUtopiaModule.GetGameTime()
+        sPower = "%.1f %.1f %.1f %.1f" % (pPower.GetMainBatteryPower(),
+                                          pPower.GetBackupBatteryPower(), pPower.GetPowerOutput(),
+                                          pPower.GetPowerDispensed())
+        for i in range(len(lParts)):
+            Log("draws", sTime, pShip.GetName(), sPower,
+                "%d/%d/%d" % (i + 1, len(lParts), len(lLine)), lParts[i])
 
 
 def Hit(pObject, pEvent):
