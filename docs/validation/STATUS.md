@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 | 13 | 14 | 5 |  | 1 |  |  | 2 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 15 | 19 | 3 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 62 | 20 |  |  | 1 |  |  |  |
+| M4 Combat simulation | 83 | 61 | 21 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 7 | 26 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **141** | **175** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **140** | **176** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -139,6 +139,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
 | ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
+| ORD-06 | Target cloaks, dies, respawns, exits set or leaves before impact | Read side by side, not measured in game. Cloaked target: both steer for where it was last seen, with no lead (Torpedo.cpp SteerTowardTarget). Dead target: the original goes on homing while the exploding ship is still in the game, ours flies straight on from the moment of death; left, as it would matter only for a third ship behind the wreck. A respawned ship is not homed on by either. To do: all of it in game, leaving the set |  |
 | TRACT-03 | Tow while accelerating, braking and banking | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | TRACT-04 | Pull across shortest and longest legal range | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
