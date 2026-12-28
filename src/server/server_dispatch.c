@@ -747,6 +747,10 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
 
     LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
               peer_name(shooter_slot), peer_name(target_slot), hits.shields, hits.hull);
+    if (target_cls->hull.known)     /* as the original's pilot writes a hit down */
+        LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
+                  "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
+                  damage, hits.facing, hits.hull);
     if (shooter_cls)                  /* none if the shooter has left since */
         record_damage_ledger(shooter_slot, target_slot,
                              shooter_cls, target_cls,

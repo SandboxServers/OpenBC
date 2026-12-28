@@ -55,6 +55,6 @@ value, `points` are score points. Only numbers that something happened to are co
   (7.1) and in a team game (5.1): the same applies.
 - **Hull agrees to 2 points or less** in every scene.
 - **Twelve fights at once is not safe.** With the batch `n` the ram's hulls are 7.1 apart
-  instead of 1.2, one ship not losing hull at all. Six at once matched alone (LAB-11).
+  instead of 1.2, one ship not losing hull at all. On a quiet PC the same happened again, one ram of twelve in each batch; six at once matched alone (LAB-11).
 
 No tolerance was changed: a scene that has been flown keeps its numbers.

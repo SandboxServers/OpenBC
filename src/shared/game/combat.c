@@ -584,6 +584,16 @@ static bool shields_up(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
            !generator_disabled(ship, cls);
 }
 
+/* How full a facing is when a hit is judged: as of the last charge. The original works
+ * the strength out only then, so hits between two charges all bleed alike. */
+static f32 shield_level(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                        int facing)
+{
+    f32 max = cls->shield_hp[facing];
+    return max > 0.0f ? (ship->shield_hp[facing] + ship->shield_drained[facing]) / max
+                      : 0.0f;
+}
+
 /* Take a weapon's damage off one shield facing and return what gets through.
  * A facing below a tenth stops nothing. Up to six tenths it lets part of every
  * hit through, more the weaker it is; above that, nothing until it is gone. */
@@ -593,7 +603,7 @@ static f32 shield_weapon(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 max = cls->shield_hp[facing];
     if (max <= 0.0f || !shields_up(target, cls)) return damage;
 
-    f32 level = target->shield_hp[facing] / max;
+    f32 level = shield_level(target, cls, facing);
     if (level < 0.1f) return damage;
     f32 bleed = level < 0.6f ? (1.0f - (level - 0.1f) * 2.0f) * 0.6f : 0.0f;
 
@@ -603,6 +613,7 @@ static f32 shield_weapon(bc_ship_state_t *target, const bc_ship_class_t *cls,
         through -= left;
         left = 0.0f;
     }
+    target->shield_drained[facing] += target->shield_hp[facing] - left;
     target->shield_hp[facing] = left;
     return through;
 }
@@ -623,6 +634,7 @@ static f32 absorb_shields(bc_ship_state_t *target, const bc_ship_class_t *cls,
         f32 absorbed = share < target->shield_hp[i] ? share : target->shield_hp[i];
         if (absorbed < 0.0f) absorbed = 0.0f;
         target->shield_hp[i] -= absorbed;
+        target->shield_drained[i] += absorbed;
         through += share - absorbed;
     }
     return through;
@@ -731,8 +743,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                          int facing)
 {
-    f32 max = cls->shield_hp[facing];
-    return shields_up(ship, cls) && max > 0.0f && ship->shield_hp[facing] >= max * 0.1f;
+    return shields_up(ship, cls) && shield_level(ship, cls, facing) >= 0.1f;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
@@ -762,6 +773,8 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
 
     bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
     if (strike == BC_STRIKE_NONE) return false;
+    hits->at = at;
+    hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;
     if (strike == BC_STRIKE_SHIELD) {
         /* What gets through goes on to the hull, if that is in its way. */
         hits->shields = damage;
@@ -771,9 +784,9 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
         bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
         if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
+        hits->at = at;
     }
     hits->hull = damage;
-    hits->at = at;
     hits->radius = radius;
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
 
@@ -905,6 +918,7 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
     if (!ship->alive || dt <= 0.0f) return;
     if (generator_disabled(ship, cls)) {
         memset(ship->shield_hp, 0, sizeof(ship->shield_hp));
+        memset(ship->shield_drained, 0, sizeof(ship->shield_drained));
         return;
     }
 
@@ -916,6 +930,7 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
     ship->shield_gathered +=
         dt * power_level * bc_ship_power_to(ship, cls, find_subsys_by_type(cls, "shield"));
     if (!step) return;
+    memset(ship->shield_drained, 0, sizeof(ship->shield_drained));
     f32 gathered = ship->shield_gathered;
     ship->shield_gathered = 0.0f;
 

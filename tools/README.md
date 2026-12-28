@@ -130,7 +130,13 @@ any game played on OpenBC can be played again, on either server.
 
 `hull_shapes.py` writes `ships/*/hull.json` from a measurement of the running game
 (`stock_lab.py LAB dedi --survey 2`): the box around each hull, and which cells of a
-grid over it the hull passes through. The server uses them to find where a shot lands.
+grid over it the hull passes through. The server uses them to find where a shot lands. It also
+collides ships by them: as the original does, it fills 0.15-unit cubes where a hull
+passes and inside it, and asks whether the smaller ship's hull reaches into one.
+Parts thinner than the usual spacing of the lines are missed; `--rays 160` finds more.
+
+`shield_box.py` measures the box each shield bubble is made from, from hits on an
+original host's shields, and adds it to `hull.json`. Run it again after `hull_shapes.py`.
 
 `damage_points.py` does the same for the places where shots hurt each system
 (`--survey 1`). A system outside the hull is hurt on the hull.
