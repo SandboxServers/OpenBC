@@ -566,6 +566,7 @@ static struct {
     bc_vec3_t pos;
     f32       radius;
     f32       gone;             /* game time by which no screen burns it */
+    u32       told;             /* bit per seat: who had the ship when it was lost */
 } g_wrecks[BC_SHIP_SLOTS];
 
 static bool clear_wreck_wanted(void)
@@ -581,7 +582,7 @@ static void delete_wreck(int slot, const char *why)
     int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
     if (len <= 0) return;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
+        if ((g_wrecks[slot].told >> i & 1u) && g_peers.peers[i].state >= PEER_IN_GAME)
             bc_queue_reliable(i, msg, len);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
@@ -591,6 +592,9 @@ static void delete_wreck(int slot, const char *why)
 
 void bc_clear_seat_wreck(int slot)
 {
+    /* Who gets this seat now has not been told of any wreck. */
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
+
     if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
         g_wrecks[slot].gone > g_game_time)
         delete_wreck(slot, "seat given out");
@@ -629,6 +633,10 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     g_wrecks[slot].pos = peer->ship.pos;
     g_wrecks[slot].radius = cls->radius;
     g_wrecks[slot].gone = g_game_time + seconds + WRECK_LATE;
+    g_wrecks[slot].told = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
+            g_wrecks[slot].told |= 1u << i;
 
     peer->has_ship = false;
     peer->respawn_timer = 0.0f;
