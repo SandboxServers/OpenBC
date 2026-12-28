@@ -10,6 +10,7 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import scenes  # noqa: E402
 import stock_controls  # noqa: E402
+import test_world_check  # noqa: E402
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
@@ -27,7 +28,7 @@ def play(name):
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
-        if words[0] == "join":
+        if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.remove(words[1])
@@ -84,7 +85,8 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
+            world=None):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -92,6 +94,9 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
         paths = [os.path.join(folder, str(i)) for i in range(len(runs))]
         for i, (path, steps) in enumerate(zip(paths, runs)):
             os.mkdir(path)
+            seen = world(i) if world else {}            # what every screen listed
+            if seen is not None:
+                test_world_check.run(path, **seen)
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
@@ -489,6 +494,22 @@ def main():
         said = []
         compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
         check("drawn against undrawn is said", said[0].startswith("note: drawn and"), noted)
+    lost = test_world_check.spoil("alpha", test_world_check.BETA, 10, 30,
+                                  at=(900.0, 15.0, 0.0))
+    for name, world, want in (
+            ("ours alone saw a ship elsewhere", {1: {"change": lost}}, INCONCLUSIVE),
+            ("and so did the original, as long",
+             {0: {"change": lost}, 1: {"change": lost}}, MATCHED),
+            ("ours has no host to hold hull against",
+             {1: {"views": ("alpha", "beta")}}, INCONCLUSIVE),
+            ("a run of ours without records of what was seen", {1: None}, INCONCLUSIVE),
+            ("nor one of the original", {2: None}, INCONCLUSIVE),
+            ("nobody has them", {0: None, 1: None, 2: None, 3: None}, INCONCLUSIVE)):
+        check(name, compare("shields", SHIELDS, SHIELDS,
+                            world=lambda i, w=world: w.get(i, {})), want)
+    check("what was seen takes no difference away",
+          compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
+                  world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)

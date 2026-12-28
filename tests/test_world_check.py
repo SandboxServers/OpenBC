@@ -114,6 +114,17 @@ class WorldCheck(unittest.TestCase):
             episodes = world_check.check(world_check.views_of(folder))[0]
         self.assertIn("clash", [e.quantity for e in episodes])
 
+    def test_a_number_used_again_later_is_no_clash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run(folder)
+            with open(os.path.join(folder, "server.log"), "a", encoding="latin-1") as f:
+                for start, name in ((100, "Gamma"), (200, "Alpha")):
+                    for n in range(start, start + 20):
+                        line = row(n, T0 + n, ALPHA, state(ALPHA, T0 + n))
+                        f.write(line.replace("\tAlpha\t", f"\t{name}\t"))
+            episodes = world_check.check(world_check.views_of(folder))[0]
+        self.assertNotIn("clash", [e.quantity for e in episodes])
+
     def test_a_renamed_wreck_is_the_same_ship(self):
         with tempfile.TemporaryDirectory() as folder:
             run(folder)
