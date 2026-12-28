@@ -508,6 +508,55 @@ def blind(looked):
     return [q for q in (*ALLOWED, "missing") if not looked[q]]
 
 
+# What the grader holds ours to. Facing is left out: the original shows turns late by
+# seconds, and how long differs from run to run.
+GRADED = ("place", "speed", "hull", "shields", "systems", "missing", "leftover", "twice",
+          "clash")
+# How much longer than the longest on the original a disagreement of ours may last.
+LONGER, AND = 1.5, 3.0
+
+
+def longest(folder):
+    """({quantity: seconds of its longest disagreement}, what was looked at) of a run,
+    or None if it has no two records to hold against each other."""
+    views = views_of(folder)
+    if len(views) < 2:
+        return None
+    episodes, looked, _ = check(views)
+    out = {}
+    for e in episodes:
+        out[e.quantity] = max(out.get(e.quantity, 0.0), e.end - e.start)
+    return out, looked
+
+
+def against_originals(originals, ours):
+    """Why a run on our server cannot count as seeing the world as the original's runs
+    did; nothing if it can."""
+    theirs = [longest(folder) for folder in originals]
+    mine = longest(ours)
+    out = [f"no records of what was seen in {folder}" for folder, found
+           in zip([*originals, ours], [*theirs, mine]) if found is None]
+    if out:
+        return out
+    # Not facing: our host's track has none, so a scene with one ship could never have it.
+    for quantity in ("place", "speed", "hull", "shields", "systems", "missing"):
+        if not mine[1][quantity] and any(looked[quantity] for _, looked in theirs):
+            out.append(f"{quantity} was never looked at on ours, and was on the original")
+    if not any(mine[1].values()):
+        out.append("nothing at all was held against anything on ours")
+    for quantity in GRADED:
+        if quantity not in mine[0]:
+            continue
+        seen = [found[quantity] for found, _ in theirs if quantity in found]
+        if not seen:
+            out.append(f"{quantity}: ours disagreed for {mine[0][quantity]:.0f} s, "
+                       "no run of the original did")
+        elif mine[0][quantity] > max(seen) * LONGER + AND:
+            out.append(f"{quantity}: ours disagreed for {mine[0][quantity]:.0f} s, the "
+                       f"original's runs for {max(seen):.0f} s at most")
+    return out
+
+
 def runs_in(path):
     """The run folders at or below a path."""
     for folder, below, files in os.walk(path):

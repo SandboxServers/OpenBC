@@ -30,6 +30,7 @@ import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
+import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
@@ -1076,6 +1077,12 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    # What each screen saw over the whole run, not only at the end of a step. It can
+    # only take a match away.
+    unlike = world_check.against_originals(names[:-1], names[-1])
+    print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
+    if unlike and verdict == MATCHED:
+        verdict = INCONCLUSIVE
     notes = list(in_groups.values())
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
