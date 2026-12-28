@@ -8,6 +8,7 @@ import ipaddress
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -384,6 +385,18 @@ class Reading(unittest.TestCase):
         self.assertTrue(records.stage(row, {'A': 'checked'})['in_main'])
         self.assertFalse(records.stage(row, {})['in_main'])
         self.assertIsNone(records.stage(dict(row, finding=''), {}))
+
+
+class VanishedBranch(unittest.TestCase):
+    def test_a_branch_deleted_meanwhile_is_left_out(self):
+        def gone(*args, **kwargs):
+            raise subprocess.CalledProcessError(128, 'git')
+        kept, repo.run = repo.run, gone
+        try:
+            branch = {'name': 'work/gone', 'ahead': 1, 'at': time.time(), 'unpushed': 0}
+            self.assertEqual(repo.unshipped(type('C', (), {'repo': '.'}), [branch], []), [])
+        finally:
+            repo.run = kept
 
 
 if __name__ == '__main__':
