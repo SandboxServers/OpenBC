@@ -573,6 +573,10 @@ static struct {
     f32       radius;
     f32       gone;             /* game time by which no screen burns it */
     u32       told;             /* bit per seat: who had the ship when it was lost */
+    f32       burns;            /* seconds of the explosion left */
+    i32       repair_obj;       /* its Repair System */
+    i32       late[2];          /* what goes on the repair list when it ends */
+    int       late_count;
 } g_wrecks[BC_SHIP_SLOTS];
 
 static bool clear_wreck_wanted(void)
@@ -587,6 +591,7 @@ static void delete_wreck(int slot, const char *why)
     u8 msg[8];
     int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
     if (len <= 0) return;
+    g_wrecks[slot].late_count = 0;      /* nothing more is said of it */
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if ((g_wrecks[slot].told >> i & 1u) &&
             (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
@@ -618,6 +623,43 @@ static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cl
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
+}
+
+/* When a wreck's explosion ends the original puts its Warp Core and then its Shield
+ * Generator on the repair list, unless they are on it: in recordings of deaths of
+ * three ship types, also of a player who has left by then. Kept with the wreck, as
+ * the player's slot may be empty by that time. */
+static void note_late_repairs(int slot, const bc_ship_class_t *cls)
+{
+    static const char *const types[2] = { "power", "shield" };
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+
+    g_wrecks[slot].repair_obj = ship->repair_subsys_obj_id;
+    g_wrecks[slot].late_count = 0;
+    for (int t = 0; t < 2; t++)
+        for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+            if (strcmp(cls->subsystems[i].type, types[t]) != 0) continue;
+            if (!bc_repair_listed(ship, (u8)i))
+                g_wrecks[slot].late[g_wrecks[slot].late_count++] = ship->subsys_obj_id[i];
+            break;
+        }
+}
+
+void bc_wrecks_burn_out(f32 dt)
+{
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) {
+        if (!g_wrecks[w].late_count) continue;
+        g_wrecks[w].burns -= dt;
+        if (g_wrecks[w].burns > 0.0f) continue;
+        for (int i = 0; i < g_wrecks[w].late_count; i++) {
+            u8 evt[17];
+            int len = bc_build_python_subsystem_event(
+                evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
+                g_wrecks[w].late[i], g_wrecks[w].repair_obj);
+            if (len > 0) bc_send_to_all(evt, len, true);
+        }
+        g_wrecks[w].late_count = 0;
+    }
 }
 
 /* A ship was destroyed, by the ship of killer_slot or, with -1, by nobody. As on a
@@ -659,6 +701,9 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     int count = 0;
     bc_repair_drop_destroyed(&peer->ship, gone, BC_MAX_SUBSYSTEMS, &count);
     bc_send_repair_events(slot, gone, count);
+
+    g_wrecks[slot].burns = seconds;
+    note_late_repairs(slot, cls);
 }
 
 static void reset_round_for_restart(void)
