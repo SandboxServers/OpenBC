@@ -184,7 +184,7 @@ static void lab_pump(int ms)
 /* The ship of the player on client i, who sits in that seat (from 0). */
 static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
-    u8 blob[21], msg[64];
+    u8 blob[46], msg[64];       /* two empty names at the end */
     i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
@@ -860,10 +860,10 @@ TEST(held_phasers_hurt_until_released)
     CHECK(send_stop_firing(0, PART_TRACTORS));
 
     CHECK(send_start_firing(0, PART_PHASERS, bc_make_ship_id(1), AIM_HULL));
-    EVENTUALLY(stern_loss(0) > 10 && stern_loss(2) > 10);
+    EVENTUALLY_IN(WC_PHASER_MS, stern_loss(0) > 10 && stern_loss(2) > 10);
     {
         int early = stern_loss(2);
-        EVENTUALLY(stern_loss(2) > early + 10);
+        EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
     CHECK(send_stop_firing(0, PART_PHASERS));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -931,7 +931,7 @@ TEST(tractor_beam_ends_for_everyone_with_its_system)
     u8 off[24];             /* its only projector cannot be hit, but switched off */
     bc_buffer_t b;
     bc_buf_init(&b, off, sizeof(off));
-    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
           bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
           bc_buf_write_i32(&b, tractors) && bc_buf_write_u8(&b, 0) &&
           test_client_send_reliable(&g_lab.c[0], off, (int)b.pos));

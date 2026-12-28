@@ -14,7 +14,10 @@
  * and optional subdirectories (e.g. scripts/ships/Hardpoints/).
  */
 
-#define BC_MANIFEST_MAX_DIRS       4
+/* The four rounds and, fifth, the multiplayer scripts, checked after them (0xFF). A
+ * manifest with only four leaves that last check unjudged. */
+#define BC_MANIFEST_MAX_DIRS       5
+#define BC_MANIFEST_MULTIPLAYER    4
 #define BC_MANIFEST_MAX_FILES    256
 #define BC_MANIFEST_MAX_SUBDIRS    8
 #define BC_MANIFEST_MAX_SUB_FILES 128
@@ -28,7 +31,8 @@ typedef struct {
     u32 content_hash;
 } bc_manifest_file_t;
 
-/* A subdirectory within a checksum directory */
+/* A subdirectory within a checksum directory. One inside another is listed beside it,
+ * named by its path from the directory ("Episode/Mission1"). */
 typedef struct {
     char                name[BC_MANIFEST_MAX_NAME];
     u32                 name_hash;

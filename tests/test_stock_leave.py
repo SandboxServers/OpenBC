@@ -91,6 +91,11 @@ def main():
     check("no score table in either run is not the same", bool(differences(bare, bare)))
     less = {**scored, "scores": {"Alpha": "2:1", "Beta": "2:1"}}
     check("nor is one screen's missing from both", bool(differences(less, less)))
+    for empty in ("  ", " "):
+        none = {**scored, "scores": dict.fromkeys(scored["scores"], empty)}
+        check("nor are tables without a number", bool(differences(none, none)))
+    silent = {**waits, "comes again": None}
+    check("nor is one who came back and never reported", bool(differences(silent, silent)))
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

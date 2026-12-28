@@ -102,7 +102,7 @@ cleanup:
 static bool spawn_and_ask(bc_test_client_t *owner, bc_test_client_t *other,
                           i32 own_id, i32 asked_id, bool *answered)
 {
-    u8 blob[21], msg[64];
+    u8 blob[46], msg[64];       /* two empty names at the end */
     i32 cls = 0x00008008;
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);

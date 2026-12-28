@@ -84,15 +84,22 @@ def start_with_us(command, **how):
     limits = Limits(flags=0x2000)                           # kill on job close
     if not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits),
                                                      ctypes.sizeof(limits)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    # It waits until it is in the job, or what it starts at once would not be.
-    process = subprocess.Popen(command, creationflags=0x4, **how)      # suspended
-    if not kernel.AssignProcessToJobObject(job, int(process._handle)) or \
-            resume(int(process._handle)):
         why = ctypes.WinError(ctypes.get_last_error())
-        process.kill()
-        kernel.CloseHandle(job)
+        if job:
+            kernel.CloseHandle(job)
         raise why
+    process = None
+    try:
+        # It waits until it is in the job, or what it starts at once would not be.
+        process = subprocess.Popen(command, creationflags=0x4, **how)  # suspended
+        if not kernel.AssignProcessToJobObject(job, int(process._handle)) or \
+                resume(int(process._handle)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except BaseException:
+        if process:
+            process.kill()      # it may not be in the job yet
+        kernel.CloseHandle(job)
+        raise
     return process, lambda: kernel.CloseHandle(job)
 
 
@@ -134,6 +141,14 @@ class StockGame:
 
     def __enter__(self):
         self.lock = hold(self.folder)
+        try:
+            self.begin()
+        except BaseException:           # no __exit__ follows: the folder is free again
+            self.lock.close()
+            raise
+        return self
+
+    def begin(self):
         for name in ("pilot.cfg", "orders.cfg"):
             path = os.path.join(self.folder, name)
             for wait in range(100):     # the game before may still be closing
@@ -167,7 +182,6 @@ class StockGame:
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
                                                   cwd=self.folder, env=environment)
         self.began = time.monotonic()
-        return self
 
     def __exit__(self, *_):
         self.ended = time.monotonic()
@@ -186,11 +200,13 @@ class StockGame:
         self.process.wait()
         if getattr(self, "let_go", None):
             self.let_go()
-        self.keep_device()
-        if getattr(self, "lock", None):
-            self.lock.close()
-        self.log.close()
-        self.track.close()
+        try:
+            self.keep_device()
+        finally:                # the game has ended, whatever becomes of its settings
+            if getattr(self, "lock", None):
+                self.lock.close()
+            self.log.close()
+            self.track.close()
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""

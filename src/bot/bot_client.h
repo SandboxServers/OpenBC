@@ -58,6 +58,8 @@ typedef struct {
     u32 from_ip;                      /* own address to use, 0 = any */
     FILE *capture;                    /* log of every message, or NULL */
     bot_message_fn on_message;
+    bool hold_ready;                  /* do not say "ready" (0x2A) when the game is set up */
+    bool set_up;                      /* the host has sent what "ready" answers */
     void *ctx;
 
     /* Readable afterwards */

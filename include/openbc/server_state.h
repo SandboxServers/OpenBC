@@ -164,6 +164,10 @@ typedef struct {
 
 extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 
+/* What players who have since left did to each ship, by player number. The original
+ * keeps damage by number and never drops it, so they are credited when it dies. */
+extern f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
+
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;
 extern bool             g_no_checksum;

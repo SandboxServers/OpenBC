@@ -403,6 +403,7 @@ int main(int argc, char **argv)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i < BC_MAX_PLAYERS; i++) g_player_teams[i] = BC_TEAM_NONE;
 
@@ -917,6 +918,7 @@ int main(int argc, char **argv)
             /* === Simulation tick (every 100ms when registry loaded) === */
             if (g_registry_loaded) {
 
+                bc_wrecks_burn_out(dt);
                 for (int i = 1; i < BC_SHIP_SLOTS; i++) {
                     bc_peer_t *p = &g_peers.peers[i];
                     if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;

@@ -1,0 +1,233 @@
+#include "test_util.h"
+#include "openbc/game_events.h"
+#include "openbc/opcodes.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_handshake.h"
+#include "openbc/server_state.h"
+#include <string.h>
+
+/*
+ * What one player's game sends is passed on to the others only in the shape a stock game
+ * sends it: the original makes an object of whatever class an event names and uses it
+ * unchecked. With the server's own code in this process.
+ */
+
+/* As player 1's stock client sent them in a game on the original's server. */
+typedef struct { const u8 *msg; int len; } sample_t;
+
+static const u8 START[] = { 0x07, 0x28,0x81,0,0, 0xD8,0,0x80,0, 0,0,0,0,
+                            0x05,0,0,0x40, 0,0,0,0, 0,0,0,0 };
+static const u8 STOP[] = { 0x08, 0x01,0x01,0,0, 0xDA,0,0x80,0, 0,0,0,0, 0x05,0,0,0x40 };
+static const u8 SWITCH[] = { 0x0A, 0x04,0x01,0,0, 0xDD,0,0x80,0, 0,0,0,0,
+                             0x2E,0,0x04,0x40, 0x00 };          /* another's ship */
+static const u8 PRIORITY[] = { 0x11, 0x0C,0x01,0,0, 0x76,0,0x80,0, 0xD2,0x05,0x02,0,
+                               0x85,0,0,0x40, 0x84,0,0,0x40 };
+static const u8 PHASERS[] = { 0x12, 0x05,0x01,0,0, 0xE0,0,0x80,0, 0,0,0,0,
+                              0x05,0,0,0x40, 0x00 };
+static const u8 TORPEDOES[] = { 0x1B, 0x05,0x01,0,0, 0xFE,0,0x80,0, 0x07,0,0,0x40,
+                                0x07,0,0,0x40, 0x01 };
+static const u8 WARP[] = { 0x10, 0x2A,0x81,0,0, 0xED,0,0x80,0, 0,0,0,0, 0xFF,0xFF,0xFF,0x3F,
+                           4, 'V','e','g','a', 0,0,0x80,0x3F, 0,0,0,0x40, 0,0,0x40,0x40,
+                           0,0,0x80,0x40 };             /* where to, and how long */
+
+#define SAMPLE(x) { x, (int)sizeof(x) }
+static const sample_t SAMPLES[] = {
+    SAMPLE(START), SAMPLE(STOP), SAMPLE(SWITCH), SAMPLE(PRIORITY), SAMPLE(PHASERS),
+    SAMPLE(TORPEDOES), SAMPLE(WARP)
+};
+#define SAMPLE_COUNT ((int)(sizeof(SAMPLES) / sizeof(SAMPLES[0])))
+
+static void two_players(void)
+{
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    memset(&g_peers, 0, sizeof(g_peers));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    g_peers.peers[2].state = PEER_IN_GAME;
+}
+
+/* What player 1 sends; how many messages player 2 then gets. */
+static int reaches(const u8 *msg, int len)
+{
+    u8 copy[256];
+    two_players();
+    memcpy(copy, msg, (size_t)len);
+    bc_handle_payload(1, copy, len);
+
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[2].reliable_out.first; e; e = e->next)
+        n++;
+    return n;
+}
+
+TEST(what_a_stock_client_sends_is_passed_on)
+{
+    for (int i = 0; i < SAMPLE_COUNT; i++) {
+        ASSERT(bc_event_message_is_stock(SAMPLES[i].msg, SAMPLES[i].len));
+        ASSERT_EQ_INT(reaches(SAMPLES[i].msg, SAMPLES[i].len), 1);
+    }
+}
+
+TEST(a_message_cut_short_or_longer_reaches_nobody)
+{
+    for (int i = 0; i < SAMPLE_COUNT; i++) {
+        for (int len = 1; len < SAMPLES[i].len; len++)
+            ASSERT_EQ_INT(reaches(SAMPLES[i].msg, len), 0);
+        u8 longer[64] = { 0 };
+        memcpy(longer, SAMPLES[i].msg, (size_t)SAMPLES[i].len);
+        ASSERT_EQ_INT(reaches(longer, SAMPLES[i].len + 1), 0);
+    }
+}
+
+TEST(a_class_the_message_does_not_carry_reaches_nobody)
+{
+    for (int i = 0; i < SAMPLE_COUNT; i++) {
+        u8 bad[64];
+        memcpy(bad, SAMPLES[i].msg, (size_t)SAMPLES[i].len);
+        bad[1] ^= 0x40;
+        ASSERT_EQ_INT(reaches(bad, SAMPLES[i].len), 0);
+    }
+}
+
+/* The receiver of these keeps the event number sent: any event of the game's otherwise. */
+TEST(another_event_number_reaches_nobody)
+{
+    u8 bad[64];
+    memcpy(bad, PRIORITY, sizeof(PRIORITY));
+    bad[5] ^= 1;
+    ASSERT_EQ_INT(reaches(bad, (int)sizeof(PRIORITY)), 0);
+    memcpy(bad, PHASERS, sizeof(PHASERS));
+    bad[5] ^= 1;
+    ASSERT_EQ_INT(reaches(bad, (int)sizeof(PHASERS)), 0);
+}
+
+TEST(an_order_to_another_players_system_reaches_nobody)
+{
+    const sample_t own[] = { SAMPLE(START), SAMPLE(PRIORITY), SAMPLE(PHASERS),
+                             SAMPLE(TORPEDOES) };
+    for (int i = 0; i < 4; i++) {
+        u8 bad[64];
+        memcpy(bad, own[i].msg, (size_t)own[i].len);
+        bad[15] = 0x04;                 /* the second seat's numbers */
+        ASSERT_EQ_INT(reaches(bad, own[i].len), 0);
+    }
+}
+
+/* No stock client sends these; the last two are the host's alone. */
+TEST(kinds_no_client_sends_reach_nobody)
+{
+    u8 msg[32];
+    memset(msg, 0, sizeof(msg));
+    memcpy(msg, STOP, sizeof(STOP));
+    msg[0] = BC_OP_ADD_REPAIR_LIST;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
+    msg[0] = BC_OP_CLIENT_EVENT;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
+    msg[0] = BC_OP_EXPLOSION;
+    ASSERT_EQ_INT(reaches(msg, 14), 0);
+}
+
+/* A ship of a class a game cannot build would be built of nothing and used. */
+TEST(a_ship_of_no_ships_class_reaches_nobody)
+{
+    u8 ship[64] = { 0x03, 0x00, 0x02,  0x08,0x80,0,0,  0xFF,0xFF,0xFF,0x3F, 5 };
+    ASSERT_EQ_INT(reaches(ship, 49) > 0, 1);
+    ship[3] = 0x77;
+    ASSERT_EQ_INT(reaches(ship, 49), 0);
+}
+
+/* The two names of a ship's create: each within the message, none counted beyond. */
+TEST(a_ship_whose_names_do_not_fit_reaches_nobody)
+{
+    /* [op][seat][player], 44 bytes of the ship, "Ab", "Set" */
+    u8 ship[64] = { 0x03, 0x00, 0x02,  0x08,0x80,0,0,  0xFF,0xFF,0xFF,0x3F, 5 };
+    const int name = 47, set = 50, len = 54;
+    ship[name] = 2; ship[name + 1] = 'A'; ship[name + 2] = 'b';
+    ship[set] = 3; memcpy(ship + set + 1, "Set", 3);
+    ASSERT(reaches(ship, len) > 0);
+    for (int cut = 21; cut < len; cut++) ASSERT_EQ_INT(reaches(ship, cut), 0);
+    const int lengths[] = { name, set };
+    for (int i = 0; i < 2; i++) {
+        u8 bad[64];
+        memcpy(bad, ship, sizeof(bad));
+        bad[lengths[i]] = 60;
+        ASSERT_EQ_INT(reaches(bad, len), 0);
+        bad[lengths[i]] = 0x80;
+        ASSERT_EQ_INT(reaches(bad, len), 0);
+    }
+}
+
+TEST(chat_and_a_team_choice_must_be_complete)
+{
+    u8 chat[16] = { 0x2C, 2,0,0,0, 3,0, 'h','i','!' };
+    ASSERT(bc_message_is_whole(chat, 10));
+    ASSERT(!bc_message_is_whole(chat, 9));
+    ASSERT(!bc_message_is_whole(chat, 11));
+    ASSERT(!bc_message_is_whole(chat, 6));
+    chat[6] = 0xFF;
+    ASSERT(!bc_message_is_whole(chat, 10));
+    ASSERT_EQ_INT(reaches(chat, 10), 0);
+
+    u8 team[8] = { 0x41, 2,0,0,0, 1 };
+    ASSERT(bc_message_is_whole(team, 6));
+    for (int len = 1; len < 6; len++) ASSERT_EQ_INT(reaches(team, len), 0);
+}
+
+/* The type is taken as a place in the ship's list of them. */
+TEST(a_torpedo_type_no_ship_has_reaches_nobody)
+{
+    u8 msg[sizeof(TORPEDOES)];
+    memcpy(msg, TORPEDOES, sizeof(TORPEDOES));
+    msg[17] = 4;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(msg)), 0);
+    msg[17] = 0xFF;
+    ASSERT_EQ_INT(reaches(msg, (int)sizeof(msg)), 0);
+}
+
+/* A player's name, however it came, is ended when the others are told it. */
+TEST(a_name_without_an_end_is_told_with_one)
+{
+    /* [number, two bytes of head][player][address:4] then "abc" and half a letter */
+    static const u8 SENT[] = { 0xC0,0x01,0x00, 2, 127,0,0,1, 'a',0, 'b',0, 'c',0, 'd' };
+    two_players();
+    g_peers.peers[1].state = PEER_IN_GAME;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_learn_identity(1, SENT, (int)sizeof(SENT));
+
+    /* [type][length][flags][number:2] then what is told */
+    const bc_reliable_entry_t *e = g_peers.peers[1].system_out.first;
+    ASSERT(e != NULL);
+    const u8 *told = e->data + 5;
+    static const u8 NAME[] = { 'a',0, 'b',0, 'c',0, 0,0 };
+    ASSERT_EQ_INT(e->data[1], 5 + 5 + (int)sizeof(NAME));
+    ASSERT(memcmp(told + 5, NAME, sizeof(NAME)) == 0);
+}
+
+/* The original takes the length of the name for a signed number. */
+TEST(a_warp_to_a_name_too_long_reaches_nobody)
+{
+    static u8 warp[34 + 255];
+    memcpy(warp, WARP, 17);
+    warp[17] = 127;
+    ASSERT(bc_event_message_is_stock(warp, 34 + 127));
+    warp[17] = 128;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 128));
+    warp[17] = 255;
+    ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
+}
+
+TEST_MAIN_BEGIN()
+    RUN(a_warp_to_a_name_too_long_reaches_nobody);
+    RUN(what_a_stock_client_sends_is_passed_on);
+    RUN(a_message_cut_short_or_longer_reaches_nobody);
+    RUN(a_class_the_message_does_not_carry_reaches_nobody);
+    RUN(another_event_number_reaches_nobody);
+    RUN(an_order_to_another_players_system_reaches_nobody);
+    RUN(kinds_no_client_sends_reach_nobody);
+    RUN(a_ship_of_no_ships_class_reaches_nobody);
+    RUN(a_ship_whose_names_do_not_fit_reaches_nobody);
+    RUN(chat_and_a_team_choice_must_be_complete);
+    RUN(a_torpedo_type_no_ship_has_reaches_nobody);
+    RUN(a_name_without_an_end_is_told_with_one);
+    two_players();
+TEST_MAIN_END()
