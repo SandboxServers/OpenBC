@@ -19,9 +19,15 @@ import wire         # noqa: E402
 import worker       # noqa: E402
 
 KEY = bytes(range(32))
-JOB = {"id": "j1-0", "scene": "controls", "server": "stock", "other": "client", "speed": 1,
-       "seed": 0, "version": 1, "build": "abc (test)", "programs": "a" * 64,
-       "tools": "b" * 64, "game": "c" * 64}
+def mark(scene, version=1):
+    text = json.dumps({"version": version}, sort_keys=True).encode()
+    return f"{scene} {version} {wire.sha(text)[:8]}"
+
+
+JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
+       "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
+       "switches": [], "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "game": "c" * 64}
 
 
 def raises(call, *args):
@@ -77,7 +83,10 @@ def test_job():
     assert wire.check_job(dict(JOB))
     for key, value in (("scene", "x --port 1"), ("scene", "../x"), ("server", "theirs"),
                        ("speed", 8), ("speed", "2"), ("speed", True), ("game", "../x"),
-                       ("build", "a\" & calc"), ("id", "../../x"), ("seed", -1)):
+                       ("build", "a\" & calc"), ("id", "../../x"), ("seed", -1),
+                       ("runner", "calc"), ("switches", ["PATH"]), ("switches", "clear-wreck"),
+                       ("switches", [["x"]]), ("minutes", 0), ("minutes", 10 ** 6),
+                       ("mark", mark("ram")), ("mark", "controls")):
         assert raises(wire.check_job, {**JOB, key: value}), (key, value)
     assert raises(wire.check_job, {**JOB, "command": "calc"})
     assert raises(wire.check_job, {k: v for k, v in JOB.items() if k != "seed"})
@@ -216,8 +225,10 @@ class Round:
         out = os.path.join(self.tmp, "out")
         records = []
         for i, job in enumerate(jobs):
-            full = {**JOB, **self.marks, "id": f"{tag}-{i}", **job}
-            records.append({"job": full, "name": f"{tag}{i}", "out": out, "pin": pin})
+            scene = job.get("scene", JOB["scene"])
+            full = {**JOB, **self.marks, "id": f"{tag}-{i}", "mark": mark(scene), **job}
+            records.append({"job": full, "name": f"{tag}{i}", "out": out, "pin": pin,
+                            "owner": tag, "priority": 0, "group": None})
         farm.hand_in(self.state, records)
         return out
 
@@ -274,7 +285,7 @@ def test_round():
         folder, _ = r.join()
         w = worker.Worker(folder)
         out = r.submit({"speed": 2}, {"scene": "ram", "server": "ours"},
-                       {"scene": "arcs", "version": 2}, {"scene": "arcs"})
+                       {"scene": "arcs", "mark": mark("arcs", 2)}, {"scene": "arcs"})
         assert r.until(w, lambda q: len(q) == 4 and
                        all(x["state"] in ("done", "failed") for x in q.values()))
         q = r.queue()
@@ -283,7 +294,7 @@ def test_round():
         assert about["no_draw"] == "64" and about["speed"] == "2"
         assert about["machine"] == "kitchen" and about["machine trusted"] is False
         argv = about["argv"]
-        assert argv[argv.index("--port") + 1] == "22633"
+        assert argv[argv.index("--port") + 1] == "22640"
         assert os.path.exists(os.path.join(out, "t0", "console.txt"))
         # Exit 3: at speed and counts neither way; flown three times, each kept.
         assert q["t-1"]["state"] == "failed" and q["t-1"]["rc"] == 3
@@ -291,8 +302,8 @@ def test_round():
         assert q["t-3"]["state"] == "failed" and q["t-3"]["rc"] == 1
         assert sorted(os.listdir(out)) == ["t0", "t1", "t1-again1", "t1-again2",
                                            "t3", "t3-again1", "t3-again2"]
-        assert q["t-2"]["state"] == "failed" and "version" in q["t-2"]["note"]
-        lab = os.path.join(folder, "labs", "stock-lab33")
+        assert q["t-2"]["state"] == "failed" and "not arcs 2" in q["t-2"]["note"]
+        lab = os.path.join(folder, "labs", "stock-lab40")
         with open(os.path.join(lab, "dedi", "masterserver.txt"), "rb") as f:
             assert f.read().strip() == b"127.0.0.1"
         assert not os.listdir(os.path.join(folder, "results")), "handed over, not kept"
@@ -321,7 +332,7 @@ def test_pinned_and_lost():
             assert state == ("queued" if i < scheduler.LOST else "failed"), (i, state)
             if state == "queued":
                 r.farm.poll("kitchen", {"free": 1, "running": []})
-        assert r.farm.result("kitchen", "s-0", 1, b"") is None, "no longer its job"
+        assert r.farm.result("attic", "s-0", 1, "") is None, "never its job"
         w.once()        # told that the job is no longer its own
         record = w.running.get("s-0")
         if record:
@@ -378,21 +389,84 @@ def test_nothing_read_before_the_door():
     with Round() as r:
         folder, _ = r.join()
         w = worker.Worker(folder)
-        for path in ("/v1/result/nobody-1/1", "/v1/other"):
+
+        def answered(path):
             try:
                 w.scheduler.ask("POST", path, b"x" * 100)
-                raise AssertionError("taken: " + path)
             except urllib.error.HTTPError as error:
-                assert error.code in (403, 404), error.code
+                return error.code
+            return 200
+
+        assert answered("/v1/result/nobody-1/1") == 404
+        assert answered("/v1/other") == 403
         r.submit({})
         r.farm.poll("kitchen", {"free": 1, "running": []})
         for _ in range(scheduler.UPLOADS):
             assert r.farm.uploads.acquire(blocking=False)
-        try:
-            w.scheduler.ask("POST", "/v1/result/t-0/1", b"x")
-            raise AssertionError("more uploads at once than allowed")
-        except urllib.error.HTTPError as error:
-            assert error.code == 503
+        assert answered("/v1/result/t-0/1") == 503, "more at once than allowed"
+
+
+def test_scheduler_lost():
+    """A recording flown while the scheduler is away is kept and handed over later."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        out = r.submit({})
+        w.once()
+        w.running["t-0"]["thread"].join(30)     # flown; then the scheduler is gone
+        r.server.shutdown()
+        r.server.server_close()
+        w.deliver()
+        assert w.pending() == ["t-0"] and not os.path.exists(out)
+        # It comes back, having lost the lease, with its queue from disk.
+        r.farm = scheduler.Farm(r.state, log=lambda _: None)
+        r.farm.queue["t-0"].update(state="queued", worker=None)
+        r.server = scheduler.Server(r.farm, "127.0.0.1", r.port)
+        threading.Thread(target=r.server.serve_forever, daemon=True).start()
+        again = worker.Worker(folder)       # the worker was started again too
+        again.deliver()
+        assert again.pending() == [] and os.path.isdir(os.path.join(out, "t0"))
+        assert r.farm.queue["t-0"]["state"] == "done"
+
+
+def test_gone_while_fetching():
+    """Nothing flown and nobody to ask: the job is not reported as failed."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def gone(mark):
+            raise ConnectionResetError("gone")
+
+        w.fetch = gone
+        w.fly({**JOB, **r.marks}, 40, threading.Event())
+        assert w.pending() == []
+
+
+def test_fair_and_grouped():
+    with tempfile.TemporaryDirectory() as tmp:
+        f = scheduler.Farm(tmp, log=lambda _: None)
+
+        def add(ident, owner, priority=0, group=None):
+            f.queue[ident] = {"job": {**JOB, "id": ident}, "name": ident, "state": "queued",
+                              "worker": None, "heard": 0, "lost": 0, "had": [], "note": "",
+                              "owner": owner, "priority": priority, "group": group,
+                              "pin": None}
+
+        for i in range(4):
+            add(f"long{i}", "one", group="g" if i < 2 else None)
+        add("short", "two")
+        add("urgent", "three", priority=5)
+        got = [j["id"] for j in f.poll("a", {"free": 3, "running": []})["jobs"]]
+        assert got == ["urgent", "long0", "short"], got
+        got = [j["id"] for j in f.poll("b", {"free": 2, "running": []})["jobs"]]
+        assert got == ["long2", "long3"], ("long1 goes where long0 went", got)
+        f.cancel("one")
+        assert f.queue["long1"]["state"] == "failed"
+        with open(os.path.join(tmp, "inbox", "x.json"), "w") as out:
+            out.write('[{"job": {"command": "calc"}}]')
+        f.take_in()
+        assert os.listdir(os.path.join(tmp, "inbox")) == ["x.json.bad"]
 
 
 def test_tidy():
