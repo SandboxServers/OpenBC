@@ -149,16 +149,20 @@ def busy_screen():
 
 
 def screen_locked():
-    """The input desktop is not ours to open while the screen is locked."""
+    """The input desktop is not ours to open while the screen is locked. Behind a screen
+    saver it is, but it is another one, and no game can start its 3D graphics then."""
     if os.name != "nt":
         return False
     user32 = ctypes.windll.user32
     user32.OpenInputDesktop.restype = ctypes.c_void_p
-    desktop = user32.OpenInputDesktop(0, False, 0x100)      # to switch desktops
+    desktop = user32.OpenInputDesktop(0, False, 0x101)      # to read, to switch
     if not desktop:
         return True
+    name = ctypes.create_unicode_buffer(64)
+    known = user32.GetUserObjectInformationW(ctypes.c_void_p(desktop), 2, name,
+                                             ctypes.sizeof(name), None)
     user32.CloseDesktop(ctypes.c_void_p(desktop))
-    return False
+    return bool(known) and name.value != "Default"
 
 
 def can_draw_now():
@@ -314,7 +318,6 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
-        self.last_drawn = time.monotonic()
         self.unfit = []         # set by work(): no job is taken while anything is here
         self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
@@ -685,10 +688,8 @@ class Worker:
             self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
-        if self.config["show"]:     # and a while after: a locked screen takes no more fights
-            if drawn:
-                self.last_drawn = time.monotonic()
-            keep_screen_on(time.monotonic() - self.last_drawn < 600)
+        if self.config["show"]:     # between fights too: a locked screen takes no more
+            keep_screen_on(not on_battery())
         free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():

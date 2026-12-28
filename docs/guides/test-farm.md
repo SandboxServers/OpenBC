@@ -95,7 +95,8 @@ then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop
     .\desktop.ps1 -Remove
 
 With `--show 1` the windows are up, side by side, for somebody to watch, and the screen
-saver stays away while drawn fights go on and ten minutes after. With `--idle-minutes 0` a
+saver stays away while the worker runs, except on battery: behind a screen saver no game
+starts its 3D graphics, and one that asks for a password ends the drawn fights. With `--idle-minutes 0` a
 fight starts whether or not somebody uses the machine.
 
 It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
