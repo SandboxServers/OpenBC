@@ -304,7 +304,10 @@ RC_FN void rc_player_event(rc_world_t *w, rc_rd_t *r)
     if (peer >= RC_MAX_PLAYERS) r->bad = true;
     if (r->bad) return;
     if (code == 0x008000F1u) w->player[peer] = true;
-    else if (code == 0x00060005u) w->player[peer] = false;
+    else if (code == 0x00060005u) {
+        w->player[peer] = false;
+        w->team_of[peer] = 0;                /* the number may be somebody else's next */
+    }
     else w->undocumented_events++;
 }
 
