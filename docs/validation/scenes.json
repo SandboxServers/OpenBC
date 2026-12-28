@@ -2107,6 +2107,21 @@
       {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the ships of recharge (Alpha a Vor'cha, Beta behind it), and the damage expected: in version 1 Beta stood ahead and never hit.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 -15 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt scores", "events": ["Alpha shield 1 falls"]},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
   }],
   "contribdies": [{
     "version": 1,
@@ -2119,6 +2134,21 @@
       {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
       {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
       {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the ships of recharge (Alpha a Vor'cha, Beta behind it), and the damage expected: in version 1 Beta stood ahead and never hit.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 -15 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt scores", "events": ["Alpha shield 1 falls"]},
       {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []},
       {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
