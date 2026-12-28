@@ -15,6 +15,7 @@ import farm                 # noqa: E402
 import wire                 # noqa: E402
 
 PATIENCE = 3600             # seconds a job may wait and fly before it is given up on
+TAKEN = 60                  # seconds in which the scheduler has to have taken it in
 lock = threading.Lock()
 
 
@@ -27,9 +28,11 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
                              owner=owner, priority=priority)
     farm.hand_in(state, records)
     ident, end = records[0]["job"]["id"], time.time() + PATIENCE
-    record = None
+    record, taken = None, time.time() + TAKEN
     while time.time() < end:
         record = wire.read_json(os.path.join(state, "queue.json"), {}).get(ident)
+        if not record and time.time() > taken:
+            raise RuntimeError("the scheduler has not taken the job in; see its scheduler.log")
         if record and record["state"] in ("done", "failed"):
             break
         time.sleep(3)
