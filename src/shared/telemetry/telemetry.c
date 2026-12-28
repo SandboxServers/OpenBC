@@ -43,6 +43,7 @@ typedef int tel_socket_t;
 #define FIELDS_MAX     64
 #define BATCH_BYTES    (1024u * 1024u)
 #define BATCH_MS       1000u
+#define FILE_MS        100u    /* a killed program loses no more than this */
 #define SOCKET_MS      3000
 #define TRIES          5
 
@@ -572,7 +573,7 @@ static void *sender(void *unused)
             b.rows++;
             said_end = true;
         }
-        if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= BATCH_MS)) {
+        if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (deliver(&b)) {
                 b.len = 0;
                 b.rows = 0;
