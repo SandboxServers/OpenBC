@@ -35,11 +35,11 @@ MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
-def hold(folder):
+def hold(folder, name="lab.lock"):
     """Take a game folder for one game: the pilot's orders and reports are files in it,
     so two games there drive each other. Returns the open lock file; the system lets it
     go when the file is closed, also when the process that held it dies."""
-    lock = open(os.path.join(folder, "lab.lock"), "a+b")
+    lock = open(os.path.join(folder, name), "a+b")
     try:
         lock.seek(0)
         if os.name == "nt":
