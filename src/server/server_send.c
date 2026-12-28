@@ -97,6 +97,15 @@ void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)
     }
 }
 
+static u32 g_sent_at[BC_MAX_PLAYERS];      /* when each was last sent anything */
+
+void bc_keep_line_alive(int slot, u32 now)
+{
+    if (now - g_sent_at[slot] < BC_QUIET_LINE_MS) return;
+    bc_outbox_add_keepalive(&g_peers.peers[slot].outbox);
+    g_sent_at[slot] = now;
+}
+
 void bc_flush_peer(int slot)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
@@ -129,6 +138,7 @@ void bc_flush_peer(int slot)
             bc_log_packet_trace(&trace, slot, "SEND");
         alby_cipher_encrypt(pkt, (size_t)len);
         int sent = bc_socket_send(&g_socket, &peer->addr, pkt, len);
+        g_sent_at[slot] = bc_ms_now();
         LOG_TRACE("flush", "slot=%d sent %d/%d bytes", slot, sent, len);
     }
 }

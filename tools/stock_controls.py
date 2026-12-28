@@ -154,6 +154,18 @@ def lowered_starbase(data, copy, hull):
     return copy
 
 
+def link_faults(a):
+    """What --dup, --burst and --cut ask of the link, as slow_link.Link takes it."""
+    faults = {}
+    if getattr(a, "dup", 0.0):
+        faults["dup"] = a.dup / 100
+    if getattr(a, "burst", 1.0) > 1:
+        faults["burst"] = a.burst
+    if getattr(a, "cut", None):
+        faults["cut"] = a.cut
+    return faults
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -166,7 +178,11 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
+                     *([link_faults(a)] if link_faults(a) else [])]
+            if getattr(a, "lose", 0.0) or link_faults(a) else a.link,
+            "link seed": slow_link.SEEDS[getattr(a, "link_seed", 0)]
+            if a.link or getattr(a, "lose", 0.0) or link_faults(a) else None, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
                 {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
@@ -369,13 +385,14 @@ def run(a):
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
         return None
 
-    def crowd(count, seconds, ship, at):
-        """Bots, Gamma and on, that leave by themselves."""
+    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
+        """Bots, the name and on, that leave by themselves."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
+                "--from", address, "--name", name, "--count", str(count),
+                *(["--team", str(team)] if team is not None else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -396,6 +413,8 @@ def run(a):
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                    # player seats; --max counts the server's own too
+                    *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
@@ -405,10 +424,14 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
-        if a.link or a.tap:                     # the players go through it, the server not
+        lose = getattr(a, "lose", 0.0)
+        faults = link_faults(a)
+        if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), record=path(
-                "wire.tsv") if a.tap else None).__enter__())
+            links.append(slow_link.Link(
+                link, a.port, *(a.link or (0, 0)), lose=lose / 100,
+                seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
+                record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
@@ -481,7 +504,7 @@ def run(a):
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
                 print(f"{words[1]} was out of the list after {step['gone after']} s")
                 answer = "gone" if out else "never gone"
-            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z]
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
             elif words[0] == "query":
@@ -597,12 +620,17 @@ def run(a):
         if about["speed"]:
             about["not judged"] = unjudged
             about["kept up"] = not slow and len(timed) > len(unjudged)
+            why = outside_limit(about)
+            about["within limit"] = why is None
+            if why:
+                print(f"OUTSIDE ITS LIMIT: {why}")
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
             raise stopped
+    return about
 
 
 # Grading. Three things have to be right, and each is judged by itself: the run is valid,
@@ -610,13 +638,27 @@ def run(a):
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
+def map_name(number):
+    """What a game calls the map of that number: the last two are the campaign's."""
+    return {8: "Albirea3", 9: "Poseidon2"}.get(number, f"Multi{number}")
+
+
 SCREENS = ("alpha", "beta")
 ORIGINALS = 3       # runs of the original it takes to know what it does alike every time
 SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
 # A ship's row is older than this only when no more come: in the recordings up to
 # 27 December 2026 the rows of a live ship were never 3 s apart.
 FRESH = 5.0
-RECORDS = 2         # what run.json and steps.json hold; 2: the age and owner of each row
+RECORDS = 3         # what run.json and steps.json hold; 2: the age and owner of each row;
+AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be missing
+# What has to be the same in the runs held against each other: what was flown, with what
+# and against which original. NEEDED of it has to be there as well, or two runs that lack
+# the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
+# does not matter here; the original's random seed is not known at all.
+ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
+              "client_build", "link", "speed")
+NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
+MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
@@ -1038,6 +1080,53 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
         yield events, numbers, path, evidence
 
 
+LIMITS = os.path.join(ROOT, "docs", "validation", "speed-limits.json")
+
+
+def limit_for(about):
+    """(the limit of a run's scene, why no flight of it at this speed can count), of a
+    run faster than real time."""
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene)
+    if not limit:
+        return None, f"scene '{scene}' has no limit for runs at speed"
+    if float(about["speed"]) > limit["speed"]:
+        return limit, (f"speed {about['speed']}, and '{scene}' is shown to hold only up to "
+                       f"{limit['speed']}")
+    return limit, None
+
+
+def outside_limit(about):
+    """Why a run faster than real time counts neither way, None if it counts (and for a
+    run at speed 1). Worked out from what was recorded and LIMITS, so a changed limit
+    holds for older runs too; the run's own "within limit" is not asked."""
+    speed = about.get("speed")
+    if not speed or str(speed) == "1":
+        return None
+    limit, why = limit_for(about)
+    if why:
+        return why
+    scene = str(about.get("scene", "")).split(" ")[0]
+    recorded = about.get("halt ms") or {}
+    # A game there for a moment has no halt to tell of, and run.json names it.
+    unknown = sorted(n for n, h in recorded.items()
+                     if h is None and n not in (about.get("not judged") or []))
+    if unknown:
+        return "no halt was recorded of " + ", ".join(unknown)
+    halts = [h for h in recorded.values() if h is not None]
+    if not halts:
+        return "no halt was recorded, so none can be ruled out"
+    if max(halts) > limit["halt_ms"]:
+        return f"a game halted {max(halts)} ms, and '{scene}' allows {limit['halt_ms']}"
+    return None
+
+
+def known(value):
+    """Whether a fact of run.json is there: "None" is a digest of nothing."""
+    return value not in (None, "") and "None" not in str(value).split()
+
+
 def compare(one, two, more=(), name=None, calibrate=False):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
@@ -1054,11 +1143,14 @@ def compare(one, two, more=(), name=None, calibrate=False):
 
     if len(set(map(os.path.abspath, names))) < len(names):
         return refuse("a run is given twice")
-    for key in ("scene", "pilot", "helper", "other", "reference_build", "client_build",
-                "link", "speed"):
+    for key in ALIKE_RUNS:
         values = {str(x.get(key)) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    if any(x.get("records", 1) >= 3 for x in about):
+        missing = [key for key in NEEDED if any(not known(x.get(key)) for x in about)]
+        if missing:
+            return refuse("a run does not say its " + ", ".join(missing))
     drawn = [x.get("no_draw") is None for x in about if x]
     if len(set(drawn)) > 1:    # no ground to refuse: see docs/guides/staged-fights.md
         print(f"note: drawn and undrawn runs are held against each other: ours was "
@@ -1067,6 +1159,10 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
            for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
+    outside = [f"{run}: {why}" for run, x in zip(names, about)
+               if x and (why := outside_limit(x))]
+    if outside:
+        return refuse("outside its limit for speed, counts neither way: " + "; ".join(outside))
     for run, x in zip(names, about):
         if x and x.get("not judged"):
             print(f"note: {run}: in it too short a time to tell whether it kept up: "
@@ -1095,7 +1191,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         if why:
             return refuse(f"{why} in {folder}")
     maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
-    if maps != {f"Multi{scene['setup']['map']}"}:
+    if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
     runs = [sound(steps, scene) for steps in runs]
@@ -1153,7 +1249,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
                                            list(present(scene, True)),
-                                           about[0].get("other") == "bot")
+                                           about[0].get("other") == "bot",
+                                           world_check.kinds_of(scene))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
@@ -1164,8 +1261,14 @@ def compare(one, two, more=(), name=None, calibrate=False):
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
         notes.append(f"assisted: the original's host stepped over {helped} script errors")
-    if any(x.get("records", 1) < RECORDS for x in about):
+    if any(x.get("records", 1) < AGES for x in about):
         notes.append("older recording: how old each ship's row was is not known")
+    if any(about) and not all(known(x.get("client_scripts")) for x in about):
+        notes.append("older recording: nothing shows the clients' scripts were the same")
+    for key in MAY_DIFFER:
+        values = {str(x.get(key)) for x in about}
+        if len(values) > 1:
+            notes.append(f"not the same {key}: " + " | ".join(sorted(values)))
     print(f"{verdict}: {len(scene['steps'])} steps"
           + (f", the first that differs is '{first}'" if first else "")
           + f", {len(names) - 1} runs of the original ({one} | {two})"
@@ -1184,6 +1287,16 @@ def main():
                     help="let the games have Windows' own clocks (needs --launcher)")
     ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
                     help="packets are this many ms late, not all equally, as on a network")
+    ap.add_argument("--lose", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets are lost, each way")
+    ap.add_argument("--dup", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets arrive twice")
+    ap.add_argument("--burst", type=float, default=1.0, metavar="PACKETS",
+                    help="with --lose: lost in runs of that many on average")
+    ap.add_argument("--cut", type=float, nargs=2, metavar=("AT", "SECONDS"),
+                    help="nothing gets through for so long, so long after the start")
+    ap.add_argument("--link-seed", type=int, default=0, choices=range(len(slow_link.SEEDS)),
+                    help="which recorded chances of the link; 0 is the control")
     ap.add_argument("--tap", action="store_true",
                     help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
@@ -1209,14 +1322,16 @@ def main():
         return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
+    if not slow_link.possible(a.lose / 100, a.burst):
+        ap.error("so much loss cannot come in runs that short: a longer --burst")
     a.scene = a.scene or "controls"
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.manual or
-                                  a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or link_faults(a) or
+                                  a.manual or a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --own-clock and --manual")
     if game_clock.SPEED != 1:       # an older helper would leave the games at 1
@@ -1224,7 +1339,12 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
-    run(a)
+    about = run(a)
+    # 3: a run at speed that does not count and another flight might, for whoever
+    # flies it to fly it again
+    if about["speed"] and not limit_for(about)[1] and \
+            not (about["kept up"] and about["within limit"]):
+        return 3
     return 0
 
 

@@ -106,6 +106,16 @@ speed. In 1 of 27 fast `deaths` runs on the original (none of 32 at speed 1) the
 two machines saw a respawned ship and its old wreck fly apart. A collision on spawning
 in the same place is the likely cause (inferred from the positions).
 
+A sped-up run has two verdicts: it ran to its end ("kept up"), and it kept its
+scene's limit ("within limit"). The limits are in `docs/validation/speed-limits.json`:
+the highest speed, and the longest a game may halt while flying. A run outside them,
+or of a scene without one, counts neither way, match or difference; the grader works
+this out from the recorded halts. Where the scene has a limit that allows the speed and
+the run did not keep it, the runner exits with 3, and whoever flies it flies it again,
+without looking at its result, and writes down every try. A scene without a limit, or
+flown faster than its limit, counts neither way and does not exit with 3: flying it
+again the same way changes nothing, so fly it at a speed it has.
+
 Anything on the screen itself (menus, the scoreboard as it looks, effects) still
 needs a game that draws. What the pilot reads out of the game does not.
 

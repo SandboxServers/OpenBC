@@ -36,6 +36,7 @@
 #define SPECIES_GALAXY       3
 #define SPECIES_NEBULA       4
 #define SPECIES_BIRD_OF_PREY 6
+#define SPECIES_VORCHA       7
 #define SPECIES_MARAUDER     9
 #define SPECIES_SHUTTLE      15
 
@@ -65,6 +66,10 @@ static i32 g_let_go[WC_CLIENTS];
 /* Updates of ship 0 each player got, by how they gave its position. */
 static struct { int all, whole, offset; } g_moves[WC_CLIENTS];
 
+/* Switches of systems each player was told of, and whether an update showing ship 0
+ * cloaked got there ahead of the first of them. */
+static struct { i32 system[8]; u8 on[8]; int n; bool update_first; } g_switches[WC_CLIENTS];
+
 static void on_message(void *ctx, const u8 *msg, int len)
 {
     int i = (int)((rc_world_t *)ctx - g_lab.w);
@@ -87,7 +92,14 @@ static void on_message(void *ctx, const u8 *msg, int len)
     }
     if (what && g_story[i].n < (int)sizeof(g_story[i].seq) - 1)
         g_story[i].seq[g_story[i].n++] = what;
+    if (len == 18 && msg[0] == 0x0A && g_switches[i].n < 8) {
+        memcpy(&g_switches[i].system[g_switches[i].n], msg + 13, 4);
+        g_switches[i].on[g_switches[i].n++] = msg[17];
+    }
     rc_on_message(ctx, msg, len);
+    const rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
+    if (first && first->cloak_bit == 1 && g_switches[i].n == 0)
+        g_switches[i].update_first = true;
 }
 
 /* --- Lab control --- */
@@ -98,6 +110,7 @@ static bool lab_start(void)
     memset(g_story, 0, sizeof(g_story));
     memset(g_repairs, 0, sizeof(g_repairs));
     memset(g_let_go, 0, sizeof(g_let_go));
+    memset(g_switches, 0, sizeof(g_switches));
     g_lab.net_up = bc_net_init();
     if (!g_lab.net_up) return false;
     g_lab.srv_up = test_server_start(&g_lab.srv, WC_PORT, WC_MANIFEST);
@@ -168,10 +181,11 @@ static void lab_pump(int ms)
 
 /* --- What owners send --- */
 
-static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
+/* The ship of the player on client i, who sits in that seat (from 0). */
+static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
     u8 blob[21], msg[64];
-    i32 cls = 0x00008008, id = bc_make_ship_id(i);
+    i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
     memcpy(blob + 4, &id, 4);
@@ -179,9 +193,15 @@ static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
     memcpy(blob + 9, &x, 4);
     memcpy(blob + 13, &y, 4);
     memcpy(blob + 17, &z, 4);
-    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)i,
+    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)seat,
+                                          (u8)(BC_DIR_CLIENT + g_lab.c[i].slot),
                                           blob, sizeof(blob));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
+}
+
+static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
+{
+    return send_spawn_in(i, i, species, x, y, z);
 }
 
 /* A ship for somebody who only looks on: without one the server tells them nothing. It is
@@ -395,7 +415,7 @@ TEST(observers_match_owner)
         for (int v = 1; v < 3; v++) {
             const rc_ship_t *s = seen(v, 0);
             CHECK(same_dir(s->fwd, fwd) && same_dir(s->up, up));
-            CHECK(s->owner == 0 && s->team == 0 && s->species == SPECIES_GALAXY);
+            CHECK(s->owner == 0 && s->team == BC_DIR_CLIENT && s->species == SPECIES_GALAXY);
         }
     }
     CHECK(clean_decode());
@@ -593,7 +613,7 @@ TEST(late_joiner_sees_the_same_world)
     CHECK(rc_ship_count(&g_lab.w[2]) == 2);
     CHECK(seen(2, 0)->species == SPECIES_GALAXY);
     CHECK(seen(2, 1)->species == SPECIES_BIRD_OF_PREY);
-    CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == 1);
+    CHECK(seen(2, 1)->owner == 1 && seen(2, 1)->team == BC_DIR_CLIENT + 1);
     SETTLES(sees_ship_at(2, 0, -40.0f, 60.0f, 80.0f) &&
             sees_ship_at(2, 1, 90.0f, 0.0f, 0.0f));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -635,6 +655,8 @@ cleanup:
     FINISH();
 }
 
+/* A seat that was just left is passed over while another is free (SPAWN-08), so who
+ * comes straight back sits elsewhere, and their ship has another number. */
 TEST(rejoining_player_is_seen_once)
 {
     bool failed = false;
@@ -648,10 +670,10 @@ TEST(rejoining_player_is_seen_once)
     EVENTUALLY(!seen(1, 0) || seen(1, 0)->exploding);   /* it burns for a while */
     lab_pump(2200);                     /* server's per-address rejoin cooldown */
     CHECK(lab_join(0));
-    CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
-    SETTLES(sees_ship_at(1, 0, 70.0f, 0.0f, 0.0f));
-    CHECK(rc_ship_count(&g_lab.w[1]) == 1);
-    CHECK(seen(1, 0)->species == SPECIES_BIRD_OF_PREY);
+    CHECK(send_spawn_in(0, 2, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f));
+    CHECK(!seen(1, 0) || seen(1, 0)->exploding);    /* at most the old wreck besides */
+    CHECK(seen(1, 2)->species == SPECIES_BIRD_OF_PREY);
     EVENTUALLY(seen(0, 1));             /* and the returner sees who stayed */
     CHECK(clean_decode());
 cleanup:
@@ -963,7 +985,7 @@ cleanup:
  * half of a Disruptor's 400: together 25.5 of 255. */
 TEST(both_pulses_of_a_pair_hit)
 {
-    enum { SPECIES_VORCHA = 7, PART_CANNON = 7 };
+    enum { PART_CANNON = 7 };
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 3; i++) CHECK(lab_join(i));
@@ -1088,6 +1110,52 @@ cleanup:
     FINISH();
 }
 
+/* The original's host tells everybody, the owner too, that the cloaking device switched
+ * and the shields went off with it, ahead of the update that shows the ship so; the
+ * shields come on again a second after the decloak is over. The Vor'cha's are systems
+ * 0x40000012 and 0x40000001 of the first ship, as caught from the original. Power running
+ * out and damage reach the server as the owner's bit dropping, the same way. */
+TEST(a_cloak_switching_is_announced)
+{
+    bool failed = false;
+    i32 device = 0x40000012, shields = 0x40000001;
+    CHECK(lab_start());
+    CHECK(lab_join(0) && lab_join(1));
+    CHECK(send_onlooker(1));
+    CHECK(send_spawn(0, SPECIES_VORCHA, 0.0f, 0.0f, 0.0f));
+    EVENTUALLY(seen(1, 0));
+    CHECK(send_cloak_bit(0, true));
+    EVENTUALLY(seen(1, 0)->cloak_bit == 1);
+    EVENTUALLY(g_switches[0].n == 2 && g_switches[1].n == 2);
+    CHECK(!g_switches[1].update_first);
+    for (int i = 0; i < 2; i++) {
+        CHECK(g_switches[i].system[0] == device && g_switches[i].on[0] == 1);
+        CHECK(g_switches[i].system[1] == shields && g_switches[i].on[1] == 0);
+    }
+
+    CHECK(send_cloak_bit(0, true));             /* said again, as owners do */
+    lab_pump(5200);                             /* the cloak is fully up */
+    CHECK(g_switches[0].n == 2 && g_switches[1].n == 2);
+
+    CHECK(send_cloak_bit(0, false));
+    EVENTUALLY(g_switches[0].n == 3 && g_switches[1].n == 3);
+    lab_pump(4000);                             /* still coming out */
+    CHECK(g_switches[0].n == 3 && g_switches[1].n == 3);
+    SETTLES(g_switches[0].n == 4 && g_switches[1].n == 4);
+    for (int i = 0; i < 2; i++) {
+        CHECK(g_switches[i].system[2] == device && g_switches[i].on[2] == 0);
+        CHECK(g_switches[i].system[3] == shields && g_switches[i].on[3] == 1);
+    }
+
+    /* A ship with no such device: nothing to tell. */
+    CHECK(send_cloak_bit(1, true));
+    lab_pump(600);
+    CHECK(g_switches[0].n == 4 && g_switches[1].n == 4);
+    CHECK(clean_decode());
+cleanup:
+    FINISH();
+}
+
 /* Whoever shoots is seen, also when its client goes on saying that it is cloaked. */
 TEST(a_shot_ends_the_cloak_for_everyone)
 {
@@ -1107,9 +1175,13 @@ TEST(a_shot_ends_the_cloak_for_everyone)
         lab_pump(200);
         CHECK(seen(1, 0)->cloak_bit == 0);
     }
+    /* The server's cloak is over, but the shields wait for the owner's word. */
+    lab_pump((int)((BC_CLOAK_TRANSITION_TIME + BC_CLOAK_SHIELD_DELAY) * 1000.0f));
+    CHECK(g_switches[1].n == 2);
     /* A proper new cloak is one again. */
     CHECK(send_cloak_bit(0, false));
-    lab_pump(200);
+    EVENTUALLY(g_switches[1].n == 4);
+    CHECK(g_switches[1].on[2] == 0 && g_switches[1].on[3] == 1);
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
 cleanup:
@@ -1246,6 +1318,7 @@ TEST_MAIN_BEGIN()
     RUN(shots_hurt_what_is_behind_the_hull_they_meet);
     RUN(cloak_reaches_observers);
     RUN(ship_without_a_cloak_stays_visible);
+    RUN(a_cloak_switching_is_announced);
     RUN(a_shot_ends_the_cloak_for_everyone);
     RUN(replayed_stock_flight_looks_right);
     RUN(positions_go_whole_once_a_second);

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Tests of the reading of who is told what about players: python tests/test_stock_roster.py"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from stock_roster import about_players                      # noqa: E402
+from wire_view import decrypt                               # noqa: E402
+
+
+def line(when, way, who, *messages):
+    plain = bytes([1, len(messages)]) + b"".join(messages)
+    return f"{when}\t{way}\t{who}\t{decrypt(plain, sealing=True).hex()}\n"
+
+
+def message(kind, number, rest):
+    body = bytes([0x80]) + number.to_bytes(2, "little") + rest
+    return bytes([kind, len(body) + 2]) + body
+
+
+def main():
+    results = []
+
+    def check(name, got, want):
+        results.append(got == want)
+        print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
+
+    who = "127.0.0.1:5000"
+    name = message(0, 1, bytes([3]) + bytes([10, 1, 2, 3]) + "Ann\0".encode("utf-16-le"))
+    gone = message(5, 2, bytes([3]) + bytes([10, 1, 2, 3]))
+    found = about_players([line(1.0, "S>C", who, name), line(2.0, "S>C", who, name),
+                           line(3.0, "C>S", who, gone), line(4.0, "S>C", who, gone)])
+    check("each once, only what the server sends, with number and name", found,
+          [(1.0, "127.0.0.1", 0, 3, "Ann"), (4.0, "127.0.0.1", 5, 3, "")])
+    boot = message(4, 3, bytes([1, 3]))
+    check("a boot: its reason and who", about_players([line(5.0, "S>C", who, boot)]),
+          [(5.0, "127.0.0.1", 4, 3, "reason 1")])
+    check("the address is not in it", "10.1.2.3" in repr(found), False)
+    print(f"{sum(results)}/{len(results)} passed")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

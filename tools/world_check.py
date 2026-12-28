@@ -33,6 +33,11 @@ LAG, LEAD = 2.0, 0.7        # seconds the other's words may be older or newer
 GAP = 3.0                   # seconds; further apart, two samples say nothing about between
 EDGE = 3.0                  # seconds at a ship's beginning and end in which it may be missing
 SAME_CYCLE = 0.05           # seconds; lines this close were written in one go
+# How many systems the pilot lists for a ship of each type flown in the scenes, measured
+# from the recordings (every one of some 300,000 samples), and the shield faces.
+WHOLE = {3: 34, 5: 33, 6: 16, 7: 24, 8: 26}
+FACES = 6
+PART_LINES_LOST = 0.02      # of a record's samples may lack them: a log cut mid-write
 FRESH_ROW = 3.0             # seconds; older, a game is no longer listing ships
 SLACK = 1.5                 # seconds; how late a game may be with a death or a new ship
 COVER = 5.0                 # seconds a record may be silent while ships are listed
@@ -612,7 +617,44 @@ def cut_short(name, i, since, ended, said, seen, over):
     return None
 
 
-def unseen(folder, views, there, bot=False):
+def kinds_of(scene):
+    """{player: the numbers of systems its ships have}; empty where one is not known."""
+    ships = {name: {scene["setup"][name]["ship"]} for name in ("Alpha", "Beta", "Gamma")
+             if "ship" in scene["setup"].get(name, {})}
+    for rule in scene["steps"]:
+        words = rule["do"].split()
+        if words[0] == "ship" and words[1] in ships and int(words[2]):  # 0: choose none
+            ships[words[1]].add(int(words[2]))
+    return {name: {WHOLE[s] for s in found} if found <= set(WHOLE) else set()
+            for name, found in ships.items()}
+
+
+def not_whole(folder, name, views, kinds):
+    """Why one record's samples are not whole, or None."""
+    for ship, counts in sorted(kinds.items()):
+        samples = [s for v in views for k, found in v.ships.items() if k[1] == ship
+                   for s in found]
+        if not samples:
+            continue
+        if not counts:
+            return f"no telling how many systems {ship}'s ship has, in {folder}"
+        bad = sum(s.systems is None or len(s.systems) not in counts
+                  or len(s.shields) != FACES for s in samples)
+        if bad > max(2, PART_LINES_LOST * len(samples)):
+            return (f"the record of {name} is not whole: {bad} of {len(samples)} samples "
+                    f"of {ship}'s ship lack faces or systems, in {folder}")
+    return None
+
+
+def alive_then(step, ship):
+    """Did a screen list the player's ship, alive, as the step ended?"""
+    return any(x.get("at") is not None and x.get("dead") != "1"
+               and (x.get("age") or 0.0) < FRESH_ROW
+               for screen in step.values() if isinstance(screen, dict)
+               for x in [screen.get("ships", {}).get(ship, {})])
+
+
+def unseen(folder, views, there, bot=False, kinds=None):
     """Why a run's records do not show all that they have to; nothing if they do.
     there: who was in the game at each step of the scene, from steps.json's own steps.
     The host and everybody who was in have to have said, for as long as they were and
@@ -647,6 +689,24 @@ def unseen(folder, views, there, bot=False):
         track = bot and name == "beta"
         said = sorted({s.cycle for v in mine for samples in v.ships.values()
                        for s in samples if track or s.systems is not None})
+        if kinds and not track:
+            why = not_whole(folder, name, mine, kinds)
+            if why:
+                out.append(why)
+        # Every player's ship that lived has to be in the record, not only some ship.
+        for i, step in enumerate(steps if not track else []):
+            if not (name == "server" or name.capitalize() in there[i]):
+                continue
+            since = 0.0 if old else times[i - 1][1] if i else times[i][0]
+            until = math.inf if old else times[i][1] + COVER
+            gone = [ship for ship in sorted(there[i]) if alive_then(step, ship)
+                    and not any(since - COVER <= s.t <= until for v in mine
+                                for k, found in v.ships.items() if k[1] == ship
+                                for s in found)]
+            if gone:
+                out.append(f"{', '.join(gone)}'s ship is not in the record of {name} in "
+                           f"step {i + 1} of {folder}")
+                break
         if old:
             if not track:
                 kept[name] = said
@@ -704,7 +764,7 @@ def longest(folder):
     return out, looked
 
 
-def against_originals(originals, ours, there=None, bot=False):
+def against_originals(originals, ours, there=None, bot=False, kinds=None):
     """Why a run on our server cannot count as seeing the world as the original's runs
     did; nothing if it can. With there (see unseen), the records of every run have to be
     of everybody and of all the time."""
@@ -714,7 +774,7 @@ def against_originals(originals, ours, there=None, bot=False):
            in zip([*originals, ours], [*theirs, mine]) if found is None]
     if there is not None:
         for folder in [*originals, ours]:
-            out += unseen(folder, views_of(folder), there, bot)
+            out += unseen(folder, views_of(folder), there, bot, kinds)
     if out:
         return out
     # Not facing: our host's track has none, so a scene with one ship could never have it.

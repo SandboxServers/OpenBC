@@ -848,6 +848,7 @@ int main(int argc, char **argv)
     u32 tick_counter = 0;
     u32 last_track = last_tick;
     bc_match_clock_t match_clock = { 0 };
+    u64 longest_tick = 0;      /* microseconds */
 
     while (g_running) {
         /* Receive all pending packets on game port */
@@ -876,6 +877,8 @@ int main(int argc, char **argv)
         /* Tick at ~33ms intervals (~30 Hz) */
         u32 now = bc_ms_now();
         if (bc_tick_due(&next_tick, now)) {
+            u64 began = bc_us_now();
+
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
@@ -953,8 +956,14 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
+                    bool shielded = bc_cloak_shields_active(&p->ship);
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
+                    if (bc_cloak_resume(&p->ship, cls))
+                        bc_cloak_switches_shields(&p->ship, cls, false);
+                    /* Not under a ship whose owner still says it is cloaked. */
+                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
+                        bc_cloak_switches_shields(&p->ship, cls, true);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -996,17 +1005,7 @@ int main(int argc, char **argv)
             if (g_registry_loaded) bc_updates_tick();
 
             /* Win condition: time limit */
-            if (g_registry_loaded && !g_game_ended && g_round_end_time >= 0.0f) {
-                if (g_game_time >= g_round_end_time) {
-                    u8 eg[8];
-                    int eglen = bc_build_end_game(eg, sizeof(eg),
-                                                   BC_END_REASON_TIME_UP);
-                    if (eglen > 0) bc_send_to_all(eg, eglen, true);
-                    g_game_ended = true;
-                    g_accept_new_players = false;
-                    LOG_INFO("game", "Time limit reached (%.0f sec)", g_game_time);
-                }
-            }
+            if (g_registry_loaded) bc_check_time_limit();
 
             /* Respawn: countdown dead players, re-create ships */
             if (g_registry_loaded && !g_game_ended) {
@@ -1065,8 +1064,7 @@ int main(int argc, char **argv)
                     if (clen > (int)sizeof(cpkt)) clen = (int)sizeof(cpkt);
                     memcpy(cpkt, rp->spawn_payload, (size_t)clen);
 
-                    /* Patch team byte and position */
-                    cpkt[2] = team_id;
+                    /* Patch position */
                     {
                         u32 bx, by, bz;
                         memcpy(&bx, &rp->ship.pos.x, 4);
@@ -1089,22 +1087,11 @@ int main(int argc, char **argv)
                 }
             }
 
-            /* Every 30 ticks (~1 second): send keepalive to all active peers.
-             * Stock dedi echoes the client's identity data (22 bytes) back
-             * once it is known. */
-            if (tick_counter % 30 == 0) {
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *peer = &g_peers.peers[i];
-                    if (peer->state < PEER_LOBBY) continue;
-                    if (peer->keepalive_len > 0) {
-                        bc_outbox_add_keepalive_data(&peer->outbox,
-                                                      peer->keepalive_data,
-                                                      peer->keepalive_len);
-                    } else {
-                        bc_outbox_add_keepalive(&peer->outbox);
-                    }
-                }
-            }
+            /* A line that has been quiet gets the original's "nothing"; a busy one
+             * gets nothing extra. A player's identity is told once, when it is learnt. */
+            for (int i = 1; i < BC_MAX_PLAYERS; i++)
+                if (g_peers.peers[i].state >= PEER_LOBBY)
+                    bc_keep_line_alive(i, bc_ms_now());
 
             /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
              * acknowledged in time */
@@ -1121,6 +1108,12 @@ int main(int argc, char **argv)
             }
 
             last_tick = now;
+
+            u64 took = bc_us_now() - began;
+            if (took > longest_tick) {
+                longest_tick = took;
+                LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);
+            }
         }
 
         /* Don't burn CPU -- sleep 1ms between polls */

@@ -58,6 +58,7 @@ typedef struct {
 
 typedef struct {
     rc_ship_t ships[RC_MAX_SHIPS];
+    u8        team_of[256];       /* by player number: team + 1, 0 = not told */
     bool      player[RC_MAX_PLAYERS];  /* indexed by wire peer id */
     int       malformed;               /* messages that did not decode */
     u8        bad_msg[64];             /* first one that did not, for the report */
@@ -303,7 +304,10 @@ RC_FN void rc_player_event(rc_world_t *w, rc_rd_t *r)
     if (peer >= RC_MAX_PLAYERS) r->bad = true;
     if (r->bad) return;
     if (code == 0x008000F1u) w->player[peer] = true;
-    else if (code == 0x00060005u) w->player[peer] = false;
+    else if (code == 0x00060005u) {
+        w->player[peer] = false;
+        w->team_of[peer] = 0;                /* the number may be somebody else's next */
+    }
     else w->undocumented_events++;
 }
 
@@ -343,6 +347,14 @@ RC_FN void rc_on_message(void *ctx, const u8 *payload, int len)
     }
     case 0x17: rc_player_event(w, &r); break;
     case 0x1C: rc_state_update(w, &r); break;
+    case 0x3F: case 0x41: {                  /* who is on which team */
+        const bool late = payload[0] == 0x3F;
+        u32 player = rc_u32(&r);
+        if (late) { rc_u32(&r); rc_u32(&r); rc_u32(&r); }
+        u8 team = rc_u8(&r);
+        if (!r.bad && player < 256 && team < 2) w->team_of[player] = (u8)(team + 1);
+        break;
+    }
     default: break;
     }
     if (r.bad && w->malformed++ == 0) {

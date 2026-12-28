@@ -171,6 +171,20 @@ static bot_ship_t *galaxy_at(f32 x, f32 y, f32 z)
     return &s;
 }
 
+TEST(a_team_goes_with_its_player)
+{
+    static rc_world_t w;
+    static const u8 on_team_1[] = { 0x41, 4, 0, 0, 0, 1 };
+    u8 event[18] = { 0x17, 0x66, 0x08, 0, 0, 0x05, 0, 0x06, 0 };   /* has left */
+    event[17] = 4;
+    memset(&w, 0, sizeof(w));
+    rc_on_message(&w, on_team_1, (int)sizeof(on_team_1));
+    ASSERT_EQ_INT(2, w.team_of[4]);
+    rc_on_message(&w, event, (int)sizeof(event));
+    ASSERT_EQ_INT(0, w.team_of[4]);     /* the next one with this number is on none yet */
+    ASSERT_EQ_INT(0, w.malformed);
+}
+
 TEST(updates_place_the_ship_where_it_is)
 {
     static rc_world_t w;
@@ -786,7 +800,11 @@ static bool ann_flies(i32 own_id, i32 other_id, f32 dx, f32 dy, f32 speed)
     s.st.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
     s.st.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
     s.st.speed = speed;
-    f32 now = (f32)(bc_ms_now() % 10000000u) / 1000.0f;  /* old news would be ignored */
+    /* From the first update on, as a game counts: it must never go back, or what comes
+     * after is taken for old news and ignored. */
+    static u32 began;
+    if (!began) began = bc_ms_now() - 1000;
+    f32 now = (f32)(bc_ms_now() - began) / 1000.0f;
     int len = bot_build_update(&s, now, true, msg, sizeof(msg));
     if (len <= 0 || !test_client_send_unreliable(&g_ann, msg, len)) return false;
     pump(200);
@@ -1002,6 +1020,7 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(a_team_goes_with_its_player);
     RUN(updates_place_the_ship_where_it_is);
     RUN(ramming_reaches_the_target_and_coming_stops_short);
     RUN(ramming_something_alongside_does_not_circle_it);

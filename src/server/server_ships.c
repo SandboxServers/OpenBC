@@ -133,6 +133,7 @@ static void defend(bc_peer_t *p, f32 dt)
 {
     if (blind(p)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+        g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
     }
     g_wait -= dt;
@@ -166,6 +167,11 @@ i32 bc_server_ships_object(void)
     const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (p->state != PEER_IN_GAME) return 0;
     return p->has_ship || p->ship.dying_time > 0.0f ? p->ship.object_id : 0;
+}
+
+bool bc_server_ships_dying(void)
+{
+    return bc_server_ships_object() != 0 && !g_peers.peers[BC_BASE_SLOT].has_ship;
 }
 
 bool bc_server_ships_owns(i32 id)

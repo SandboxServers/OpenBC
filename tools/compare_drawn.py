@@ -28,6 +28,14 @@ def grade(reference, run):
     names = [*reference, run]
     load = stock_controls.load
 
+    for folder in names:    # asked here: the grader is not told the speeds
+        try:
+            why = stock_controls.outside_limit(load(folder)[1])
+        except ValueError as error:
+            why = f"a record cannot be read: {error}"
+        if why:
+            return stock_controls.NO_COMPARISON, f"NO COMPARISON: {folder}: {why}\n"
+
     def told(folder):       # for the grader the run under test stands where ours does
         steps, about = load(folder)
         # The speeds differ on purpose here; a run that could not keep up still says so.

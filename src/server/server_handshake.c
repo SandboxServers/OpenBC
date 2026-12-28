@@ -168,13 +168,13 @@ void bc_start_checksums(int slot)
  * [wire slot][ip:4][name utf-16, ends with a zero]. */
 #define IDENTITY_HEAD 3
 
-static void introduce(int to, int about)
+/* Tell one player who another is, under the name in identity. */
+static void tell_identity(int to, int about, const u8 *identity, int identity_len)
 {
-    const bc_peer_t *who = &g_peers.peers[about];
-    u8 body[sizeof(who->keepalive_data)];
-    int len = who->keepalive_len - IDENTITY_HEAD;
+    u8 body[sizeof(g_peers.peers[0].keepalive_data) + 2];
+    int len = identity_len - IDENTITY_HEAD;
 
-    memcpy(body, who->keepalive_data + IDENTITY_HEAD, (size_t)len);
+    memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
     if (body[len - 2] != 0 || body[len - 1] != 0) {
         body[len++] = 0;
@@ -183,6 +183,12 @@ static void introduce(int to, int about)
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
+}
+
+static void introduce(int to, int about)
+{
+    const bc_peer_t *who = &g_peers.peers[about];
+    tell_identity(to, about, who->keepalive_data, who->keepalive_len);
 }
 
 /* A stock client knows only the players it has been introduced to.  Our server
@@ -219,6 +225,9 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         peer->keepalive_len = 14;
     }
     if (!first) return;
+    u8 asked[sizeof(peer->keepalive_data)];         /* the name as it came */
+    int asked_len = peer->keepalive_len;
+    memcpy(asked, peer->keepalive_data, (size_t)asked_len);
     if (peer->renamed) {
         u8 *d = peer->keepalive_data + 8;
         int n = 0;
@@ -230,15 +239,30 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         peer->keepalive_len = 8 + 2 * n + 2;
     }
 
-    bc_queue_system(slot, BC_TRANSPORT_KEEPALIVE, peer->keepalive_data + IDENTITY_HEAD,
-                    peer->keepalive_len - IDENTITY_HEAD);
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        if (i == slot || g_peers.peers[i].state < PEER_WAITING ||
-            g_peers.peers[i].keepalive_len == 0)
-            continue;
-        introduce(slot, i);
-        introduce(i, slot);
+    /* In the original's order: the newcomer hears of those in the game, the highest
+     * number first, then of itself; a name that was taken goes out as it came and
+     * then as it is now. */
+    bool there[BC_MAX_PLAYERS] = { false };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        there[i] = i != slot && g_peers.peers[i].state >= PEER_WAITING &&
+                   g_peers.peers[i].keepalive_len != 0;
+    for (i32 below = INT32_MAX;;) {
+        int next = -1;
+        i32 id = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            i32 its = bc_player_id_of(&g_player_ids, i);
+            if (there[i] && its < below && (next < 0 || its > id)) { next = i; id = its; }
+        }
+        if (next < 0) break;
+        introduce(slot, next);
+        below = id;
     }
+    there[slot] = true;
+    if (peer->renamed)
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (there[i]) tell_identity(i, slot, asked, asked_len);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (there[i]) introduce(i, slot);
 }
 
 void bc_torpedo_launched(int index, int shooter_slot)
@@ -581,6 +605,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     record_disconnect_ip(g_peers.peers[slot].addr.ip, bc_ms_now());
 
     bc_player_id_leave(&g_player_ids, slot, bc_ms_now());
+    bc_peers_vacate(&g_peers, slot, bc_ms_now());
     bc_peers_remove(&g_peers, slot);
     LOG_INFO("net", "Player removed: %s (slot %d), %d remaining",
              addr_str, slot, g_peers.count - 1);
@@ -608,7 +633,9 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     }
 
     /* The seats the server list shows are the seats there are. */
-    slot = g_peers.count - 1 >= g_info.maxplayers ? -1 : bc_peers_add(&g_peers, from);
+    slot = g_peers.count - 1 >= g_info.maxplayers
+         ? -1
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now());
     if (slot < 0) {
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
@@ -627,6 +654,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
+    bc_clear_seat_wreck(slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */

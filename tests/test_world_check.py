@@ -279,6 +279,28 @@ class WorldCheck(unittest.TestCase):
         self.assertIn("no telling", " ".join(missed(5)))
         self.assertIn("no telling", " ".join(missed(18.2, 19.9)))   # a new ship since
 
+    def test_a_record_has_to_be_whole(self):
+        """Taken from both sides alike, two records agree perfectly."""
+        def missed(change=None, kinds={"Alpha": {4}, "Beta": {4}}):
+            steps = [{"began": T0 + a, "ended": T0 + a + 10, "alpha": {"ships": {
+                      n: {"at": [0, 0, 0], "age": 0.5} for n in ("Alpha", "Beta")}}}
+                     for a in (0, 10, 20, 30)]
+            with tempfile.TemporaryDirectory() as folder:
+                run(folder, change)
+                with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
+                    json.dump(steps, f)
+                return world_check.unseen(folder, world_check.views_of(folder),
+                                          [{"Alpha", "Beta"}] * 4, kinds=kinds)
+        self.assertEqual(missed(), [])
+        for what in ({"shields": [90.0]}, {"systems": [100.0]}):
+            with self.subTest(what=what):
+                self.assertIn("not whole", " ".join(missed(
+                    lambda view, number, t, s: {**s, **what})))
+        # one ship gone from every record, the others speaking on
+        self.assertIn("Beta", " ".join(missed(
+            lambda view, number, t, s: None if number == BETA and t >= 10 else s)))
+        self.assertIn("no telling", " ".join(missed(kinds={"Alpha": {4}, "Beta": set()})))
+
     def test_an_older_record_has_to_cover_what_the_others_do(self):
         def missed(cut):
             with tempfile.TemporaryDirectory() as folder:

@@ -37,6 +37,10 @@ void bc_queue_repairs(int slot);
  * Called from the main loop's simulation tick: beams advance every frame. */
 void bc_phaser_hold_step(int shooter_slot, f32 dt);
 
+/* Switch the shields for a cloak, and tell everybody if that changed anything. */
+void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               bool on);
+
 /* Turn a ship's held phasers on another target, -1 for none; the damage still due on the
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);
@@ -47,6 +51,9 @@ bool bc_world_step(int slot, f32 dt);
 
 /* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
 void bc_lose_leaving_ship(int slot);
+
+/* A trial: a newcomer gets the seat, whose last wreck may still burn on others' screens. */
+void bc_clear_seat_wreck(int slot);
 
 /* Pull at the ship a player holds in a tractor beam, if any, for dt. */
 void bc_tractor_hold_step(int slot, f32 dt);
@@ -59,6 +66,9 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data);
+
+/* End the round as time up, once, when its time has run out. */
+void bc_check_time_limit(void);
 
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);

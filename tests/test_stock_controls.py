@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import scenes  # noqa: E402
 import stock_controls  # noqa: E402
 import test_world_check  # noqa: E402
+import world_check  # noqa: E402
+
+# the made-up records carry four systems, whatever the ship
+world_check.WHOLE = dict.fromkeys(world_check.WHOLE, 4)
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
@@ -65,7 +69,8 @@ def play(name):
         step = {"what": rule["do"], "answer": rule["answer"], "alpha": None, "beta": None}
         for n in there:
             step[n.lower()] = {
-                "silent": 0.5, "state": state, "map": "Multi3", "errors": [],
+                "silent": 0.5, "state": state, "errors": [],
+                "map": stock_controls.map_name(scene["setup"]["map"]),
                 "messages": copy.deepcopy(heard[n]),
                 "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
                                     + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
@@ -364,6 +369,13 @@ def record(**changes):
                       **(changes if i == 1 else {})}
 
 
+def fast(speed=4, halt=30, **of_ours):
+    """Every run at speed and in time, with such a longest halt, None for none recorded."""
+    halts = {} if halt is None else {"halt ms": {"alpha": 20, "beta": halt}}
+    return lambda i: {**record()(i), "speed": speed, "kept up": True, **halts,
+                      **(of_ours if i == 1 else {})}
+
+
 RECORDS = [     # name, run.json, verdict
     ("runs that say what they are", record(), MATCHED),
     ("another pilot", record(pilot="q"), NO_COMPARISON),
@@ -376,16 +388,49 @@ RECORDS = [     # name, run.json, verdict
     ("another reference build", record(reference_build="other"), NO_COMPARISON),
     ("another client build", record(client_build="other"), NO_COMPARISON),
     ("another slow link", record(link=[50, 90]), NO_COMPARISON),
-    ("both at speed and in time", lambda i: {**record()(i), "speed": 4, "kept up": True},
-     MATCHED),
+    ("both at speed, in time and within the limit", fast(), MATCHED),
+    ("at speed, no halt recorded on either side", fast(halt=None), NO_COMPARISON),
+    ("at speed, both halted too long", fast(halt=751), NO_COMPARISON),
+    ("at speed, of one game no halt is known",
+     fast(**{"halt ms": {"alpha": 20, "beta": None}}), NO_COMPARISON),
+    ("but it was there only for a moment",
+     fast(**{"halt ms": {"alpha": 20, "beta": None}, "not judged": ["beta"]}), MATCHED),
+    ("a speed a little above the scene's", fast(speed=4.5), NO_COMPARISON),
+    ("faster than the scene is shown to hold", fast(speed=8), NO_COMPARISON),
+    ("only ours halted too long", fast(**{"halt ms": {"alpha": 751}}), NO_COMPARISON),
+    ("too long, whatever the run says of itself",
+     fast(halt=751, **{"within limit": True}), NO_COMPARISON),
     ("at speed, one too slow",
-     lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+     lambda i: {**fast()(i), "kept up": i != 1}, NO_COMPARISON),
     ("too slow, whatever is said of the speed", record(**{"kept up": False}), NO_COMPARISON),
     ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
      NO_COMPARISON),
     ("another reference build and a host error",
      record(reference_build="other", host_errors=["boom"]), NO_COMPARISON),
 ]
+
+
+def full(taken=(), **changes):
+    """run.json of a recording of today, with what is taken away gone from every run."""
+    everything = {"records": 3, "client_scripts": "s", "reference_build": "r",
+                  "client_build": "c"}
+
+    def about(i):
+        said = {**record()(i), **everything, **(changes if i == 1 else {})}
+        return {k: v for k, v in said.items() if k not in taken}
+    return about
+
+
+RECORDS += [("another scripts digest", full(client_scripts="t"), NO_COMPARISON),
+            ("a recording of today that says it all", full(), MATCHED),
+            ("another locale and a window not minimized",
+             full(locale="x", minimized=False), MATCHED)]
+# What both sides lack agrees perfectly: it has to be there.
+RECORDS += [(f"no {key} in any run", full(taken=(key,)), NO_COMPARISON)
+            for key in ("scene", "pilot", "helper", "client_scripts", "reference_build",
+                        "client_build")]
+RECORDS += [("scripts that could not be read in any run",
+             lambda i: {**full()(i), "client_scripts": "None"}, NO_COMPARISON)]
 
 
 def undone(steps, i):
@@ -441,7 +486,7 @@ def recorded(speed=1, slow=None):
         name = orders.get("name", role).lower()
         games[-1].frames = os.path.join(out, name + ".frames")
         with open(games[-1].frames, "w", encoding="ascii") as f:
-            f.write("1000\t%d\n" % (32 if name == slow else 64) * 9)
+            f.write("1000\t%d\t0\t80\t1\t1\t16\n" % (32 if name == slow else 64) * 9)
         games[-1].began, games[-1].ended = 0.0, 9.0 / speed     # as long as its lines cover
         return games[-1]
     kept = lab.dedi, lab.client
@@ -506,6 +551,13 @@ def main():
           compare("deaths", points(1440), points(1685), low[1], *high), INCONCLUSIVE)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    said = []
+    compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
+    check("what may differ is named", "not the same locale" in said[-1], True)
+    said = []
+    compare("shields", SHIELDS, SHIELDS, about=record(), said=said)
+    check("an older recording without scripts says so",
+          "clients' scripts" in said[-1], True)
     for changes, noted in (({"no_draw": "64"}, True), ({}, False)):
         said = []
         compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
@@ -614,6 +666,12 @@ def main():
         done, about, _ = recorded(4, late)
         check("a run at speed is recorded, " + ("one game slow" if late else "all in time"),
               (len(done), about.get("speed"), about.get("kept up")), (len(SHIELDS), 4, kept_up))
+        check("and it is said to be within its limit", about.get("within limit"), True)
+    check("a scene without a limit has no run at speed that counts",
+          stock_controls.outside_limit({"scene": "holes 1 0", "speed": 4, "halt ms": {"a": 1}}),
+          "scene 'holes' has no limit for runs at speed")
+    check("at speed 1 there is nothing to keep to",
+          stock_controls.outside_limit({"scene": "holes 1 0", "speed": None}), None)
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 
