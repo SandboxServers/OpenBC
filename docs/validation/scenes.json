@@ -987,8 +987,7 @@
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}
     ]
   }],
-  "recharge": [{
-    "version": 1, "about": "A facing of the Vor'cha's is drained and then watched filling: shields raised, lowered, with no power, with 125 percent; lowered at 75 and turned to 50 while off, and somebody who joins then.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+  "recharge": [{"version": 1, "about": "A facing of the Vor'cha's is drained and then watched filling: shields raised, lowered, with no power, with 125 percent; lowered at 75 and turned to 50 while off, and somebody who joins then.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
     "steps": [
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
@@ -1011,17 +1010,40 @@
       {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
       {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}
     ]
+  }, {"version": 2, "about": "A facing of the Vor'cha's is drained and then watched filling: shields raised, lowered, with no power, with 125 percent; lowered at 75 and turned to 50 while off, and somebody who joins then. In version 1 the Sovereign stood ahead of the other, from where its phasers never fired.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 1 falls"]},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=0"]},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
+      {"do": "power Shield_Generator 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": ["Alpha power[1]=0"]},
+      {"do": "power Shield_Generator 125", "watch": 20, "answer": "done", "look": "gear hurt", "events": ["Alpha power[1]=125"]},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "power Shield_Generator 75", "watch": 2, "answer": "done", "look": "gear hurt", "events": ["Alpha power[1]=75"]},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=0"]},
+      {"do": "power Shield_Generator 50", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}
+    ]
   }],
-  "decloaks": [{
-    "version": 1, "about": "What the scene cloaks leaves open: whether a lock is lost, shields going down under fire, a decloak reversed, cloaking again as soon as it can, the other weapon groups during a decloak, shields coming back after one, and what a newcomer can target.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+  "decloaks": [{"version": 1, "about": "What the scene cloaks leaves open: whether a lock is lost, shields going down under fire, a decloak reversed, cloaking again as soon as it can, the other weapon groups during a decloak, shields coming back after one, and what a newcomer can target.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
     "steps": [
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": []},
       {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": ["Beta target=Alpha"]},
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha cloak=1010"]},
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha cloak=0000"]},
+      {"do": "beta beside Alpha 0 -15 0", "watch": 8, "answer": "done", "look": "gear", "events": []},
       {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
-      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 0 falls"]},
+      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 1 falls"]},
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha cloak=1010"]},
       {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "cloak 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
@@ -1029,6 +1051,7 @@
       {"do": "cloak 0", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "cloak 1", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "cloak 0", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta beside Alpha 0 15 0", "watch": 8, "answer": "done", "look": "gear", "events": []},
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha cloak=1010"]},
       {"do": "cloak 0", "watch": 1, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "fire secondary 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
@@ -1039,6 +1062,7 @@
       {"do": "fire tertiary 0", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha cloak=1010"]},
       {"do": "cloak 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta beside Alpha 0 -15 0", "watch": 8, "answer": "done", "look": "gear", "events": []},
       {"do": "beta target Alpha", "watch": 1, "answer": "done", "look": "gear", "events": []},
       {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
