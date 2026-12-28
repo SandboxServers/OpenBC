@@ -69,6 +69,7 @@ def find_runs(folders):
                 continue        # a variant of the scene, not a rung of it
             valid = bool(steps) and about.get("kept up") is not False \
                 and not stalled(about) \
+                and about.get("machine trusted") is not False \
                 and not stock_controls.outside_limit(about) \
                 and not stock_controls.invalid(steps, scenes.SCENES[name][-1])
             key = (name, tuple(str(about.get(k)) for k in ALIKE))

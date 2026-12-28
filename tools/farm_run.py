@@ -5,6 +5,7 @@ The scheduler flies it again itself when it did not fly or broke its limit (exit
 up to 3 tries in all, each in a folder of its own."""
 import argparse
 import glob
+import json
 import os
 import sys
 import threading
@@ -16,6 +17,7 @@ import wire                 # noqa: E402
 
 PATIENCE = 3600             # seconds a job may wait and fly before it is given up on
 TAKEN = 60                  # seconds in which the scheduler has to have taken it in
+MACHINE = "this-pc"         # limits and proofs of speed are one PC's: no other flies ours
 lock = threading.Lock()
 
 
@@ -25,7 +27,7 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
     with lock:              # the store is written one bundle at a time
         marks = farm.register(state, argparse.Namespace(bin=programs))
     records = farm.make_jobs(tag, [f":{scene}:{server}"], out, marks, build, speed,
-                             owner=owner, priority=priority)
+                             pin=MACHINE, owner=owner, priority=priority)
     farm.hand_in(state, records)
     ident, end = records[0]["job"]["id"], time.time() + PATIENCE
     record, taken = None, time.time() + TAKEN
@@ -43,4 +45,10 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
     found = [f for f in found if os.path.isdir(f)]
     if not found:
         return name, 0, None
-    return found[-1], len(found), record["rc"] if record else None
+    rc = record["rc"] if record else None
+    said = os.path.join(found[-1], "run.json")
+    if os.path.exists(said):
+        with open(said, encoding="utf-8") as f:
+            if json.load(f).get("machine trusted") is False:
+                rc = None       # an unproven machine's run counts neither way
+    return found[-1], len(found), rc

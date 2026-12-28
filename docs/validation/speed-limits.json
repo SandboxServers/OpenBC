@@ -79,5 +79,25 @@
  "silentflight": {
   "speed": 4,
   "halt_ms": 750
+ },
+ "helm": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "turns": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "takeover": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "takeoverlate": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "takeoverfire": {
+  "speed": 4,
+  "halt_ms": 750
  }
 }
