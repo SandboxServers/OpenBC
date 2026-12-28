@@ -2079,5 +2079,131 @@
     }
    ]
   }
- ]
+ ],
+  "map1": [{
+    "version": 1,
+    "about": "Map 1: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 1, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map2": [{
+    "version": 1,
+    "about": "Map 2: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 2, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map3": [{
+    "version": 1,
+    "about": "Map 3: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map4": [{
+    "version": 1,
+    "about": "Map 4: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 4, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map5": [{
+    "version": 1,
+    "about": "Map 5: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map6": [{
+    "version": 1,
+    "about": "Map 6: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 6, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map7": [{
+    "version": 1,
+    "about": "Map 7: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 7, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map8": [{
+    "version": 1,
+    "about": "Map 8: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 8, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "map9": [{
+    "version": 1,
+    "about": "Map 9: both join, see each other, one says a line and dies (MAP rows). Not graded.",
+    "setup": {"mission": "Mission1", "map": 9, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }]
 }
