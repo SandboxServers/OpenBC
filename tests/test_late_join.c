@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
+#include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
@@ -103,6 +104,24 @@ static void mission1(void)
 {
     g_map_name = "Multiplayer.Episode.Mission1.Mission1";
     g_registry_loaded = false;
+}
+
+/* The original's starbase points anywhere, up and down too. Its RandomOrientation turns
+ * it by a random angle about an axis of three parts drawn from -1000 to 999, each made
+ * unsigned: a part below zero comes out near 2^32 and outweighs those that are not. */
+TEST(the_starbase_is_turned_any_way)
+{
+    ASSERT(mission5());
+    const bc_ship_state_t *s = &g_peers.peers[BC_BASE_SLOT].ship;
+    int tilted = 0;
+    for (int i = 0; i < 64; i++) {
+        bc_server_ships_start();
+        ASSERT(fabsf(bc_vec3_len(s->fwd) - 1.0f) < 0.001f);
+        ASSERT(fabsf(bc_vec3_len(s->up) - 1.0f) < 0.001f);
+        ASSERT(fabsf(bc_vec3_dot(s->fwd, s->up)) < 0.001f);
+        tilted += fabsf(s->fwd.z) > 0.2f;
+    }
+    ASSERT(tilted > 8);
 }
 
 TEST(a_joiner_is_told_of_the_starbase)
@@ -603,6 +622,7 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
