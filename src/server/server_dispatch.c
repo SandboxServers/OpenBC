@@ -42,12 +42,13 @@
 typedef struct {
     bc_socket_t     *sock;
     const bc_addr_t *to;
+    bool             failed;     /* a datagram did not go out */
 } gs_to_t;
 
 static void send_answer(void *ctx, const u8 *data, int len)
 {
-    const gs_to_t *to = ctx;
-    bc_socket_send(to->sock, to->to, data, len);
+    gs_to_t *to = ctx;
+    if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
@@ -82,14 +83,17 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
 
-    gs_to_t to = { sock, from };
+    gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
     bc_gamespy_answer(&g_info, data, len, send_answer, &to);
 
     if (bc_gamespy_is_secure(data, len)) {
-        const char *master = bc_master_mark_verified(&g_masters, from);
+        bool answered = !to.failed && bc_gamespy_validates(data, len);
+        const char *master = bc_master_mark_verified(&g_masters, from, answered);
         if (master)
             LOG_INFO("master", "Registered with %s", master);
+        else if (!answered)
+            LOG_DEBUG("gamespy", "No validate for %s", addr_str);
         else
             LOG_DEBUG("gamespy", "Sent validate to %s", addr_str);
         return;

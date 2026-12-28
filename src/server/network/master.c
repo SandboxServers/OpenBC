@@ -179,12 +179,13 @@ int bc_master_init_defaults(bc_master_list_t *ml, u16 game_port)
 typedef struct {
     bc_socket_t     *sock;
     const bc_addr_t *to;
+    bool             failed;     /* a datagram did not go out */
 } probe_to_t;
 
 static void probe_send(void *ctx, const u8 *data, int len)
 {
-    const probe_to_t *to = ctx;
-    bc_socket_send(to->sock, to->to, data, len);
+    probe_to_t *to = ctx;
+    if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
 void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
@@ -237,7 +238,7 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
                  * a master responding from a different port. Respond to
                  * GameSpy queries regardless. */
                 if (info && bc_gamespy_is_query(recv_buf, received)) {
-                    probe_to_t to = { sock, &from };
+                    probe_to_t to = { sock, &from, false };
                     bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
                 }
                 continue;
@@ -245,9 +246,10 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
 
             /* Handle \secure\ challenge from master */
             if (info && bc_gamespy_is_secure(recv_buf, received)) {
-                probe_to_t to = { sock, &from };
+                probe_to_t to = { sock, &from, false };
                 bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
-                if (!ml->entries[master_idx].verified) {
+                if (!ml->entries[master_idx].verified && !to.failed &&
+                    bc_gamespy_validates(recv_buf, received)) {
                     ml->entries[master_idx].verified = true;
                     registered++;
                     LOG_INFO("master", "Registered with %s",
@@ -258,7 +260,7 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
 
             /* Handle regular GameSpy queries (\basic\, \status\) */
             if (info && bc_gamespy_is_query(recv_buf, received)) {
-                probe_to_t to = { sock, &from };
+                probe_to_t to = { sock, &from, false };
                 bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
 
                 ml->entries[master_idx].status_checks++;
@@ -306,8 +308,10 @@ bool bc_master_is_from_master(const bc_master_list_t *ml, const bc_addr_t *from)
     return false;
 }
 
-const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from)
+const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from,
+                                    bool answered)
 {
+    if (!answered) return NULL;         /* unanswered, its heartbeat is sent again */
     for (int i = 0; i < ml->count; i++) {
         if (!ml->entries[i].enabled) continue;
         if (ml->entries[i].addr.ip == from->ip) {

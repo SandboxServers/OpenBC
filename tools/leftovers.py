@@ -4,8 +4,11 @@
     leftovers.py before FILE FOLDER...      note what runs now
     leftovers.py after FILE FOLDER...       say what runs that was not noted, and fail
 
-A program counts if its file is under one of the folders, or it runs in one. On Linux a
-program whose folder has since been deleted still counts.
+A program counts if its file is under one of the folders or, on Linux, if it runs in one
+(Windows and macOS do not tell that without reading the program's memory or further
+tools: there only the file counts). On Linux a program whose folder has since been
+deleted still counts. A program is the same as one noted when its number, file and time
+of start are; where it runs may change.
 """
 import json
 import os
@@ -14,7 +17,8 @@ import sys
 
 
 def running():
-    """{process number: (program file, folder it runs in)}, "" where not known."""
+    """{process number: (program file, folder it runs in, time of start)}, "" where not
+    known."""
     if os.path.isdir("/proc/self"):
         found = {}
         for n in filter(str.isdigit, os.listdir("/proc")):
@@ -24,21 +28,31 @@ def running():
                     parts.append(os.readlink(f"/proc/{n}/{link}").removesuffix(" (deleted)"))
                 except OSError:             # gone, or another user's
                     parts.append("")
-            found[int(n)] = tuple(parts)
+            try:
+                with open(f"/proc/{n}/stat", "rb") as f:    # field 22, after "(name)"
+                    started = f.read().rsplit(b")", 1)[1].split()[19].decode()
+            except (OSError, IndexError):
+                started = ""
+            found[int(n)] = (*parts, started)
         return found
     if os.name == "nt":
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | "
-             "ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }"],
+             "ForEach-Object { \"$($_.ProcessId)`t$($_.CreationDate.Ticks)`t"
+             "$($_.ExecutablePath)\" }"],
             capture_output=True, text=True, check=True).stdout
     else:
-        out = subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True,
-                             check=True).stdout
+        out = subprocess.run(["ps", "-axo", "pid=,lstart=,comm="], capture_output=True,
+                             text=True, check=True, env=dict(os.environ, LC_ALL="C")).stdout
     found = {}
     for line in out.splitlines():
-        parts = line.split(None, 1)
-        if parts and parts[0].isdigit():
-            found[int(parts[0])] = (parts[1].strip() if len(parts) > 1 else "", "")
+        if os.name == "nt":
+            parts = line.split("\t")
+        else:                               # number, five words of the start, file
+            words = line.split(None, 6)
+            parts = [words[0], " ".join(words[1:6]), "".join(words[6:])] if words else []
+        if len(parts) == 3 and parts[0].strip().isdigit():
+            found[int(parts[0])] = (parts[2].strip(), "", parts[1])
     return found
 
 
@@ -52,8 +66,10 @@ def under(path, folders):
 
 def new_ones(before, now, folders):
     """Those of ours that run now and did not before, as (number, program)."""
-    return [(n, exe) for n, (exe, cwd) in sorted(now.items())
-            if before.get(n) != [exe, cwd] and before.get(n) != (exe, cwd)
+    def noted(n, exe, started):
+        return n in before and (before[n][0], before[n][2]) == (exe, started)
+    return [(n, exe) for n, (exe, cwd, started) in sorted(now.items())
+            if not noted(n, exe, started)
             and n != os.getpid() and (under(exe, folders) or under(cwd, folders))]
 
 
