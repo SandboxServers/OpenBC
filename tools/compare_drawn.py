@@ -7,6 +7,8 @@ ones, for how much runs differ by themselves. Also the rates from the .frames fi
     python tools/compare_drawn.py FOLDER
 
 FOLDER holds runs named ...-SCENE-SERVER-drawn-client and ...-SCENE-SERVER-nodraw-client.
+Or, to judge a faster clock (OPENBC_GAME_SPEED): ...-SCENE-SERVER-x1-client, against
+which those named -x2-, -x4- and so on are graded.
 """
 import collections
 import contextlib
@@ -18,7 +20,7 @@ import sys
 
 import stock_controls
 
-NAME = re.compile(r"(?P<scene>[a-z]+)-(?P<server>stock|ours)-(?P<draw>drawn|nodraw)-client$")
+NAME = re.compile(r"(?P<scene>[a-z]+)-(?P<server>stock|ours)-(?P<draw>drawn|nodraw|x\d+)-client$")
 
 
 def grade(reference, run):
@@ -28,7 +30,8 @@ def grade(reference, run):
 
     def told(folder):       # for the grader the run under test stands where ours does
         steps, about = load(folder)
-        return steps, dict(about, server="ours" if folder == run else "stock")
+        # The speeds differ on purpose here; a run that could not keep up still says so.
+        return steps, dict(about, server="ours" if folder == run else "stock", speed=None)
     stock_controls.load = told
     try:
         out = io.StringIO()
@@ -44,7 +47,7 @@ def rates(folder):
     out = {}
     for path in glob.glob(os.path.join(folder, "*.frames")):
         with open(path, encoding="ascii") as f:
-            rows = [[int(x) for x in line.split("\t")] for line in f if line.count("\t") == 3]
+            rows = [[int(x) for x in line.split("\t")] for line in f if line.count("\t") >= 3]
         rows = rows[-30:]
         ms = sum(r[0] for r in rows)
         if ms:
@@ -62,10 +65,15 @@ def main():
         if found and os.path.exists(os.path.join(folder, "steps.json")):
             runs[found["scene"], found["server"], found["draw"]].append(folder)
     for scene, server in sorted({key[:2] for key in runs}):
-        drawn, plain = runs[scene, server, "drawn"], runs[scene, server, "nodraw"]
-        print(f"== {scene} on {server}: {len(drawn)} drawn, {len(plain)} not")
-        jobs = [("drawn", run, [x for x in drawn if x != run]) for run in drawn]
-        jobs += [("nodraw", run, drawn) for run in plain]
+        kinds = sorted((k[2] for k in runs if k[:2] == (scene, server)),
+                       key=lambda k: (k != "drawn" and k != "x1", len(k), k))
+        base, others = kinds[0], kinds[1:]
+        reference_runs = runs[scene, server, base]
+        print(f"== {scene} on {server}: " + ", ".join(
+            f"{len(runs[scene, server, k])} {k}" for k in kinds))
+        jobs = [(base, run, [x for x in reference_runs if x != run])
+                for run in reference_runs]
+        jobs += [(k, run, reference_runs) for k in others for run in runs[scene, server, k]]
         for kind, run, reference in jobs:
             if not reference:
                 continue
@@ -76,7 +84,8 @@ def main():
             print(f"  {kind:6} {os.path.basename(run)}: {verdict}")
             for line in differs:
                 print("      " + line.strip())
-        for kind, group in (("drawn", drawn), ("nodraw", plain)):
+        for kind in kinds:
+            group = runs[scene, server, kind]
             seen = collections.defaultdict(list)
             for folder in group:
                 for game, rate in rates(folder).items():

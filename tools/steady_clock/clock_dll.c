@@ -38,15 +38,18 @@ static LONGLONG   g_count_base;
 static LONGLONG   g_per_second;
 static counter_fn g_read_counter;      /* ntdll's, which is never replaced */
 
+static int        g_speed = 1;        /* OPENBC_GAME_SPEED: game seconds to a real one */
+
 static LONGLONG counts_since_start(void)
 {
     LARGE_INTEGER now;
     g_read_counter(&now);
-    return now.QuadPart - g_count_base;
+    return (now.QuadPart - g_count_base) * g_speed;
 }
 
 static DWORD WINAPI steady_tick_count(void)
 {
+    if (g_speed != 1) return (DWORD)(counts_since_start() * 1000 / g_per_second + START_MS);
     return (DWORD)(GetTickCount64() - g_tick_base + START_MS);
 }
 
@@ -177,6 +180,70 @@ static BOOL redirect(FARPROC theirs, DWORD ours)
     }
 }
 
+/* --- Game time that runs faster than real time --- */
+
+/* The date, too: the test's runner reads the same clock, from the same start
+ * (OPENBC_GAME_EPOCH, milliseconds since 1970). See tools/game_clock.py. */
+#define UNIX_EPOCH 116444736000000000ULL     /* 1970 as a FILETIME */
+
+static void (WINAPI *g_file_time)(FILETIME *);
+static ULONGLONG g_epoch;                    /* FILETIME units */
+
+static void WINAPI fast_file_time(FILETIME *out)
+{
+    FILETIME real;
+    g_file_time(&real);
+    ULONGLONG now = (ULONGLONG)real.dwHighDateTime << 32 | real.dwLowDateTime;
+    now = g_epoch + (now - g_epoch) * (ULONGLONG)g_speed;
+    out->dwLowDateTime = (DWORD)now;
+    out->dwHighDateTime = (DWORD)(now >> 32);
+}
+
+static void WINAPI fast_system_time(SYSTEMTIME *out)
+{
+    FILETIME now;
+    fast_file_time(&now);
+    FileTimeToSystemTime(&now, out);
+}
+
+static void WINAPI fast_local_time(SYSTEMTIME *out)
+{
+    FILETIME now, local;
+    fast_file_time(&now);
+    FileTimeToLocalFileTime(&now, &local);
+    FileTimeToSystemTime(&local, out);
+}
+
+static void (WINAPI *g_sleep)(DWORD);
+
+static void WINAPI fast_sleep(DWORD ms)
+{
+    if (ms && ms != INFINITE) ms = ms > (DWORD)g_speed ? ms / (DWORD)g_speed : 1;
+    g_sleep(ms);
+}
+
+/* Speed up what the program itself asks; a function it does not use is passed by */
+static BOOL use_game_speed(void)
+{
+    char text[24];
+    DWORD len = GetEnvironmentVariableA("OPENBC_GAME_EPOCH", text, sizeof(text));
+    if (len == 0 || len >= sizeof(text)) return FALSE;
+    g_epoch = strtoull(text, NULL, 10) * 10000 + UNIX_EPOCH;
+
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+    FARPROC theirs[4] = { GetProcAddress(kernel, "GetSystemTimeAsFileTime"),
+                          GetProcAddress(kernel, "GetSystemTime"),
+                          GetProcAddress(kernel, "GetLocalTime"),
+                          GetProcAddress(kernel, "Sleep") };
+    memcpy(&g_file_time, &theirs[0], sizeof(g_file_time));
+    memcpy(&g_sleep, &theirs[3], sizeof(g_sleep));
+    redirect(theirs[0], (DWORD)(ULONG_PTR)fast_file_time);
+    redirect(theirs[1], (DWORD)(ULONG_PTR)fast_system_time);
+    redirect(theirs[2], (DWORD)(ULONG_PTR)fast_local_time);
+    redirect(theirs[3], (DWORD)(ULONG_PTR)fast_sleep);
+    return TRUE;
+}
+
 static BOOL use_other_port(void)
 {
     char text[20];
@@ -213,9 +280,15 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     if (!use_no_draw()) return FALSE;
 
     /* For tests: how is the game with Windows' own clocks? */
+    char speed[8];
+    DWORD digits = GetEnvironmentVariableA("OPENBC_GAME_SPEED", speed, sizeof(speed));
+    if (digits >= sizeof(speed)) return FALSE;
+    if (digits) g_speed = atoi(speed);
+    if (g_speed < 1 || g_speed > 1000) return FALSE;
+
     char own[4];
     if (GetEnvironmentVariableA("OPENBC_CLOCK_KEEP_ALL", own, sizeof(own)) == 1)
-        return use_other_port();
+        return g_speed == 1 && use_other_port();
 
     HMODULE ntdll = GetModuleHandleA("ntdll.dll");
     FARPROC raw = ntdll ? GetProcAddress(ntdll, "RtlQueryPerformanceCounter") : NULL;
@@ -236,6 +309,8 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     if (GetEnvironmentVariableA("OPENBC_CLOCK_KEEP_QPC", keep, sizeof(keep)) != 1 &&
         !replace("kernel32.dll", "QueryPerformanceCounter", (DWORD)(ULONG_PTR)steady_counter))
         return FALSE;
+
+    if (g_speed != 1 && !use_game_speed()) return FALSE;
 
     if (!use_other_port()) return FALSE;
 

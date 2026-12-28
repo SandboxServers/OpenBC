@@ -86,6 +86,30 @@ ten at once:
 The drawn original host turns 64 to more than 700 times a second, the undrawn one a
 steady 64. No graded number of the scenes that matched depends on it.
 
+### Faster than real time
+
+With nothing drawn, `OPENBC_GAME_SPEED=N` (with `OPENBC_NO_DRAW=64` and `--launcher`)
+makes a second last N seconds for the games, our server, the bots and the runner, and
+the games hand over N times as many pictures, so each still covers the same game time.
+Every clock the game reads is scaled by the launcher's helper, the network's own
+timeouts among them; Windows' own waits with a time limit and the network itself are
+not, so `--link` and `--tap` are refused. A run in which a game handed over fewer than
+95 % of its pictures says `TOO SLOW` and is not compared, and runs of different speeds
+are not held against each other.
+
+Measured 2026-12-27 on a 32-thread PC with ten fights at once, against speed 1:
+
+| Speed | `controls` | `deaths` | `ram` |
+|---|---|---|---|
+| 2 | same | same | same |
+| 4 | same | same | same on the original; on our server Beta's hull ends about 1 point lower |
+| 8 | not flown | not flown | games fall to 56-58 pictures: the game's own thread is the limit |
+
+Other scenes are not tested at any speed but 1. Loading takes about 5 s a fight at any
+speed. In 1 of 27 fast `deaths` runs on the original (none of 32 at speed 1) the other
+two machines saw a respawned ship and its old wreck fly apart. A collision on spawning
+in the same place is the likely cause (inferred from the positions).
+
 Anything on the screen itself (menus, the scoreboard as it looks, effects) still
 needs a game that draws. What the pilot reads out of the game does not.
 

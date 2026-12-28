@@ -10,6 +10,9 @@
 #define CINTERFACE
 #define COBJMACROS
 #include <windows.h>
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#  define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
 #include <mmsystem.h>
 #include <stddef.h>
 #include <ddraw.h>
@@ -28,6 +31,9 @@ static HANDLE   g_log = INVALID_HANDLE_VALUE;
 static LONGLONG g_per_second, g_next, g_period;
 static DWORD    g_logged_at;
 static BOOL     g_stand_in;
+static LONG     g_speed = 1;          /* see clock_dll.c */
+static HANDLE   g_timer;              /* for waits shorter than Sleep can make */
+static LONGLONG g_waited;             /* counts spent waiting for the next picture */
 
 static LONGLONG counter(void)
 {
@@ -42,15 +48,33 @@ static LONGLONG counter(void)
     return now.QuadPart;
 }
 
+/* What the process has used of the processors so far, in real milliseconds */
+static unsigned long used_ms(void)
+{
+    FILETIME made, ended, kernel, user;
+    if (!GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) return 0;
+    ULONGLONG sum = ((ULONGLONG)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+                    ((ULONGLONG)user.dwHighDateTime << 32 | user.dwLowDateTime);
+    return (unsigned long)(sum / 10000);
+}
+
 static void log_line(void)
 {
     static LONG pictures, locks, turns;
+    static unsigned long used;
+    static LONGLONG waited;
     DWORD now = (DWORD)GetTickCount64();
     if (g_log == INVALID_HANDLE_VALUE || now - g_logged_at < 1000) return;
-    char line[96];
-    int len = snprintf(line, sizeof(line), "%lu\t%ld\t%ld\t%ld\n",
-                       (unsigned long)(now - g_logged_at), g_pictures - pictures, g_locks - locks,
-                       g_turns - turns);
+    /* milliseconds of game time, pictures, locks, turns, then what it cost: real
+     * milliseconds of processor time, and of waiting for the next picture */
+    char line[128];
+    unsigned long cpu = used_ms();
+    long wait = g_per_second ? (long)((g_waited - waited) * 1000 / g_per_second) : 0;
+    int len = snprintf(line, sizeof(line), "%lu\t%ld\t%ld\t%ld\t%lu\t%ld\n",
+                       (unsigned long)(now - g_logged_at) * (unsigned long)g_speed,
+                       g_pictures - pictures, g_locks - locks, g_turns - turns, cpu - used, wait);
+    used = cpu;
+    waited = g_waited;
     DWORD written;
     WriteFile(g_log, line, (DWORD)len, &written, NULL);
     g_logged_at = now;
@@ -78,12 +102,25 @@ void no_draw_picture(void)
     log_line();
     if (!g_stand_in || !g_period) return;
     LONGLONG now = counter();
-    if (now > g_next + g_period) g_next = now;     /* late: do not catch up */
+    /* Late: do not catch up. Sped up, a period is shorter than Windows keeps time to,
+     * and giving up each one missed loses pictures: there, catch up to 10 ms. */
+    LONGLONG late = g_speed == 1 ? g_period : g_per_second / 100;
+    if (now > g_next + late) g_next = now;
     g_next += g_period;
+    LONGLONG began = now;
     while ((now = counter()) < g_next) {
+        if (g_timer) {
+            LARGE_INTEGER wait;                     /* negative: from now, in 100 ns */
+            wait.QuadPart = -((g_next - now) * 10000000 / g_per_second + 1);
+            if (SetWaitableTimer(g_timer, &wait, 0, NULL, NULL, FALSE)) {
+                WaitForSingleObject(g_timer, INFINITE);
+                continue;
+            }
+        }
         DWORD ms = (DWORD)((g_next - now) * 1000 / g_per_second);
         Sleep(ms > 0 ? ms : 1);
     }
+    g_waited += counter() - began;
 }
 
 /* ---------- the real DirectDraw, counted ---------- */
@@ -231,7 +268,14 @@ BOOL use_no_draw(void)
     if (!QueryPerformanceFrequency(&f) || f.QuadPart <= 0) return FALSE;
     g_per_second = f.QuadPart;
     g_stand_in = len != 0;
-    g_period = rate ? g_per_second / rate : 0;
+    char speed[8];
+    DWORD digits = GetEnvironmentVariableA("OPENBC_GAME_SPEED", speed, sizeof(speed));
+    if (digits && digits < sizeof(speed) && atoi(speed) > 1) g_speed = atoi(speed);
+    /* N pictures a second of the game's time, which may run faster than ours */
+    g_period = rate ? g_per_second / ((LONGLONG)rate * g_speed) : 0;
+    if (g_speed != 1)
+        g_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                         TIMER_ALL_ACCESS);
     if (log_len && log_len < MAX_PATH) {
         g_log = CreateFileW(g_log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                             FILE_ATTRIBUTE_NORMAL, NULL);

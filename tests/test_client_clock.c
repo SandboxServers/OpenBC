@@ -89,6 +89,43 @@ static int as_server(void)
     return ntohs(addr.sin_port);
 }
 
+static unsigned long long wall_ms(void)
+{
+    SYSTEMTIME now;
+    FILETIME at;
+    GetSystemTime(&now);
+    SystemTimeToFileTime(&now, &at);
+    return ((unsigned long long)at.dwHighDateTime << 32 | at.dwLowDateTime) / 10000;
+}
+
+/* Run at four times the speed: all clocks, the date among them, and Sleep agree with
+ * each other and are four times as fast as ntdll's, which is left alone */
+static int as_fast_game(void)
+{
+    typedef BOOL (WINAPI *counter_fn)(LARGE_INTEGER *);
+    counter_fn read;
+    FARPROC raw = GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlQueryPerformanceCounter");
+    memcpy(&read, &raw, sizeof(read));
+    LARGE_INTEGER per_second, before, after;
+    QueryPerformanceFrequency(&per_second);
+    read(&before);
+    double tick = GetTickCount(), time = timeGetTime(), counter = counter_ms();
+    unsigned long long date = wall_ms();
+    Sleep(2000);                                /* a quarter of that in real time */
+    double by_tick = GetTickCount() - tick, by_time = timeGetTime() - time;
+    double by_counter = counter_ms() - counter, by_date = (double)(wall_ms() - date);
+    read(&after);
+    double real = (double)(after.QuadPart - before.QuadPart) * 1000.0 /
+                  (double)per_second.QuadPart;
+    if (real < 450.0 || real > 900.0) return 1;                 /* Sleep */
+    double want = real * 4.0;
+    if (by_tick < want - 200 || by_tick > want + 200) return 2;
+    if (by_time < want - 200 || by_time > want + 200) return 3;
+    if (by_counter < want - 200 || by_counter > want + 200) return 4;
+    if (by_date < want - 200 || by_date > want + 200) return 5;
+    return 0;
+}
+
 static char g_driver[64];
 
 static BOOL WINAPI note_driver(GUID *guid, LPSTR description, LPSTR name, LPVOID context)
@@ -219,6 +256,18 @@ TEST(the_game_can_have_another_port)
     ASSERT_EQ_INT(port, 39301);
 }
 
+TEST(game_time_can_run_faster_than_real_time)
+{
+    char epoch[24];
+    snprintf(epoch, sizeof(epoch), "%llu", wall_ms() - 11644473600000ULL);
+    SetEnvironmentVariableA("OPENBC_GAME_SPEED", "4");
+    SetEnvironmentVariableA("OPENBC_GAME_EPOCH", epoch);
+    int result = launch("", "--as-fast-game");
+    SetEnvironmentVariableA("OPENBC_GAME_SPEED", NULL);
+    SetEnvironmentVariableA("OPENBC_GAME_EPOCH", NULL);
+    ASSERT_EQ_INT(result, 0);
+}
+
 TEST(the_game_can_run_without_drawing)
 {
     SetEnvironmentVariableA("OPENBC_NO_DRAW", "64");
@@ -231,6 +280,7 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
+    if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
     if (argc == 2 && strcmp(argv[1], "--as-server") == 0) return as_server();
     if (argc == 3 && strcmp(argv[1], "--exit-with") == 0)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
@@ -240,6 +290,7 @@ int main(int argc, char **argv)
     RUN(game_options_and_exit_code_pass_through);
     RUN(the_game_can_have_another_port);
     RUN(the_game_can_run_without_drawing);
+    RUN(game_time_can_run_faster_than_real_time);
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }

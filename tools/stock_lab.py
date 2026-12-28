@@ -8,7 +8,7 @@ reports is collected in a log. Windows only, like the game.
 
 With OPENBC_NO_DRAW=64 in the environment the games draw nothing and need no graphics
 card (needs --launcher, see steady_clock/no_draw.c). Started through the launcher, a
-game also writes beside its log, in a .frames file, a line a second: milliseconds,
+game also writes beside its log, in a .frames file, a line a second: milliseconds of game time,
 pictures handed over, surfaces locked (only when drawn), turns of its loop.
 
     stock_lab.py LAB dedi [--system 3] [--survey 1]
@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 
+import game_clock
 from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,7 +231,7 @@ class StockGame:
                 if test(line):
                     return line
             seen = len(self.lines)
-            time.sleep(0.25)
+            game_clock.sleep(0.25)
         return None
 
     def state(self, name, seconds):
