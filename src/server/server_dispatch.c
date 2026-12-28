@@ -645,20 +645,26 @@ void bc_clear_seat_wreck(int slot)
     g_due[slot] = 0;
 }
 
+/* A removal still owed under a ship's number would delete the ship itself. */
+static void forget_owed(i32 object_id)
+{
+    for (int w = 0; w < WRECKS_OWED; w++)
+        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+}
+
 /* Before a ship is announced. */
 static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
                               const bc_ship_class_t *cls)
 {
     if (!g_clear_wrecks) return;
-    /* A removal still owed under this ship's number would delete the ship itself. */
-    for (int w = 0; w < WRECKS_OWED; w++)
-        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+    forget_owed(object_id);
     send_owed_removals();
 
     if (!g_wrecks[slot].object_id || g_wrecks[slot].gone <= g_game_time) return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
+    forget_owed(object_id);     /* whoever had no room for it just now goes without */
 }
 
 /* A ship was destroyed, by the ship of killer_slot or, with -1, by nobody. As on a

@@ -88,15 +88,16 @@ def start_with_us(command, **how):
         if job:
             kernel.CloseHandle(job)
         raise why
+    process = None
     try:
         # It waits until it is in the job, or what it starts at once would not be.
         process = subprocess.Popen(command, creationflags=0x4, **how)  # suspended
         if not kernel.AssignProcessToJobObject(job, int(process._handle)) or \
                 resume(int(process._handle)):
-            why = ctypes.WinError(ctypes.get_last_error())
-            process.kill()
-            raise why
+            raise ctypes.WinError(ctypes.get_last_error())
     except BaseException:
+        if process:
+            process.kill()      # it may not be in the job yet
         kernel.CloseHandle(job)
         raise
     return process, lambda: kernel.CloseHandle(job)
