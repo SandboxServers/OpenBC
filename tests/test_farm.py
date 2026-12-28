@@ -1477,6 +1477,40 @@ def test_leftovers():
         worker.port_free = others
 
 
+def test_orders():
+    """A paused machine is given nothing new, priorities and repeats come through the inbox,
+    and the status says why a machine has nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        for i, owner in (("a", "x"), ("b", "y")):
+            sched.add({"job": {**JOB, "id": i}, "name": f"n-{i}", "out": tmp, "owner": owner})
+
+        def poll(free=1):
+            return [j["id"] for j in sched.poll("box", {"fields": wire.FIELDS,
+                                                        "free": free})["jobs"]]
+
+        farm.main(["priority", "y", "5", "--state", tmp])
+        farm.main(["pause", "box", "--why", "in use", "--state", tmp])
+        assert poll() == []
+        sched.tick()
+        said = wire.read_json(os.path.join(tmp, "status.json"))["machines"]["box"]
+        assert said["waits"] == "paused by hand: in use" and said["paused by hand"]["since"]
+        farm.main(["resume", "box", "--state", tmp])
+        assert poll() == ["b"] and sched.queue["b"]["priority"] == 5
+        sched.machines["box"].update(newcomer=True)
+        sched.save_machines()
+        sched.tick()
+        assert "1 queued are of a kind it is not trusted" in \
+            sched.status()["machines"]["box"]["waits"]
+        sched.queue["a"].update(state="done")
+        farm.main(["again", "a", "--state", tmp])
+        farm.main(["again", "nothing", "--state", tmp])
+        sched.tick()
+        again = [r for i, r in sched.queue.items() if i.startswith("again-")]
+        assert len(again) == 1 and again[0]["state"] == "queued" and again[0]["name"] == "n-a"
+        assert any(x.endswith(".bad") for x in os.listdir(os.path.join(tmp, "inbox")))
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

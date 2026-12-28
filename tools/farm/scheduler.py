@@ -47,6 +47,10 @@ def discard(path):
         pass
 
 
+# Besides jobs and cancellations, the inbox takes these: see order_*.
+ORDERS = (".pause", ".priority", ".again")
+
+
 class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
@@ -144,12 +148,15 @@ class Farm(lane.SchedulerLane):
     def take_in(self):
         """Read what was handed in. What cannot be read is set aside, not stumbled over."""
         for name in sorted(os.listdir(self.path("inbox"))):
-            if not name.endswith((".json", ".cancel")):
+            if not name.endswith((".json", ".cancel", *ORDERS)):
                 continue
             path = self.path("inbox", name)
             try:
                 if name.endswith(".cancel"):
                     self.cancel(wire.read_json(path))
+                elif name.endswith(ORDERS):
+                    said = wire.read_json(path)
+                    getattr(self, "order_" + name.rsplit(".", 1)[1])(**said)
                 else:
                     for record in wire.read_json(path):
                         self.add(record)
@@ -191,6 +198,74 @@ class Farm(lane.SchedulerLane):
             if record["state"] in ("queued", "leased") and (
                     record.get("owner") == what or record["name"].startswith(what)):
                 record.update(state="failed", note="cancelled", ended=int(time.time()))
+
+    # Orders from whoever looks after the farm: farm.py, or mission control.
+
+    def paused(self):
+        """{machine: {"why", "since"}}: those given nothing new until resumed."""
+        return wire.read_json(self.path("paused.json"), {})
+
+    def order_pause(self, machine, on, why=""):
+        if not (isinstance(machine, str) and wire.NAME.fullmatch(machine)
+                and isinstance(on, bool) and isinstance(why, str)):
+            raise ValueError("a pause names a machine and says on or off")
+        paused = self.paused()
+        if on:
+            paused[machine] = {"why": why[:200], "since": int(time.time())}
+        else:
+            paused.pop(machine, None)
+        wire.write_json(self.path("paused.json"), paused)
+        self.log(f"{machine}: {'paused: ' + why[:200] if on else 'resumed'}")
+
+    def order_priority(self, what, priority):
+        """The queued jobs of an owner, of a mark, or whose folder's name begins so."""
+        if not (isinstance(what, str) and what and type(priority) is int
+                and -1000 <= priority <= 1000):
+            raise ValueError("a priority names jobs and a number")
+        n = 0
+        for record in self.queue.values():
+            if record["state"] == "queued" and (
+                    what in (record.get("owner"), record["job"].get("mark"))
+                    or record["name"].startswith(what)):
+                record["priority"] = priority
+                n += 1
+        self.log(f"priority {priority} for {n} queued jobs of {what[:60]}")
+
+    def order_again(self, id):
+        """A finished fight handed in once more, as it was."""
+        old = self.queue.get(id)
+        if not old or old["state"] not in ("done", "failed") or lane.is_campaign(old):
+            raise ValueError(f"no finished fight {str(id)[:40]}")
+        ident = "again-" + secrets.token_hex(8)
+        self.add({**{k: old.get(k) for k in ("name", "out", "pin", "owner")},
+                  "job": {**old["job"], "id": ident}, "group": None,
+                  "priority": old.get("priority", 0)})
+        self.log(f"{id}: handed in again as {ident}")
+
+    def why_idle(self, name, machine):
+        """Why a machine that is heard from has no more to do, "" if nothing keeps it."""
+        held = self.paused().get(name)
+        if held:
+            return "paused by hand" + (f": {held['why']}" if held["why"] else "")
+        if (machine.get("info") or {}).get("paused"):
+            return machine["info"]["paused"]
+        if machine.get("free") == 0:
+            return "all its seats are taken"
+        queued = [r for r in self.queue.values() if r["state"] == "queued"]
+        if not queued:
+            return "nothing is queued"
+        counts = {}
+        for r in queued:
+            if r.get("pin") not in (None, name):
+                why = "are for another machine"
+            elif not self.may_take(name, r):
+                why = "are of a kind it is not trusted for"
+            elif r.get("grouped") not in (None, name):
+                why = "go with their pair to another machine"
+            else:
+                return ""
+            counts[why] = counts.get(why, 0) + 1
+        return "nothing for it: " + ", ".join(f"{n} queued {why}" for why, n in counts.items())
 
     def expire(self, now=None):
         now = now or time.time()
@@ -278,8 +353,11 @@ class Farm(lane.SchedulerLane):
             # False: fights that draw nothing; True: drawn ones, where it can.
             free = {False: min(int(said.get("free", 0)), 20),
                     True: min(int(said.get("free drawn", 0)), 20)}
+            machine["free"] = max(0, free[False]) + max(0, free[True])
             if any(n > 0 for n in free.values()):
                 machine["asked"] = int(now)
+            if worker in self.paused():
+                free = {False: 0, True: 0}
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             while True:
@@ -447,6 +525,11 @@ class Farm(lane.SchedulerLane):
     def status(self):
         """For the board and whoever looks: the machines and the queue."""
         said = wire.read_json(self.path("machines.json"), {})
+        paused = self.paused()
+        for name, machine in said.items():
+            if name in paused:
+                machine["paused by hand"] = paused[name]
+            machine["waits"] = self.why_idle(name, machine)
         jobs = [{"id": ident, "name": r["name"], "state": r["state"],
                  "scene": r["job"].get("scene"), "server": r["job"].get("server"),
                  "speed": r["job"].get("speed"), "machine": r["worker"],

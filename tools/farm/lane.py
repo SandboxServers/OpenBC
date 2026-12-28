@@ -83,6 +83,7 @@ class SchedulerLane:
                 mine = True
         build = config.get("build")
         if mine or not said.get("free campaign") or not host.get("on") or not build \
+                or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
             return [], end
         counts = wire.read_json(self.path("campaign-next.json"), {})
