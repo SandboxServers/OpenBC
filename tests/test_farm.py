@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
+with a stand-in for the fight runner."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
+import farm         # noqa: E402
+import scheduler    # noqa: E402
+import wire         # noqa: E402
+import worker       # noqa: E402
+
+KEY = bytes(range(32))
+JOB = {"id": "j1-0", "scene": "controls", "server": "stock", "other": "client", "speed": 1,
+       "seed": 0, "version": 1, "build": "abc (test)", "programs": "a" * 64,
+       "tools": "b" * 64, "game": "c" * 64}
+
+
+def raises(call, *args):
+    try:
+        call(*args)
+    except (ValueError, worker.Refused):
+        return True
+    return False
+
+
+def test_addresses():
+    for good in ("127.0.0.1", "10.0.0.7", "172.16.4.1", "172.31.255.1", "192.168.1.2"):
+        assert wire.private(good), good
+    for bad in ("8.8.8.8", "172.32.0.1", "169.254.1.1", "0.0.0.0", "100.64.0.1",
+                "example.com", "::1", ""):
+        assert not wire.private(bad), bad
+    assert raises(wire.parse_address, "1.2.3.4:22190")
+
+
+def test_guard():
+    guard = wire.Guard(started=1000)
+
+    def ask(headers, path="/v1/poll", method="POST", key=KEY, now=2000):
+        return guard.check(key, headers, method, path, now=now)
+
+    def fresh(t=2000):
+        return wire.request_headers(KEY, "kitchen", "POST", "/v1/poll", b"x", now=t)
+
+    good = fresh()
+    assert ask(good) == "ok"
+    assert ask(good) is None, "the same request twice"
+    assert good["X-Farm-Body"] == wire.sha(b"x")
+    assert ask(dict(fresh(), **{"X-Farm-Body": wire.sha(b"y")})) is None, "the body is signed"
+    assert ask(fresh(), path="/v1/done/j1") is None
+    assert ask(fresh(), method="GET") is None
+    assert ask(fresh(), key=bytes(32)) is None
+    assert ask(fresh(t=2000 - wire.SKEW - 1)) == "clock"
+    assert ask(fresh(t=999), now=1000) == "clock", "from before the scheduler started"
+    assert ask({}) is None
+    other = dict(fresh(), **{"X-Farm-Worker": "attic"})
+    assert ask(other) is None, "the name is signed too"
+
+
+def test_names():
+    for good in ("a", "dedi/data/Models/Ships/Akira.nif", "client/sfx/Red Alert.wav"):
+        assert wire.safe_name(good), good
+    for bad in ("", "/a", "a/", "a//b", "..", "a/../b", "a\\b", "c:x", "a/b:stream", "CON",
+                "a/nul.txt", "a.", "a ", "a\0b"):
+        assert not wire.safe_name(bad), bad
+
+
+def test_job():
+    assert wire.check_job(dict(JOB))
+    for key, value in (("scene", "x --port 1"), ("scene", "../x"), ("server", "theirs"),
+                       ("speed", 8), ("speed", "2"), ("speed", True), ("game", "../x"),
+                       ("build", "a\" & calc"), ("id", "../../x"), ("seed", -1)):
+        assert raises(wire.check_job, {**JOB, key: value}), (key, value)
+    assert raises(wire.check_job, {**JOB, "command": "calc"})
+    assert raises(wire.check_job, {k: v for k, v in JOB.items() if k != "seed"})
+
+
+def test_bundles():
+    with tempfile.TemporaryDirectory() as tmp:
+        store = wire.Store(os.path.join(tmp, "store"))
+        mark = store.add({"dedi/data/a.bin": b"one", "dedi/options.cfg": b"two",
+                          "client/data/a.bin": b"one"})
+        with open(store.bundle_path(mark), "rb") as f:
+            data = f.read()
+        files = wire.manifest(data, mark)
+        assert len(files) == 3
+        assert raises(wire.manifest, data + b" ", mark), "another bundle than asked for"
+        evil = wire.canonical({"files": {"../out": ["a" * 64, 1]}})
+        assert raises(wire.manifest, evil, wire.sha(evil))
+        folder = os.path.join(tmp, "lab")
+        wire.place(store, files, folder, lambda rel: "/data/" in rel)
+        wire.place(store, files, folder, lambda rel: "/data/" in rel)    # once more
+        one = os.path.join(folder, "dedi", "data", "a.bin")
+        assert os.path.samefile(one, store.blob(files["dedi/data/a.bin"][0]))
+        options = os.path.join(folder, "dedi", "options.cfg")
+        assert not os.path.samefile(options, store.blob(files["dedi/options.cfg"][0]))
+
+
+def test_batches():
+    sizes = {c * 64: wire.BATCH // 2 for c in "abc"}
+    assert [len(b) for b in wire.batches(sizes)] == [2, 1]
+    assert list(wire.unpack(wire.pack([b"one", b"", b"three"]))) == [b"one", b"", b"three"]
+    assert raises(lambda: list(wire.unpack(wire.pack([b"one"])[:-1])))
+
+
+def test_clean_copy():
+    with tempfile.TemporaryDirectory() as tmp:
+        secret = b"Captain Name-S\0\r\nGame Path=C:\\Users\\me\r\n"
+        for game in farm.GAMES:
+            top = os.path.join(tmp, game)
+            for rel, data in (("stbc.exe", b"exe"), ("data/a", b"a"), ("pilot.cfg", b"p"),
+                              ("stbc.RPT", b"r"), ("lab.lock", b""), ("run.log", b"l"),
+                              ("Screen Shots/1.bmp", b"b"), ("saves/me.sav", b"s"),
+                              ("masterserver.original.txt", b"real.example"),
+                              ("masterserver.txt", b"real.example"),
+                              ("scripts/Local.py", b"x"), ("options.cfg",
+                               b"[General Options]\r\n" + secret + b"Difficulty|1\r\n"
+                               b"[Pilot Log]\r\nL0=who\r\n[Sound]\r\nMusic|0\r\n")):
+                path = os.path.join(top, rel)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(data)
+        files = farm.game_files(tmp)
+        assert sorted(f for f in files if f.startswith("dedi/")) == [
+            "dedi/data/a", "dedi/masterserver.txt", "dedi/options.cfg", "dedi/stbc.exe"]
+        options = files["dedi/options.cfg"]
+        for word in (b"Captain", b"Users", b"L0=who", b"[Pilot"):
+            assert word not in options, word
+        assert b"Difficulty|1" in options and b"Music|0" in options
+        assert files["client/masterserver.txt"] == b"127.0.0.1\n"
+
+
+def test_kit():
+    with tempfile.TemporaryDirectory() as tmp:
+        state = os.path.join(tmp, "state")
+        os.makedirs(os.path.join(state, "boot"))
+        with open(os.path.join(state, "boot", "python.zip"), "wb") as f:
+            f.write(b"not really")
+        path = farm.make_kit(state, "kitchen", "192.168.1.10", 22190, 1, tmp)
+        kit = farm.read_kit(path)
+        assert kit["name"] == "kitchen" and wire.HASH.fullmatch(kit["once"])
+        assert raises(farm.make_kit, state, "a b", "192.168.1.10", 22190, 1, tmp)
+        assert raises(farm.make_kit, state, "x", "8.8.8.8", 22190, 1, tmp)
+        size = os.path.getsize(path)
+        farm.use_up(path, kit["once"])
+        with open(path, "rb") as f:
+            assert kit["once"].encode() not in f.read()
+        assert os.path.getsize(path) == size, "the running file must not move"
+
+
+# A stand-in for tools/stock_controls.py: writes what it was asked for.
+RUNNER = '''import json, os, sys, time
+a = sys.argv[1:]
+get = lambda k: a[a.index(k) + 1]
+out = get("--out")
+os.makedirs(out)
+with open(os.path.join(out, "run.json"), "w") as f:
+    json.dump({"argv": a, "no_draw": os.environ.get("OPENBC_NO_DRAW"),
+               "speed": os.environ.get("OPENBC_GAME_SPEED")}, f)
+print("flown")
+if get("--scene") == "deaths":
+    time.sleep(60)
+sys.exit({"ram": 3, "arcs": 1}.get(get("--scene"), 0))
+'''
+
+
+class Round:
+    """A scheduler on loopback and a paired worker."""
+
+    def __enter__(self):
+        self.tmp = tempfile.mkdtemp()
+        self.state = os.path.join(self.tmp, "state")
+        self.farm = scheduler.Farm(self.state, log=lambda _: None)
+        self.server = scheduler.Server(self.farm, "127.0.0.1", 0)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        store = self.farm.store
+        self.marks = {
+            "programs": store.add({"openbc-play.exe": b"not a program"}),
+            "tools": store.add({
+                "tools/stock_controls.py": RUNNER.encode(),
+                "docs/validation/scenes.json": wire.canonical(
+                    {s: [{"version": 1}] for s in ("controls", "deaths", "ram", "arcs")})}),
+            "game": store.add({f"{g}/{n}": b"x" for g in farm.GAMES
+                               for n in ("stbc.exe", "data/a", "masterserver.txt")})}
+        with open(os.path.join(self.state, "boot", "python.zip"), "wb") as f:
+            f.write(b"not really")
+        return self
+
+    def __exit__(self, *_):
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def join(self, name="kitchen"):
+        kit = farm.make_kit(self.state, name, "127.0.0.1", self.port, 1, self.tmp)
+        folder = os.path.join(self.tmp, name)
+        os.makedirs(folder)
+        look, worker.preflight = worker.preflight, lambda *a: ([], [])
+        try:
+            assert farm.join(folder, kit, {"idle_minutes": 0, "min_free_mem_mb": 0,
+                                           "min_free_disk_gb": 0, "slots": 2}) == 0
+        finally:
+            worker.preflight = look
+        return folder, kit
+
+    def submit(self, *jobs, pin=None, tag="t"):
+        out = os.path.join(self.tmp, "out")
+        records = []
+        for i, job in enumerate(jobs):
+            full = {**JOB, **self.marks, "id": f"{tag}-{i}", **job}
+            records.append({"job": full, "name": f"{tag}{i}", "out": out, "pin": pin})
+        farm.hand_in(self.state, records)
+        return out
+
+    def queue(self):
+        return wire.read_json(os.path.join(self.state, "queue.json"), {})
+
+    def until(self, w, test, seconds=30):
+        end = time.time() + seconds
+        while time.time() < end:
+            w.once()
+            if test(self.queue()):
+                return True
+            time.sleep(0.2)
+        return False
+
+
+def test_pairing():
+    with Round() as r:
+        boot = f"http://127.0.0.1:{r.port}/boot/python.zip"
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+        def get(url):
+            try:
+                with opener.open(url, timeout=10) as answer:
+                    return answer.status
+            except urllib.error.HTTPError as error:
+                return error.code
+
+        assert get(boot) == 403, "no pairing is open"
+        kit = farm.make_kit(r.state, "attic", "127.0.0.1", r.port, 1, r.tmp)
+        assert get(boot) == 200
+        assert get(f"http://127.0.0.1:{r.port}/boot/farm.py") == 403
+        k = farm.read_kit(kit)
+        nonce = "1" * 64
+        ask = {"kit": k["kit"], "name": "attic", "nonce": nonce,
+               "proof": wire.pair_hello(bytes(32), "attic", k["kit"], nonce)}
+        assert r.farm.pair(ask) is None, "without the secret"
+        ask["proof"] = wire.pair_hello(bytes.fromhex(k["once"]), "attic", k["kit"], nonce)
+        assert r.farm.pair({**ask, "name": "cellar"}) is None
+        assert r.farm.pair(ask)
+        assert r.farm.pair(ask) is None, "it works once"
+        assert get(boot) == 403
+        farm.make_kit(r.state, "late", "127.0.0.1", r.port, -1, r.tmp)
+        assert get(boot) == 403, "it has run out"
+        folder, used = r.join()
+        with open(used, "rb") as f:
+            assert b"used----" in f.read()
+        with open(os.path.join(folder, "worker.key"), encoding="ascii") as f:
+            assert bytes.fromhex(f.read()) == r.farm.key("kitchen")
+
+
+def test_round():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        out = r.submit({"speed": 2}, {"scene": "ram", "server": "ours"},
+                       {"scene": "arcs", "version": 2}, {"scene": "arcs"})
+        assert r.until(w, lambda q: len(q) == 4 and
+                       all(x["state"] in ("done", "failed") for x in q.values()))
+        q = r.queue()
+        assert q["t-0"]["state"] == "done", q["t-0"]
+        about = wire.read_json(os.path.join(out, "t0", "run.json"))
+        assert about["no_draw"] == "64" and about["speed"] == "2"
+        assert about["machine"] == "kitchen" and about["machine trusted"] is False
+        argv = about["argv"]
+        assert argv[argv.index("--port") + 1] == "22633"
+        assert os.path.exists(os.path.join(out, "t0", "console.txt"))
+        # Exit 3: at speed and counts neither way; flown three times, each kept.
+        assert q["t-1"]["state"] == "failed" and q["t-1"]["rc"] == 3
+        # Exit 1: it did not fly; the same.
+        assert q["t-3"]["state"] == "failed" and q["t-3"]["rc"] == 1
+        assert sorted(os.listdir(out)) == ["t0", "t1", "t1-again1", "t1-again2",
+                                           "t3", "t3-again1", "t3-again2"]
+        assert q["t-2"]["state"] == "failed" and "version" in q["t-2"]["note"]
+        lab = os.path.join(folder, "labs", "stock-lab33")
+        with open(os.path.join(lab, "dedi", "masterserver.txt"), "rb") as f:
+            assert f.read().strip() == b"127.0.0.1"
+        assert not os.listdir(os.path.join(folder, "results")), "handed over, not kept"
+        # Never over a recording that is there.
+        r.submit({}, tag="u")
+        wire.write_json(os.path.join(r.state, "inbox", "u-0.json"),
+                        [{"job": {**JOB, **r.marks, "id": "u-0"}, "name": "t0", "out": out,
+                          "pin": None}])
+        assert r.until(w, lambda q: q.get("u-0", {}).get("state") == "done")
+        assert os.path.isdir(os.path.join(out, "t0-r2"))
+
+
+def test_pinned_and_lost():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        r.submit({}, pin="attic")
+        w.once()
+        assert r.queue()["t-0"]["state"] == "queued", "not this machine's"
+        r.submit({"scene": "deaths"}, tag="s")
+        w.once()
+        assert r.queue()["s-0"]["state"] == "leased"
+        for i in range(scheduler.LOST + 1):
+            r.farm.expire(now=time.time() + scheduler.LEASE + 1)
+            state = r.farm.queue["s-0"]["state"]
+            assert state == ("queued" if i < scheduler.LOST else "failed"), (i, state)
+            if state == "queued":
+                r.farm.poll("kitchen", {"free": 1, "running": []})
+        assert r.farm.result("kitchen", "s-0", 1, b"") is None, "no longer its job"
+        w.once()        # told that the job is no longer its own
+        record = w.running.get("s-0")
+        if record:
+            record["thread"].join(20)
+            assert not record["thread"].is_alive(), "the runner was not ended"
+
+
+def test_refused():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        assert w.once() is None
+        w.scheduler.key = bytes(32)
+        try:
+            w.once()
+            raise AssertionError("a wrong key was let in")
+        except urllib.error.HTTPError as error:
+            assert error.code == 403
+        os.remove(os.path.join(r.state, "keys", "kitchen.key"))
+        w = worker.Worker(folder)
+        try:
+            w.once()
+            raise AssertionError("a forgotten machine was let in")
+        except urllib.error.HTTPError as error:
+            assert error.code == 403
+
+
+def test_answer_signed():
+    """A worker runs what it is sent: an answer that is not the scheduler's is refused."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        real = wire.response_sign
+        wire.response_sign = lambda key, *a: real(bytes(32), *a) \
+            if threading.current_thread() is not threading.main_thread() else real(key, *a)
+        try:
+            assert raises(w.once), "a forged answer was taken"
+        finally:
+            wire.response_sign = real
+
+
+def test_clock():
+    """A machine whose clock is wrong is told the time, signed, and allows for it."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.offset = -3600          # its clock is an hour behind
+        assert w.once() is None
+        assert abs(w.scheduler.offset) < 5
+        assert abs(wire.read_json(os.path.join(folder, "worker.json"))["clock_offset"]) < 5
+
+
+def test_nothing_read_before_the_door():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        for path in ("/v1/result/nobody-1/1", "/v1/other"):
+            try:
+                w.scheduler.ask("POST", path, b"x" * 100)
+                raise AssertionError("taken: " + path)
+            except urllib.error.HTTPError as error:
+                assert error.code in (403, 404), error.code
+        r.submit({})
+        r.farm.poll("kitchen", {"free": 1, "running": []})
+        for _ in range(scheduler.UPLOADS):
+            assert r.farm.uploads.acquire(blocking=False)
+        try:
+            w.scheduler.ask("POST", "/v1/result/t-0/1", b"x")
+            raise AssertionError("more uploads at once than allowed")
+        except urllib.error.HTTPError as error:
+            assert error.code == 503
+
+
+def test_tidy():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        marks = []
+        for i in range(5):
+            marks.append(r.farm.store.add({"a": b"old %d" % i}))
+            w.unpack("tools", marks[-1])
+            os.utime(os.path.join(folder, "tools", marks[-1][:16]), (1000 + i, 1000 + i))
+        w.tidy()
+        assert sorted(os.listdir(os.path.join(folder, "tools"))) == \
+            sorted(m[:16] for m in marks[2:])
+        assert not w.store.has(wire.sha(b"old 0"), 5) and w.store.has(wire.sha(b"old 4"), 5)
+
+
+def test_qualify():
+    with tempfile.TemporaryDirectory() as tmp:
+        lines, good = farm.judge({}, None)
+        assert not good and len(lines) == len(farm.QUALIFY)
+        for scene in farm.QUALIFY:
+            for n in (1, 2, 3):
+                os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
+        runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
+        real = farm.grade
+        try:
+            farm.grade = lambda *a: "MATCHED"
+            assert farm.judge(runs, tmp)[1]
+            assert not farm.judge(runs, None)[1], "nothing of this PC to hold it against"
+            assert not farm.judge({**runs, ("ram", "ours"): ["a"]}, tmp)[1]
+            farm.grade = lambda ref, run: "INCONCLUSIVE" if run == "b" else "MATCHED"
+            assert not farm.judge(runs, tmp)[1]
+            flew = lambda run: lambda odd: {k: [run] * odd.count(k) for k in odd}
+            lines, good = farm.judge(runs, tmp, 4, flew("d"))
+            assert good and sum("INCONCLUSIVE" in x for x in lines) == 6, "both are listed"
+            assert not farm.judge(runs, tmp, 4, flew("b"))[1], "odd twice is a difference"
+            assert not farm.judge(runs, tmp, 4, lambda odd: {})[1]
+        finally:
+            farm.grade = real
+
+
+def main():
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    passed = 0
+    for test in tests:
+        try:
+            test()
+            passed += 1
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            print("FAILED", test.__name__)
+    print(f"{passed}/{len(tests)} passed")
+    return 0 if passed == len(tests) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

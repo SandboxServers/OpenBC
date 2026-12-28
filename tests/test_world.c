@@ -340,7 +340,7 @@ static bool play(int port, const char *system, const bc_vec3_t *places, int ship
         bc_buffer_t b;
         bc_buf_init(&b, msg, sizeof(msg));
         ok = shields < akira->subsystem_count &&
-             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
              bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
              bc_buf_write_i32(&b, g_ship.subsys_obj_id[shields]) &&
              bc_buf_write_u8(&b, 0) && test_client_send_reliable(&g_cli[0], msg, (int)b.pos);

@@ -1773,6 +1773,14 @@ static bool names_anothers(int peer_slot, const u8 *payload, int len)
     switch (payload[0]) {
     case BC_OP_OBJ_CREATE_TEAM: at = 7; break;          /* the new ship */
     case BC_OP_START_FIRING:    at = 13; break;         /* the weapon system */
+    /* What the event is for: the original sends these for the player's own ship only */
+    case BC_OP_STOP_FIRING_AT:
+    case BC_OP_START_CLOAK:
+    case BC_OP_STOP_CLOAK:
+    case BC_OP_START_WARP:
+    case BC_OP_REPAIR_PRIORITY:
+    case BC_OP_SET_PHASER_LEVEL:
+    case BC_OP_TORP_TYPE_CHANGE: at = 13; break;
     case BC_OP_TORPEDO_FIRE:
     case BC_OP_PULSE_FIRE:      at = 1; break;          /* the weapon */
     default: return false;
@@ -1815,6 +1823,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
+    if (!bc_event_message_is_stock(payload, payload_len)) {
+        if (first_drop(peer_slot, opcode))
+            LOG_WARN("cheat", "slot=%d sent 0x%02X (len=%d) as no stock game does, "
+                     "dropped (said once)", peer_slot, opcode, payload_len);
+        return;
+    }
     if (names_anothers(peer_slot, payload, payload_len)) return;
 
     /* Dispatch checksum responses to the handshake handler */
@@ -1957,8 +1971,6 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     case BC_OP_STOP_FIRING_AT:
-    case BC_OP_ADD_REPAIR_LIST:
-    case BC_OP_CLIENT_EVENT:
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
@@ -2172,17 +2184,6 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (!launch_pulse(peer_slot, &ev))
             LOG_DEBUG("combat", "slot=%d has no such pulse weapon, damage skipped",
                       peer_slot);
-        break;
-    }
-
-    /* --- Explosion: always relay (visual feedback for all clients) --- */
-    case BC_OP_EXPLOSION: {
-        bc_explosion_event_t ev;
-        if (bc_parse_explosion(payload, payload_len, &ev)) {
-            LOG_INFO("combat", "Client explosion on %s's ship: %.1f damage, radius %.1f",
-                     object_owner_name(ev.object_id), ev.damage, ev.radius);
-        }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
     }
 
