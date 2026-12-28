@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 133 runs are on record.
+**3 of 340 checks are closed.** 142 runs are on record.
 
 ## By milestone
 
@@ -118,15 +118,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| d2-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Matched | 6 steps. |
-| d3-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Matched | 6 steps. |
-| n1-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Different | 6 steps, the first that differs is 'fly 0'. The ships' numbers after the rammer stops are not those of the original |
-| n3-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 6 steps. The original's own runs are too far apart in one step |
-| n4-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 6 steps. One original run lost no hull on the rammer, so the step is unclear |
-| e1-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| e2-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| e3-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| f1-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
 | f2-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
 | f3-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
 | m1-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
@@ -138,3 +129,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | a2-frags | END-13 | 2026-12-27 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
 | a3-deaths | END-13 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
 | a3-frags | END-13 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
+| s1-frags | END-07 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the round 11198 to 11208, the original's 11087 to 11192, further apart than 35 |
+| s2-frags | END-07 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the round 11198 to 11208, the original's 11087 to 11192, further apart than 35 |
+| s3-frags | END-07 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the round 11198 to 11208, the original's 11087 to 11192, further apart than 35 |
+| s1-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
+| s2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
+| s3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill 1427 to 1473, the original's 1455 to 1702 |
+| s1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| s2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| s3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
