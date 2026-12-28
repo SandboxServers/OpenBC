@@ -1056,6 +1056,20 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
 LIMITS = os.path.join(ROOT, "docs", "validation", "speed-limits.json")
 
 
+def limit_for(about):
+    """(the limit of a run's scene, why no flight of it at this speed can count), of a
+    run faster than real time."""
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene)
+    if not limit:
+        return None, f"scene '{scene}' has no limit for runs at speed"
+    if float(about["speed"]) > limit["speed"]:
+        return limit, (f"speed {about['speed']}, and '{scene}' is shown to hold only up to "
+                       f"{limit['speed']}")
+    return limit, None
+
+
 def outside_limit(about):
     """Why a run faster than real time counts neither way, None if it counts (and for a
     run at speed 1). Worked out from what was recorded and LIMITS, so a changed limit
@@ -1063,14 +1077,17 @@ def outside_limit(about):
     speed = about.get("speed")
     if not speed or str(speed) == "1":
         return None
+    limit, why = limit_for(about)
+    if why:
+        return why
     scene = str(about.get("scene", "")).split(" ")[0]
-    with open(LIMITS, encoding="utf-8") as f:
-        limit = json.load(f).get(scene)
-    if not limit:
-        return f"scene '{scene}' has no limit for runs at speed"
-    if int(speed) > limit["speed"]:
-        return f"speed {speed}, and '{scene}' is shown to hold only up to {limit['speed']}"
-    halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    recorded = about.get("halt ms") or {}
+    # A game there for a moment has no halt to tell of, and run.json names it.
+    unknown = sorted(n for n, h in recorded.items()
+                     if h is None and n not in (about.get("not judged") or []))
+    if unknown:
+        return "no halt was recorded of " + ", ".join(unknown)
+    halts = [h for h in recorded.values() if h is not None]
     if not halts:
         return "no halt was recorded, so none can be ruled out"
     if max(halts) > limit["halt_ms"]:
@@ -1284,8 +1301,10 @@ def main():
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
     about = run(a)
-    # 3: a run at speed that does not count, for whoever flies it to fly it again
-    if about["speed"] and not (about["kept up"] and about["within limit"]):
+    # 3: a run at speed that does not count and another flight might, for whoever
+    # flies it to fly it again
+    if about["speed"] and not limit_for(about)[1] and \
+            not (about["kept up"] and about["within limit"]):
         return 3
     return 0
 
