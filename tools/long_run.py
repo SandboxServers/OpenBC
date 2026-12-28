@@ -22,7 +22,9 @@ Windows only; openbc-play.exe and openbc-clock.dll are taken from PROGRAMS. --sl
 the folder of the PC's fightslots.py, where more than one session flies games.
 
 With --original the server is the original game's own, from that lab folder, not ours.
-It needs --watch: a dedicated server does not say when its round is over.
+It needs --watch: a dedicated server does not say when its round is over. After a
+restart made this way, joins to it failed and in the end it crashed (seen once, at
+the third): give --round 0, rounds with no end.
 It keeps its account in server.log as a game does, and flights and deaths are counted
 from what each captain saw of its own ship; kills, hull and ticks are not known.
 """
@@ -160,7 +162,7 @@ class Original:
         os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
         self.game = stock_lab.dedi(
             a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"),
-            system=1, seats=getattr(a, "seats", SEATS), time=a.round, frags=-1, survey=0)
+            system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1, frags=-1, survey=0)
         self.game.together = [self.game]
         self.game.__enter__()
         self.game.doing("long run", "ORIGINAL")
