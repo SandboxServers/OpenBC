@@ -4,7 +4,7 @@
 **Severity**: HIGH (cadence drift visible in StateUpdate streams; balance impact)
 **Status**: NOT FIXED — requires per-system review across power + weapons + (likely) other ship subsystems.
 **Affected Systems**: PoweredMaster, WeaponSystem child Update, server tick loop, StateUpdate emission cadence
-**Verified Against**: STBC.exe live decompile (FUN_00563780, FUN_005847d0), .rdata constant addresses
+**Verified Against**: STBC.exe live decompile (PoweredMaster::Update, WeaponSystem::Update), .rdata interval constants
 
 ---
 
@@ -36,11 +36,11 @@ effects on StateUpdate dirty-flag emission cadence and combat balance.
 
 #### PoweredMaster::Update — 30x too fast
 
-| Item | Value | Address |
-|------|-------|---------|
-| Stock function | `PoweredMaster_Update` | 0x00563780 |
+| Item | Value | Note |
+|------|-------|------|
+| Stock function | `PoweredMaster_Update` | binary |
 | Stock gate | `currentTime - ship+0xc0 > 1.0s` | binary |
-| Stock interval constant | `_DAT_00892e20 = 0x3F800000 = 1.0f` | 0x00892e20 |
+| Stock interval constant | `0x3F800000 = 1.0f` | binary |
 | OpenBC behavior | calls `bc_ship_power_tick` every tick | every main-loop iteration |
 | Drift factor | **30x** | 30 Hz tick / 1 Hz strict gate |
 
@@ -50,11 +50,11 @@ more StateUpdate flag-0x40 emissions when battery state changes.
 
 #### WeaponSystem child Update — 10x too fast
 
-| Item | Value | Address |
-|------|-------|---------|
-| Stock function | `WeaponSystem::Update` | FUN_005847d0 |
-| Stock per-child gate | `child+0x12 (accumulator) > 0.33s` | inner loop in FUN_005847d0 |
-| Stock interval constant | `_DAT_00892fc0 = 0x3EA8F5C3 = 0.33f` | 0x00892fc0 |
+| Item | Value | Note |
+|------|-------|------|
+| Stock function | `WeaponSystem::Update` | binary |
+| Stock per-child gate | `child+0x12 (accumulator) > 0.33s` | inner loop in `WeaponSystem::Update` |
+| Stock interval constant | `0x3EA8F5C3 = 0.33f` | binary |
 | Stock effective rate | 3 Hz per child | derived |
 | OpenBC behavior (charge) | calls `bc_combat_charge_tick` every tick | per phaser per tick |
 | OpenBC behavior (torpedo) | calls `bc_combat_torpedo_tick` every tick | per torpedo per tick |
@@ -70,7 +70,7 @@ different damage-output curves under load.
 > 0x07 StartFiring, 0x1A BeamFire, nor any other game opcode is generated from
 > the host-side `WeaponSystem::UpdateWeapons / TryFireWeapon` chain. The only
 > weapon-related event in the local engine is 0x80006B SUBSYSTEM_HIT (emitted by
-> `ShipSubsystem_SetCondition @ 0x0056C470`) which is LOCAL-ONLY. Weapon-state
+> `ShipSubsystem_SetCondition`) which is LOCAL-ONLY. Weapon-state
 > changes replicate to other peers via opcode 0x1C StateUpdate (subsystem-health
 > round-robin), not via per-tick event emission. Therefore the cadence bug
 > documented here is a StateUpdate emission-rate issue (downstream of the
@@ -79,7 +79,7 @@ different damage-output curves under load.
 
 ### Stock tick architecture
 
-The stock main loop in `UtopiaApp_PerFrameTick` (0x00438e20) runs unthrottled
+The stock main loop in `UtopiaApp_PerFrameTick` runs unthrottled
 PeekMessage spin (~60-200 Hz on client; ~20 Hz floor when GameSpy registered and idle).
 The proxy DLL replaces this with a 33ms WM_TIMER (~30 Hz). OpenBC currently approximates
 the proxy rate.
@@ -181,10 +181,10 @@ for (each ship) {
 The two gates above are confirmed. The full list of stock per-system tick rates from the
 STBC memo:
 
-| Subsystem | Rate | Constant address | OpenBC status |
-|-----------|------|------------------|---------------|
-| PoweredMaster | 1.0s strict | 0x00892e20 | **30x too fast** |
-| WeaponSystem child | 0.33s | 0x00892fc0 | **10x too fast** |
+| Subsystem | Rate | OpenBC status |
+|-----------|------|---------------|
+| PoweredMaster | 1.0s strict | **30x too fast** |
+| WeaponSystem child | 0.33s | **10x too fast** |
 | PoweredSubsystem | per main tick (no gate) | n/a | parity (no change needed) |
 | CloakingSubsystem | per main tick (no gate) | n/a | parity |
 | RepairSubsystem | per main tick (no gate) | n/a | parity |

@@ -4,7 +4,7 @@
 **Severity**: HIGH (playability — stock clients have stuck Engineering panel state)
 **Status**: NOT FIXED — emission is silently absent from `bc_repair_tick`.
 **Affected Systems**: Repair subsystem tick, PythonEvent (0x06) emission, Engineering UI state on stock clients
-**Verified Against**: STBC.exe live decompile (FUN_005652A0, FUN_006A1150), Pass 1 host-event-emission catalog 2026-05-29
+**Verified Against**: STBC.exe live decompile (RepairSubsystem::Update, HostEventHandler), Pass 1 host-event-emission catalog 2026-05-29
 
 ---
 
@@ -21,8 +21,8 @@ that DO reach the wire as opcode 0x06 PythonEvent to the `NoMe` group (reliable)
   `cur_condition <= 0.0f`, emitted at TWO sites in stock (one per failure branch).
 
 Both are TGObjPtrEvent (factory 0x010C). Both are gated host-only via the
-HostEventHandler subscription installed at `MultiplayerGame_Ctor @ 0x0069E590` under
-`DAT_0097fa8a != 0` (IS_MULTIPLAYER). Both are emitted by stock and consumed by stock
+HostEventHandler subscription installed at `MultiplayerGame_Ctor` under
+`g_IsMultiplayer != 0` (IS_MULTIPLAYER). Both are emitted by stock and consumed by stock
 clients to update their Engineering panel UI.
 
 OpenBC currently emits **neither**.
@@ -56,26 +56,26 @@ transitions are missing.
 
 ### Stock binary anchors (Pass 1, byte-anchored)
 
-**Function**: `RepairSubsystem::Update @ 0x005652A0`
+**Function**: `RepairSubsystem::Update`
 
-| Emission site | Address | Event ID | Branch |
-|---------------|---------|----------|--------|
-| Success | 0x00565447 | 0x00800074 REPAIR_COMPLETED | `(curCondition / maxCondition) >= 1.0f` |
-| Failure (in-queue) | 0x005653A4 | 0x00800075 REPAIR_CANNOT_BE_COMPLETED | `curCondition <= 0.0f` during queue walk |
-| Failure (post-queue scan) | 0x005654E0 | 0x00800075 REPAIR_CANNOT_BE_COMPLETED | `curCondition <= 0.0f` post-scan branch |
+| Emission site | Event ID | Branch |
+|---------------|----------|--------|
+| Success | 0x00800074 REPAIR_COMPLETED | `(curCondition / maxCondition) >= 1.0f` |
+| Failure (in-queue) | 0x00800075 REPAIR_CANNOT_BE_COMPLETED | `curCondition <= 0.0f` during queue walk |
+| Failure (post-queue scan) | 0x00800075 REPAIR_CANNOT_BE_COMPLETED | `curCondition <= 0.0f` post-scan branch |
 
 **Event class**: TGObjPtrEvent, factory 0x010C.
 
-**Routing**: Both event IDs are subscribed at `MultiplayerGame_Ctor @ 0x0069E590` to
+**Routing**: Both event IDs are subscribed at `MultiplayerGame_Ctor` to
 MultiplayerGame's HostEventHandler vtable slot:
 ```
-FUN_006db380(&DAT_00800074, this, "MultiplayerGame::HostEventHandler", 1, 1, ...);
-FUN_006db380(&DAT_00800075, this, "MultiplayerGame::HostEventHandler", 1, 1, ...);
+Subscribe(0x00800074, this, "MultiplayerGame::HostEventHandler", 1, 1, ...);
+Subscribe(0x00800075, this, "MultiplayerGame::HostEventHandler", 1, 1, ...);
 ```
-Subscription block is gated `DAT_0097fa8a != '\0'` (IS_MULTIPLAYER). The resolved
-handler `FUN_006A1150` serializes the event via vtable[0x34] into a TGBufferStream
+Subscription block is gated `g_IsMultiplayer != '\0'` (IS_MULTIPLAYER). The resolved
+handler `HostEventHandler` serializes the event via vtable[0x34] into a TGBufferStream
 prefixed with byte 0x06, wraps in a TGMessage, sets the reliable flag, and calls
-`TGWinsockNetwork_SendTGMessageToGroup(this, &DAT_008e5528 "NoMe", pMessage)`.
+`TGWinsockNetwork_SendTGMessageToGroup(this, "NoMe", pMessage)`.
 
 ### OpenBC current code
 
@@ -200,7 +200,7 @@ Target group: `NoMe`. Reliable flag set.
 
 ### Gating
 
-Host-only in multiplayer. Match the stock gate (`DAT_0097fa8a != 0`). In OpenBC
+Host-only in multiplayer. Match the stock gate (`g_IsMultiplayer != 0`). In OpenBC
 terms: `ship->is_host_in_mp` or whatever the equivalent server-side flag is.
 
 ### Acceptance criteria
