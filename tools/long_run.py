@@ -7,7 +7,7 @@
 Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
 leaves after a while and comes back under the same name; now and then its line is cut
 instead. One server runs all along. FOLDER gets the server's log and track, each
-bot's output and track (one file a stay), and hours.tsv: a line an hour, with the
+bot's output, track and whole traffic (one file a stay), and hours.tsv: a line an hour, with the
 time, so that a moment can be found again, and ships.tsv: per ship, flights, deaths,
 kills and hull lost. Nothing is deleted. It stops early below 100 GB free, or when
 FOLDER/stop exists, and can be read while it runs.
@@ -231,7 +231,7 @@ def main():
                         "--rate", str(a.rate), "--deck", "--respawn", "5",
                         "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},"
                                  f"{chance.randint(-10, 10)}",
-                        "--track", path(tag + ".tsv"),
+                        "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
                         "--duration", str(stay + 600 if cut else stay))
                     seats[i] = (proc, path(tag + ".out"),
                                 now + stay if cut else None, stay)

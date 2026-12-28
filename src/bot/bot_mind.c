@@ -349,7 +349,7 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         begin(m, MOVE_RUN, some(m, 6.0f, 12.0f));
     if (!over) return;
 
-    m->range = some(m, 45.0f, 150.0f);
+    m->range = some(m, 35.0f, 130.0f);
     m->throttle = some(m, 0.15f, 1.3f);      /* over 1: flat out, as most of the time */
     if (m->throttle > 1.0f) m->throttle = 1.0f;
     if (m->move == MOVE_RUN && dist < 35.0f) {
@@ -466,8 +466,8 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
         if (!c->enemy || c->ship.cloaked || !c->ship.cls) continue;
         if (c->ship.object_id == m->target_id && m->look_sec > 0.0f) return c;
         /* Weakness counts for more than distance, so that captains gang up. */
-        f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 60.0f) *
-                (0.1f + c->hull * c->hull) * (0.3f + c->shields);
+        f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 120.0f) *
+                (0.05f + c->hull * c->hull * c->hull) * (0.2f + c->shields * c->shields);
         if (!nearest || d < best) { nearest = c; best = d; }
         if (n < 64) seen[n++] = c;
     }
