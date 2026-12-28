@@ -823,5 +823,61 @@
       {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}
     ]
+  }],
+  "cloaks": [{
+    "version": 1, "about": "The cloak: engaged with shields lowered and raised, switched back and forth, asked of a ship that has none, shot at while it holds, firing while it wears off, with the shields given no power, and somebody who joins while it holds.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "beta cloak 1", "watch": 3, "answer": "no cloak", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "gear hurt", "events": ["Alpha hull holds"]},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fire primary 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "power Shield_Generator 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha power[1]=0"]},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "power Shield_Generator 100", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha power[1]=100"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}
+    ]
+  }, {"version": 2, "about": "The cloak: engaged with shields lowered and raised, switched back and forth, asked of a ship that has none, shot at while it holds, firing while it wears off, with the shields given no power, and somebody who joins while it holds. Version 1 looked 1 s after a quick switch, just as the cloak begins to take hold.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "beta cloak 1", "watch": 3, "answer": "no cloak", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 3, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "gear hurt", "events": ["Alpha hull holds"]},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 3, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fire primary 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "power Shield_Generator 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha power[1]=0"]},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "power Shield_Generator 100", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha power[1]=100"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}
+    ]
   }]
 }
