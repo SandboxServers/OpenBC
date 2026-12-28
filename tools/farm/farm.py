@@ -30,6 +30,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)        # -E -s leaves the script's folder; be sure of it
+import report                   # noqa: E402
 import wire                     # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -621,7 +622,6 @@ def campaign(args):
 
 
 def fleet_report(args):
-    import report
     since = report.seconds_of(args.since)
     print(*report.write(args.state, args.out or os.path.join(args.state, "report"), since),
           sep="\n")
@@ -658,14 +658,21 @@ def qualify(args):
 
     keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS
             for _ in range(EACH)]
-    lines, good = judge(fly(keys, ""), args.reference, args.speed)
+    flew = fly(keys, "")
+    lines, good = judge(flew, args.reference, args.speed)
     print(*lines, sep="\n")
     if good is None:
         print(f"{args.name} could not be judged: what it says of its trust is left as it was")
         return 2
     kind = "drawn" if args.drawn else str(args.speed)
+    # How many it was shown to fly at once: the middle of what its runs had beside them.
+    beside = sorted(wire.read_json(os.path.join(x, "run.json"), {}).get("fights beside", 0)
+                    for found in flew.values() for x in found)
+    at_once = beside[len(beside) // 2] + 1 if beside else 1
     wire.write_json(wire.trust_path(args.state, args.name, kind), {
-        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired})
+        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired,
+        "at once": at_once})
+    print(f"shown with {at_once} fights at once: with more beside, its fights are not evidence")
     print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} "
           + ("drawn" if args.drawn else f"at speed {args.speed}"))
     return 0 if good else 1
@@ -675,7 +682,8 @@ def status(state):
     queue = wire.read_json(os.path.join(state, "queue.json"), {})
     counts = {}
     for record in queue.values():
-        counts[record["state"]] = counts.get(record["state"], 0) + 1
+        state_of = "not flown (setup)" if report.setup(record) else record["state"]
+        counts[state_of] = counts.get(state_of, 0) + 1
     print("jobs:", ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "none")
     for name, m in sorted(wire.read_json(os.path.join(state, "machines.json"), {}).items()):
         heard = m.get("heard")

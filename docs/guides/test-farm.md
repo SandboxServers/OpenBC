@@ -162,6 +162,13 @@ host flies too; its `session.json` says `machine trusted: false`.
 
 A worker's `campaign` setting in `worker.json` (0 or 1) turns the lane off or on there.
 
+Trust also holds only for the game copy the qualifying fights used, and for as many fights
+at once as most of them had: a fight flown with more beside it says `machine trusted: false`.
+
+The report counts usable pairs (a fight on both servers, both to the end) and their rate,
+and keeps apart the jobs that were never flown for how they were handed in, as when a
+scene changed while they waited.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

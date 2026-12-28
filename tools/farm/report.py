@@ -51,6 +51,36 @@ def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def setup(record):
+    """A job that was never flown for how it was handed in, as when its scene had changed:
+    nothing against a machine, a build or the game."""
+    return record.get("state") == "failed" and not record.get("folders") \
+        and str(record.get("note", "")).startswith(("Refused:", "refused:"))
+
+
+def pairs(queue, since, now):
+    """What the farm brought: pairs of a fight on both servers, both flown to the end, and
+    how many tries it took."""
+    done, sides, out = [], {}, {"setup": 0}
+    for record in queue.values():
+        job = record["job"]
+        if job.get("runner") == "campaign" or (record.get("ended") or 0) < since:
+            continue
+        out["setup"] += setup(record)
+        if record.get("state") != "done":
+            continue
+        done.append(record)
+        key = re.sub(r"-(stock|ours)(?=-|$)", "", record["name"])
+        sides.setdefault((record.get("owner"), record.get("out"), key), set()).add(
+            job.get("server"))
+    out["pairs"] = sum(len(x) > 1 for x in sides.values())
+    out["an hour"] = round(out["pairs"] * 3600 / (now - since), 1) if now > since else 0
+    out["done"] = len(done)
+    out["first"] = sum(len(r.get("folders", [])) == 1 for r in done)
+    out["again"] = sum(max(0, len(r.get("folders", [])) - 1) for r in done)
+    return out
+
+
 def fights_of(queue, since):
     """One row for every recorded try that ended since then."""
     rows = []
@@ -162,13 +192,14 @@ def gather(state, since, now=None):
             "flying": sum(r["state"] == "leased" and r.get("worker") == name
                           for r in queue.values()),
             "done": sum(r["state"] == "done" for r in mine),
-            "failed": sum(r["state"] == "failed" for r in mine),
+            "failed": sum(r["state"] == "failed" and not setup(r) for r in mine),
             "trusted": sorted(k for k, v in (machine.get("qualified") or {}).items() if v),
             "notes": sorted({scrub(f"rc={r.get('rc')} {r.get('note') or ''}")[:160]
-                             for r in mine if r["state"] == "failed"}),
+                             for r in mine if r["state"] == "failed" and not setup(r)}),
             "load": load_of(state, name, now - since)}
     return {"now": now, "since": since, "machines": out, "fights": fights,
-            "sessions": sessions_of(queue, now, since, scrub)}
+            "sessions": sessions_of(queue, now, since, scrub),
+            "yield": pairs(queue, now - since, now)}
 
 
 def halt_table(data):
@@ -206,10 +237,17 @@ HALTS = ("machine", "fights at once", "tries", "median halt ms", "9 of 10 under"
          "worst", "failed")
 
 
+def usable(data):
+    y = data["yield"]
+    return (f"Usable pairs: {y['pairs']}, {y['an hour']} an hour. Fights done: {y['done']}, "
+            f"{y['first']} at the first try, {y['again']} further tries; not flown for how "
+            f"they were handed in: {y['setup']}.")
+
+
 def text(data):
     hours = data["since"] / 3600
     out = [f"Fleet report, the last {hours:g} h, written "
-           f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(data['now']))}", ""]
+           f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(data['now']))}", "", usable(data), ""]
     for name, m in data["machines"].items():
         out += [f"{name}: {m['system']}, {m['cpus']} threads",
                 f"  fights: {m['done']} done, {m['failed']} failed, {m['flying']} flying now;"
@@ -275,6 +313,7 @@ def page(state, since=6 * 3600):
             "td,th{border:1px solid #8886;padding:4px 8px;text-align:left}</style>"
             f"<h2>Fleet</h2><p><a href=/>Board</a> · written "
             f"{time.strftime('%H:%M:%S', time.localtime(data['now']))}</p>"
+            f"<p>Last {since // 3600} h. {html.escape(usable(data))}</p>"
             + table(head, now) + "<h2>Campaign</h2>"
             + table(SESSION, [x for x in data["sessions"] if x[2] == "running"])
             + table(SUMS, session_sums(data["sessions"])) + f"<h2>Halts against fights at once, last {since // 3600} h</h2>"

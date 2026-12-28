@@ -209,6 +209,12 @@ class Farm(lane.SchedulerLane):
         paired = self.machines.get(worker, {}).get("paired")
         return wire.trusted(self.folder, worker, paired)
 
+    def trusts(self, worker, job):
+        """What the machine qualified for that covers this job: the kind of fight, on the
+        game copy it was shown with. None if nothing does."""
+        said = self.trusted(worker).get("drawn" if job.get("draw") else str(job.get("speed")))
+        return said if said and said.get("game") in (None, job.get("game")) else None
+
     def alive(self, worker, now):
         return now - max(self.machines.get(worker, {}).get("heard", 0), self.started) < LEASE
 
@@ -218,8 +224,7 @@ class Farm(lane.SchedulerLane):
         if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer") \
                 or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
-        job = record["job"]
-        return ("drawn" if job.get("draw") else str(job.get("speed"))) in self.trusted(worker)
+        return bool(self.trusts(worker, record["job"]))
 
     def next_for(self, worker, kinds=(False, True), fields=None, now=None, has=()):
         """The queued job this machine should take now: the most urgent; among those the
@@ -362,8 +367,7 @@ class Farm(lane.SchedulerLane):
             if record["worker"] == worker:      # not another's lease
                 record["heard"] = time.time()
             # trust is for a machine at a speed; farm.py qualify gives it
-            kind = "drawn" if record["job"]["draw"] else str(record["job"]["speed"])
-            trusted = kind in self.trusted(worker)
+            trusted = self.trusts(worker, record["job"])
             split = bool(record.get("group")) and any(
                 other is not record and other.get("group") == record["group"]
                 and other.get("worker") not in (None, worker)
@@ -394,7 +398,11 @@ class Farm(lane.SchedulerLane):
         session = os.path.join(folder, "session.json")
         if lane.is_campaign(record) and isinstance(wire.read_json(session), dict):
             wire.write_json(session, {**wire.read_json(session), "machine": worker,
-                                      "machine trusted": trusted})
+                                      "machine trusted": bool(trusted)})
+        # Shown with so many at once: with more beside it, a fight is not evidence.
+        beside = about.get("fights beside") if isinstance(about, dict) else None
+        most = (trusted or {}).get("at once")
+        trusted = bool(trusted) and not (most and type(beside) is int and beside >= most)
         if isinstance(about, dict):     # the scheduler's word, not the worker's
             if isinstance(about.get("machine info"), dict):
                 about["machine info"].pop("computer", None)
