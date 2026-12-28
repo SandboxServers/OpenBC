@@ -198,6 +198,7 @@ class Original:
         self.pid = self.game.process.pid
         self.returncode = None
         self.over = None            # since when a round has been over
+        self.restarts = a.round > 0     # a round with no end is never restarted
         self.watcher = None
         self.rounds = 0
 
@@ -206,7 +207,8 @@ class Original:
         if self.game.process.poll() is not None:
             self.returncode = self.game.process.returncode
             return self.returncode
-        if not self.watcher or not self.watcher.game.in_state("round over"):
+        if not self.restarts or not self.watcher or self.watcher.dropped() \
+                or not self.watcher.game.in_state("round over"):
             self.over = None
         elif self.over is None:
             self.over = time.time()
@@ -244,10 +246,15 @@ class Watcher:
         self.game.__enter__()
         self.game.doing("long run: watching", "ORIGINAL" if a.original else "OPENBC")
 
+    def dropped(self):
+        """Its game runs on, but it is no longer in the server's game."""
+        link = self.game.last("network")
+        return bool(link) and link[3].startswith("status 4")
+
     def look(self):
         """Take what it reported; False once it is gone."""
         self.game.poll()
-        return self.game.process.poll() is None
+        return self.game.process.poll() is None and not self.dropped()
 
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
@@ -409,7 +416,7 @@ def run(a):
                 second_at = now + chance.uniform(*SECOND)
                 second.quitting = None
                 tally.hour["second joins"] += 1
-            elif second and second.game.process.poll() is not None:
+            elif second and (second.game.process.poll() is not None or second.dropped()):
                 if second.quitting is None:         # nobody asked it to
                     tally.hour["second lost"] += 1
                     tell("Second", "its game ended")
@@ -489,7 +496,7 @@ def run(a):
                     watcher = None
                     watchers += 1
                     tally.hour["watcher lost"] += 1
-                    tell("Watcher", "its game ended")
+                    tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
                     watcher = Watcher(a, path, watchers)
