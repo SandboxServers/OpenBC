@@ -49,7 +49,7 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     blob[8] = 1;
     /* pos_x, pos_y, pos_z (f32 LE) = (0, 0, 0) */
     /* Already zeroed */
-    int blob_len = 21;
+    int blob_len = 46;        /* two empty names at the end */
 
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
                                         blob, blob_len);

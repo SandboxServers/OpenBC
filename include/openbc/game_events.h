@@ -151,6 +151,10 @@ bool bc_parse_collision_effect(const u8 *payload, int len,
  * event; false for kinds a stock client never sends. */
 bool bc_event_message_is_stock(const u8 *payload, int len);
 
+/* Whether a chat message, a team choice or a ship's create holds all it says it does.
+ * True for any other message. */
+bool bc_message_is_whole(const u8 *payload, int len);
+
 /* Parse ship blob header from ObjCreateTeam payload.
  * blob points to the serialized data AFTER [opcode][owner][team].
  * Extracts object_id, species_id, and initial position. */

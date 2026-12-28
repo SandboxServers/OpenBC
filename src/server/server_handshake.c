@@ -167,6 +167,8 @@ void bc_start_checksums(int slot)
 /* Identities are kept as they came: three bytes of flags and number, then
  * [wire slot][ip:4][name utf-16, ends with a zero]. */
 #define IDENTITY_HEAD 3
+/* In what is told: [player][address:4], then the name */
+#define IDENTITY_NAME 5
 
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
@@ -176,10 +178,11 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
 
     memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
-    if (body[len - 2] != 0 || body[len - 1] != 0) {
-        body[len++] = 0;
-        body[len++] = 0;
-    }
+    /* The name, two bytes a letter, goes out ended whatever came in */
+    int end = IDENTITY_NAME;
+    while (end + 1 < len && (body[end] != 0 || body[end + 1] != 0)) end += 2;
+    body[end] = body[end + 1] = 0;
+    len = end + 2;
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
