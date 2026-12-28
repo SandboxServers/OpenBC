@@ -28,6 +28,8 @@
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
 #   collisions=1  write down every collision this copy raises, or is told of
+#   apart=10      every second ship of this player is put that far to the side of "at",
+#                 so that no new ship appears on the wreck of the last one
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
@@ -46,7 +48,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws")
+         "join", "collisions", "draws", "apart")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -55,6 +57,7 @@ g_bNews = 0
 g_iTicks = 0
 g_sState = ""
 g_bPlaced = 0
+g_iPlaced = 0
 g_pNewShip = None
 g_kFindLocation = None
 g_kCreateShip = None
@@ -974,10 +977,13 @@ def PlaceShip(pSet, fRadius):
     lAt = string.split(Order("at", ""))
     if len(lAt) != 3:
         return apply(g_kFindLocation, (pSet, fRadius))
+    global g_iPlaced
+    fSide = string.atof(Order("apart", "0")) * (g_iPlaced % 2)
+    g_iPlaced = g_iPlaced + 1
     kPos = App.TGPoint3()
     fBack = 0.0
     while fBack < 200.0:                # further off if somebody is there
-        kPos.SetXYZ(string.atof(lAt[0]) - fBack, string.atof(lAt[1]),
+        kPos.SetXYZ(string.atof(lAt[0]) + fSide - fBack, string.atof(lAt[1]),
                     string.atof(lAt[2]))
         if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
             break

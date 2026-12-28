@@ -27,7 +27,7 @@ else
     POSIX_DEFS := -D_DEFAULT_SOURCE
 endif
 
-CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
+CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
 DEPFLAGS  = -MMD -MP -MF $(@:.o=.d)
 LDFLAGS  :=
 LDLIBS   := -lm
