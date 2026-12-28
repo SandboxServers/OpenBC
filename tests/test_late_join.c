@@ -405,7 +405,8 @@ TEST(a_client_cannot_touch_the_starbase)
 TEST(the_starbase_has_no_seat_to_take)
 {
     ASSERT(mission5());
-    const bc_peer_t before = g_peers.peers[BC_BASE_SLOT];
+    static bc_peer_t before;            /* too large for the stack */
+    before = g_peers.peers[BC_BASE_SLOT];
     static bc_peer_mgr_t full;
     full = g_peers;
     for (int i = 0; i < BC_MAX_PLAYERS; i++)

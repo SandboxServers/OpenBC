@@ -166,7 +166,7 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0)] if getattr(a, "lose", 0.0) else a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
                 {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
@@ -405,9 +405,10 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
-        if a.link or a.tap:                     # the players go through it, the server not
+        lose = getattr(a, "lose", 0.0)
+        if a.link or a.tap or lose:             # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), record=path(
+            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), lose=lose / 100, record=path(
                 "wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = join_alpha()
@@ -1183,6 +1184,8 @@ def main():
                     help="let the games have Windows' own clocks (needs --launcher)")
     ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
                     help="packets are this many ms late, not all equally, as on a network")
+    ap.add_argument("--lose", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets are lost, each way")
     ap.add_argument("--tap", action="store_true",
                     help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
@@ -1214,7 +1217,7 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.manual or
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or a.manual or
                                   a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --own-clock and --manual")
