@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 414 runs are on record.
+**25 of 344 checks are closed.** 417 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 5 | 28 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 4 | 29 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **143** | **173** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **142** | **174** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -146,6 +146,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
 | END-06 | Contributor leaves, switches team, changes ship or dies before victim | The one who did damage leaves or dies before the victim: same score messages (contribleaves, contribdies 1, three pairs each). Not tried: changing team or ship first, three players. |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
+| END-08 | Force tie, reciprocal kills, score plus time expiry and empty team | Three pairs (tie 1, read from the wire): time runs out with nothing between the two: same end message (time), no winner from either. Whether both or one die in the ram is by chance on both. Not tried: two kills at once with a frag limit, score and time in one tick, an empty team. |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
 | END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Not tried: slot one gone, held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1). |  |
@@ -262,9 +263,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| en33-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
-| en35-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
-| en41-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
 | en43-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
 | en45-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
 | ua-map1 | MAP-Multi1 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 1: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
@@ -282,3 +280,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | wa-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
 | wb-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
 | wc-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
+| xa-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
+| xb-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
+| xc-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
