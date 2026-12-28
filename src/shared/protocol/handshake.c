@@ -225,8 +225,6 @@ int bc_delete_player_anim_build(u8 *buf, int buf_size,
 /* Maximum nesting depth for parse_file_tree().
  * Real BC directory trees are 3-4 levels deep; 16 is very generous.
  * This prevents a crafted payload from exhausting the stack via deep recursion. */
-#define BC_MAX_TREE_DEPTH 16
-
 /* Parse a recursive file tree from a buffer.
  * Wire format (self-describing, same at every nesting level):
  *   [file_count:u16 LE][files × {name_hash:u32, content_hash:u32}]
@@ -372,6 +370,89 @@ bool bc_checksum_response_parse(bc_checksum_resp_t *resp,
     }
 
     return true;
+}
+
+/* One folder of the last answer: [files:u16][name:u32 content:u32]...
+ * [folders:u8][name:u32]...[each folder's own]. `path` is the folder's from dir, "" for
+ * dir itself; `known` is false inside a folder the manifest has not. */
+static bc_checksum_result_t judge_folder(bc_buffer_t *b, const bc_manifest_dir_t *dir,
+                                         const char *path, bool known,
+                                         const bc_manifest_file_t *files, int file_count,
+                                         char *wrong, int wrong_size, int depth)
+{
+    bool seen[BC_MANIFEST_MAX_FILES] = { false };
+    const char *slash = *path ? "/" : "";
+    u16 fc;
+    u8 sc;
+    if (depth > BC_MAX_TREE_DEPTH || !bc_buf_read_u16(b, &fc)) return CHECKSUM_PARSE_ERROR;
+    for (int i = 0; i < (int)fc; i++) {
+        u32 name, content;
+        if (!bc_buf_read_u32(b, &name) || !bc_buf_read_u32(b, &content))
+            return CHECKSUM_PARSE_ERROR;
+        for (int j = 0; j < file_count; j++) {
+            if (files[j].name_hash != name) continue;
+            seen[j] = true;
+            if (files[j].content_hash == content) break;
+            snprintf(wrong, (size_t)wrong_size, "%s/%s%s%s", dir->path, path, slash,
+                     files[j].name);
+            return CHECKSUM_FILE_MISMATCH;
+        }
+    }
+    for (int j = 0; j < file_count; j++) {
+        if (seen[j]) continue;
+        snprintf(wrong, (size_t)wrong_size, "%s/%s%s%s", dir->path, path, slash,
+                 files[j].name);
+        return CHECKSUM_FILE_MISSING;
+    }
+
+    u32 names[255];
+    if (!bc_buf_read_u8(b, &sc)) return CHECKSUM_PARSE_ERROR;
+    for (int i = 0; i < (int)sc; i++)
+        if (!bc_buf_read_u32(b, &names[i])) return CHECKSUM_PARSE_ERROR;
+
+    bool had[BC_MANIFEST_MAX_SUBDIRS] = { false };
+    size_t len = strlen(path);
+    for (int i = 0; i < (int)sc; i++) {
+        const bc_manifest_subdir_t *sub = NULL;
+        for (int s = 0; known && s < dir->subdir_count; s++) {
+            const char *name = dir->subdirs[s].name, *last = strrchr(name, '/');
+            size_t parent = last ? (size_t)(last - name) : 0;
+            if (dir->subdirs[s].name_hash != names[i] || parent != len ||
+                strncmp(name, path, len) != 0) continue;
+            sub = &dir->subdirs[s];
+            had[s] = true;
+        }
+        bc_checksum_result_t r = judge_folder(b, dir, sub ? sub->name : "", sub != NULL,
+                                              sub ? sub->files : NULL,
+                                              sub ? sub->file_count : 0,
+                                              wrong, wrong_size, depth + 1);
+        if (r != CHECKSUM_OK) return r;
+    }
+    for (int s = 0; known && s < dir->subdir_count; s++) {
+        const char *name = dir->subdirs[s].name, *last = strrchr(name, '/');
+        size_t parent = last ? (size_t)(last - name) : 0;
+        if (had[s] || parent != len || strncmp(name, path, len) != 0) continue;
+        snprintf(wrong, (size_t)wrong_size, "%s/%s", dir->path, name);
+        return CHECKSUM_FILE_MISSING;
+    }
+    return CHECKSUM_OK;
+}
+
+bc_checksum_result_t bc_checksum_final_validate(const u8 *payload, int len,
+                                                const bc_manifest_dir_t *dir,
+                                                char *wrong, int wrong_size)
+{
+    bc_buffer_t b;
+    u8 opcode, round;
+    u32 dir_hash;
+    snprintf(wrong, (size_t)wrong_size, "%s", dir->path);
+    bc_buf_init(&b, (u8 *)payload, (size_t)len);
+    if (!bc_buf_read_u8(&b, &opcode) || !bc_buf_read_u8(&b, &round) || round != 0xFF ||
+        !bc_buf_read_u32(&b, &dir_hash))
+        return CHECKSUM_PARSE_ERROR;
+    if (dir_hash != dir->dir_name_hash) return CHECKSUM_DIR_MISMATCH;
+    return judge_folder(&b, dir, "", true, dir->files, dir->file_count,
+                        wrong, wrong_size, 0);
 }
 
 bc_checksum_result_t bc_checksum_response_validate(

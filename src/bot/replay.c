@@ -6,7 +6,8 @@
  *
  * The clients join by themselves. They answer the file checks as they did then, or as
  * the file says that --answers names. An original host takes one client from an address:
- * with --from 127.0.0.2 the first uses that one, and the others count up from it. */
+ * with --from 127.0.0.2 the first uses that one, and the others count up from it. With
+ * --ready file a client says "ready" (0x2A) when the input says so, not by itself. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,7 @@ static double   g_now;
 static FILE    *g_out;
 static bot_answers_t g_answers;     /* for all, if any were given */
 static u8       g_from[4];
+static bool     g_ready_from_file;
 
 static void sleep_ms(int ms)
 {
@@ -126,14 +128,16 @@ static bool load(const char *path)
 static void on_message(void *ctx, const u8 *payload, int len)
 {
     const player_t *p = (const player_t *)ctx;
-    fprintf(g_out, "%.3f\tS>C\t%d\t-\t", g_now, p->index);
+    fprintf(g_out, "%.3f\tS>C\t%d\t%c\t", g_now, p->index,
+            p->net.came_reliably ? 'r' : '-');
     for (int i = 0; i < len; i++) fprintf(g_out, "%02x", payload[i]);
     fputc('\n', g_out);
 }
 
 static bool joins_by_itself(const said_t *s)
 {
-    return s->data[0] == BC_OP_CHECKSUM_RESP || s->data[0] == BC_OP_NEW_PLAYER_IN_GAME;
+    return s->data[0] == BC_OP_CHECKSUM_RESP ||
+           (s->data[0] == BC_OP_NEW_PLAYER_IN_GAME && !g_ready_from_file);
 }
 
 int main(int argc, char **argv)
@@ -150,6 +154,8 @@ int main(int argc, char **argv)
                 fprintf(stderr, "cannot load %s\n", argv[i + 1]);
                 return 1;
             }
+        } else if (strcmp(argv[i], "--ready") == 0) {
+            g_ready_from_file = strcmp(argv[i + 1], "file") == 0;
         } else if (strcmp(argv[i], "--from") == 0) {
             unsigned a, b, c, d;
             if (sscanf(argv[i + 1], "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a < 1 ||
@@ -162,7 +168,8 @@ int main(int argc, char **argv)
     }
     if (!join || !in || !out) {
         fprintf(stderr, "openbc-replay --join HOST:PORT --in MESSAGES --out MESSAGES "
-                        "[--seconds N] [--from ADDRESS] [--answers FILE]\n");
+                        "[--seconds N] [--from ADDRESS] [--answers FILE] "
+                        "[--ready file]\n");
         return 2;
     }
     bc_addr_t host;
@@ -197,11 +204,15 @@ int main(int argc, char **argv)
                 }
                 p->net.on_message = on_message;
                 p->net.ctx = p;
+                p->net.hold_ready = g_ready_from_file;
                 p->open = true;
                 if (!bot_client_open(&p->net, &host)) p->net.state = BOT_CLOSED;
             }
             if (!joins_by_itself(s) && p->net.state != BOT_CLOSED) {
-                if (p->net.state != BOT_IN_GAME ||
+                /* "Ready" is what gets a client into the game. */
+                bool may = p->net.state == BOT_IN_GAME ||
+                           (s->data[0] == BC_OP_NEW_PLAYER_IN_GAME && p->net.set_up);
+                if (!may ||
                     !bot_client_send(&p->net, s->data, s->len, s->reliable)) {
                     p->late++;
                     break;

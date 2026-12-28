@@ -32,6 +32,8 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
 void bc_queue_repairs(int slot);
+/* Say what a wreck's repair list gets when its explosion ends. Every simulation tick. */
+void bc_wrecks_burn_out(f32 dt);
 
 /* Do dt worth of damage with the phasers a ship holds on its target, if any.
  * Called from the main loop's simulation tick: beams advance every frame. */

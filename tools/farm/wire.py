@@ -1,0 +1,436 @@
+"""What the farm's scheduler and its workers have in common: who may talk, how a request is
+signed, how two machines agree on a key, and how files are passed on by their hashes.
+
+Python's standard library only. Nothing here opens a socket.
+"""
+import glob
+import tempfile
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import re
+import secrets
+import shutil
+import sys
+import time
+
+# The house's own networks and this PC. Nothing else is talked to or listened to.
+NETWORKS = [ipaddress.ip_network(n) for n in
+            ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+PORT = 22190
+SKEW = 90           # seconds a request's time may be behind
+AHEAD = 5           # and ahead: a refused clock is told the right time, and tries again
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
+SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
+HASH = re.compile(r"[0-9a-f]{64}")
+SERVERS = ("stock", "ours")
+OTHERS = ("client", "bot")
+RUNNERS = ("scene", "world")    # tools/stock_controls.py and tools/stock_world.py
+WORLD = ("planet", "sun", "nebula", "tow")
+# What a job may switch on in the runner's environment, by name: nothing else.
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
+BUNDLES = ("programs", "tools", "game")
+
+
+def private(address):
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return ip.version == 4 and any(ip in n for n in NETWORKS)
+
+
+def parse_address(text):
+    """"192.168.1.2:22190" as (address, port); the address has to be private."""
+    host, _, port = text.partition(":")
+    if not private(host):
+        raise ValueError(f"{host!r} is not an address of this PC or a private network")
+    return host, int(port or PORT)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha_file(path):
+    mark = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            mark.update(block)
+    return mark.hexdigest()
+
+
+def _mac(key, *parts):
+    return hmac.new(key, "\n".join(parts).encode(), hashlib.sha256).hexdigest()
+
+
+def request_headers(key, worker, method, path, body=b"", now=None, mark=None):
+    """The body's hash is in a header and signed with the rest, so that the scheduler
+    knows who asks before it reads what they send."""
+    t, nonce = str(int(now or time.time())), secrets.token_hex(12)
+    mark = mark or sha(body)
+    return {"X-Farm-Worker": worker, "X-Farm-Time": t, "X-Farm-Nonce": nonce,
+            "X-Farm-Body": mark,
+            "X-Farm-Sign": _mac(key, "request", method, path, t, nonce, worker, mark)}
+
+
+def response_sign(key, nonce, status, body):
+    """The answer is signed too: a worker runs what the scheduler sends."""
+    return _mac(key, "response", nonce, str(status), sha(body))
+
+
+class Guard:
+    """Lets a signed request through once. One let in before a restart is stamped at most
+    AHEAD after it, so only later times pass: forgetting the numbers over a restart lets
+    nothing in a second time."""
+
+    def __init__(self, started=None):
+        self.started = int(time.time() if started is None else started)
+        self.seen = {}
+
+    def check(self, key, headers, method, path, now=None):
+        """"ok" lets it in, once; "clock" is the machine's own request with a time too far
+        off; None is anything else. The caller holds the body to the header's hash."""
+        now = time.time() if now is None else now
+        worker = headers.get("X-Farm-Worker", "")
+        t, nonce = headers.get("X-Farm-Time", ""), headers.get("X-Farm-Nonce", "")
+        mark, sign = headers.get("X-Farm-Body", ""), headers.get("X-Farm-Sign", "")
+        if not (key and NAME.fullmatch(worker) and t.isdigit() and len(t) < 12 and
+                re.fullmatch(r"[0-9a-f]{24}", nonce) and HASH.fullmatch(mark)
+                and HASH.fullmatch(sign)):
+            return None
+        want = _mac(key, "request", method, path, t, nonce, worker, mark)
+        if not hmac.compare_digest(want, sign):
+            return None
+        if not -AHEAD <= now - int(t) <= SKEW or int(t) <= self.started + AHEAD:
+            return "clock"
+        if (worker, nonce) in self.seen:
+            return None
+        for old in [k for k, when in self.seen.items() if now - when > 2 * SKEW]:
+            del self.seen[old]
+        self.seen[worker, nonce] = now
+        return "ok"
+
+
+# Pairing. The file made for a new machine holds a secret that is good for one pairing and
+# for an hour. It is never sent: both sides prove that they have it, and make the machine's
+# lasting key from it and a random number of each.
+
+
+def pair_hello(once, name, kit, theirs):
+    return _mac(once, "worker", name, kit, theirs)
+
+
+def pair_answer(once, name, kit, theirs, ours):
+    return _mac(once, "scheduler", name, kit, theirs, ours)
+
+
+def lasting_key(once, name, theirs, ours):
+    return bytes.fromhex(_mac(once, "farm key", name, theirs, ours))
+
+
+# Files.
+
+RESERVED = {"con", "prn", "aux", "nul", *(f"{p}{i}" for p in ("com", "lpt") for i in range(10))}
+
+
+BATCH = 32 << 20        # bytes of files asked for at once, unless one alone is larger
+BATCH_FILES = 1000
+
+
+def batches(sizes):
+    """{hash: size} in lists small enough to ask for at once."""
+    out, total = [], 0
+    for mark, size in sizes.items():
+        if not out or total + size > BATCH or len(out[-1]) >= BATCH_FILES:
+            out.append([])
+            total = 0
+        out[-1].append(mark)
+        total += size
+    return out
+
+
+def pack(contents):
+    """Several files as one answer: each with its length before it."""
+    return b"".join(len(one).to_bytes(8, "big") + one for one in contents)
+
+
+def unpack(data):
+    at = 0
+    while at < len(data):
+        end = at + 8 + int.from_bytes(data[at:at + 8], "big")
+        if end > len(data):
+            raise ValueError("an answer is cut short")
+        yield data[at + 8:end]
+        at = end
+
+
+def safe_name(rel):
+    """Whether a path from somebody else stays inside the folder it is put in, on any
+    system: forward slashes, no drive, no way up, no names that Windows reads otherwise."""
+    if not isinstance(rel, str) or not rel or len(rel) > 240:
+        return False
+    return all(part and part not in (".", "..") and part[-1] not in ". "
+               and not any(c in '<>:"|?*\\' or ord(c) < 32 for c in part)
+               and part.split(".")[0].strip().lower() not in RESERVED
+               for part in rel.split("/"))
+
+
+def inside(root, rel):
+    if not safe_name(rel):
+        raise ValueError(f"not a path inside the folder: {rel!r}")
+    return os.path.join(root, *rel.split("/"))
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def write_bytes(path, data):
+    """Put a file in place in one step, with a staging file of this write's own: another
+    writer of the same file has another."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
+    with open(handle, "wb") as f:
+        f.write(data)
+    for attempt in range(50):
+        try:
+            os.replace(staged, path)
+            return
+        except PermissionError:     # somebody is reading it, on Windows
+            if attempt == 49:
+                os.remove(staged)
+                raise
+            time.sleep(0.05)
+
+
+def write_json(path, value):
+    write_bytes(path, json.dumps(value, indent=1).encode())
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def trust_path(state, name, kind):
+    """One file for a machine and a kind of fight ("1", "4", "drawn"): farm.py qualify
+    writes it while the scheduler runs, and neither overwrites what the other wrote."""
+    return os.path.join(state, "trust", f"{name}.{kind}.json")
+
+
+def trusted(state, name, paired):
+    """{kind: what was said} for what this machine has qualified for since it was last
+    paired (paired: when; None for one that never was, this PC)."""
+    out = {}
+    for path in glob.glob(trust_path(state, glob.escape(name), "*")):
+        said = read_json(path)
+        if said and said.get("good") and said.get("paired") == paired:
+            out[os.path.basename(path).split(".")[1]] = said
+    return out
+
+
+class Store:
+    """Files kept by their hash, and bundles: which file goes where."""
+
+    def __init__(self, root):
+        self.root = os.path.abspath(root)
+
+    def blob(self, mark):
+        if not HASH.fullmatch(mark):
+            raise ValueError("not a hash")
+        return os.path.join(self.root, "blobs", mark[:2], mark)
+
+    def has(self, mark, size):
+        try:
+            return os.path.getsize(self.blob(mark)) == size
+        except OSError:
+            return False
+
+    def put(self, data):
+        mark = sha(data)
+        if not self.has(mark, len(data)):
+            write_bytes(self.blob(mark), data)
+        return mark
+
+    def bundle_path(self, mark):
+        if not HASH.fullmatch(mark):
+            raise ValueError("not a hash")
+        return os.path.join(self.root, "bundles", mark + ".json")
+
+    def add(self, files):
+        """A bundle from {where it goes: a path on this PC, or the contents as bytes}."""
+        out = {}
+        for rel, source in sorted(files.items()):
+            if not safe_name(rel):
+                raise ValueError(f"cannot be passed on: {rel!r}")
+            if isinstance(source, str):
+                with open(source, "rb") as f:
+                    source = f.read()
+            out[rel] = [self.put(source), len(source)]
+        data = canonical({"files": out})
+        mark = sha(data)
+        path = self.bundle_path(mark)
+        if not os.path.exists(path):
+            write_bytes(path, data)
+        return mark
+
+
+def manifest(data, mark):
+    """The files of a bundle that came from somebody else, checked against the hash that
+    was asked for: {where it goes: [hash, size]}."""
+    if sha(data) != mark:
+        raise ValueError("the bundle is not the one asked for")
+    files = json.loads(data)["files"]
+    for rel, (one, size) in files.items():
+        if not (safe_name(rel) and HASH.fullmatch(one) and isinstance(size, int) and size >= 0):
+            raise ValueError(f"bad entry in a bundle: {rel!r}")
+    return files
+
+
+def remove(path):
+    """Delete a file, also one that was made unwritable."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, 0o644)
+        os.remove(path)
+
+
+def remove_tree(folder):
+    """Delete a folder of ours with whatever is unwritable in it. Gone or partly left."""
+    def again(function, path, _):
+        try:
+            os.chmod(path, 0o755)
+            function(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(folder, onexc=again)
+    else:
+        shutil.rmtree(folder, onerror=again)
+
+
+def place(store, files, folder, shared=lambda rel: False):
+    """Put a bundle's files into a folder. A shared one is linked to the store and made
+    unwritable, for those that are never written to; every other is copied anew. A file
+    system without links is an error, not a reason to fill the disk with copies."""
+    for rel, (mark, size) in files.items():
+        target = inside(folder, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        source = store.blob(mark)
+        if shared(rel):
+            if os.path.exists(target):
+                if os.path.samefile(source, target):
+                    continue
+                remove(target)
+            os.chmod(source, 0o444)
+            os.link(source, target)
+            continue
+        shutil.copyfile(source, target)
+
+
+FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
+          "switches", "draw", "tap", "link", "build", "programs", "tools", "game"]
+
+
+def check_link(link):
+    """{} for this PC's own network, or what a slow one does: delay [least, most] ms,
+    lose and dup in percent, burst in packets, cut [at, seconds]."""
+    def number(x, most):
+        return type(x) in (int, float) and 0 <= x <= most
+
+    limits = {"delay": 2000, "lose": 100, "dup": 100, "burst": 1000, "cut": 3600}
+    if not isinstance(link, dict) or not set(link) <= set(limits):
+        raise ValueError("not a link")
+    for key, value in link.items():
+        pair = key in ("delay", "cut")
+        if not (pair == isinstance(value, list) and (not pair or len(value) == 2) and
+                all(number(x, limits[key]) for x in (value if pair else [value]))):
+            raise ValueError(f"a link's {key} is not to be trusted: {value!r}")
+    return link
+
+
+def parse_link(words):
+    """The words of pool.py's LINK: "LEAST MOST [--lose P] [--dup P] [--burst N]
+    [--cut AT SECONDS] [--tap]". Returns (link, tap)."""
+    words, link, tap = words.split(), {}, False
+    if words and not words[0].startswith("--"):
+        link["delay"], words = [int(words[0]), int(words[1])], words[2:]
+    while words:
+        flag = words.pop(0)
+        if flag == "--tap":
+            tap = True
+        elif flag == "--cut":
+            link["cut"] = [float(words.pop(0)), float(words.pop(0))]
+        elif flag in ("--lose", "--dup", "--burst"):
+            link[flag[2:]] = float(words.pop(0))
+        else:
+            raise ValueError(f"LINK: {flag} is not known")
+    return check_link(link), tap
+
+
+# What a job may leave out, with what it then means. Every field added to jobs from now on
+# goes here too: sessions merge this code at different times, and machines that joined
+# earlier keep the code they got.
+OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
+            "link": {}}
+
+
+def filled(job):
+    return {**{k: type(v)(v) for k, v in OPTIONAL.items()}, **job} \
+        if isinstance(job, dict) else job
+
+
+def for_worker(job, fields):
+    """The job as a worker that knows these fields can read it, or None if it asks for
+    something that worker does not know."""
+    if any(k not in fields and job[k] != OPTIONAL.get(k) for k in job):
+        return None
+    return {k: v for k, v in job.items() if k in fields}
+
+
+def check_job(job):
+    """A job is data. Anything that is not exactly what is expected is refused."""
+    want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
+            "mark": re.compile(r"[a-z0-9 _-]{0,48}"), "server": SERVERS,
+            "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
+            "draw": bool, "tap": bool, "link": dict,
+            "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
+            "programs": HASH, "tools": HASH, "game": HASH}
+    if not isinstance(job, dict) or set(job) != set(want):
+        raise ValueError("a job does not have the fields it should")
+    for key, rule in want.items():
+        value = job[key]
+        if rule is int or rule is bool:
+            good = type(value) is rule
+        elif rule is dict:
+            check_link(value)
+            good = True
+        elif rule is list:
+            good = isinstance(value, list) and all(
+                isinstance(x, str) and x in SWITCHES for x in value)
+        elif isinstance(rule, tuple):
+            good = value in rule
+        else:
+            good = isinstance(value, str) and rule.fullmatch(value) is not None
+        if not good:
+            raise ValueError(f"a job's {key} is not to be trusted: {value!r}")
+    if not (1 <= job["speed"] <= 4 and 0 <= job["seed"] <= 9 and 1 <= job["minutes"] <= 720):
+        raise ValueError("a job's numbers are out of range")
+    if job["speed"] > 1 and (job["draw"] or job["tap"] or job["link"]):
+        raise ValueError("a run at speed draws nothing and has no link")
+    if job["runner"] == "world":
+        if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
+                or job["link"]:
+            raise ValueError("not a job for stock_world.py")
+    elif not (MARK.fullmatch(job["mark"]) and job["mark"].split(" ")[0] == job["scene"]):
+        raise ValueError("a job's mark is not its scene's")
+    return job

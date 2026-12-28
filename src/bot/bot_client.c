@@ -367,9 +367,12 @@ static int hash_game_files(bot_client_t *c, const u8 *payload, int len,
     if (!bc_client_parse_checksum_request(payload, len, &req)) return -1;
 
     memset(&scan, 0, sizeof(scan));
-    if (!bc_client_scan_directory(c->game_dir, req.directory, req.filter,
-                                  req.recursive, &scan)) {
-        LOG_WARN("bot", "%s: cannot read %s%s", c->name, c->game_dir,
+    bool found = req.round == 0xFF
+        ? bc_client_scan_tree(c->game_dir, req.directory, req.filter, &scan)
+        : bc_client_scan_directory(c->game_dir, req.directory, req.filter,
+                                   req.recursive, &scan);
+    if (!found) {
+        LOG_WARN("bot", "%s: cannot read %s%s, or it holds more than an answer can", c->name, c->game_dir,
                  req.directory);
         return bc_client_build_checksum_final(resp, size, 0);
     }
@@ -439,7 +442,8 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
         break;
     case BC_OP_GAME_INIT: {
         const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
-        bot_client_send(c, ready, 2, true);
+        c->set_up = true;
+        if (!c->hold_ready) bot_client_send(c, ready, 2, true);
         break;
     }
     case BC_OP_DELETE_PLAYER_UI:
@@ -479,7 +483,8 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
     if (m->type == BC_TRANSPORT_ACK) { on_ack(c, m); return; }
 
     if (m->type == BC_TRANSPORT_RELIABLE) {
-        if (!(m->flags & 0x80)) {
+        c->came_reliably = (m->flags & 0x80) != 0;
+        if (!c->came_reliably) {
             on_game_message(c, m->payload, m->payload_len, now);
             return;
         }
@@ -493,6 +498,8 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
             on_game_message(c, whole, len, now);
         return;
     }
+
+    c->came_reliably = false;
 
     /* Below 0x32: payload is [flags][counter:u16][body...] */
     if (m->payload_len >= 3 && (m->payload[0] & 0x80))

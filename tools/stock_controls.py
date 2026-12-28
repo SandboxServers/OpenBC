@@ -174,7 +174,9 @@ def facts(a, data):
                                                      "openbc-clock.dll")))
         helper += ", own clock" if a.own_clock else ""
     ours = a.server == "ours"
-    copies = {a.copy, *(["client2"] if a.other == "client" else [])}
+    games = [(a.lab, x) for x in {a.copy, *(["client2"] if a.other == "client" else [])}]
+    if getattr(a, "third", None):               # Gamma's, from another lab
+        games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
@@ -184,13 +186,13 @@ def facts(a, data):
             "link seed": slow_link.SEEDS[getattr(a, "link_seed", 0)]
             if a.link or getattr(a, "lose", 0.0) or link_faults(a) else None, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
-                {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
+                {str(scripts_digest(os.path.join(lab, x, "scripts"))) for lab, x in games})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
                                                 locale.getpreferredencoding(False))),
             # The original draws its own, and the lab neither sets nor reads it.
             "seed": "unknown",
-            "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
-                                             for x in copies})),
+            "client_build": " ".join(sorted({str(digest(os.path.join(lab, x, "stbc.exe")))
+                                             for lab, x in games})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
             "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
             "data": digest(data) if ours else None,
@@ -399,8 +401,11 @@ def run(a):
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
-        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
-                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        # with --third, another lab's copy, so that Beta can stay
+        third = getattr(a, "third", None)
+        lab, copy = (third, "client") if third else (a.lab, "client2")
+        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
+                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
         if not gamma.state("flying", 40):
             raise SystemExit("Gamma got no ship")
         return gamma
@@ -1280,6 +1285,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lab", nargs="?")
+    ap.add_argument("--third", metavar="LAB",
+                    help="another lab, whose client copy plays Gamma while Beta is still there")
     ap.add_argument("--launcher")
     ap.add_argument("--minimize", action="store_true",
                     help="keep the players' windows out of the way too")

@@ -48,9 +48,10 @@ typedef struct {
     u32 content_hash;  /* FileHash of file contents */
 } bc_client_file_hash_t;
 
-/* Subdirectory entry for recursive checksum responses (round 2) */
+/* A folder below the one checked, for recursive checksum responses */
 typedef struct {
     u32 name_hash;                        /* StringHash of subdir name */
+    int under;                            /* 0: in the checked folder; n: in subdirs[n - 1] */
     int file_count;
     bc_client_file_hash_t files[128];
 } bc_client_subdir_hash_t;
@@ -96,14 +97,16 @@ int bc_client_build_checksum_final(u8 *buf, int buf_size, u32 dir_hash);
 
 /* --- Directory scanning for checksum computation --- */
 
+#define BC_CLIENT_MAX_FOLDERS 255
+
 /* Result of scanning a directory for checksum files */
 typedef struct {
     u32 dir_hash;      /* StringHash of directory name */
     int file_count;
     bc_client_file_hash_t files[256];
     int subdir_count;
-    bc_client_subdir_hash_t subdirs[8];
-} bc_client_dir_scan_t;
+    bc_client_subdir_hash_t subdirs[BC_CLIENT_MAX_FOLDERS];
+} bc_client_dir_scan_t; /* large: keep it off the stack */
 
 /* Scan a directory and compute hashes for matching files.
  * base_dir: root game directory (e.g. "C:\\Games\\BC\\")
@@ -114,5 +117,10 @@ typedef struct {
 bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
                                const char *filter, bool recursive,
                                bc_client_dir_scan_t *scan);
+
+/* The same, keeping the folders inside folders: the last check (round 0xFF,
+ * Scripts/Multiplayer) judges them, the four before it look one level down. */
+bool bc_client_scan_tree(const char *base_dir, const char *sub_dir,
+                         const char *filter, bc_client_dir_scan_t *scan);
 
 #endif /* OPENBC_CLIENT_TRANSPORT_H */

@@ -92,6 +92,51 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
     return ok ? (int)b.pos : -1;
 }
 
+/* The next byte, which must be there and no more than most. */
+static bool byte_up_to(bc_buffer_t *b, u8 most)
+{
+    u8 v;
+    return bc_buf_read_u8(b, &v) && v <= most;
+}
+
+bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
+{
+    bc_buffer_t b;
+    bool ok = len >= 0, bit;
+    bc_buf_init(&b, (u8 *)state, ok ? (size_t)len : 0);
+
+    /* In the order bc_ship_build_spawn_health writes it */
+    for (int i = 0; ok && i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        const char *type = entry_type(cls, e);
+
+        for (int c = 0; c <= e->child_count; c++) ok = ok && byte_up_to(&b, 0xFF);
+        if (e->format == BC_SS_FORMAT_POWER)
+            ok = ok && byte_up_to(&b, 0xFF) && byte_up_to(&b, 0xFF);
+        else if (e->format == BC_SS_FORMAT_POWERED)
+            ok = ok && byte_up_to(&b, 0xFF);
+
+        if (strcmp(type, "shield") == 0) {
+            if (e->format != BC_SS_FORMAT_POWERED) ok = ok && byte_up_to(&b, 0xFF);
+            for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+                ok = ok && byte_up_to(&b, 0xFF);
+        } else if (strcmp(type, "torpedo_tube") == 0) {
+            /* The loaded slot: the one a ship starts with, or one whose kind the
+             * data names. A mod may leave slots between them empty. */
+            u8 slot = 0;
+            ok = ok && bc_buf_read_bit(&b, &bit) && bc_buf_read_u8(&b, &slot) &&
+                 (slot == 0 || (slot < BC_MAX_AMMO_TYPES && cls->torpedo_types[slot]));
+        } else if (strcmp(type, "phaser") == 0) {
+            ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, 2);
+        } else if (strcmp(type, "tractor_beam") == 0) {
+            ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, 5);
+        } else if (strcmp(type, "pulse_weapon") == 0 || strcmp(type, "cloak") == 0) {
+            ok = ok && bc_buf_read_bit(&b, &bit);
+        }
+    }
+    return ok && b.pos == (size_t)len;
+}
+
 bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           u8 start_idx, u8 *next_idx, bool is_own_ship)
