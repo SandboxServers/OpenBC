@@ -99,5 +99,37 @@
  "takeoverfire": {
   "speed": 4,
   "halt_ms": 750
+ },
+ "torpedoleave": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "hull": {
+  "speed": 4,
+  "halt_ms": 1000
+ },
+ "rammed": {
+  "speed": 4,
+  "halt_ms": 2500
+ },
+ "starbasecloak": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "recharge": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "decloaks": {
+  "speed": 4,
+  "halt_ms": 1000
+ },
+ "underfire": {
+  "speed": 4,
+  "halt_ms": 1250
+ },
+ "frags": {
+  "speed": 4,
+  "halt_ms": 1750
  }
 }

@@ -10,7 +10,7 @@ Grades are of the newest 10 runs of a step against earlier steps of the same ser
 I inconclusive, D different, N no comparison, F different from fewer than 3 runs of its kind,
 which says nothing), original / ours.
 
-Scenes by the step their counts reach: 0: 56, 1: 5, 2: 5, 3: 21, of 87.
+Scenes by the step their counts reach: 0: 53, 1: 2, 2: 3, 3: 29, of 87.
 
 A scene can be listed and show a low step: it was proven with an older pilot or helper, or with
 fewer runs a step than are asked for now.
@@ -21,37 +21,37 @@ the like).
 
 | Scene | Step | Drawn | Undrawn | Grades, step 2 | Fast | Grades, step 3 | Listed | What it takes |
 |---|---|---|---|---|---|---|---|---|
-| controls | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 13 / 14 | M10 / I10 | undrawn, x4 | at the top |
-| deaths | 3 | 3 / 3 | 3 / 3 | I3 / M3 | 13 / 15 | M10 / M10 | undrawn, x4 | at the top |
-| frags | 0 | 1 / 1 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 2 stock, 2 ours |
-| time | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
+| controls | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 17 / 18 | M10 / I10 | undrawn, x4 | at the top |
+| deaths | 3 | 3 / 3 | 3 / 3 | I3 / M3 | 17 / 19 | M10 / M10 | undrawn, x4 | at the top |
+| frags | 2 | 3 / 3 | 3 / 3 | I3 / D1 I2 | 0 / 0 | - | - | step 3: fly 3 stock, 3 ours |
+| time | 1 | 3 / 3 | 2 / 0 | M2 / - | 0 / 0 | - | - | step 2: fly 1 stock, 3 ours |
 | teams | 0 | 1 / 1 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 2 stock, 2 ours |
 | teamshits | 0 | 8 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 0 stock, 3 ours |
 | mates | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | late | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| shields | 3 | 3 / 3 | 3 / 3 | I1 N2 / N3 | 12 / 14 | I9 F1 / I8 N2 | undrawn, x4 | at the top |
+| shields | 3 | 3 / 3 | 3 / 3 | I1 N2 / N3 | 16 / 18 | I7 F3 / I6 N4 | undrawn, x4 | at the top |
 | manual | 0 | 3 / 0 | 0 / 0 | - | 0 / 0 | - | - | never: a person plays it at the screen |
-| hull | 1 | 3 / 6 | 0 / 0 | - | 0 / 0 | - | - | step 2: fly 3 stock, 3 ours |
-| volley | 0 | 2 / 1 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 1 stock, 2 ours |
-| rammed | 2 | 3 / 3 | 3 / 3 | D3 / D3 | 0 / 0 | - | - | step 3: fly 3 stock, 3 ours; needs speed-1 halts for a limit |
+| hull | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
+| volley | 0 | 2 / 3 | 3 / 3 | - / D3 | 0 / 0 | - | - | step 1: fly 1 stock, 0 ours |
+| rammed | 3 | 3 / 3 | 3 / 3 | D3 / D3 | 3 / 3 | D3 / D3 | - | at the top |
 | match | 0 | 0 / 0 | 6 / 6 | - | 1 / 2 | I1 / D2 | undrawn | step 1: fly 3 stock, 3 ours |
-| ram | 3 | 3 / 3 | 3 / 3 | M3 / D1 M2 | 9 / 10 | M9 / I10 | undrawn, x4 | at the top |
+| ram | 3 | 3 / 3 | 3 / 3 | M3 / D1 M2 | 13 / 14 | D2 M8 / I10 | undrawn, x4 | at the top |
 | ramhits | 0 | 96 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 0 stock, 3 ours |
-| drain | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
-| arcs | 3 | 3 / 3 | 3 / 3 | I3 / I3 | 13 / 14 | I10 / I10 | undrawn, x4 | at the top |
+| drain | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 5 / 5 | M5 / M5 | undrawn, x4 | at the top |
+| arcs | 3 | 3 / 3 | 3 / 3 | I3 / I3 | 17 / 18 | I10 / I10 | undrawn, x4 | at the top |
 | arcsbot | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | evening | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | observer | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | reopen | 0 | 0 / 3 | 0 / 3 | - / I3 | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
-| leaving | 3 | 3 / 3 | 11 / 13 | M10 / M10 | 6 / 6 | M6 / M6 | undrawn, x4 | at the top |
-| holes | 3 | 3 / 3 | 7 / 9 | M7 / M9 | 6 / 6 | M6 / M6 | undrawn, x4 | at the top |
+| leaving | 3 | 3 / 3 | 11 / 13 | M10 / M10 | 10 / 10 | M10 / M10 | undrawn, x4 | at the top |
+| holes | 3 | 3 / 3 | 7 / 9 | M7 / M9 | 10 / 10 | M10 / M10 | undrawn, x4 | at the top |
 | starbase | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | starbasefalls | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| starbasefires | 3 | 3 / 3 | 8 / 8 | I8 / I8 | 6 / 6 | I6 / I6 | undrawn, x4 | at the top |
+| starbasefires | 3 | 3 / 3 | 8 / 8 | I8 / I8 | 10 / 10 | I10 / I10 | undrawn, x4 | at the top |
 | starbaseshared | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| cloaks | 0 | 0 / 0 | 0 / 0 | - | 10 / 12 | - | undrawn, x4 | step 1: fly 3 stock, 3 ours |
-| takeover | 3 | 3 / 8 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
-| takeoverlate | 2 | 3 / 3 | 3 / 3 | M3 / M3 | 1 / 1 | M1 / M1 | - | step 3: fly 2 stock, 2 ours |
+| cloaks | 0 | 0 / 0 | 0 / 0 | - | 14 / 16 | - | undrawn, x4 | step 1: fly 3 stock, 3 ours |
+| takeover | 3 | 3 / 8 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
+| takeoverlate | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 5 / 5 | M5 / M5 | undrawn, x4 | at the top |
 | beam | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | roundwait | 0 | 0 / 0 | 0 / 1 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | restartwreck | 2 | 3 / 3 | 3 / 3 | M3 / M3 | 0 / 0 | - | undrawn | no higher than 2: the restart halts every game about 2.7 game s at 4x |
@@ -59,17 +59,17 @@ the like).
 | starbaselate | 0 | 0 / 3 | 0 / 3 | - / I3 | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
 | torpedolate | 0 | 0 / 3 | 0 / 3 | - / D3 | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
 | starbaseburning | 0 | 3 / 0 | 3 / 0 | I3 / - | 0 / 0 | - | - | step 1: fly 0 stock, 3 ours |
-| starbasecloak | 2 | 3 / 3 | 3 / 3 | I3 / I3 | 0 / 0 | - | - | step 3: fly 3 stock, 3 ours; needs speed-1 halts for a limit |
+| starbasecloak | 3 | 3 / 3 | 3 / 3 | I3 / I3 | 3 / 3 | I3 / I3 | undrawn, x4 | at the top |
 | starbaseliving | 3 | 3 / 3 | 3 / 3 | I3 / M3 | 3 / 3 | I2 M1 / M3 | undrawn, x4 | at the top |
-| recharge | 1 | 3 / 3 | 0 / 0 | - | 0 / 0 | - | - | step 2: fly 3 stock, 3 ours |
-| decloaks | 1 | 6 / 6 | 0 / 0 | - | 0 / 0 | - | - | step 2: fly 3 stock, 3 ours |
-| underfire | 1 | 3 / 3 | 0 / 0 | - | 0 / 0 | - | - | step 2: fly 3 stock, 3 ours |
+| recharge | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | D2 M1 / D3 | undrawn | at the top |
+| decloaks | 3 | 3 / 3 | 3 / 3 | I3 / D3 | 3 / 3 | D3 / D3 | - | at the top |
+| underfire | 3 | 3 / 3 | 3 / 3 | D1 M2 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
 | cloakdamage | 3 | 3 / 3 | 3 / 3 | D3 / D3 | 3 / 3 | D3 / D2 M1 | - | at the top |
-| birdburst | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
+| birdburst | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
 | cloakorder | 0 | 3 / 0 | 3 / 0 | M3 / - | 0 / 0 | - | - | never: it orders the host to damage a part, which only the original takes |
-| alertburst | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
+| alertburst | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
 | cloakfire | 3 | 3 / 3 | 3 / 3 | I3 / I3 | 3 / 3 | D1 M2 / M3 | - | at the top |
-| repairs | 3 | 4 / 3 | 3 / 3 | D3 / D2 I1 | 3 / 3 | D3 / D3 | - | at the top |
+| repairs | 3 | 6 / 6 | 6 / 6 | D3 I3 / D4 I2 | 6 / 6 | D6 / D6 | - | judge with repair_rates.py, not run against run: passes all classes |
 | reload | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | starbasetwo | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | starbaserounds | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
@@ -79,12 +79,12 @@ the like).
 | starbasefull | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | chatfoes | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | chatmates | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| silentflight | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
+| silentflight | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 5 / 5 | M5 / M5 | undrawn, x4 | at the top |
 | results | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | matesram | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | contribleaves | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | contribdies | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| takeoverfire | 2 | 3 / 8 | 3 / 3 | I1 M2 / M3 | 0 / 0 | - | - | step 3: fly 3 stock, 3 ours |
+| takeoverfire | 3 | 3 / 8 | 3 / 3 | I1 M2 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
 | map1 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | map2 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | map3 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
@@ -95,16 +95,16 @@ the like).
 | map8 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | map9 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | takeoverback | 0 | 0 / 8 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
-| takeoverfull | 0 | 0 / 31 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
-| lowphasers | 3 | 3 / 13 | 3 / 3 | D3 / D2 I1 | 3 / 3 | D3 / D3 | - | at the top |
-| blindbeam | 3 | 12 / 12 | 3 / 3 | D2 I1 / D2 I1 | 3 / 3 | D3 / D3 | - | at the top |
+| takeoverfull | 0 | 0 / 4 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 0 ours |
+| lowphasers | 3 | 3 / 3 | 3 / 3 | I3 / M2 N1 | 3 / 3 | I3 / I3 | undrawn, x4 | at the top |
+| blindbeam | 3 | 3 / 3 | 3 / 3 | M1 N2 / M1 N2 | 3 / 3 | I3 / I3 | undrawn, x4 | at the top |
 | wreckmoves | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | assist | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | tie | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | uvn | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | rejoinscores | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
 | ffa3 | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| torpedoleave | 0 | 0 / 0 | 0 / 0 | - | 0 / 0 | - | - | step 1: fly 3 stock, 3 ours |
-| helm | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | - | at the top |
+| torpedoleave | 2 | 3 / 3 | 3 / 3 | M3 / M3 | 2 / 3 | M2 / M3 | - | step 3: fly 1 stock, 0 ours |
+| helm | 3 | 3 / 3 | 3 / 3 | M3 / M3 | 3 / 3 | M3 / M3 | undrawn, x4 | at the top |
 | turns | 3 | 3 / 3 | 3 / 3 | D1 I2 / D1 M2 | 3 / 3 | D1 I2 / I2 M1 | - | at the top |
 | refire | 1 | 3 / 3 | 0 / 0 | - | 0 / 0 | - | - | step 2: fly 3 stock, 3 ours |
