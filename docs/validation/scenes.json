@@ -886,7 +886,7 @@
       {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
     ]
-  },{
+  }, {
     "version": 2,
     "about": "As starbasefalls with the hull at 6000 (at 1500 Beta killed it alone) and two attackers: Beta hurts it first, Alpha finishes it. For how the points are shared. Not graded.",
     "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 6000, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
@@ -1006,8 +1006,7 @@
       {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": []}
     ]
   }],
- "takeover": [
-  {
+  "takeover": [{
    "version": 1,
    "about": "Somebody new comes as soon as a player has left, while the wreck still burns: can those already there see them, and does it end with their next ship (SPAWN-08, SPAWN-09).",
    "setup": {
@@ -1109,10 +1108,8 @@
      "events": []
     }
    ]
-  }
- ],
- "takeoverlate": [
-  {
+  }],
+  "takeoverlate": [{
    "version": 1,
    "about": "The same as takeover, the newcomer 20 s later, when the wreck is gone: the control.",
    "setup": {
@@ -1221,8 +1218,7 @@
      "events": []
     }
    ]
-  }
- ],
+  }],
   "beam": [{
     "version": 1,
     "about": "A Warbird using all it has on a Galaxy close ahead, to record what its client sends. Not graded.",
@@ -2065,8 +2061,7 @@
       {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
     ]
   }],
-  "silentflight": [
-  {
+  "silentflight": [{
    "version": 1,
    "about": "Beta flies off at half impulse and its game is then ended without a word (drop). What Alpha and the server go on showing of the ship until it is taken out. Not graded: read the logs.",
    "setup": {
@@ -2115,8 +2110,7 @@
      "events": []
     }
    ]
-  }
- ],
+  }],
   "results": [{
     "version": 1,
     "about": "What players still can do on the results screen: fire, alert, power, tractor, self-destruct and leave, and what each server passes on (END-10). Not graded.",
@@ -2221,8 +2215,7 @@
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
   }],
- "takeoverfire": [
-  {
+  "takeoverfire": [{
    "version": 1,
    "about": "As takeover, but the newcomer then attacks Alpha. When its ship came while Beta's wreck was on Alpha's screen, Alpha never lists it: what can it do to Alpha then? Not graded: read the logs.",
    "setup": {
@@ -2289,8 +2282,7 @@
      "events": []
     }
    ]
-  }
- ],
+  }],
   "map1": [{
     "version": 1,
     "about": "Map 1: both join, see each other, one says a line and dies (MAP rows). Not graded.",
@@ -2417,8 +2409,7 @@
       {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
     ]
   }],
- "takeoverback": [
-  {
+  "takeoverback": [{
    "version": 1,
    "about": "As takeover, but Alpha then attacks the newcomer: can it target and hurt a ship that came on a wreck's number? Not graded: read the logs.",
    "setup": {
@@ -2485,10 +2476,8 @@
      "events": []
     }
    ]
-  }
- ],
- "takeoverfull": [
-  {
+  }],
+  "takeoverfull": [{
    "version": 1,
    "about": "As takeoverback, on a server of ours with two player seats, so the newcomer has to take the seat just left. Ours only.",
    "setup": {
@@ -2556,8 +2545,7 @@
      "events": []
     }
    ]
-  }
- ],
+  }],
   "lowphasers": [{
     "version": 1,
     "about": "Phasers at the lowest level on a part of a ship without shields, from astern (BEAM-06): what the hull and the parts lose, then the same at full level.",
@@ -2636,8 +2624,7 @@
       {"do": "fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
       {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}
     ]
-  },
-  {
+  }, {
    "version": 5,
    "about": "Phasers at the lowest level on a part of a ship without shields, from astern (BEAM-06): what the hull and the parts lose, then the same at full level.",
    "setup": {
@@ -2771,8 +2758,7 @@
       {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "hurt", "events": []},
       {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}
     ]
-  },
-  {
+  }, {
    "version": 2,
    "about": "Phasers held on a ship without shields while the shooter's own sensors are switched to 0 and back (BEAM-08): what the target loses in each stretch, and whether the shooter's own banks go on firing.",
    "setup": {
@@ -3052,8 +3038,7 @@
       {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
     ]
   }],
- "torpedoleave": [
-  {
+  "torpedoleave": [{
    "version": 1,
    "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
    "setup": {
@@ -3120,8 +3105,7 @@
      "events": []
     }
    ]
-  },
-  {
+  }, {
    "version": 2,
    "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
    "setup": {
@@ -3188,10 +3172,8 @@
      "events": []
     }
    ]
-  }
- ],
- "helm": [
-  {
+  }],
+  "helm": [{
    "version": 1,
    "about": "MOTION-01: Alpha goes from stop to half, full, stop, reverse, and from full ahead straight into reverse; Beta watches from the side. Not graded: compare the speed curves.",
    "setup": {
@@ -3273,10 +3255,8 @@
      "events": []
     }
    ]
-  }
- ],
- "turns": [
-  {
+  }],
+  "turns": [{
    "version": 1,
    "about": "MOTION-02: Alpha pitches, yaws and rolls each way and all at once, standing and at full ahead; Beta watches. Not graded: compare the turn.",
    "setup": {
@@ -3505,10 +3485,8 @@
      "events": []
     }
    ]
-  }
- ],
- "refire": [
-  {
+  }],
+  "refire": [{
    "version": 1,
    "about": "The phaser button: pressed while held, tapped, and held across changes of target, then let go. Gamma is a bot that sits to the side of Beta. The banks' own rows say what fires at what.",
    "setup": {
@@ -3666,8 +3644,7 @@
      ]
     }
    ]
-  },
-  {
+  }, {
    "version": 2,
    "about": "The phaser button: pressed while held, tapped, and held across changes of target, then let go. Gamma is a bot that sits to the side of Beta. The banks' own rows say what fires at what. Version 2: the first press is watched longer (the first shot came at the end of 3 s), and the button is pressed again on Gamma after the switch.",
    "setup": {
@@ -3852,8 +3829,7 @@
      ]
     }
    ]
-  },
-  {
+  }, {
    "version": 3,
    "about": "The phaser button: pressed while held, tapped, and held across changes of target, then let go. Gamma is a bot that sits to the side of Beta. The banks' own rows say what fires at what. Version 3: the first press is watched 5 s (at 3 s the first shot came at the end; version 2's 8 s emptied the banks), and after a wait for charge the button is pressed again on Gamma.",
    "setup": {
@@ -4045,10 +4021,8 @@
      ]
     }
    ]
-  }
- ],
- "stopone": [
-  {
+  }],
+  "stopone": [{
    "version": 1,
    "about": "All three weapon groups of a Vor'cha held, let go one at a time, and held across a change of target, which stops all. Gamma is a bot beside Beta. What was launched is read from the wire (LINK='0 0 --tap').",
    "setup": {
@@ -4190,10 +4164,8 @@
      ]
     }
    ]
-  }
- ],
- "nolock": [
-  {
+  }],
+  "nolock": [{
    "version": 1,
    "about": "The three fire buttons of a Vor'cha with no target, Beta straight ahead, and then with a target far out of range. What was launched is read from the wire (LINK='0 0 --tap').",
    "setup": {
@@ -4330,10 +4302,8 @@
      "events": []
     }
    ]
-  }
- ],
- "holdthrough": [
-  {
+  }],
+  "holdthrough": [{
    "version": 1,
    "about": "Phasers and cannons of a Vor'cha held while it turns away from Beta and back, and while their power is cut and given back. What was launched is read from the wire (LINK='0 0 --tap').",
    "setup": {
@@ -4456,10 +4426,8 @@
      "events": []
     }
    ]
-  }
- ],
- "farflight": [
-  {
+  }],
+  "farflight": [{
    "version": 1,
    "about": "VIEW-04: Alpha holds still, turns one axis, then flies far from Beta at full ahead, turns back half and stops. Not graded: hold Beta's picture of Alpha against Alpha's own.",
    "setup": {
@@ -4541,6 +4509,76 @@
      "events": []
     }
    ]
-  }
- ]
+  }],
+  "killtorpedo": [{
+    "version": 1,
+    "about": "A Bird of Prey destroyed by torpedoes alone (END-02).",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire secondary 1", "watch": 90, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire secondary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the target at green alert, shields down, and longer: version 1 never destroyed it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire secondary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire secondary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "killphaser": [{
+    "version": 1,
+    "about": "A Bird of Prey destroyed by phasers alone (END-02).",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 90, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the target at green alert, shields down, and longer: version 1 never destroyed it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "As 2, half as far and with phasers on high: in version 2 they took a quarter of the hull in three minutes.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 10 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "phasers 2", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }]
 }
