@@ -72,7 +72,10 @@ def measure(a):
             """Put Alpha there, and say whether that set off a collision."""
             length = math.sqrt(sum(v * v for v in side))
             seen = len(alpha.lines)
-            alpha.act("beside Beta " + " ".join(f"{v * far / length:.3f}" for v in side))
+            placed = alpha.act("beside Beta " +
+                               " ".join(f"{v * far / length:.3f}" for v in side))
+            if placed != "done":
+                raise SystemExit(f"Alpha was not put {far:g} away: {placed}")
             watch(a.wait)
             return any(f[2] == "collision" for f in alpha.lines[seen:])
 

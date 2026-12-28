@@ -87,21 +87,44 @@ static bool clip(bc_vec3_t box_low, bc_vec3_t box_high, bc_vec3_t from, bc_vec3_
     return *first <= *last;
 }
 
+/* Where the hull is in a filled cell: the point measured there, or else its middle. */
+static bc_vec3_t hull_in(const bc_hull_shape_t *h, int cell)
+{
+    bc_vec3_t size = cell_size(h), part = { 0.5f, 0.5f, 0.5f };
+    int at[3];
+    cell_place(h, cell, at);
+    if (h->points > 0) {
+        int n = h->points_before[cell / 64];
+        for (int before = cell / 64 * 64; before < cell; before++)
+            n += filled(h, before);
+        if (n < h->points) {
+            part.x = ((f32)(h->point[n] >> 8) + 0.5f) / 16.0f;
+            part.y = ((f32)((h->point[n] >> 4) & 15) + 0.5f) / 16.0f;
+            part.z = ((f32)(h->point[n] & 15) + 0.5f) / 16.0f;
+        }
+    }
+    return (bc_vec3_t){ h->low.x + size.x * ((f32)at[0] + part.x),
+                        h->low.y + size.y * ((f32)at[1] + part.y),
+                        h->low.z + size.z * ((f32)at[2] + part.z) };
+}
+
 /* The plane that fits the cells of the hull around one best, through *middle. */
 static bool fit_plane(const bc_hull_shape_t *h, int cell, bc_vec3_t *middle,
                       bc_vec3_t *normal)
 {
-    enum { AROUND = 2 };
-    bc_vec3_t size = cell_size(h), found[125], sum = { 0.0f, 0.0f, 0.0f };
+    /* With a point measured in each cell, the cells next door say best how the hull
+     * lies; further ones are often of another part of it. The middles of cells are
+     * coarser and take more of them. */
+    const int around = h->points > 0 ? 1 : 2;
+    bc_vec3_t found[125], sum = { 0.0f, 0.0f, 0.0f };
     int at[3], n = 0;
     cell_place(h, cell, at);
-    for (int z = -AROUND; z <= AROUND; z++)
-        for (int y = -AROUND; y <= AROUND; y++)
-            for (int x = -AROUND; x <= AROUND; x++) {
+    for (int z = -around; z <= around; z++)
+        for (int y = -around; y <= around; y++)
+            for (int x = -around; x <= around; x++) {
                 if (!filled_near(h, at, x, y, z)) continue;
-                found[n] = (bc_vec3_t){ h->low.x + size.x * ((f32)(at[0] + x) + 0.5f),
-                                        h->low.y + size.y * ((f32)(at[1] + y) + 0.5f),
-                                        h->low.z + size.z * ((f32)(at[2] + z) + 0.5f) };
+                found[n] = hull_in(h, ((at[2] + z) * h->cells[1] + at[1] + y) *
+                                      h->cells[0] + at[0] + x);
                 sum = bc_vec3_add(sum, found[n++]);
             }
     if (n < 4) return false;
@@ -431,11 +454,27 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
     memcpy(h->solid_cells, cells, sizeof(cells));
     h->solid_low = (bc_vec3_t){ corner[0], corner[1], corner[2] };
 
+    /* A cell of the shape longer than a cube, as the Warbird's are, fills all the cubes it
+     * reaches over, or the outside would get in between them. Its parts are a little
+     * shorter than a cube: as long as one, rounding could step over a cube. */
+    const bc_vec3_t size = cell_size(h);
+    int parts[3];
+    for (int i = 0; i < 3; i++) {
+        f32 cubes = floorf(axis(size, i) / cube * 1.001f) + 1.0f;
+        parts[i] = cubes < 1.0f ? 1 : cubes > (f32)cells[i] ? cells[i] : (int)cubes;
+    }
     int count = h->cells[0] * h->cells[1] * h->cells[2];
     for (int cell = 0; cell < count; cell++) {
         if (!filled(h, cell)) continue;
-        int n = solid_at(h, filled_middle(h, cell));
-        if (n >= 0) set_bit(h->solid, n);
+        bc_vec3_t from = bc_vec3_sub(filled_middle(h, cell), bc_vec3_scale(size, 0.5f));
+        for (int k = 0; k < parts[0] * parts[1] * parts[2]; k++) {
+            int part[3] = { k % parts[0], k / parts[0] % parts[1], k / parts[0] / parts[1] };
+            int n = solid_at(h, (bc_vec3_t){
+                from.x + ((f32)part[0] + 0.5f) * size.x / (f32)parts[0],
+                from.y + ((f32)part[1] + 0.5f) * size.y / (f32)parts[1],
+                from.z + ((f32)part[2] + 0.5f) * size.z / (f32)parts[2] });
+            if (n >= 0) set_bit(h->solid, n);
+        }
     }
 
     /* What the outside cannot get to is inside. Sweeps both ways until none is new. */

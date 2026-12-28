@@ -48,6 +48,13 @@ def main():
         got = found[0][0] if found else None
         wrong += got != want
         print("ok  " if got == want else "FAIL", name, "" if got == want else f"{got}")
+    # Reports ten seconds apart: the difference is sure with the second of them only.
+    seldom = [(t, [100.0 if t < 10 else 50.0], None) for t in (0, 10, 20)]
+    whole = [(t, [100.0], None) for t in (0, 10, 20)]
+    world = World({SHIP: {"name": "Beta"}})
+    found = differences((world, None, [], [], {SHIP: seldom}),
+                        (world, None, [], [], {SHIP: whole}))
+    sure = [(d[0], d[5]) for d in found] == [(10, 20)]
     with tempfile.TemporaryDirectory() as folder:
         source, out = os.path.join(folder, "in.tsv"), os.path.join(folder, "out.tsv")
         with open(source, "w", encoding="ascii", newline="\n") as f:
@@ -62,10 +69,11 @@ def main():
             refused = os.path.getsize(source) > 0
     for name, ok in (("a replay cut where it differs",
                       kept == 5 and lines[-1].startswith("104\t")),
-                     ("a recording is not written over", refused)):
+                     ("a recording is not written over", refused),
+                     ("a difference is sure when it has lasted", sure)):
         wrong += not ok
         print("ok  " if ok else "FAIL", name)
-    print(f"{len(CASES) + 2 - wrong}/{len(CASES) + 2} passed")
+    print(f"{len(CASES) + 3 - wrong}/{len(CASES) + 3} passed")
     return 1 if wrong else 0
 
 

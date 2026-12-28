@@ -6,6 +6,11 @@ scripts folder. The game is started with its own options for hosting or joining,
 takes orders from orders.cfg and reports through pilot.cfg (see Local.py); what it
 reports is collected in a log. Windows only, like the game.
 
+With OPENBC_NO_DRAW=64 in the environment the games draw nothing and need no graphics
+card (needs --launcher, see steady_clock/no_draw.c). Started through the launcher, a
+game also writes beside its log, in a .frames file, a line a second: milliseconds of game time,
+pictures handed over, surfaces locked (only when drawn), turns of its loop.
+
     stock_lab.py LAB dedi [--system 3] [--survey 1]
     stock_lab.py LAB client [--address 127.0.0.1] [--name Stock] [--ship 3]
                             [--at "0 0 0"] [--do ram] [--target Bot]
@@ -20,10 +25,12 @@ import subprocess
 import sys
 import time
 
+import game_clock
 from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
@@ -39,6 +46,8 @@ class StockGame:
         self.orders = orders
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
+        self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
+        self.device = None              # the setting to put back, of a game not drawn
         self.track = open(os.path.splitext(log)[0] + ".tsv", "w", encoding="utf-8")
         self.track.write("wall_ms\tsource\tkind\tship_id\tname\tclass\tx\ty\tz\t"
                          "speed\thull\tshields\tsubsystems\tdetail\n")
@@ -81,11 +90,18 @@ class StockGame:
         with open(path, "wb") as f:
             f.write(re.sub(rb"\[Pilot [^\]]*\]\r?\n(?:[^\[\r\n][^\n]*\n|\r?\n)*", b"",
                            options))
+        if os.environ.get("OPENBC_NO_DRAW"):
+            if not self.launcher:
+                raise RuntimeError("a game that draws nothing needs the launcher")
+            found = re.search(DEVICE, options)
+            self.device = found and found.group()
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
         self.order()
         self.crashed_before = self.reports()
         environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")
         start = [self.launcher] if self.launcher else []
+        if self.launcher:
+            environment["OPENBC_FRAME_LOG"] = self.frames
         self.process = subprocess.Popen(start + [self.exe] + self.options,
                                         cwd=self.folder, env=environment)
         return self
@@ -101,8 +117,19 @@ class StockGame:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
                        capture_output=True, check=False)
         self.process.wait()
+        self.keep_device()
         self.log.close()
         self.track.close()
+
+    def keep_device(self):
+        """A game not drawn saves the stand-in as its display device: put ours back."""
+        if not self.device:
+            return
+        path = os.path.join(self.folder, "options.cfg")
+        with open(path, "rb") as f:
+            options = f.read()
+        with open(path, "wb") as f:
+            f.write(re.sub(DEVICE, lambda _: self.device, options))
 
     def reports(self):
         """Crash reports in the game's folder. It writes them itself, unseen."""
@@ -204,7 +231,7 @@ class StockGame:
                 if test(line):
                     return line
             seen = len(self.lines)
-            time.sleep(0.25)
+            game_clock.sleep(0.25)
         return None
 
     def state(self, name, seconds):
@@ -237,6 +264,8 @@ def main():
     parser.add_argument("--cells", default="", help="grid for --survey 2")
     parser.add_argument("--rays", type=int, default=0,
                         help="lines across a ship when --survey 2 finds its box (40)")
+    parser.add_argument("--points", action="store_true",
+                        help="for --survey 2: also a point of the hull in every cell it fills")
     parser.add_argument("--often", type=int, default=0)
     parser.add_argument("--address", default="127.0.0.1")
     parser.add_argument("--name", default="Stock")
@@ -248,6 +277,7 @@ def main():
     if a.role == "dedi":
         game = dedi(a.lab, a.log, a.launcher, a.system, a.mission, survey=a.survey, cells=a.cells,
                     **({"rays": a.rays} if a.rays else {}),
+                    **({"points": 1} if a.points else {}),
                     often=a.often, time=a.time, frags=a.frags)
     else:
         game = client(a.lab, a.log, a.launcher, a.address, a.name,

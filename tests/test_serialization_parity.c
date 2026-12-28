@@ -195,7 +195,7 @@ TEST(oversized_tree_never_emits_oob_hp_index)
     const char *path = write_oversized_registry();
     ASSERT(path != NULL);
 
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;      /* too large for the stack on Windows */
     bool ok = bc_registry_load(&reg, path);
     remove(path);
     ASSERT(ok);

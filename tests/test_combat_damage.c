@@ -572,6 +572,35 @@ TEST(a_ship_too_large_for_the_grid_still_collides)
     ASSERT(!bc_hulls_touch(&a, &b, NULL));
 }
 
+/* A shape in cells longer than the cubes of the grid is as solid as any other. */
+TEST(a_coarse_shape_has_no_gaps)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    bc_hull_shape_t *h = &cls.hull;
+    h->known = true;
+    h->low = (bc_vec3_t){ -1.0f, -1.0f, -1.0f };
+    h->high = (bc_vec3_t){ 1.0f, 1.0f, 1.0f };
+    h->cells[0] = h->cells[1] = h->cells[2] = 4;
+    memset(h->filled, 0xFF, 8);
+    bc_hull_build_solid(h);
+    bc_hull_pose_t a = { &cls, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }, b = a;
+    for (int i = 1; i < 16; i++) {
+        b.pos.y = (f32)i * 0.1f;
+        ASSERT(bc_hulls_touch(&a, &b, NULL));
+    }
+    b.pos.y = 2.5f;
+    ASSERT(!bc_hulls_touch(&a, &b, NULL));
+
+    /* Cells of exactly five cubes: 20 or 21 to a side, by rounding, and 20 are solid. */
+    h->low = (bc_vec3_t){ -1.5f, -1.5f, -1.5f };
+    h->high = (bc_vec3_t){ 1.5f, 1.5f, 1.5f };
+    bc_hull_build_solid(h);
+    int solid = 0, all = h->solid_cells[0] * h->solid_cells[1] * h->solid_cells[2];
+    for (int n = 0; n < all; n++) solid += h->solid[n / 8] >> (n % 8) & 1;
+    ASSERT(solid >= 20 * 20 * 20);
+}
+
 /* A box of no size, or none that ends, is not one to make the shields of. */
 TEST(a_box_of_no_size_is_refused)
 {
@@ -609,4 +638,5 @@ TEST_MAIN_BEGIN()
     RUN(shields_are_where_the_original_has_them);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
+    RUN(a_coarse_shape_has_no_gaps);
 TEST_MAIN_END()
