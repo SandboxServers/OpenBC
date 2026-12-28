@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 411 runs are on record.
+**25 of 344 checks are closed.** 414 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 6 | 27 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 5 | 28 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **144** | **172** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **143** | **173** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -142,6 +142,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: one client delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
+| END-04 | Two attackers contribute unequal and fractional damage, victim repairs, third lands final hit | Three pairs (assist 1, read from the wire): two damagers, unequal shares, the victim an idle program that dies or leaves: the same credit on both servers (362-371 and 300-305), a death and no kill, also when the damaged ship only leaves. Not tried: repairs between the hits, a kill by the last hitter, the credit cap, teams. |  |
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
 | END-06 | Contributor leaves, switches team, changes ship or dies before victim | The one who did damage leaves or dies before the victim: same score messages (contribleaves, contribdies 1, three pairs each). Not tried: changing team or ship first, three players. |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
@@ -261,9 +262,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
-| sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
-| en31-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
 | en33-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
 | en35-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
 | en41-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
@@ -281,3 +279,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | va-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
 | vb-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
 | vc-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
+| wa-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
+| wb-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
+| wc-two-damagers | END-04 | 2026-12-28 | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |

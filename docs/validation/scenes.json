@@ -2237,5 +2237,21 @@
       {"do": "do attack until Gamma", "watch": 90, "answer": "lost", "look": "", "events": []},
       {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "tie": [{
+    "version": 1,
+    "about": "Two ships ram each other and both die, then the time runs out on a tie (END-08). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 15 0"}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "fly 50", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "fly 50", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 90, "answer": "over", "look": "", "events": []}
+    ]
   }]
 }
