@@ -29,11 +29,6 @@ static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e
     return "";
 }
 
-static u8 battery_byte(f32 now, f32 limit)
-{
-    return limit > 0.0f ? (u8)(now / limit * 255.0f) : 0;
-}
-
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls, u8 *buf, int size)
 {
@@ -61,10 +56,9 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
         if (cloaked && strcmp(type, "cloak") == 0) power = 100;
 
         if (e->format == BC_SS_FORMAT_POWER) {              /* batteries */
-            ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->main_battery, cls->main_battery_limit)) &&
-                 bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->backup_battery, cls->backup_battery_limit));
+            /* A host writes them full into a spawn, whatever they hold; what is
+             * left comes with the state updates. */
+            ok = ok && bc_buf_write_u8(&b, 0xFF) && bc_buf_write_u8(&b, 0xFF);
         } else if (e->format == BC_SS_FORMAT_POWERED) {
             ok = ok && bc_buf_write_u8(&b, (u8)power);
         }

@@ -207,6 +207,22 @@ TEST(starbase_is_told_as_the_original_tells_it)
     ASSERT(memcmp(ours + 39, stock + 39, (size_t)(len - 39)) == 0);
 }
 
+/* The original's host writes both batteries full into a spawn, however drained
+ * the ship is (its own game's WriteNetState). */
+TEST(a_drained_ship_is_spawned_with_full_batteries)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, bc_registry_find_ship_index(&g_reg, 5), 0x3FFFFFFF, 0, 0);
+    ship.main_battery *= 0.5f;
+    ship.backup_battery = 0.0f;
+    u8 whole[256], drained[256];
+    int len = bc_ship_build_spawn_health(NULL, cls, whole, sizeof(whole));
+    ASSERT(len > 0);
+    ASSERT_EQ(bc_ship_build_spawn_health(&ship, cls, drained, sizeof(drained)), len);
+    ASSERT(memcmp(drained, whole, (size_t)len) == 0);
+}
+
 TEST(all_ships_present)
 {
     for (int i = 0; i < g_reg.ship_count; i++) {
@@ -1247,6 +1263,7 @@ TEST_MAIN_BEGIN()
     RUN(shuttle_stats);
     RUN(bop_cloak);
     RUN(sovereign_shields);
+    RUN(a_drained_ship_is_spawned_with_full_batteries);
     RUN(all_ships_present);
     RUN(photon_torpedo);
     RUN(disruptor_unguided);
