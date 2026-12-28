@@ -2391,7 +2391,12 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
 
     /* [flags][number:u16][ip:4][key:4][password] */
     const int before = 11;
-    if (bc_ban_listed(g_banlist_path, from->ip))
+    /* The original looks up the address the client says it has, which behind a router
+     * is not the one its packets come from; ours looks up both. */
+    u32 said = from->ip;
+    if (asked->payload_len >= 7) memcpy(&said, asked->payload + 3, sizeof(said));
+
+    if (bc_ban_listed(g_banlist_path, from->ip) || bc_ban_listed(g_banlist_path, said))
         reason = BC_BOOT_BANNED;
     else if (!bc_password_matches(g_password,
                                   asked->payload_len > before ? asked->payload + before : NULL,

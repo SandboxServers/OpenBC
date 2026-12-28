@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Who is let in: the password and the ban list, on either server.
+
+    python tools/stock_access.py LAB --launcher openbc-play.exe --bin build-win \\
+        --server ours|stock --scene password|ban --out DIR [--port PORT]
+
+password: a server with a password, and one original client after another: without one,
+with a wrong one, with the right one in other letters. ban: a ban list naming the address
+the second client's packets come from, then the address a client says it has (this PC's
+own on its network, which every client on it says), then that one's pattern with 255.
+The list is not written into the records. What each client says,
+and how long after its start, goes to steps.json; the packets of the clients that go
+through the relay, to wire-NAME.tsv for tools/wire_view.py. The server browser's answer
+is noted too. Loopback only.
+"""
+
+import argparse
+import os
+import socket
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import slow_link                                            # noqa: E402
+import stock_lab                                            # noqa: E402
+from stock_door import news                                 # noqa: E402
+from stock_queries import ask, unnumbered                   # noqa: E402
+from stock_world import VORCHA, Table                       # noqa: E402
+
+PASSWORD = "Secret"
+
+
+class Door(Table):
+    """A server with a password or a ban list."""
+
+    def banlist(self, text):
+        """The original reads the file where it runs, ours the one it is given."""
+        if self.a.server == "stock":
+            path = os.path.join(self.a.lab, "dedi", "banlist.txt")
+        else:
+            path = self.path("banlist.txt")
+        with open(path, "w", encoding="ascii", newline="\r\n") as f:
+            f.write(text)
+        return path
+
+    def __enter__(self):
+        a = self.a
+        password = PASSWORD if a.scene == "password" else None
+        if a.scene == "ban":
+            path = os.path.join(a.lab, "dedi", "banlist.txt")
+            if a.server == "stock" and os.path.exists(path):
+                raise SystemExit(f"{path} is there already: not mine to change")
+            self.made = self.banlist("127.0.0.2\n")
+        if a.server == "stock":
+            self.dedi = self.start(stock_lab.dedi(a.lab, self.path("server.log"),
+                                                  a.launcher, self.system,
+                                                  password=password))
+            if not self.dedi.state("hosting", 60):
+                self.__exit__()
+                raise SystemExit("the original server did not start")
+            return self
+        self.start_ours(*(["--password", password] if password else
+                          ["--banlist", self.made]))
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            super().__exit__(*exc)
+        finally:
+            if getattr(self, "made", None):
+                os.remove(self.made)
+
+
+def try_to_join(table, name, own="127.0.0.1", copy="client", password=None, relay=False):
+    """One client's attempt: what it said, with the seconds from its start."""
+    a = table.a
+    link = None
+    if relay:
+        link = slow_link.Link(a.port + 500, a.port, 0, 0,
+                              record=table.path(f"wire-{name}.tsv")).__enter__()
+        os.environ["OPENBC_GAME_PORT"] = str(a.port + 500)
+    try:
+        began = time.time()
+        game = table.start(stock_lab.client(
+            a.lab, table.path(name + ".log"), a.launcher, "127.0.0.1", name, copy,
+            password=password, ship=VORCHA, at="0 0 0", do="hold", team=0), own)
+        game.wait(lambda f: f[2] == "state" and f[3] in ("no game", "flying"), 45)
+        table.watch(20)             # a refused one takes up to 15 s to go
+        said = news(game, began)
+        if game.state("flying", 0):
+            game.act("quit", 3)
+            table.watch(3)
+        game.__exit__()
+        table.games.remove(game)
+    finally:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+        if link:
+            link.__exit__()
+    table.found[name] = said
+    table.watch(3)
+
+
+def scene(table, a):
+    if a.scene == "password":
+        table.found["browser"] = unnumbered(ask(a.port, "\\status\\"))
+        try_to_join(table, "none", relay=True)
+        try_to_join(table, "wrong", password="nope", relay=True)
+        try_to_join(table, "right", password="sECRET", relay=True)
+    else:
+        said = socket.gethostbyname(socket.gethostname())   # what a client says of itself
+        try_to_join(table, "source-listed", "127.0.0.2", "client2")
+        table.banlist(said + "\n")
+        try_to_join(table, "said-listed", "127.0.0.3")
+        table.banlist(said.rsplit(".", 2)[0] + ".255.255\n")
+        try_to_join(table, "said-pattern", "127.0.0.4", "client2", relay=True)
+        table.banlist("192.0.2.1\n")                        # nobody's
+        try_to_join(table, "not-listed", "127.0.0.5")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("lab")
+    ap.add_argument("--launcher", required=True)
+    ap.add_argument("--bin", default="build-win")
+    ap.add_argument("--server", choices=("ours", "stock"), required=True)
+    ap.add_argument("--scene", choices=("password", "ban"), required=True)
+    ap.add_argument("--port", type=int, default=22101)
+    ap.add_argument("--lane", type=int, default=0)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    with Door(a, 3) as table:
+        scene(table, a)
+
+
+if __name__ == "__main__":
+    main()

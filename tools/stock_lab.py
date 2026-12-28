@@ -238,15 +238,19 @@ class StockGame:
         return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds)
 
 
-def dedi(lab, log, launcher=None, system=3, mission="Mission1", **orders):
-    return StockGame(os.path.join(lab, "dedi"), ["-Dedicated", "-Mission", mission],
+def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):
+    return StockGame(os.path.join(lab, "dedi"),
+                     ["-Dedicated", "-Mission", mission]
+                     + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
-           **orders):
+           password=None, **orders):
     return StockGame(os.path.join(lab, copy),
-                     ["-Client", "-IP", address, "-Name", name], log, launcher, **orders)
+                     ["-Client", "-IP", address, "-Name", name]
+                     + (["-Password", password] if password else []), log, launcher,
+                     **orders)
 
 
 def main():

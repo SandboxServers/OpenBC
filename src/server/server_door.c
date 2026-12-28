@@ -105,12 +105,16 @@ void bc_refuse_at_door(const bc_addr_t *from, u32 key, u8 reason)
     guest_t *g = new_guest(from, key);
     if (!g) return;             /* the client asks again in a second */
 
-    /* A client believes a boot only when it has the ID in it, so it gets one first. */
-    const u8 id = (u8)(BC_FIRST_GUEST_ID + (int)(g - g_guests));
+    /* Who is banned or has the wrong password is not answered at all but told to go,
+     * with the ID that stands for everybody, as by the original. The others have been
+     * let in as far as the original's network is concerned: they get an ID first, and
+     * a client believes a boot that has it in it. */
+    const bool outright = reason == BC_BOOT_BANNED || reason == BC_BOOT_WRONG_PASSWORD;
+    const u8 id = outright ? 0xFF : (u8)(BC_FIRST_GUEST_ID + (int)(g - g_guests));
     const u8 boot[2] = { reason, id };
     u32 now = bc_ms_now();
     const bc_reliable_entry_t *welcome =
-        bc_reliable_add(&g->out, BC_TRANSPORT_CONNECT, &id, 1, now);
+        outright ? NULL : bc_reliable_add(&g->out, BC_TRANSPORT_CONNECT, &id, 1, now);
     const bc_reliable_entry_t *refusal =
         bc_reliable_add(&g->out, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot), now);
 
