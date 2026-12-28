@@ -142,6 +142,13 @@ void bc_server_ships_tick(f32 dt)
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
 }
 
+i32 bc_server_ships_object(void)
+{
+    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    if (p->state != PEER_IN_GAME) return 0;
+    return p->has_ship || p->ship.dying_time > 0.0f ? p->ship.object_id : 0;
+}
+
 bool bc_server_ships_owns(i32 id)
 {
     const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
