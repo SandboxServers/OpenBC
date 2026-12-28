@@ -327,6 +327,51 @@ TEST(a_cloaked_ship_does_not_pay_for_its_shields)
     ASSERT(fabsf(kept - off) < 1.0f);
 }
 
+static void pass(bc_ship_state_t *ship, const bc_ship_class_t *cls, int seconds)
+{
+    for (int i = 0; i < seconds * 32; i++) {
+        bc_cloak_tick(ship, 1.0f, 1.0f / 32.0f);
+        bc_ship_power_tick(ship, cls, 1.0f / 32.0f);
+    }
+}
+
+/* A torpedo from ahead: whether the hull was hurt. */
+static bool hull_hurt(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    f32 before = ship->hull_hp;
+    bc_vec3_t ahead = { 0.0f, 1.0f, 0.0f };
+    bc_combat_apply_torpedo(ship, cls, 500.0f, 0.2f, ahead, ahead);
+    return ship->hull_hp < before;
+}
+
+/* Hits go through while a ship is cloaked and are stopped again after it has decloaked,
+ * for a client that switches the generator off and on itself and for one that never says
+ * a word about it. */
+TEST(shields_are_down_while_cloaked_and_back_after)
+{
+    bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    for (int says = 0; says < 2; says++) {
+        static bc_ship_state_t ship;
+        bc_ship_init(&ship, vorcha, 0, bc_make_ship_id(0), 1, 0);
+        ASSERT(!hull_hurt(&ship, vorcha));
+        ASSERT(bc_cloak_start(&ship, vorcha));
+        for (int i = 0; i < vorcha->ser_list.count; i++)
+            if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD && says)
+                ship.subsys_enabled[i] = false;
+        pass(&ship, vorcha, 10);
+        ASSERT(hull_hurt(&ship, vorcha));
+        ASSERT(bc_cloak_stop(&ship));
+        pass(&ship, vorcha, 10);
+        for (int i = 0; i < vorcha->ser_list.count; i++)
+            if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
+                ship.subsys_enabled[i] = true;
+        ASSERT(!hull_hurt(&ship, vorcha));
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(remote_power_state_updates_percentage);
     RUN(a_system_that_is_off_keeps_its_percentage_in_updates);
@@ -335,4 +380,5 @@ TEST_MAIN_BEGIN()
     RUN(whole_cycle_round_trips);
     RUN(power_sliders_of_a_stock_client);
     RUN(a_cloaked_ship_does_not_pay_for_its_shields);
+    RUN(shields_are_down_while_cloaked_and_back_after);
 TEST_MAIN_END()
