@@ -272,7 +272,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 
 ## Contributing
 
-Contributions are welcome. The most useful things right now:
+Contributions are welcome, and are accepted under the license below. The most useful things right now:
 
 - **Testing**: Connect stock BC 1.1 clients, report connection issues or protocol mismatches
 - **Cross-platform testing**: Build and test on macOS, different Linux distributions
@@ -324,4 +324,8 @@ Star Trek, Bridge Commander, and related marks are trademarks of CBS Studios and
 
 ## License
 
-TBD -- License will be selected before the first tagged release.
+Copyright (C) 2026 the OpenBC contributors.
+
+OpenBC is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text is in [LICENSE](LICENSE).
+
+Code from other projects keeps its own license, see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY). The license covers OpenBC's own work only: it gives no rights to Star Trek: Bridge Commander, its files or its names, which belong to their owners.
