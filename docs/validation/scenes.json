@@ -1563,5 +1563,64 @@
       {"do": "do torpedoes", "watch": 100, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "starbasetwo": [{
+    "version": 1,
+    "about": "Two attackers on opposite sides of the starbase, then one leaves: whom it says it fires on (MODE-05). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "beside Starbase 0 -230 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 0 230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "", "events": []}
+    ]
+  }],
+  "starbaserounds": [{
+    "version": 1,
+    "about": "Thirty-four rounds in a row by restart, then both look and one fires: whether a number used again is seen (MODE-05, END-11). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "do hold", "watch": 3, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "restart", "watch": 4, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
