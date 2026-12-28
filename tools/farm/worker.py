@@ -226,7 +226,8 @@ class Scheduler:
 
 
 # priority "below": the games give way to whatever else the machine does.
-DEFAULTS = {"slots": None, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+# "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
+DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below"}
 
 
@@ -357,16 +358,30 @@ class Worker:
 
     def command(self, job, tools, programs, lab, number, out):
         """What is run, made here from the job's checked values: our own runner only."""
-        return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", "stock_controls.py"),
-                lab, "--scene", job["scene"], "--server", job["server"],
-                "--other", job["other"], "--minimize", "--build", job["build"],
+        runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
+        argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
+                "--scene", job["scene"], "--server", job["server"],
                 "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
-                "--port", str(22600 + number), "--lane", str(number),
-                "--link-seed", str(job["seed"]), "--out", out]
+                "--port", str(22600 + number),
+                "--lane", str(number - self.config["first_lab"]), "--out", out]
+        if job["runner"] == "world":
+            return argv
+        argv += ["--other", job["other"], "--minimize", "--build", job["build"],
+                 "--link-seed", str(job["seed"])]
+        link = job["link"]
+        if "delay" in link:
+            argv += ["--link", *(str(int(x)) for x in link["delay"])]
+        for key in ("lose", "dup", "burst"):
+            if key in link:
+                argv += [f"--{key}", str(link[key])]
+        if "cut" in link:
+            argv += ["--cut", *map(str, link["cut"])]
+        return argv + (["--tap"] if job["tap"] else [])
 
     def environment(self, job):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
-        env["OPENBC_NO_DRAW"] = "64"
+        if not job["draw"]:
+            env["OPENBC_NO_DRAW"] = "64"
         if job["speed"] != 1:
             env["OPENBC_GAME_SPEED"] = str(job["speed"])
         for name in job["switches"]:
@@ -410,13 +425,14 @@ class Worker:
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
-            self.check_mark(job, tools)
+            if job["runner"] == "scene":
+                self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
             lab = self.lab(number, job["game"])
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
-                slot = self.gate.take(undrawn=True) if self.gate else None
+                slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
@@ -528,8 +544,12 @@ class Worker:
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
         why = self.paused()
-        free = 0 if why else self.config["slots"] - len(self.running)
-        said = {"free": max(0, free), "running": [*self.running, *waiting],
+        drawn = sum(r["draw"] for r in self.running.values())
+        free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
+        free_drawn = 0 if why else min(self.config["drawn"] - drawn, MOST - len(self.running))
+        said = {"fields": wire.FIELDS,
+                "free": max(0, min(free, MOST - len(self.running))),
+                "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
@@ -546,7 +566,8 @@ class Worker:
             number = next(n for n in range(self.config["first_lab"], 1000) if n not in taken)
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
-            self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop}
+            self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
+                                       "draw": job["draw"]}
             thread.start()
         return why
 

@@ -72,14 +72,30 @@ It takes its fights' slots from the lab's shared ones (`--gate`), so runs starte
 and farm runs count against the same limit. Its labs are 40 to 59 (ports 22640-22659,
 links 23140-23159).
 
+Run the scheduler and worker of this PC from a committed copy, not from a worktree
+somebody edits, and do not restart them while jobs fly:
+
+    git archive <commit> tools/farm | tar -x -C B:/openbc/farm/run/<commit>
+
+A job may leave out any field added after the first ones; the scheduler fills it in. A
+job it refuses is in the queue as `failed`, with why.
+
 ## Flying as with pool.py
 
     python tools/farm/farm.py lists --state S <shared folder>          # once
-    FARM=S OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
+    FARM=S FARM_OWNER=WHO OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
 
-The same environment and words as the shared `pool.py` (`LABS` is ignored), the same
-folder names; a stock and ours run of one `n` and scene are flown on one machine. Drawn
-runs, `LINK` and the `stock_world` scenes still go through `pool.py`.
+`FARM_OWNER` is whose jobs they are, and `pool` does not start without it: the session's
+short word, one of `m0`, `combat`, `headless`, `life`, `world`, `eng`, `ladder`,
+`messages`, `sweeps`, `ops`. The board shows it, and the queue is shared out by it.
+
+The same environment and words as the shared `pool.py` (`LABS` is ignored), `DRAW` and
+`LINK` among them, the same folder names; a stock and ours run of one `n` and scene are
+flown on one machine. A scene not listed as the same undrawn is flown drawn, on a machine
+whose `worker.json` has `drawn` above 0 (`farm.py local --drawn 7` on this PC). `submit`
+takes `--drawn` and `--link "40 90 --lose 3"`, and `qualify --drawn` trusts a machine for
+drawn runs. The other runners (`stock_leave`, `seats`, `files`, `queries`, `roster`,
+the campaign, long runs) are not farm jobs yet.
 
 Jobs are handed out the most urgent first (`--priority`, `FARM_PRIORITY`), then to the
 owner who has fewest flying, then the oldest. `farm.py cancel WHAT --state S` calls off an
