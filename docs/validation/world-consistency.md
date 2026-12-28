@@ -64,6 +64,19 @@ A new ship was thrown after 1 of 170 respawns on ours and 0 of 168 on the origin
 original's defect, at the rarity seen before. Turning was shown late on both alike. No
 run of either had a hull, shield, system or missing-ship disagreement.
 
+## Under packet loss
+
+40 to 90 ms late each way, 2026-12-28, after the inbox fix (ff119cc, 4491564).
+
+- A new ship reaches the server within 2 s on both (3%: ours 59 of 60, original 62 of 62;
+  10%: 42 of 42 and 45 of 45).
+- At 10% a new ship was thrown on another player's screen after 5 of 219 respawns on ours
+  and 1 of 218 on the original (56 `deaths` runs each). The gap is too small to call.
+- What reaches the viewer was recorded for one thrown run of each server
+  (`wire.tsv.delivered`): the creation, then a whole position, in the same order on both;
+  no update of the new ship before it and none of the old one after it. The ship is placed
+  right and then pushed: the original's wreck defect. No server difference was found.
+
 ## The grader
 
 `stock_controls.py --compare` runs this check on every run it is given. It can only take a
