@@ -237,6 +237,8 @@ def main():
     parser.add_argument("--cells", default="", help="grid for --survey 2")
     parser.add_argument("--rays", type=int, default=0,
                         help="lines across a ship when --survey 2 finds its box (40)")
+    parser.add_argument("--points", action="store_true",
+                        help="for --survey 2: also a point of the hull in every cell it fills")
     parser.add_argument("--often", type=int, default=0)
     parser.add_argument("--address", default="127.0.0.1")
     parser.add_argument("--name", default="Stock")
@@ -248,6 +250,7 @@ def main():
     if a.role == "dedi":
         game = dedi(a.lab, a.log, a.launcher, a.system, a.mission, survey=a.survey, cells=a.cells,
                     **({"rays": a.rays} if a.rays else {}),
+                    **({"points": 1} if a.points else {}),
                     often=a.often, time=a.time, frags=a.frags)
     else:
         game = client(a.lab, a.log, a.launcher, a.address, a.name,
