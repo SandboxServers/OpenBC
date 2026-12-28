@@ -5,7 +5,12 @@ each a little late, and not all equally so.
   with slow_link.Link(LISTEN, SERVER_PORT, 2, 40): ...    between 2 and 40 ms late
 
 Used by stock_controls.py --link and --tap. Packets can overtake each other. With
-"lose", that part of all packets is lost. With "record", every packet is written down as
+"lose", that part of all packets is lost; with "burst", in runs of that many on
+average instead of one by one. With "dup", that part arrives twice. With "cut",
+(AT, SECONDS), nothing gets through for so long, so long after the start. The same
+"seed" gives the same chances again: 1, the fixed control, is one stream of them for
+both directions; a pair (towards the server, towards the players) is one for each.
+With "record", every packet is written down as
 it came in, for tools/wire_view.py: seconds, S>C or C>S, the player's address, hex.
 """
 import heapq
@@ -18,13 +23,25 @@ import time
 import game_clock      # a recording is stamped with the games' time
 
 
+# Recorded, so that a run can be flown again: 0 is the control every run had before.
+SEEDS = [1, (101, 201), (102, 202), (103, 203), (104, 204), (105, 205), (106, 206),
+         (107, 207), (108, 208), (109, 209)]
+
+
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
-                 lose=0.0, record=None):
+                 lose=0.0, record=None, dup=0.0, burst=1.0, cut=None):
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
         self.front = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.front.bind((address, listen))
-        self.random = random.Random(seed)
+        if isinstance(seed, int):
+            one = random.Random(seed)
+            self.random = {"C>S": one, "S>C": one}
+        else:
+            self.random = {way: random.Random(s) for way, s in zip(("C>S", "S>C"), seed)}
+        self.dup, self.burst, self.cut = dup, max(1.0, burst), cut
+        self.losing = {"C>S": False, "S>C": False}
+        self.began = time.perf_counter()
         self.players = {}                       # where a player is -> the socket we use for it
         self.owners = {}
         self.late = []
@@ -58,13 +75,31 @@ class Link:
             into.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
                        f"{data.hex()}\n")
 
+    def drops(self, way):
+        """Whether the next packet that way is lost."""
+        if self.cut and 0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]:
+            return True
+        if not self.lose:
+            return False
+        if self.burst == 1:
+            return self.random[way].random() < self.lose
+        # A run of losses ends with 1/burst, and starts so often that lose stays the part
+        if self.losing[way]:
+            self.losing[way] = self.random[way].random() >= 1 / self.burst
+        else:
+            start = self.lose / (self.burst * (1 - self.lose))
+            self.losing[way] = self.random[way].random() < start
+        return self.losing[way]
+
     def later(self, sock, data, to, way, player):
-        if self.lose and self.random.random() < self.lose:
+        if self.drops(way):
             self.lost += 1
             return
-        self.passed += 1
-        due = time.perf_counter() + self.random.uniform(self.least, self.most)
-        heapq.heappush(self.late, (due, self.passed, sock, data, to, way, player))
+        twice = self.dup and self.random[way].random() < self.dup
+        for _ in range(2 if twice else 1):
+            self.passed += 1
+            due = time.perf_counter() + self.random[way].uniform(self.least, self.most)
+            heapq.heappush(self.late, (due, self.passed, sock, data, to, way, player))
 
     def run(self):
         while self.on:
