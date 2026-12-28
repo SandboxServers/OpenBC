@@ -100,6 +100,17 @@ holding runs made normal, minimized or many at once against each other (LAB-11).
 `stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
 and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
 
+## Ship and weapon sweeps
+
+Scenes `roster1` to `roster4` take the fifteen ships the original's menu offers, one after
+another in one game: each fires its weapon groups, is shot on its six shield faces and
+through the rear one, flies, is seen by a player who joins again, and dies. `shots1` to
+`shots3` fire every launcher and ammunition at a Sovereign at rest, crossing and turning.
+
+`shot_report.py RUN...` says what each screen had in flight in each step (the pilot's order
+`shots=1`): script, number, damage, measured speed and how long it was seen. With
+`--compare ORIGINAL... -- OURS` it names what is outside the original's runs.
+
 ## Replaying a recorded battle
 
 A packet trace of a battle on an original server can be played into OpenBC, and what
