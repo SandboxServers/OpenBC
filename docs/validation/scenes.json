@@ -4705,5 +4705,217 @@
     }
    ]
   }
+ ],
+ "ownsurvivor": [
+  {
+   "version": 1,
+   "about": "Beta's own ship is the second in its own list (Alpha, Beta, a bot), so the stock restart leaves it on Beta's screen. Five restarts, each followed by Beta flying at Alpha, firing, dying and coming back; in the second and fourth Beta's ship choice stays open over the restart. Server of ours. Not graded: does Beta's game live, and what does it list?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {},
+    "seats": 3
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "crowd 1 900 galaxy 0,-120,0",
+     "watch": 3,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 6,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }

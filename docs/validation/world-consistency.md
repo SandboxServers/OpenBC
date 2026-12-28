@@ -208,6 +208,14 @@ the ship and is in the game. A deviation from the original, under the same setti
 (decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
 a seat are kept, the lowest ones, which a new connection comes to first.
 
+**The captain's own seat too, at a restart.** A captain's own old ship stays on their own
+screen when it is second in their list, so the restart deletes go to them as well (not at
+a seat's give-out). Scene ownsurvivor 1, stock clients, five restarts, each followed by
+flying, firing, dying and coming back, two with the ship choice open over the restart:
+without the change the first ship stayed on the captain's screen to the end; with it none
+stayed and the game lived (n11); also with the deletes held back 12 s by a trial build
+(n21).
+
 **Forced (scene ghostrejoin 2, stock clients, a third ship, restart, Beta leaves and is
 back as another class and fires):**
 
