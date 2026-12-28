@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 100 runs are on record.
+**3 of 340 checks are closed.** 101 runs are on record.
 
 ## By milestone
 
@@ -74,7 +74,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. END-16 is closed by three such pairs and opens again when one is swapped for an older pair or one of another client, server, build or map (tests/test_validation.py) |  |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
-| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, quiet PC, 13.9 days up, with the clock helper (fights-20261227-lab11). Alone, normal and minimized: 10.0 reports a second, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 94.1 to 94.9. Six at once, normal: the same rates and starts, hull 93.7 to 94.9; up to a 5.5 s pause while the second player loads. To do: six minimized and twelve (cut off when the PC was needed) |  |
+| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, quiet PC, clock helper, normal and minimized (fights-20261227-lab11 and -lab11b). Alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 94.1 to 94.9 alone and 93.7 to 94.9 at six. Twelve at once: the same rates while firing, but pauses of up to 28 s while loading and, in each batch of twelve, one ram of twelve in which Alpha lost no hull. So at most six at once, as pool.py holds. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -117,7 +117,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| z3-tow | TRACT-02 | 2026-12-27 | 3b2e4b5 (bin25) | Matched | The client kept the beam to itself, so the server does not know of it, the same as in all three originals |
 | a1-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
 | a1-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
 | a2-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
@@ -137,3 +136,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | m0-q2-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | lab11-1 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
+| lab11-2 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
