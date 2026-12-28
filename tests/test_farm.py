@@ -26,7 +26,7 @@ def mark(scene, version=1):
 
 JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
        "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
-       "switches": [], "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "switches": [], "draw": False, "tap": False, "link": {}, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
        "game": "c" * 64}
 
 
@@ -86,9 +86,19 @@ def test_job():
                        ("build", "a\" & calc"), ("id", "../../x"), ("seed", -1),
                        ("runner", "calc"), ("switches", ["PATH"]), ("switches", "clear-wreck"),
                        ("switches", [["x"]]), ("minutes", 0), ("minutes", 10 ** 6),
-                       ("mark", mark("ram")), ("mark", "controls")):
+                       ("mark", mark("ram")), ("mark", "controls"), ("draw", 1),
+                       ("link", {"lose": 101}), ("link", {"delay": 4}), ("link", {"x": 1}),
+                       ("link", {"delay": [1, "2"]}), ("runner", "world")):
         assert raises(wire.check_job, {**JOB, key: value}), (key, value)
     assert raises(wire.check_job, {**JOB, "command": "calc"})
+    assert wire.check_job({**JOB, "runner": "world", "scene": "sun", "mark": "",
+                           "draw": True})
+    for more in ({"draw": True}, {"link": {"lose": 1}}, {"tap": True}):
+        assert raises(wire.check_job, {**JOB, "speed": 2, **more}), more
+    link, tap = wire.parse_link("40 90 --lose 3 --cut 5 2 --tap")
+    assert link == {"delay": [40, 90], "lose": 3.0, "cut": [5.0, 2.0]} and tap
+    assert wire.parse_link("") == ({}, False)
+    assert raises(wire.parse_link, "1 2 --port 3")
     assert raises(wire.check_job, {k: v for k, v in JOB.items() if k != "seed"})
 
 
@@ -441,6 +451,68 @@ def test_gone_while_fetching():
         w.fetch = gone
         w.fly({**JOB, **r.marks}, 40, threading.Event())
         assert w.pending() == []
+
+
+def test_drawn_and_link():
+    with Round() as r:
+        folder, _ = r.join()
+        out = r.submit({"draw": True, "link": {"delay": [40, 90], "lose": 3}, "tap": True})
+        w = worker.Worker(folder)
+        w.once()
+        assert r.queue()["t-0"]["state"] == "queued", "it cannot draw"
+        w.config["drawn"] = 1
+        assert r.until(w, lambda q: q["t-0"]["state"] == "done")
+        about = wire.read_json(os.path.join(out, "t0", "run.json"))
+        assert about["no_draw"] is None and "--tap" in about["argv"]
+        argv = about["argv"]
+        assert argv[argv.index("--link") + 1:argv.index("--link") + 3] == ["40", "90"]
+        assert argv[argv.index("--lose") + 1] == "3" and argv[argv.index("--lane") + 1] == "0"
+
+
+def test_pool():
+    with tempfile.TemporaryDirectory() as tmp:
+        records = farm.make_jobs("p", ["1:controls:ours", "1:sun:stock", "2:late:stock"], tmp,
+                                 {"programs": "a" * 64, "tools": "b" * 64, "game": "c" * 64},
+                                 "x", lists=({"controls"}, {"controls": 4}), paired=True)
+        assert [r["name"] for r in records] == [
+            "p1-controls-ours-client", "p1-sun-stock", "p2-late-stock-client"]
+        assert [r["job"]["draw"] for r in records] == [False, True, True]
+        assert raises(lambda: farm.make_jobs(
+            "p", ["1:sun:stock"], tmp, {}, "x", 2, lists=(set(), {})))
+
+
+def test_old_and_new_jobs():
+    """Sessions and machines merge at different times: what a job leaves out has a
+    meaning, and a refused one is said to whoever handed it in."""
+    assert sorted(wire.FIELDS) == sorted(wire.check_job(dict(JOB)))
+    with tempfile.TemporaryDirectory() as tmp:
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        old = {k: v for k, v in JOB.items() if k not in wire.OPTIONAL}
+        f.add({"job": old, "name": "a", "pin": None})
+        assert f.queue["j1-0"]["state"] == "queued"
+        f.add({"job": {**JOB, "id": "bad", "command": "calc"}, "name": "b", "pin": None})
+        assert f.queue["bad"]["state"] == "failed" and "refused" in f.queue["bad"]["note"]
+        f.status()
+        # A worker that does not know the newer fields gets a plain job without them,
+        # and none that needs them.
+        first = scheduler.FIRST_FIELDS
+        assert "draw" not in first
+        f.add({"job": {**JOB, "id": "drawn", "draw": True}, "name": "c", "pin": None})
+        got = f.poll("a", {"free": 5, "free drawn": 5, "running": []})["jobs"]
+        assert [j["id"] for j in got] == ["j1-0"] and sorted(got[0]) == sorted(first)
+        assert f.queue["drawn"]["state"] == "queued"
+
+
+def test_tools_have_what_runners_read():
+    files = farm.tools_files(ROOT)
+    for name in ("tools/stock_world.py", "manifests/vanilla-1.1.json"):
+        assert name in files, name
+
+
+def test_pool_needs_an_owner():
+    for env in ({"FARM": "x"}, {"FARM": "x", "FARM_OWNER": ""},
+                {"FARM": "x", "FARM_OWNER": "two words"}):
+        assert raises(farm.pool, "t", ["1:ram:ours"], env), env
 
 
 def test_fair_and_grouped():
