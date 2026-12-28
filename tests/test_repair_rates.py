@@ -77,6 +77,14 @@ def both(stock, ours):
     return "different" if repair_rates.compare(one, two) else "match"
 
 
+def judged(steps_gained):
+    """Whether a part's gain of so many 255ths, at the rule's rate, is enough to judge by."""
+    rate, step = repair_rates.rule("Aft Tractor", 1), 4.0
+    span = steps_gained * step / rate
+    gains = {"Aft Tractor": (steps_gained * step, span, step)}
+    return not repair_rates.judge(({"Aft Tractor"}, [("fly 0", [(["Aft Tractor"], gains)], [])]))
+
+
 def main():
     two_only = {"hurt": {"Aft Torpedo": 50.0, "Aft Tractor": 70.0}}
     nothing = {"healed": ()}
@@ -108,6 +116,7 @@ def main():
         ("the last half of the reports gone on both sides",
          both({"cut": True}, {"cut": True}) == "refused"),
         ("other steps", verdict(steps=("fly 0", "fly 0")) == "different"),
+        ("half the rate would pass: not judged", not judged(3.6) and judged(3.9)),
         ("no step to judge on both sides", both({"steps": ()}, {"steps": ()}) == "refused"),
     ]
     good = 0

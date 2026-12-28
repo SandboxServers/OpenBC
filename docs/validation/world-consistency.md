@@ -90,7 +90,7 @@ More or faster updates would not change that; a server cannot see that it happen
 
 It can only be prevented.
 
-## Removing a wreck before it does harm (on unless --keep-wrecks; wanted difference)
+## Removing a wreck before it does harm (on unless --keep-wrecks; wanted difference, decided 2026-12-28)
 
 The flights flew it behind a trial switch (OPENBC_CLEAR_WRECK). The server sends the others DeleteObject (0x14) for a wreck in two cases, neither of
 which the original has. Flights in fights-world, on ours unless said.

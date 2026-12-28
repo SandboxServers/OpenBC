@@ -148,9 +148,9 @@ def judge(run):
                 return [f"step {number} ({what}): {name} gained {gain:.0f} in {span:.0f} s, "
                         f"the rule says {want:.0f} after the orders {orders}"
                         for name, gain, span, want in best]
-            # a rate is only judged where half or double of it would be seen
+            # a rate is only judged where half or double of it is more than amiss() allows
             judged = judged or any(
-                rule(n, len(left)) * span > 2 * ROOM[1] * step
+                (0.5 - ROOM[0]) * rule(n, len(left)) * span > ROOM[1] * step
                 for q in fits for n, (_, span, step) in gains.items()
                 if n in [x for x in q if x in left][:CREWS])
             # what is whole has left the list
