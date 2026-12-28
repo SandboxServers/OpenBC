@@ -13,7 +13,7 @@ static inline int test_event_message(unsigned char *msg, unsigned char op,
     case 0x08: cls = 0x0101; event = 0x008000DA; len = 17; break;
     case 0x09: cls = 0x010C; event = 0; len = 21; break;
     case 0x0A: cls = 0x0104; event = 0x008000DD; len = 18; break;
-    case 0x10: cls = 0x812A; event = 0; len = 17; break;
+    case 0x10: cls = 0x812A; event = 0; len = 34; break;     /* no name */
     case 0x11: cls = 0x010C; event = 0x00800076; len = 21; break;
     case 0x12: cls = 0x0105; event = 0x008000E0; len = 18; break;
     case 0x1B: cls = 0x0105; event = 0x008000FE; len = 18; break;

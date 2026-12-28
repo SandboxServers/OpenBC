@@ -58,6 +58,7 @@ const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
 
 /* Game settings */
 bool        g_collision_dmg = true;
+bool        g_clear_wrecks = false;
 bool        g_friendly_fire = false;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */

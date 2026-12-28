@@ -58,6 +58,8 @@ void bc_lose_leaving_ship(int slot);
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* Once a tick: whoever had no room for a wreck's removal is sent it now. */
+void bc_wrecks_tick(void);
 
 /* Pull at the ship a player holds in a tractor beam, if any, for dt. */
 void bc_tractor_hold_step(int slot, f32 dt);

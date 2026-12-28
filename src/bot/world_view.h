@@ -231,8 +231,12 @@ RC_FN void rc_create(rc_world_t *w, rc_rd_t *r, bool has_team)
         if (!w->ships[i].present) slot = &w->ships[i];
     for (int i = 0; !slot && i < RC_MAX_SHIPS; i++)
         if (w->ships[i].exploding) slot = &w->ships[i];     /* no word comes when a wreck is gone */
-    if (slot) *slot = s;
-    else r->bad = true;
+    if (slot) {
+        s.transform_updates = slot->transform_updates + 1;  /* a new place, for who looks at the count */
+        *slot = s;
+    } else {
+        r->bad = true;
+    }
 }
 
 RC_FN void rc_state_update(rc_world_t *w, rc_rd_t *r)

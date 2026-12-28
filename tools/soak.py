@@ -82,6 +82,9 @@ def memory(pid):
         kernel.CloseHandle(wintypes.HANDLE(handle))
 
 
+LONGEST_STAY = 86400 - 600      # a bot plays a day at most, and one to be cut off has 600 s more
+
+
 def players(port):
     reply = query(port)
     found = re.search(r"\\numplayers\\(\d+)", reply or "")
@@ -101,6 +104,8 @@ def main():
                     help="seconds a group plays before it leaves")
     ap.add_argument("--lose", type=float, default=0.03, help="of packets, on the bad link")
     a = ap.parse_args()
+    if not 1 <= a.stay[0] <= a.stay[1] <= LONGEST_STAY:
+        ap.error(f"--stay: from 1 to {LONGEST_STAY} seconds, the least first")
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     exe = lambda name: os.path.abspath(os.path.join(

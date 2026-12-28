@@ -262,6 +262,7 @@ int main(int argc, char **argv)
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
+    g_clear_wrecks   = getenv("OPENBC_CLEAR_WRECK") != NULL;     /* a trial */
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -991,6 +992,7 @@ int main(int argc, char **argv)
                 }
 
                 bc_server_ships_tick(dt);
+                bc_wrecks_tick();
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
