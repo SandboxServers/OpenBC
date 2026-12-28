@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**13 of 341 checks are closed.** 249 runs are on record.
+**14 of 341 checks are closed.** 258 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 9 |  | 5 |  |  |  |  |
-| M1 Host compatibility | 35 | 22 | 9 | 2 |  | 1 |  |  | 1 |
+| M1 Host compatibility | 35 | 18 | 12 | 3 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 16 | 86 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 33 | 29 | 4 |  |  |  |  |  |  |
-| **All** | **341** | **176** | **149** | **5** | **5** | **2** | **1** |  | **3** |
+| **All** | **341** | **172** | **152** | **6** | **5** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -51,10 +51,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|---|
 | HOST-05 | Query basic, info, rules, players and combined status on each lobby transition | 2b93227 | Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09) |  |
 | HOST-06 | Query after slot holes, rename, same names, respawn and departure | 2b93227 | Three pairs (q8 to q10): two of one name (the second gets a 1), the first leaving, another taking the free seat: count, names and order the same, and Dedicated Server gone from the first player on. Respawn not flown; the answer holds no scores or teams |  |
-| HOST-07 | Advertise every system, game type, password state and finite or unlimited time | ccdd4f8 | All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only |  |
+| HOST-07 | Advertise every system, game type, password state and finite or unlimited time | ccdd4f8 | All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) |  |
 | HOST-13 | Send a query with several keys, one with echo, one with secure and a key together, one unknown, and one whose answer passes 1350 bytes | 2b93227 | Several keys, echo, secure alone and with keys, unknown, a key without its closing backslash and packets (four numbered parts): the same answers as the original in three pairs (q8 to q10). An answer past 1350 bytes takes a fuller lobby than was flown; ours splits it in tests/test_gamespy.c |  |
+| JOIN-03 | Use distinct IPs, two clients behind one address and reconnect on another port | 31c0e1b | Original and ours, three pairs (t2 to t4): a connect with another key from a player's address and port drops that player even when it is then refused for its password; with the same key both keep the player (t1, and every lab client gives the same key). The original knows players by address alone, ours by address and port, so only the original would also drop for another port: read from its source, not measured. Not done: distinct addresses, two behind one address |  |
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet. Losing the host: in three pairs (d2 to d4, tools/stock_door.py) both clients end the same way on both servers within a second (status 4, boot reason 0, round over) | #216 |
-| JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
+| JOIN-13 | Put an address, a part with 255 and a host name in banlist.txt, change the file while the server runs, then join from inside and outside a router | 31c0e1b | HOST-12 only asks whether bans exist. The Ban button writes the packet address, the test reads the address the client reports, so the two can differ behind a router. Original, three pairs (b8 to b10): the list is read at every connect (rewritten while it ran); the address the client states counts, exactly and as a.b.255.255, and the address the packets come from does not; text You have been banned, refused before any file check. Ours does the same and also bans by the packets' address: Deviation proposed. Host names: the original looks them up (read from its source), ours now does too (tests/test_access.c), not measured. Not done: from outside a router |  |
+| JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do. Wrong password (2) and ban (5): text, time and first datagram as the original (p5 to p7, b8 to b10); the original sends the boot twice, ours once. Booted by the host (4) has no way to be ordered on ours | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | ab43789 | Mission5 is a team mode with a starbase. Ours had none; it has one now, made, told, fired on and firing as the original's, held against it in pairs (starbase, starbasefalls, starbaseshared, starbasefires). To do: a whole match to its end without a script's help, and Mission4, whose data is gone | #215 |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | 32e87e7 | A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client). OpenBC charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed, then four runs like the original's three (q1-drain, q2-drain, q3-drain, q4-drain): same order, same rates, cloak dropped after 166 s. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this |  |
@@ -93,6 +95,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
+| HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
@@ -209,6 +212,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| HOST-11 | Try blank, incorrect and correct password on each exposed route | Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into |  |
 | JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see |  |
@@ -226,15 +230,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| cn2-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn3-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn1-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn2-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn3-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| q8-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q9-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q10-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| s1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
 | s2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
 | s3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
 | k1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
@@ -246,3 +241,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | q8-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q9-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q10-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
+| p5-password | HOST-11 | 2026-12-28 | 31c0e1b | Matched | as expected on both |
+| p6-password | HOST-11 | 2026-12-28 | 31c0e1b | Matched | as expected on both |
+| p7-password | HOST-11 | 2026-12-28 | 31c0e1b | Matched | as expected on both |
+| b8-ban | JOIN-13 | 2026-12-28 | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
+| b9-ban | JOIN-13 | 2026-12-28 | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
+| b10-ban | JOIN-13 | 2026-12-28 | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
+| t2-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
+| t3-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
+| t4-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
