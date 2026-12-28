@@ -87,7 +87,16 @@ typedef struct {
 typedef struct {
     bc_peer_t peers[BC_SHIP_SLOTS];    /* the last is no connection, see BC_BASE_SLOT */
     int       count;  /* Number of non-empty peers */
+    /* Seats left by somebody who had flown, and when, see bc_peers_add_player(). */
+    bool      vacated[BC_MAX_PLAYERS];
+    u32       vacated_ms[BC_MAX_PLAYERS];
 } bc_peer_mgr_t;
+
+/* How long a seat rests. Its next player's ship gets the same object number, and a
+ * screen that still has the old wreck then never shows the new ship. The original does
+ * that too; here the seat is passed over while another is free (SPAWN-08). Wrecks were
+ * seen to stay 5 to 16 s. */
+#define BC_SEAT_REST_MS 20000
 
 /* Initialize peer manager (all slots empty) */
 void bc_peers_init(bc_peer_mgr_t *mgr);
@@ -97,6 +106,14 @@ int bc_peers_find(const bc_peer_mgr_t *mgr, const bc_addr_t *addr);
 
 /* Allocate a new peer slot. Returns slot index, or -1 if full. */
 int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr);
+
+/* A seat of 1..max_seats for a newcomer, -1 if none is empty: the lowest that has
+ * rested, else the one that has rested longest. Nobody waits for a seat. */
+int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
+                        u32 now_ms);
+
+/* Before bc_peers_remove() of a player: a seat from which a ship was flown rests. */
+void bc_peers_vacate(bc_peer_mgr_t *mgr, int slot, u32 now_ms);
 
 /* Remove a peer (set slot to EMPTY). */
 void bc_peers_remove(bc_peer_mgr_t *mgr, int slot);

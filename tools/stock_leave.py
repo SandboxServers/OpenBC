@@ -30,6 +30,8 @@ from stock_world import SOVEREIGN, VORCHA, Table            # noqa: E402
 STAYING = ("127.0.0.1", "127.0.0.2")
 LEAVER = "127.0.0.3"
 CHECKSUM_REQUEST = 0x20
+# What a run has to hold: two runs that lack the same thing agree perfectly.
+NEEDED = ("told", "browser 5 s after", "browser 75 s after", "comes again", "its number")
 
 
 def told_after(wire, when):
@@ -48,8 +50,12 @@ def told_after(wire, when):
 
 
 def differences(stock, ours):
-    """Lines that say what differs between two runs of one scene."""
+    """Lines that say what differs between two runs of one scene, or what one lacks."""
     lines = []
+    for side, run in (("original", stock), ("ours", ours)):
+        lines += [f"{side}: no {key}" for key in NEEDED if run.get(key) in (None, "", [])]
+        lines += [f"{side}: nothing about what {host} was told" for host in STAYING
+                  if host not in (run.get("told") or {})]
     for key in sorted(set(stock) | set(ours)):
         if key != "left at" and stock.get(key) != ours.get(key):
             lines.append(f"{key}\n  original {stock.get(key)}\n  ours     {ours.get(key)}")
@@ -139,7 +145,7 @@ def main():
                 runs.append(json.load(f))
         lines = differences(*runs)
         print("\n".join(lines) or "the same")
-        return 1 if lines or "told" not in runs[0] else 0
+        return 1 if lines else 0
     if not (a.lab and a.third and a.launcher and a.server and a.stage and a.out):
         ap.error("LAB, --third, --launcher, --server, --stage and --out are needed")
     if a.stage == "check" and a.how == "quit":

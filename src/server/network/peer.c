@@ -23,47 +23,70 @@ int bc_peers_find(const bc_peer_mgr_t *mgr, const bc_addr_t *addr)
     return -1;
 }
 
+static int take_seat(bc_peer_mgr_t *mgr, int slot, const bc_addr_t *addr)
+{
+    /* Zero the struct, then set fields.
+     *
+     * IMPORTANT: With i686-w64-mingw32-gcc -O2, the compiler
+     * aggressively eliminates stores it considers dead.  When
+     * memset() is followed by a write to the same memory, the
+     * compiler may treat the write as redundant if it can prove
+     * the value is already zero.  For the addr field specifically,
+     * we use a volatile-qualified pointer to force the store. */
+    memset(&mgr->peers[slot], 0, sizeof(bc_peer_t));
+
+    /* Volatile write barriers prevent i686-w64-mingw32-gcc -O2
+     * from eliminating stores after memset.  The compiler drops
+     * non-volatile writes to large structs; adding fields to
+     * bc_ship_state_t (embedded in bc_peer_t) can retrigger this. */
+    {
+        volatile int *sp = (volatile int *)&mgr->peers[slot].state;
+        *sp = PEER_CONNECTING;
+    }
+
+    volatile u8 *dst = (volatile u8 *)&mgr->peers[slot].addr;
+    const u8 *src = (const u8 *)addr;
+    for (size_t b = 0; b < sizeof(bc_addr_t); b++)
+        dst[b] = src[b];
+
+    {
+        volatile i32 *oid = (volatile i32 *)&mgr->peers[slot].object_id;
+        *oid = -1;
+        volatile i32 *cid = (volatile i32 *)&mgr->peers[slot].class_index;
+        *cid = -1;
+    }
+    bc_outbox_init(&mgr->peers[slot].outbox);
+    mgr->count++;
+    return slot;
+}
+
 int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr)
 {
     /* Find first empty slot */
-    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
-        if (mgr->peers[i].state == PEER_EMPTY) {
-            /* Zero the struct, then set fields.
-             *
-             * IMPORTANT: With i686-w64-mingw32-gcc -O2, the compiler
-             * aggressively eliminates stores it considers dead.  When
-             * memset() is followed by a write to the same memory, the
-             * compiler may treat the write as redundant if it can prove
-             * the value is already zero.  For the addr field specifically,
-             * we use a volatile-qualified pointer to force the store. */
-            memset(&mgr->peers[i], 0, sizeof(bc_peer_t));
-
-            /* Volatile write barriers prevent i686-w64-mingw32-gcc -O2
-             * from eliminating stores after memset.  The compiler drops
-             * non-volatile writes to large structs; adding fields to
-             * bc_ship_state_t (embedded in bc_peer_t) can retrigger this. */
-            {
-                volatile int *sp = (volatile int *)&mgr->peers[i].state;
-                *sp = PEER_CONNECTING;
-            }
-
-            volatile u8 *dst = (volatile u8 *)&mgr->peers[i].addr;
-            const u8 *src = (const u8 *)addr;
-            for (size_t b = 0; b < sizeof(bc_addr_t); b++)
-                dst[b] = src[b];
-
-            {
-                volatile i32 *oid = (volatile i32 *)&mgr->peers[i].object_id;
-                *oid = -1;
-                volatile i32 *cid = (volatile i32 *)&mgr->peers[i].class_index;
-                *cid = -1;
-            }
-            bc_outbox_init(&mgr->peers[i].outbox);
-            mgr->count++;
-            return i;
-        }
-    }
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        if (mgr->peers[i].state == PEER_EMPTY) return take_seat(mgr, i, addr);
     return -1;  /* All slots full */
+}
+
+int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
+                        u32 now_ms)
+{
+    int longest = -1;
+    for (int i = 1; i <= max_seats && i < BC_MAX_PLAYERS; i++) {
+        if (mgr->peers[i].state != PEER_EMPTY) continue;
+        if (!mgr->vacated[i] || now_ms - mgr->vacated_ms[i] > BC_SEAT_REST_MS)
+            return take_seat(mgr, i, addr);
+        if (longest < 0 || now_ms - mgr->vacated_ms[i] > now_ms - mgr->vacated_ms[longest])
+            longest = i;
+    }
+    return longest < 0 ? -1 : take_seat(mgr, longest, addr);
+}
+
+void bc_peers_vacate(bc_peer_mgr_t *mgr, int slot, u32 now_ms)
+{
+    if (slot < 1 || slot >= BC_MAX_PLAYERS || mgr->peers[slot].object_id == -1) return;
+    mgr->vacated[slot] = true;
+    mgr->vacated_ms[slot] = now_ms;
 }
 
 void bc_peers_remove(bc_peer_mgr_t *mgr, int slot)

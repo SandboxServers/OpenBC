@@ -227,6 +227,7 @@ int main(int argc, char **argv)
     bool no_log_file = false;
     const char *track_path = NULL;
     const char *record_path = NULL;
+    bool banlist_asked_for = false;
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
@@ -299,6 +300,7 @@ int main(int argc, char **argv)
             g_password = argv[++i];
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
             g_banlist_path = argv[++i];
+            banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max_players = atoi(argv[++i]);
             if (max_players < 1) max_players = 1;
@@ -644,6 +646,15 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    /* Names on the ban list are looked up now, while nobody is held up by it. A list
+     * that was asked for has to be there: without it everybody would get in. */
+    if (!bc_ban_refresh(g_banlist_path, true) && banlist_asked_for) {
+        LOG_ERROR("init", "Cannot read the ban list %s", g_banlist_path);
+        bc_net_shutdown();
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
@@ -754,9 +765,6 @@ int main(int argc, char **argv)
     signal(SIGINT,  posix_signal_handler);
     signal(SIGTERM, posix_signal_handler);
 #endif
-
-    /* Names on the ban list are looked up now, while nobody is held up by it */
-    bc_ban_refresh(g_banlist_path, true);
 
     /* Startup banner (raw printf, not a log message) */
     printf("OpenBC Server v0.1.0\n");

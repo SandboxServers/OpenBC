@@ -154,6 +154,18 @@ def lowered_starbase(data, copy, hull):
     return copy
 
 
+def link_faults(a):
+    """What --dup, --burst and --cut ask of the link, as slow_link.Link takes it."""
+    faults = {}
+    if getattr(a, "dup", 0.0):
+        faults["dup"] = a.dup / 100
+    if getattr(a, "burst", 1.0) > 1:
+        faults["burst"] = a.burst
+    if getattr(a, "cut", None):
+        faults["cut"] = a.cut
+    return faults
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -166,7 +178,11 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0)] if getattr(a, "lose", 0.0) else a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
+                     *([link_faults(a)] if link_faults(a) else [])]
+            if getattr(a, "lose", 0.0) or link_faults(a) else a.link,
+            "link seed": slow_link.SEEDS[getattr(a, "link_seed", 0)]
+            if a.link or getattr(a, "lose", 0.0) or link_faults(a) else None, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
                 {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
@@ -407,10 +423,13 @@ def run(a):
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
-        if a.link or a.tap or lose:             # the players go through it, the server not
+        faults = link_faults(a)
+        if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), lose=lose / 100, record=path(
-                "wire.tsv") if a.tap else None).__enter__())
+            links.append(slow_link.Link(
+                link, a.port, *(a.link or (0, 0)), lose=lose / 100,
+                seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
+                record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
@@ -599,12 +618,17 @@ def run(a):
         if about["speed"]:
             about["not judged"] = unjudged
             about["kept up"] = not slow and len(timed) > len(unjudged)
+            why = outside_limit(about)
+            about["within limit"] = why is None
+            if why:
+                print(f"OUTSIDE ITS LIMIT: {why}")
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
             raise stopped
+    return about
 
 
 # Grading. Three things have to be right, and each is judged by itself: the run is valid,
@@ -612,6 +636,11 @@ def run(a):
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
+def map_name(number):
+    """What a game calls the map of that number: the last two are the campaign's."""
+    return {8: "Albirea3", 9: "Poseidon2"}.get(number, f"Multi{number}")
+
+
 SCREENS = ("alpha", "beta")
 ORIGINALS = 3       # runs of the original it takes to know what it does alike every time
 SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
@@ -1049,6 +1078,48 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
         yield events, numbers, path, evidence
 
 
+LIMITS = os.path.join(ROOT, "docs", "validation", "speed-limits.json")
+
+
+def limit_for(about):
+    """(the limit of a run's scene, why no flight of it at this speed can count), of a
+    run faster than real time."""
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene)
+    if not limit:
+        return None, f"scene '{scene}' has no limit for runs at speed"
+    if float(about["speed"]) > limit["speed"]:
+        return limit, (f"speed {about['speed']}, and '{scene}' is shown to hold only up to "
+                       f"{limit['speed']}")
+    return limit, None
+
+
+def outside_limit(about):
+    """Why a run faster than real time counts neither way, None if it counts (and for a
+    run at speed 1). Worked out from what was recorded and LIMITS, so a changed limit
+    holds for older runs too; the run's own "within limit" is not asked."""
+    speed = about.get("speed")
+    if not speed or str(speed) == "1":
+        return None
+    limit, why = limit_for(about)
+    if why:
+        return why
+    scene = str(about.get("scene", "")).split(" ")[0]
+    recorded = about.get("halt ms") or {}
+    # A game there for a moment has no halt to tell of, and run.json names it.
+    unknown = sorted(n for n, h in recorded.items()
+                     if h is None and n not in (about.get("not judged") or []))
+    if unknown:
+        return "no halt was recorded of " + ", ".join(unknown)
+    halts = [h for h in recorded.values() if h is not None]
+    if not halts:
+        return "no halt was recorded, so none can be ruled out"
+    if max(halts) > limit["halt_ms"]:
+        return f"a game halted {max(halts)} ms, and '{scene}' allows {limit['halt_ms']}"
+    return None
+
+
 def known(value):
     """Whether a fact of run.json is there: "None" is a digest of nothing."""
     return value not in (None, "") and "None" not in str(value).split()
@@ -1086,6 +1157,10 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
            for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
+    outside = [f"{run}: {why}" for run, x in zip(names, about)
+               if x and (why := outside_limit(x))]
+    if outside:
+        return refuse("outside its limit for speed, counts neither way: " + "; ".join(outside))
     for run, x in zip(names, about):
         if x and x.get("not judged"):
             print(f"note: {run}: in it too short a time to tell whether it kept up: "
@@ -1114,7 +1189,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         if why:
             return refuse(f"{why} in {folder}")
     maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
-    if maps != {f"Multi{scene['setup']['map']}"}:
+    if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
     runs = [sound(steps, scene) for steps in runs]
@@ -1212,6 +1287,14 @@ def main():
                     help="packets are this many ms late, not all equally, as on a network")
     ap.add_argument("--lose", type=float, default=0.0, metavar="PERCENT",
                     help="that many of the packets are lost, each way")
+    ap.add_argument("--dup", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets arrive twice")
+    ap.add_argument("--burst", type=float, default=1.0, metavar="PACKETS",
+                    help="with --lose: lost in runs of that many on average")
+    ap.add_argument("--cut", type=float, nargs=2, metavar=("AT", "SECONDS"),
+                    help="nothing gets through for so long, so long after the start")
+    ap.add_argument("--link-seed", type=int, default=0, choices=range(len(slow_link.SEEDS)),
+                    help="which recorded chances of the link; 0 is the control")
     ap.add_argument("--tap", action="store_true",
                     help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
@@ -1243,8 +1326,8 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or a.manual or
-                                  a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or link_faults(a) or
+                                  a.manual or a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --own-clock and --manual")
     if game_clock.SPEED != 1:       # an older helper would leave the games at 1
@@ -1252,7 +1335,12 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
-    run(a)
+    about = run(a)
+    # 3: a run at speed that does not count and another flight might, for whoever
+    # flies it to fly it again
+    if about["speed"] and not limit_for(about)[1] and \
+            not (about["kept up"] and about["within limit"]):
+        return 3
     return 0
 
 
