@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import shutil
+import socket
 import subprocess
 import tarfile
 import sys
@@ -1106,6 +1107,7 @@ def test_names_and_forgetting():
 def test_qualify_asks_first():
     """What the grader would refuse is found before anything is flown, and runs that
     cannot be judged are not flown again nor held against the machine."""
+    import group_judge
     with tempfile.TemporaryDirectory() as tmp:
         programs = os.path.join(tmp, "bin")
         os.makedirs(programs)
@@ -1119,13 +1121,18 @@ def test_qualify_asks_first():
         assert expected["client_scripts"] and len(expected["client_build"].split()) == 1
         ref = os.path.join(tmp, "ref")
         for scene, name in expected["scene"].items():
-            for n in range(20):
+            for n in range(group_judge.LEAST_REFERENCE):
                 wire.write_json(os.path.join(ref, f"r{n}-{scene}-stock-client", "run.json"),
-                                {**expected, "scene": name})
+                                {**expected, "scene": name,
+                                 "began": n % group_judge.SITTINGS * group_judge.APART})
         assert farm.unlike(expected, ref) == []
         differ = farm.unlike({**expected, "helper": "other"}, ref)
         assert differ and all("not the same helper" in x for x in differ), differ
-        assert "20 are needed" in farm.unlike(expected, tmp)[0]
+        assert f"{group_judge.LEAST_REFERENCE} from {group_judge.SITTINGS} are needed" \
+            in farm.unlike(expected, tmp)[0]
+        for path in glob.glob(os.path.join(ref, "*", "run.json")):      # one sitting only
+            wire.write_json(path, {**wire.read_json(path), "began": 0})
+        assert "from 1 sittings" in farm.unlike(expected, ref)[0]
 
 
 def test_telemetry():
@@ -1456,6 +1463,52 @@ def test_trust_and_yield():
             "setup": 1, "pairs": 1, "an hour": 1.0, "done": 3, "first": 2, "again": 1}
 
 
+PORT_FREE = worker.port_free
+# This PC's own worker may be flying on the seats' ports while the tests run.
+worker.port_free = lambda port: True
+
+
+def test_leftovers():
+    """A process left in a seat is ended; a seat whose port is taken is not used."""
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.held, who.ports = tmp, set(), {}
+        who.counting = threading.Lock()
+        said = []
+        who.log = said.append
+        worker.port_free, others = PORT_FREE, worker.port_free
+        seat = os.path.join(tmp, "labs", "stock-lab977")
+        os.makedirs(seat)
+        if os.name == "nt":         # a program of the seat's own, that would stay
+            program = os.path.join(seat, "waits.exe")
+            shutil.copyfile(os.path.join(os.environ["SystemRoot"], "System32", "PING.EXE"),
+                            program)
+            argv = [program, "-n", "60", "127.0.0.1"]
+        else:
+            program = os.path.join(seat, "waits")
+            shutil.copy("/bin/sleep", program)
+            argv = [program, "60"]
+        child = subprocess.Popen(argv, stdout=subprocess.DEVNULL)
+        try:
+            time.sleep(0.5)
+            who.clear(977)
+            assert child.wait(10) is not None and any("left running" in x for x in said), said
+        finally:
+            child.kill()
+            child.wait()
+        # Ports: the seat's own, a spare when somebody has it, and no spare given twice.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 22640 + 100))
+            first, second = who.take_port(140), who.take_port(141)
+            assert first in worker.SPARE_PORTS and first != 22740, first
+            assert second != first
+            assert who.take_port(140) != second
+        assert sum("port 22740 is held" in x for x in said) == 1, said
+        worker.port_free = lambda port: False
+        assert who.take_port(142) is None
+        worker.port_free = others
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
@@ -1523,8 +1576,9 @@ def test_qualify():
         assert good is None and len(lines) == len(farm.QUALIFY), "nothing to hold it against"
         for scene in farm.QUALIFY:
             for n in range(group_judge.LEAST_REFERENCE):
-                os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
-        runs = {(s, v): [f"{s}-{v}"] * farm.EACH for s in farm.QUALIFY for v in wire.SERVERS}
+                wire.write_json(os.path.join(tmp, f"r{n}-{scene}-stock-client", "run.json"),
+                                {"began": n % group_judge.SITTINGS * group_judge.APART})
+        runs = {(s, v): [f"{s}-{v}"] * group_judge.LEAST for s in farm.QUALIFY for v in wire.SERVERS}
         real = group_judge.judge
 
         def says(odd, verdict, why=""):

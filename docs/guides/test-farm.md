@@ -170,6 +170,11 @@ The report counts usable pairs (a fight on both servers, both to the end) and th
 and keeps apart the jobs that were never flown for how they were handed in, as when a
 scene changed while they waited.
 
+Each try is given a port that is free then: the seat's own (22600 + its number) or a spare
+from 22700-22799. Proton's `wineserver` can keep the socket of a game that was cut off until
+the container ends; `worker.log` says which ports are held. The campaign takes 22690 or the
+next free one up to 22699.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
@@ -267,12 +272,12 @@ servers, and those of this PC's original:
 
     python tools/farm/farm.py qualify KITCHEN --state S --bin BIN --out OUT --reference RUNS
 
-It flies `controls`, `deaths` and `ram` six times on each server on that machine. The six
+It flies `controls`, `deaths` and `ram` twelve times on each server on that machine. The twelve
 of one scene and server are held together against all runs of the original in `RUNS`
 (folders `*-controls-stock-*` and so on, same programs and runner, flown on this PC at
 speed 1; give `--reference` more than once for several folders), as
-`tools/group_judge.py` does. It needs 20 such runs of each scene, not counting any that
-halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than six runs
+`tools/group_judge.py` does. It needs 30 such runs of each scene, from 3 sittings, not counting any that
+halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than twelve runs
 that can be judged, is not trusted.
 
 Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says

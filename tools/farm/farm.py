@@ -43,7 +43,14 @@ NOT_SERVED_ENDS = (".log", ".bmp", ".jpg", ".dmp", ".new")
 OWN_SETTINGS = (b"game path=", b"data path=", b"captain name", b"player name", b"game name",
                 b"password", b"direct join address", b"display device=")
 QUALIFY = ("controls", "deaths", "ram")     # scenes with a known verdict: MATCHED
-EACH = 6        # runs a machine flies of each, the least tools/group_judge.py judges
+
+
+def grader_of_groups():
+    """tools/group_judge.py, whose numbers these are. Not at the top: a worker's kit has no
+    tools but the farm's."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import group_judge
+    return group_judge
 
 
 def clean_options(data):
@@ -530,12 +537,13 @@ def references(reference, scene):
 
 def too_few(scene, counted, halted):
     """What is wrong with a scene's reference, None if it is enough."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import group_judge
-    if len(counted) >= group_judge.LEAST_REFERENCE:
+    group_judge = grader_of_groups()
+    sittings = group_judge.sittings(
+        [wire.read_json(os.path.join(x, "run.json"), {}) for x in counted])
+    if len(counted) >= group_judge.LEAST_REFERENCE and sittings >= group_judge.SITTINGS:
         return None
-    return (f"{scene}: {len(counted)} runs of the original to hold it against, "
-            f"{group_judge.LEAST_REFERENCE} are needed"
+    return (f"{scene}: {len(counted)} runs of the original from {sittings} sittings to hold "
+            f"it against, {group_judge.LEAST_REFERENCE} from {group_judge.SITTINGS} are needed"
             + (f" ({len(halted)} more halted too long to count)" if halted else ""))
 
 
@@ -564,8 +572,7 @@ def judge(runs, reference, speed=1):
     flown again: dropping the odd run would hide what is measured. runs: {(scene, server):
     [folders]}. ([lines], trusted); trusted is None where nothing shows a difference and
     not all could be judged, which says nothing about the machine."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import group_judge
+    group_judge = grader_of_groups()
     lines, verdicts = [], []
     for scene in QUALIFY:
         theirs, halted = references(reference, scene)
@@ -663,7 +670,7 @@ def qualify(args):
         return runs
 
     keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS
-            for _ in range(EACH)]
+            for _ in range(grader_of_groups().LEAST)]
     flew = fly(keys, "")
     lines, good = judge(flew, args.reference, args.speed)
     print(*lines, sep="\n")

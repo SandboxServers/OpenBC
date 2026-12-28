@@ -11,6 +11,7 @@ import glob
 import io
 import json
 import os
+import socket
 import pathlib
 import platform
 import shutil
@@ -92,6 +93,61 @@ class Tree:
             except (ProcessLookupError, PermissionError):
                 pass
         process.wait()
+
+
+SPARE_PORTS = range(22700, 22800)
+
+
+def end_leftovers(folder):
+    """End every process whose program lies in this folder of ours: a game that outlived
+    its fight, as happens under Proton. Returns their names."""
+    under = os.path.normcase(os.path.abspath(folder)) + os.sep
+    ended = []
+    if os.name != "nt":
+        for entry in glob.glob("/proc/[0-9]*"):
+            try:
+                if os.path.normcase(os.readlink(entry + "/exe")).startswith(under):
+                    os.kill(int(os.path.basename(entry)), 9)
+                    ended.append(os.path.basename(entry))
+            except OSError:
+                pass
+        return ended
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                             wintypes.LPWSTR, ctypes.c_void_p]
+    k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    pids = (wintypes.DWORD * 8192)()
+    size = wintypes.DWORD()
+    if not ctypes.WinDLL("psapi").EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(size)):
+        return ended
+    for pid in pids[:size.value // 4]:
+        # to ask its path, to end it, and to wait until it has
+        handle = k.OpenProcess(0x1000 | 0x0001 | 0x100000, False, pid)
+        if not handle:
+            continue
+        name, length = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        if k.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(length)) and \
+                os.path.normcase(name.value).startswith(under) and k.TerminateProcess(handle, 1):
+            k.WaitForSingleObject(handle, 10000)
+            ended.append(os.path.basename(name.value))
+        k.CloseHandle(handle)
+    return ended
+
+
+def port_free(port):
+    """Whether nothing holds this UDP port, on loopback or on all addresses."""
+    for address in ("127.0.0.1", "0.0.0.0"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.bind((address, port))
+            except OSError:
+                return False
+    return True
 
 
 def idle_seconds():
@@ -334,6 +390,8 @@ class Worker(lane.WorkerLane):
         self.checking = None
         self.fetched = {}       # a bundle's files, all of them here
         self.air = {}           # drawn or not: a seat in the air for each fight
+        self.held = set()       # ports of seats that somebody else has
+        self.ports = {}         # seat: the port its fight was given
         self.live = {}          # the session's live state, by job
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
@@ -573,7 +631,7 @@ class Worker(lane.WorkerLane):
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
                 "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
-                "--port", str(22600 + number),
+                "--port", str(self.ports.get(number, 22600 + number)),
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
@@ -633,6 +691,33 @@ class Worker(lane.WorkerLane):
         if have != job["mark"]:
             raise Refused(f"the tools have {have or 'no such scene'}, not {job['mark']}")
 
+    def clear(self, number):
+        """End what still runs out of this seat."""
+        ended = end_leftovers(self.path("labs", f"stock-lab{number}"))
+        if ended:
+            self.log(f"lab {number}: ended what an earlier fight left running: "
+                     + ", ".join(ended))
+
+    def take_port(self, number):
+        """A port for this seat's next fight: the seat's own, 22600 + its number, unless
+        something holds it, then a spare. A held one stays held: Proton's wineserver can
+        keep the socket of a game that was cut off, until its container ends. None if no
+        port is to be had."""
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != number}
+            for port in (22600 + number, *SPARE_PORTS):
+                if port <= 22799 and port not in taken and port_free(port) \
+                        and port_free(port + 500):      # the slow link's
+                    break
+                if port == 22600 + number and port not in self.held:
+                    self.held.add(port)
+                    self.log(f"lab {number}: port {port} is held, another is taken")
+            else:
+                self.ports.pop(number, None)
+                return None
+            self.ports[number] = port
+            return port
+
     def fly(self, job, number, stop):
         """Fly a job's tries, keep their recordings and note what is to be handed over."""
         ident, rc, note, tries = job["id"], None, "", []
@@ -654,6 +739,8 @@ class Worker(lane.WorkerLane):
                         return
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
+                if self.take_port(number) is None:
+                    raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
                 self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
@@ -664,6 +751,7 @@ class Worker(lane.WorkerLane):
                                        60 * job["minutes"])
                 finally:
                     beside = self.takes_off(ident, False)
+                    self.clear(number)
                     if slot:
                         self.gate.give(slot)
                     if turn:
@@ -863,7 +951,12 @@ class Worker(lane.WorkerLane):
                 thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
-            number = next(n for n in range(self.config["first_lab"], 1000) if n not in taken)
+            first = self.config["first_lab"]
+            number = next((n for n in range(first, first + 2 * MOST)
+                           if n not in taken), None)
+            if number is None:
+                self.log(f"{job['id']}: no seat is free; the job's lease will run out")
+                continue
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
             self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
