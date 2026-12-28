@@ -557,6 +557,16 @@ def test_tunnel():
         assert not t.is_alive() and began == ["one"]
 
 
+def test_server_kit():
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "boot"))
+        with open(os.path.join(tmp, "boot", "python.zip"), "wb") as f:
+            f.write(b"x")
+        for server in (True, False):
+            path = farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp, server=server)
+            assert farm.read_kit(path).get("server") == ("1" if server else None)
+
+
 def test_pool_needs_an_owner():
     for env in ({"FARM": "x"}, {"FARM": "x", "FARM_OWNER": ""},
                 {"FARM": "x", "FARM_OWNER": "two words"}):

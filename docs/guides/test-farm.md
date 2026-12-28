@@ -68,7 +68,7 @@ silent and with their windows minimized; the windows are still there to be seen.
 No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC
 opens a tunnel, so that a worker on the server asks its own 127.0.0.1.
 
-    python tools/farm/farm.py kit NAME --address 127.0.0.1 --out DIR --state S
+    python tools/farm/farm.py kit NAME --server --address 127.0.0.1 --out DIR --state S
     python tools/farm/farm.py tunnel SERVER [SERVER ...] --state S     # keeps them open
 
 The games draw nothing and need no card. Without a logged-on user they run in a window
