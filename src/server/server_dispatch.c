@@ -433,6 +433,14 @@ static void check_limit_after_kill(void)
                 break;
             }
         }
+        /* The original never takes a player off its list, so one who has left can
+         * still be the one who reaches the limit. */
+        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+            const bc_gone_score_t *gone = &g_gone_scores[id];
+            if (gone->listed &&
+                (g_use_score_limit ? gone->score : gone->kills) >= threshold)
+                reached = true;
+        }
     }
 
     if (reached) {
@@ -444,6 +452,69 @@ static void check_limit_after_kill(void)
 }
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
+
+/* Entries the kill message takes. The original writes it into 256 bytes, which is what
+ * 29 fill; further players are told of one by one. */
+#define SCORE_CHANGE_ENTRIES 29
+
+/* The slot of a player of this name, or -1. */
+static int seat_of_name(const char *name)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME && name[0] != '\0' &&
+            strcmp(g_peers.peers[i].name, name) == 0)
+            return i;
+    return -1;
+}
+
+/* Points for what was done by players who have left since. The original gives them to
+ * the player number that did it. Ours keeps a score by name (JOIN-22), so whoever is
+ * back gets them on the number they have now, marked in late[], and whoever is not has
+ * them kept for when they are. Adds to extra[] those who are told under an old number. */
+static void credit_the_gone(int victim_slot, bool late[BC_MAX_PLAYERS],
+                            bc_score_entry_t *extra, int *extra_count)
+{
+    for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+        i32 delta = (i32)(g_gone_damage[victim_slot][id] / 10.0f);
+        if (delta == 0) continue;
+
+        bc_gone_score_t *gone = &g_gone_scores[id];
+        const int back = seat_of_name(gone->name);
+        u8 team = gone->team_id;
+        if (back > 0) {
+            g_player_scores[back] += delta;
+            late[back] = true;
+            if (g_player_teams[back] < 2) team = g_player_teams[back];
+            sync_peer_score_slot(back);
+        } else {
+            gone->score += delta;
+            for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+                bc_reconnect_score_t *saved = &g_reconnect_scores[i];
+                if (saved->valid && strcmp(saved->name, gone->name) == 0)
+                    saved->score += delta;
+            }
+            extra[*extra_count].player_id = id;
+            extra[(*extra_count)++].score = gone->score;
+        }
+        if (g_team_mode && team < 2) g_team_scores[team] += delta;
+    }
+}
+
+/* The score of one player that the kill message had no room for. */
+static void tell_score(i32 player_id)
+{
+    const int slot = bc_player_slot_of(&g_player_ids, player_id);
+    const bc_gone_score_t *gone = &g_gone_scores[player_id];
+    const i32 kills = slot >= 0 ? g_player_kills[slot] : gone->kills;
+    const i32 deaths = slot >= 0 ? g_player_deaths[slot] : gone->deaths;
+    const i32 score = slot >= 0 ? g_player_scores[slot] : gone->score;
+    u8 msg[32];
+    int len = g_team_mode
+        ? bc_build_score_init(msg, sizeof(msg), player_id, kills, deaths, score,
+                              slot >= 0 ? g_player_teams[slot] : gone->team_id)
+        : bc_build_score(msg, sizeof(msg), player_id, kills, deaths, score);
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
 
 /* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
 static bool g_losing_a_leaver;
@@ -491,16 +562,17 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         g_team_kills[1]++;
     }
 
-    bc_score_entry_t extra[BC_MAX_PLAYERS];
+    /* Everybody who can have a part: who is here and every number that has been. */
+    bc_score_entry_t extra[BC_MAX_PLAYERS + BC_LAST_PLAYER_ID + 1];
     int extra_count = 0;
+    bool late[BC_MAX_PLAYERS] = { false };
+    credit_the_gone(victim_slot, late, extra, &extra_count);
 
     for (int attacker = 1; attacker < BC_MAX_PLAYERS; attacker++) {
         f32 total_damage = g_damage_ledger[victim_slot][attacker].shield_damage +
                            g_damage_ledger[victim_slot][attacker].hull_damage;
-        if (fabsf(total_damage) < 0.001f) continue;
-
-        i32 delta = (i32)(total_damage / 10.0f);
-        if (delta == 0) continue;
+        i32 delta = fabsf(total_damage) < 0.001f ? 0 : (i32)(total_damage / 10.0f);
+        if (delta == 0 && !late[attacker]) continue;
 
         g_player_scores[attacker] += delta;
         sync_peer_score_slot(attacker);
@@ -512,27 +584,11 @@ static void process_ship_kill(int killer_slot, int victim_slot)
 
         if (!has_killer || attacker != killer_slot) {
             i32 player_id = bc_player_id_of(&g_player_ids, attacker);
-            if (bc_is_valid_player_id(player_id) &&
-                extra_count < BC_MAX_PLAYERS) {
+            if (bc_is_valid_player_id(player_id)) {
                 extra[extra_count].player_id = player_id;
                 extra[extra_count].score = g_player_scores[attacker];
                 extra_count++;
             }
-        }
-    }
-
-    /* And who has left since they did their damage. */
-    for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
-        i32 delta = (i32)(g_gone_damage[victim_slot][id] / 10.0f);
-        if (delta == 0) continue;
-
-        bc_gone_score_t *gone = &g_gone_scores[id];
-        gone->score += delta;
-        if (g_team_mode && gone->team_id < 2) g_team_scores[gone->team_id] += delta;
-        if (extra_count < BC_MAX_PLAYERS) {
-            extra[extra_count].player_id = id;
-            extra[extra_count].score = gone->score;
-            extra_count++;
         }
     }
 
@@ -543,13 +599,16 @@ static void process_ship_kill(int killer_slot, int victim_slot)
     sync_peer_score_slot(victim_slot);
 
     /* killer_id=0 is valid for environmental/self-destruct kills. */
-    u8 sc[128];
+    u8 sc[256];
     int slen = bc_build_score_change(sc, sizeof(sc),
                                       has_killer ? killer_player_id : 0,
                                       killer_kills, killer_score,
                                       victim_player_id, victim_deaths,
-                                      extra, extra_count);
+                                      extra, extra_count < SCORE_CHANGE_ENTRIES
+                                                 ? extra_count : SCORE_CHANGE_ENTRIES);
     if (slen > 0) bc_send_to_all(sc, slen, true);
+    for (int i = SCORE_CHANGE_ENTRIES; i < extra_count; i++)
+        tell_score(extra[i].player_id);
 
     if (g_team_mode) broadcast_team_scores();
     clear_target_damage_ledger(victim_slot);

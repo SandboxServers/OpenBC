@@ -211,6 +211,15 @@ def preflight(folder, config, game_mb=700):
 
 # Talking to the scheduler.
 
+class Unsigned(ConnectionError):
+    """An error that does not carry the scheduler's signature: anybody may have sent it,
+    so it says nothing about a job."""
+
+    def __init__(self, code):
+        super().__init__(f"HTTP {code} without the scheduler's signature")
+        self.code = code
+
+
 class Scheduler:
     def __init__(self, address, name, key, offset=0, told=lambda offset: None):
         host, port = wire.parse_address(address)
@@ -245,8 +254,10 @@ class Scheduler:
             return data
         except urllib.error.HTTPError as error:
             # Refused for the time: the scheduler says its own, signed.
-            data = error.read() if error.code == 403 else b""
-            if not (again and data and genuine(error, 403, data)):
+            data = error.read()
+            if not genuine(error, error.code, data):
+                raise Unsigned(error.code) from None
+            if not (error.code == 403 and again and data):
                 raise
             self.offset = json.loads(data)["time"] - time.time()
             self.told(self.offset)
@@ -540,8 +551,10 @@ class Worker:
                 self.log(f"{ident}: the scheduler could not be reached: {error}")
                 return
             note = f"{type(error).__name__}: {error}"
+            rc = None if rc == 0 else rc
         except Exception as error:      # one job lost is no reason to end the rest
             note = f"{type(error).__name__}: {error}"
+            rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})

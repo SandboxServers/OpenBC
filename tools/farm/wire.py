@@ -3,6 +3,8 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import glob
+import tempfile
 import hashlib
 import hmac
 import ipaddress
@@ -186,12 +188,15 @@ def canonical(value):
 
 
 def write_json(path, value):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path + ".new", "w", encoding="utf-8") as f:
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    # A staging file of this write's own: another writer of the same file has another.
+    handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
+    with open(handle, "w", encoding="utf-8") as f:
         json.dump(value, f, indent=1)
     for attempt in range(50):
         try:
-            os.replace(path + ".new", path)
+            os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
@@ -205,6 +210,23 @@ def read_json(path, default=None):
             return json.load(f)
     except FileNotFoundError:
         return default
+
+
+def trust_path(state, name, kind):
+    """One file for a machine and a kind of fight ("1", "4", "drawn"): farm.py qualify
+    writes it while the scheduler runs, and neither overwrites what the other wrote."""
+    return os.path.join(state, "trust", f"{name}.{kind}.json")
+
+
+def trusted(state, name, paired):
+    """{kind: what was said} for what this machine has qualified for since it was last
+    paired (paired: when; None for one that never was, this PC)."""
+    out = {}
+    for path in glob.glob(trust_path(state, glob.escape(name), "*")):
+        said = read_json(path)
+        if said and said.get("good") and said.get("paired") == paired:
+            out[os.path.basename(path).split(".")[1]] = said
+    return out
 
 
 class Store:

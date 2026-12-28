@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "no_draw.h"
+#include <winternl.h>
 
 /* ---------- counting and pacing ---------- */
 
@@ -262,6 +263,70 @@ static BOOL import(const char *wanted, FARPROC ours, FARPROC *theirs)
     return FALSE;
 }
 
+/* ---------- no keyboard ---------- */
+
+/* DirectInput asks InputHost.dll for an input host on a thread of its own. Under an account
+ * that may not reach a desktop's input, as a server's service account, that ends the
+ * program. Nobody types into a game that draws nothing, so the two functions it asks
+ * answer as Windows' own do where there is no such thing: not implemented. Windows tells
+ * of every library before its first code runs; that is when they are changed. */
+typedef struct {
+    ULONG flags;
+    const UNICODE_STRING *path, *name;
+    BYTE *base;
+    ULONG size;
+} library_t;
+
+/* Make an exported function answer E_NOTIMPL, taking its arguments off the stack */
+static void not_implemented(BYTE *base, const char *wanted, BYTE arguments)
+{
+    const BYTE answer[] = { 0xB8, 0x01, 0x40, 0x00, 0x80, 0xC2, arguments, 0x00 };
+    IMAGE_DOS_HEADER dos;
+    IMAGE_NT_HEADERS nt;
+    IMAGE_EXPORT_DIRECTORY table;
+    memcpy(&dos, base, sizeof(dos));
+    memcpy(&nt, base + dos.e_lfanew, sizeof(nt));
+    DWORD at = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+    if (!at) return;
+    memcpy(&table, base + at, sizeof(table));
+    for (DWORD i = 0; i < table.NumberOfNames; i++) {
+        DWORD name, place, old;
+        WORD number;
+        memcpy(&name, base + table.AddressOfNames + i * sizeof(name), sizeof(name));
+        if (strcmp((const char *)base + name, wanted) != 0) continue;
+        memcpy(&number, base + table.AddressOfNameOrdinals + i * sizeof(number), sizeof(number));
+        memcpy(&place, base + table.AddressOfFunctions + number * sizeof(place), sizeof(place));
+        if (!VirtualProtect(base + place, sizeof(answer), PAGE_EXECUTE_READWRITE, &old)) return;
+        memcpy(base + place, answer, sizeof(answer));
+        VirtualProtect(base + place, sizeof(answer), old, &old);
+        FlushInstructionCache(GetCurrentProcess(), base + place, sizeof(answer));
+        return;
+    }
+}
+
+static void CALLBACK library_loaded(ULONG why, const library_t *library, void *context)
+{
+    static const WCHAR wanted[] = L"InputHost.dll";
+    (void)context;
+    if (why != 1 || library->name->Length != sizeof(wanted) - sizeof(WCHAR) ||
+        _wcsnicmp(library->name->Buffer, wanted, sizeof(wanted) / sizeof(WCHAR) - 1) != 0)
+        return;
+    not_implemented(library->base, "CreateInputHostForProcess", 4);
+    not_implemented(library->base, "CreateGenericInputHost", 8);
+}
+
+static void leave_input_host_out(void)
+{
+    LONG (NTAPI *tell_me)(ULONG, void (CALLBACK *)(ULONG, const library_t *, void *), void *,
+                          void **);
+    static void *cookie;
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    FARPROC found = ntdll ? GetProcAddress(ntdll, "LdrRegisterDllNotification") : NULL;
+    if (!found) return;
+    memcpy(&tell_me, &found, sizeof(tell_me));
+    tell_me(0, library_loaded, NULL, &cookie);
+}
+
 BOOL use_no_draw(void)
 {
     char text[20];
@@ -302,6 +367,7 @@ BOOL use_no_draw(void)
     memcpy(&g_peek, &was, sizeof(g_peek));
 
     if (g_stand_in) {
+        leave_input_host_out();
         timeBeginPeriod(1);        /* so that a picture's time can be slept */
         BOOL (WINAPI *e)(LPDDENUMCALLBACKA, LPVOID) = stand_in_enumerate;
         FARPROC mine;
