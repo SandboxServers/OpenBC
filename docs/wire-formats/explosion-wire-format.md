@@ -1,5 +1,11 @@
 # Explosion Event Wire Format
 
+> **What 0x29 does:** the original's name for it is the damage volume message. A client that
+> receives one only draws a hole in the named ship's hull: no health changes. The original
+> host sends one per hole to a player who joins late, after the objects (position and radius
+> in model units, 100 to a game unit; radius twice the weapon's blast, the last field half
+> the hit's damage, 6000 for a collision). The older description below calls it an explosion.
+
 This document describes the wire encoding of Explosion events (opcode `0x29`), including the CompressedFloat16 (CF16) format used for damage and radius fields.
 
 ---

@@ -44,7 +44,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "sound", "often", "banks", "act",
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "sound", "often", "banks", "act",
          "join", "collisions")
 g_dOrders = {}
 g_iLine = 0
@@ -797,6 +797,8 @@ def Shapes():
         g_lShape = [string.atoi(Order("ship", "1")) - 1, None, 0, 0, None]
         if Order("cells", ""):
             CELLS[:] = map(string.atoi, string.split(Order("cells", "")))
+        global RAYS                 # more find parts too thin for the usual spacing
+        RAYS = string.atoi(Order("rays", "40"))
     iParts = CELLS[0] * CELLS[1] / 4 / DIGITS
     fEnd = time.time() + SLICE
     while time.time() < fEnd:
@@ -1170,6 +1172,10 @@ def Act(pShip, sWhat, lArgs):
                   "secondary": App.ShipClass.WG_SECONDARY,
                   "tertiary": App.ShipClass.WG_TERTIARY}[lArgs[0]]
         TacticalInterfaceHandlers.FireWeapons(pShip, string.atoi(lArgs[1]), eGroup)
+    elif sWhat == "place":              # moves the own ship there at once
+        pShip.SetTranslateXYZ(string.atof(lArgs[0]), string.atof(lArgs[1]),
+                              string.atof(lArgs[2]))
+        pShip.UpdateNodeOnly()
     elif sWhat == "fly":
         g_fSpeed = string.atof(lArgs[0]) / 100.0
     elif sWhat == "turn":

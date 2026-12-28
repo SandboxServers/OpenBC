@@ -37,7 +37,7 @@ The server responds with a single unfragmented UDP packet containing backslash-d
 ```
 \gamename\bcommander
 \gamever\60
-\location\0
+\location\1
 \hostname\<server name>
 \missionscript\<mission script path>
 \mapname\<display name>
@@ -61,7 +61,7 @@ The server responds with a single unfragmented UDP packet containing backslash-d
 | gamename | `bcommander` | Hardcoded, never changes |
 | gamever (status response) | `60` | Numeric version used in `\status\` LAN/QR responses |
 | gamever (validate response) | `1.6` | String version used in `\validate\` master-auth response (literal at .rdata `0x0095a668`) |
-| location | `0` or `1` | Region code |
+| location | `1` | Region code; the original always says 1 (GameSpy basic query, and three lab runs) |
 | hostname | string | Prefixed with `*` if password-protected |
 | missionscript | string | e.g. `Multiplayer.Episode.Mission1.Mission1` |
 | mapname | string | Human-readable display name |
