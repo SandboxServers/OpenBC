@@ -92,7 +92,7 @@ The first line is `# reference: COMMIT`, the reference the file was last read at
 |---|---|
 | `id` | `<stream>-short-name`, never renumbered |
 | `priority` | empty, or `high` |
-| `source` | `Class::Function` or `Class::constant`, more than one with `;` |
+| `source` | `Class::Function`, `Class::constant` or a macro's name, more than one with `;` |
 | `digest` | `validation.py digest REF source`, so a change to that text is noticed |
 | `rule` | one sentence with the boundary |
 | `check` | check IDs it belongs to, or empty |

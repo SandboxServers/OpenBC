@@ -93,6 +93,7 @@ FINDINGS = [    # name, status, finding, build, are the records sound?
 
 REFERENCE = {"Bank.cpp": '''/* a { in a comment */
 float Bank::reach = 700.0f;
+#define GAP 26.0f    // apart
 bool Bank::CanReach( float far ) {
     Say( "a } in a string", '}' );
     return far <= reach;    // }
@@ -156,6 +157,7 @@ def rule_cases():
         yield "a digest of source as it is", not validation.stale(files, ref)
         yield "what is inside the class is found", bool(
             validation.source_digest(ref, "Bank::IsFiring"))
+        yield "a macro is found", bool(validation.source_digest(ref, "GAP"))
         yield "what is nowhere is not", validation.source_digest(ref, "Bank::Gone") is None
         for old, new, stale in (("/* a { in a comment */", "// another", False),
                                 ("return 1;", "return 2;", False),
