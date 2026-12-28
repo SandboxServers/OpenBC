@@ -791,6 +791,14 @@ static int run_networked_battle(void)
     g_num_players = nb_rng_range(3, NB_MAX_PLAYERS);
     printf("    Players: %d\n", g_num_players);
 
+    int flyable = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) flyable += !g_reg.ships[i].server_only;
+    if (flyable == 0) {
+        fprintf(stderr, "  no ship a player may fly\n");
+        packet_log_close(&g_trace);
+        return 1;
+    }
+
     /* Select ships and assign teams */
     for (int i = 0; i < g_num_players; i++) {
         int ship_idx;

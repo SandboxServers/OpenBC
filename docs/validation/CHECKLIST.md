@@ -15,7 +15,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | Each of these fails: both runs cut short, no damage on either side, our hull damage removed, one kill too many, a player number used again. Kills, seats and teams have no tolerance; measured numbers have one below the effect that is tested | [stock_controls.py](../../tools/stock_controls.py) | Proven |
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Three pairs of the same variant and build close a check. Mixed variants or builds do not, and one row never stands for three pairs | [validation.py](../../tools/validation.py) | Proven |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | A failing script fails the command, and a script that is not on its list is reported |  | Proven |
-| LAB-10 | Run all test programs, then look for servers still running and ports still taken | None on any system, also after a test that fails | [test_smoke_modules.c](../../tests/test_smoke_modules.c) | In progress |
+| LAB-10 | Run all test programs, then look for servers still running and ports still taken | None on any system, also after a test that fails | [test_smoke_modules.c](../../tests/test_smoke_modules.c) | Proven |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Steps a second, time between shots, recharge and results stay within the scatter of runs made alone |  | In progress |
 
 ## Headless launch and discovery
@@ -330,10 +330,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | Do | Expect | Start from | Status |
 |---|---|---|---|---|
-| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | Every reachable dedicated branch links to a case or new ID. Record proof for local, unreachable or duplicate paths | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | In progress |
-| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | Inventory unknowns separately. Resolve alternate names, directions and wrappers before closing | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | In progress |
-| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | Retain references, contradictory traces, stock version, outcome and explicit decision per discrepancy | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | In progress |
+| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | Every reachable dedicated branch links to a case or new ID. Record proof for local, unreachable or duplicate paths | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Proven |
+| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | Inventory unknowns separately. Resolve alternate names, directions and wrappers before closing | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Proven |
+| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | Retain references, contradictory traces, stock version, outcome and explicit decision per discrepancy | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Proven |
 | AUDIT-04 | Diff reference and server revisions, gameplay data, menus and changed tests before release | Reopen affected cases. Archive a versioned ledger, exact accepted exclusions and remaining deviations | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
+| AUDIT-05 | Follow the paths the source index left open: callees, event registrations, role guards and timers of each relevant function | Every reachable dedicated branch links to a case or new ID. Record proof for local, unreachable or duplicate paths | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
+| AUDIT-06 | Correct the documents and names the message and event comparison found wrong | No document names a message, an event or a direction otherwise than it was found; what stays unknown is listed | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
+| AUDIT-07 | Review the open marked defects of the original and the functions the reference marks disputed or incomplete | Retain references, contradictory traces, stock version, outcome and explicit decision per discrepancy | [protocol-reference.md](../../docs/protocol/protocol-reference.md) | Open |
 
 ## Ship roster
 

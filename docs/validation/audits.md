@@ -2,13 +2,13 @@
 
 The four AUDIT checks look for behaviour that no check covers. An audit is never finished
 for good: it has an inventory, which is done once, and rules that open it again. M0 takes
-the inventory; the open paths are worked off with the milestone they belong to.
+the inventory, and is closed by it; what is left open has checks of its own in M6.
 
 | Audit | Inventory, and what it rests on | Still open | Reopens when |
 |---|---|---|---|
-| AUDIT-01 source index | [source-index.csv](source-index.csv): all 1,598 functions of the reference at `778bb71` have a disposition; 33 gaps became checks | The paths the functions left open: their callees, event registrations, role guards and timers | The reference is moved to another commit (diff it, give new and changed functions a disposition); a check is Excluded or a proof named there turns out wrong; a new mission or mode is supported |
-| AUDIT-02 messages and events | 61 messages and 24 forwarded events held against our server, the checks and the documents | Correct the documents and names found wrong | A capture or lab log has a message or event type that is not on the list; a change to `src/shared/protocol/opcodes.c`, to what the server sends or relays, or to docs/wire-formats; support for mods that add messages |
-| AUDIT-03 defects of the original | 63 marked defects read, those that touch a match in [original-defects.md](original-defects.md) | The open ones, and the functions the reference marks disputed or incomplete | The reference moves; a lab run shows the original doing what its source would not; we decide to deviate or to stop deviating |
+| AUDIT-01 source index | [source-index.csv](source-index.csv): all 1,598 functions of the reference at `778bb71` have a disposition; 33 gaps became checks | AUDIT-05: the paths the functions left open, their callees, event registrations, role guards and timers | The reference is moved to another commit (diff it, give new and changed functions a disposition); a check is Excluded or a proof named there turns out wrong; a new mission or mode is supported |
+| AUDIT-02 messages and events | 61 messages and 24 forwarded events held against our server, the checks and the documents | AUDIT-06: correct the documents and names found wrong | A capture or lab log has a message or event type that is not on the list; a change to `src/shared/protocol/opcodes.c`, to what the server sends or relays, or to docs/wire-formats; support for mods that add messages |
+| AUDIT-03 defects of the original | 63 marked defects read, those that touch a match in [original-defects.md](original-defects.md) | AUDIT-07: the open ones, and the functions the reference marks disputed or incomplete | The reference moves; a lab run shows the original doing what its source would not; we decide to deviate or to stop deviating |
 | AUDIT-04 before a release | Not taken: it is the last pass before a release | All of it | Every release: diff reference, server, `data/`, menus and tests since the last pass, and reopen the checks that depend on what changed |
 
 ## What reopens a check
