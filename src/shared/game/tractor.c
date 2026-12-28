@@ -61,9 +61,7 @@ void bc_tractor_release(bc_ship_state_t *ship)
     ship->tractor_beam = -1;
 }
 
-/* A ship only holds what its sensors show it. They see far beyond any beam, unless they
- * are off, get no power or are too damaged. */
-static bool can_see(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     for (int i = 0; i < cls->ser_list.count; i++) {
         int slot = cls->ser_list.entries[i].hp_index;
@@ -162,7 +160,7 @@ bool bc_tractor_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (index < 0 || dt <= 0.0f) return ship->tractor_beam >= 0;
     const bc_ss_entry_t *system = &cls->ser_list.entries[index];
 
-    if (bc_cloak_can_fire(ship) && can_see(ship, cls)) {
+    if (bc_cloak_can_fire(ship) && bc_ship_sees(ship, cls)) {
         bc_vec3_t at = bc_combat_ship_to_world(target, ship->tractor_aim);
         for (int i = 0; i < system->child_count && beam < 0; i++) {
             int next = (ship->tractor_last + i) % system->child_count;
