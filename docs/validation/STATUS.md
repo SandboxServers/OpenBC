@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**21 of 344 checks are closed.** 336 runs are on record.
+**23 of 344 checks are closed.** 342 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 16 | 14 | 3 |  | 1 |  |  | 1 |
+| M1 Host compatibility | 35 | 15 | 13 | 5 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 21 | 12 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 32 | 4 |  |  |  |  |  |  |
-| **All** | **344** | **164** | **156** | **6** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **163** | **155** | **8** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -102,7 +102,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round |  |
 | JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
-| JOIN-17 | Join three players, one with a name already taken. List every transport message 0: sender, player ID, address, name, receivers | Three pairs: who is told which name under which number, and in which order, is the same, a taken name too (as it came and then numbered; the original's behaviour, ours since this branch), the browser's answers are the same. The one difference: ours sends each player its own name again once a second, the original sent it once while the game was busy; whether it repeats it on a quiet line is not measured. What the clients' lists show is not read. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. The original admits nobody once a round has ended, also after a restart (reopen, three runs), so these scenes cannot be flown on it; our letting them in is a wanted difference. |  |
@@ -225,6 +224,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | HOST-11 | Try blank, incorrect and correct password on each exposed route | Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into |  |
 | JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
+| JOIN-10 | Join before choosing a ship, wait idle then spawn after others | Three pairs (tools/stock_roster.py --waiting): the first player takes no ship for half a minute, the second joins and flies, then the first takes one. On both servers the players are numbers 2 and 3 and their ships keep the number ranges of the order they joined in (0x3FFFFFFF and 0x4003FFFF), not of the order they flew in; while idle one byte of nothing goes each way every 5 s. fights-m1-waiting, q1 to q3 |  |
+| JOIN-17 | Join three players, one with a name already taken. List every transport message 0: sender, player ID, address, name, receivers | Three pairs (roster p1 to p3 against r3 to r5 of the original): every client is told the same names under the same numbers, in the same order and as often, a taken name too, and the browser's answers are the same. Ours had differed in three things, all changed: a taken name went out only numbered, the players already in went oldest first, and each player was sent their own name again every second where the original sends one byte after 5 quiet seconds. What the clients' lists show was not read. fights-m1-roster |  |
 | JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see. In the logs of those six runs, on all twelve screens, the shields' power returns (off) as the decloak ends and the shields switch on 0.99 to 1.01 s later |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
@@ -241,12 +242,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| roster-o2 | JOIN-16 | 2026-12-28 | work/m1-host name fix | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
-| roster-o3 | JOIN-16 | 2026-12-28 | work/m1-host name fix | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
-| roster-o1 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
-| roster-o2 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
-| roster-o3 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
-| names-m1 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
 | names-m2 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
 | names-m3 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
 | names-s1 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
@@ -261,3 +256,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | id-lost-while-starbase-burns | MODE-05 | 2026-12-28 | 5b97277 starbase-cloak 00f24cfa80d0 | Inconclusive | An attacker destroys itself while the starbase burns: neither server tells a score for it; the round ends as starbase dead |
 | ha-time-out-while-starbase-burns | MODE-05 | 2026-12-28 | 5b97277 starbase-cloak 00f24cfa80d0 | Inconclusive | The time runs out while the starbase burns: both end the round as starbase dead once it has burned out, not as time up |
 | hb-time-out-while-starbase-burns | MODE-05 | 2026-12-28 | 5b97277 starbase-cloak 00f24cfa80d0 | Inconclusive | The time runs out while the starbase burns: both end the round as starbase dead once it has burned out, not as time up |
+| roster-p1 | JOIN-17 | 2026-12-28 | work/m1-host, quiet line | Matched | every message 0 the same: receivers, numbers, names, order and how often |
+| waiting-q1 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
+| roster-p2 | JOIN-17 | 2026-12-28 | work/m1-host, quiet line | Matched | every message 0 the same: receivers, numbers, names, order and how often |
+| waiting-q2 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
+| roster-p3 | JOIN-17 | 2026-12-28 | work/m1-host, quiet line | Matched | every message 0 the same: receivers, numbers, names, order and how often |
+| waiting-q3 | JOIN-10 | 2026-12-28 | work/m1-host, quiet line | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
