@@ -189,6 +189,10 @@ typedef struct {
     char    name[32];
     char    script[32];
     u8      net_type_id;
+    /* The kind its script names itself, which a host sends with a projectile already
+     * on its way; several scripts share one. 0: the data does not say, so the number
+     * above is sent. */
+    u8      wire_kind;
     f32     damage;
     f32     launch_speed;
     f32     power_cost;

@@ -8,5 +8,6 @@
   "lifetime": 0.0,
   "damage_radius_factor": 0.14,
   "net_type_id": 3,
+  "wire_kind": 3,
   "script": "QuantumTorpedo"
 }

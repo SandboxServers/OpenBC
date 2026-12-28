@@ -705,7 +705,13 @@ def scrape_projectile(filepath):
     else:
         name_val = os.path.splitext(os.path.basename(filepath))[0]
 
+    # The kind the script names itself, a constant of SpeciesToTorp.py
+    named = re.search(r"\.SetNetType\s*\(\s*[\w.]*SpeciesToTorp\.(\w+)\s*\)", text)
+    wire_kind = next((number for number, const, _ in TORP_TYPES
+                      if named and const == named.group(1)), 0)
+
     return {
+        "wire_kind": wire_kind,
         "name": name_val,
         "damage": damage,
         "launch_speed": launch_speed,
