@@ -264,7 +264,7 @@ TEST(the_ships_original_clients_made_are_sound)
         ships++;
     }
     fclose(f);
-    ASSERT_EQ(ships, 15);
+    ASSERT_EQ(ships, 16);
 }
 
 TEST(a_setting_in_a_ships_systems_has_a_range)
