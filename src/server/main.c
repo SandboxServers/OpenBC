@@ -932,8 +932,11 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
+                    bool shielded = bc_cloak_shields_active(&p->ship);
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
+                    if (!shielded && bc_cloak_shields_active(&p->ship))
+                        bc_cloak_switches_shields(&p->ship, cls, true);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
