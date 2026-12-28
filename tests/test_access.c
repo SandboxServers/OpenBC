@@ -124,11 +124,35 @@ TEST(a_long_list_is_read_whole)
     ASSERT(!bc_ban_listed(address(10, 0, 4, 1)));
 }
 
-TEST(no_file_bans_nobody)
+TEST(a_file_that_cannot_be_read_keeps_the_list)
 {
     ASSERT(listed("127.0.0.2\n", address(127, 0, 0, 2)));
     bc_ban_refresh("no_such_file.tmp", true);
+    ASSERT(bc_ban_listed(address(127, 0, 0, 2)));
+}
+
+TEST(an_empty_file_bans_nobody)
+{
+    ASSERT(listed("127.0.0.2\n", address(127, 0, 0, 2)));
+    write_list("");
+    bc_ban_refresh(BANLIST, true);
+    remove(BANLIST);
     ASSERT(!bc_ban_listed(address(127, 0, 0, 2)));
+}
+
+TEST(a_list_put_back_bans_its_names_again)
+{
+    start_counting();
+    write_list("a.invalid\n");
+    bc_ban_refresh(BANLIST, true);
+    write_list("");
+    bc_ban_refresh(BANLIST, false);         /* emptied with players in */
+    write_list("a.invalid\n");
+    bc_ban_refresh(BANLIST, false);
+    ASSERT_EQ_INT(g_asked, 1);
+    bc_ban_refresh(BANLIST, true);
+    remove(BANLIST);
+    ASSERT_EQ_INT(g_asked, 2);
 }
 
 /* "Secret" as a connect request carries it */
@@ -141,6 +165,18 @@ TEST(the_password_is_compared_without_regard_to_case)
     ASSERT(!bc_password_matches("Secre", SECRET, sizeof(SECRET)));
     ASSERT(!bc_password_matches("Secrets", SECRET, sizeof(SECRET)));
     ASSERT(!bc_password_matches("Secret", SECRET, 0));
+}
+
+TEST(a_password_is_compared_as_wide_characters)
+{
+    /* "\xC3\xA9" is e with an acute in a file of UTF-8, "\xE9" on a Windows command line */
+    static const u8 E_ACUTE[] = { 0xE9, 0, 0, 0 };
+    static const u8 BEYOND[] = { 0x3D, 0xD8, 0x00, 0xDE, 0, 0 };    /* U+1F600 */
+    ASSERT(bc_password_matches("\xC3\xA9", E_ACUTE, sizeof(E_ACUTE)));
+    ASSERT(bc_password_matches("\xE9", E_ACUTE, sizeof(E_ACUTE)));
+    ASSERT(bc_password_matches("\xF0\x9F\x98\x80", BEYOND, sizeof(BEYOND)));
+    ASSERT(!bc_password_matches("e", E_ACUTE, sizeof(E_ACUTE)));
+    ASSERT(!bc_password_matches("\xC3\x89", E_ACUTE, sizeof(E_ACUTE)));   /* the capital */
 }
 
 TEST(no_password_takes_anything)
@@ -157,7 +193,10 @@ TEST_MAIN_BEGIN()
     RUN(only_what_can_be_a_name_is_looked_up);
     RUN(a_connect_waits_for_no_name);
     RUN(a_long_list_is_read_whole);
-    RUN(no_file_bans_nobody);
+    RUN(a_file_that_cannot_be_read_keeps_the_list);
+    RUN(an_empty_file_bans_nobody);
+    RUN(a_list_put_back_bans_its_names_again);
     RUN(the_password_is_compared_without_regard_to_case);
+    RUN(a_password_is_compared_as_wide_characters);
     RUN(no_password_takes_anything);
 TEST_MAIN_END()

@@ -56,6 +56,14 @@ class Door(Table):
             if a.server == "stock" and os.path.exists(path):
                 raise SystemExit(f"{path} is there already: not mine to change")
             self.made = self.banlist("192.0.2.1\n")             # nobody's, for a start
+        try:
+            return self.start_server(password)
+        except BaseException:
+            self.remove_banlist()       # no __exit__ follows a failed __enter__
+            raise
+
+    def start_server(self, password):
+        a = self.a
         if a.server == "stock":
             self.dedi = self.start(stock_lab.dedi(a.lab, self.path("server.log"),
                                                   a.launcher, self.system,
@@ -72,8 +80,13 @@ class Door(Table):
         try:
             super().__exit__(*exc)
         finally:
-            if getattr(self, "made", None):
-                os.remove(self.made)
+            self.remove_banlist()
+
+    def remove_banlist(self):
+        """Only the one this run made."""
+        if getattr(self, "made", None):
+            os.remove(self.made)
+            self.made = None
 
 
 def try_to_join(table, name, own="127.0.0.1", copy="client", password=None, relay=False):
@@ -92,7 +105,7 @@ def try_to_join(table, name, own="127.0.0.1", copy="client", password=None, rela
         game.wait(lambda f: f[2] == "state" and f[3] in ("no game", "flying"), 45)
         table.watch(20)             # a refused one takes up to 15 s to go
         said = news(game, began)
-        if game.state("flying", 0):
+        if game.in_state("flying"):
             game.act("quit", 3)
             table.watch(3)
         game.__exit__()

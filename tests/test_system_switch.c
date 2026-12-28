@@ -56,6 +56,20 @@ TEST(message_names_system_and_state)
         ASSERT(!bc_parse_system_switch(SHIELDS_DOWN, len, &id, &on));
 }
 
+TEST(server_announces_a_cloak_as_the_original_does)
+{
+    /* Caught from the original's server as a Vor'cha cloaked (run rt1-decloaks). */
+    static const u8 CLOAK_ON[] = {
+        0x0A, 0x04, 0x01, 0x00, 0x00, 0xDD, 0x00, 0x80, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x12, 0x00, 0x00, 0x40, 0x01
+    };
+    u8 built[32];
+    int len = bc_build_system_switch(built, sizeof(built), 0x40000012, true);
+    ASSERT_EQ_INT(len, (int)sizeof(CLOAK_ON));
+    ASSERT(memcmp(built, CLOAK_ON, sizeof(CLOAK_ON)) == 0);
+    ASSERT(bc_build_system_switch(built, (int)sizeof(CLOAK_ON) - 1, 0x40000012, true) < 0);
+}
+
 TEST(lowered_shields_stop_nothing)
 {
     bc_vec3_t front = { 0.0f, 1.0f, 0.0f };
@@ -121,6 +135,7 @@ TEST(only_systems_with_a_switch_of_this_ship_count)
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(message_names_system_and_state);
+    RUN(server_announces_a_cloak_as_the_original_does);
     RUN(lowered_shields_stop_nothing);
     RUN(late_joiner_hears_that_a_system_is_off);
     RUN(only_systems_with_a_switch_of_this_ship_count);

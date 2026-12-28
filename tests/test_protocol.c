@@ -1295,7 +1295,7 @@ TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
     ASSERT_EQ_INT(1, in.next);
 
-    for (int seq = 2; seq < 200; seq++) {
+    for (int seq = 2; seq < 2 * BC_INBOX_HELD; seq++) {
         m = numbered(data, seq, -1);
         if (bc_inbox_put(&in, &m)) kept++;
     }
@@ -1304,6 +1304,64 @@ TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
     ASSERT(bc_inbox_put(&in, &m));
     for (int i = 0; i < kept + 1; i++) ASSERT(bc_inbox_next(&in, &len) != NULL);
     ASSERT(bc_inbox_next(&in, &len) == NULL);
+}
+
+TEST(inbox_holds_what_piles_up_behind_a_lost_message)
+{
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
+
+    /* A sender under loss was seen 313 ahead; the original holds them all. */
+    for (int seq = 1; seq <= 400; seq++) {
+        bc_transport_msg_t m = numbered(data, seq, -1);
+        ASSERT(bc_inbox_put(&in, &m));
+    }
+    ASSERT(bc_inbox_next(&in, &len) == NULL);
+    bc_transport_msg_t first = numbered(data, 0, -1);
+    ASSERT(bc_inbox_put(&in, &first));
+    for (int seq = 0; seq <= 400; seq++) {
+        const u8 *got = bc_inbox_next(&in, &len);
+        ASSERT(got != NULL);
+        ASSERT_EQ((u8)seq, got[0]);
+    }
+    ASSERT(bc_inbox_next(&in, &len) == NULL);
+}
+
+TEST(inbox_of_a_sender_of_nonsense_stays_small_and_recovers)
+{
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
+
+    /* Every part there can be and more, of one number that never gets its first. */
+    for (int round = 0; round < 3; round++)
+        for (int part = 1; part < 256; part++) {
+            bc_transport_msg_t m = numbered(data, 0, part);
+            data[0] = (u8)part;
+            ASSERT(bc_inbox_put(&in, &m));
+        }
+    ASSERT_EQ_INT(BC_INBOX_MAX_PARTS - 1, in.used);
+
+    /* Numbers taken and given back many times over, across the 16 bit wrap. */
+    memset(&in, 0, sizeof(in));
+    in.next = 65000;
+    for (int round = 0; round < 10; round++) {
+        u16 due = in.next;
+        for (int i = 1; i < 2 * BC_INBOX_HELD; i++) {
+            bc_transport_msg_t m = numbered(data, (u16)(due + i), -1);
+            bc_inbox_put(&in, &m);
+        }
+        ASSERT_EQ_INT(BC_INBOX_HELD - BC_INBOX_RESERVED, in.used);
+        bc_transport_msg_t m = numbered(data, due, -1);
+        ASSERT(bc_inbox_put(&in, &m));
+        int given = 0;
+        while (bc_inbox_next(&in, &len)) given++;
+        ASSERT_EQ_INT(BC_INBOX_HELD - BC_INBOX_RESERVED + 1, given);
+        ASSERT_EQ_INT(0, in.used);
+    }
 }
 
 /* === Transport wire format tests === */
@@ -1718,6 +1776,8 @@ TEST_MAIN_BEGIN()
     RUN(inbox_gives_each_message_once_and_in_order);
     RUN(inbox_puts_parts_together);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
+    RUN(inbox_holds_what_piles_up_behind_a_lost_message);
+    RUN(inbox_of_a_sender_of_nonsense_stays_small_and_recovers);
 
     /* UICollisionSetting */
     RUN(ui_collision_build);

@@ -100,6 +100,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
         execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
         _exit(127);
     }
+    bc_test_watch_child(pid);
     proc->pid = pid;
 #endif
     return 0;
