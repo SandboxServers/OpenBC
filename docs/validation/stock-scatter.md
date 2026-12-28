@@ -58,9 +58,13 @@ value, `points` are score points. Only numbers that something happened to are co
 - **Twelve fights at once is not safe.** With the batch `n` the ram's hulls are 7.1 apart
   instead of 1.2, one ship not losing hull at all. It has happened since at every load but the quiet PC with six or fewer (0 of 18), so it is not shown to come from load (LAB-11).
 
-**The original sometimes spares the rammer.** In 5 of 77 rams the ship that flies into the
-other loses no hull or shields, on the host and both players, while the other is hurt as usual.
-Never the other way round. There is one contact in these runs too and the scripts are told the
-same. The cause is not known: the recordings have no collision reports or forces.
+**The original sometimes spares the rammer.** In 5 of 77 rams of the scene ram, and 7 of 96
+of the scene ramhits (fights-20261227-hits), the ship that flies into the other loses no hull
+or shields while the other is hurt as usual, never the other way round. A client reports the
+hit on its own ship and the host applies the reports; what the host raises itself does no
+damage. In all 7 the rammer's client raised no collision at all, so it sent nothing: the loss
+is on the client, and the host has nothing to copy. Why that client misses the contact is not
+known. 48 rams with a relay between clients and host (--tap) had none; every report a client
+raised was on the wire and applied.
 
 No tolerance was changed: a scene that has been flown keeps its numbers.
