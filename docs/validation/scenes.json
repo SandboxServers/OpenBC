@@ -705,6 +705,19 @@
       {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "starbasefires": [{
+    "version": 1,
+    "about": "An attacker and then a defender sit 250 units from the starbase and do nothing: whom it fires on, what it says on the wire and how fast the shields go. Run with --tap. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -250 0", "watch": 45, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 0 250 0", "watch": 30, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "starbaseshared": [{
     "version": 1,
     "about": "As starbasefalls with the hull at 1500 and two attackers: Beta hurts it first, Alpha finishes it. For how the points are shared. Not graded.",
