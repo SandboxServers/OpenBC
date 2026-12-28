@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 142 runs are on record.
+**3 of 340 checks are closed.** 145 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 24 | 8 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **278** | **56** | **1** | **2** | **1** |  | **2** |
+| **All** | **340** | **277** | **57** | **1** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -45,12 +45,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|---|
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
-| MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do | #200 |
+| MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
 | CONTACT-05 | Approach planet or star, dwell, leave, then impact if possible | 3b2e4b5 | Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. To do: other planets and stars, landing slowly | #218 |
 | CONTACT-06 | Enter, remain, overlap and exit nebula volumes | 3b2e4b5 | Three pairs in one nebula for a minute (z-nebula): the same. To do: going in and out, overlapping nebulae, the other maps | #218 |
-| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | d751882 | The points are for the full damage of every hit, also for what a lost system had no health for, which hits again. With that, kills pay as on the original in three pairs of deaths and frags (a-). To do: the cases of this check one at a time |  |
+| END-13 | Score one thing at a time: shields only, part through a shield, a system only, a destroyed system again, far too much damage, two attackers, damage repaired before the kill, own team, fractions, and a collision after shots | d751882 | The points are for the full damage of every hit, also for what a lost system had no health for, which hits again. With that, kills pay as on the original in three pairs of deaths and frags (a-). To do: the cases of this check one at a time. The original's points for one and the same kill fall in two groups some 250 apart (teams: 1439 to 1455 and 1628 to 1702). In eight runs with the host's hits written down (scene teamshits) the points are the hits' damage over ten, without the killing torpedo's 1400 in the low runs; in the high runs that torpedo hit a second time with what was left over and both counted. Ours was in the low group three times of three |  |
 | NET-08 | Silence a client for 25, 35, 44 and 46 s in a match; then let it send but never acknowledge for 60 s; also stop one before it has an ID | 91d3d1c | 36 s of silence match in three pairs. 44 and 46 s, and a client that never acknowledges, are still to do | #221 |
 | NET-10 | Stop the server in lobby, combat and results, with 0 and 30 percent loss | 91d3d1c | Stopping during a game matches in three pairs, without loss on the line. Lobby, results and loss are still to do | #221 |
 
@@ -92,7 +92,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
-| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it |  |
+| END-06 | Contributor leaves, switches team, changes ship or dies before victim | A player who leaves from the menu is scored one death on the original and on ours, three pairs (scene late v2, build 96867fb; #216) |  |
+| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
@@ -118,9 +119,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| f2-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| f3-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| m1-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
 | n1-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
 | n2-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
 | a1-deaths | END-13 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
@@ -138,3 +136,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | s1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
 | s2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
 | s3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points of the kill of a mate -1440 to -1447, the original's -1431 to -1705 |
+| h1-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| h2-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| h3-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
