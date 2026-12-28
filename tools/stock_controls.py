@@ -189,10 +189,12 @@ def end(program):
         program.wait()
 
 
-def close_all(closers):
+def close_all(closers, every=False):
     """Run each of these, whatever the others do: a game or a server left behind holds
-    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
-    stopped = None
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise; with
+    `every`, also the first failure of another kind. A fight's logs are whole by then, so
+    it is not lost to one."""
+    stopped = failed = None
     for close in closers:
         try:
             close()
@@ -200,7 +202,8 @@ def close_all(closers):
             print(f"closing failed: {error!r}")
             if not isinstance(error, Exception):
                 stopped = stopped or error
-    return stopped
+            failed = failed or error
+    return stopped or (failed if every else None)
 
 
 def run(a):
