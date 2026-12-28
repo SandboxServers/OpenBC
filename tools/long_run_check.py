@@ -88,7 +88,8 @@ def main():
         copy(path, os.path.join(a.to, name + ".tsv"), begun)
         open(os.path.join(a.to, name + ".log"), "w", encoding="utf-8").close()
     # The watcher's log, and the original server's; ours writes its log without tabs.
-    found = glob.glob(os.path.join(a.run, "watcher*.log"))
+    found = glob.glob(os.path.join(a.run, "watcher*.log")) + \
+        glob.glob(os.path.join(a.run, "second*.log"))
     for seen in found + glob.glob(os.path.join(a.run, "server.log")):
         name = os.path.basename(seen)
         with open(seen, "rb") as f:

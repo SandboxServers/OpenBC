@@ -4,6 +4,7 @@
     python tools/long_run.py --bin PROGRAMS --out FOLDER [--hours 1] [--seed 1]
                              [--round 10] [--stay 120 900] [--rate 1] [--port 22608]
                              [--watch LAB [--slots FOLDER]] [--original LAB]
+                             [--second LAB]
 
 Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
 leaves after a while and comes back under the same name; now and then its line is cut
@@ -20,6 +21,10 @@ A watcher whose game ends is counted, said with the time, and started again
 watcher2.rpt and so on.
 Windows only; openbc-play.exe and openbc-clock.dll are taken from PROGRAMS. --slots is
 the folder of the PC's fightslots.py, where more than one session flies games.
+
+With --second (and --watch) a second client of the original, from a lab of its own, takes
+a seat for a while, quits as a player does, is away and comes back (second.log,
+second2.log and so on). Now and then its game is just ended, as a crash would.
 
 With --original the server is the original game's own, from that lab folder, not ours.
 It needs --watch: a dedicated server does not say when its round is over. After a
@@ -54,7 +59,10 @@ TICKS = re.compile(r"Last minute: \d+ ticks, longest (\d+) us, mean \d+ us, "
 HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "left", "cut", "join failed", "dropped unasked", "flights", "deaths",
         "rounds", "torpedoes", "bolts", "rammed", "longest tick us", "late ticks",
-        "longest gap us", "watcher lost", "warnings", "errors", "kinds")
+        "longest gap us", "watcher lost", "second joins", "second lost", "warnings",
+        "errors", "kinds")
+SECOND = (90, 600)      # seconds the second client stays
+AWAY = (5, 60)          # and is away
 
 
 class Tail:
@@ -153,7 +161,8 @@ class Tally:
 def state(out, flown, total, news, ended=None):
     """FOLDER/state.json: how a run stands, for who watches it from elsewhere."""
     said = {"flown": round(flown), "joins": total["stays"] - total["join failed"], "deaths": total["deaths"],
-            "findings": total["watcher lost"] + total["dropped unasked"] + total["errors"],
+            "findings": total["watcher lost"] + total["second lost"] +
+            total["dropped unasked"] + total["errors"],
             "last": list(news), "ended": ended}
     with open(os.path.join(out, "state.tmp"), "w", encoding="utf-8") as f:
         json.dump(said, f)
@@ -189,6 +198,7 @@ class Original:
         self.pid = self.game.process.pid
         self.returncode = None
         self.over = None            # since when a round has been over
+        self.restarts = a.round > 0     # a round with no end is never restarted
         self.watcher = None
         self.rounds = 0
 
@@ -197,7 +207,8 @@ class Original:
         if self.game.process.poll() is not None:
             self.returncode = self.game.process.returncode
             return self.returncode
-        if not self.watcher or not self.watcher.game.in_state("round over"):
+        if not self.restarts or not self.watcher or self.watcher.dropped() \
+                or not self.watcher.game.in_state("round over"):
             self.over = None
         elif self.over is None:
             self.over = time.time()
@@ -217,27 +228,38 @@ class Original:
 class Watcher:
     """One stock client in a seat, holding still."""
 
-    def __init__(self, a, path, number=1):
+    def __init__(self, a, path, number=1, lab=None, name="Watcher",
+                 address="127.0.0.20", at="0 90 0"):
         self.slot = None
-        if a.slots:
+        if a.slots and name == "Watcher":
             sys.path.insert(0, a.slots)
             import fightslots
             self.slot = (fightslots, fightslots.take(undrawn=True))
         os.environ["OPENBC_NO_DRAW"] = "64"
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
-        os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.20"
+        os.environ["OPENBC_GAME_ADDRESS"] = address
         stock_lab.MINIMIZE = True
         self.game = stock_lab.client(
-            a.watch, path(f"watcher{number if number > 1 else ''}.log"), os.path.join(a.bin, "openbc-play.exe"),
-            name="Watcher", ship=3, at="0 90 0", do="hold")
+            lab or a.watch, path(f"{name.lower()}{number if number > 1 else ''}.log"),
+            os.path.join(a.bin, "openbc-play.exe"), name=name, ship=3, at=at, do="hold")
         self.game.together = [self.game]
         self.game.__enter__()
         self.game.doing("long run: watching", "ORIGINAL" if a.original else "OPENBC")
 
+    def dropped(self):
+        """Its game runs on, but it is no longer in the server's game."""
+        link = self.game.last("network")
+        return bool(link) and link[3].startswith("status 4")
+
     def look(self):
         """Take what it reported; False once it is gone."""
         self.game.poll()
-        return self.game.process.poll() is None
+        return self.game.process.poll() is None and not self.dropped()
+
+    def quit(self):
+        """Tell it to quit as a player does; look() says when it has."""
+        self.game.acts += 1
+        self.game.order(act=f"{self.game.acts} quit")
 
     def leave(self):
         try:
@@ -262,6 +284,7 @@ def parser():
     ap.add_argument("--watch", metavar="LAB")
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
+    ap.add_argument("--second", metavar="LAB")
     ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
                     help="of free disk, below which the run stops")
     return ap
@@ -272,6 +295,8 @@ def main():
     a = ap.parse_args()
     if a.original and not a.watch:
         ap.error("--original needs --watch")
+    if a.second and not a.watch:
+        ap.error("--second needs --watch")
     why = run(a)
     print("stopped:", why)
     return 0 if why in ("the hours are up", "stop is there") else 1
@@ -308,12 +333,14 @@ def run(a):
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
-    captains = SEATS - 1 if a.watch else SEATS
+    captains = SEATS - bool(a.watch) - bool(a.second)
     seats = [None] * captains       # (process, output, when its line is cut, stay)
     due = [time.time() + 1 + 2 * i for i in range(captains)]
     stays = [0] * captains
     lives = {}                      # seat -> the tracks of its stays, on the original
     watcher, watchers = None, 1
+    second, seconds = None, 0
+    second_at = 0.0         # when it is to quit, or to come back
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
     number = 0
@@ -370,6 +397,7 @@ def run(a):
                 server.watcher = watcher
             start = hour_start = time.time()
             due = [start + 30 + 2 * i for i in range(captains)]
+            second_at = start + 15
         while time.time() - start < a.hours * 3600:
             now = time.time()
             if server.poll() is not None:
@@ -381,6 +409,31 @@ def run(a):
             if shutil.disk_usage(a.out).free < a.floor * 1e9:
                 why = f"less than {a.floor:g} GB free"
                 break
+            if second is None and a.second and now >= second_at:
+                seconds += 1
+                second = Watcher(a, path, seconds, a.second, "Second", "127.0.0.21",
+                                 "20 90 0")
+                second_at = now + chance.uniform(*SECOND)
+                second.quitting = None
+                tally.hour["second joins"] += 1
+            elif second and (second.game.process.poll() is not None or second.dropped()):
+                if second.quitting is None:         # nobody asked it to
+                    tally.hour["second lost"] += 1
+                    tell("Second", "its game ended")
+                    report = os.path.join(a.second, "client", "stbc.RPT")
+                    if os.path.exists(report):
+                        shutil.copy(report, path(f"second{seconds}.rpt"))
+                second.leave()
+                second, second_at = None, now + chance.uniform(*AWAY)
+            elif second and second.quitting is None and now >= second_at:
+                if chance.random() < CUT:
+                    second.quitting = now - 60
+                else:
+                    second.quit()
+                    second.quitting = now
+            elif second and second.quitting is not None and now - second.quitting >= 30:
+                second.leave()                      # cut, or it would not quit
+                second, second_at = None, now + chance.uniform(*AWAY)
             if failed >= HOPELESS:
                 why = f"{failed} joins failed one after another"
                 break
@@ -433,6 +486,8 @@ def run(a):
             for _ in range(5):          # a game's report holds only its last lines
                 if a.original:
                     server.game.poll()
+                if second:
+                    second.game.poll()
                 if watcher and not watcher.look():
                     report = os.path.join(a.watch, "client", "stbc.RPT")
                     if os.path.exists(report):
@@ -441,7 +496,7 @@ def run(a):
                     watcher = None
                     watchers += 1
                     tally.hour["watcher lost"] += 1
-                    tell("Watcher", "its game ended")
+                    tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
                     watcher = Watcher(a, path, watchers)
@@ -451,7 +506,8 @@ def run(a):
         sum_up(time.time())
     finally:
         procs = [s[0] for s in seats if s] + [server]
-        stopped = close_all(([watcher.leave] if watcher else []) + [p.kill for p in procs] +
+        stopped = close_all(([second.leave] if second else []) +
+                            ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
                             [lambda p=p: p.wait(30) for p in procs], every=True)
         if stopped:
             raise stopped
