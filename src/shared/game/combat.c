@@ -741,11 +741,14 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
               1.0f);
 }
 
-/* Does this facing stop shots at all? */
+/* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
+ * from within the bubble, only above a tenth. */
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                         int facing)
+                         int facing, bool going_out)
 {
-    return shields_up(ship, cls) && shield_level(ship, cls, facing) >= 0.1f;
+    if (!shields_up(ship, cls)) return false;
+    f32 level = shield_level(ship, cls, facing);
+    return going_out ? level > 0.1f : level >= 0.1f;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
@@ -759,7 +762,7 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
     bool within = bc_shield_encloses(cls, a);
     if (within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     *facing = bc_shield_trace(cls, a, b, local);
-    if (*facing >= 0 && facing_holds(target, cls, *facing)) return BC_STRIKE_SHIELD;
+    if (*facing >= 0 && facing_holds(target, cls, *facing, within)) return BC_STRIKE_SHIELD;
     if (!within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     return BC_STRIKE_NONE;
 }
