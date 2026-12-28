@@ -194,7 +194,7 @@ original's server too (o3: 0x400C007F, listed from the restart at 608 s to the n
 Why: the client's restart (MultiplayerGame::DeletePlayerShipsAndTorps) walks the set's
 list of ships by index while each delete takes one out of that very list
 (SetObjectTable::GetObjects returns the list, not a copy), so the ship after each deleted
-one is passed over. With two to four ships listed exactly the second stays: so it was at
+one is passed over (the list's old tail is read again, so with two ships none stays). With three or four ships listed exactly the second stays: so it was at
 each of 20 restarts compared in the hour runs, original (o2, o3) and ours. With five or
 more, every other one of the first stays. A fault of the stock client; any server's
 restart meets it.

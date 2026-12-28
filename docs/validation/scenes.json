@@ -4542,5 +4542,168 @@
     }
    ]
   }
+ ],
+ "ghostrejoin": [
+  {
+   "version": 1,
+   "about": "A round restart leaves Beta's ship on Alpha's screen: the original client passes over the second ship of its list while it removes them. Beta then leaves and is back, its ships numbered from the start again, as another class, and fires at Alpha. Server of ours: two player seats. Not graded: what does Alpha list, and does Alpha's game live?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 13,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {},
+    "seats": 2
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 8,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta choosing",
+     "watch": 2,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 6",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "A round restart leaves Beta's ship on Alpha's screen: the original client passes over the second of three ships in its list while it removes them (a third, a bot, is needed: with two none stays). Beta then leaves and is back, its ships numbered from the start again, as another class, and fires at Alpha. Server of ours: three player seats. Not graded: what does Alpha list, and does Alpha's game live?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 13,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {},
+    "seats": 3
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "crowd 1 260 galaxy 0,-120,0",
+     "watch": 3,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 8,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta choosing",
+     "watch": 2,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 6",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
