@@ -11,8 +11,8 @@ each of 1, 2 and 3 hours twice on ours and once on the original, and hosts start
 cycle at different places. --plan prints that as one line of JSON and flies nothing.
 
 PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
-watches (A/client) and, for the original, its server (A/dedi). B is for a second client
-to come and is not used yet. While it flies, FOLDER/state.json says every half minute how it stands. FOLDER is made
+watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
+one is the second: it joins, quits and comes back all session long. While it flies, FOLDER/state.json says every half minute how it stands. FOLDER is made
 and ends with session.json (what was flown,
 with what, and why it ended), crash reports and records.zip. The captains' whole traffic
 is kept only when there was a finding.
@@ -139,7 +139,11 @@ def main(argv=None):
                "--round", str(0 if server == "original" else ROUND)]
     if server == "original":
         options += ["--original", labs[0]]
+    second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
+    if second:
+        options += ["--second", labs[1]]
     facts.update({"build": build, "undrawn": True, "speed": 1,
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1),
                   "round minutes": int(options[options.index("--round") + 1]),
                   "began": int(time.time())})
 
@@ -173,15 +177,19 @@ def main(argv=None):
         status = 1 if status == 0 else status
         why = why if status != 1 else f"{why}; no captain ever flew"
     crashes = []
-    for role in ("client", "dedi"):             # the game's own reports, of this session
-        report = os.path.join(labs[0], role, "stbc.RPT")
+    reports = [("client", labs[0]), ("dedi", labs[0])]
+    if second:
+        reports.append(("second", labs[1]))
+    for role, lab in reports:                   # the game's own reports, of this session
+        report = os.path.join(lab, "client" if role == "second" else role, "stbc.RPT")
         if os.path.exists(report) and os.path.getmtime(report) >= began:
             crashes.append(role)
             with open(report, "rb") as f, \
                     open(os.path.join(a.out, f"{role}-stbc.rpt"), "wb") as out:
                 out.write(f.read())
     findings = ([why] if status == 1 else []) + \
-        [f"{total[k]} x {k}" for k in ("watcher lost", "dropped unasked", "errors")
+        [f"{total[k]} x {k}" for k in ("watcher lost", "second lost", "dropped unasked",
+                                       "errors")
          if total.get(k)] + [f"the {role}'s game left a crash report" for role in crashes]
     path = os.path.join(a.out, "state.json")
     if os.path.exists(path):
