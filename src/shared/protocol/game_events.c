@@ -301,17 +301,6 @@ bool bc_parse_collision_effect(const u8 *payload, int len,
     return true;
 }
 
-/*
- * Ship blob header (inside ObjCreateTeam)
- *
- * Wire format (from packet captures of real BC 1.1 client):
- *   [prefix:4 bytes][object_id:i32][species_id:u8][pos:3xf32]...
- *
- * The 4-byte prefix (observed: 08 80 00 00) purpose is unknown.
- * species_id is a u8 (observed values 0x01, 0x05 matching registry indices 1-16).
- *
- * Minimum: 4+4+1+12 = 21 bytes
- */
 bool bc_event_message_is_stock(const u8 *payload, int len)
 {
     /* [op][class:4][event:4][source:4][dest:4][what the class adds] */
@@ -346,6 +335,17 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     return has_cls == cls && (event == 0 || has_event == event);
 }
 
+/*
+ * Ship blob header (inside ObjCreateTeam)
+ *
+ * Wire format (from packet captures of real BC 1.1 client):
+ *   [prefix:4 bytes][object_id:i32][species_id:u8][pos:3xf32]...
+ *
+ * The 4-byte prefix (observed: 08 80 00 00) purpose is unknown.
+ * species_id is a u8 (observed values 0x01, 0x05 matching registry indices 1-16).
+ *
+ * Minimum: 4+4+1+12 = 21 bytes
+ */
 bool bc_parse_ship_blob_header(const u8 *blob, int len,
                                 bc_ship_blob_header_t *out)
 {
