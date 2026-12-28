@@ -1728,5 +1728,57 @@
       {"do": "host condition Starbase 0 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []},
       {"do": "host condition Starbase 40000 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []}
     ]
-  }]
+  }],
+ "silentflight": [
+  {
+   "version": 1,
+   "about": "Beta flies off at half impulse and its game is then ended without a word (drop). What Alpha and the server go on showing of the ship until it is taken out. Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 30 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 50",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": [
+      
+     ]
+    },
+    {
+     "do": "drop Beta",
+     "watch": 10,
+     "answer": "gone",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
