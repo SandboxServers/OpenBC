@@ -2,25 +2,26 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**6 of 340 checks are closed.** 170 runs are on record.
+**6 of 340 checks are closed.** 185 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
-| M1 Host compatibility | 35 | 27 | 5 | 2 |  |  |  | 1 |
+| M1 Host compatibility | 35 | 22 | 9 | 2 | 1 |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 5 | 1 |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **276** | **55** | **4** | **2** | **1** |  | **2** |
+| **All** | **340** | **271** | **59** | **4** | **3** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| HOST-10 | Enumerate allowed server and player names including spaces, accents and longest UI input | 2b93227 | Three pairs (q8 to q10): a name of 57 letters, spaces and an accent shows 32 letters on the original and 30 on ours. Ours cuts the stored name and what it passes to the other players; what the original sends there has not been captured. Server names not tried |  |
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 1b76482 | Hull falls as on the original but the inside does not: in the full match d1 to d3, 29 s after the first attack the Sovereign's warp core is at 4 to 6 percent on the original and 20 to 25 on ours, and the first kill takes 31 to 32 s there and 79 to 82 s on ours (measured by Astra). Coarse hull shapes, which kept shots from the systems inside, were fixed before that build | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
@@ -43,6 +44,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| HOST-05 | Query basic, info, rules, players and combined status on each lobby transition | 2b93227 | Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09) |  |
+| HOST-06 | Query after slot holes, rename, same names, respawn and departure | 2b93227 | Three pairs (q8 to q10): two of one name (the second gets a 1), the first leaving, another taking the free seat: count, names and order the same, and Dedicated Server gone from the first player on. Respawn not flown; the answer holds no scores or teams |  |
+| HOST-07 | Advertise every system, game type, password state and finite or unlimited time | ccdd4f8 | All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only |  |
+| HOST-13 | Send a query with several keys, one with echo, one with secure and a key together, one unknown, and one whose answer passes 1350 bytes | 2b93227 | Several keys, echo, secure alone and with keys, unknown, a key without its closing backslash and packets (four numbered parts): the same answers as the original in three pairs (q8 to q10). An answer past 1350 bytes takes a fuller lobby than was flown; ours splits it in tests/test_gamespy.c |  |
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet. Losing the host: in three pairs (d2 to d4, tools/stock_door.py) both clients end the same way on both servers within a second (status 4, boot reason 0, round over) | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
@@ -76,7 +81,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
-| HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
+| HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
@@ -120,23 +125,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| g6-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g1-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g4-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g5-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g6-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| p1-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| p2-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
-| p3-drain | POWER-02 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
-| q1-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q2-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q3-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| q4-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
-| p1-join | JOIN-05 | 2026-12-27 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
 | p2-join | JOIN-05 | 2026-12-27 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
 | p3-join | JOIN-05 | 2026-12-27 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
 | p1-join | JOIN-18 | 2026-12-27 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
 | p2-join | JOIN-18 | 2026-12-27 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
 | p3-join | JOIN-18 | 2026-12-27 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
+| q8-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
+| q9-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
+| q10-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
+| s1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
+| s2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
+| s3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
+| k1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
+| k2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
+| k3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
+| u1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
+| u2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
+| u3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
+| q8-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
+| q9-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
+| q10-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
