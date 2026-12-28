@@ -28,6 +28,7 @@ typedef struct {
 /* What a bot may fire */
 #define BOT_PHASERS   1
 #define BOT_TORPEDOES 2
+#define BOT_PULSES    4
 
 /* A ship to shoot at */
 typedef struct {
@@ -49,7 +50,14 @@ typedef struct {
     bc_vec3_t dodge;              /* the way clear of it */
     bc_vec3_t sent_abs;           /* last absolute position sent */
     bot_behavior_t behavior;
-    int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES */
+    int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES */
+    f32 phaser_range, torpedo_range;    /* opens fire within these */
+    int volley;                   /* tubes to have ready before the first; 0 = any */
+    bool in_volley;
+    int aim_sub;                  /* subsystem of the target aimed at, -1 = its hull */
+    bool cloak_on;                /* the cloak is switched on */
+    f32 pulse_speed;              /* of this ship's bolts, 0 = no cannons */
+    f32 pulse_wait[BC_MAX_SUBSYSTEMS];  /* before a cannon may fire again */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     bool holding;                 /* phasers are being held on their target */
     f32 tube_wait;                /* seconds before another tube may fire */
@@ -73,6 +81,10 @@ int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
 
 /* Fly for dt seconds. target may be NULL. */
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
+
+/* What bot_ship_fly does once it knows where to: turn to `aim`, take up `wanted`
+ * speed and move, clear of ships if it is dodging one. */
+void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt);
 
 /* Before that: is a ship too near for one that attacks, and where to turn. */
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);
@@ -105,6 +117,9 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
  * torpedo. */
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx);
+
+/* Are enough tubes loaded to start a volley? */
+bool bot_ship_volley_ready(const bot_ship_t *s);
 
 /* How far a ship's hull reaches, about, for telling when two touch. */
 f32 bot_hull_reach(const bc_ship_class_t *cls);
