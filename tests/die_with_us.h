@@ -27,6 +27,8 @@
 #  include <signal.h>
 #  include <sys/event.h>
 #  include <sys/types.h>
+#  include <sys/wait.h>
+#  include <time.h>
 #  include <unistd.h>
 #endif
 
@@ -77,7 +79,17 @@ static inline void bc_test_watch_child(pid_t child)
 {
 #ifdef __APPLE__
     pid_t test = getpid();
-    if (fork() != 0) return;
+    pid_t between = fork();             /* ends at once, so that nobody is left to collect */
+    if (between != 0) {
+        if (between > 0)
+            while (waitpid(between, NULL, 0) < 0 && errno == EINTR) { }
+        else
+            kill(child, SIGKILL);       /* nobody would watch it: let the test fail */
+        return;
+    }
+    pid_t watcher = fork();
+    if (watcher < 0) kill(child, SIGKILL);
+    if (watcher != 0) _exit(0);
     setsid();                           /* a signal to the test's group spares it */
     for (int fd = 0; fd < 1024; fd++) close(fd);
     int kq = kqueue();
@@ -91,7 +103,11 @@ static inline void bc_test_watch_child(pid_t child)
     if (kevent(kq, &ask, 1, NULL, 0, NULL) != 0) _exit(0);
     while (kevent(kq, NULL, 0, &got, 1, NULL) < 1)
         if (errno != EINTR) _exit(0);
-    if ((pid_t)got.ident == test) kill(child, SIGKILL);
+    if ((pid_t)got.ident == test) {
+        /* Not if it has ended as well: its number may be another's by now. */
+        const struct timespec now = { 0, 0 };
+        if (kevent(kq, NULL, 0, &got, 1, &now) < 1) kill(child, SIGKILL);
+    }
     _exit(0);
 #else
     (void)child;

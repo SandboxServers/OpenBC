@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import scenes  # noqa: E402
 import stock_controls  # noqa: E402
 import test_world_check  # noqa: E402
+import world_check  # noqa: E402
+
+# the made-up records carry four systems, whatever the ship
+world_check.WHOLE = dict.fromkeys(world_check.WHOLE, 4)
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
@@ -380,6 +384,7 @@ RECORDS = [     # name, run.json, verdict
      MATCHED),
     ("at speed, one too slow",
      lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+    ("too slow, whatever is said of the speed", record(**{"kept up": False}), NO_COMPARISON),
     ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
      NO_COMPARISON),
     ("another reference build and a host error",

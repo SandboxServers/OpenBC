@@ -110,7 +110,7 @@ typedef struct {
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
-#define BC_HULL_MAX_CELLS (48 * 80 * 96)
+#define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
 #define BC_HULL_MAX_POINTS (1 << 15)
 typedef struct {

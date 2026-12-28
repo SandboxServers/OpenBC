@@ -2148,6 +2148,20 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         } else {
             LOG_INFO("game", "%s spawned object", peer_name(peer_slot));
         }
+        /* The third byte of a ship's create is its sender's player number. Clients act on
+         * it unchecked: a ship in the host's name (1) hangs a stock client, and the
+         * original's host too. So it goes out as the sender's own, whatever was sent. */
+        u8 owned[sizeof(peer->spawn_payload)];
+        const u8 own_number = (u8)bc_player_id_of(&g_player_ids, peer_slot);
+        if (header_ok && hdr.has_team && hdr.team_id != own_number) {
+            if (payload_len > (int)sizeof(owned)) break;
+            LOG_WARN("cheat", "slot=%d ship created for player %d, sent on as its own",
+                     peer_slot, hdr.team_id);
+            memcpy(owned, payload, (size_t)payload_len);
+            owned[2] = own_number;
+            payload = owned;
+        }
+
         /* Cache the spawn payload so we can forward it to late joiners */
         if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
@@ -2172,19 +2186,9 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             if (cidx >= 0) {
                 const bc_ship_class_t *cls =
                     bc_registry_get_ship(&g_registry, cidx);
-                /* Real clients put their player number here, and tell their team by a
-                 * message of its own (0x41) before the ship. */
-                u8 team_id = (header_ok && hdr.has_team) ? hdr.team_id : 0;
-                if (header_ok && hdr.has_team && team_id < 2) {
-                    if (!peer->has_ship) {
-                        g_player_teams[peer_slot] = team_id;
-                    } else {
-                        LOG_WARN("cheat",
-                                 "slot=%d ObjCreateTeam team=%d ignored "
-                                 "(already has ship)",
-                                 peer_slot, team_id);
-                    }
-                }
+                /* Clients tell their team by a message of its own (0x41) before the
+                 * ship; the byte in the create is their player number. */
+                u8 team_id = own_number;
                 bc_ship_init(&peer->ship, cls, cidx,
                              bhdr.object_id,
                              (u8)peer_slot, team_id);
@@ -2464,15 +2468,8 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     /* Parse transport envelope */
     bc_packet_t pkt;
     if (!bc_transport_parse(data, len, &pkt)) {
-        {
-            char hex[128];
-            int hpos = 0;
-            for (int j = 0; j < len && hpos < 120; j++)
-                hpos += snprintf(hex + hpos, (size_t)(sizeof(hex) - hpos),
-                                  "%02X ", data[j]);
-            LOG_DEBUG("net", "Transport parse failed: len=%d decrypted=[%s]",
-                      len, hex);
-        }
+        /* Not what is in it: it may be somebody's password. */
+        LOG_DEBUG("net", "Transport parse failed: len=%d", len);
         return;
     }
 

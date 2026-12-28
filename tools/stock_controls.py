@@ -166,7 +166,7 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0)] if getattr(a, "lose", 0.0) else a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
                 {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
@@ -369,13 +369,14 @@ def run(a):
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
         return None
 
-    def crowd(count, seconds, ship, at):
-        """Bots, Gamma and on, that leave by themselves."""
+    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
+        """Bots, the name and on, that leave by themselves."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
+                "--from", address, "--name", name, "--count", str(count),
+                *(["--team", str(team)] if team is not None else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -405,9 +406,10 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
-        if a.link or a.tap:                     # the players go through it, the server not
+        lose = getattr(a, "lose", 0.0)
+        if a.link or a.tap or lose:             # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), record=path(
+            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), lose=lose / 100, record=path(
                 "wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = join_alpha()
@@ -481,7 +483,7 @@ def run(a):
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
                 print(f"{words[1]} was out of the list after {step['gone after']} s")
                 answer = "gone" if out else "never gone"
-            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z]
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
             elif words[0] == "query":
@@ -1081,7 +1083,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if any(x.get("speed") and x.get("kept up") is not True for x in about if x):
+    if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
+           for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
     for run, x in zip(names, about):
         if x and x.get("not judged"):
@@ -1169,7 +1172,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
                                            list(present(scene, True)),
-                                           about[0].get("other") == "bot")
+                                           about[0].get("other") == "bot",
+                                           world_check.kinds_of(scene))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
@@ -1206,6 +1210,8 @@ def main():
                     help="let the games have Windows' own clocks (needs --launcher)")
     ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
                     help="packets are this many ms late, not all equally, as on a network")
+    ap.add_argument("--lose", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets are lost, each way")
     ap.add_argument("--tap", action="store_true",
                     help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
@@ -1237,7 +1243,7 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.manual or
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or a.manual or
                                   a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --own-clock and --manual")

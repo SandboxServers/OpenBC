@@ -204,10 +204,11 @@ test: $(TEST_BIN)
 	@pass=0; fail=0; \
 	for t in $(TEST_BIN); do \
 		printf "  %-40s " "$$(basename $$t)"; \
-		if $$t > /dev/null 2>&1; then \
+		if $$t > $(BUILD)/tests/said.txt 2>&1; then \
 			echo "PASS"; pass=$$((pass+1)); \
 		else \
-			echo "FAIL"; $$t; fail=$$((fail+1)); \
+			echo "FAIL (exit $$?), and said:"; cat $(BUILD)/tests/said.txt; \
+			fail=$$((fail+1)); \
 		fi; \
 	done; \
 	echo "=== $$pass passed, $$fail failed ===";\

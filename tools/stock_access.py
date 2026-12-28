@@ -59,7 +59,7 @@ class Door(Table):
         try:
             return self.start_server(password)
         except BaseException:
-            self.remove_banlist()       # no __exit__ follows a failed __enter__
+            self.__exit__()             # none follows a failed __enter__
             raise
 
     def start_server(self, password):
@@ -69,7 +69,6 @@ class Door(Table):
                                                   a.launcher, self.system,
                                                   password=password))
             if not self.dedi.state("hosting", 60):
-                self.__exit__()
                 raise SystemExit("the original server did not start")
             return self
         self.start_ours(*(["--password", password] if password else

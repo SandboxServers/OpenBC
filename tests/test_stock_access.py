@@ -34,6 +34,30 @@ def main():
                 results.append(came == "no game" and not os.path.exists(listed))
                 print("ok  " if results[-1] else f"FAIL ({came})", attempt)
                 a.out += "-again"
+
+            class Game:                 # one that is interrupted while it starts
+                open = False
+
+                def __enter__(self):
+                    Game.open = True
+                    return self
+
+                def __exit__(self, *_):
+                    Game.open = False
+
+                def state(self, *_):
+                    raise KeyboardInterrupt
+
+            stock_lab.dedi = lambda *_, **__: Game()
+            try:
+                with stock_access.Door(a, 3):
+                    came = "started"
+            except KeyboardInterrupt:
+                came = "interrupted"
+            results.append(came == "interrupted" and not Game.open
+                           and not os.path.exists(listed))
+            print("ok  " if results[-1] else f"FAIL ({came}, {Game.open})",
+                  "an interrupted start closes its game")
     finally:
         stock_lab.dedi = real
     print(f"{sum(results)}/{len(results)} passed")

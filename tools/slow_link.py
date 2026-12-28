@@ -33,6 +33,9 @@ class Link:
         # line by line: a run that is cut short keeps what was seen up to then
         self.record = open(record, "w", buffering=1, encoding="ascii",
                            newline="\n") if record else None
+        # and what comes out at the other end, when it does: the same lines
+        self.delivered = open(record + ".delivered", "w", buffering=1, encoding="ascii",
+                              newline="\n") if record else None
         self.on = True
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -47,19 +50,21 @@ class Link:
             s.close()
         if self.record:
             self.record.close()
+            self.delivered.close()
 
-    def note(self, way, player, data):
-        if self.record:
-            self.record.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
-                              f"{data.hex()}\n")
+    def note(self, way, player, data, into=None):
+        into = into or self.record
+        if into:
+            into.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
+                       f"{data.hex()}\n")
 
-    def later(self, sock, data, to):
+    def later(self, sock, data, to, way, player):
         if self.lose and self.random.random() < self.lose:
             self.lost += 1
             return
         self.passed += 1
         due = time.perf_counter() + self.random.uniform(self.least, self.most)
-        heapq.heappush(self.late, (due, self.passed, sock, data, to))
+        heapq.heappush(self.late, (due, self.passed, sock, data, to, way, player))
 
     def run(self):
         while self.on:
@@ -72,7 +77,7 @@ class Link:
                     continue
                 if sock is not self.front:
                     self.note("S>C", self.owners[sock], data)
-                    self.later(self.front, data, self.owners[sock])
+                    self.later(self.front, data, self.owners[sock], "S>C", self.owners[sock])
                     continue
                 if came_from not in self.players:
                     own = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -80,9 +85,11 @@ class Link:
                     self.players[came_from] = own
                     self.owners[own] = came_from
                 self.note("C>S", came_from, data)
-                self.later(self.players[came_from], data, self.server)
+                self.later(self.players[came_from], data, self.server, "C>S", came_from)
             while self.late and self.late[0][0] <= time.perf_counter():
-                _, _, sock, data, to = heapq.heappop(self.late)
+                _, _, sock, data, to, way, player = heapq.heappop(self.late)
+                if self.delivered:
+                    self.note(way, player, data, self.delivered)
                 try:
                     sock.sendto(data, to)
                 except OSError:
