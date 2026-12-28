@@ -1038,6 +1038,36 @@ TEST(an_owed_removal_is_dropped_when_its_number_is_used_again)
     ASSERT_EQ_INT(sent_then, 0);
 }
 
+/* The same when the wreck still burns where the new ship appears. */
+TEST(a_wreck_without_room_is_not_removed_under_its_successor)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    lose_seat_one(bc_make_ship_id(0));
+    fill(q, BC_RELIABLE_MAX_ENTRIES - 2);
+
+    bc_ship_state_t ship;
+    u8 msg[512];
+    const u8 number = (u8)bc_player_id_take(&g_player_ids, 1, 0);
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, number);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "New",
+                                   g_system_table[g_system_index].key, msg, sizeof(msg));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    g_peers.peers[1].has_ship = false;
+    g_peers.peers[1].object_id = -1;
+    bc_handle_payload(1, msg, len);
+    bc_reliable_clear(q);
+    bc_wrecks_tick();
+    const int sent_then = removals_queued(q);
+    wreck_done(q);
+    ASSERT(len > 3);
+    ASSERT_EQ_INT(sent_then, 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -1070,4 +1100,5 @@ TEST_MAIN_BEGIN()
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);
     RUN(a_wreck_removal_leaves_room_for_a_creation);
     RUN(an_owed_removal_is_dropped_when_its_number_is_used_again);
+    RUN(a_wreck_without_room_is_not_removed_under_its_successor);
 TEST_MAIN_END()

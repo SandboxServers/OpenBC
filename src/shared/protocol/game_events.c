@@ -2,6 +2,7 @@
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
 #include "openbc/game_builders.h"
+#include "openbc/ship_data.h"
 #include <string.h>
 
 /*
@@ -322,7 +323,9 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     /* The receiver keeps the sender's event number for these two */
     case BC_OP_REPAIR_PRIORITY:  cls = 0x010C; size = 21; event = 0x00800076; break;
     case BC_OP_SET_PHASER_LEVEL: cls = 0x0105; size = 18; event = 0x008000E0; break;
-    case BC_OP_TORP_TYPE_CHANGE: cls = 0x0105; size = 18; break;
+    case BC_OP_TORP_TYPE_CHANGE:
+        if (len != 18 || payload[17] >= BC_MAX_AMMO_TYPES) return false;
+        cls = 0x0105; size = 18; break;
     /* No stock client sends these: nothing in the original subscribes the two
      * senders, and only a host draws damage (0x29). */
     case BC_OP_ADD_REPAIR_LIST:
@@ -336,6 +339,34 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     u32 has_event = (u32)payload[5] | (u32)payload[6] << 8 |
                     (u32)payload[7] << 16 | (u32)payload[8] << 24;
     return has_cls == cls && (event == 0 || has_event == event);
+}
+
+/* Whether a length and the name bytes it counts, at *at, lie within the message. */
+static bool counted_name_fits(const u8 *payload, int len, int *at)
+{
+    if (*at >= len || payload[*at] > 127 || *at + 1 + payload[*at] > len) return false;
+    *at += 1 + payload[*at];
+    return true;
+}
+
+bool bc_message_is_whole(const u8 *payload, int len)
+{
+    if (len < 1) return false;
+    switch (payload[0]) {
+    case BC_MSG_CHAT:               /* [op][player:4][length:2][text] */
+    case BC_MSG_TEAM_CHAT:
+        return len >= 7 && len == 7 + ((int)payload[5] | (int)payload[6] << 8);
+    case BC_MSG_TEAM_MESSAGE:       /* [op][player:4][team] */
+        return len == 6;
+    case BC_OP_OBJ_CREATE_TEAM: {
+        /* [op][seat][player], then the ship: class, number, species, place (12),
+         * turn (16) and speed (7); its name and its system's, each counted */
+        int at = 3 + 44;
+        return counted_name_fits(payload, len, &at) && counted_name_fits(payload, len, &at);
+    }
+    default:
+        return true;
+    }
 }
 
 /*

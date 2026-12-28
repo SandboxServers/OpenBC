@@ -650,20 +650,26 @@ void bc_clear_seat_wreck(int slot)
     g_due[slot] = 0;
 }
 
+/* A removal still owed under a ship's number would delete the ship itself. */
+static void forget_owed(i32 object_id)
+{
+    for (int w = 0; w < WRECKS_OWED; w++)
+        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+}
+
 /* Before a ship is announced. */
 static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
                               const bc_ship_class_t *cls)
 {
     if (!g_clear_wrecks) return;
-    /* A removal still owed under this ship's number would delete the ship itself. */
-    for (int w = 0; w < WRECKS_OWED; w++)
-        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+    forget_owed(object_id);
     send_owed_removals();
 
     if (!g_wrecks[slot].object_id || g_wrecks[slot].gone <= g_game_time) return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
+    forget_owed(object_id);     /* whoever had no room for it just now goes without */
 }
 
 /* When a wreck's explosion ends the original puts its Warp Core and then its Shield
@@ -1911,7 +1917,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
-    if (!bc_event_message_is_stock(payload, payload_len)) {
+    if (!bc_event_message_is_stock(payload, payload_len) ||
+        !bc_message_is_whole(payload, payload_len)) {
         if (first_drop(peer_slot, opcode))
             LOG_WARN("cheat", "slot=%d sent 0x%02X (len=%d) as no stock game does, "
                      "dropped (said once)", peer_slot, opcode, payload_len);
@@ -2117,6 +2124,13 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             ? bc_registry_get_ship(&g_registry, peer->class_index) : NULL;
         if (cls && bc_parse_torpedo_type_change(payload, payload_len, &slot) &&
             slot < BC_MAX_AMMO_TYPES) {
+            /* Only a kind the ship carries. */
+            if (cls->torpedo_types[slot] == 0) {
+                if (first_drop(peer_slot, opcode))
+                    LOG_WARN("cheat", "slot=%d chose a torpedo type its ship lacks, "
+                             "dropped (said once)", peer_slot);
+                break;
+            }
             bc_combat_switch_torpedo_type(&peer->ship, cls, slot);
             LOG_INFO("combat", "%s loads torpedo type %d",
                      peer_name(peer_slot), slot);

@@ -184,7 +184,7 @@ static void lab_pump(int ms)
 /* The ship of the player on client i, who sits in that seat (from 0). */
 static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
-    u8 blob[21], msg[64];
+    u8 blob[46], msg[64];       /* two empty names at the end */
     i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
