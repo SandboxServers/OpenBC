@@ -301,6 +301,40 @@ bool bc_parse_collision_effect(const u8 *payload, int len,
     return true;
 }
 
+bool bc_event_message_is_stock(const u8 *payload, int len)
+{
+    /* [op][class:4][event:4][source:4][dest:4][what the class adds] */
+    u32 cls, event = 0;
+    int size;
+    bool longer = false;
+    if (len < 1) return false;
+    switch (payload[0]) {
+    case BC_OP_START_FIRING:     cls = 0x8128; size = 25; break;
+    case BC_OP_STOP_FIRING:
+    case BC_OP_START_CLOAK:
+    case BC_OP_STOP_CLOAK:       cls = 0x0101; size = 17; break;
+    case BC_OP_STOP_FIRING_AT:   cls = 0x010C; size = 21; break;
+    case BC_OP_SUBSYS_STATUS:    cls = 0x0104; size = 18; break;
+    case BC_OP_START_WARP:       cls = 0x812A; size = 17; longer = true; break;
+    /* The receiver keeps the sender's event number for these two */
+    case BC_OP_REPAIR_PRIORITY:  cls = 0x010C; size = 21; event = 0x00800076; break;
+    case BC_OP_SET_PHASER_LEVEL: cls = 0x0105; size = 18; event = 0x008000E0; break;
+    case BC_OP_TORP_TYPE_CHANGE: cls = 0x0105; size = 18; break;
+    /* No stock client sends these: nothing in the original subscribes the two
+     * senders, and only a host draws damage (0x29). */
+    case BC_OP_ADD_REPAIR_LIST:
+    case BC_OP_CLIENT_EVENT:
+    case BC_OP_EXPLOSION:        return false;
+    default:                     return true;
+    }
+    if (longer ? len < size : len != size) return false;
+    u32 has_cls = (u32)payload[1] | (u32)payload[2] << 8 |
+                  (u32)payload[3] << 16 | (u32)payload[4] << 24;
+    u32 has_event = (u32)payload[5] | (u32)payload[6] << 8 |
+                    (u32)payload[7] << 16 | (u32)payload[8] << 24;
+    return has_cls == cls && (event == 0 || has_event == event);
+}
+
 /*
  * Ship blob header (inside ObjCreateTeam)
  *
@@ -320,11 +354,10 @@ bool bc_parse_ship_blob_header(const u8 *blob, int len,
     bc_buffer_t buf;
     bc_buf_init(&buf, (u8 *)blob, (size_t)len);
 
-    /* Skip 4-byte prefix */
-    u8 skip;
-    for (int i = 0; i < 4; i++) {
-        if (!bc_buf_read_u8(&buf, &skip)) return false;
-    }
+    /* The object's class, a ship's: a game that gets another one, or one it does not
+     * have, builds the wrong thing or nothing and uses it unchecked */
+    i32 cls;
+    if (!bc_buf_read_i32(&buf, &cls) || cls != 0x8008) return false;
 
     if (!bc_buf_read_i32(&buf, &out->object_id)) return false;
 
