@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 16 | 18 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 7 | 26 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 8 | 25 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **144** | **172** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **145** | **171** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -144,7 +144,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: one client delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
-| END-06 | Contributor leaves, switches team, changes ship or dies before victim | The one who did damage leaves or dies before the victim: same score messages (contribleaves, contribdies 1, three pairs each). Not tried: changing team or ship first, three players. |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
@@ -261,11 +260,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| sb-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sc-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
-| sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
-| sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
+| sb-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | WITHDRAWN, closes nothing: Beta never hit Alpha (shields 100 throughout, no contributor in any score message), so no damage by anybody was there to score |
+| sc-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | WITHDRAWN, closes nothing: Beta never hit Alpha (shields 100 throughout, no contributor in any score message), so no damage by anybody was there to score |
+| sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | WITHDRAWN, closes nothing: Beta never hit Alpha (shields 100 throughout, no contributor in any score message), so no damage by anybody was there to score |
+| sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | WITHDRAWN, closes nothing: Beta never hit Alpha (shields 100 throughout, no contributor in any score message), so no damage by anybody was there to score |
+| sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | WITHDRAWN, closes nothing: Beta never hit Alpha (shields 100 throughout, no contributor in any score message), so no damage by anybody was there to score |
 | en31-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
 | en33-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
 | en35-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
