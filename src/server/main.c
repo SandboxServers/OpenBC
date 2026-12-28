@@ -948,7 +948,8 @@ int main(int argc, char **argv)
                     bool shielded = bc_cloak_shields_active(&p->ship);
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
-                    if (!shielded && bc_cloak_shields_active(&p->ship))
+                    /* Not under a ship whose owner still says it is cloaked. */
+                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
                         bc_cloak_switches_shields(&p->ship, cls, true);
 
                     /* Repair, three times a second like the weapons: a ship that burns is

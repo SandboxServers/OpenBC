@@ -1166,9 +1166,13 @@ TEST(a_shot_ends_the_cloak_for_everyone)
         lab_pump(200);
         CHECK(seen(1, 0)->cloak_bit == 0);
     }
+    /* The server's cloak is over, but the shields wait for the owner's word. */
+    lab_pump((int)((BC_CLOAK_TRANSITION_TIME + BC_CLOAK_SHIELD_DELAY) * 1000.0f));
+    CHECK(g_switches[1].n == 2);
     /* A proper new cloak is one again. */
     CHECK(send_cloak_bit(0, false));
-    lab_pump(200);
+    EVENTUALLY(g_switches[1].n == 4);
+    CHECK(g_switches[1].on[2] == 0 && g_switches[1].on[3] == 1);
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
 cleanup:

@@ -1461,7 +1461,9 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
         }
         ship->cloak_requested = ship->cloak_said = su->cloaked;
         announce_switch(system_of_type(ship, cls, "cloak"), su->cloaked);
-        if (su->cloaked) bc_cloak_switches_shields(ship, cls, false);
+        /* Back already if the server saw the cloak end before the owner said so. */
+        if (su->cloaked || bc_cloak_shields_active(ship))
+            bc_cloak_switches_shields(ship, cls, !su->cloaked);
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");
     }
