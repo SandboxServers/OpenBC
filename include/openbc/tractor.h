@@ -31,6 +31,10 @@ bool bc_tractor_hold(bc_ship_state_t *ship, const bc_ship_class_t *cls,
 /* Let go. */
 void bc_tractor_release(bc_ship_state_t *ship);
 
+/* A ship's beams only hold and hurt what its sensors show it. They see far beyond
+ * any beam, unless they are off, get no power or are too damaged. */
+bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 /* Is the system there, on, and not too damaged? One that is not lets go for good. */
 bool bc_tractor_works(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 

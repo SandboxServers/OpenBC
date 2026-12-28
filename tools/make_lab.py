@@ -15,7 +15,7 @@ import sys
 GAMES = ("dedi", "client", "client2")
 SHARED = ("data", "sfx")                    # folders never written to
 SHARED_FILES = ("stbc.exe", "Mss32.dll", "binkw32.dll")
-NOT_COPIED = ("pilot.cfg", "orders.cfg", "stbc.rpt", "screen shots")
+NOT_COPIED = ("pilot.cfg", "orders.cfg", "lab.lock", "stbc.rpt", "screen shots")
 
 
 def make(old, new):

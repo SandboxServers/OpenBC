@@ -416,6 +416,8 @@ def run(a):
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                    # player seats; --max counts the server's own too
+                    *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
@@ -1325,6 +1327,8 @@ def main():
         return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
+    if not slow_link.possible(a.lose / 100, a.burst):
+        ap.error("so much loss cannot come in runs that short: a longer --burst")
     a.scene = a.scene or "controls"
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]

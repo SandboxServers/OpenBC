@@ -444,9 +444,15 @@ static void check_limit_after_kill(void)
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
+/* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
+static bool g_losing_a_leaver;
+
 static void process_ship_kill(int killer_slot, int victim_slot)
 {
-    if (g_game_ended) return;
+    /* The original's dedicated host is not sent its own end of the round, so it goes on
+     * counting: who leaves with a ship after it still has one death more, and everybody
+     * is told (measured, three pairs). Other losses after the end are not measured. */
+    if (g_game_ended && !g_losing_a_leaver) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -550,6 +556,70 @@ static void send_team_chat(int sender_slot, const u8 *payload, int len)
     }
 }
 
+/* A trial, off unless OPENBC_CLEAR_WRECK is set. A new ship can meet its seat's last
+ * wreck still burning on another's screen (docs/validation/world-consistency.md), on
+ * the original too:
+ * - under the same number (a newcomer counts its ships afresh) its creation is ignored
+ *   there, and the ship is never seen. A client destroys a deleted object only some
+ *   time after the message, so this wreck goes when the seat is given out;
+ * - appearing where the wreck is, it is pushed off and stays wrong for minutes. The
+ *   others are told to delete the wreck before they hear of the new ship.
+ * The original does neither. */
+#define WRECK_LATE 3.0f         /* seconds; a viewer may hear of the death that late */
+
+static struct {
+    i32       object_id;
+    bc_vec3_t pos;
+    f32       radius;
+    f32       gone;             /* game time by which no screen burns it */
+    u32       told;             /* bit per seat: who had the ship when it was lost */
+} g_wrecks[BC_SHIP_SLOTS];
+
+static bool clear_wreck_wanted(void)
+{
+    static int wanted = -1;
+    if (wanted < 0) wanted = getenv("OPENBC_CLEAR_WRECK") != NULL;
+    return wanted;
+}
+
+static void delete_wreck(int slot, const char *why)
+{
+    u8 msg[8];
+    int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
+    if (len <= 0) return;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if ((g_wrecks[slot].told >> i & 1u) &&
+            (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
+            g_wrecks[slot].told &= ~(1u << i);
+    LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
+             slot, (unsigned)g_wrecks[slot].object_id, why,
+             g_wrecks[slot].gone - WRECK_LATE - g_game_time);
+    /* Whoever could not be told is tried again at the next occasion. */
+    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+}
+
+void bc_forget_seat_wrecks(int slot)
+{
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
+}
+
+void bc_clear_seat_wreck(int slot)
+{
+    if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
+        g_wrecks[slot].gone > g_game_time)
+        delete_wreck(slot, "seat given out");
+}
+
+static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cls)
+{
+    if (!clear_wreck_wanted() || !g_wrecks[slot].object_id ||
+        g_wrecks[slot].gone <= g_game_time)
+        return;
+    if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
+        (g_wrecks[slot].radius + cls->radius) * 1.25f)
+        delete_wreck(slot, "in the new ship's place");
+}
+
 /* A ship was destroyed, by the ship of killer_slot or, with -1, by nobody. As on a
  * stock server everyone is told of the explosion, the score and then of the systems
  * lost since hp_before that were not on the repair list. No Explosion (0x29) and no DestroyObject (0x14): the event shows the
@@ -568,6 +638,15 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         expl, sizeof(expl), 0, peer->ship.object_id,
         killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0, seconds);
     if (len > 0) bc_send_to_all(expl, len, true);
+
+    g_wrecks[slot].object_id = peer->ship.object_id;
+    g_wrecks[slot].pos = peer->ship.pos;
+    g_wrecks[slot].radius = cls->radius;
+    g_wrecks[slot].gone = g_game_time + seconds + WRECK_LATE;
+    g_wrecks[slot].told = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
+            g_wrecks[slot].told |= 1u << i;
 
     peer->has_ship = false;
     peer->respawn_timer = 0.0f;
@@ -590,6 +669,7 @@ static void reset_round_for_restart(void)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_wrecks, 0, sizeof(g_wrecks));
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
@@ -748,7 +828,6 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_shot_t shot = {
             from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
             damage_radius, kind == WEAPON_TORPEDO,
-            kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
@@ -1090,8 +1169,10 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     }
 
     bc_vec3_t aim = bc_combat_ship_to_world(target, shooter->ship.phaser_aim);
+    /* A bank is also held back while the own sensors show nothing. */
+    bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
-        shooter->ship.phaser_hidden[bank] = bc_world_hides(
+        shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     f32 hits[BC_MAX_PHASER_BANKS];
@@ -1267,7 +1348,9 @@ void bc_lose_leaving_ship(int slot)
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
         if (g_torpedoes.torpedoes[i].shooter_slot == slot)
             g_torpedoes.torpedoes[i].shooter_slot = 0;
+    g_losing_a_leaver = true;
     scuttle(slot);
+    g_losing_a_leaver = false;
 }
 
 /* --- Planets, suns and nebulae --- */
@@ -1467,8 +1550,16 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     if (su->cloaked != ship->cloak_said) {
         if (!su->cloaked) {
             bc_cloak_stop(ship);
+            ship->cloak_waiting = false;
+        } else if (bc_cloak_disabled(ship, cls)) {
+            /* The owner's bit is the device's switch, which goes on whatever its state.
+             * As on the original: the others are told, the shields stay as they are,
+             * and the ship cloaks once the device is repaired (bc_cloak_resume). */
+            ship->cloak_requested = ship->cloak_said = ship->cloak_waiting = true;
+            announce_switch(system_of_type(ship, cls, "cloak"), true);
+            return;
         } else if (!bc_cloak_start(ship, cls)) {
-            /* Still decloaking, or the device is destroyed. */
+            /* Still decloaking. */
             LOG_DEBUG("game", "slot=%d cloak refused (state=%d)",
                       peer_slot, ship->cloak_state);
             return;
@@ -2211,6 +2302,12 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             }
         }
 
+        const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
+            ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+        if (appearing)
+            clear_wreck_under(peer_slot,
+                              (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
+                              appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
