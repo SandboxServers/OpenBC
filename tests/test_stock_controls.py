@@ -402,8 +402,9 @@ class Game:
         return "done"
 
 
-def recorded():
-    """run.json of a run with such games instead of the real ones, and what it did."""
+def recorded(speed=1, slow=None):
+    """run.json of a run with such games instead of the real ones, and what it did. At a
+    speed the games write how many pictures they handed over, slow half of what they should."""
     class Clock:
         time = staticmethod(lambda: Game.clock)
 
@@ -413,15 +414,27 @@ def recorded():
     lab, real, games = stock_controls.stock_lab, stock_controls.time, []
     clock = stock_controls.game_clock
     ticks = clock.now, clock.sleep
+    environment = dict(os.environ)
 
     def make(role, **orders):
         games.append(Game(role, **orders))
+        name = orders.get("name", role).lower()
+        games[-1].frames = os.path.join(out, name + ".frames")
+        with open(games[-1].frames, "w", encoding="ascii") as f:
+            f.write("1000\t%d\n" % (32 if name == slow else 64) * 9)
         return games[-1]
     kept = lab.dedi, lab.client
     with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "out")
         sys.argv = ["", folder, "--server", "stock", "--scene", "shields", "--out", out]
+        if speed != 1:
+            helper = os.path.join(folder, "openbc-clock.dll")
+            with open(helper, "wb") as f:
+                f.write(b"OPENBC_GAME_SPEED OPENBC_NO_DRAW")
+            sys.argv += ["--launcher", os.path.join(folder, "openbc-play.exe")]
+            os.environ["OPENBC_NO_DRAW"] = "64"
         try:
+            clock.SPEED = speed
             stock_controls.time = Clock
             clock.now, clock.sleep = Clock.time, Clock.sleep
             lab.dedi = lambda *_, **orders: make("dedi", **orders)
@@ -431,6 +444,9 @@ def recorded():
         finally:
             stock_controls.time = real
             clock.now, clock.sleep = ticks
+            clock.SPEED = 1
+            os.environ.clear()
+            os.environ.update(environment)
             lab.dedi, lab.client = kept
         steps, about = stock_controls.load(out)
     return [s["what"] for s in steps], about, [g.orders for g in games]
@@ -523,6 +539,11 @@ def main():
           {"beta": 30.0})
     check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
           {"beta": None})
+    # and such a run is recorded to its end
+    for late, kept_up in ((None, True), ("beta", False)):
+        done, about, _ = recorded(4, late)
+        check("a run at speed is recorded, " + ("one game slow" if late else "all in time"),
+              (len(done), about.get("speed"), about.get("kept up")), (len(SHIELDS), 4, kept_up))
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 
