@@ -274,7 +274,7 @@ TEST(orders_name_players_with_spaces)
     char whom[32];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
-    ASSERT(bot_parse_order("Bot2 circle Ann", "Bot2", &did, whom));
+    ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
     ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
     ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
     ASSERT(bot_parse_order("bot2 come ", "Bot2", &did, whom) && did == BOT_COME && !whom[0]);
