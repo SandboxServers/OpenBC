@@ -17,8 +17,20 @@ PC's own in the house, from `ipconfig`):
    `python tools\farm\farm.py game --state S --from <a lab with dedi, client, client2>`
 2. Start the scheduler and leave it running:
    `python tools\farm\farm.py scheduler --state S --listen 192.168.x.y`
-3. Let the house reach it: in an administrator PowerShell, one rule, private networks only:
-   `New-NetFirewallRule -DisplayName "OpenBC farm" -Direction Inbound -Protocol TCP -LocalPort 22190 -Action Allow -Profile Private -RemoteAddress LocalSubnet`
+   To have it start at logon: `farm.py startup --state S --listen 192.168.x.y` writes
+   `start-scheduler.cmd` in `S`; put a shortcut to it in `shell:startup`.
+3. Let the house reach it: one rule, made in an administrator PowerShell. Bind it to the
+   adapter the house is on, so that a VPN's side stays shut, whatever Windows calls the
+   network (`Get-NetConnectionProfile` gives the name; here `Wi-Fi`):
+
+       New-NetFirewallRule -DisplayName "OpenBC farm" -Direction Inbound -Protocol TCP -LocalPort 22190 -Action Allow -InterfaceAlias "Wi-Fi" -RemoteAddress LocalSubnet -Profile Any
+
+   To take it away: `Remove-NetFirewallRule -DisplayName "OpenBC farm"`.
+
+   A rule that blocks `python.exe`, as Windows leaves behind when its own question was
+   dismissed, wins over this one. To see whether there is one:
+
+       Get-NetFirewallApplicationFilter | Where-Object Program -match 'python' | Get-NetFirewallRule | Format-Table DisplayName,Action,Enabled,Profile
 
 For each machine:
 
@@ -60,10 +72,13 @@ undrawn (`undrawn-scenes`) and their speeds (`speed-scenes`). `--machine NAME` g
 jobs to one machine. The programs in `BIN` and the runner of this worktree are sent along
 by hash, so every machine flies the same. Only `stock_controls.py` scenes go to the farm.
 
+A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
+for it; its window says by how much. The worker keeps the programs and tools of the last
+three submissions and drops older ones.
+
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
 up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
-any scene and a speed up to 4 may be submitted, for proving one. Qualifying is at speed 1
-only: a machine's results at speed are not proven by it.
+any scene and a speed up to 4 may be submitted, for proving one.
 
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
@@ -76,10 +91,15 @@ servers, and those of this PC's original:
     python tools/farm/farm.py qualify KITCHEN --state S --bin BIN --out OUT --reference RUNS
 
 It flies `controls`, `deaths` and `ram` three times on each server on that machine and
-grades ours against its original, and its original against three runs of the original from
-this PC in `RUNS` (folders `*-controls-stock-*` and so on, same programs and runner).
-Without those it is never trusted. Trust is for the machine; qualify again after its
-Windows or hardware changes.
+grades every run against three runs of the original flown on this PC at speed 1, in
+`RUNS` (folders `*-controls-stock-*` and so on, same programs and runner), as
+`compare_drawn.py` judges a faster clock. Without those it is never trusted. A run that
+does not match is flown once more before it counts (points scatter on the original too);
+both are listed.
+
+Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says
+nothing about speed 1, and the other way round. `machine trusted` in `run.json` goes by
+the job's speed. Qualify again after its Windows or hardware changes.
 
 ## Who is let in, and what a worker will do
 
@@ -88,6 +108,8 @@ Windows or hardware changes.
 - Every request and every answer is signed (HMAC-SHA256) with the machine's own key, with
   a time and a number used once. Nothing is encrypted: somebody listening on the house's
   network can see the game files and recordings go by, not forge them.
+- The scheduler looks at the signature, the time and, for a recording, whose job it is
+  before it reads what was sent, and reads two recordings at once at most.
 - Unsigned: only the download of Python and the farm's code, while a pairing is open, and
   the pairing itself, which proves the join file's secret without sending it.
 - The lasting key is made from that secret and a number from each side. A copy of the join

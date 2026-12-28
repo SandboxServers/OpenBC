@@ -6,6 +6,7 @@ It runs what its scheduler sends, so whoever holds worker.key and can answer at 
 scheduler's address can run programs as this user.
 """
 import ctypes
+import glob
 import io
 import json
 import os
@@ -157,23 +158,37 @@ def preflight(folder, config, game_mb=700):
 # Talking to the scheduler.
 
 class Scheduler:
-    def __init__(self, address, name, key):
+    def __init__(self, address, name, key, offset=0, told=lambda offset: None):
         host, port = wire.parse_address(address)
         self.base, self.name, self.key = f"http://{host}:{port}", name, key
+        self.offset, self.told = offset, told      # seconds the scheduler's clock is ahead
         # No proxy, whatever the system says: this stays in the house.
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def ask(self, method, path, body=b"", timeout=60):
-        headers = wire.request_headers(self.key, self.name, method, path, body)
+    def ask(self, method, path, body=b"", timeout=60, again=True):
+        headers = wire.request_headers(self.key, self.name, method, path, body,
+                                       now=time.time() + self.offset)
         request = urllib.request.Request(self.base + path, data=body if method == "POST"
                                          else None, headers=headers, method=method)
-        with self.opener.open(request, timeout=timeout) as answer:
-            data = answer.read()
-            sign = answer.headers.get("X-Farm-Sign", "")
-            want = wire.response_sign(self.key, headers["X-Farm-Nonce"], answer.status, data)
-        if not wire.hmac.compare_digest(sign, want):
-            raise Refused("the answer is not the scheduler's")
-        return data
+
+        def genuine(answer, status, data):
+            want = wire.response_sign(self.key, headers["X-Farm-Nonce"], status, data)
+            return wire.hmac.compare_digest(answer.headers.get("X-Farm-Sign", ""), want)
+
+        try:
+            with self.opener.open(request, timeout=timeout) as answer:
+                data = answer.read()
+                if not genuine(answer, answer.status, data):
+                    raise Refused("the answer is not the scheduler's")
+            return data
+        except urllib.error.HTTPError as error:
+            # Refused for the time: the scheduler says its own, signed.
+            data = error.read() if error.code == 403 else b""
+            if not (again and data and genuine(error, 403, data)):
+                raise
+            self.offset = json.loads(data)["time"] - time.time()
+            self.told(self.offset)
+            return self.ask(method, path, body, timeout, again=False)
 
 
 class Worker:
@@ -186,7 +201,8 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
-        self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key)
+        self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
+                                   self.config.get("clock_offset", 0), self.clock)
         self.store = wire.Store(self.path("cache"))
         self.python = python
         self.fetching = threading.Lock()
@@ -205,6 +221,12 @@ class Worker:
         print(line, flush=True)
         with open(self.path("worker.log"), "a", encoding="utf-8") as f:
             f.write(line + "\n")
+
+    def clock(self, offset):
+        self.log(f"this PC's clock is {-offset:+.0f} s off the scheduler's: allowing for it")
+        self.config["clock_offset"] = round(offset)
+        kept = wire.read_json(self.path("worker.json"), {})
+        wire.write_json(self.path("worker.json"), {**kept, "clock_offset": round(offset)})
 
     # What a job names.
 
@@ -240,10 +262,34 @@ class Worker:
         files = self.fetch(mark)
         folder = self.path(kind, mark[:16])
         with self.fetching:
+            if os.path.isdir(folder):
+                os.utime(folder)        # last used now: tidy() keeps the newest
             if not os.path.exists(os.path.join(folder, "complete")):
                 wire.place(self.store, files, folder)
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
+
+    def tidy(self, keep=3):
+        """Drop old programs and tools, and the files only they named. The labs hold
+        links of their own to what they use."""
+        marks = set()
+        for kind in ("programs", "tools"):
+            made = glob.glob(self.path(kind, "*"))
+            made.sort(key=os.path.getmtime, reverse=True)
+            marks.update(os.path.basename(x) for x in made[:keep])
+            for old in made[keep:]:
+                shutil.rmtree(old, ignore_errors=True)
+        marks.update(wire.read_json(x, "")[:16] for x in
+                     glob.glob(self.path("labs", "*", "game.id")))
+        used = set()
+        for known in glob.glob(self.path("cache", "bundles", "*.json")):
+            if os.path.basename(known)[:16] in marks:
+                used.update(one for one, _ in wire.read_json(known)["files"].values())
+            else:
+                os.remove(known)
+        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            if os.path.basename(blob) not in used:
+                os.remove(blob)
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
@@ -371,9 +417,9 @@ class Worker:
         while True:
             try:
                 return self.scheduler.ask(method, path, body, timeout=600)
-            except urllib.error.HTTPError:
-                raise           # it answered, and no
-            except OSError:
+            except OSError as error:
+                if getattr(error, "code", 503) != 503:
+                    raise           # it answered, and no; 503 is "not just now"
                 if time.monotonic() > end:
                     raise
                 time.sleep(10)
@@ -395,8 +441,14 @@ class Worker:
 
     def once(self):
         """One sign of life, and the jobs that come back with it."""
-        for ident in [i for i, r in self.running.items() if not r["thread"].is_alive()]:
+        ended = [i for i, r in self.running.items() if not r["thread"].is_alive()]
+        for ident in ended:
             del self.running[ident]
+        if ended and not self.running:      # nothing is being unpacked now
+            try:
+                self.tidy()
+            except OSError as error:
+                self.log(f"could not tidy the cache: {error}")
         why = self.paused()
         free = 0 if why else self.config["slots"] - len(self.running)
         said = {"free": max(0, free), "running": list(self.running),
@@ -440,6 +492,9 @@ class Worker:
                     now = self.once() or "ready"
                 except (OSError, Refused, ValueError) as error:
                     now = f"no answer from the scheduler ({error})"
+                    if getattr(error, "code", None) == 403:
+                        now = "the scheduler does not let this PC in: was it forgotten? " \
+                              "Delete this folder and join with a new file"
                 if now != said:
                     self.log(now)
                     said = now

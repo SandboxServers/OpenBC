@@ -59,9 +59,13 @@ def _mac(key, *parts):
 
 
 def request_headers(key, worker, method, path, body, now=None):
+    """The body's hash is in a header and signed with the rest, so that the scheduler
+    knows who asks before it reads what they send."""
     t, nonce = str(int(now or time.time())), secrets.token_hex(12)
+    mark = sha(body)
     return {"X-Farm-Worker": worker, "X-Farm-Time": t, "X-Farm-Nonce": nonce,
-            "X-Farm-Sign": _mac(key, "request", method, path, t, nonce, worker, sha(body))}
+            "X-Farm-Body": mark,
+            "X-Farm-Sign": _mac(key, "request", method, path, t, nonce, worker, mark)}
 
 
 def response_sign(key, nonce, status, body):
@@ -77,24 +81,28 @@ class Guard:
         self.started = int(time.time() if started is None else started)
         self.seen = {}
 
-    def check(self, key, headers, method, path, body, now=None):
-        """The worker's name, or None."""
+    def check(self, key, headers, method, path, now=None):
+        """"ok" lets it in, once; "clock" is the machine's own request with a time too far
+        off; None is anything else. The caller holds the body to the header's hash."""
         now = time.time() if now is None else now
         worker = headers.get("X-Farm-Worker", "")
         t, nonce = headers.get("X-Farm-Time", ""), headers.get("X-Farm-Nonce", "")
-        sign = headers.get("X-Farm-Sign", "")
-        if not (key and NAME.fullmatch(worker) and t.isdigit() and
-                re.fullmatch(r"[0-9a-f]{24}", nonce) and HASH.fullmatch(sign)):
+        mark, sign = headers.get("X-Farm-Body", ""), headers.get("X-Farm-Sign", "")
+        if not (key and NAME.fullmatch(worker) and t.isdigit() and len(t) < 12 and
+                re.fullmatch(r"[0-9a-f]{24}", nonce) and HASH.fullmatch(mark)
+                and HASH.fullmatch(sign)):
+            return None
+        want = _mac(key, "request", method, path, t, nonce, worker, mark)
+        if not hmac.compare_digest(want, sign):
             return None
         if abs(now - int(t)) > SKEW or int(t) < self.started:
-            return None
-        want = _mac(key, "request", method, path, t, nonce, worker, sha(body))
-        if not hmac.compare_digest(want, sign) or (worker, nonce) in self.seen:
+            return "clock"
+        if (worker, nonce) in self.seen:
             return None
         for old in [k for k, when in self.seen.items() if now - when > 2 * SKEW]:
             del self.seen[old]
         self.seen[worker, nonce] = now
-        return worker
+        return "ok"
 
 
 # Pairing. The file made for a new machine holds a secret that is good for one pairing and

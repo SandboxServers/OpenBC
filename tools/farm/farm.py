@@ -22,7 +22,6 @@ import json
 import os
 import secrets
 import shutil
-import subprocess
 import sys
 import time
 import zipfile
@@ -41,7 +40,6 @@ NOT_SERVED_ENDS = (".log", ".bmp", ".jpg", ".dmp", ".new")
 OWN_SETTINGS = (b"game path=", b"data path=", b"captain name", b"player name", b"game name",
                 b"password", b"direct join address", b"display device=")
 QUALIFY = ("controls", "deaths", "ram")     # scenes with a known verdict: MATCHED
-GRADED = ("MATCHED", "DIFFERENT", "INCONCLUSIVE", "NO COMPARISON")
 
 
 def clean_options(data):
@@ -253,6 +251,19 @@ def join(folder, kit_path, extra=None):
     return 0
 
 
+def start_file(state, address, port):
+    """Writes start-scheduler.cmd in the scheduler's folder: a shortcut to it in
+    shell:startup starts the scheduler at logon."""
+    wire.parse_address(f"{address}:{port}")
+    path = os.path.join(os.path.abspath(state), "start-scheduler.cmd")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\r\n") as f:
+        f.write(f'@echo off\nchcp 65001 >nul\n"{sys.executable}" -B '
+                f'"{os.path.join(HERE, "farm.py")}" scheduler --state "{os.path.abspath(state)}" '
+                f'--listen {address} --port {port}\npause\n')
+    return path
+
+
 def scene_lists(shared):
     """(scenes flown without drawing, {scene: highest speed}) as the lab lists them."""
     def read(name):
@@ -322,66 +333,83 @@ def register(state, args):
             "tools": store.add(tools_files(ROOT)), "game": game}
 
 
-def compare(one, two, more, calibrate=False):
-    done = subprocess.run(
-        [sys.executable, "-B", os.path.join(ROOT, "tools", "stock_controls.py"),
-         "--compare", one, two, "--scatter", *more,
-         *(["--calibrate"] if calibrate else [])],
-        cwd=ROOT, capture_output=True, text=True, errors="replace", check=False)
-    verdict = next((w for line in reversed(done.stdout.splitlines()) for w in GRADED
-                    if line.startswith(w)), "no verdict")
-    return verdict, done.stdout + done.stderr
+def grade(reference, run):
+    """The verdict on one run held against runs of the original, as tools/compare_drawn.py
+    judges a faster clock against speed 1: a run at speed also has to keep its scene's
+    limit."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import compare_drawn
+    return compare_drawn.grade(reference, run)[0]
 
 
-def judge(runs, reference):
-    """What a new machine's runs say. runs: {(scene, server): [folders]}. Returns
-    ([lines], whether it is trusted)."""
-    lines, good = [], True
+def judge(runs, reference, speed=1, again=None):
+    """What a new machine's runs say: every one held against the original's runs flown on
+    this PC at speed 1. A run that does not match is flown once more before it counts, as
+    any odd fight in the lab is; both are listed. runs: {(scene, server): [folders]};
+    again(keys) flies one run for each and returns them alike. ([lines], trusted)."""
+    lines, good, odd, theirs = [], True, [], {}
+
+    def one(key, run):
+        verdict = grade(theirs[key[0]], run)
+        lines.append(f"{key[0]} {key[1]} at speed {speed}: {verdict} ({run})")
+        return verdict == "MATCHED"
+
     for scene in QUALIFY:
-        stock, ours = runs.get((scene, "stock"), []), runs.get((scene, "ours"), [])
-        if len(stock) < 3 or len(ours) < 3:
-            lines.append(f"{scene}: not all runs came back")
+        theirs[scene] = sorted(glob.glob(os.path.join(reference, f"*-{scene}-stock-*"))) \
+            if reference else []
+        if len(theirs[scene]) < 3:
+            lines.append(f"{scene}: no three runs of the original from this PC to hold it "
+                         "against: it cannot be trusted")
             good = False
             continue
-        for run in ours:
-            verdict, _ = compare(stock[0], run, stock[1:])
-            lines.append(f"{scene}: ours against its original: {verdict} ({run})")
-            good &= verdict == "MATCHED"
-        theirs = sorted(glob.glob(os.path.join(reference or "", f"*-{scene}-stock-*")))
-        if reference and len(theirs) >= 3:
-            for run in stock:
-                verdict, _ = compare(theirs[0], run, theirs[1:], calibrate=True)
-                lines.append(f"{scene}: its original against this PC's: {verdict} ({run})")
-                good &= verdict == "MATCHED"
-        else:
-            lines.append(f"{scene}: no three runs of the original from this PC to hold it "
-                         "against: it cannot be trusted on this")
-            good = False
+        for server in wire.SERVERS:
+            found = runs.get((scene, server), [])
+            if len(found) < 3:
+                lines.append(f"{scene} {server}: not all runs came back")
+                good = False
+            odd += [(scene, server) for run in found if not one((scene, server), run)]
+    if odd:
+        more = again(odd) if again else {}
+        for key in odd:
+            if not more.get(key):
+                lines.append(f"{key[0]} {key[1]}: not flown again")
+                good = False
+            elif not one(key, more[key].pop(0)):
+                good = False
     return lines, good
 
 
 def qualify(args):
-    words = [f"{n}:{scene}:{server}" for scene in QUALIFY for server in wire.SERVERS
-             for n in (1, 2, 3)]
     out = os.path.abspath(args.out)
-    records = make_jobs(f"q-{args.name}-", words, out, register(args.state, args),
-                        args.build, pin=args.name)
-    hand_in(args.state, records)
-    queue = wait(args.state, [r["job"]["id"] for r in records])
-    runs = {}
-    for r in records:
-        done = queue[r["job"]["id"]]
-        if done["state"] == "done":
-            runs.setdefault((r["job"]["scene"], r["job"]["server"]), []).append(
-                done["folders"][-1])
-    lines, good = judge(runs, args.reference)
+    marks = register(args.state, args)
+    flown = []      # the game copy the jobs named
+
+    def fly(keys, tag):
+        words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
+        records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
+                            args.build, args.speed, pin=args.name)
+        flown.append(records[0]["job"]["game"])
+        hand_in(args.state, records)
+        queue = wait(args.state, [r["job"]["id"] for r in records])
+        runs = {}
+        for r in records:
+            done = queue[r["job"]["id"]]
+            if done["state"] == "done":
+                runs.setdefault((r["job"]["scene"], r["job"]["server"]), []).append(
+                    done["folders"][-1])
+        return runs
+
+    keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS for _ in range(3)]
+    lines, good = judge(fly(keys, ""), args.reference, args.speed,
+                        lambda odd: fly(odd, "again-"))
     print(*lines, sep="\n")
     path = os.path.join(args.state, "machines.json")
     machines = wire.read_json(path, {})
-    machines.setdefault(args.name, {})["qualified"] = \
-        {"when": int(time.time()), "game": records[0]["job"]["game"]} if good else False
+    trust = machines.setdefault(args.name, {}).get("qualified") or {}
+    trust[str(args.speed)] = {"when": int(time.time()), "game": flown[0]} if good else False
+    machines[args.name]["qualified"] = trust
     wire.write_json(path, machines)
-    print(f"{args.name} is {'now trusted' if good else 'NOT trusted'}")
+    print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} at speed {args.speed}")
     return 0 if good else 1
 
 
@@ -394,11 +422,13 @@ def status(state):
     for name, m in sorted(wire.read_json(os.path.join(state, "machines.json"), {}).items()):
         heard = m.get("heard")
         info = m.get("info", {})
+        trusted = sorted(k for k, v in (m.get("qualified") or {}).items() if v)
         print(f"{name}: " + (f"heard {time.time() - heard:.0f} s ago" if heard else
                              "never heard from")
               + f", flies {len(m.get('running', []))}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
-              + ("" if m.get("qualified") else ", not yet trusted"))
+              + (f", trusted at speed {', '.join(trusted)}" if trusted else
+                 ", not yet trusted"))
 
 
 def main(argv=None):
@@ -437,13 +467,17 @@ def main(argv=None):
             arg("--machine", help="only this one"),
             arg("--lists", help="folder with undrawn-scenes and speed-scenes to hold to"),
             arg("--wait", action="store_true"))
-    command("qualify", arg("name"), state, *flown,
+    command("startup", state, arg("--listen", required=True),
+            arg("--port", type=int, default=wire.PORT))
+    command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
             arg("--reference", help="folder of runs on the original flown on this PC"))
     a = ap.parse_args(argv)
 
     if a.do == "scheduler":
         import scheduler
         scheduler.serve(os.path.abspath(a.state), a.listen, a.port)
+    elif a.do == "startup":
+        print(start_file(a.state, a.listen, a.port))
     elif a.do == "game":
         mark = wire.Store(os.path.join(a.state, "store")).add(game_files(a.lab))
         wire.write_json(os.path.join(a.state, "game.id"), mark)

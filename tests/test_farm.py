@@ -44,20 +44,22 @@ def test_addresses():
 def test_guard():
     guard = wire.Guard(started=1000)
 
-    def ask(headers, body=b"x", path="/v1/poll", method="POST", key=KEY, now=2000):
-        return guard.check(key, headers, method, path, body, now=now)
+    def ask(headers, path="/v1/poll", method="POST", key=KEY, now=2000):
+        return guard.check(key, headers, method, path, now=now)
 
-    good = wire.request_headers(KEY, "kitchen", "POST", "/v1/poll", b"x", now=2000)
-    assert ask(good) == "kitchen"
+    def fresh(t=2000):
+        return wire.request_headers(KEY, "kitchen", "POST", "/v1/poll", b"x", now=t)
+
+    good = fresh()
+    assert ask(good) == "ok"
     assert ask(good) is None, "the same request twice"
-    fresh = lambda **kw: wire.request_headers(KEY, "kitchen", "POST", "/v1/poll", b"x",
-                                              now=kw.get("t", 2000))
-    assert ask(fresh(), body=b"y") is None
+    assert good["X-Farm-Body"] == wire.sha(b"x")
+    assert ask(dict(fresh(), **{"X-Farm-Body": wire.sha(b"y")})) is None, "the body is signed"
     assert ask(fresh(), path="/v1/done/j1") is None
     assert ask(fresh(), method="GET") is None
     assert ask(fresh(), key=bytes(32)) is None
-    assert ask(fresh(t=2000 - wire.SKEW - 1)) is None
-    assert ask(fresh(t=999), now=1000) is None, "from before the scheduler started"
+    assert ask(fresh(t=2000 - wire.SKEW - 1)) == "clock"
+    assert ask(fresh(t=999), now=1000) == "clock", "from before the scheduler started"
     assert ask({}) is None
     other = dict(fresh(), **{"X-Farm-Worker": "attic"})
     assert ask(other) is None, "the name is signed too"
@@ -361,15 +363,76 @@ def test_answer_signed():
             wire.response_sign = real
 
 
-def test_qualify_needs_everything():
-    lines, good = farm.judge({}, None)
-    assert not good and len(lines) == len(farm.QUALIFY)
-    real, farm.compare = farm.compare, lambda *a, **k: ("MATCHED", "")
-    try:
+def test_clock():
+    """A machine whose clock is wrong is told the time, signed, and allows for it."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.offset = -3600          # its clock is an hour behind
+        assert w.once() is None
+        assert abs(w.scheduler.offset) < 5
+        assert abs(wire.read_json(os.path.join(folder, "worker.json"))["clock_offset"]) < 5
+
+
+def test_nothing_read_before_the_door():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        for path in ("/v1/result/nobody-1/1", "/v1/other"):
+            try:
+                w.scheduler.ask("POST", path, b"x" * 100)
+                raise AssertionError("taken: " + path)
+            except urllib.error.HTTPError as error:
+                assert error.code in (403, 404), error.code
+        r.submit({})
+        r.farm.poll("kitchen", {"free": 1, "running": []})
+        for _ in range(scheduler.UPLOADS):
+            assert r.farm.uploads.acquire(blocking=False)
+        try:
+            w.scheduler.ask("POST", "/v1/result/t-0/1", b"x")
+            raise AssertionError("more uploads at once than allowed")
+        except urllib.error.HTTPError as error:
+            assert error.code == 503
+
+
+def test_tidy():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        marks = []
+        for i in range(5):
+            marks.append(r.farm.store.add({"a": b"old %d" % i}))
+            w.unpack("tools", marks[-1])
+            os.utime(os.path.join(folder, "tools", marks[-1][:16]), (1000 + i, 1000 + i))
+        w.tidy()
+        assert sorted(os.listdir(os.path.join(folder, "tools"))) == \
+            sorted(m[:16] for m in marks[2:])
+        assert not w.store.has(wire.sha(b"old 0"), 5) and w.store.has(wire.sha(b"old 4"), 5)
+
+
+def test_qualify():
+    with tempfile.TemporaryDirectory() as tmp:
+        lines, good = farm.judge({}, None)
+        assert not good and len(lines) == len(farm.QUALIFY)
+        for scene in farm.QUALIFY:
+            for n in (1, 2, 3):
+                os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
         runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
-        assert not farm.judge(runs, None)[1], "with nothing from this PC to hold it against"
-    finally:
-        farm.compare = real
+        real = farm.grade
+        try:
+            farm.grade = lambda *a: "MATCHED"
+            assert farm.judge(runs, tmp)[1]
+            assert not farm.judge(runs, None)[1], "nothing of this PC to hold it against"
+            assert not farm.judge({**runs, ("ram", "ours"): ["a"]}, tmp)[1]
+            farm.grade = lambda ref, run: "INCONCLUSIVE" if run == "b" else "MATCHED"
+            assert not farm.judge(runs, tmp)[1]
+            flew = lambda run: lambda odd: {k: [run] * odd.count(k) for k in odd}
+            lines, good = farm.judge(runs, tmp, 4, flew("d"))
+            assert good and sum("INCONCLUSIVE" in x for x in lines) == 6, "both are listed"
+            assert not farm.judge(runs, tmp, 4, flew("b"))[1], "odd twice is a difference"
+            assert not farm.judge(runs, tmp, 4, lambda odd: {})[1]
+        finally:
+            farm.grade = real
 
 
 def main():

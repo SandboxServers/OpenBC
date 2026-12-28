@@ -27,6 +27,10 @@ LOST = 2            # times a job may be lost that way before it has failed
 UPLOAD = 300e6      # bytes: the largest recording taken
 UNPACKED = 1e9
 BOOT = ("python.zip", "farm.zip")
+UPLOADS = 2         # recordings read at once
+PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
+         "POST": re.compile(r"/v1/(poll|blobs|done/[A-Za-z0-9_-]{1,32}"
+                            r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
 class Farm:
@@ -36,6 +40,7 @@ class Farm:
         self.lock = threading.Lock()
         self.guard = wire.Guard()
         self.log = log
+        self.uploads = threading.BoundedSemaphore(UPLOADS)
         for name in ("keys", "pending", "inbox", "boot"):
             os.makedirs(self.path(name), exist_ok=True)
         self.queue = wire.read_json(self.path("queue.json"), {})
@@ -165,7 +170,9 @@ class Farm:
             if not record or not 1 <= attempt <= 9:
                 return None
             record["heard"] = time.time()
-            trusted = bool(self.machines.get(worker, {}).get("qualified"))
+            # trust is for a machine at a speed; farm.py qualify gives it
+            said = wire.read_json(self.path("machines.json"), {}).get(worker, {})
+            trusted = bool((said.get("qualified") or {}).get(str(record["job"]["speed"])))
         name = record["name"] + (f"-again{attempt - 1}" if attempt > 1 else "")
         folder, n = os.path.join(record["out"], name), 1
         while os.path.exists(folder):
@@ -259,21 +266,55 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == "POST" and self.path == "/pair":
                 answer = farm.pair(json.loads(self.body(2000)))
                 return self.reply(200, wire.canonical(answer)) if answer else self.reply(403)
-            worker = self.headers.get("X-Farm-Worker", "")
-            key = farm.key(worker)
-            if not key:
-                return self.reply(403)
-            data = self.body(int(UPLOAD) if self.path.startswith("/v1/result/") else 1 << 20)
-            with farm.lock:
-                who = farm.guard.check(key, self.headers, method, self.path, data)
-            if not who:
-                return self.reply(403)
-            out = self.route(farm, who, method, data)
-            status = 200 if out is not None else 404
-            self.reply(status, out or b"", (key, self.headers["X-Farm-Nonce"]))
+            self.signed(farm, method)
         except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile) as error:
             farm.log(f"refused {method} {self.path[:60]}: {error!r}")
             self.close_connection = True
+
+    def refuse(self, status):
+        """Say no without reading what came. A little is read all the same, or the
+        answer is lost with the connection."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if 0 < length <= 1 << 20:
+            self.rfile.read(length)
+        self.reply(status)
+
+    def signed(self, farm, method):
+        """A worker's request: nothing of it is read before its signature, its time and,
+        for a recording, its claim to the job have been looked at."""
+        worker = self.headers.get("X-Farm-Worker", "")
+        key = farm.key(worker)
+        if not key or not (PATHS.get(method) and PATHS[method].fullmatch(self.path)):
+            return self.refuse(403)
+        with farm.lock:
+            said = farm.guard.check(key, self.headers, method, self.path)
+        if not said:
+            return self.refuse(403)
+        nonce = self.headers["X-Farm-Nonce"]
+        if said == "clock":         # tell it the time, signed, so that it can allow for it
+            if int(self.headers.get("Content-Length", "0")) <= 1 << 20:
+                self.body(1 << 20)
+            answer = wire.canonical({"time": int(time.time())})
+            return self.reply(403, answer, (key, nonce))
+        upload = self.path.startswith("/v1/result/")
+        if upload:
+            with farm.lock:
+                if not farm.mine(worker, self.path.split("/")[3]):
+                    return self.refuse(404)
+            if not farm.uploads.acquire(blocking=False):
+                return self.refuse(503)     # it tries again
+        try:
+            data = self.body(int(UPLOAD) if upload else 1 << 20)
+            if wire.sha(data) != self.headers["X-Farm-Body"]:
+                return self.reply(403)
+            out = self.route(farm, worker, method, data)
+        finally:
+            if upload:
+                farm.uploads.release()
+        self.reply(200 if out is not None else 404, out or b"", (key, nonce))
 
     def route(self, farm, worker, method, data):
         words = self.path.strip("/").split("/")
