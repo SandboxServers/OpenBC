@@ -822,22 +822,31 @@ static int health(i32 id)
     return n > 0 ? sum / n : -1;
 }
 
+/* Is it hurt beyond a scratch, which would be mended in a moment? A ram at speed takes
+ * about 9 points off the hull alone. */
+static bool is_hurt(i32 id, int points_before)
+{
+    int parts;
+    return health_points(id, &parts) <= points_before - 5;
+}
+
 /* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
  * where she says she is, and may come to rest just as the two touch, which hurts nobody:
  * then she comes again. */
 static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
 {
-    const int before = health(other_id);
+    int parts;
+    const int before = health_points(other_id, &parts);
     if (!ann_rams(own_id, other_id, speed, force)) return false;
-    for (int wait = 0; wait < 125 && health(other_id) >= before; wait++) pump(20);
-    for (int run = 0; run < 6 && health(other_id) >= before; run++) {
+    for (int wait = 0; wait < 125 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
         if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
         for (int wait = 0; wait < 100; wait++) pump(20);
         if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
-        for (int wait = 0; wait < 100 && health(other_id) >= before; wait++) pump(20);
+        for (int wait = 0; wait < 100 && !is_hurt(other_id, before); wait++) pump(20);
         if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
     }
-    return health(other_id) < before;
+    return is_hurt(other_id, before);
 }
 
 /* The bot's own record says the hull of a ship was damaged. */
