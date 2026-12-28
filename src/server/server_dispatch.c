@@ -630,19 +630,7 @@ void bc_keep_empty_server_open(void)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(void)
 {
-    /* Explicitly destroy active ships before reset so all clients
-     * clear world objects even if they missed local state transitions. */
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
-        bc_peer_t *rp = &g_peers.peers[i];
-        if (!rp->has_ship) continue;
-        i32 obj_id = rp->ship.object_id;
-        if (obj_id <= 0) obj_id = rp->object_id;
-        if (obj_id <= 0) continue;
-        u8 dpkt[8];
-        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), obj_id);
-        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-    }
-
+    /* Restart game is all the original sends: each client clears the ships itself. */
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
