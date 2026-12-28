@@ -35,6 +35,7 @@
 
 #ifdef _WIN32
 #  include <windows.h>  /* For Sleep(), GetTickCount() */
+#  include <mmsystem.h> /* For timeBeginPeriod() */
 #else
 #  include <unistd.h>   /* For usleep() */
 #  include <time.h>     /* For time(), localtime() */
@@ -678,13 +679,8 @@ int main(int argc, char **argv)
     /* mapname = game mode display (e.g. "DM"), system = system key (e.g. "Multi1").
      * Verified from stock trace + live client: Type column shows mapname,
      * Game Info panel shows system. */
-    if (g_team_mode && strstr(g_map_name, "Mission3") != NULL) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "FactionDM");
-    } else if (g_team_mode) {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "TDM");
-    } else {
-        snprintf(g_info.mapname, sizeof(g_info.mapname), "DM");
-    }
+    snprintf(g_info.mapname, sizeof(g_info.mapname), "%s",
+             bc_gamespy_mission_name(g_map_name, g_team_mode));
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
@@ -819,6 +815,12 @@ int main(int argc, char **argv)
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.
      * 30 Hz is more than sufficient: a player is told of a ship ten times a second at most
      * and most game timers fire at 1-second intervals. */
+    /* Without this Sleep(1) lasts about 15.6 ms on Windows: ticks come unevenly and
+     * a packet waits that long to be read. Linux and macOS sleep the 1 ms asked. */
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
+
     u8 recv_buf[2048];
     u32 last_tick = bc_ms_now();
     u32 next_tick = last_tick + BC_TICK_MS;
@@ -1145,6 +1147,9 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
 
     /* Close all sockets */
     if (g_query_socket_open) {

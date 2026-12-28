@@ -41,146 +41,181 @@ bool bc_gamespy_is_query(const u8 *data, int len)
     return len > 0 && data[0] == '\\';
 }
 
+/* The value of "\key\" in a query, if it is there: the key needs both backslashes. */
+static const char *value_of(const u8 *query, int len, const char *key, int *value_len)
+{
+    const char *q = (const char *)query;
+    int klen = (int)strlen(key);
+
+    for (int i = 0; i + klen + 2 <= len; i++) {
+        if (q[i] != '\\' || memcmp(q + i + 1, key, (size_t)klen) != 0 ||
+            q[i + 1 + klen] != '\\')
+            continue;
+        int start = i + klen + 2, end = start;
+        while (end < len && q[end] != '\\' && q[end] != '\0')
+            end++;
+        *value_len = end - start;
+        return q + start;
+    }
+    return NULL;
+}
+
+const char *bc_gamespy_mission_name(const char *script, bool team)
+{
+    static const char *const stock[][2] = {
+        { "Mission1", "DM" }, { "Mission2", "TDM" },
+        { "Mission3", "UVN" }, { "Mission5", "DEF" },
+    };
+    const char *last = strrchr(script, '.');
+
+    last = last ? last + 1 : script;
+    for (size_t i = 0; i < sizeof(stock) / sizeof(stock[0]); i++)
+        if (strcmp(last, stock[i][0]) == 0) return stock[i][1];
+    return team ? "TDM" : "DM";
+}
+
 bool bc_gamespy_is_secure(const u8 *data, int len)
 {
-    /* \secure\XXXXXX  -- minimum 9 bytes */
-    return len >= 9 && memcmp(data, "\\secure\\", 8) == 0;
+    int vlen = 0;
+    return value_of(data, len, "secure", &vlen) != NULL;
 }
 
 int bc_gamespy_extract_secure(const u8 *data, int len,
                                char *out, int out_size)
 {
-    if (!bc_gamespy_is_secure(data, len)) return 0;
-
-    /* Skip "\secure\" prefix (8 bytes) */
-    const char *challenge = (const char *)data + 8;
     int clen = 0;
-    while (8 + clen < len && challenge[clen] != '\\' && challenge[clen] != '\0')
-        clen++;
+    const char *challenge = value_of(data, len, "secure", &clen);
 
-    if (clen == 0 || clen >= out_size) return 0;
+    if (!challenge || clen == 0 || clen >= out_size) return 0;
     memcpy(out, challenge, (size_t)clen);
     out[clen] = '\0';
     return clen;
 }
 
-/* Extract a GameSpy key's value from a query string.
- * Query format: \key1\value1\key2\value2\...
- * Returns pointer into query data, sets *value_len. NULL if not found. */
-static const char *extract_gs_value(const u8 *query, int query_len,
-                                    const char *key, int *value_len)
+/* --- The answer, in datagrams of the size the stock server keeps to --- */
+
+#define GS_DATA_SIZE 1400   /* its buffer; 50 are kept for the number */
+
+typedef struct {
+    char               data[GS_DATA_SIZE + 64];
+    int                len;
+    int                packet;
+    u32                query;
+    bc_gamespy_send_fn send;
+    void              *ctx;
+} gs_answer_t;
+
+static void gs_flush(gs_answer_t *a)
 {
-    const char *q = (const char *)query;
-    int klen = (int)strlen(key);
-
-    for (int i = 0; i < query_len; i++) {
-        if (q[i] != '\\') continue;
-
-        /* Check if key matches starting at i+1 */
-        int start = i + 1;
-        if (start + klen >= query_len) continue;
-        if (memcmp(q + start, key, (size_t)klen) != 0) continue;
-        if (q[start + klen] != '\\') continue;
-
-        /* Found key, extract value */
-        int vstart = start + klen + 1;
-        int vend = vstart;
-        while (vend < query_len && q[vend] != '\\')
-            vend++;
-        *value_len = vend - vstart;
-        return q + vstart;
-    }
-    return NULL;
+    if (a->len == 0) return;
+    a->packet++;
+    a->len += snprintf(a->data + a->len, sizeof(a->data) - (size_t)a->len,
+                       "\\queryid\\%u.%d", (unsigned)a->query, a->packet);
+    a->send(a->ctx, (const u8 *)a->data, a->len);
+    a->len = 0;
 }
 
-int bc_gamespy_build_response(u8 *out, int out_size,
-                              const bc_server_info_t *info,
-                              const u8 *query, int query_len)
+/* Add a part that goes into one datagram, sending what is there if it would not. */
+static void gs_add(gs_answer_t *a, const char *part)
 {
-    /* Build response matching stock BC QR1 format exactly.
-     * Verified from stock dedi packet trace (267 bytes, 2026-02-16).
-     *
-     * Stock field order (info → basic → rules → players → final → queryid):
-     *   \gamename\bcommander\gamever\60\location\0
-     *   \hostname\<name>\missionscript\<script>\mapname\<display>
-     *   \numplayers\N\maxplayers\N\gamemode\<mode>
-     *   \timelimit\N\fraglimit\N\system\<sys>\password\0
-     *   \player_0\<name>  (for each connected player)
-     *   \final\
-     *   \queryid\N.M      (appended by qr_flush_send, no trailing \)
-     *
-     * Key facts from trace:
-     *   - gamename/gamever/location come FIRST (before hostname)
-     *   - gamever is "60" (numeric), NOT "1.1" (string version is only in client auth)
-     *   - \final\ comes BEFORE \queryid\ (stock QR SDK order)
-     *   - No trailing backslash after queryid
-     */
-    int written = snprintf((char *)out, (size_t)out_size,
-        /* Info callback (comes first in stock BC) */
-        "\\gamename\\bcommander"
-        "\\gamever\\60"
-        "\\location\\1"
-        /* Basic callback */
-        "\\hostname\\%s"
-        "\\missionscript\\%s"
-        "\\mapname\\%s"
-        "\\numplayers\\%d"
-        "\\maxplayers\\%d"
-        "\\gamemode\\%s"
-        /* Rules callback */
-        "\\timelimit\\%d"
-        "\\fraglimit\\%d"
-        "\\system\\%s"
-        "\\password\\0",
-        info->hostname,
-        info->missionscript,
-        info->mapname,
-        info->numplayers,
-        info->maxplayers,
-        info->gamemode,
-        info->timelimit,
-        info->fraglimit,
-        info->system);
+    int n = (int)strlen(part);
 
-    if (written < 0 || written >= out_size) return -1;
+    if (n > GS_DATA_SIZE - 50) return;
+    if (a->len + n >= GS_DATA_SIZE - 50) gs_flush(a);
+    memcpy(a->data + a->len, part, (size_t)n);
+    a->len += n;
+}
 
-    /* Append \player_N\ entries (stock order: after rules, before \final\).
-     * Stock trace: \player_0\Dedicated Server\final\ */
+static void gs_basic(gs_answer_t *a)
+{
+    /* "60" is what the stock server calls its version here. */
+    gs_add(a, "\\gamename\\bcommander\\gamever\\60\\location\\1");
+}
+
+static void gs_info(gs_answer_t *a, const bc_server_info_t *info)
+{
+    char part[512];
+    snprintf(part, sizeof(part),
+             "\\hostname\\%s\\missionscript\\%s\\mapname\\%s"
+             "\\numplayers\\%d\\maxplayers\\%d\\gamemode\\%s",
+             info->hostname, info->missionscript, info->mapname,
+             info->numplayers, info->maxplayers, info->gamemode);
+    gs_add(a, part);
+}
+
+static void gs_rules(gs_answer_t *a, const bc_server_info_t *info)
+{
+    char part[256];
+    snprintf(part, sizeof(part),
+             "\\timelimit\\%d\\fraglimit\\%d\\system\\%s\\password\\0",
+             info->timelimit, info->fraglimit, info->system);
+    gs_add(a, part);
+}
+
+static void gs_players(gs_answer_t *a, const bc_server_info_t *info)
+{
+    char part[BC_MAX_PLAYERS * 48];
+    int used = 0;
+
+    part[0] = '\0';
     for (int i = 0; i < info->player_count && i < BC_MAX_PLAYERS; i++) {
-        int added = snprintf((char *)out + written,
-                              (size_t)(out_size - written),
-                              "\\player_%d\\%s", i, info->player_names[i]);
-        if (added < 0 || written + added >= out_size) return -1;
-        written += added;
+        int n = snprintf(part + used, sizeof(part) - (size_t)used,
+                         "\\player_%d\\%s", i, info->player_names[i]);
+        if (n < 0 || used + n >= (int)sizeof(part)) break;
+        used += n;
     }
+    gs_add(a, part);
+}
 
-    /* Append \final\ THEN \queryid\ (stock QR SDK order).
-     * The QR response handler appends \final\, then \queryid\N.M and sends.
-     * No trailing backslash after queryid. */
-    int added = snprintf((char *)out + written,
-                          (size_t)(out_size - written), "\\final\\");
-    if (added < 0 || written + added >= out_size) return -1;
-    written += added;
+int bc_gamespy_answer(const bc_server_info_t *info, const u8 *query, int query_len,
+                      bc_gamespy_send_fn send, void *ctx)
+{
+    static u32 queries = 1;     /* as the stock server's: the first answered is 2 */
+    gs_answer_t a;
+    int vlen = 0;
+    char challenge[64], part[GS_DATA_SIZE];
 
-    /* Echo queryid from query if present, otherwise default to 1.1 */
-    const char *qid = NULL;
-    int qid_len = 0;
-    if (query && query_len > 0)
-        qid = extract_gs_value(query, query_len, "queryid", &qid_len);
+    a.len = 0;
+    a.packet = 0;
+    a.query = ++queries;
+    a.send = send;
+    a.ctx = ctx;
 
-    if (qid && qid_len > 0 && qid_len < 32) {
-        added = snprintf((char *)out + written,
-                          (size_t)(out_size - written),
-                          "\\queryid\\%.*s", qid_len, qid);
-    } else {
-        added = snprintf((char *)out + written,
-                          (size_t)(out_size - written),
-                          "\\queryid\\1.1");
+#define ASKED(key) (value_of(query, query_len, key, &vlen) != NULL)
+    if (ASKED("basic")) gs_basic(&a);
+    if (ASKED("info")) gs_info(&a, info);
+    if (ASKED("rules")) gs_rules(&a, info);
+    if (ASKED("players")) gs_players(&a, info);
+    if (ASKED("status")) {
+        gs_basic(&a);
+        gs_info(&a, info);
+        gs_rules(&a, info);
+        gs_players(&a, info);
     }
-    if (added < 0 || written + added >= out_size) return -1;
-    written += added;
-
-    return written;
+    if (ASKED("packets")) {
+        gs_basic(&a);
+        gs_flush(&a);
+        gs_info(&a, info);
+        gs_flush(&a);
+        gs_rules(&a, info);
+        gs_flush(&a);
+        gs_players(&a, info);
+    }
+#undef ASKED
+    const char *echo = value_of(query, query_len, "echo", &vlen);
+    if (echo && vlen <= GS_DATA_SIZE - 50) {
+        snprintf(part, sizeof(part), "\\echo\\%.*s", vlen, echo);
+        gs_add(&a, part);
+    }
+    if (bc_gamespy_extract_secure(query, query_len, challenge, sizeof(challenge)) > 0) {
+        char validate[89];
+        bc_gsmsalg(validate, challenge, BC_GAMESPY_SECRET_KEY, 0);
+        snprintf(part, sizeof(part), "\\validate\\%s", validate);
+        gs_add(&a, part);
+    }
+    gs_add(&a, "\\final\\");
+    gs_flush(&a);
+    return a.packet;
 }
 
 /* --- GameSpy Master Server Algorithm (gsmsalg) --- */
@@ -255,27 +290,4 @@ void bc_gsmsalg(char *dst, const char *challenge,
         *p++ = (char)gsvalfunc(z & 63);
     }
     *p = '\0';
-}
-
-int bc_gamespy_build_validate(u8 *out, int out_size,
-                               const char *challenge)
-{
-    char validate[89];
-    bc_gsmsalg(validate, challenge, BC_GAMESPY_SECRET_KEY, 0);
-
-    /* Stock QR SDK order: validate → final → queryid (no trailing \)
-     * 2026-05-29: gamever in validate path = "1.6" per stock binary RE
-     * (networking-foundation-gamespy-crypto-validation-20260528 memo).
-     * The \status\ response correctly uses "60" — do not change that. */
-    int written = snprintf((char *)out, (size_t)out_size,
-        "\\gamename\\bcommander"
-        "\\gamever\\1.6"
-        "\\location\\1"
-        "\\validate\\%s"
-        "\\final\\"
-        "\\queryid\\1.1",
-        validate);
-
-    if (written < 0 || written >= out_size) return -1;
-    return written;
 }

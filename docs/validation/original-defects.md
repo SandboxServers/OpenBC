@@ -10,6 +10,7 @@ is to do what the original does; whatever is decided otherwise is a deviation.
 | The point where a shield is hit is off on a turned ship whose box is not centred on it | ShipClass.cpp#L2084 | Open: it moves the point of the hit, not which shield it is |
 | A phaser gives the hit point as the direction of the hit too | PhaserBank.cpp#L966 | Open: only seen in effects so far |
 | Pulse weapons and tractors aim along the minimum plus half the maximum of their arc | PulseWeapon.cpp#L720, TractorBeamProjector.cpp#L1202 | Does not matter for arcs that are the same on both sides |
+| Where a player's packets go is kept by IP address alone, and any datagram from it changes the port, a browser's question too: a second program at a player's address takes their packets until they next send, and a join from it can time out | TGWinsockNetwork.cpp#L293 | Deviation: ours keeps address and port. Seen on the original in fights-m1-query/q1-stock |
 | A torpedo tube works out where its target will be, then does not use it for its arc | TorpedoTube.cpp#L977 | Client or computer player: they decide whether they fire |
 | The sound and skew flags of a torpedo from the network are swapped | MultiplayerGame.cpp#L806 | Client: we pass both on as they came |
 | Aiming at the same subsystem again counts as a new target | ShipClass.cpp#L1854 | Client |

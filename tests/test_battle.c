@@ -114,24 +114,33 @@ static int run_battle(void)
     {
         u8 buf[256];
 
+        /* Each client numbers its ship from its own seat, whoever's ship the bytes
+         * were taken from. */
+        u8 cady[sizeof(CADY_SHIP_DATA)], kirk[sizeof(CADY_SHIP_DATA)];
+        u8 sep[sizeof(DAUNTLESS_SHIP_DATA)];
+        memcpy(cady, CADY_SHIP_DATA, sizeof(cady));
+        memcpy(kirk, CADY_SHIP_DATA, sizeof(kirk));
+        memcpy(sep, DAUNTLESS_SHIP_DATA, sizeof(sep));
+        u8 *ships[3] = { cady, kirk, sep };
+        for (int s = 0; s < 3; s++)
+            for (int k = 0; k < 4; k++)
+                ships[s][4 + k] = (u8)((u32)bc_make_ship_id(s) >> (8 * k));
+
         /* Cady spawns a ship (owner=0, team=2) */
         int len = bc_build_object_create_team(buf, sizeof(buf), 0, 2,
-                                               CADY_SHIP_DATA,
-                                               sizeof(CADY_SHIP_DATA));
+                                               cady, sizeof(cady));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_cady, buf, len));
 
         /* Kirk spawns a ship (owner=1, team=2) -- same ship class */
         len = bc_build_object_create_team(buf, sizeof(buf), 1, 2,
-                                           CADY_SHIP_DATA,
-                                           sizeof(CADY_SHIP_DATA));
+                                           kirk, sizeof(kirk));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         /* Sep spawns a Dauntless (owner=2, team=4) */
         len = bc_build_object_create_team(buf, sizeof(buf), 2, 4,
-                                           DAUNTLESS_SHIP_DATA,
-                                           sizeof(DAUNTLESS_SHIP_DATA));
+                                           sep, sizeof(sep));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
 
@@ -230,11 +239,13 @@ static int run_battle(void)
         u8 buf[64];
         int len;
 
-        /* StartFiring */
-        len = bc_build_event_forward(buf, sizeof(buf),
-                                      BC_OP_START_FIRING,
-                                      START_FIRING_DATA,
-                                      sizeof(START_FIRING_DATA));
+        /* StartFiring, with a weapon system of Kirk's own */
+        u8 firing[sizeof(START_FIRING_DATA)];
+        memcpy(firing, START_FIRING_DATA, sizeof(firing));
+        i32 system = bc_make_ship_id(1) + 6;
+        for (int i = 0; i < 4; i++) firing[12 + i] = (u8)((u32)system >> (8 * i));
+        len = bc_build_event_forward(buf, sizeof(buf), BC_OP_START_FIRING,
+                                      firing, sizeof(firing));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
