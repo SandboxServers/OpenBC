@@ -444,9 +444,15 @@ static void check_limit_after_kill(void)
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
+/* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
+static bool g_losing_a_leaver;
+
 static void process_ship_kill(int killer_slot, int victim_slot)
 {
-    if (g_game_ended) return;
+    /* The original's dedicated host is not sent its own end of the round, so it goes on
+     * counting: who leaves with a ship after it still has one death more, and everybody
+     * is told (measured, three pairs). Other losses after the end are not measured. */
+    if (g_game_ended && !g_losing_a_leaver) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -569,22 +575,57 @@ static struct {
     bool      going;            /* its removal has begun: those still told are owed it */
 } g_wrecks[BC_SHIP_SLOTS];
 
-/* Queue the removal for whoever is still owed it. A player with no room is left for the
- * next tick, without the warning that queueing would give. */
-static void send_wreck_removal(int slot)
+/* Removals begun and not yet queued for everybody. They are kept apart from the wrecks:
+ * the seat's next loss must not overwrite them. */
+#define WRECKS_OWED (2 * BC_SHIP_SLOTS)
+static struct { i32 object_id; u32 told; } g_owed[WRECKS_OWED];
+static int g_owed_next;         /* the one given up when all are taken */
+
+/* The wreck that was still burning when a seat was given out. */
+static i32 g_due[BC_MAX_PLAYERS];
+
+/* A removal must never take the room a ship's creation needs: it waits for plenty. */
+#define ROOM_ENTRIES 16
+#define ROOM_BYTES   4096
+
+/* Queue the removals for whoever is still owed them. A player with little room is left
+ * for the next tick, without the warning that queueing would give. */
+static void send_owed_removals(void)
 {
-    u8 msg[8];
-    int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
-    if (len <= 0) return;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        const bc_peer_t *p = &g_peers.peers[i];
-        if ((g_wrecks[slot].told >> i & 1u) &&
-            (p->state < PEER_IN_GAME ||
-             (p->reliable_out.count < BC_RELIABLE_MAX_ENTRIES &&
-              bc_queue_reliable(i, msg, len))))
-            g_wrecks[slot].told &= ~(1u << i);
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        if (!g_owed[w].told) continue;
+        u8 msg[8];
+        int len = bc_build_destroy_obj(msg, sizeof(msg), g_owed[w].object_id);
+        if (len <= 0) continue;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            const bc_peer_t *p = &g_peers.peers[i];
+            if ((g_owed[w].told >> i & 1u) &&
+                (p->state < PEER_IN_GAME ||
+                 (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                  p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                  bc_queue_reliable(i, msg, len))))
+                g_owed[w].told &= ~(1u << i);
+        }
     }
-    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+}
+
+static void delete_wreck(int slot, const char *why)
+{
+    LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
+             slot, (unsigned)g_wrecks[slot].object_id, why,
+             g_wrecks[slot].gone - WRECK_LATE - g_game_time);
+    int w = 0;
+    while (w < WRECKS_OWED && g_owed[w].told) w++;
+    if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
+    g_owed[w].object_id = g_wrecks[slot].object_id;
+    g_owed[w].told = g_wrecks[slot].told;
+    g_wrecks[slot].object_id = 0;
+    send_owed_removals();
+}
+
+void bc_wrecks_tick(void)
+{
+    send_owed_removals();
 }
 
 static void delete_wreck(int slot, const char *why)
@@ -607,24 +648,31 @@ void bc_wrecks_tick(void)
 void bc_forget_seat_wrecks(int slot)
 {
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
+    for (int w = 0; w < WRECKS_OWED; w++) g_owed[w].told &= ~(1u << slot);
+    g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
 void bc_clear_seat_wreck(int slot)
 {
+    /* Due if it burns now, or did when the seat was given out: a screen that lags may
+     * still have it after the checks. */
     if (g_clear_wrecks && g_wrecks[slot].object_id &&
-        g_wrecks[slot].gone > g_game_time)
+        (g_wrecks[slot].gone > g_game_time || g_wrecks[slot].object_id == g_due[slot]))
         delete_wreck(slot, "seat given out");
+    g_due[slot] = 0;
 }
 
-static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cls)
+/* Before a ship is announced. */
+static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
+                              const bc_ship_class_t *cls)
 {
-    if (!g_clear_wrecks || !g_wrecks[slot].object_id) return;
-    /* A removal already begun is owed before the next ship, wherever that appears. */
-    if (g_wrecks[slot].going) {
-        send_wreck_removal(slot);
-        return;
-    }
-    if (g_wrecks[slot].gone <= g_game_time) return;
+    if (!g_clear_wrecks) return;
+    /* A removal still owed under this ship's number would delete the ship itself. */
+    for (int w = 0; w < WRECKS_OWED; w++)
+        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+    send_owed_removals();
+
+    if (!g_wrecks[slot].object_id || g_wrecks[slot].gone <= g_game_time) return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
@@ -681,6 +729,8 @@ static void reset_round_for_restart(void)
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
     memset(g_wrecks, 0, sizeof(g_wrecks));
+    memset(g_owed, 0, sizeof(g_owed));
+    memset(g_due, 0, sizeof(g_due));
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
@@ -1359,7 +1409,9 @@ void bc_lose_leaving_ship(int slot)
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
         if (g_torpedoes.torpedoes[i].shooter_slot == slot)
             g_torpedoes.torpedoes[i].shooter_slot = 0;
+    g_losing_a_leaver = true;
     scuttle(slot);
+    g_losing_a_leaver = false;
 }
 
 /* --- Planets, suns and nebulae --- */
@@ -2314,7 +2366,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
             ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
         if (appearing)
-            clear_wreck_under(peer_slot,
+            clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
