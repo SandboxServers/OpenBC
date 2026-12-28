@@ -134,6 +134,10 @@ writes `report.txt`, `fights.tsv`, `halts.tsv` and `load.tsv`, with farm names o
 addresses, computer or account names, paths or keys. The scheduler also writes
 `fleet.html` in its folder once a minute, for a board on this PC.
 
+When a game stalls and the figures do not say why, `tools/farm/stall_stack.py`, run on that
+machine with the worker's Python while it happens, prints where each game's first thread is
+waiting (`module!export+offset`). It only reads, pausing the thread for a moment.
+
 ## A Linux server
 
 The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user

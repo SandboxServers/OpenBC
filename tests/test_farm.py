@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
 import farm         # noqa: E402
 import report       # noqa: E402
 import scheduler    # noqa: E402
+import stall_stack  # noqa: E402
 import telemetry    # noqa: E402
 import wire         # noqa: E402
 import worker       # noqa: E402
@@ -1167,6 +1168,21 @@ def test_long_check_is_told():
     who.checking.join(10)
     who.check_when_due()
     assert calls == [1]
+
+
+def test_stall_stack():
+    """The sampler names what a process waits in (Windows, 32-bit: as the workers are)."""
+    assert stall_stack.after_call(b"\0\xe8\0\0\0\0") and not stall_stack.after_call(bytes(6))
+    if os.name != "nt" or sys.maxsize > 2 ** 32:
+        return
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        time.sleep(1.5)
+        found = stall_stack.sample(1, [child.pid], stall_stack.Windows(), every=0.2)
+        assert any("Wait" in name for stack in found[child.pid] for name in stack), found
+    finally:
+        child.kill()
+        child.wait()
 
 
 def test_server_kit():
