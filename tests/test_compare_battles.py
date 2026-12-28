@@ -55,10 +55,17 @@ def main():
         kept = cut(source, out, 100.0, 4.0)
         with open(out, encoding="ascii") as f:
             lines = f.readlines()
-    ok = kept == 5 and lines[-1].startswith("104\t")
-    wrong += not ok
-    print("ok  " if ok else "FAIL", "a replay cut where it differs")
-    print(f"{len(CASES) + 1 - wrong}/{len(CASES) + 1} passed")
+        try:
+            cut(source, source, 100.0, 4.0)
+            refused = False
+        except FileExistsError:
+            refused = os.path.getsize(source) > 0
+    for name, ok in (("a replay cut where it differs",
+                      kept == 5 and lines[-1].startswith("104\t")),
+                     ("a recording is not written over", refused)):
+        wrong += not ok
+        print("ok  " if ok else "FAIL", name)
+    print(f"{len(CASES) + 2 - wrong}/{len(CASES) + 2} passed")
     return 1 if wrong else 0
 
 
