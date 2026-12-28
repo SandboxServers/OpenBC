@@ -19,14 +19,14 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
 {
     u8 blob[64];
     memset(blob, 0, sizeof(blob));
-    blob[0] = 0x01; blob[1] = 0x00; blob[2] = 0x00; blob[3] = 0x00;
+    blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;   /* a ship */
     {
         i32 obj_id = bc_make_ship_id(owner_slot);
         memcpy(blob + 4, &obj_id, 4);
     }
     blob[8] = 1; /* species_id */
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
-                                       blob, 21);
+                                       blob, 46);          /* two empty names at the end */
 }
 
 static int build_owner_stateupdate(i32 object_id,

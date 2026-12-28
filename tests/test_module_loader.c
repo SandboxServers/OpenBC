@@ -18,9 +18,10 @@
  * Stub server_send functions (not linked; module_loader wrappers reference them)
  * ---------------------------------------------------------------------- */
 
-void bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
+bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
     (void)peer_slot; (void)payload; (void)payload_len;
+    return true;
 }
 
 void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)

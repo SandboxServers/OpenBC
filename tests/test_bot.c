@@ -185,6 +185,39 @@ TEST(a_team_goes_with_its_player)
     ASSERT_EQ_INT(0, w.malformed);
 }
 
+TEST(players_and_ships_are_known_after_hours)
+{
+    static rc_world_t w;
+    u8 joined[18] = { 0x17, 0x66, 0x08, 0, 0, 0xF1, 0, 0x80, 0 };
+    u8 msg[256];
+    joined[17] = 90;
+    memset(&w, 0, sizeof(w));
+    rc_on_message(&w, joined, (int)sizeof(joined));
+    ASSERT(w.player[90]);
+
+    /* A list full of wrecks has room for a ship. */
+    ASSERT(load_ships());
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        w.ships[i].present = true;
+        w.ships[i].id = 1000 + i;
+    }
+    w.ships[5].exploding = true;
+    w.ships[5].transform_updates = 1;
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    int len = bot_build_spawn(s, "Bot", "Multi1", msg, sizeof(msg));
+    ASSERT(len > 0);
+    rc_on_message(&w, msg, len);
+    ASSERT_EQ_INT(0, w.malformed);
+    ASSERT_EQ_INT(s->st.object_id, w.ships[5].id);
+    ASSERT_EQ_INT(1004, w.ships[4].id);
+
+    /* A new place shows in the count, also when the new ship moves before anybody looked. */
+    len = bot_build_update(s, 0.1f, true, msg, sizeof(msg));
+    ASSERT(len > 0);
+    rc_on_message(&w, msg, len);
+    ASSERT(w.ships[5].transform_updates > 1);
+}
+
 TEST(updates_place_the_ship_where_it_is)
 {
     static rc_world_t w;
@@ -1021,6 +1054,7 @@ TEST_MAIN_BEGIN()
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
     RUN(a_team_goes_with_its_player);
+    RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);
     RUN(ramming_reaches_the_target_and_coming_stops_short);
     RUN(ramming_something_alongside_does_not_circle_it);

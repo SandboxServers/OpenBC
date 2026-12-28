@@ -13,7 +13,7 @@
 #define GAME_DIR       "tests/fixtures/"
 
 /* Minimal ship blob header accepted by bc_parse_ship_blob_header(). */
-static const u8 MIN_SHIP_BLOB[] = {
+static const u8 MIN_SHIP_BLOB[46] = {    /* the rest: two empty names */
     0x08, 0x80, 0x00, 0x00, /* blob prefix */
     0xFF, 0xFF, 0xFF, 0x3F, /* object_id = 0x3FFFFFFF */
     0x01,                   /* species_id */
