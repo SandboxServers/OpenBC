@@ -200,7 +200,13 @@ TEST(cloaks_and_blind_sensors_end_a_beam)
     ASSERT(!pull(STEP));
 }
 
-/* The range is made up here: the data has none yet. */
+TEST(ships_have_their_base_sensor_range)
+{
+    ASSERT(bc_registry_find_ship(&g_reg, 1)->sensor_range == 2000.0f);    /* Akira */
+    ASSERT(g_galaxy->sensor_range == 2000.0f);
+}
+
+/* The boundaries, with a range of 1000. */
 TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
 {
     static bc_ship_class_t cls;
@@ -308,6 +314,7 @@ TEST_MAIN_BEGIN()
     RUN(main_battery_starts_and_ends_a_beam);
     RUN(beam_takes_power_only_while_it_is_on);
     RUN(cloaks_and_blind_sensors_end_a_beam);
+    RUN(ships_have_their_base_sensor_range);
     RUN(sensors_see_a_target_by_range_power_condition_nebula_and_cloak);
     RUN(broken_system_does_not_work);
     RUN(ship_in_between_breaks_the_beam);
