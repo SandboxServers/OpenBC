@@ -2340,5 +2340,22 @@
       {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
     ]
+  }, {
+    "version": 3,
+    "about": "As 2, with three minutes for the kill and the kill expected: 60 s was too short.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "0 30 0"}, "Gamma": {"ship": 3, "at": "-60 0 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 180, "answer": "lost", "look": "scores lost messages", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
