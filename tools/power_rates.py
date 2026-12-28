@@ -53,8 +53,15 @@ def figures(rows):
     drain = [(r[0], r[2]) for r in rows[:empty]
              if 0.05 * full_backup < r[2] < 0.95 * full_backup]
     main_down = [(r[0], r[1]) for r in rows[empty:low + 1]]
+    # it stays at its lowest until the cloak is off: the rise starts after that
+    start = low
+    for i in range(low, len(rows)):
+        if rows[i][1] > 0.99 * full_main:
+            break
+        if rows[i][1] <= 1.006 * rows[low][1]:
+            start = i
     main_up = []
-    for r in rows[low:]:
+    for r in rows[start:]:
         if r[1] > 0.99 * full_main:
             break
         main_up.append((r[0], r[1]))
