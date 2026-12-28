@@ -19,6 +19,7 @@ acting together were added when it came into the repo.
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
+| [deliberate-differences.md](deliberate-differences.md) | What we do differently on purpose, who decided it and why; what is still open |
 | [STATUS.md](STATUS.md), [CHECKLIST.md](CHECKLIST.md) | Written from the two tables; never edited by hand |
 
 After a change to a table:
