@@ -175,5 +175,15 @@ removal stays for a viewer whose game lags. With stock clients on a full server 
 held newcomer got in 4 of 4 after waiting 1.7 to 5.4 s, and the watcher saw the new ship.
 A wait near the 18 s maximum has not been flown with a stock client.
 
+**Older leftovers.** The wait is not enough: in hour runs a stock watcher still crashed
+after an ordinary respawn (headless testing's w3, w4; also with wrecks cleared). It still
+listed a ship of that seat from many minutes before, under the number the newcomer's
+numbering came to again (w4: 0x400C007F, listed from 05:14 to the crash at 17:38; the
+creation at 17:35 was ignored). The original's watcher carries such leftovers too (o3,
+same ghost, gone at the next round restart); where they come from is not known. So when a
+seat is given out, the others are told to delete every ship number it has used (0x14; an
+unknown number does nothing). Not yet proven with a stock client in a forced scene, and
+whether the original crashes the same way is not known.
+
 Not cured: a viewer stalled so long that the
 removal, the new ship and its first torpedo reach it in one batch (not reproduced).
