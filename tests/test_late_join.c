@@ -1525,6 +1525,95 @@ TEST(damage_to_a_replaced_ship_counts_for_nobody)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* The reason of the end of the round as the watcher was told it, -1 if it was not. */
+static int end_reason_told(int slot)
+{
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e;
+         e = e->next)
+        if (e->data[5] == BC_MSG_END_GAME) return e->data[6];
+    return -1;
+}
+
+/* One player of the given side is lost to nobody, watched by another. */
+static int a_loss_at_the_limit(int limit, u8 side)
+{
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_ship_init(&p->ship, cls, p->class_index, 0x3fffffff, 1, side);
+    p->has_ship = true;
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_player_id_take(&g_player_ids, 2, 0);
+    g_player_teams[1] = side;
+    g_team_mode = true;
+    g_game_ended = false;
+    g_frag_limit = limit;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_lose_leaving_ship(1);
+    const int reason = end_reason_told(2);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    g_game_ended = false;
+    g_frag_limit = -1;
+    g_team_mode = false;
+    g_round_end_time = -1.0f;
+    return reason;
+}
+
+TEST(mission5_ends_on_the_defenders_kills_only)
+{
+    g_use_score_limit = true;       /* the default, and nothing to this mission */
+
+    /* An attacker lost to nobody is a defenders' kill, which reaches the limit. */
+    one_ship();
+    ASSERT(mission5());
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    ASSERT_EQ_INT(a_loss_at_the_limit(1, 0), BC_END_REASON_FRAG_LIMIT);
+
+    /* The attackers' kills and score are past it: the round goes on. */
+    one_ship();
+    ASSERT(mission5());
+    g_team_kills[0] = 5;
+    g_team_kills[1] = 0;
+    g_team_scores[0] = 20000;
+    ASSERT_EQ_INT(a_loss_at_the_limit(1, 1), -1);
+
+    /* No limit. */
+    one_ship();
+    ASSERT(mission5());
+    g_team_kills[1] = 50;
+    ASSERT_EQ_INT(a_loss_at_the_limit(-1, 0), -1);
+
+    /* The starbase is exploding: its end is the one that comes. */
+    one_ship();
+    ASSERT(mission5());
+    g_team_kills[1] = 50;
+    g_peers.peers[BC_BASE_SLOT].has_ship = false;
+    g_peers.peers[BC_BASE_SLOT].ship.dying_time = 1.0f;
+    ASSERT_EQ_INT(a_loss_at_the_limit(1, 0), -1);
+    g_peers.peers[BC_BASE_SLOT].ship.dying_time = 0.0f;
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    mission1();
+}
+
+TEST(a_limit_of_kills_is_announced_as_the_score_limit)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    mission1();
+    g_registry_loaded = true;
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    g_team_kills[0] = 1;
+    g_use_score_limit = false;
+    ASSERT_EQ_INT(a_loss_at_the_limit(1, 0), BC_END_REASON_SCORE_LIMIT);
+    g_use_score_limit = true;
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    g_registry_loaded = false;
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -1574,4 +1663,8 @@ TEST_MAIN_BEGIN()
     RUN(a_returner_who_is_still_loading_gets_the_points);
     RUN(two_wrecks_of_one_seat_each_end_with_their_repairs);
     RUN(damage_to_a_replaced_ship_counts_for_nobody);
+}
+
+    RUN(mission5_ends_on_the_defenders_kills_only);
+    RUN(a_limit_of_kills_is_announced_as_the_score_limit);
 TEST_MAIN_END()

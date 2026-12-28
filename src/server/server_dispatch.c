@@ -416,6 +416,14 @@ static void check_limit_after_kill(void)
 {
     if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;
 
+    /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
+     * only: it has no score limit, and nothing of the attackers counts. */
+    if (strstr(g_map_name, "Mission5")) {
+        if (g_team_kills[1] >= g_frag_limit)
+            end_game_locked(BC_END_REASON_FRAG_LIMIT, "frag_limit");
+        return;
+    }
+
     i32 threshold = g_use_score_limit
                   ? (i32)(g_frag_limit * 10000)
                   : (i32)g_frag_limit;
@@ -448,9 +456,8 @@ static void check_limit_after_kill(void)
     }
 
     if (reached) {
-        end_game_locked(g_use_score_limit
-                      ? BC_END_REASON_SCORE_LIMIT
-                      : BC_END_REASON_FRAG_LIMIT,
+        /* The other missions say "score limit reached" for a limit of kills too. */
+        end_game_locked(BC_END_REASON_SCORE_LIMIT,
                         g_use_score_limit ? "score_limit" : "frag_limit");
     }
 }
