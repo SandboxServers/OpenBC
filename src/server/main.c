@@ -996,6 +996,7 @@ int main(int argc, char **argv)
                 }
 
                 bc_server_ships_tick(dt);
+                bc_wrecks_tick();
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
