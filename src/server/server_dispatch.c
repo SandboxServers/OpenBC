@@ -444,9 +444,15 @@ static void check_limit_after_kill(void)
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
+/* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
+static bool g_losing_a_leaver;
+
 static void process_ship_kill(int killer_slot, int victim_slot)
 {
-    if (g_game_ended) return;
+    /* The original's dedicated host is not sent its own end of the round, so it goes on
+     * counting: who leaves with a ship after it still has one death more, and everybody
+     * is told (measured, three pairs). Other losses after the end are not measured. */
+    if (g_game_ended && !g_losing_a_leaver) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -1337,7 +1343,9 @@ void bc_lose_leaving_ship(int slot)
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
         if (g_torpedoes.torpedoes[i].shooter_slot == slot)
             g_torpedoes.torpedoes[i].shooter_slot = 0;
+    g_losing_a_leaver = true;
     scuttle(slot);
+    g_losing_a_leaver = false;
 }
 
 /* --- Planets, suns and nebulae --- */

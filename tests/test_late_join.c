@@ -688,6 +688,29 @@ TEST(nothing_counts_while_the_starbase_burns)
     mission1();
 }
 
+/* The original counts it, its dedicated host never hearing that the round is over. */
+TEST(leaving_after_the_round_is_over_is_still_a_death)
+{
+    one_ship();
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_ship_init(&p->ship, cls, p->class_index, 0x4000000e, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    g_player_deaths[1] = 0;
+    g_game_ended = true;
+    bc_reliable_clear(heard);
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_player_deaths[1], 1);
+    ASSERT_EQ(told_of(2, BC_MSG_SCORE_CHANGE), 1);
+    g_game_ended = false;
+    g_player_deaths[1] = 0;
+    bc_reliable_clear(heard);
+}
+
 /* Whoever joins while the starbase burns gets no ship made for it, then the end. */
 TEST(a_joiner_while_the_starbase_burns)
 {
@@ -824,6 +847,7 @@ TEST_MAIN_BEGIN()
     RUN(a_restart_takes_the_starbase_away);
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
     RUN(nothing_counts_while_the_starbase_burns);
+    RUN(leaving_after_the_round_is_over_is_still_a_death);
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
 TEST_MAIN_END()
