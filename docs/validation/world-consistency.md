@@ -208,5 +208,21 @@ the ship and is in the game. A deviation from the original, under the same setti
 (decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
 a seat are kept, the lowest ones, which a new connection comes to first.
 
+**Forced (scene ghostrejoin 2, stock clients, a third ship, restart, Beta leaves and is
+back as another class and fires):**
+
+| Server | Ghost stays on Alpha | Rejoined ship listed | Alpha's game ended |
+|---|---|---|---|
+| ours (g21-g23) | 0 of 3 | 3 of 3 | 0 of 3 |
+| ours, --keep-wrecks (g11, g31, g32) | 3 of 3 | 0 of 3 | 3 of 3 |
+| original (g41, one run) | 1 of 1 | 1 of 1 | 0 of 1 |
+
+The original's host is a game with the same fault: it keeps the ghost too and sends it to
+whoever joins (beta2.log lists it), whose numbering moves past it, so the newcomer's ship
+gets another number (0x40040018, not 0x4003FFFF). It escapes by that, with the phantom on
+every screen. Headless testing's long runs on 004b8b7: three-minute rounds for an hour, 18
+restarts, 230 flights, no crash (w6-fix-r3); w5-fix no crash in the 21 minutes its watcher
+stayed. The original's one crash in an hour run (o4) is at another address.
+
 Not cured: a viewer stalled so long that the
 removal, the new ship and its first torpedo reach it in one batch (not reproduced).
