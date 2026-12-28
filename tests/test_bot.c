@@ -545,6 +545,122 @@ TEST(torpedoes_leave_one_tube_at_a_time)
     ASSERT_EQ_INT(g_sent.torpedo, 0);
 }
 
+static const bc_ship_class_t *ship_named(const char *name)
+{
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (strcmp(g_reg.ships[i].name, name) == 0) return &g_reg.ships[i];
+    return NULL;
+}
+
+/* A ship at the origin, facing +Y, that fires the given weapons and no others. */
+static bot_ship_t *armed(const char *name, int weapons)
+{
+    static bot_ship_t s;
+    const bc_ship_class_t *cls = ship_named(name);
+    if (!cls) return NULL;
+    memset(&s, 0, sizeof(s));
+    s.weapons = weapons;
+    bot_ship_init(&s, cls, bc_registry_find_ship_index(&g_reg, cls->species_id),
+                  bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        const bc_projectile_def_t *bolt =
+            bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
+        if (strcmp(cls->subsystems[i].type, "pulse_weapon") == 0 && bolt)
+            s.pulse_speed = bolt->launch_speed;
+    }
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    return &s;
+}
+
+static bot_target_t still_at(const bc_ship_class_t *cls, bc_vec3_t pos)
+{
+    return (bot_target_t){ bc_make_ship_id(1), cls, pos, { 0, 0, 0 }, { 0, -1, 0 },
+                           { 0, 0, 1 }, false };
+}
+
+static struct { f32 when[64], dir[64][3]; i32 weapon[64]; int count; f32 now; } g_shots;
+
+static void note_shot(void *ctx, const u8 *msg, int len)
+{
+    (void)ctx;
+    int at = msg[0] == BC_OP_PULSE_FIRE ? BC_OP_PULSE_FIRE : BC_OP_TORPEDO_FIRE;
+    if (msg[0] != at || g_shots.count >= 64) return;
+    int n = g_shots.count++;
+    g_shots.when[n] = g_shots.now;
+    memcpy(&g_shots.weapon[n], msg + 1, 4);
+    bc_torpedo_event_t torp;
+    bc_pulse_event_t pulse;
+    if (msg[0] == BC_OP_TORPEDO_FIRE && bc_parse_torpedo_fire(msg, len, &torp)) {
+        g_shots.dir[n][0] = torp.vel_x;
+        g_shots.dir[n][1] = torp.vel_y;
+        g_shots.dir[n][2] = torp.vel_z;
+    } else if (msg[0] == BC_OP_PULSE_FIRE && bc_parse_pulse_fire(msg, len, &pulse)) {
+        g_shots.dir[n][0] = pulse.dir_x;
+        g_shots.dir[n][1] = pulse.dir_y;
+        g_shots.dir[n][2] = pulse.dir_z;
+    }
+}
+
+/* Fire for so long, a frame of 0.01 s at a time, the charge kept full. */
+static void shoot(bot_ship_t *s, const bot_target_t *target, f32 seconds)
+{
+    memset(&g_shots, 0, sizeof(g_shots));
+    for (int i = 0; i < (int)(seconds * 100.0f + 0.5f); i++) {
+        for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) s->st.phaser_charge[b] = 100.0f;
+        g_shots.now = (f32)i * 0.01f;
+        bot_ship_fire(s, target, 0.01f, note_shot, NULL);
+    }
+}
+
+/* A cannon is looked at every 0.33 s and fires once its hardpoint's cooldown is
+ * over: 0.2 s is one look (0.33), 0.8 three (0.99), 1.6 five (1.65). */
+TEST(cannons_wait_their_own_cooldown_on_the_weapon_update)
+{
+    ASSERT(load_ships());
+    static const struct { const char *ship; f32 cooldown, gap; } want[] = {
+        { "BirdOfPrey", 0.2f, 0.33f }, { "Marauder", 0.3f, 0.33f },
+        { "Vorcha", 0.8f, 0.99f }, { "CardHybrid", 10.0f, 10.23f },
+    };
+    for (int w = 0; w < 4; w++) {
+        bot_ship_t *s = armed(want[w].ship, BOT_PULSES);
+        ASSERT(s);
+        for (int i = 0; i < s->cls->subsystem_count; i++)
+            if (strcmp(s->cls->subsystems[i].type, "pulse_weapon") == 0)
+                ASSERT(fabsf(s->cls->subsystems[i].cooldown_time - want[w].cooldown) < 1e-4f);
+        bot_target_t target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+        shoot(s, &target, 25.0f);
+        int first = 0, second = -1;
+        for (int n = 1; n < g_shots.count && second < 0; n++)
+            if (g_shots.weapon[n] == g_shots.weapon[first]) second = n;
+        ASSERT(second > 0);
+        ASSERT(fabsf(g_shots.when[second] - g_shots.when[first] - want[w].gap) < 0.02f);
+    }
+}
+
+/* A Warbird's cannons are single-fire: one a weapon update, all four in turn,
+ * each again 1.65 s after its last. A Vor'cha's two go together. */
+TEST(a_single_fire_group_fires_one_cannon_a_weapon_update)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    ASSERT(s && s->cls->pulses_single);
+    bot_target_t target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+    shoot(s, &target, 1.8f);
+    ASSERT_EQ_INT(g_shots.count, 5);          /* at 0, .33, .66, .99 and 1.65; the next at 1.98 */
+    for (int n = 1; n < 4; n++) {
+        ASSERT(fabsf(g_shots.when[n] - g_shots.when[n - 1] - 0.33f) < 0.02f);
+        for (int m = 0; m < n; m++) ASSERT(g_shots.weapon[n] != g_shots.weapon[m]);
+    }
+    ASSERT_EQ_INT(g_shots.weapon[4], g_shots.weapon[0]);
+    ASSERT(fabsf(g_shots.when[4] - g_shots.when[0] - 1.65f) < 0.02f);
+
+    s = armed("Vorcha", BOT_PULSES);
+    ASSERT(s && !s->cls->pulses_single);
+    target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+    shoot(s, &target, 0.3f);
+    ASSERT_EQ_INT(g_shots.count, 2);
+}
+
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
 TEST(collision_reports_match_a_stock_client)
 {
@@ -1142,6 +1258,8 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
+    RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
+    RUN(a_single_fire_group_fires_one_cannon_a_weapon_update);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);

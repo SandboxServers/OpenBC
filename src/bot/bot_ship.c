@@ -31,7 +31,8 @@
 #define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
 #define TORPEDO_RANGE    100.0f
 #define PULSE_RANGE      60.0f
-#define PULSE_GAP_SEC    0.8f
+/* A stock ship looks at what its cannons and tubes can do this often. */
+#define WEAPON_UPDATE_SEC 0.33f
 
 void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
                    i32 object_id, u8 slot, u8 team, bc_vec3_t pos)
@@ -48,6 +49,9 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     s->home = pos;
     s->sent_abs = pos;
     s->aim_sub = -1;
+    s->weapon_due = WEAPON_UPDATE_SEC;        /* the first update is at once */
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) s->pulse_fired[i] = -1000.0f;
+    s->pulse_last = -1;
     s->phaser_range = 60.0f;
     s->torpedo_range = TORPEDO_RANGE;
 }
@@ -501,21 +505,33 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
     s->in_volley = false;
 }
 
-/* Every cannon that is charged, bears and has waited fires a bolt at where the
- * target will be. A shot takes discharge_rate off the charge; no stock run has
- * measured that, and the server allows four a second. */
-static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
+/* At a weapon update every cannon that is charged, bears and has had its
+ * cooldown fires a bolt at where the target will be; a single-fire group only the
+ * first such, looking from the one that fired last. A shot takes discharge_rate
+ * off the charge; no stock run has measured that, and the server allows four a
+ * second. */
+static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
                         bot_emit_fn emit, void *ctx)
 {
-    int bank = -1;
+    int cannon[BC_MAX_PHASER_BANKS], banks[BC_MAX_PHASER_BANKS], count = 0, bank = -1;
     for (int i = 0; i < s->cls->subsystem_count; i++) {
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
         bool pulse = strcmp(ss->type, "pulse_weapon") == 0;
         if (!pulse && strcmp(ss->type, "phaser") != 0) continue;
-        if (++bank >= BC_MAX_PHASER_BANKS) return;
+        if (++bank >= BC_MAX_PHASER_BANKS) break;
         if (!pulse) continue;
-        if (s->pulse_wait[i] > 0.0f) s->pulse_wait[i] -= dt;
-        if (!target || s->pulse_wait[i] > 0.0f || s->pulse_speed <= 0.0f ||
+        cannon[count] = i;
+        banks[count++] = bank;
+    }
+    if (!target || s->pulse_speed <= 0.0f || count == 0) return;
+
+    int from = s->cls->pulses_single ? (s->pulse_last < 0 ? 0 : s->pulse_last)
+                                     : s->pulse_last + 1;
+    for (int n = 0; n < count; n++) {
+        int k = (from + n) % count, i = cannon[k];
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        bank = banks[k];
+        if (s->pulse_fired[i] + ss->cooldown_time > s->weapon_time ||
             !bc_combat_can_fire_phaser(&s->st, s->cls, bank))
             continue;
         f32 dist = bc_vec3_dist(s->st.pos, target->pos);
@@ -535,7 +551,9 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
         if (len > 0) emit(ctx, msg, len);
         s->st.phaser_charge[bank] = fmaxf(0.0f, s->st.phaser_charge[bank] -
                                                 ss->discharge_rate);
-        s->pulse_wait[i] = PULSE_GAP_SEC;
+        s->pulse_fired[i] = s->weapon_time;
+        s->pulse_last = k;
+        if (s->cls->pulses_single) break;
     }
 }
 
@@ -548,6 +566,11 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
-    fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, dt, emit, ctx);
+    s->weapon_due += dt;
+    if (s->weapon_due < WEAPON_UPDATE_SEC) return;
+    f32 step = s->weapon_due - fmodf(s->weapon_due, WEAPON_UPDATE_SEC);
+    s->weapon_due -= step;
+    s->weapon_time += step;
+    fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, emit, ctx);
     if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
 }

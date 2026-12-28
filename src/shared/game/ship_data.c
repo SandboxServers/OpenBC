@@ -87,6 +87,8 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     if (ss->damage_radius_factor <= 0.0f) ss->damage_radius_factor = BC_PHASER_HIT_RADIUS;
     ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
     copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
+    const json_value_t *cooldown = json_get(obj, "cooldown_time");
+    ss->cooldown_time = cooldown ? (f32)json_number(cooldown) : BC_DEFAULT_COOLDOWN;
 
     /* Orientation */
     ss->forward = read_vec3(json_get(obj, "forward"));
@@ -493,6 +495,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
@@ -634,6 +637,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));

@@ -57,7 +57,10 @@ typedef struct {
     int aim_sub;                  /* subsystem of the target aimed at, -1 = its hull */
     bool cloak_on;                /* the cloak is switched on */
     f32 pulse_speed;              /* of this ship's bolts, 0 = no cannons */
-    f32 pulse_wait[BC_MAX_SUBSYSTEMS];  /* before a cannon may fire again */
+    f32 weapon_due;               /* seconds gathered towards a weapon update */
+    f32 weapon_time;              /* of the last one, since the ship appeared */
+    f32 pulse_fired[BC_MAX_SUBSYSTEMS];  /* when each cannon fired last */
+    int pulse_last;               /* the cannon that did, counting cannons; -1 */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     bool holding;                 /* phasers are being held on their target */
     f32 tube_wait;                /* seconds before another tube may fire */

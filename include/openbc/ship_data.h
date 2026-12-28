@@ -46,6 +46,7 @@ typedef struct {
                                      * their projectile's */
     u8      weapon_id;
     char    projectile[32]; /* what a pulse weapon fires, by script name */
+    f32     cooldown_time;  /* seconds between a pulse weapon's shots */
 
     /* Phaser/pulse orientation */
     bc_vec3_t forward;
@@ -106,6 +107,8 @@ typedef struct {
     int reactor_entry_idx;                    /* which entry is the reactor (-1 if none) */
 } bc_ss_list_t;
 
+#define BC_DEFAULT_COOLDOWN 0.3f   /* the game's, for a cannon that names none */
+
 #define BC_PULSE_DAMAGE 0.5f    /* a pulse does half its script's damage in a game */
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
@@ -151,6 +154,7 @@ typedef struct {
     f32     shield_hp[BC_MAX_SHIELD_FACINGS];
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
     bool    phasers_single;         /* one bank fires at a time */
+    bool    pulses_single;          /* one cannon a weapon update */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;

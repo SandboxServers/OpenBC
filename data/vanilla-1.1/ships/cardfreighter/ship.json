@@ -26,6 +26,7 @@
     2.0
   ],
   "phasers_single": false,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 0,

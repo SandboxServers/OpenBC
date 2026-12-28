@@ -151,6 +151,7 @@
     "max_damage_distance": 80.0,
     "weapon_id": 3,
     "projectile": "RomulanCannon",
+    "cooldown_time": 1.6,
     "forward": [
       0.0,
       1.0,
@@ -197,6 +198,7 @@
     "max_damage_distance": 80.0,
     "weapon_id": 1,
     "projectile": "RomulanCannon",
+    "cooldown_time": 1.6,
     "forward": [
       0.0,
       1.0,
@@ -263,6 +265,7 @@
     "max_damage_distance": 80.0,
     "weapon_id": 4,
     "projectile": "RomulanCannon",
+    "cooldown_time": 1.6,
     "forward": [
       0.0,
       1.0,
@@ -309,6 +312,7 @@
     "max_damage_distance": 80.0,
     "weapon_id": 2,
     "projectile": "RomulanCannon",
+    "cooldown_time": 1.6,
     "forward": [
       0.0,
       1.0,
