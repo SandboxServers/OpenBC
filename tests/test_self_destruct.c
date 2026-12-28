@@ -5,6 +5,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/player_ids.h"
 #include "bot/world_view.h"
+#include "ship_systems.h"
 
 #include <math.h>
 #include <string.h>
@@ -451,9 +452,9 @@ TEST(weapon_kill_emits_score_change)
     /* Build weapon test spawns from known-good captured wire blob format.
      * species_id is blob byte[8], pos starts at byte[9]. */
     {
-        u8 spawn_blob[sizeof(TEST_SHIP_DATA)];
-        u8 spawn_pkt[256];
-        memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(spawn_blob));
+        u8 spawn_blob[256];
+        u8 spawn_pkt[320];
+        memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(TEST_SHIP_DATA));
         write_i32_le(spawn_blob + 4, killer_ship_id);  /* object_id */
         spawn_blob[8] = 0x07;                          /* species_id = Vor'cha */
         write_f32_le(spawn_blob + 9, -10.0f);          /* pos.x */
@@ -463,14 +464,15 @@ TEST(weapon_kill_emits_score_change)
         int slen = bc_build_object_create_team(spawn_pkt, sizeof(spawn_pkt),
                                                0, 2,
                                                spawn_blob,
-                                               (int)sizeof(spawn_blob));
+                                               test_ship_systems(spawn_blob,
+                                                                 (int)sizeof(spawn_blob)));
         CHECK(slen > 0);
         CHECK(test_client_send_reliable(&killer, spawn_pkt, slen));
     }
     {
-        u8 spawn_blob[sizeof(TEST_SHIP_DATA)];
-        u8 spawn_pkt[256];
-        memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(spawn_blob));
+        u8 spawn_blob[256];
+        u8 spawn_pkt[320];
+        memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(TEST_SHIP_DATA));
         write_i32_le(spawn_blob + 4, victim_ship_id);  /* object_id */
         spawn_blob[8] = 0x0F;                          /* species_id = Shuttle */
         write_f32_le(spawn_blob + 9, 0.0f);            /* pos.x */
@@ -480,7 +482,8 @@ TEST(weapon_kill_emits_score_change)
         int slen = bc_build_object_create_team(spawn_pkt, sizeof(spawn_pkt),
                                                1, 4,
                                                spawn_blob,
-                                               (int)sizeof(spawn_blob));
+                                               test_ship_systems(spawn_blob,
+                                                                 (int)sizeof(spawn_blob)));
         CHECK(slen > 0);
         CHECK(test_client_send_reliable(&victim, spawn_pkt, slen));
     }

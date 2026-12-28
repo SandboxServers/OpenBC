@@ -3,6 +3,8 @@
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_power.h"
 #include "openbc/server_state.h"
 #include <string.h>
 
@@ -132,6 +134,11 @@ TEST(a_ship_of_no_ships_class_reaches_nobody)
 {
     u8 ship[64] = { 0x03, 0x00, 0x02,  0x08,0x80,0,0,  0xFF,0xFF,0xFF,0x3F, 5 };
     ASSERT_EQ_INT(reaches(ship, 49) > 0, 1);
+    ship[11] = 46;                                  /* a species the game has not */
+    ASSERT_EQ_INT(reaches(ship, 49), 0);
+    ship[11] = 0;
+    ASSERT_EQ_INT(reaches(ship, 49), 0);
+    ship[11] = 5;
     ship[3] = 0x77;
     ASSERT_EQ_INT(reaches(ship, 49), 0);
 }
@@ -155,6 +162,71 @@ TEST(a_ship_whose_names_do_not_fit_reaches_nobody)
         bad[lengths[i]] = 0x80;
         ASSERT_EQ_INT(reaches(bad, len), 0);
     }
+}
+
+TEST(a_setting_the_game_has_not_reaches_nobody)
+{
+    u8 msg[18];
+    memcpy(msg, PHASERS, sizeof(msg));
+    for (int level = 0; level < 3; level++) {
+        msg[17] = (u8)level;
+        ASSERT_EQ_INT(reaches(msg, 18), 1);
+    }
+    msg[17] = 3;
+    ASSERT_EQ_INT(reaches(msg, 18), 0);
+    msg[17] = 0xFF;
+    ASSERT_EQ_INT(reaches(msg, 18), 0);
+    memcpy(msg, SWITCH, sizeof(msg));
+    msg[17] = 2;
+    ASSERT_EQ_INT(reaches(msg, 18), 0);
+    const u8 team[6] = { 0x41, 2,0,0,0, 2 };
+    ASSERT(!bc_message_is_whole(team, 6));
+}
+
+/* A shot is passed on under its sender's player number, whatever it says. */
+TEST(a_shot_names_its_sender)
+{
+    /* [op][weapon:4][player][direction:3][flags] */
+    const u8 shot[10] = { 0x1A, 0x06,0,0,0x40, 9, 0,0,0x7F, 0x00 };
+    ASSERT(reaches(shot, 10) > 0);
+    const u8 *told = g_peers.peers[2].reliable_out.first->data + 5;
+    ASSERT_EQ(told[5], bc_player_id_of(&g_player_ids, 1));
+}
+
+static bc_game_registry_t g_data;
+
+/* A ship's systems: all there, each setting one the game has. */
+TEST(a_ships_systems_must_be_complete_and_in_range)
+{
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    for (int i = 0; i < g_data.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_data.ships[i];
+        u8 state[256];
+        int len = bc_ship_build_spawn_health(NULL, cls, state, (int)sizeof(state));
+        ASSERT(len > 0);
+        ASSERT(bc_ship_spawn_state_is_sound(cls, state, len));
+        for (int cut = 0; cut < len; cut++)
+            ASSERT(!bc_ship_spawn_state_is_sound(cls, state, cut));
+        ASSERT(!bc_ship_spawn_state_is_sound(cls, state, len + 1));
+    }
+}
+
+/* Any one byte made 0xFE: refused where it is a setting (torpedo kind, phaser level,
+ * tractor mode), taken where it is only a condition or a charge. */
+TEST(a_setting_in_a_ships_systems_has_a_range)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, 5);     /* Sovereign */
+    u8 state[256];
+    ASSERT(cls != NULL);
+    int len = bc_ship_build_spawn_health(NULL, cls, state, (int)sizeof(state));
+    int refused = 0;
+    for (int i = 0; i < len; i++) {
+        u8 bad[256];
+        memcpy(bad, state, (size_t)len);
+        bad[i] = 0xFE;
+        refused += !bc_ship_spawn_state_is_sound(cls, bad, len);
+    }
+    ASSERT_EQ_INT(refused, 3);
 }
 
 TEST(chat_and_a_team_choice_must_be_complete)
@@ -226,6 +298,10 @@ TEST_MAIN_BEGIN()
     RUN(kinds_no_client_sends_reach_nobody);
     RUN(a_ship_of_no_ships_class_reaches_nobody);
     RUN(a_ship_whose_names_do_not_fit_reaches_nobody);
+    RUN(a_setting_the_game_has_not_reaches_nobody);
+    RUN(a_shot_names_its_sender);
+    RUN(a_ships_systems_must_be_complete_and_in_range);
+    RUN(a_setting_in_a_ships_systems_has_a_range);
     RUN(chat_and_a_team_choice_must_be_complete);
     RUN(a_torpedo_type_no_ship_has_reaches_nobody);
     RUN(a_name_without_an_end_is_told_with_one);
