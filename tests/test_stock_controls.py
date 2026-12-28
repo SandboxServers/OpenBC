@@ -428,6 +428,7 @@ def recorded(speed=1, slow=None):
         games[-1].frames = os.path.join(out, name + ".frames")
         with open(games[-1].frames, "w", encoding="ascii") as f:
             f.write("1000\t%d\n" % (32 if name == slow else 64) * 9)
+        games[-1].began, games[-1].ended = 0.0, 9.0 / speed     # as long as its lines cover
         return games[-1]
     kept = lab.dedi, lab.client
     with tempfile.TemporaryDirectory() as folder:
