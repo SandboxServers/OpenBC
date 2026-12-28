@@ -29,7 +29,7 @@ scripts only, not flown. A flown case names its check in `checks.csv`.
 | Case | Original | Ours | Grade |
 |------|----------|------|-------|
 | Two ships destroy each other | Two separate deaths, each handled in turn | The same | flown (rammed scenes) |
-| The first of the two reaches the limit | The dedicated host is not sent its own end of the round: it counts the second too and sends the end again | Counts the first only | source; **differs**, not flown |
+| The first of the two reaches the limit | The dedicated host is not sent its own end of the round: it counts the second too and sends the end again | Counts the first only | source; **differs**. Staged in eight flights of the original (scene doubleloss): never both destroyed, so unproven; ours unchanged |
 | Time runs out in the tick of a kill | Whichever is handled first | The same order is not proven | source; not flown |
 | The starbase is destroyed in the kill that reaches Mission5's limit | The starbase's end wins | The same | source; unit test |
 
@@ -39,7 +39,7 @@ scripts only, not flown. A flown case names its check in `checks.csv`.
 |---------|----------|------|
 | 1 (deathmatch) | Any player's score (limit × 10,000) or kills; reason "score limit" for both | The same |
 | 2 and 3 (teams) | A team's score or kills; reason "score limit" for both | The same |
-| 5 (starbase) | The defenders' kills only, no score limit; reason "frag limit" | The same |
+| 5 (starbase) | The defenders' kills only, no score limit; reason "frag limit" | The same (flown at a limit of 1, four pairs) |
 
 A player who left and came back twice can have their points split over the two old
 numbers when both are credited while they are away. The round does not end on the sum
