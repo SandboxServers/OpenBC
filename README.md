@@ -112,7 +112,7 @@ Options:
   -q / -v / -vv      Shorthand for quiet / debug / trace
 ```
 
-The ban list holds an address or a host name to a line, a 255 standing for any value of its part (`203.0.113.255`). It is read at every connect, so it can be changed while the server runs. The original bans by the address a client states of itself, which behind a router is its address on its own network; OpenBC bans by that one and by the address its packets come from, so a player behind a router can be banned by either.
+The ban list holds an address or a host name to a line, a 255 standing for any value of its part (`203.0.113.255`). Lines starting with `#` are comments. Addresses are read at every connect, so they can be changed while the server runs; host names are looked up at the start and after the list has changed while nobody is in, since a slow lookup would stop the game for everyone. The original bans by the address a client states of itself, which behind a router is its address on its own network; OpenBC bans by that one and by the address its packets come from, so a player behind a router can be banned by either.
 
 Connect a stock BC 1.1 client by pointing it to the server IP via the LAN browser, or register with a master server using the `--master` flag (repeatable to specify multiple masters; `--no-master` disables heartbeating entirely).
 

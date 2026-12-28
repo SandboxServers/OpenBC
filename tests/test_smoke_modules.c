@@ -10,6 +10,7 @@
  */
 
 #include "test_util.h"
+#include "die_with_us.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
                        const char *log, int port)
 {
     char cmd[1024];
+    bc_test_take_children_with_us();
 #ifdef _WIN32
     snprintf(cmd, sizeof(cmd),
              "%s --config %s --log-file %s --no-master --bind 127.0.0.1 -p %d -vv",

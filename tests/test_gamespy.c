@@ -539,6 +539,7 @@ TEST(server_responds_to_secure_challenge)
 static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
                                       u16 master_port, const char *manifest)
 {
+    bc_test_take_children_with_us();
     memset(srv, 0, sizeof(*srv));
     srv->port = game_port;
 

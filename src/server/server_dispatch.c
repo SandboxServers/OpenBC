@@ -2384,7 +2384,9 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
     u32 said = from->ip;
     if (asked->payload_len >= 7) memcpy(&said, asked->payload + 3, sizeof(said));
 
-    if (bc_ban_listed(g_banlist_path, from->ip) || bc_ban_listed(g_banlist_path, said))
+    /* slot 0 is the server's own seat */
+    bc_ban_refresh(g_banlist_path, g_peers.count <= 1);
+    if (bc_ban_listed(from->ip) || bc_ban_listed(said))
         reason = BC_BOOT_BANNED;
     else if (!bc_password_matches(g_password,
                                   asked->payload_len > before ? asked->payload + before : NULL,

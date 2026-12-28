@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "openbc/server_state.h"
+#include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
@@ -753,6 +754,9 @@ int main(int argc, char **argv)
     signal(SIGINT,  posix_signal_handler);
     signal(SIGTERM, posix_signal_handler);
 #endif
+
+    /* Names on the ban list are looked up now, while nobody is held up by it */
+    bc_ban_refresh(g_banlist_path, true);
 
     /* Startup banner (raw printf, not a log message) */
     printf("OpenBC Server v0.1.0\n");

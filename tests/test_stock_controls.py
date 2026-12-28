@@ -513,6 +513,21 @@ def main():
     check("a run says which scene", scenes.find(about["scene"]), scenes.SCENES["shields"][-1])
     check("and that the host stepped over an error", len(about["host_errors"]), 1)
     check("and its pilot and helper", [len(about["pilot"]), about["helper"]], [12, "none"])
+    check("the seed is told as unknown, and a locale", [about["seed"], bool(about["locale"])],
+          ["unknown", True])
+    with tempfile.TemporaryDirectory() as folder:
+        def put(name, data):
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(data)
+        check("no scripts, no mark", stock_controls.scripts_digest(folder), None)
+        put("App.pyc", b"one")
+        first = stock_controls.scripts_digest(folder)
+        put("Local.py", b"the pilot")
+        put("Local.pyc", b"made from it")
+        check("the lab's own do not count", stock_controls.scripts_digest(folder), first)
+        put("App.pyc", b"two")
+        check("a changed script of the game does",
+              stock_controls.scripts_digest(folder) == first, False)
     check("each player has the ship and place of the scene",
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
