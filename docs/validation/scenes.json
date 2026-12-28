@@ -5302,5 +5302,22 @@
       {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "place", "events": []},
       {"do": "wait", "watch": 50, "answer": "waited", "look": "", "events": []}
     ]
+  }],
+  "kind16": [{
+    "version": 1,
+    "about": "A client flies the Cardassian freighter (kind 16), which the game's picker cannot select: the pilot sets the species itself. For the create message and a short look at it firing.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "shots": 1}, "Beta": {"apart": 10, "ship": 16, "at": "0 25 0", "team": 0, "shots": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "A first guess.",
+    "steps": [
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "gear", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta phasers Alpha 7", "watch": 6, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "order Beta hold", "watch": 3, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "beta fly 50", "watch": 5, "answer": "done", "look": "place", "events": []},
+      {"do": "beta fly 0", "watch": 5, "answer": "done", "look": "place", "events": []}
+    ]
   }]
 }

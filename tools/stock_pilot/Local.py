@@ -1050,7 +1050,11 @@ def Finish(pMenus, iShip):
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
         if Order("points", ""):
             pShared.g_iUseScoreLimit = string.atoi(Order("points", ""))
-    if iShip:
+    if iShip == 16:
+        # The picker cannot show the Cardassian freighter, whose line in the game's table
+        # has a field too many; the game builds the ship all the same.
+        pShared.g_iSpecies = iShip
+    elif iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):
         Team(pMenus, string.atoi(Order("team", "0")))
