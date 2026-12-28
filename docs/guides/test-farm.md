@@ -57,8 +57,34 @@ Afterwards, in the `openbc-farm` folder beside the file:
 | Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN` |
 
 `worker.json` there has the limits: `slots` (fights at once; by default a quarter of the
-processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` (no new job
-while the machine was used less long ago; running fights finish; 0: always work).
+processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` and
+`priority`. No new job is taken while the machine was used within `idle_minutes`, while
+something has the whole screen or a presentation runs, or on battery; running fights
+finish (0 minutes: always work). The games run at below-normal priority (`priority`),
+silent and with their windows minimized; the windows are still there to be seen.
+
+## This PC as a worker
+
+    python tools/farm/farm.py local --state S --dir W --gate <shared folder>
+    python tools/farm/farm.py work --dir W
+
+It takes its fights' slots from the lab's shared ones (`--gate`), so runs started directly
+and farm runs count against the same limit. Its labs are 40 to 59 (ports 22640-22659,
+links 23140-23159).
+
+## Flying as with pool.py
+
+    python tools/farm/farm.py lists --state S <shared folder>          # once
+    FARM=S OUT=... BIN=... BUILD=... python tools/farm/farm.py pool TAG LABS n:scene:server ...
+
+The same environment and words as the shared `pool.py` (`LABS` is ignored), the same
+folder names; a stock and ours run of one `n` and scene are flown on one machine. Drawn
+runs, `LINK` and the `stock_world` scenes still go through `pool.py`.
+
+Jobs are handed out the most urgent first (`--priority`, `FARM_PRIORITY`), then to the
+owner who has fewest flying, then the oldest. `farm.py cancel WHAT --state S` calls off an
+owner's jobs or those whose folder names begin so. `status.json` in `S` has the machines
+and the queue.
 
 ## Flying on it
 
@@ -71,6 +97,9 @@ same grading works on them. `--lists` holds a submission to the scenes listed as
 undrawn (`undrawn-scenes`) and their speeds (`speed-scenes`). `--machine NAME` gives the
 jobs to one machine. The programs in `BIN` and the runner of this worktree are sent along
 by hash, so every machine flies the same. Only `stock_controls.py` scenes go to the farm.
+
+A recording that cannot be handed over stays in the worker's `results` folder and goes
+later, also after either side was started again.
 
 A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
 for it; its window says by how much. The worker keeps the programs and tools of the last
@@ -135,6 +164,9 @@ fights at once, joined with the join file as a new machine would be:
   way on the same PC 9 of 9 `MATCHED`.
 - `stop-worker.cmd` in the middle of a fight, and killing only the worker's process: no
   game, server or runner was left either time.
+
+- 18 fights handed in with `farm.py pool` to this PC's local worker, among other sessions' fights in
+  the shared slots: all flew, 18 of 18 `MATCHED`, longest halt 362 ms.
 
 **Not tried:** a second PC at all; a PC without the game ever installed (the game should
 need no registry key, since on this PC its key holds no values and it uses its own folder);
