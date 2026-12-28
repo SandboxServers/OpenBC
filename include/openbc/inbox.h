@@ -24,16 +24,22 @@
 #define BC_INBOX_WHOLE     8192   /* longest message put together from parts */
 
 typedef struct {
-    bool used;
     u16  seq;
     i16  part;                    /* -1 = not in parts */
     u16  len;
+    u16  link;                    /* next of the same number, or next unused; +1 */
     u8   data[BC_MAX_PACKET_SIZE];
 } bc_inbox_entry_t;
 
-/* All zero is a new inbox. */
+/* All zero is a new inbox. Every number held is in [next, next + BC_INBOX_HELD), so
+ * seq % BC_INBOX_HELD finds the parts of one number without a search: a sender of
+ * nonsense costs no more per message with a full store than with an empty one. */
 typedef struct {
     u16              next;        /* number of the message due next */
+    u16              used;        /* entries holding something */
+    u16              touched;     /* entries ever used; the rest are still zero */
+    u16              unused;      /* first of those given back; +1, 0 = none */
+    u16              first[BC_INBOX_HELD];    /* by seq: the entries; +1, 0 = none */
     bc_inbox_entry_t held[BC_INBOX_HELD];
     u8               whole[BC_INBOX_WHOLE];
 } bc_inbox_t;
