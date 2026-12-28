@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**59 of 344 checks are closed.** 453 runs are on record.
+**59 of 344 checks are closed.** 456 runs are on record.
 
 ## By milestone
 
@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 | 13 | 14 | 5 |  | 1 |  |  | 2 |
 | M2 World consistency | 102 | 11 | 57 |  | 24 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 14 | 20 | 3 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 61 | 21 |  |  | 1 |  |  |  |
+| M4 Combat simulation | 83 | 60 | 22 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 2 | 31 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **132** | **150** | **9** | **36** | **2** | **1** | **10** | **4** |
+| **All** | **344** | **131** | **151** | **9** | **36** | **2** | **1** | **10** | **4** |
 
 ## Seen on a build, not fixed
 
@@ -165,6 +165,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CLOAK-05 | Cloak under lock with homing shot, beam and tractor active. Ram or take splash while hidden | A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire (scene cloakfire, enf1 to enf6, three pairs, build b4d7a10): hull loss alike on both screens. The first torpedo arrives about 1.9 s after it is fired and the cloak order came 1.8 to 2.1 s after, so it lands as the shields drop: it took the rear face on the original 1, 1 and 2 torpedoes and on ours 1, 0 and 1. Three pairs can neither confirm nor rule out a difference; our torpedo steering and hiding follow the reference. To do: the same with the order well before and well after an arrival, many times, with packets; a tractor held on a ship that cloaks; a ram and splash while hidden |  |
 | CLOAK-06 | Join during fade, fully hidden and appearing | Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: joining during the fade and while appearing, targeting |  |
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start, release, taps, a second press while held and a change of target while held, scene refire 1 to 3, twelve pairs (build 33fbb87): a change of target stops the phasers on both and they stay off with the button still down, and in the banks' own log the same banks start and stop at the same times within about 0.2 s (one run of the original had one more start). Versions 2 and 3 flag a step where the banks had emptied. The grader calls some single pairs different on the first shots, where the original's own runs differ. To do: a press on a second target inside the beam's arc (at 24 degrees off a Vor'cha's nose neither server fired), and secondary and tertiary |  |
+| FIRE-02 | Stop one target versus all while multiple weapons and targets active | All three groups of a Vor'cha held, released one at a time and held across a change of target (scene stopone 1, three pairs with the wire recorded, build 33fbb87): the same starts, stops, torpedoes and cannon bolts passed on in every step on both (a change of target leaves at most two bolts, then nothing), cannons go on after phasers and torpedoes are let go. The grader calls step-end shield readings different: rows come once a second, and over the seconds after a launch the shield passes through the same values. To do: two targets at once is for computer ships only, not players; damaged and disabled emitters |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
 | ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
@@ -280,9 +281,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| leave-dq2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
-| leave-dq3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
-| leave-dk1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
 | leave-dk2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
 | leave-dk3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
 | leave-rq1 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
@@ -300,3 +298,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | mh1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
 | mh2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 19 steps, the first that differs is 'fire primary 1', 3 runs of the original |
 | mh3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
+| mi1 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
+| mi2 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| mi3 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 0', 3 runs of the original |
