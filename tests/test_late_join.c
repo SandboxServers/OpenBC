@@ -132,6 +132,44 @@ TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
     ASSERT_EQ_INT(after, 1);
 }
 
+static int told_of(int slot, u8 opcode);
+
+/* A full queue holds up only its own player, who gets each event once. */
+TEST(a_burnt_out_wrecks_repairs_wait_for_room)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_wrecks_burn_out(1000.0f);        /* what earlier tests left burning */
+    bc_ship_init(&g_peers.peers[1].ship, cls, idx, bc_make_ship_id(0), 1, 0);
+    bc_ship_assign_subsystem_ids(&g_peers.peers[1].ship, cls);
+    g_peers.peers[1].class_index = idx;
+    g_peers.peers[2].state = g_peers.peers[3].state = PEER_IN_GAME;
+    bc_lose_leaving_ship(1);
+
+    bc_reliable_queue_t *full = &g_peers.peers[2].reliable_out;
+    bc_reliable_queue_t *other = &g_peers.peers[3].reliable_out;
+    const u8 filler = 0;
+    bc_reliable_clear(full);
+    while (full->count < BC_RELIABLE_MAX_ENTRIES)
+        if (!bc_reliable_add(full, 0x32, &filler, 1, 0)) break;
+    bc_reliable_clear(other);
+    bc_wrecks_burn_out(20.0f);
+    const int first = told_of(3, BC_OP_PYTHON_EVENT);
+    bc_reliable_clear(full);
+    bc_reliable_clear(other);
+    bc_wrecks_burn_out(0.1f);
+    bc_wrecks_burn_out(0.1f);
+    const int late = told_of(2, BC_OP_PYTHON_EVENT);
+    const int again = told_of(3, BC_OP_PYTHON_EVENT);
+    bc_reliable_clear(full);
+    bc_reliable_clear(other);
+    ASSERT_EQ_INT(first, 2);
+    ASSERT_EQ_INT(late, 2);
+    ASSERT_EQ_INT(again, 0);
+}
+
 /* Mission5: the server's own starbase, told to whoever joins as the original does. */
 static bool mission5(void)
 {
@@ -1263,6 +1301,7 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
+    RUN(a_burnt_out_wrecks_repairs_wait_for_room);
     RUN(a_second_loss_keeps_the_owed_removal);
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);
     RUN(a_wreck_removal_leaves_room_for_a_creation);
