@@ -351,11 +351,12 @@ static f32 length_of(bc_vec3_t v)
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
 {
     enum { TORPEDO_CLASS = 0x8009 };
+    const u8 seat = (u8)((u32)(t->id - 0x3FFFFFFF) / 0x40000);  /* whose range the id is in */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
-           && bc_buf_write_u8(&b, 0)                /* no player's object */
+           && bc_buf_write_u8(&b, seat)
            && bc_buf_write_i32(&b, TORPEDO_CLASS)
            && bc_buf_write_i32(&b, t->id)
            && bc_buf_write_u8(&b, t->kind)

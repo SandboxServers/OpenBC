@@ -409,6 +409,8 @@ def recorded():
         def sleep(seconds):
             Game.clock += seconds
     lab, real, games = stock_controls.stock_lab, stock_controls.time, []
+    clock = stock_controls.game_clock
+    ticks = clock.now, clock.sleep
 
     def make(role, **orders):
         games.append(Game(role, **orders))
@@ -419,12 +421,14 @@ def recorded():
         sys.argv = ["", folder, "--server", "stock", "--scene", "shields", "--out", out]
         try:
             stock_controls.time = Clock
+            clock.now, clock.sleep = Clock.time, Clock.sleep
             lab.dedi = lambda *_, **orders: make("dedi", **orders)
             lab.client = lambda *_, **orders: make("client", **orders)
             with contextlib.redirect_stdout(io.StringIO()):
                 stock_controls.main()
         finally:
             stock_controls.time = real
+            clock.now, clock.sleep = ticks
             lab.dedi, lab.client = kept
         steps, about = stock_controls.load(out)
     return [s["what"] for s in steps], about, [g.orders for g in games]
@@ -510,6 +514,13 @@ def main():
     check("each player has the ship and place of the scene",
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
+    # A fight at speed counts only if every game is known to have kept up
+    slow = stock_controls.slow_games
+    check("all games kept up", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 63.0}, 64), {})
+    check("one was slow", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 30.0}, 64),
+          {"beta": 30.0})
+    check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
+          {"beta": None})
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 

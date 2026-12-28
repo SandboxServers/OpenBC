@@ -24,6 +24,13 @@
 i32 bc_make_object_id(int player_slot, int sub_index);
 i32 bc_make_ship_id(int player_slot);
 
+/* The numbers of the torpedoes a newcomer is given: those of the last of a client's 16
+ * seats, which nobody ever sits in here. In a player's own range they could meet that
+ * player's ships, or the starbase, and a client numbers its next object after the last
+ * one it was given for its seat. */
+#define BC_CLIENT_SEATS       16
+#define BC_LATE_TORPEDO_IDS   (0x3FFFFFFF + (BC_CLIENT_SEATS - 1) * 0x40000)
+
 /* --- Tier 1: Proper builders --- */
 
 /* ObjectCreateTeam: [0x03][owner:u8][team:u8][ship_blob...]
