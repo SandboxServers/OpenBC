@@ -21,24 +21,28 @@ def made(folder, healed=("Aft Torpedo", "Aft Tractor"), speed=1.0, hurt=HURT,
     queue = list(healed) + [n for n in hurt if n not in healed]
     crews = len(healed)
     whole = [{"what": repair_rates.FROM, "began": 0, "ended": 1}]
-    t, at = 1, []
+    t, given = 1, {}                        # an order, by the second it takes hold
     for what in steps:
         long = 2 if what.startswith("repair ") else 30
         whole.append({"what": what, "began": t, "ended": t + long - 1})     # then the next order
         if what.startswith("repair ") and obeys:
-            name = what[7:].replace("_", " ")
-            busy = queue.index(name) < 2
-            queue.remove(name)
-            queue.insert(len(queue) if busy else 0, name)
-        at += [list(queue[:crews])] * long
+            given[t] = what[7:].replace("_", " ")
         t += long
     whole.append({"what": repair_rates.UNTIL, "began": t, "ended": t + 1})
     health = {name: PARTS[AT[name]][1] * percent / 100 for name, percent in hurt.items()}
     lines = []
     for now in range(t):
-        for name in (at[now - 1] if 0 < now <= len(at) else []):
+        listed = [n for n in queue if health[n] < PARTS[AT[n]][1]]
+        if now - 1 in given:
+            name = given[now - 1]
+            busy = listed.index(name) < 2
+            queue.remove(name)
+            queue.insert(len(queue) if busy else 0, name)
+            listed = [n for n in queue if n in listed]
+        for name in (listed[:crews] if 0 < now < t - 1 else []):
             full, complexity = PARTS[AT[name]][1:]
-            health[name] = min(full, health[name] + speed * 16.0 / complexity)
+            rate = repair_rates.POINTS / min(len(listed), 2) / complexity
+            health[name] = min(full, health[name] + speed * rate)
         values = []
         for name, full, _ in PARTS:
             got = health.get(name, full)
@@ -78,7 +82,17 @@ def main():
     nothing = {"healed": ()}
     short = {"drop": lambda name, t: t == 9}
     ordered = {"steps": ("fly 0", "repair Hull", "fly 0", "repair Aft_Torpedo", "fly 0")}
+    # one is soon whole and the one that waited takes its crew; then all of them are
+    soon = {"hurt": {**HURT, "Aft Tractor": 95.0}}
+    heals = {"hurt": {"Hull": 99.0, "Aft Torpedo": 80.0, "Aft Tractor": 85.0},
+             "steps": ("fly 0",) * 4}
     cases = [
+        ("one waits, then is healed, within a step", both(soon, soon) == "match"),
+        ("and healed double as fast once it has a crew",
+         both(soon, {**soon, "speed": 2.0}) == "different"),
+        ("all become whole, at the right speed", both(heals, heals) == "match"),
+        ("all become whole, at double speed on both",
+         both({**heals, "speed": 2.0}, {**heals, "speed": 2.0}) == "different"),
         ("orders are obeyed alike", both(ordered, ordered) == "match"),
         ("another part waited first, the same orders obeyed",
          both(ordered, {**ordered, "healed": ("Hull", "Aft Tractor")}) == "match"),
