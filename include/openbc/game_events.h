@@ -145,6 +145,12 @@ bool bc_parse_chat_message(const u8 *payload, int len, bc_chat_event_t *out);
 bool bc_parse_collision_effect(const u8 *payload, int len,
                                 bc_collision_event_t *out);
 
+/* Whether a client's message is shaped as a stock game sends it. The original makes an
+ * object of whatever class an event message names and uses it unchecked, so one player's
+ * bad message would crash every game it is passed on to. True for messages that carry no
+ * event; false for kinds a stock client never sends. */
+bool bc_event_message_is_stock(const u8 *payload, int len);
+
 /* Parse ship blob header from ObjCreateTeam payload.
  * blob points to the serialized data AFTER [opcode][owner][team].
  * Extracts object_id, species_id, and initial position. */
