@@ -1,0 +1,272 @@
+"""The page's server. It answers this PC and the configured home networks only. Watching is
+open there; acting, and reading what sessions write, needs a sign-in."""
+import gzip
+import hmac
+import http.server
+import ipaddress
+import json
+import os
+import re
+import socket
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+
+from . import auth as authmod
+from .actions import Refused
+
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+         '/app.css': ('app.css', 'text/css')}
+HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
+           ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
+           ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
+
+
+PATHS = re.compile(r'[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
+
+
+def scrub(value):
+    """Without the paths of this PC, wherever they stand."""
+    if isinstance(value, str):
+        return PATHS.sub('(a path)', value)
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items() if k not in PRIVATE}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+# Fields that hold a place on this PC or words somebody typed, wherever they are.
+PRIVATE = {'path', 'out', 'trees', 'tree', 'cwd', 'note', 'stopped', 'by_hand'}
+
+
+def public(snap):
+    """The snapshot without anything a session or its user wrote."""
+    out = dict(snap)
+    if out.get('sessions') is not None:
+        keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
+                'model', 'tokens', 'tokens_hour', 'activity')
+        out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
+    out['alarms'] = []
+    for a in snap.get('alarms', []):
+        hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
+                                     'alarm:', 'paused:', 'campaign:', 'pairs'))
+        title = a['title']
+        if a['key'].startswith('decision:'):
+            title = f'Decision {a["key"][9:]} waits for you'
+        out['alarms'].append(dict(a, title=title, detail='sign in to read it' if hidden else a['detail']))
+    if out.get('sources'):
+        out['sources'] = {k: dict(v, error='sign in to read it' if v.get('error') else None)
+                          for k, v in out['sources'].items()}
+    d = out.get('decisions')
+    if d:
+        out['decisions'] = {'open': [{'id': r.get('id'), 'since': r.get('since')} for r in d['open']],
+                            'off': [], 'answered': [], 'at': d.get('at', 0)}
+    # That a machine was paused by hand is shown, not the words that came with it.
+    out = scrub(out)
+    for m, full in zip((out.get('farm') or {}).get('machines', []), (snap.get('farm') or {}).get('machines', [])):
+        if full.get('by_hand'):
+            m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': ''}
+    return out
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = 'mission-control'
+    sys_version = ''
+    timeout = 30
+
+    def log_message(self, *a):
+        pass
+
+    def allowed(self):
+        """This PC or a home network, and asked for by our own address: no other name that
+        points here (another site's page cannot read us by pointing its name at us)."""
+        here = self.connection.getsockname()[0]
+        host = self.headers.get('Host', '').rsplit(':', 1)[0]
+        if here == '127.0.0.1':
+            return host in ('127.0.0.1', 'localhost')
+        client = ipaddress.ip_address(self.client_address[0])
+        return host == here and any(client in n for n in self.server.app.networks)
+
+    def send(self, code, body, kind='application/json', extra=()):
+        if len(body) > 1400 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+            body = gzip.compress(body, 5)
+            extra = (*extra, ('Content-Encoding', 'gzip'))
+        self.send_response(code)
+        self.send_header('Content-Type', kind + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        for k, v in (*HEADERS, *extra):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def say(self, code, data, extra=()):
+        self.send(code, json.dumps(data, default=str).encode(), extra=extra)
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.say(403, {'error': 'not from here'})
+        url = urllib.parse.urlsplit(self.path)
+        app, query = self.server.app, urllib.parse.parse_qs(url.query)
+        if url.path in FILES:
+            name, kind = FILES[url.path]
+            with open(os.path.join(STATIC, name), 'rb') as f:
+                return self.send(200, f.read(), kind)
+        if url.path == '/campaign':                 # where the old board had its scoreboard
+            return self.send(302, b'', 'text/plain', (('Location', '/#campaign'),))
+        signed = app.auth.check(self.headers.get('Cookie'))
+        if url.path == '/api/state':
+            return self.send(200, app.state(bool(signed)))
+        if url.path == '/api/me':
+            return self.say(200, {'signed_in': bool(signed), 'token': signed['token'] if signed else None,
+                                  'has_code': app.auth.has_code()})
+        if url.path == '/api/series':
+            names = [n for n in query.get('names', [''])[0].split(',') if n.replace('_', '').isalnum()][:8]
+            hours = max(1, min(24 * 60, int(query.get('hours', ['24'])[0] or 24)))
+            return self.say(200, app.board.history.series(names, hours) if names else {})
+        if url.path == '/api/events':
+            events = app.board.history.events(300)
+            if not signed:
+                events = [e for e in events if e['kind'] in ('code', 'progress')]
+            return self.say(200, events)
+        if url.path == '/fleet' and signed and app.config.farm:
+            try:
+                with open(os.path.join(app.config.farm, 'fleet.html'), 'rb') as f:
+                    return self.send(200, f.read(), 'text/html')
+            except OSError:
+                pass
+        self.say(404, {'error': 'no such page'})
+
+    def do_POST(self):
+        if not self.allowed():
+            return self.say(403, {'error': 'not from here'})
+        app = self.server.app
+        # A page of another site can send a form here, but not with our Origin or as JSON.
+        if self.headers.get('Origin') != 'http://' + self.headers.get('Host', '') \
+                or self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+            return self.say(403, {'error': 'not our own page'})
+        try:
+            size = int(self.headers.get('Content-Length', ''))
+            body = json.loads(self.rfile.read(size)) if 0 < size <= 4000 else None
+        except (ValueError, OSError):
+            body = None
+        if not isinstance(body, dict):
+            return self.say(400, {'error': 'not understood'})
+        who, cookie = self.client_address[0], self.headers.get('Cookie')
+        if self.path == '/api/signin':
+            got = app.auth.sign_in(body.get('code', ''), who, self.headers.get('User-Agent', ''))
+            app.actions.log(who, 'signin', {}, 'done' if got else 'refused')
+            if not got:
+                time.sleep(1)
+                return self.say(403, {'error': 'wrong passcode, or too many tries: wait five minutes'})
+            return self.say(200, {'token': got[1]}, (('Set-Cookie', (
+                f'{authmod.COOKIE}={got[0]}; Path=/; Max-Age={authmod.DAYS * 86400}; HttpOnly; SameSite=Strict')),))
+        signed = app.auth.check(cookie)
+        token = self.headers.get('X-Token', '').encode('latin-1', 'replace')
+        if not signed or not hmac.compare_digest(token, signed['token'].encode()):
+            return self.say(403, {'error': 'sign in first'})
+        if self.path == '/api/signout':
+            app.auth.sign_out(cookie)
+            return self.say(200, {})
+        if self.path == '/api/act':
+            if not app.first_time(body.get('once')):
+                return self.say(409, {'error': 'this request was done already'})
+            try:
+                result = app.actions.run(body.get('action'), body.get('args'), who)
+            except Refused as e:
+                return self.say(400, {'error': str(e)})
+            except Exception as e:
+                return self.say(500, {'error': f'{type(e).__name__}: {e}'[:300]})
+            app.board.history.add('action', str(body.get('action')), result)
+            app.forget()
+            return self.say(200, {'result': result})
+        self.say(404, {'error': 'no such action'})
+
+
+class App:
+    def __init__(self, config, board, auth, actions):
+        self.config, self.board, self.auth, self.actions = config, board, auth, actions
+        self.networks = [ipaddress.ip_network(n) for n in config.networks]
+        self.lock, self.kept, self.done = threading.Lock(), {}, {}
+
+    def first_time(self, once):
+        """Every action carries an id of its own; a request sent again does nothing."""
+        if not isinstance(once, str) or not 8 <= len(once) <= 64:
+            return False
+        with self.lock:
+            if once in self.done:
+                return False
+            self.done[once] = None
+            while len(self.done) > 2000:
+                del self.done[next(iter(self.done))]
+            return True
+
+    def forget(self):
+        with self.lock:
+            self.kept = {}
+
+    def state(self, signed):
+        """The snapshot as bytes, made at most every 3 s however many look."""
+        with self.lock:
+            at, body = self.kept.get(signed, (0, b''))
+            if time.time() - at > 3:
+                snap = self.board.snapshot()
+                body = json.dumps(snap if signed else public(snap), default=str).encode()
+                self.kept[signed] = (time.time(), body)
+            return body
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows a second server could otherwise take the same port without a word.
+    allow_reuse_address = os.name != 'nt'
+
+    def __init__(self, address, app):
+        self.app = app
+        super().__init__(address, Handler)
+
+    def handle_error(self, request, client_address):
+        kind = sys.exc_info()[0]
+        if kind and not issubclass(kind, (ConnectionError, TimeoutError)):     # a browser that left
+            traceback.print_exc()
+
+
+def own_addresses(networks):
+    try:
+        return [a for a in socket.gethostbyname_ex(socket.gethostname())[2]
+                if any(ipaddress.ip_address(a) in n for n in networks)]
+    except OSError:
+        return []
+
+
+def at_home(app, port, every=30):
+    """The same pages for the home networks; this PC's address there may change."""
+    server, now = None, None
+    while True:
+        mine = own_addresses(app.networks)
+        if mine[:1] != [now]:
+            if server:
+                server.shutdown()
+                server.server_close()
+                server = now = None
+            if mine:
+                try:
+                    server = Server((mine[0], port), app)
+                    threading.Thread(target=server.serve_forever, daemon=True).start()
+                    now = mine[0]
+                    print('also at http://%s:%d/' % (now, port), flush=True)
+                except OSError as e:
+                    print('cannot answer at home:', e, flush=True)
+        time.sleep(every)
+
+
+def serve(app, port):
+    local = Server(('127.0.0.1', port), app)
+    if app.networks:
+        threading.Thread(target=at_home, args=(app, port), daemon=True).start()
+    print(f'mission control at http://127.0.0.1:{port}/', flush=True)
+    local.serve_forever()

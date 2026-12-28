@@ -1,0 +1,165 @@
+"""What a person has to know about now. Few and meaningful: each says what is wrong, since
+when and what can be done. Three kinds, loudest first:
+  you     only the owner can move it on
+  broken  something is not doing what it should
+  watch   not wrong yet, worth a look
+Pure functions of the snapshot, so that each has a test with the thing taken away."""
+import time
+
+ORDER = {'you': 0, 'broken': 1, 'watch': 2}
+
+
+def ago(seconds):
+    s = max(0, int(seconds))
+    if s < 90:
+        return f'{s} s'
+    if s < 5400:
+        return f'{s // 60} min'
+    if s < 48 * 3600:
+        return f'{s / 3600:.1f} h'
+    return f'{s // 86400} days'
+
+
+def alarm(kind, key, title, detail='', since=0, view=''):
+    return {'kind': kind, 'key': key, 'title': title, 'detail': detail, 'since': since, 'view': view}
+
+
+def of_sources(snap, now):
+    for name, s in snap.get('sources', {}).items():
+        if s.get('error'):
+            yield alarm('broken', f'source:{name}', f'Cannot read {s.get("label", name)}', s['error'],
+                        s.get('at', 0), 'system')
+        elif s.get('at') and now - s['at'] > s.get('stale', 120):
+            yield alarm('broken', f'source:{name}', f'{s.get("label", name).capitalize()} is stale',
+                        f'last read {ago(now - s["at"])} ago', s['at'], 'system')
+
+
+def of_decisions(snap, now):
+    d = snap.get('decisions') or {}
+    for row in d.get('open', []):
+        if not row.get('note'):
+            yield alarm('you', f'decision:{row.get("id")}', f'Decide {row.get("id")}: {row.get("question", "")}',
+                        f'{row.get("options", "")} \u00b7 recommended: {row.get("recommendation", "")}', 0, 'decide')
+
+
+def of_sessions(snap, now):
+    for s in snap.get('sessions') or []:
+        who = s['short']
+        if s['status'] == 'ended':
+            yield alarm('watch', f'ended:{s["name"]}', f'{who} has ended', 'its session is no longer running',
+                        s['last'], 'sessions')
+            continue
+        if s.get('ask'):
+            yield alarm('you', f'ask:{s["name"]}', f'{who} asks you a question', s['ask']['text'],
+                        s['ask']['at'], 'sessions')
+        elif s['status'] == 'waiting':
+            yield alarm('you', f'wait:{s["name"]}', f'{who} waits for you at the keyboard',
+                        s.get('waiting_on') or 'a permission or an answer', s['status_since'], 'sessions')
+        quiet = now - s['last'] if s['last'] else 0
+        # A busy session that writes nothing for a long time hangs, or sits in one long command.
+        if s['status'] == 'busy' and quiet > 1500 and not s.get('agents'):
+            yield alarm('broken', f'silent:{s["name"]}', f'{who} is busy but silent for {ago(quiet)}',
+                        (s.get('doing') or {}).get('text', ''), s['last'], 'sessions')
+        elif s['status'] == 'idle' and quiet > 3600:
+            yield alarm('watch', f'idle:{s["name"]}', f'{who} has been idle for {ago(quiet)}',
+                        ((s.get('file') or {}).get('waiting_for')) or (s.get('said') or {}).get('text', ''),
+                        s['last'], 'sessions')
+
+
+def of_machines(snap, now):
+    farm = snap.get('farm')
+    if not farm:
+        return
+    if farm.get('written') and now - farm['written'] > 120:
+        yield alarm('broken', 'scheduler', 'The scheduler has stopped writing',
+                    f'its status is {ago(now - farm["written"])} old; no machine gets work', farm['written'], 'fleet')
+        return                  # what it says of the machines is as old
+    for m in farm['machines']:
+        name = m['name']
+        if now - m['heard'] > 180:
+            yield alarm('broken', f'lost:{name}', f'{name} is not heard from',
+                        f'last word {ago(now - m["heard"])} ago', m['heard'], 'fleet')
+            continue
+        if m.get('by_hand'):
+            yield alarm('watch', f'paused:{name}', f'{name} is paused by hand', m['by_hand'].get('why', ''),
+                        m['by_hand'].get('since', 0), 'fleet')
+        elif m.get('paused'):
+            yield alarm('watch', f'paused:{name}', f'{name} takes no new work', m['paused'], 0, 'fleet')
+        if m.get('disk_gb') is not None and m['disk_gb'] < 15:
+            yield alarm('broken', f'disk:{name}', f'{name} has {m["disk_gb"]:.0f} GB free', 'recordings need room',
+                        0, 'fleet')
+        n = m['done_hour'] + m['failed_hour']
+        if n >= 4 and m['failed_hour'] * 2 > n:
+            yield alarm('broken', f'failing:{name}', f'Most fights on {name} fail',
+                        f'{m["failed_hour"]} of {n} in the last hour', 0, 'fleet')
+        c = m['campaign']
+        if c['on'] and not c['live']:
+            last = c.get('last') or {}
+            if not last or now - last['ended'] > 900:
+                yield alarm('broken', f'campaign:{name}', f'{name} should run a campaign session and does not',
+                            last.get('note', ''), last.get('ended', 0), 'campaign')
+
+
+def of_flights(snap, now):
+    f = snap.get('flights')
+    if not f:
+        return
+    for q in f['queues']:
+        for j in q['jobs']:
+            limit = max(3 * j['typical'], 600)
+            if j['state'] == 'run' and j['elapsed'] > limit:
+                yield alarm('broken', f'stuck:{j["name"]}', f'Flight {j["name"]} runs far too long',
+                            f'{ago(j["elapsed"])}, usually {ago(j["typical"])}', now - j['elapsed'], 'tests')
+    running = [j for q in f['queues'] for j in q['jobs'] if j['state'] == 'run' and j['elapsed'] > 1200]
+    newest = max((r['end'] for r in f['recent']), default=0)
+    if running and newest and now - newest > 1200:
+        yield alarm('watch', 'nothing-ends', f'No flight has ended for {ago(now - newest)}',
+                    'while some have been flying longer than that', newest, 'tests')
+    recent = [r for r in f['recent'] if now - r['end'] < 1800]
+    bad = [r for r in recent if r['bad']]
+    if len(bad) >= 4 and len(bad) * 3 > len(recent):
+        yield alarm('broken', 'many-bad', f'{len(bad)} of the last {len(recent)} flights broke',
+                    ', '.join(r['name'] for r in bad[:4]), min(r['end'] for r in bad), 'tests')
+    old = [p for p in f['loose'] if now - p['since'] > 3 * 3600 and p['lab'] and not p.get('session')]
+    if old:
+        yield alarm('watch', 'orphans', f'{len(old)} game processes belong to nobody',
+                    ', '.join(f'{p["name"]} lab {p["lab"]}' for p in old[:4]), min(p['since'] for p in old), 'tests')
+
+
+def of_host(snap, now):
+    h = snap.get('host') or {}
+    for d in h.get('disks', []):
+        if d['free_gb'] is not None and d['free_gb'] < 100:
+            yield alarm('broken', f'disk:this:{d["name"]}', f'This PC: {d["free_gb"]:.0f} GB free on {d["name"]}',
+                        'the campaign stops below 100 GB', 0, 'system')
+    if h.get('memory_free_gb') is not None and h['memory_free_gb'] < 4:
+        yield alarm('broken', 'memory', f'This PC has {h["memory_free_gb"]:.1f} GB of memory free',
+                    'fights may not load', 0, 'system')
+
+
+def of_code(snap, now):
+    for p in (snap.get('pulls') or {}).get('pulls', []):
+        if p['state'] == 'open' and p['failed'] and not p['draft']:
+            yield alarm('broken', f'pr:{p["number"]}', f'PR #{p["number"]} has a failed build',
+                        ', '.join(p['failed'][:3]), 0, 'code')
+    lanes = snap.get('lanes') or {}
+    for h in lanes.get('held', []):
+        if h['who'] and now - h['since'] > 2400:
+            yield alarm('broken', f'lane:{h["lane"]}', f'Build lane held by {h["who"]} for {ago(now - h["since"])}',
+                        'others wait; a build takes a few minutes', h['since'], 'code')
+    c = snap.get('campaign') or {}
+    if c and not c.get('alive') and not c.get('held') and c.get('at'):
+        yield alarm('broken', 'pairs', 'The pairs campaign on this PC is not running',
+                    c.get('stopped') or f'last pair {ago(now - c["at"])} ago', c['at'], 'campaign')
+
+
+def look(snap, now=None):
+    now = now or time.time()
+    out = []
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_code):
+        try:
+            out.extend(part(snap, now))
+        except Exception as e:          # one part wrong must not silence the others
+            out.append(alarm('broken', f'alarm:{part.__name__}', 'A check of this page fails',
+                             f'{part.__name__}: {e!r}', now, 'system'))
+    return sorted(out, key=lambda a: (ORDER[a['kind']], -(a['since'] or 0)))
