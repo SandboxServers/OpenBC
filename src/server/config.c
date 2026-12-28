@@ -174,6 +174,9 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     value = toml_table_bool(game, "collision_damage");
     if (value.ok) cfg->collision_damage = value.u.b;
 
+    value = toml_table_bool(game, "clear_wrecks");
+    if (value.ok) cfg->clear_wrecks = value.u.b;
+
     value = toml_table_bool(game, "friendly_fire");
     if (value.ok) cfg->friendly_fire = value.u.b;
 
@@ -427,6 +430,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->restart_after    = 30;
     cfg->frag_limit       = -1;
     cfg->collision_damage = true;
+    cfg->clear_wrecks     = true;
     cfg->friendly_fire    = false;
     str_copy(cfg->friendly_fire_mode, sizeof(cfg->friendly_fire_mode),
              "permissive");
