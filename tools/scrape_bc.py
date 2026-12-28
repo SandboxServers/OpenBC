@@ -845,7 +845,7 @@ def file_hash(data):
     remainder = len(data) % 4
     if remainder > 0:
         tail = data[dword_count * 4:]
-        for b in tail:
+        for b in tail[:1] * remainder:      # the first one each time, as the original
             extended = b if b < 128 else b - 256  # sign-extend
             h ^= extended & 0xFFFFFFFF
             h = ((h << 1) | (h >> 31)) & 0xFFFFFFFF

@@ -200,6 +200,29 @@ int bc_client_build_checksum_resp(u8 *buf, int buf_size, u8 round,
     return (int)b.pos;
 }
 
+/* The folders inside one: [count:u8][name hashes][each one's files and folders]. */
+static bool write_folders(bc_buffer_t *b, const bc_client_subdir_hash_t *subdirs,
+                          int subdir_count, int under)
+{
+    int here = 0;
+    for (int s = 0; s < subdir_count; s++)
+        if (subdirs[s].under == under) here++;
+    if (!bc_buf_write_u8(b, (u8)here)) return false;
+    for (int s = 0; s < subdir_count; s++)
+        if (subdirs[s].under == under && !bc_buf_write_u32(b, subdirs[s].name_hash))
+            return false;
+    for (int s = 0; s < subdir_count; s++) {
+        if (subdirs[s].under != under) continue;
+        if (!bc_buf_write_u16(b, (u16)subdirs[s].file_count)) return false;
+        for (int i = 0; i < subdirs[s].file_count; i++) {
+            if (!bc_buf_write_u32(b, subdirs[s].files[i].name_hash)) return false;
+            if (!bc_buf_write_u32(b, subdirs[s].files[i].content_hash)) return false;
+        }
+        if (!write_folders(b, subdirs, subdir_count, s + 1)) return false;
+    }
+    return true;
+}
+
 int bc_client_build_checksum_resp_recursive(
     u8 *buf, int buf_size, u8 round,
     u32 ref_hash, u32 dir_hash,
@@ -223,21 +246,8 @@ int bc_client_build_checksum_resp_recursive(
         if (!bc_buf_write_u32(&b, files[i].content_hash)) return -1;
     }
 
-    /* Subdirectories: [subdir_count:u8][name_0:u32..name_N:u32][tree_0..tree_N]
-     * All name hashes first, then all trees sequentially. */
-    if (!bc_buf_write_u8(&b, (u8)subdir_count)) return -1;
-    for (int s = 0; s < subdir_count; s++) {
-        if (!bc_buf_write_u32(&b, subdirs[s].name_hash)) return -1;
-    }
-    for (int s = 0; s < subdir_count; s++) {
-        /* Each subdir tree: [file_count:u16][files × 8][subdir_count:u8=0] */
-        if (!bc_buf_write_u16(&b, (u16)subdirs[s].file_count)) return -1;
-        for (int i = 0; i < subdirs[s].file_count; i++) {
-            if (!bc_buf_write_u32(&b, subdirs[s].files[i].name_hash)) return -1;
-            if (!bc_buf_write_u32(&b, subdirs[s].files[i].content_hash)) return -1;
-        }
-        if (!bc_buf_write_u8(&b, 0)) return -1;  /* no sub-subdirs */
-    }
+    /* Subdirectories: all name hashes first, then all trees sequentially. */
+    if (!write_folders(&b, subdirs, subdir_count, 0)) return -1;
 
     return (int)b.pos;
 }
@@ -443,5 +453,84 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
 #endif
     }
 
+    return true;
+}
+
+#define TREE_DEPTH 4
+
+static void scan_folders(const char *path, const char *filter,
+                         bc_client_dir_scan_t *scan, int under, int depth);
+
+/* Keep a folder that has matching files, or folders that do. */
+static void take_folder(const char *path, const char *name, const char *filter,
+                        bc_client_dir_scan_t *scan, int under, int depth)
+{
+    if (name[0] == '.' || scan->subdir_count >= BC_CLIENT_MAX_FOLDERS) return;
+    char inside[512];
+    snprintf(inside, sizeof(inside), "%s%s/", path, name);
+
+    int n = scan->subdir_count;
+    bc_client_subdir_hash_t *sd = &scan->subdirs[n];
+    sd->name_hash = string_hash(name);
+    sd->under = under;
+    scan_single_dir(inside, filter, sd->files, &sd->file_count, 128);
+    scan->subdir_count = n + 1;
+    scan_folders(inside, filter, scan, n + 1, depth + 1);
+    if (sd->file_count == 0 && scan->subdir_count == n + 1) scan->subdir_count = n;
+}
+
+/* path ends with a separator */
+static void scan_folders(const char *path, const char *filter,
+                         bc_client_dir_scan_t *scan, int under, int depth)
+{
+    if (depth > TREE_DEPTH) return;
+#ifdef _WIN32
+    char search_path[520];
+    snprintf(search_path, sizeof(search_path), "%s*", path);
+
+    WIN32_FIND_DATAA fd;
+    HANDLE hFind = FindFirstFileA(search_path, &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            take_folder(path, fd.cFileName, filter, scan, under, depth);
+    } while (FindNextFileA(hFind, &fd));
+    FindClose(hFind);
+#else
+    DIR *dir = opendir(path);
+    if (!dir) return;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL)
+        if (ent->d_type == DT_DIR)
+            take_folder(path, ent->d_name, filter, scan, under, depth);
+    closedir(dir);
+#endif
+}
+
+bool bc_client_scan_tree(const char *base_dir, const char *sub_dir,
+                         const char *filter, bc_client_dir_scan_t *scan)
+{
+    if (!bc_client_scan_directory(base_dir, sub_dir, filter, false, scan))
+        return false;
+
+    char path[512];
+    size_t len = strlen(sub_dir);
+    bool ends = len > 0 && (sub_dir[len - 1] == '/' || sub_dir[len - 1] == '\\');
+    snprintf(path, sizeof(path), "%s%s%s", base_dir, sub_dir, ends ? "" : "/");
+#ifndef _WIN32
+    /* The server asks for "Scripts/Multiplayer"; the install's folder is "scripts". */
+    DIR *there = opendir(path);
+    if (there) {
+        closedir(there);
+    } else if (sub_dir[0] == 'S') {
+        char lower[64];
+        snprintf(lower, sizeof(lower), "s%s", sub_dir + 1);
+        u32 dir_hash = scan->dir_hash;
+        bool ok = bc_client_scan_tree(base_dir, lower, filter, scan);
+        scan->dir_hash = dir_hash;   /* of the name as asked */
+        return ok;
+    }
+#endif
+    scan_folders(path, filter, scan, 0, 1);
     return true;
 }

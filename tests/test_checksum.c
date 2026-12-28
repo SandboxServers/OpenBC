@@ -101,13 +101,19 @@ TEST(file_hash_pyc_timestamp_insensitive)
 
 TEST(file_hash_remainder_sign_extension)
 {
-    /* Pins what our code does. A stock client treats the 1-3 bytes after the
-     * last whole DWORD some other way, not yet known: see file_hash.c. */
     /* Byte 0x80 = -128 as signed, sign-extends to 0xFFFFFF80 */
     u8 data[] = { 0x80 };
     u32 h = file_hash(data, 1);
     /* hash = 0 ^ 0xFFFFFF80 = 0xFFFFFF80, ROL 1 = 0xFFFFFF01 */
     ASSERT_EQ(h, 0xFFFFFF01);
+}
+
+TEST(file_hash_remainder_is_its_first_byte)
+{
+    /* As the original: it does not advance over the tail, so three bytes 1, 2, 3
+     * hash as 1, 1, 1: rol(0^1)=2, rol(2^1)=6, rol(6^1)=14 */
+    u8 data[] = { 0x01, 0x02, 0x03 };
+    ASSERT_EQ(file_hash(data, 3), 14);
 }
 
 TEST(file_hash_remainder_positive_byte)
@@ -263,6 +269,7 @@ TEST_MAIN_BEGIN()
     RUN(file_hash_skip_dword1);
     RUN(file_hash_pyc_timestamp_insensitive);
     RUN(file_hash_remainder_sign_extension);
+    RUN(file_hash_remainder_is_its_first_byte);
     RUN(file_hash_remainder_positive_byte);
     RUN(file_hash_deterministic);
 
