@@ -7,7 +7,8 @@
 
 Three original clients, the third under the first one's name, come one after another.
 Then the second quits from the menu, the third's program is ended, and the second comes
-again. Their packets go through a relay into wire.tsv. --read lists, for each receiver,
+again. With --names the three are called so and nobody leaves before the end. Their
+packets go through a relay into wire.tsv. --read lists, for each receiver,
 every transport message about players: 0 (who is who), 4 (boot), 5 (gone). steps.json
 has what the server browser is told in between. LAB3 is another lab, for the third
 client's copy. Addresses inside the messages are not printed: they are this PC's own.
@@ -80,10 +81,14 @@ def scene(table, a):
 
     with slow_link.Link(a.port + 500, a.port, 0, 0, record=table.path("wire.tsv")):
         os.environ["OPENBC_GAME_PORT"] = str(a.port + 500)
-        come("Alpha", "127.0.0.1", a.lab, "client", VORCHA, "0 0 0")
-        beta = come("Beta", "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
-        gamma = come("Alpha", "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
+        first, second, third = a.names.split(",") if a.names else ("Alpha", "Beta", "Alpha")
+        come(first, "127.0.0.1", a.lab, "client", VORCHA, "0 0 0")
+        beta = come(second, "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
+        gamma = come(third, "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
         note("all three")
+        if a.names:
+            end(table)
+            return
         beta.act("quit", 3)
         table.watch(8)
         beta.__exit__()
@@ -95,9 +100,14 @@ def scene(table, a):
         note("after the third was killed")
         come("Beta", "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
         note("after the second came again")
-        for game in [g for g in table.games if g.role != "dedi"]:
-            game.__exit__()
-            table.games.remove(game)
+        end(table)
+
+
+def end(table):
+    """The clients go before the relay does."""
+    for game in [g for g in table.games if g.role != "dedi"]:
+        game.__exit__()
+        table.games.remove(game)
 
 
 def main():
@@ -110,6 +120,7 @@ def main():
     ap.add_argument("--port", type=int, default=22101)
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--out")
+    ap.add_argument("--names", help="of the three, with commas")
     ap.add_argument("--read", nargs="+")
     a = ap.parse_args()
     if a.read:

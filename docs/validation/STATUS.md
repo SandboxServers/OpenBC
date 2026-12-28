@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**21 of 344 checks are closed.** 301 runs are on record.
+**21 of 344 checks are closed.** 307 runs are on record.
 
 ## By milestone
 
@@ -100,7 +100,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
-| JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round |  |
 | JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | JOIN-17 | Join three players, one with a name already taken. List every transport message 0: sender, player ID, address, name, receivers | Three pairs: who is told which name under which number, and in which order, is the same, a taken name too (as it came and then numbered; the original's behaviour, ours since this branch), the browser's answers are the same. The one difference: ours sends each player its own name again once a second, the original sent it once while the game was busy; whether it repeats it on a quiet line is not measured. What the clients' lists show is not read. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
@@ -237,12 +237,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| world-s5-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | ours: one new ship thrown on one screen for 71 s; original: none |
-| world-s6-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s7-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s8-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s1-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s2-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
 | world-s3-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
 | world-s4-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
 | world-s5-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
@@ -257,3 +251,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | roster-o1 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
 | roster-o2 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
 | roster-o3 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
+| names-m1 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
+| names-m2 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
+| names-m3 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
+| names-s1 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
+| names-s2 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
+| names-s3 | JOIN-04 | 2026-12-28 | work/m1-host name fix | Matched | the same names, numbers and order, and the same browser answer |
