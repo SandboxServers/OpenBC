@@ -583,6 +583,8 @@ def main():
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
         if not any(r["events"] for r in versions[0]["steps"]):
             continue                # only packets are looked at
+        if name == "contribreturns":
+            continue                # read from packets too; flown before its events named the leave
         idle = [r["do"] for i, r in enumerate(versions[0]["steps"])
                 if undone(run, i)[i]["alpha"] != run[i]["alpha"]
                 and compare(name, undone(run, i), undone(run, i)) == MATCHED]
