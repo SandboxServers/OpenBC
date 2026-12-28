@@ -163,17 +163,27 @@ def facts(a, data):
             "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
 
 
+LOADING = 2     # the first lines of a .frames file, a real second each
+
+
 def rates(folder):
-    """Pictures a second of game time each game of a run handed over, as a rule: the
-    middle one of its seconds, so that loading does not count."""
+    """For each game of a run that wrote a .frames file, from after its loading: the
+    pictures a second of game time it handed over in the middle one of its seconds and
+    in the slowest, and the longest it took for a picture, in game milliseconds. None
+    for a game that was not there long enough to say."""
     found = {}
     for name in sorted(os.listdir(folder)):
         if name.endswith(".frames"):
             with open(os.path.join(folder, name), encoding="ascii") as f:
-                lines = [x.split("\t") for x in f.read().split("\n")[:-1]]
-            each = sorted(1000 * int(x[1]) / int(x[0]) for x in lines if int(x[0]) > 0)
-            if each:
-                found[name[:-len(".frames")]] = round(each[len(each) // 2], 1)
+                lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
+            if not lines:
+                continue
+            lines = [x for x in lines[LOADING:] if x[0] > 0]
+            each = sorted(1000 * x[1] / x[0] for x in lines)
+            halts = [x[6] for x in lines if len(x) > 6]
+            found[name[:-len(".frames")]] = {
+                "middle": round(each[len(each) // 2], 1), "slowest": round(each[0], 1),
+                "halt": max(halts) if halts else None} if each else None
     return found
 
 
@@ -207,9 +217,11 @@ def close_all(closers, every=False):
 
 
 def slow_games(expected, pictures, asked):
-    """The games that handed over too few pictures for the speed, or none that is known."""
+    """The games that handed over too few pictures for the speed, or none that is known.
+    One with no more than its loading in the file (None) is not judged."""
     return {name: pictures.get(name) for name in sorted(expected)
-            if pictures.get(name, 0) < 0.95 * asked}
+            if name not in pictures or
+            pictures[name] is not None and pictures[name] < 0.95 * asked}
 
 
 def run(a):
@@ -514,8 +526,12 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
+        if about["no_draw"] or about["speed"]:
+            found = rates(a.out)
+            for key, what in (("pictures", "middle"), ("slowest", "slowest"),
+                              ("halt ms", "halt")):
+                about[key] = {n: r and r[what] for n, r in found.items()}
         if about["speed"]:
-            about["pictures"] = rates(a.out)
             slow = slow_games(counted, about["pictures"], float(about["no_draw"]))
             about["kept up"] = bool(counted) and not slow
             if not about["kept up"]:

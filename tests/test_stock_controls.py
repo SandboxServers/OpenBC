@@ -521,6 +521,16 @@ def main():
           {"beta": 30.0})
     check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
           {"beta": None})
+    check("one only loaded", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": None}, 64), {})
+    with tempfile.TemporaryDirectory() as folder:
+        line = "1000\t%d\t0\t80\t1\t1\t%d\n"
+        for name, lines in (("alpha", [(9, 900), (40, 500), (64, 16), (30, 400), (64, 17)]),
+                            ("beta", [(9, 900), (40, 500)])):
+            with open(os.path.join(folder, name + ".frames"), "w", encoding="ascii") as f:
+                f.write("".join(line % x for x in lines))
+        check("loading is left out; the slowest second and the longest halt are told",
+              stock_controls.rates(folder),
+              {"alpha": {"middle": 64.0, "slowest": 30.0, "halt": 400}, "beta": None})
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 
