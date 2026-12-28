@@ -111,10 +111,13 @@ def differences(stock, ours):
                   if host not in (run.get("told") or {})]
         lines += [f"{side}: {host} was not told of the leaving" for host in STAYING
                   if not (run.get("told") or {}).get(host, {}).get("players")]
-    scored = {run.get("stage") for run in (stock, ours)} & set(SCORED)
+    stages = {run.get("stage") for run in (stock, ours)}
+    scored = stages & set(SCORED)
+    # Who comes while the results are shown waits, and is told no scores by either.
+    tables = STAYING_NAMES if "results" in stages else (*STAYING_NAMES, "Again")
     for side, run in (("original", stock), ("ours", ours)):
         if scored:
-            lines += [f"{side}: no score table of {who}" for who in (*STAYING_NAMES, "Again")
+            lines += [f"{side}: no score table of {who}" for who in tables
                       if not (run.get("scores") or {}).get(who)]
     for who in sorted(set(stock.get("scores") or {}) | set(ours.get("scores") or {})):
         a, b = [(run.get("scores") or {}).get(who, "") for run in (stock, ours)]

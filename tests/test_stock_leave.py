@@ -78,6 +78,9 @@ def main():
                        ("a row gone", "2:1 4:1 2:3000")):
         other = {**scored, "scores": {**scored["scores"], "Again": sent}}
         check(f"{what} is a difference", bool(differences(scored, other)))
+    waits = {**scored, "stage": "results",
+             "scores": {"Alpha": "2:1", "Beta": "2:1", "Again": ""}}
+    check("who comes to the results has no table", not differences(waits, waits))
     bare = {k: v for k, v in scored.items() if k != "scores"}
     check("no score table in either run is not the same", bool(differences(bare, bare)))
     less = {**scored, "scores": {"Alpha": "2:1", "Beta": "2:1"}}
