@@ -325,10 +325,17 @@ def scrape_hardpoint(filepath):
         re.MULTILINE
     )
 
+    # A ship has only the properties its LoadPropertySet looks up; a script may
+    # create more (the shuttle's has a second repair system).
+    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
+                                text.partition("def LoadPropertySet")[2]))
+
     for match in create_re.finditer(text):
         var_name = match.group(1)
         prop_type = match.group(2)
         prop_name = match.group(3)
+        if prop_name not in registered:
+            continue
 
         if prop_type not in PROP_TYPES:
             continue

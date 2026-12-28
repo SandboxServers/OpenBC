@@ -9,7 +9,7 @@
     "format": "powered",
     "name": "Impulse Engines",
     "max_condition": 1000,
-    "normal_power": 50,
+    "normal_power": 10,
     "children": [
       {
         "name": "Port Impulse",
@@ -63,7 +63,7 @@
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 1400,
-    "normal_power": 50,
+    "normal_power": 20,
     "power_mode": 0,
     "part": 4
   },
@@ -78,7 +78,7 @@
     "format": "powered",
     "name": "Phasers",
     "max_condition": 800,
-    "normal_power": 50,
+    "normal_power": 70,
     "children": [
       {
         "name": "Phaser",
@@ -148,7 +148,7 @@
     "format": "powered",
     "name": "Tractors",
     "max_condition": 400,
-    "normal_power": 100,
+    "normal_power": 120,
     "children": [
       {
         "name": "Forward Tractor",
