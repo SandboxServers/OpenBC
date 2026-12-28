@@ -697,6 +697,13 @@ static void send_owed_removals(void)
     }
 }
 
+/* Nothing more is said of a wreck's repairs. */
+static void forget_late_repairs(i32 object_id)
+{
+    for (int l = 0; l < WRECKS_OWED; l++)
+        if (g_late[l].object_id == object_id) g_late[l].late_count = 0;
+}
+
 static void delete_wreck(int slot, const char *why)
 {
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
@@ -707,8 +714,7 @@ static void delete_wreck(int slot, const char *why)
     if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
     g_owed[w].object_id = g_wrecks[slot].object_id;
     g_owed[w].told = g_wrecks[slot].told;
-    for (int l = 0; l < WRECKS_OWED; l++)   /* nothing more is said of it */
-        if (g_late[l].object_id == g_wrecks[slot].object_id) g_late[l].late_count = 0;
+    forget_late_repairs(g_wrecks[slot].object_id);
     g_wrecks[slot].object_id = 0;
     send_owed_removals();
 }
@@ -2517,6 +2523,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);
         }
+        forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
 
         /* Initialize server-side ship state from the ship blob */
         if (g_registry_loaded && opcode == BC_OP_OBJ_CREATE_TEAM &&
