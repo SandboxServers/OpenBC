@@ -241,6 +241,32 @@ TEST(a_ship_of_no_length_is_not_built)
     ASSERT_EQ(bc_build_object_create_team(msg, (int)sizeof(msg), 0, 0, blob, -1), -1);
 }
 
+/* What original clients did send must all pass, kind by kind */
+TEST(the_ships_original_clients_made_are_sound)
+{
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    FILE *f = fopen("tests/fixtures/stock_ship_creates.txt", "r");
+    ASSERT(f != NULL);
+    char line[1024];
+    int ships = 0;
+    while (fgets(line, sizeof(line), f)) {
+        u8 blob[512];
+        int len = 0;
+        unsigned v;
+        if (line[0] == '#') continue;
+        while (sscanf(line + 2 * len, "%2x", &v) == 1) blob[len++] = (u8)v;
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, blob[8]);
+        ASSERT(cls != NULL);
+        int at = 44;                            /* the player's name, then the set's */
+        at += 1 + blob[at];
+        at += 1 + blob[at];
+        ASSERT(bc_ship_spawn_state_is_sound(cls, blob + at, len - at));
+        ships++;
+    }
+    fclose(f);
+    ASSERT_EQ(ships, 15);
+}
+
 TEST(a_setting_in_a_ships_systems_has_a_range)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, 5);     /* Sovereign */
@@ -333,6 +359,7 @@ TEST_MAIN_BEGIN()
     RUN(a_setting_the_game_has_not_reaches_nobody);
     RUN(a_shot_names_its_sender);
     RUN(a_ships_systems_must_be_complete_and_in_range);
+    RUN(the_ships_original_clients_made_are_sound);
     RUN(a_setting_in_a_ships_systems_has_a_range);
     RUN(a_torpedo_slot_past_an_empty_one_can_be_loaded);
     RUN(a_ship_of_no_length_is_not_built);
