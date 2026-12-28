@@ -1159,8 +1159,10 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     }
 
     bc_vec3_t aim = bc_combat_ship_to_world(target, shooter->ship.phaser_aim);
+    /* A bank is also held back while the own sensors show nothing. */
+    bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
-        shooter->ship.phaser_hidden[bank] = bc_world_hides(
+        shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     f32 hits[BC_MAX_PHASER_BANKS];
