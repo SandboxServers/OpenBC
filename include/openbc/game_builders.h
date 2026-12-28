@@ -187,6 +187,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_SUBSYS_STATUS      0x0080006C  /* SubsysStatus (0x0A) receiver override */
 #define BC_EVENT_START_FIRING       0x008000D7  /* StartFiring (0x07) receiver override */
 #define BC_EVENT_STOP_FIRING        0x008000D9  /* StopFiring (0x08) receiver override */
+#define BC_EVENT_SUBSYSTEM_STATE_CHANGED  0x008000DD
 #define BC_EVENT_START_FIRING_NOTIFY 0x008000D8 /* what StartFiring (0x07) carries */
 #define BC_EVENT_STOP_FIRING_NOTIFY 0x008000DA /* what StopFiring (0x08) carries on the wire */
 #define BC_EVENT_SET_PHASER_LEVEL   0x008000E0  /* SetPhaserLevel (0x12) pass-through */
@@ -206,6 +207,11 @@ int bc_build_python_subsystem_event(u8 *buf, int buf_size,
                                      i32 event_type,
                                      i32 source_obj_id,
                                      i32 dest_obj_id);
+
+/* SubsysStatus: [0x0A][factory=0x104:i32][event_type=0x008000DD:i32][source=0:i32]
+ *   [system id:i32][on:u8]
+ * 18 bytes. A system of a ship was switched on or off. */
+int bc_build_system_switch(u8 *buf, int buf_size, i32 system_id, bool on);
 
 /* ObjPtrEvent: [0x06][factory=0x010C:i32][event_type:i32][source:i32][dest:i32][obj_ptr:i32]
  * 21 bytes total. Carries weapon-fire and tractor/repair-priority events.

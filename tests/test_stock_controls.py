@@ -96,7 +96,14 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
             os.mkdir(path)
             seen = world(i) if world else {}            # what every screen listed
             if seen is not None:
+                if any(r["do"] == "join Gamma" for r in scenes.SCENES[name][0]["steps"]):
+                    seen = {"views": ("alpha", "beta", "server", "gamma"), **seen}
                 test_world_check.run(path, **seen)
+                # over the time of those records
+                each = test_world_check.SECONDS / max(1, len(steps))
+                steps = [{**s, "began": test_world_check.T0 + i * each,
+                          "ended": test_world_check.T0 + (i + 1) * each}
+                         for i, s in enumerate(steps)]
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
@@ -369,6 +376,12 @@ RECORDS = [     # name, run.json, verdict
     ("another reference build", record(reference_build="other"), NO_COMPARISON),
     ("another client build", record(client_build="other"), NO_COMPARISON),
     ("another slow link", record(link=[50, 90]), NO_COMPARISON),
+    ("both at speed and in time", lambda i: {**record()(i), "speed": 4, "kept up": True},
+     MATCHED),
+    ("at speed, one too slow",
+     lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+    ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
+     NO_COMPARISON),
     ("another reference build and a host error",
      record(reference_build="other", host_errors=["boom"]), NO_COMPARISON),
 ]

@@ -208,6 +208,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
         _exit(1);
     }
 
+    bc_test_watch_child(pid);
     srv->pid = pid;
     srv->running = true;
     test_server_registry_add(srv->pid);

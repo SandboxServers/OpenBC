@@ -92,6 +92,12 @@ int bc_gamespy_extract_secure(const u8 *data, int len,
     return clen;
 }
 
+bool bc_gamespy_validates(const u8 *query, int query_len)
+{
+    char challenge[BC_GAMESPY_CHALLENGE_MAX];
+    return bc_gamespy_extract_secure(query, query_len, challenge, sizeof(challenge)) > 0;
+}
+
 /* --- The answer, in datagrams of the size the stock server keeps to --- */
 
 #define GS_DATA_SIZE 1400   /* its buffer; 50 are kept for the number */
@@ -173,7 +179,7 @@ int bc_gamespy_answer(const bc_server_info_t *info, const u8 *query, int query_l
     static u32 queries = 1;     /* as the stock server's: the first answered is 2 */
     gs_answer_t a;
     int vlen = 0;
-    char challenge[64], part[GS_DATA_SIZE];
+    char challenge[BC_GAMESPY_CHALLENGE_MAX], part[GS_DATA_SIZE];
 
     a.len = 0;
     a.packet = 0;

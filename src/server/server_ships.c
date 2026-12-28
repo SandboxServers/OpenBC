@@ -83,6 +83,7 @@ void bc_server_ships_start(void)
     bc_vec3_t out = any_direction();
     f32 off = between(381.0f, 392.0f);
     bc_vec3_t axis = { axis_part(), axis_part(), axis_part() };
+    if (axis.x + axis.y + axis.z <= 0.0f) axis.z = 1.0f;     /* no part is below zero */
     axis = bc_vec3_normalize(axis);
     f32 angle = between(0.0f, 6.2831853f);      /* and any way up */
     p->ship.fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);
@@ -165,6 +166,11 @@ i32 bc_server_ships_object(void)
     const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (p->state != PEER_IN_GAME) return 0;
     return p->has_ship || p->ship.dying_time > 0.0f ? p->ship.object_id : 0;
+}
+
+bool bc_server_ships_dying(void)
+{
+    return bc_server_ships_object() != 0 && !g_peers.peers[BC_BASE_SLOT].has_ship;
 }
 
 bool bc_server_ships_owns(i32 id)

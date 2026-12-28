@@ -633,6 +633,51 @@ TEST(the_starbase_keeps_calling_a_cloaked_attacker)
     g_player_teams[1] = BC_TEAM_NONE;
 }
 
+/* While the starbase burns the round is over to the original's script: an attacker lost
+ * then is not scored, and the clock cannot end it before the starbase does. */
+TEST(nothing_counts_while_the_starbase_burns)
+{
+    one_ship();
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_ship_init(&p->ship, cls, p->class_index, 0x4000000e, 1, 1);
+    bc_ship_set_hull_hp(&p->ship, cls, 1.0f);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    g_game_ended = false;
+    g_player_deaths[1] = 0;
+    base->has_ship = false;
+    base->ship.dying_time = 1.0f;
+    g_round_end_time = g_game_time;
+    bc_check_time_limit();
+    ASSERT(!g_game_ended);
+
+    bc_vec3_t above = { 0.0f, 0.0f, cls->hull.high.z + 50.0f };
+    bc_vec3_t below = { 0.0f, 0.0f, cls->hull.low.z - 50.0f }, skin;
+    ASSERT(bc_hull_trace(cls, above, below, &skin));
+    bc_torpedo_t torpedo = { .shooter_slot = 2, .damage = 5000.0f,
+                             .damage_radius = 0.2f, .target_id = p->ship.object_id,
+                             .dir = bc_vec3_scale(p->ship.up, -1.0f) };
+    bc_reliable_clear(heard);
+    bc_torpedo_hit(&torpedo, p->ship.object_id,
+                   bc_combat_ship_to_world(&p->ship, skin), NULL);
+    ASSERT(!p->has_ship);
+    ASSERT_EQ(told_of(2, BC_MSG_SCORE_CHANGE), 0);
+    ASSERT_EQ(g_player_deaths[1], 0);
+
+    base->ship.dying_time = 0.0f;
+    bc_server_ships_tick(0.1f);
+    ASSERT(g_game_ended);
+    g_game_ended = false;
+    g_round_end_time = -1.0f;
+    bc_reliable_clear(heard);
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -702,4 +747,5 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_stays_as_it_was_turned);
     RUN(a_restart_takes_the_starbase_away);
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
+    RUN(nothing_counts_while_the_starbase_burns);
 TEST_MAIN_END()

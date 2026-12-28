@@ -239,6 +239,13 @@ class StockGame:
             game_clock.sleep(0.25)
         return None
 
+    def in_state(self, name):
+        """Whether the last state it has reported is this one. Does not wait."""
+        for game in self.together:
+            game.poll()
+        states = [f[3] for f in self.lines if f[2] == "state"]
+        return bool(states) and states[-1].startswith(name)
+
     def state(self, name, seconds):
         # Mostly for a game to start or load, which is not done sooner at speed.
         return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds,
