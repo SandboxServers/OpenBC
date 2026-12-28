@@ -94,6 +94,12 @@ def test_who_was_a_bot_is_what_the_run_says():
             "127.0.0.3", "127.0.0.5", "127.0.0.6"}
 
 
+def test_state_updates_are_left_out_not_absent():
+    text = report(game(), game())
+    part = text.split("\n## 1C\n")[1].split("\n## ")[0]
+    assert "left out on purpose" in part and "in none of" not in part, part
+
+
 if __name__ == "__main__":
     tests = [test for name, test in list(globals().items()) if name.startswith("test_")]
     for test in tests:
