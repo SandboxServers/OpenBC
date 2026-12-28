@@ -55,6 +55,7 @@ g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
 g_dMeasured = {}
+g_dRadius = {}
 g_bNews = 0
 g_iTicks = 0
 g_sState = ""
@@ -1460,6 +1461,11 @@ def Report():
             g_dMeasured[pOther.GetObjID()] = 1
             Log("size", pOther.GetName(), pOther.GetObjID(),
                 "%.4f" % pOther.GetRadius(), "%.3f" % pOther.GetMass())
+        # The radius is the model's bounding sphere, which damage may change
+        sRadius = "%.4f" % pOther.GetRadius()
+        if g_dRadius.get(pOther.GetObjID()) != sRadius:
+            g_dRadius[pOther.GetObjID()] = sRadius
+            Log("radius", pOther.GetName(), pOther.GetObjID(), sRadius, pOther.GetHull().GetCondition())
         vAt = pOther.GetWorldLocation()
         vGo = pOther.GetVelocityTG()
         vFace = pOther.GetWorldForwardTG()

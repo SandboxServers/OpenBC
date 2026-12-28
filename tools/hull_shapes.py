@@ -10,18 +10,39 @@ order "ship" of the pilot), and their logs be put one after the other. The starb
 measured only when asked for, with --ship 30 and a grid of its own: 40 48 96.
 
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
-forward, up), and which cells of a grid laid over it the hull passes through. Each
-text is one layer, lowest first; its cells go right, then forward, four to a digit.
-With the points, "surface" has for each filled cell of a layer three digits more: where
+forward, up), and which cells of a grid laid over it the hull passes through. "runs"
+has one text a layer, lowest first; its cells go right, then forward (see packed).
+With the points, on grids under 96 cells across, "surface" has for each filled cell of a layer three digits more: where
 in the cell a point of the hull is, in sixteenths.
-The boxes of the shield bubbles are measured apart: run shield_box.py --write again
-after this.
+The boxes of the shield bubbles are measured apart (shield_box.py); those a file
+already has are kept.
+
+The data holds a 96 160 192 grid: on a 48 80 96 one a shot could pass the hull by
+half a cell or more and still count as a hit.
 """
+import base64
 import json
 import os
 import sys
 
 DIGITS = 120        # of a layer in one line
+
+
+def packed(layer, cells):
+    """A layer's hex digits as base64 of the lengths of its runs, empty and filled in
+    turn from an empty one, seven bits to a byte, low ones first."""
+    bits = bin(int(layer, 16))[2:].zfill(cells)
+    out, filled, at = bytearray(), "0", 0
+    while at < cells:
+        end = bits.find("1" if filled == "0" else "0", at)
+        end = cells if end < 0 else end
+        run = end - at
+        while run >= 128:
+            out.append(run & 127 | 128)
+            run >>= 7
+        out.append(run)
+        filled, at = "1" if filled == "0" else "0", end
+    return base64.b64encode(bytes(out)).decode().rstrip("=")
 
 
 def main():
@@ -50,7 +71,8 @@ def main():
         shape = {"low": boxes[species][0], "high": boxes[species][1], "cells": cells,
                  "filled": ["".join(found[parts * z + n] for n in range(parts))
                             for z in range(cells[2])]}
-        if any(key[0] == species for key in points):
+        # From 96 cells across the middle of a cell does as well as a point in it
+        if cells[0] < 96 and any(key[0] == species for key in points):
             surface = []
             for z in range(cells[2]):
                 text = ""
@@ -62,7 +84,13 @@ def main():
                     sys.exit(f"{folder}: layer {z} has {len(text) // 3} points, not {filled}")
                 surface.append(text)
             shape["surface"] = surface
-        with open(os.path.join(path, "hull.json"), "w", encoding="utf-8", newline="\n") as f:
+        shape["runs"] = [packed(layer, cells[0] * cells[1]) for layer in shape.pop("filled")]
+        was = os.path.join(path, "hull.json")
+        if os.path.exists(was):         # the shield bubble's box is measured apart
+            with open(was, encoding="utf-8") as f:
+                old = json.load(f)
+            shape.update((k, old[k]) for k in ("shield_low", "shield_high") if k in old)
+        with open(was, "w", encoding="utf-8", newline="\n") as f:
             json.dump(shape, f, indent=2)
             f.write("\n")
 

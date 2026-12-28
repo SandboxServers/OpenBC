@@ -42,9 +42,11 @@ def parts(data):
         if kind == 1:
             pos += 5 if data[pos + 3] & 1 else 4
             continue
+        if kind == 2:                         # "nothing": this one byte, no length
+            yield kind, None, None, 1, b""
+            pos += 1
+            continue
         if kind != 0x32:
-            if pos + 1 >= len(data):          # a type 2 message is one byte
-                return
             size = data[pos + 1]
             yield kind, None, None, 1, data[pos + 2:pos + size]
             pos += size

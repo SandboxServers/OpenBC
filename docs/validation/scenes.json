@@ -1751,5 +1751,146 @@
       {"do": "host condition Starbase 0 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []},
       {"do": "host condition Starbase 40000 Sensor_Array", "watch": 15, "answer": "done", "look": "", "events": []}
     ]
-  }]
+  }],
+  "starbasefull": [{
+    "version": 1,
+    "about": "Eight seats in Mission5, bots on both teams, a restart in the middle, one player leaving and joining again, the bots leaving at the end (MODE-05, NET load). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "crowd 3 150 galaxy 300,0,0 0 Gamma 127.0.0.3", "watch": 6, "answer": "started", "look": "", "events": []},
+      {"do": "crowd 3 150 galaxy -300,0,0 1 Delta 127.0.0.4", "watch": 10, "answer": "started", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 10, "answer": "left", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "join Beta", "watch": 5, "answer": "joined", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 60, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "Eight seats in Mission5, bots on both teams, a restart in the middle, one player leaving and joining again, the bots leaving at the end (MODE-05, NET load). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "crowd 3 150 galaxy 300,0,0 0 Gamma 127.0.0.3", "watch": 6, "answer": "started", "look": "", "events": []},
+      {"do": "crowd 3 150 galaxy -300,0,0 1 Delta 127.0.0.13", "watch": 10, "answer": "started", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 10, "answer": "left", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "join Beta", "watch": 5, "answer": "joined", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 60, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "chatfoes": [{
+    "version": 1,
+    "about": "Chat and team chat between opponents, long and accented text, from a dead ship and after the round: who is sent what (MODE-09, MODE-10). Not graded.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat hello from alpha", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat hello from beta", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat café Zürich ¿qué? 100% [x] \\\\ end", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat long_abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat alpha to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat beta to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "teamchat from the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat to the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat dead but talking", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat side after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
+    ]
+  }],
+  "chatmates": [{
+    "version": 1,
+    "about": "As chatfoes with both on one team (MODE-09, MODE-10). Not graded.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat hello from alpha", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat hello from beta", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat café Zürich ¿qué? 100% [x] \\\\ end", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat long_abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat alpha to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat beta to the side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "teamchat from the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta teamchat to the dead", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "chat dead but talking", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 3, "answer": "over", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat side after the round", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
+    ]
+  }],
+  "silentflight": [
+  {
+   "version": 1,
+   "about": "Beta flies off at half impulse and its game is then ended without a word (drop). What Alpha and the server go on showing of the ship until it is taken out. Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 30 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 50",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": [
+      
+     ]
+    },
+    {
+     "do": "drop Beta",
+     "watch": 10,
+     "answer": "gone",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

@@ -89,7 +89,11 @@ static process_t its_server(void)
         if (f) {
             bool read = fscanf(f, "%ld;", &pid) == 1;
             fclose(f);
-            if (read && pid > 0) return watch(pid);
+            if (read && pid > 0) {
+                process_t server = watch(pid);
+                remove(PID_FILE);       /* the one that fails waits for this */
+                return server;
+            }
         }
         Sleep(100);
     }
@@ -125,7 +129,12 @@ static int ends_badly(const char *how)
 #endif
     fclose(f);
     if (strcmp(how, "fail") == 0) {
-        Sleep(1000);                    /* for the other to see the server */
+        for (int i = 0; i < 200; i++) { /* until the other has seen the server */
+            f = fopen(PID_FILE, "r");
+            if (!f) break;
+            fclose(f);
+            Sleep(100);
+        }
         return EXIT_OF_FAILURE;
     }
     Sleep(60000);

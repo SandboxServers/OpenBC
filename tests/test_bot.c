@@ -786,7 +786,11 @@ static bool ann_flies(i32 own_id, i32 other_id, f32 dx, f32 dy, f32 speed)
     s.st.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
     s.st.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
     s.st.speed = speed;
-    f32 now = (f32)(bc_ms_now() % 10000000u) / 1000.0f;  /* old news would be ignored */
+    /* From the first update on, as a game counts: it must never go back, or what comes
+     * after is taken for old news and ignored. */
+    static u32 began;
+    if (!began) began = bc_ms_now() - 1000;
+    f32 now = (f32)(bc_ms_now() - began) / 1000.0f;
     int len = bot_build_update(&s, now, true, msg, sizeof(msg));
     if (len <= 0 || !test_client_send_unreliable(&g_ann, msg, len)) return false;
     pump(200);

@@ -369,13 +369,14 @@ def run(a):
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
         return None
 
-    def crowd(count, seconds, ship, at):
-        """Bots, Gamma and on, that leave by themselves."""
+    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
+        """Bots, the name and on, that leave by themselves."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
+                "--from", address, "--name", name, "--count", str(count),
+                *(["--team", str(team)] if team is not None else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -482,7 +483,7 @@ def run(a):
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
                 print(f"{words[1]} was out of the list after {step['gone after']} s")
                 answer = "gone" if out else "never gone"
-            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z]
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
             elif words[0] == "query":
@@ -617,7 +618,16 @@ SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
 # A ship's row is older than this only when no more come: in the recordings up to
 # 27 December 2026 the rows of a live ship were never 3 s apart.
 FRESH = 5.0
-RECORDS = 2         # what run.json and steps.json hold; 2: the age and owner of each row
+RECORDS = 3         # what run.json and steps.json hold; 2: the age and owner of each row;
+AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be missing
+# What has to be the same in the runs held against each other: what was flown, with what
+# and against which original. NEEDED of it has to be there as well, or two runs that lack
+# the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
+# does not matter here; the original's random seed is not known at all.
+ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
+              "client_build", "link", "speed")
+NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
+MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
@@ -1039,6 +1049,11 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
         yield events, numbers, path, evidence
 
 
+def known(value):
+    """Whether a fact of run.json is there: "None" is a digest of nothing."""
+    return value not in (None, "") and "None" not in str(value).split()
+
+
 def compare(one, two, more=(), name=None, calibrate=False):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
@@ -1055,17 +1070,21 @@ def compare(one, two, more=(), name=None, calibrate=False):
 
     if len(set(map(os.path.abspath, names))) < len(names):
         return refuse("a run is given twice")
-    for key in ("scene", "pilot", "helper", "other", "reference_build", "client_build",
-                "link", "speed"):
+    for key in ALIKE_RUNS:
         values = {str(x.get(key)) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    if any(x.get("records", 1) >= 3 for x in about):
+        missing = [key for key in NEEDED if any(not known(x.get(key)) for x in about)]
+        if missing:
+            return refuse("a run does not say its " + ", ".join(missing))
     drawn = [x.get("no_draw") is None for x in about if x]
     if len(set(drawn)) > 1:    # no ground to refuse: see docs/guides/staged-fights.md
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if any(x.get("speed") and x.get("kept up") is not True for x in about if x):
+    if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
+           for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
     for run, x in zip(names, about):
         if x and x.get("not judged"):
@@ -1153,7 +1172,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
                                            list(present(scene, True)),
-                                           about[0].get("other") == "bot")
+                                           about[0].get("other") == "bot",
+                                           world_check.kinds_of(scene))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
@@ -1164,8 +1184,14 @@ def compare(one, two, more=(), name=None, calibrate=False):
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
         notes.append(f"assisted: the original's host stepped over {helped} script errors")
-    if any(x.get("records", 1) < RECORDS for x in about):
+    if any(x.get("records", 1) < AGES for x in about):
         notes.append("older recording: how old each ship's row was is not known")
+    if any(about) and not all(known(x.get("client_scripts")) for x in about):
+        notes.append("older recording: nothing shows the clients' scripts were the same")
+    for key in MAY_DIFFER:
+        values = {str(x.get(key)) for x in about}
+        if len(values) > 1:
+            notes.append(f"not the same {key}: " + " | ".join(sorted(values)))
     print(f"{verdict}: {len(scene['steps'])} steps"
           + (f", the first that differs is '{first}'" if first else "")
           + f", {len(names) - 1} runs of the original ({one} | {two})"
