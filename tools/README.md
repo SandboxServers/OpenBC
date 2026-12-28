@@ -97,6 +97,9 @@ python tools/compare_tracks.py --runs openbc.tsv stock.tsv   # two games: how ha
 pause, shots, how fast the phasers drain and fill and how evenly the target moved. It is for
 holding runs made normal, minimized or many at once against each other (LAB-11).
 
+`stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
+and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
+
 ## Replaying a recorded battle
 
 A packet trace of a battle on an original server can be played into OpenBC, and what

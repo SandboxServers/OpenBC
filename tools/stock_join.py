@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Join as a player does from the main menu, through the game's own LAN browser (LAB-06).
+
+The client starts with no server named. The pilot opens the multiplayer pane,
+chooses LAN, searches, picks the game it finds and starts; the search stays on
+this PC (tools/steady_clock). Then it takes a ship.
+
+    stock_join.py LAB --launcher openbc-play.exe --bin DIR --out DIR
+                      [--server ours|stock] [--port N]
+
+Run it through the lab's queue for fights, like any other.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stock_controls                                       # noqa: E402
+import stock_lab                                            # noqa: E402
+
+ROOT = stock_controls.ROOT
+STEPS = ("menu", "join", "lan", "search", "found", "start", "in", "ship")
+
+
+def reached(lines):
+    """The steps of the menu the pilot reports done, and the games it was shown."""
+    done, games = [], []
+    for f in lines:
+        if f[2] != "join":
+            continue
+        if f[3] == "found":
+            games.append(f[4])
+        if f[3] not in done:
+            done.append(f[3])
+    return done, games
+
+
+def run(a):
+    os.makedirs(a.out)
+    path = lambda name: os.path.join(a.out, name)
+    os.environ.pop("OPENBC_GAME_PORT", None)
+    if a.port != stock_controls.PORT:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+    os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
+    stock_lab.MINIMIZE = a.minimize
+    games, programs = [], []
+
+    def start(game):
+        game.together = games
+        game.__enter__()
+        games.append(game)
+        return game
+
+    data = os.path.join(a.bin, "data", "vanilla-1.1")
+    try:
+        if a.server == "ours":
+            with open(path("openbc-server.exe.out"), "w", encoding="utf-8") as out:
+                programs.append(subprocess.Popen(
+                    [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
+                     "-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
+                     "--data", os.path.abspath(data), "--log-file", path("server.log"),
+                     "-n", "Cold join", "-v"], cwd=ROOT, stdout=out,
+                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
+            time.sleep(1)
+        else:
+            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher))
+            if not dedi.state("hosting", 40):
+                raise SystemExit("the original server did not start")
+        # No -Client and no -IP: the player starts at the main menu. -Name only names them.
+        player = start(stock_lab.StockGame(
+            os.path.join(a.lab, "client"), ["-Name", "Stock"], path("alpha.log"), a.launcher,
+            join="1", ship=3, do="hold"))
+        flew = player.state("flying", a.seconds)
+        for game in games:
+            game.poll()
+        done, shown = reached(player.lines)
+        listed = [f[3:6] for f in player.lines if f[2] == "listed"]    # mission, ping, players
+        result = dict(server=a.server, reached=done, shown=shown, listed=listed,
+                      flew=bool(flew),
+                      crashes=player.crashes(),
+                      missing=[s for s in STEPS if s not in done])
+    finally:
+        stock_controls.close_all(
+            [g.__exit__ for g in reversed(games)]
+            + [lambda p=p: stock_controls.end(p) for p in programs])
+    with open(path("join.json"), "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    print(json.dumps(result))
+    return 0 if flew and not result["missing"] else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("lab")
+    ap.add_argument("--launcher", required=True,
+                    help="without it the search would go out on the network")
+    ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--server", choices=("ours", "stock"), default="ours")
+    ap.add_argument("--port", type=int, default=stock_controls.PORT)
+    ap.add_argument("--seconds", type=float, default=90)
+    ap.add_argument("--minimize", action="store_true")
+    return run(ap.parse_args())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

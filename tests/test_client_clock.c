@@ -70,6 +70,17 @@ static int as_server(void)
     if (sendto(client, "hey", 3, 0, (struct sockaddr *)&game, sizeof(game)) != 3) return 7;
     if (getsockname(client, (struct sockaddr *)&from, &len) != 0) return 8;
     if (from.sin_addr.s_addr != inet_addr("127.0.0.2")) return 9;
+
+    /* A search of the whole network asks this PC only. */
+    SOCKET here = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    DWORD wait = 2000;
+    struct sockaddr_in any = game, all = game;
+    any.sin_addr.s_addr = htonl(INADDR_ANY);
+    all.sin_addr.s_addr = htonl(INADDR_BROADCAST);
+    if (bind(here, (struct sockaddr *)&any, sizeof(any)) != 0) return 10;
+    setsockopt(here, SOL_SOCKET, SO_RCVTIMEO, (const char *)&wait, sizeof(wait));
+    if (sendto(client, "all", 3, 0, (struct sockaddr *)&all, sizeof(all)) != 3) return 11;
+    if (recvfrom(here, text, sizeof(text), 0, NULL, NULL) != 3) return 12;
     return ntohs(addr.sin_port);
 }
 

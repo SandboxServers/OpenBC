@@ -351,6 +351,21 @@ static void on_leaving(void *ctx, const u8 *p, int len)
     if (what && n + 1 < sizeof(l->order)) l->order[n] = what;
 }
 
+/* The score entry about one player number that a joiner is given. */
+typedef struct {
+    i32 wanted, deaths;
+    int found;
+} entry_t;
+
+static void on_entry(void *ctx, const u8 *p, int len)
+{
+    entry_t *e = (entry_t *)ctx;
+    if (p[0] == BC_MSG_SCORE && len >= 17 && read_i32_le(p + 1) == e->wanted) {
+        e->deaths = read_i32_le(p + 9);
+        e->found++;
+    }
+}
+
 /* As the original's host does it, seen in three recorded runs: the goodbye is passed on,
  * then "has left", the ship explodes and counts as a death with no killer. Whoever comes
  * back has a new number, for the clients still have the old one on their list. */
@@ -361,6 +376,7 @@ TEST(who_leaves_loses_the_ship_and_the_number)
     bc_test_server_t srv;
     static bc_test_client_t stay, leave;
     static leaving_t heard;
+    entry_t entry = { 3, 0, 0 };
     u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
     memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
     i32 id = bc_make_ship_id(1);
@@ -398,10 +414,13 @@ TEST(who_leaves_loses_the_ship_and_the_number)
     CHECK(heard.killer == 0 && heard.victim == 3 && heard.deaths == 1);
     CHECK(heard.removed == 0);
 
-    CHECK(test_client_connect(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR));
+    CHECK(test_client_connect_observed(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR,
+                                       on_entry, &entry));
     leave_ok = true;
+    test_client_drain(&leave, 300);
     test_client_drain(&stay, 300);
     CHECK(leave.number == 4);
+    CHECK(entry.found == 1 && entry.deaths == 1);  /* of the number that left */
     CHECK(stay.introductions[4] == 1 && strcmp(stay.known[4], "Leaver") == 0);
     CHECK(leave.introductions[2] == 1 && stay.strangers == 0 && leave.strangers == 0);
 

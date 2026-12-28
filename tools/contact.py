@@ -63,7 +63,7 @@ def measure(a):
             raise SystemExit("Beta got no ship")
         alpha = start(stock_lab.client(a.lab, path("alpha.log"), a.launcher, name="Alpha",
                                        ship=mover, at=f"0 {-FROM:g} 0", do="hold"))
-        alpha.order(survey=8)
+        alpha.order(collisions=1)
         if not alpha.state("flying", 40):
             raise SystemExit("Alpha got no ship")
         watch(3)
@@ -74,7 +74,7 @@ def measure(a):
             seen = len(alpha.lines)
             alpha.act("beside Beta " + " ".join(f"{v * far / length:.3f}" for v in side))
             watch(a.wait)
-            return any(f[2] == "touch" for f in alpha.lines[seen:])
+            return any(f[2] == "collision" for f in alpha.lines[seen:])
 
         for side in SIDES:
             far = FROM

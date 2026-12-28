@@ -92,7 +92,7 @@ Options:
   -n <name>          Server name (default: "OpenBC Server")
   -m <mode>          Game mode
   --system <n>       Star system index 1-9 (default: 1)
-  --max <n>          Max players (default: 6)
+  --max <n>          Seats, one of them the server's own (default: 9)
   --time-limit <n>   Time limit in minutes
   --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
   --frag-limit <n>   Points that end the round, in ten thousands (as stock)
