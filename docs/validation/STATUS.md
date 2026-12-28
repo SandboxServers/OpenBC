@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 | 13 | 14 | 5 |  | 1 |  |  | 2 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
+| M4 Combat simulation | 83 | 63 | 19 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 16 | 17 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **154** | **162** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **153** | **163** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -133,6 +133,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start and release on one target: phasers on and off and the Sovereign shield falling, the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: repeats and release after switching targets |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
+| BEAM-06 | Hold phasers at the lowest level on a subsystem, then on bare hull, with the shields down | Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 and 4): at low power the hull of the original loses health all the same (93.3 percent after the burst in both runs where the shields were down), where ours lost none; its host stores a remote player's level and never sets the banks (PhaserSystem.cpp#L462). Ours now spares no hull: three runs gave 93.3 and the engine 73.7, against 93.3 and 73.3 to 74.1. The expected result of this check is what the engine does for the host's own ships, which a dedicated server has none of. To do: a part with nothing else in reach |  |
 | ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
 | TRACT-03 | Tow while accelerating, braking and banking | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
