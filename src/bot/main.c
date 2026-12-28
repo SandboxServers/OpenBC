@@ -121,6 +121,8 @@ static void on_chat(bot_t *b, const u8 *payload, int len)
     b->ship.behavior = behavior;
     b->ship.home = b->ship.st.pos;
     b->follow_id = sender;
+    for (int i = 0; text[i]; i++)               /* one order, one line */
+        if ((unsigned char)text[i] < ' ' || text[i] == 127) text[i] = ' ';
     LOG_INFO("bot", "%s: order \"%s\" from player %d", b->net.name, text, sender);
 }
 

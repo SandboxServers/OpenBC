@@ -431,11 +431,26 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
     memcpy(h->solid_cells, cells, sizeof(cells));
     h->solid_low = (bc_vec3_t){ corner[0], corner[1], corner[2] };
 
+    /* A cell of the shape longer than a cube, as the Warbird's are, fills all the cubes it
+     * reaches over, or the outside would get in between them. */
+    const bc_vec3_t size = cell_size(h);
+    int parts[3];
+    for (int i = 0; i < 3; i++) {
+        f32 cubes = ceilf(axis(size, i) / cube);
+        parts[i] = cubes < 1.0f ? 1 : cubes > (f32)cells[i] ? cells[i] : (int)cubes;
+    }
     int count = h->cells[0] * h->cells[1] * h->cells[2];
     for (int cell = 0; cell < count; cell++) {
         if (!filled(h, cell)) continue;
-        int n = solid_at(h, filled_middle(h, cell));
-        if (n >= 0) set_bit(h->solid, n);
+        bc_vec3_t from = bc_vec3_sub(filled_middle(h, cell), bc_vec3_scale(size, 0.5f));
+        for (int k = 0; k < parts[0] * parts[1] * parts[2]; k++) {
+            int part[3] = { k % parts[0], k / parts[0] % parts[1], k / parts[0] / parts[1] };
+            int n = solid_at(h, (bc_vec3_t){
+                from.x + ((f32)part[0] + 0.5f) * size.x / (f32)parts[0],
+                from.y + ((f32)part[1] + 0.5f) * size.y / (f32)parts[1],
+                from.z + ((f32)part[2] + 0.5f) * size.z / (f32)parts[2] });
+            if (n >= 0) set_bit(h->solid, n);
+        }
     }
 
     /* What the outside cannot get to is inside. Sweeps both ways until none is new. */
