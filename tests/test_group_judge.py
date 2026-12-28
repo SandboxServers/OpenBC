@@ -54,6 +54,13 @@ class GroupJudge(unittest.TestCase):
         self.assertGreater(family(runs(21, cloak=("", lambda i: "1010")), judged),
                            group_judge.ALPHA)
 
+    def test_an_afternoon_is_one_sitting(self):
+        began = [{"began": t} for t in (0, 100, 1800, 3599, 3600, 7300)]
+        self.assertEqual(group_judge.sittings(began), 3)
+
+    def test_what_a_pass_could_have_missed(self):
+        self.assertEqual(group_judge.shows(12, 30), 4)
+
     def test_the_reference_split_passes(self):
         draw = random.Random(3)
         pool = runs(27, hull=("hull", lambda i: draw.uniform(80, 100)),
