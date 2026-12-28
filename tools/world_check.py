@@ -71,6 +71,7 @@ class View:
         self.name, self.player, self.host = name, player, host
         self.ships = collections.defaultdict(list)     # (number, name) -> [Sample]
         self.cycles = []            # the times at which it said what ships there are
+        self.over = []              # the times at which it said the round was over
 
     def done(self):
         for samples in self.ships.values():
@@ -118,6 +119,11 @@ def read_log(path, view):
             if len(field) < 3:
                 continue
             kind = field[2]
+            if kind == "state" and len(field) > 3 and field[3] == "round over":
+                try:
+                    view.over.append(float(field[1]))
+                except ValueError:
+                    pass
             if kind == "ship" and len(field) >= 16:
                 try:
                     t = float(field[1])
@@ -589,6 +595,23 @@ def behind_the_others(folder, said, seen, there):
     return out
 
 
+def cut_short(name, i, since, ended, said, seen, over):
+    """A step at whose end no ship lives any more, if one did during it: the record has to
+    speak for as long as one did. None if it does. over: when games said the round was."""
+    alive = [t for t, living in seen if living and since < t <= ended]
+    ends = [t for t in over if since < t <= ended]
+    until = max([*alive, *ends[:1]], default=since)
+    # Somebody has to have seen how it ended, or nobody knows how long it was: a wreck
+    # listed afterwards, or a game saying that the round was over.
+    if (not ends and ended - until > COVER
+            and not any(until < t <= ended + COVER for t, _ in seen)):
+        return f"no telling how long ships lived in step {i + 1}"
+    marks = [since, *(t for t in said if since < t < until), until]
+    if any(silences(name, marks, seen)):
+        return f"the record of {name} is silent in step {i + 1}"
+    return None
+
+
 def kinds_of(scene):
     """{player: the numbers of systems its ships have}; empty where one is not known."""
     ships = {name: {scene["setup"][name]["ship"]} for name in ("Alpha", "Beta", "Gamma")
@@ -649,6 +672,7 @@ def unseen(folder, views, there, bot=False, kinds=None):
         return [f"no step of {folder} tells that ships were listed"]
     seen = sorted((s.t, not s.dead) for v in views.values() if not v.host
                   for samples in v.ships.values() for s in samples)
+    over = sorted(t for v in views.values() for t in v.over)
     out, kept = [], {}
     for name in names:
         # A player who comes back may do so with another copy of the game: beta2.
@@ -686,6 +710,16 @@ def unseen(folder, views, there, bot=False, kinds=None):
                  for i in range(len(steps))]
         for i, (began, ended) in enumerate(times):
             if not asked[i]:
+                since = times[i - 1][1] if i else began
+                lived = (i and listed[i - 1]) or any(
+                    living and since < t <= ended for t, living in seen)
+                if (not listed[i] and lived and not track
+                        and (name == "server" or name.capitalize() in there[i])
+                        and (not i or name == "server" or name.capitalize() in there[i - 1])):
+                    why = cut_short(name, i, since, ended, said, seen, over)
+                    if why:
+                        out.append(f"{why} of {folder}")
+                        break
                 continue
             # A bot writes nothing while it has no ship.
             if track and not any("at" in x and x.get("dead") != "1" for x in
