@@ -2976,5 +2976,78 @@
     }
    ]
   }
+  ],
+  "doubleloss": [
+  {
+   "version": 1,
+   "about": "Two ships lost in the same instant, the first one reaching the limit: in Mission5 both players attack and ram each other, each loss a kill for the defenders, with a limit of 1. Is the second counted and the end sent again? Not graded: read the packets.",
+   "setup": {
+    "mission": "Mission5",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {
+     "frags": 1
+    }
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
   ]
 }
