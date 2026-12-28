@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 423 runs are on record.
+**25 of 344 checks are closed.** 426 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 2 | 31 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 1 | 32 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **140** | **176** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **139** | **177** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -105,6 +105,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round |  |
 | JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | MODE-01 | Inventory actual dedicated missions and map combinations including CLI-only choices | Inventory (scripts and language file): the menu lists the folders of Multiplayer/Episode by title: Death Match (DM), Defend the Starbase! (DEF), Team Death Match (TDM), UFP vs. Non-UFP Death Match (UVN). Text for Turkey Shoot and The Border Skirmish has no script. Ours takes any script name with -m, and our data files name the modes their own way. Entry shown on all four: Mission1, 2, 5 in earlier scenes, Mission3 in three pairs (uvn 1), maps 1-9 on Mission1. Not tried: the other maps with other missions. |  |
+| MODE-02 | Mission1 free for all with three human players | Three pairs (ffa3 4, three game clients, read from the wire): one kill with a third player present, the same messages to all three, restart alike. Not tried: a winner (the limit counts 10000 points a step, one kill is about 1500), every allowed hull, three-way fights. |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. The original admits nobody once a round has ended, also after a restart (reopen, three runs), so these scenes cannot be flown on it; our letting them in is a wanted difference. |  |
@@ -265,9 +266,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ua-map5 | MAP-Multi5 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 5: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
-| ua-map6 | MAP-Multi6 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 6: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
-| ua-map7 | MAP-Multi7 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 7: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map8 | MAP-Albirea | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 8: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map9 | MAP-Poseidon | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 9: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | va-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
@@ -285,3 +283,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | zd1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
 | ze1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
 | zf1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
+| fd3-1-three-players | MODE-02 | 2026-12-28 | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
+| fd3-2-three-players | MODE-02 | 2026-12-28 | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
+| fd3-3-three-players | MODE-02 | 2026-12-28 | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
