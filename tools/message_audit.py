@@ -342,6 +342,10 @@ def report(sides, out):
                           if not any(k[0] == code for k in keys)})
     for key in keys:
         out.write(f"\n## {name_of(key)}\n")
+        if key[0] == STATE:     # not looked for, so not to be called absent
+            out.write("- left out on purpose: state updates go by the frame and are not "
+                      "compared here\n")
+            continue
         for label, side in sides.items():
             if key not in side.runs:
                 out.write(f"- {label}: in none of {side.files} recordings\n")
