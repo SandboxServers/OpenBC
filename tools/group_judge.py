@@ -228,7 +228,7 @@ def compare_groups(reference, judged, tolerance):
 def sittings(abouts):
     """In how many sittings these runs were flown, by their run.json's "began"."""
     count, start = 0, None
-    for began in sorted(a["began"] for a in abouts if a.get("began")):
+    for began in sorted(a["began"] for a in abouts if a.get("began") is not None):
         if start is None or began - start >= APART:
             count, start = count + 1, began
     return count
