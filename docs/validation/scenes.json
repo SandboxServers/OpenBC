@@ -2802,5 +2802,76 @@
       {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "killtorpedo": [{
+    "version": 1,
+    "about": "A Bird of Prey destroyed by torpedoes alone (END-02).",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire secondary 1", "watch": 90, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire secondary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the target at green alert, shields down, and longer: version 1 never destroyed it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire secondary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire secondary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "killphaser": [{
+    "version": 1,
+    "about": "A Bird of Prey destroyed by phasers alone (END-02).",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 90, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with the target at green alert, shields down, and longer: version 1 never destroyed it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 20 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "As 2, half as far and with phasers on high: in version 2 they took a quarter of the hull in three minutes.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 6, "at": "0 10 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "phasers 2", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 180, "answer": "done", "look": "scores lost", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "fire primary 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
