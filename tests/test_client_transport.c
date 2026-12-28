@@ -149,6 +149,7 @@ TEST(checksum_resp_recursive_roundtrip)
         { .name_hash = 0xAAAAAAAA, .content_hash = 0xBBBBBBBB },
     };
     bc_client_subdir_hash_t subdirs[1];
+    subdirs[0].under = 0;
     subdirs[0].name_hash = 0xCCCCCCCC;
     subdirs[0].file_count = 1;
     subdirs[0].files[0].name_hash = 0xDDDDDDDD;
