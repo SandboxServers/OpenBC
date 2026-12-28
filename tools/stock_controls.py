@@ -18,6 +18,7 @@ second client is a third copy of the game in it, client2.
 import argparse
 import hashlib
 import json
+import locale
 import os
 import socket
 import shutil
@@ -99,6 +100,20 @@ def digest(*paths):
     return mark.hexdigest()[:12]
 
 
+def scripts_digest(folder):
+    """A mark for the game's own scripts: the compiled ones that have no source beside
+    them. The others are the lab's, and what the game makes of them changes by itself."""
+    found = sorted(os.path.join(path, name) for path, _, names in os.walk(folder)
+                   for name in names
+                   if name.lower().endswith(".pyc") and name[:-1] not in names)
+    mark = hashlib.sha256()
+    for file in found:
+        with open(file, "rb") as f:
+            mark.update(os.path.relpath(file, folder).lower().replace("\\", "/").encode()
+                        + b"\0" + f.read() + b"\0")
+    return mark.hexdigest()[:12] if found else None
+
+
 # What a person is asked to do for each step, when one plays in the pilot's place
 ASK = {"target Beta": "make Beta your target",
        "fire primary 1": "start your phasers and keep firing",
@@ -152,6 +167,12 @@ def facts(a, data):
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "client_scripts": " ".join(sorted(
+                {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
+            "locale": " ".join(str(x) for x in (*locale.getlocale(),
+                                                locale.getpreferredencoding(False))),
+            # The original draws its own, and the lab neither sets nor reads it.
+            "seed": "unknown",
             "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
                                              for x in copies})),
             "openbc_build": f"{a.build} {build}".strip() if ours else None,

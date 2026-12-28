@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "die_with_us.h"    /* before windows.h: it takes winsock2.h first */
 #ifdef _WIN32
 #  include <windows.h>
 #else
@@ -147,6 +148,7 @@ static const char *g_test_server_args[8];
 static bool test_server_start(bc_test_server_t *srv, u16 port,
                                const char *manifest_path)
 {
+    bc_test_take_children_with_us();
     memset(srv, 0, sizeof(*srv));
     srv->port = port;
 

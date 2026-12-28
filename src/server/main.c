@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "openbc/server_state.h"
+#include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
@@ -99,8 +100,8 @@ static void usage(const char *prog)
         "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
         "  --password <text>  Ask players for this password (default: none)\n"
-        "  --banlist <path>   Addresses that may not join, one to a line, 255 for any\n"
-        "                     value of a part (default: banlist.txt)\n"
+        "  --banlist <path>   Addresses or host names that may not join, one to a line,\n"
+        "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
@@ -753,6 +754,9 @@ int main(int argc, char **argv)
     signal(SIGINT,  posix_signal_handler);
     signal(SIGTERM, posix_signal_handler);
 #endif
+
+    /* Names on the ban list are looked up now, while nobody is held up by it */
+    bc_ban_refresh(g_banlist_path, true);
 
     /* Startup banner (raw printf, not a log message) */
     printf("OpenBC Server v0.1.0\n");

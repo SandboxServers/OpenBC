@@ -8,10 +8,29 @@
  * Both are asked of a connect request, before anything else is.
  */
 
-/* Is the address on the ban list? The file holds a dotted address to a line, where a
- * 255 stands for any value of its part; other lines are passed over. ip is in network
- * order. A file that is not there bans nobody. */
-bool bc_ban_listed(const char *path, u32 ip);
+/*
+ * The ban list is a file with a dotted address or a host name to a line; in an address a
+ * 255 stands for any value of its part. Empty lines, lines starting with # and lines
+ * that cannot be a name are passed over.
+ *
+ * The original reads the file at every connect and looks each name up then. Looking a
+ * name up can take seconds, the server has one thread, and anybody can send a connect:
+ * so ours looks names up only when told it may, at the start and after the file has
+ * changed while nobody was in. Addresses are read again each time. A name added while
+ * players are in waits until the server is empty. On Windows the network has to be up
+ * (bc_net_init).
+ */
+
+/* Read the file again. may_look_up: nobody would be held up by a lookup now. A file that
+ * is not there bans nobody. */
+void bc_ban_refresh(const char *path, bool may_look_up);
+
+/* Is the address (network order) on the list as last read? Never waits. */
+bool bc_ban_listed(u32 ip);
+
+/* How a name is looked up, for tests: NULL for the system's way. Forgets the list. */
+typedef bool (*bc_ban_lookup_fn)(const char *name, u8 part[4]);
+void bc_ban_set_lookup(bc_ban_lookup_fn fn);
 
 /* Is the password of a connect request the server's? given is the UTF-16 text the
  * request ends with, len its bytes. The case of letters does not matter. A server
