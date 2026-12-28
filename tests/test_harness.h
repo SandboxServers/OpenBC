@@ -299,6 +299,7 @@ typedef struct {
     char         known[16][32];
     char         first_known[16][32];    /* the name it was first told */
     int          introductions[16];
+    int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
     int          thrown_out[16];   /* other players sent away: the reason */
     u8           number;           /* ours, from the server */
@@ -399,6 +400,10 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
     if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
         if (!c->skip_game_acks) tc_send_ack(c, msg->seq);
         if (!tc_note_reliable(c, msg->seq)) return false;
+    }
+    if (msg->type == BC_TRANSPORT_NOTHING) {
+        c->nothings++;
+        return false;
     }
     if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len > 2) {
         if (!c->skip_identity_acks) tc_send_low_ack(c, (u16)(msg->payload[1] |

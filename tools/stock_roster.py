@@ -10,7 +10,9 @@ Then the second quits from the menu, the third's program is ended, and the secon
 again. With --names the three are called so and nobody leaves before the end. Their
 packets go through a relay into wire.tsv. --read lists, for each receiver,
 every transport message about players: 0 (who is who), 4 (boot), 5 (gone). steps.json
-has what the server browser is told in between. LAB3 is another lab, for the third
+has what the server browser is told in between. With --waiting the first comes and takes
+no ship for half a minute, the second comes and flies, and only then the first takes one:
+steps.json has the ships' numbers as each client is told them. LAB3 is another lab, for the third
 client's copy. Addresses inside the messages are not printed: they are this PC's own.
 """
 import argparse
@@ -103,6 +105,33 @@ def scene(table, a):
         end(table)
 
 
+def waiting(table, a):
+    """Alpha in the lobby alone, Beta flying, then Alpha's ship."""
+    def client(name, own, copy, ship, at):
+        return table.start(stock_lab.client(
+            a.lab, table.path(f"{name}.log"), a.launcher, "127.0.0.1", name, copy,
+            ship=ship, at=at, do="hold", team=0), own)
+
+    alpha = client("Alpha", "127.0.0.1", "client", 0, "0 0 0")
+    if not alpha.state("choosing", 60):
+        table.found["Alpha did not get in"] = True
+    table.found["alone from"] = time.time()
+    table.watch(30)
+    table.found["alone to"] = time.time()
+    beta = client("Beta", "127.0.0.2", "client2", SOVEREIGN, "0 15 0")
+    if not beta.state("flying", 60):
+        table.found["Beta did not get in"] = True
+    table.watch(10)
+    alpha.order(ship=VORCHA)
+    if not alpha.state("flying", 30):
+        table.found["Alpha got no ship"] = True
+    table.watch(10)
+    for game in (alpha, beta):
+        ships = {f[4]: f[3] for f in game.lines if len(f) > 4 and f[2] == "ship"}
+        table.found[f"ships as {game.what} is told"] = ships
+    end(table)
+
+
 def end(table):
     """The clients go before the relay does."""
     for game in [g for g in table.games if g.role != "dedi"]:
@@ -121,6 +150,7 @@ def main():
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--out")
     ap.add_argument("--names", help="of the three, with commas")
+    ap.add_argument("--waiting", action="store_true")
     ap.add_argument("--read", nargs="+")
     a = ap.parse_args()
     if a.read:
@@ -132,9 +162,14 @@ def main():
             for when, receiver, kind, number, name in found:
                 print(f"  {when - start:6.1f}  to {receiver}: {kind} about {number} {name}")
         return
-    if not (a.lab and a.third and a.launcher and a.server and a.out):
+    if not (a.lab and (a.third or a.waiting) and a.launcher and a.server and a.out):
         ap.error("needs LAB --third --launcher --server --out, or --read")
     with Table(a, 3) as table:
+        if a.waiting:
+            with slow_link.Link(a.port + 500, a.port, 0, 0, record=table.path("wire.tsv")):
+                os.environ["OPENBC_GAME_PORT"] = str(a.port + 500)
+                waiting(table, a)
+            return
         scene(table, a)
 
 

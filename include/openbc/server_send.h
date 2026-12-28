@@ -22,6 +22,12 @@ int bc_put_overdue(bc_reliable_queue_t *q, bc_outbox_t *outbox, u32 now_ms);
 /* Queue an unreliable message into a peer's outbox. */
 void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len);
 
+/* How long the original leaves a line quiet before it sends its one-byte "nothing". */
+#define BC_QUIET_LINE_MS 5000
+
+/* Send that to a player who has been sent nothing for so long. */
+void bc_keep_line_alive(int slot, u32 now);
+
 /* Flush a peer's outbox with optional SEND trace logging. */
 void bc_flush_peer(int slot);
 
