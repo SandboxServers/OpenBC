@@ -181,10 +181,11 @@ static void lab_pump(int ms)
 
 /* --- What owners send --- */
 
-static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
+/* The ship of the player on client i, who sits in that seat (from 0). */
+static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
     u8 blob[21], msg[64];
-    i32 cls = 0x00008008, id = bc_make_ship_id(i);
+    i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
     memcpy(blob + 4, &id, 4);
@@ -192,10 +193,15 @@ static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
     memcpy(blob + 9, &x, 4);
     memcpy(blob + 13, &y, 4);
     memcpy(blob + 17, &z, 4);
-    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)i,
+    int len = bc_build_object_create_team(msg, sizeof(msg), (u8)seat,
                                           (u8)(BC_DIR_CLIENT + g_lab.c[i].slot),
                                           blob, sizeof(blob));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
+}
+
+static bool send_spawn(int i, u8 species, f32 x, f32 y, f32 z)
+{
+    return send_spawn_in(i, i, species, x, y, z);
 }
 
 /* A ship for somebody who only looks on: without one the server tells them nothing. It is
@@ -649,6 +655,8 @@ cleanup:
     FINISH();
 }
 
+/* A seat that was just left is passed over while another is free (SPAWN-08), so who
+ * comes straight back sits elsewhere, and their ship has another number. */
 TEST(rejoining_player_is_seen_once)
 {
     bool failed = false;
@@ -662,10 +670,10 @@ TEST(rejoining_player_is_seen_once)
     EVENTUALLY(!seen(1, 0) || seen(1, 0)->exploding);   /* it burns for a while */
     lab_pump(2200);                     /* server's per-address rejoin cooldown */
     CHECK(lab_join(0));
-    CHECK(send_spawn(0, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
-    SETTLES(sees_ship_at(1, 0, 70.0f, 0.0f, 0.0f));
-    CHECK(rc_ship_count(&g_lab.w[1]) == 1);
-    CHECK(seen(1, 0)->species == SPECIES_BIRD_OF_PREY);
+    CHECK(send_spawn_in(0, 2, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
+    SETTLES(sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f));
+    CHECK(!seen(1, 0) || seen(1, 0)->exploding);    /* at most the old wreck besides */
+    CHECK(seen(1, 2)->species == SPECIES_BIRD_OF_PREY);
     EVENTUALLY(seen(0, 1));             /* and the returner sees who stayed */
     CHECK(clean_decode());
 cleanup:

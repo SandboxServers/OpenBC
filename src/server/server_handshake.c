@@ -605,6 +605,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     record_disconnect_ip(g_peers.peers[slot].addr.ip, bc_ms_now());
 
     bc_player_id_leave(&g_player_ids, slot, bc_ms_now());
+    bc_peers_vacate(&g_peers, slot, bc_ms_now());
     bc_peers_remove(&g_peers, slot);
     LOG_INFO("net", "Player removed: %s (slot %d), %d remaining",
              addr_str, slot, g_peers.count - 1);
@@ -632,7 +633,9 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     }
 
     /* The seats the server list shows are the seats there are. */
-    slot = g_peers.count - 1 >= g_info.maxplayers ? -1 : bc_peers_add(&g_peers, from);
+    slot = g_peers.count - 1 >= g_info.maxplayers
+         ? -1
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now());
     if (slot < 0) {
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
