@@ -1,0 +1,39 @@
+{
+  "name": "FedStarbase",
+  "species_id": 30,
+  "faction": "Federation",
+  "flyable": false,
+  "hull_hp": 220000.0,
+  "radius": 181.0623,
+  "mass": 399999991808.0,
+  "rotational_inertia": 1.0000000200408773e+20,
+  "max_speed": 0.0,
+  "max_accel": 0.0,
+  "max_angular_accel": 0.0,
+  "max_angular_velocity": 0.0,
+  "shield_hp": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "shield_recharge": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "phasers_single": true,
+  "can_cloak": false,
+  "has_tractor": false,
+  "torpedo_tubes": 0,
+  "phaser_banks": 8,
+  "pulse_weapons": 0,
+  "tractor_beams": 0,
+  "max_repair_points": 80.0,
+  "num_repair_teams": 4
+}

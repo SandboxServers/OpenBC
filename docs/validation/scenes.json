@@ -823,5 +823,85 @@
       {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}
     ]
+  }],
+  "starbase": [{
+    "version": 1,
+    "about": "Mission5 on the original: an attacker goes at the starbase, which fires back; a defender joins during that; the host restarts. For wire.tsv with --tap: how the starbase is made, updated, hurt and made again. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 25, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "starbasefalls": [{
+    "version": 1,
+    "about": "The starbase dies by one player's shots, its hull first lowered to 600 (by the host's pilot on the original, in a copy of the data on ours). For the death, the score and the end of the round, with --tap. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 600, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 600", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "starbasefires": [{
+    "version": 1,
+    "about": "An attacker and then a defender sit 250 units from the starbase and do nothing: whom it fires on, what it says on the wire and how fast the shields go. Run with --tap. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -250 0", "watch": 45, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 0 250 0", "watch": 30, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "starbaseshared": [{
+    "version": 1,
+    "about": "As starbasefalls with the hull at 1500 and two attackers: Beta hurts it first, Alpha finishes it. For how the points are shared. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 1500, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 1500", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 230 0 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
+  },{
+    "version": 2,
+    "about": "As starbasefalls with the hull at 6000 (at 1500 Beta killed it alone) and two attackers: Beta hurts it first, Alpha finishes it. For how the points are shared. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "starbase_hull": 6000, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 6000", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Starbase 230 0 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 60, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }

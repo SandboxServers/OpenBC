@@ -30,6 +30,7 @@ MEASURED_RADIUS = {
     "Sovereign": 3.9295, "BirdOfPrey": 1.3488, "Vorcha": 3.2368, "Warbird": 7.5483,
     "Marauder": 2.5753, "Galor": 1.8502, "Keldon": 2.4849, "CardHybrid": 4.5970,
     "KessokHeavy": 6.1742, "KessokLight": 2.6195, "Shuttle": 0.1506,
+    "FedStarbase": 181.0623,
 }
 
 SHIP_FOLDER = {
@@ -69,6 +70,11 @@ FLYABLE_SHIPS = [
     (14, "KessokLight","kessoklight","Kessok"),
     (15, "Shuttle",    "shuttle",    "Federation"),
     (16, "CardFreighter","cardfreighter","Cardassian"),
+]
+
+# Ships no player may choose: the server flies them (Mission5's starbase).
+SERVER_SHIPS = [
+    (30, "FedStarbase", "fedstarbase", "Federation"),
 ]
 
 # Property type -> subsystem category
@@ -267,6 +273,14 @@ def parse_int(s):
         return int(float(s))
     except (ValueError, TypeError):
         return 0
+
+
+def number_parts(entries, parts):
+    """Give every system its part number, which is its object id within the ship."""
+    for entry in entries:
+        if entry.get("name") in parts:
+            entry["part"] = parts[entry["name"]]
+        number_parts(entry.get("children", []), parts)
 
 
 def scrape_hardpoint(filepath):
@@ -577,18 +591,28 @@ def scrape_ships(scripts_dir):
     ships = []
     hardpoints_dir = os.path.join(scripts_dir, "ships", "Hardpoints")
 
-    for species_id, name, filename, faction in FLYABLE_SHIPS:
+    for species_id, name, filename, faction in FLYABLE_SHIPS + SERVER_SHIPS:
         hp_path = os.path.join(hardpoints_dir, f"{filename}.py")
         if not os.path.exists(hp_path):
             print(f"  WARNING: {hp_path} not found, skipping {name}", file=sys.stderr)
             continue
 
         data = scrape_hardpoint(hp_path)
+        with open(hp_path, "r", encoding="utf-8", errors="replace") as f:
+            loads = f.read().partition("def LoadPropertySet")[2]
+        parts = {found: number for number, found in
+                 enumerate(re.findall(r'FindByName\("([^"]+)"', loads), 1)}
+        # Right only while no property that makes no system comes before the last
+        # system, which holds for these and not for every ship.
+        if species_id > 16:
+            number_parts(data["subsystems"], parts)
+            number_parts(data["serialization_list"], parts)
 
         ship = {
             "name": name,
             "species_id": species_id,
             "faction": faction,
+            **({"flyable": False} if species_id > 16 else {}),
             "hull_hp": data["hull_hp"],
             **({"radius": MEASURED_RADIUS[name]}
                if name in MEASURED_RADIUS else {}),
@@ -1021,7 +1045,7 @@ def split_monolith(monolith_path, output_dir):
 
         # ship.json -- identity + physics (no subsystems, power, or ser list)
         identity_keys = [
-            "name", "species_id", "faction",
+            "name", "species_id", "faction", "flyable",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
@@ -1090,7 +1114,7 @@ def write_registry_dir(ships, projectiles, output_dir):
         ship_dir = os.path.join(output_dir, "ships", folder)
 
         identity_keys = [
-            "name", "species_id", "faction",
+            "name", "species_id", "faction", "flyable",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",

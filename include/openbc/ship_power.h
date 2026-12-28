@@ -84,4 +84,12 @@ void bc_ship_return_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32
 int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           i32 system_id, bool on);
 
+/* The message that puts a ship into the game as the original writes it: create player
+ * object (0x03, with the team) for a player's ship, create object (0x02) for one the
+ * server flies. Where it is and which way it faces come from the ship; `health` is the
+ * ship again, or NULL for a new one with everything whole. Returns its length or -1. */
+int bc_ship_build_create(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         const bc_ship_state_t *health, bool player, const char *name,
+                         const char *system, u8 *buf, int size);
+
 #endif /* OPENBC_SHIP_POWER_H */

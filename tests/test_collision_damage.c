@@ -437,6 +437,7 @@ TEST(ship_dies_with_its_first_critical_system)
 {
     for (int s = 0; s < g_reg.ship_count; s++) {
         const bc_ship_class_t *cls = &g_reg.ships[s];
+        if (cls->server_only) continue;     /* the starbase takes no collision damage */
         bc_collision_event_t ev;
         ASSERT(bc_parse_collision_effect(HEAD_ON_1, (int)sizeof(HEAD_ON_1), &ev));
         ev.collision_force = cls->mass;     /* 1400 damage a hit */
