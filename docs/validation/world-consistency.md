@@ -191,6 +191,13 @@ In headless testing's w6-fix-r3 and w5-fix (that build, stock watcher) each left
 a seat's number left the watcher's list within seconds of the seat being given out. The
 leftovers are born at round restarts: a ship of the old round stays listed, on the
 original's server too (o3: 0x400C007F, listed from the restart at 608 s to the next).
+Why: the client's restart (MultiplayerGame::DeletePlayerShipsAndTorps) walks the set's
+list of ships by index while each delete takes one out of that very list
+(SetObjectTable::GetObjects returns the list, not a copy), so the ship after each deleted
+one is passed over. With two to four ships listed exactly the second stays: so it was at
+each of 20 restarts compared in the hour runs, original (o2, o3) and ours. With five or
+more, every other one of the first stays. A fault of the stock client; any server's
+restart meets it.
 So the deletes run at a restart as well, after the restart message, to whoever was given
 the ship and is in the game. A deviation from the original, under the same setting
 (decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
