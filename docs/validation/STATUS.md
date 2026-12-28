@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**68 of 344 checks are closed.** 550 runs are on record.
+**68 of 344 checks are closed.** 554 runs are on record.
 
 ## By milestone
 
@@ -197,7 +197,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-04 | Two attackers contribute unequal and fractional damage, victim repairs, third lands final hit | Three pairs (assist 1, read from the wire): two damagers, unequal shares, the victim an idle program that dies or leaves: the same credit on both servers (362-371 and 300-305), a death and no kill, also when the damaged ship only leaves. Not tried: repairs between the hits, a kill by the last hitter, the credit cap, teams. |  |
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
 | END-06 | Contributor leaves, switches team, changes ship or dies before victim | Version 2 of contribdies and contribleaves, nine pairs each (three drawn, three undrawn, three at 4x; read from the wire). Damager dies first: same credit. Damager leaves first: the original credits them when the victim dies, ours did not; fixed on fix/leaver-credit and flown again, nine of nine. The version 1 pairs stay withdrawn. Not tried: changing team or ship first, team scores of one who left, a damager who returns before the death. |  |
-| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
+| END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) Mission5, limit of 1 kill (doubleloss 1, four pairs, read from the wire, fix/mission5-limit 06f7da5): ends on the defenders' first kill with the same reason on both. |  |
 | END-08 | Force tie, reciprocal kills, score plus time expiry and empty team | Three pairs (tie 1, read from the wire): time runs out with nothing between the two: same end message (time), no winner from either. Whether both or one die in the ram is by chance on both. Not tried: two kills at once with a frag limit, score and time in one tick, an empty team. |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
@@ -313,10 +313,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| phaser-fast3-killed-by-phasers | END-02 | 2026-12-28 | 46ff965 leaver-credit 707011c15474 | Inconclusive | fast: a kill by phasers alone: the same score message (a kill, a death, 435 to 449 points on both) |
-| wreck-contribleaves1-leavers-wreck-contribleaves | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
-| wreck-leaving1-leavers-wreck-leaving | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
-| wreck-takeover1-leavers-wreck-takeover | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
 | wreck-takeoverfire1-leavers-wreck-takeoverfire | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
 | wreck-takeoverfull1-leavers-wreck-takeoverfull | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
 | wreck-contribleaves2-leavers-wreck-contribleaves | END-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
@@ -333,3 +329,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | teamchange2-team-change | MODE-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
 | teamchange3-team-change | MODE-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
 | teamchange4-team-change | MODE-02 | 2026-12-28 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
+| m5limit1-mission5-kill-limit | END-07 | 2026-12-28 | 06f7da5 mission5-limit d374a205fd75 | Inconclusive | An attacker lost to nobody reaches a limit of 1: score, team score and the end of the round (reason 2) the same |
+| m5limit2-mission5-kill-limit | END-07 | 2026-12-28 | 06f7da5 mission5-limit d374a205fd75 | Inconclusive | An attacker lost to nobody reaches a limit of 1: score, team score and the end of the round (reason 2) the same |
+| m5limit3-mission5-kill-limit | END-07 | 2026-12-28 | 06f7da5 mission5-limit d374a205fd75 | Inconclusive | An attacker lost to nobody reaches a limit of 1: score, team score and the end of the round (reason 2) the same |
+| m5limit4-mission5-kill-limit | END-07 | 2026-12-28 | 06f7da5 mission5-limit d374a205fd75 | Inconclusive | An attacker lost to nobody reaches a limit of 1: score, team score and the end of the round (reason 2) the same |
