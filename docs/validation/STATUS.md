@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 408 runs are on record.
+**25 of 344 checks are closed.** 411 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 7 | 26 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 6 | 27 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **145** | **171** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **144** | **172** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -148,6 +148,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
 | END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Not tried: slot one gone, held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1). |  |
+| END-12 | Kill a ship at full speed and in a turn, watch it from both screens until it is gone | Three pairs (wreckmoves 1, read from the logs, not by the grader): full speed kept, turn 10.3 deg/s on the owner's screen and 8.4 on the other on both servers, the two screens about 4 units apart at the end on both, place sent about 4.8 times a second while it burns (one long run of ours 3.9). How long it burns is by chance on both (5 to 14 s). |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | NET-02 | Delay, lose, duplicate and reorder reliable sends and acknowledgements | Loss only, 40 to 90 ms late each way. Our server refused what was more than 64 behind a lost message, and at 3% new ships reached it up to 16 s late (fights-world/v*; 4 of 39 over 2 s, original 0 of 42). With 512 held (ff119cc, 4491564): at 3% 1 of 60 at 2.5 s, original 0 of 62 (w*); at 10% 0 of 42, original 0 of 45 (x*). Not done: duplicates, reordering, retry cadence, sequence wrap |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
@@ -260,9 +261,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| sb-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sc-contribleaves | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage leaves, then the victim dies: the same score messages |
-| sa-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sb-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | sc-contribdies | END-06 | 2026-12-28 | 52952ba starbase-cloak c73f692363da | Inconclusive | The one who did damage dies, then the victim: the same score messages |
 | en31-underfire | SHIELD-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Rear facing under phaser bursts from astern and between them, and after a cloak: fills as fast and is left as low |
@@ -280,3 +278,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | ua-map7 | MAP-Multi7 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 7: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map8 | MAP-Albirea | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 8: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map9 | MAP-Poseidon | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 9: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| va-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
+| vb-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
+| vc-wreck-moves | END-12 | 2026-12-28 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
