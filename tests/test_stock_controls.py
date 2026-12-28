@@ -668,10 +668,10 @@ def main():
               (len(done), about.get("speed"), about.get("kept up")), (len(SHIELDS), 4, kept_up))
         check("and it is said to be within its limit", about.get("within limit"), True)
     check("a scene without a limit has no run at speed that counts",
-          stock_controls.outside_limit({"scene": "holes 1 0", "speed": 4, "halt ms": {"a": 1}}),
-          "scene 'holes' has no limit for runs at speed")
+          stock_controls.outside_limit({"scene": "nosuchscene 1 0", "speed": 4, "halt ms": {"a": 1}}),
+          "scene 'nosuchscene' has no limit for runs at speed")
     check("at speed 1 there is nothing to keep to",
-          stock_controls.outside_limit({"scene": "holes 1 0", "speed": None}), None)
+          stock_controls.outside_limit({"scene": "nosuchscene 1 0", "speed": None}), None)
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 

@@ -9,7 +9,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
-from campaign import Campaign, originals, rotation, rows, stats, summary  # noqa: E402
+import stock_lab  # noqa: E402
+from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
+                      summary, take)
 
 
 def line(t, *fields):
@@ -78,6 +80,56 @@ def broken_record():
         return verdict == compare_drawn.stock_controls.NO_COMPARISON and "cannot" in said
 
 
+def one_campaign_a_lab():
+    with tempfile.TemporaryDirectory() as root:
+        for lab in (1, 2):
+            os.makedirs(os.path.join(root, f"stock-lab{lab}", "client"))
+        first = take(root, ["1"])
+        try:
+            take(root, ["2", "1"])
+            refused = False
+        except RuntimeError:
+            refused = True
+        take(root, ["2"])[0].close()        # and it kept nothing of the second's
+        first[0].close()
+        return refused
+
+
+def a_taken_lab_waits():
+    with tempfile.TemporaryDirectory() as lab:
+        os.makedirs(os.path.join(lab, "client"))
+        game = stock_lab.hold(os.path.join(lab, "client"))
+        busy = free(lab)
+        game.close()
+        return not busy and free(lab)
+
+
+def unfinished_pairs_stop_it():
+    with tempfile.TemporaryDirectory() as folder:
+        c = Campaign.__new__(Campaign)
+        c.lock, c.table = threading.Lock(), os.path.join(folder, "campaign.tsv")
+        c.a = type("A", (), {"shared": folder, "out": folder})()
+        c.pairs, c.unfinished, c.halted, c.last = 0, 0, None, ""
+        for i in range(IN_A_ROW - 1):
+            c.ended(str(i), False)
+        c.ended("good", True)
+        for i in range(IN_A_ROW - 1):
+            c.ended(str(i), False)
+        early = c.halted
+        c.ended("last", False)
+        with open(os.path.join(folder, "campaign.state"), encoding="utf-8") as f:
+            said = json.load(f)
+        return early is None and bool(c.stopping()) and said["stopped"] == c.halted
+
+
+def refused_left_out():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "campaign.tsv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("start\tpair\n1\ta\n1\tb\n# refused\ta\n")
+        return [r["pair"] for r in rows(path)] == ["b"]
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -109,7 +161,11 @@ def main():
             ("what differed counts, whatever was not looked at", seen_but_not_all_looked_at()),
             ("midnight does not stand it still", midnight()),
             ("an empty scene list yields nothing", empty_list()),
-            ("a broken record is no comparison", broken_record())]
+            ("a broken record is no comparison", broken_record()),
+            ("one campaign to a lab", one_campaign_a_lab()),
+            ("a lab with a game running is waited for", a_taken_lab_waits()),
+            ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
+            ("refused pairs are left out", refused_left_out())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

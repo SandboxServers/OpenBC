@@ -45,9 +45,12 @@ ANNOUNCED = {"Alpha": 3, "Beta": 7}
 # A scene in which that decides what happens: the step, who looks at whom, the place of
 # the system in the power list, and what has to happen when it was kept back. A run is
 # held only against runs of the original in which the same was announced.
-KINDS = {"shields": {
-    "do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1,
-    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}}
+SHIELDS_OFF = {"do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1}
+KINDS = {"shields": dict(SHIELDS_OFF, **{
+    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}),
+    # The same announcement, but no step of these names what has to happen.
+    "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
+    "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
 
 
 def fight(alpha, ended, until):
