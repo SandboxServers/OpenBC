@@ -1,7 +1,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
-#include "openbc/movement.h"
+#include <math.h>
 #include <string.h>
 
 /* Object ID formula:
@@ -327,6 +327,11 @@ int bc_build_state_update(u8 *buf, int buf_size,
     return (int)b.pos;
 }
 
+static f32 length_of(bc_vec3_t v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
 {
     enum { TORPEDO_CLASS = 0x8009 };
@@ -343,7 +348,7 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
            && bc_buf_write_f32(&b, 1.0f) && bc_buf_write_f32(&b, 0.0f)
            && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_f32(&b, 0.0f)
            && bc_buf_write_cv3(&b, t->velocity.x, t->velocity.y, t->velocity.z)
-           && bc_buf_write_f32(&b, bc_vec3_len(t->velocity))
+           && bc_buf_write_f32(&b, length_of(t->velocity))
            && bc_buf_write_u8(&b, 0)                /* it has no name */
            && bc_buf_write_u8(&b, (u8)t->system_len)
            && bc_buf_write_bytes(&b, t->system, (size_t)t->system_len)
@@ -352,7 +357,7 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
            && bc_buf_write_u8(&b, t->shooter_number)
            && bc_buf_write_u8(&b, 0);               /* it homes already */
 
-    f32 length = bc_vec3_len(t->aim);
+    f32 length = length_of(t->aim);
     f32 bound = t->aim_bound > 0.0f ? t->aim_bound : length;
     f32 part = bound > 0.0f ? (length < bound ? length / bound : 1.0f) : 0.0f;
     ok = ok && bc_buf_write_cv3(&b, t->aim.x, t->aim.y, t->aim.z)
