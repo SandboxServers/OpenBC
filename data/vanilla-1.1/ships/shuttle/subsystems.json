@@ -60,28 +60,6 @@
     ]
   },
   {
-    "name": "Repair System",
-    "type": "repair",
-    "position": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "radius": 0.25,
-    "max_condition": 200.0,
-    "disabled_pct": 0.5,
-    "is_critical": false,
-    "is_targetable": true,
-    "repair_complexity": 1.0,
-    "max_repair_points": 15.0,
-    "num_repair_teams": 3,
-    "damage_point": [
-      0.0,
-      0.0,
-      0.0
-    ]
-  },
-  {
     "name": "Sensor Array",
     "type": "sensor",
     "position": [

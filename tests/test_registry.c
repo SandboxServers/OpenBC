@@ -159,6 +159,40 @@ TEST(shuttle_stats)
     ASSERT_EQ(s->torpedo_tubes, 0);
 }
 
+/* What four ships' systems draw, from their hardpoint scripts: they were once typed
+ * by hand and wrong (tools/script_values.py holds all the data against the scripts). */
+TEST(systems_draw_what_their_scripts_set)
+{
+    /* The system by its place in the list its health goes out in: several are
+     * containers, which have no part of their own to find them by. */
+    static const struct { u16 species; int entry; f32 draw; } draws[] = {
+        { 12, 2, 150 }, { 12, 6, 150 }, { 12, 8, 200 }, { 12, 10, 500 },  /* torpedoes,
+                                        impulse, beams, tractors of the CardHybrid */
+        { 14, 2, 200 }, { 14, 5, 50 }, { 14, 8, 200 },   /* torpedoes, sensors, beams */
+        { 15, 1, 10 }, { 15, 3, 20 }, { 15, 5, 70 }, { 15, 8, 120 },  /* shuttle: impulse,
+                                        sensors, phasers, tractors */
+        { 16, 1, 100 }, { 16, 2, 75 }, { 16, 4, 100 },   /* impulse, warp, tractors */
+    };
+    for (size_t i = 0; i < sizeof(draws) / sizeof(draws[0]); i++) {
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, draws[i].species);
+        ASSERT(cls != NULL);
+        ASSERT(draws[i].entry < cls->ser_list.count);
+        ASSERT(fabsf(cls->ser_list.entries[draws[i].entry].normal_power - draws[i].draw)
+               < 0.01f);
+    }
+}
+
+/* The shuttle's script creates a second repair system and never registers it. */
+TEST(shuttle_has_one_repair_system)
+{
+    const bc_ship_class_t *s = bc_registry_find_ship(&g_reg, 15);
+    ASSERT(s != NULL);
+    int repairs = 0;
+    for (int i = 0; i < s->subsystem_count; i++)
+        repairs += strcmp(s->subsystems[i].type, "repair") == 0;
+    ASSERT_EQ_INT(1, repairs);
+}
+
 TEST(bop_cloak)
 {
     const bc_ship_class_t *s = bc_registry_find_ship(&g_reg, 6); /* BirdOfPrey */
@@ -1261,6 +1295,8 @@ TEST_MAIN_BEGIN()
     RUN(load_registry_power_modes);
     RUN(galaxy_stats);
     RUN(shuttle_stats);
+    RUN(systems_draw_what_their_scripts_set);
+    RUN(shuttle_has_one_repair_system);
     RUN(bop_cloak);
     RUN(sovereign_shields);
     RUN(a_drained_ship_is_spawned_with_full_batteries);
