@@ -1260,6 +1260,9 @@ def campaign_state(tmp):
     for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll", "openbc-bot.exe"):
         with open(os.path.join(programs, name), "wb") as f:
             f.write(b"x")
+    os.makedirs(os.path.join(programs, "manifests"))
+    with open(os.path.join(programs, "manifests", "vanilla-1.1.json"), "wb") as f:
+        f.write(b"tried with")
     os.makedirs(state)
     wire.write_json(os.path.join(state, "game.id"), "a" * 64)
     farm.main(["campaign", "build", "--state", state, "--bin", programs, "--build", "b1",
@@ -1281,6 +1284,7 @@ def test_campaign_scheduler():
             files = wire.manifest(f.read(), build["programs"])
         assert any(x.startswith("data/") for x in files) and \
             "manifests/vanilla-1.1.json" in files and "openbc-bot.exe" in files
+        assert files["manifests/vanilla-1.1.json"][0] == wire.sha(b"tried with")
 
         def ask(worker="barn", now=1000, running=(), free=1, **more):
             return sched.poll(worker, {"fields": wire.FIELDS, "free": 0, "free campaign": free,

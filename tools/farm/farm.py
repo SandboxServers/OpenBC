@@ -617,9 +617,9 @@ def campaign(args):
             if "tools/campaign_session.py" not in files:
                 raise ValueError(f"{args.tools} has no tools/campaign_session.py")
             marks["tools"] = wire.Store(os.path.join(args.state, "store")).add(files)
-        files = {**programs_files(args.bin),
-                 **under(ROOT, "data/vanilla-1.1/**", "manifests/*.json",
-                         "manifests/vanilla-1.1-answers.txt")}
+        wanted = ("data/vanilla-1.1/**", "manifests/*.json", "manifests/vanilla-1.1-answers.txt")
+        # What lies with the programs is what they were tried with: it goes before ours.
+        files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
         marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
         config["build"] = {"name": args.build, **marks}
         config["out"] = os.path.abspath(args.out or config["out"])
