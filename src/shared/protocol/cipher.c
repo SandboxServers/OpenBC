@@ -39,18 +39,19 @@ static void cipher_reset(cipher_state_t *s)
  * Multiplier 0x4E35, addend 0x15A, cross-multiplication. */
 static void cipher_prng_step(cipher_state_t *s)
 {
+    /* It overflows and is meant to: unsigned, where that is defined. */
     int rnd     = s->round_counter;
-    int kw      = s->key_word[rnd];
-    int mix     = s->running_sum + rnd;
-    int cross1  = mix * 0x4E35;
-    int cross2  = kw * 0x15A;
-    int new_rsum = s->state_a + cross1 + cross2;
-    int new_kw   = kw * 0x4E35 + 1;
+    u32 kw      = (u32)s->key_word[rnd];
+    u32 mix     = (u32)s->running_sum + (u32)rnd;
+    u32 cross1  = mix * 0x4E35u;
+    u32 cross2  = kw * 0x15Au;
+    u32 new_rsum = (u32)s->state_a + cross1 + cross2;
+    u32 new_kw   = kw * 0x4E35u + 1u;
 
-    s->running_sum  = new_rsum;
-    s->state_a      = cross2;
-    s->key_word[rnd] = new_kw;
-    s->prng_output  = (unsigned int)new_rsum ^ (unsigned int)new_kw;
+    s->running_sum  = (int)new_rsum;
+    s->state_a      = (int)cross2;
+    s->key_word[rnd] = (int)new_kw;
+    s->prng_output  = new_rsum ^ new_kw;
     s->round_counter = rnd + 1;
 }
 

@@ -11,6 +11,9 @@
 /* Handle an incoming game packet (decrypt, parse transport, dispatch). */
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len);
 
+/* Handle one game message of a player's, already taken out of its packet. */
+void bc_handle_payload(int peer_slot, u8 *payload, int len);
+
 /* Handle a GameSpy query or master server challenge. */
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                        const u8 *data, int len);
@@ -34,6 +37,10 @@ void bc_queue_repairs(int slot);
  * Called from the main loop's simulation tick: beams advance every frame. */
 void bc_phaser_hold_step(int shooter_slot, f32 dt);
 
+/* Turn a ship's held phasers on another target, -1 for none; the damage still due on the
+ * old one is done. For the ships the server flies. */
+void bc_phaser_aim_at(int slot, i32 target_id);
+
 /* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
@@ -52,5 +59,8 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data);
+
+/* End the round for everybody, with one of the BC_END_REASON_ numbers. */
+void bc_end_round(i32 reason, const char *why);
 
 #endif /* OPENBC_SERVER_DISPATCH_H */

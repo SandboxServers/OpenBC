@@ -6,7 +6,8 @@
 
 The three numbers are the cells across, along and up, the same for both. A single copy
 takes minutes for all ships; several can share them, each from another ship on (the
-order "ship" of the pilot), and their logs be put one after the other.
+order "ship" of the pilot), and their logs be put one after the other. The starbase is
+measured only when asked for, with --ship 30 and a grid of its own: 40 48 96.
 
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
 forward, up), and which cells of a grid laid over it the hull passes through. Each

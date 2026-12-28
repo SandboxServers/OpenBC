@@ -123,8 +123,13 @@ TEST(chat_sender_spoof_is_corrected)
         int msg_len = 0;
         CHECK(test_client_expect_opcode(&c1, BC_MSG_TEAM_CHAT, &msg_len, 500) == NULL);
 
-        len = bc_build_object_create_team(buf, sizeof(buf), 1, 2, TEST_SHIP_DATA,
-                                          (int)sizeof(TEST_SHIP_DATA));
+        /* A client numbers its ship from its own seat: here the second one's. */
+        u8 ship[sizeof(TEST_SHIP_DATA)];
+        memcpy(ship, TEST_SHIP_DATA, sizeof(ship));
+        i32 id = bc_make_ship_id(1);
+        for (int i = 0; i < 4; i++) ship[4 + i] = (u8)((u32)id >> (8 * i));
+        len = bc_build_object_create_team(buf, sizeof(buf), 1, 2, ship,
+                                          (int)sizeof(ship));
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&c1, buf, len));
         Sleep(200);

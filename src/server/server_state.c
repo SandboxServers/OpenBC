@@ -1,6 +1,6 @@
 #include "openbc/server_state.h"
 
-bc_holes_t g_holes[BC_MAX_PLAYERS];
+bc_holes_t g_holes[BC_SHIP_SLOTS];
 
 void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength)
 {
@@ -92,7 +92,7 @@ i32 g_player_deaths[BC_MAX_PLAYERS];
 u8  g_player_teams[BC_MAX_PLAYERS];
 i32 g_team_scores[2];
 i32 g_team_kills[2];
-bc_damage_ledger_entry_t g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
+bc_damage_ledger_entry_t g_damage_ledger[BC_SHIP_SLOTS][BC_MAX_PLAYERS];
 bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
 bc_player_ids_t g_player_ids;
 bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];

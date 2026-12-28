@@ -151,6 +151,9 @@
 #define BC_GAMESPY_PORT            0x5656  /* 22102 decimal */
 /* Peer array size: slot 0 = dedicated server, slots 1-8 = up to 8 human players. */
 #define BC_MAX_PLAYERS             9
+/* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
+#define BC_BASE_SLOT               BC_MAX_PLAYERS
+#define BC_SHIP_SLOTS              (BC_MAX_PLAYERS + 1)
 /* Stock MissionInit (0x35) reports playerLimit as max human players (0x08). */
 #define BC_MISSION_INIT_PLAYER_LIMIT 8
 

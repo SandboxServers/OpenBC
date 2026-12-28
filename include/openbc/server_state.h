@@ -80,7 +80,7 @@ typedef struct {
     bc_hole_t holes[BC_MAX_HOLES];
     int       count, next;
 } bc_holes_t;
-extern bc_holes_t          g_holes[BC_MAX_PLAYERS];
+extern bc_holes_t          g_holes[BC_SHIP_SLOTS];
 void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength);
 extern bc_world_t          g_world;
 
@@ -149,7 +149,7 @@ extern u8  g_player_teams[BC_MAX_PLAYERS];
 extern i32 g_team_scores[2];
 extern i32 g_team_kills[2];
 extern bc_damage_ledger_entry_t
-    g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
+    g_damage_ledger[BC_SHIP_SLOTS][BC_MAX_PLAYERS];
 extern bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
 extern bc_player_ids_t g_player_ids;
 

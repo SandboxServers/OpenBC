@@ -9,6 +9,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "server_ships.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
 #include "openbc/transport.h"
@@ -786,6 +787,8 @@ int main(int argc, char **argv)
     printf("Press Ctrl+C to stop.\n\n");
     fflush(stdout);     /* only bc_log() does it by itself */
 
+    bc_server_ships_start();
+
     /* Initialize event bus and load modules */
     obc_event_bus_init();
     if (g_server_cfg.module_count > 0) {
@@ -886,7 +889,7 @@ int main(int argc, char **argv)
             /* === Simulation tick (every 100ms when registry loaded) === */
             if (g_registry_loaded) {
 
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+                for (int i = 1; i < BC_SHIP_SLOTS; i++) {
                     bc_peer_t *p = &g_peers.peers[i];
                     if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
 
@@ -906,7 +909,7 @@ int main(int argc, char **argv)
                     /* The copy that shots hit and the other players see */
                     bc_ship_follow_tick(&p->ship, cls,
                                         bc_ship_engine_power(&p->ship, cls), dt);
-                    if (!bc_world_step(i, dt)) continue;
+                    if (i != BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
@@ -958,6 +961,7 @@ int main(int argc, char **argv)
                     bc_tractor_hold_step(i, dt);
                 }
 
+                bc_server_ships_tick(dt);
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
