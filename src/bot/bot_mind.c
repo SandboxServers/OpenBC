@@ -144,6 +144,7 @@ static void set_power(bot_mind_t *m, bot_ship_t *s, int weapons, int engines,
                  : strstr(type, "engine") ? engines : weapons;
         want += bot_mind_roll(m, 11) - 5;
         if (want > 125) want = 125;
+        bc_ship_set_power(&s->st, s->cls, i, (u8)want);
         pairs[len++] = (u8)i;
         pairs[len++] = (u8)((want * 255 + 124) / 125);
     }
@@ -249,7 +250,9 @@ static void let_go(bot_mind_t *m, bot_ship_t *s, f32 dt, bot_emit_fn emit, void 
     }
     if (m->shields_off_sec > 0.0f && (m->shields_off_sec -= dt) <= 0.0f) {
         int i = part_of(s->cls, "shield");
-        if (i >= 0) emit_switch(s->st.subsys_obj_id[i], true, emit, ctx);
+        /* Not while cloaked: the switch would be refused. */
+        if (s->cloak_on) m->shields_off_sec = dt;
+        else if (i >= 0) emit_switch(s->st.subsys_obj_id[i], true, emit, ctx);
     }
 }
 
@@ -286,7 +289,7 @@ static void roll_toward(bot_ship_t *s, bc_vec3_t want, f32 dt)
     if (bc_vec3_len(want) < 0.05f) return;
     want = bc_vec3_normalize(want);
     f32 angle = atan2f(bc_vec3_dot(bc_vec3_cross(up, want), fwd), bc_vec3_dot(up, want));
-    f32 most = s->cls->max_angular_velocity * dt;
+    f32 most = s->cls->max_angular_velocity * bot_ship_engines(s) * dt;
     angle = fminf(fmaxf(angle, -most), most);
     s->st.up = bc_vec3_normalize(
         bc_vec3_add(bc_vec3_scale(up, cosf(angle)),
