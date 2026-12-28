@@ -1187,6 +1187,35 @@ TEST(an_old_number_taken_again_is_no_longer_removed)
     ASSERT(!named);
 }
 
+/* After more lives than are kept, the number a new connection starts with still is; and
+ * a watcher without room is sent the rest as room is made. */
+TEST(a_seats_first_number_is_never_let_go)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    for (int i = 0; i < 70; i++) seat_one_flies(bc_make_ship_id(0) + i * 0x80);
+    fill(q, BC_RELIABLE_MAX_ENTRIES);
+    bc_forget_seat_wrecks(1);
+    bc_clear_seat_wreck(1);
+    bool first = false;
+    int sent = 0;
+    for (int tick = 0; tick < 20; tick++) {
+        bc_reliable_clear(q);
+        bc_wrecks_tick();
+        sent += removals_queued(q);
+        for (const bc_reliable_entry_t *e = q->first; e; e = e->next) {
+            i32 number = 0;
+            memcpy(&number, e->data + 6, 4);
+            if (e->data[5] == BC_OP_DESTROY_OBJ && number == bc_make_ship_id(0)) first = true;
+        }
+    }
+    wreck_done(q);
+    ASSERT(first);
+    ASSERT_EQ_INT(sent, 64);
+}
+
 /* A wreck of seat 1, which the player in seat 2 has seen go; then how many times that
  * player is told to delete it. */
 static int wreck_removals(bool wanted, bool seat_was_free)
@@ -1390,6 +1419,7 @@ TEST_MAIN_BEGIN()
     RUN(a_burning_seat_is_the_last_one_given);
     RUN(a_seats_old_ships_are_removed_when_it_is_given_out);
     RUN(an_old_number_taken_again_is_no_longer_removed);
+    RUN(a_seats_first_number_is_never_let_go);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);

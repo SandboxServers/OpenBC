@@ -674,9 +674,10 @@ static i32 g_due[BC_MAX_PLAYERS];
  * numbers naming the leftover's: a torpedo from it then crashes that client. So whoever
  * is given a seat, the others are first told to delete every ship number it has used,
  * which does nothing where the number is unknown. */
-#define SEAT_SHIPS 32           /* more lives than that and the oldest is let go */
-static struct { i32 id[SEAT_SHIPS]; int count, next; } g_used[BC_SHIP_SLOTS];
-static u32 g_old[BC_MAX_PLAYERS][BC_SHIP_SLOTS];    /* viewer, seat: entries to send */
+#define SEAT_SHIPS 64           /* past that the highest numbers are let go: a new
+                                 * connection comes to the lowest ones first */
+static struct { i32 id[SEAT_SHIPS]; int count; } g_used[BC_SHIP_SLOTS];
+static u64 g_old[BC_MAX_PLAYERS][BC_SHIP_SLOTS];    /* viewer, seat: entries to send */
 
 static void send_old_removals(void)
 {
@@ -693,7 +694,7 @@ static void send_old_removals(void)
                         len <= 0 || !bc_queue_reliable(i, msg, len))
                         break;
                 }
-                g_old[i][s] &= ~(1u << k);
+                g_old[i][s] &= ~((u64)1 << k);
             }
     }
 }
@@ -701,9 +702,9 @@ static void send_old_removals(void)
 /* The others are to delete what the seat's earlier players flew, but for one number. */
 static void remove_old_ships(int slot, i32 but)
 {
-    u32 all = 0;
+    u64 all = 0;
     for (int k = 0; k < g_used[slot].count; k++)
-        if (g_used[slot].id[k] != but) all |= 1u << k;
+        if (g_used[slot].id[k] != but) all |= (u64)1 << k;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME) g_old[i][slot] = all;
     send_old_removals();
@@ -715,11 +716,17 @@ static void note_ship_number(int slot, i32 object_id)
     int k = 0;
     while (k < g_used[slot].count && g_used[slot].id[k] != object_id) k++;
     if (k == g_used[slot].count) {
-        if (g_used[slot].count < SEAT_SHIPS) g_used[slot].count++;
-        else k = g_used[slot].next++ % SEAT_SHIPS;
+        if (g_used[slot].count < SEAT_SHIPS) {
+            g_used[slot].count++;
+        } else {
+            k = 0;                                  /* the highest of those kept */
+            for (int h = 1; h < SEAT_SHIPS; h++)
+                if (g_used[slot].id[h] > g_used[slot].id[k]) k = h;
+            if (g_used[slot].id[k] < object_id) return;
+        }
         g_used[slot].id[k] = object_id;
     }
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) g_old[i][slot] &= ~(1u << k);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) g_old[i][slot] &= ~((u64)1 << k);
 }
 
 void bc_forget_ship_numbers(void)

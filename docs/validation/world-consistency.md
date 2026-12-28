@@ -187,5 +187,11 @@ whether the original crashes the same way is not known. On the build with the de
 (004b8b7) the two earlier scenes still hold: rejoin 0 crashes of 10 with 11 waits
 (rj3-clear), takeoverfull with stock clients 4 of 4 (w21-w24).
 
+In headless testing's w6-fix-r3 and w5-fix (that build, stock watcher) each leftover under
+a seat's number left the watcher's list within seconds of the seat being given out. The
+leftovers are born at round restarts: a ship of the old round stays listed. The deletes do
+not run at a restart; reuse needs a new connection, which the give-out covers. 64 numbers
+a seat are kept, the lowest ones, which a new connection comes to first.
+
 Not cured: a viewer stalled so long that the
 removal, the new ship and its first torpedo reach it in one batch (not reproduced).
