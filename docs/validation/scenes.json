@@ -4224,6 +4224,181 @@
      "events": []
     }
    ]
+  },
+  {
+   "version": 5,
+   "about": "The phaser button: pressed while held, tapped, and held across changes of target, then let go. Gamma is a bot that sits to the side of Beta. The banks' own rows say what fires at what. Readings of damage are taken only at steps where nothing has been fired for a while; the version before read them with shots in flight. Version 5: the version before read the phasers 1 s after a press, when the beam was only just lighting, and the original's own runs differed; the taps are no longer read.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0,
+     "banks": 1
+    },
+    "Beta": {
+     "ship": 7,
+     "at": "0 20 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 2.0,
+    "shield": 4.0
+   },
+   "tolerance_from": "As controls.",
+   "steps": [
+    {
+     "do": "crowd 1 300 sovereign 8,18,0",
+     "watch": 8,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear hurt",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/1"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/1"
+     ]
+    },
+    {
+     "do": "target Gamma",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Gamma",
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta",
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    }
+   ]
   }
  ],
  "stopone": [
@@ -4478,6 +4653,163 @@
     {
      "do": "fire primary 1",
      "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/1"
+     ]
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 6,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Gamma",
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 6,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta",
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 3,
+   "about": "All three weapon groups of a Vor'cha held, let go one at a time, and held across a change of target, which stops all. Gamma is a bot beside Beta. What was launched is read from the wire (LINK='0 0 --tap'). Readings of damage are taken only at steps where nothing has been fired for a while; the version before read them with shots in flight. Beta is a Sovereign, so that the hull stays out of it. Version 3: the version before read the phasers 1 s after a press, when the beam was only just lighting, and the original's own runs differed; the second press is watched 3 s.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0,
+     "banks": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 20 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 2.0,
+    "shield": 4.0
+   },
+   "tolerance_from": "As controls.",
+   "steps": [
+    {
+     "do": "crowd 1 300 sovereign 8,18,0",
+     "watch": 8,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear hurt",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/1"
+     ]
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha phasers=1/0"
+     ]
+    },
+    {
+     "do": "fire secondary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 40,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
      "answer": "done",
      "look": "gear",
      "events": [
@@ -4846,6 +5178,186 @@
      "events": []
     }
    ]
+  },
+  {
+   "version": 3,
+   "about": "The three fire buttons of a Vor'cha with no target, Beta straight ahead, and then with a target far out of range. What was launched is read from the wire (LINK='0 0 --tap'). Readings of damage are taken only at steps where nothing has been fired for a while; the version before read them with shots in flight. Version 3: the version before read the phasers 1 s after a press, when the beam was only just lighting, and the original's own runs differed; and the move to 400 units is watched 10 s.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0,
+     "banks": 1
+    },
+    "Beta": {
+     "ship": 7,
+     "at": "0 20 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 2.0,
+    "shield": 4.0
+   },
+   "tolerance_from": "As controls.",
+   "steps": [
+    {
+     "do": "fire secondary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire secondary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "place 0 -400 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire secondary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    }
+   ]
   }
  ],
  "holdthrough": [
@@ -5014,6 +5526,137 @@
     {
      "do": "fire primary 1",
      "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 -100",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "power Disruptor_Beams 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "power Disruptor_Cannons 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    },
+    {
+     "do": "power Disruptor_Beams 100",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "power Disruptor_Cannons 100",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "fire tertiary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "gear hurt",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 3,
+   "about": "Phasers and cannons of a Vor'cha held while it turns away from Beta and back, and while their power is cut and given back. What was launched is read from the wire (LINK='0 0 --tap'). Readings of damage are taken only at steps where nothing has been fired for a while; the version before read them with shots in flight. Beta is a Sovereign, so that the hull stays out of it. Version 3: the version before read the phasers 1 s after a press, when the beam was only just lighting, and the original's own runs differed; the press is watched 3 s.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0,
+     "banks": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 20 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 2.0,
+    "shield": 4.0
+   },
+   "tolerance_from": "As controls.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "gear hurt",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
      "answer": "done",
      "look": "gear",
      "events": []
