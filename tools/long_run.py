@@ -67,6 +67,9 @@ SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
 THINK = (4, 12)         # seconds between its orders
 SPECIES = 16            # ships a player can take
+# What has a power slider; a ship that lacks one says so and nothing happens.
+SLIDERS = ("Phasers", "Disruptor_Cannons", "Compressors", "Torpedoes", "Impulse_Engines",
+           "Warp_Engines", "Shield_Generator", "Sensor_Array", "Tractors")
 
 
 class Tail:
@@ -235,6 +238,7 @@ class Watcher:
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
                  address="127.0.0.20", at="0 90 0"):
         self.slot = None
+        self.cloaked = self.towing = False
         if a.slots and name == "Watcher":
             sys.path.insert(0, a.slots)
             import fightslots
@@ -266,10 +270,26 @@ class Watcher:
                              (55, 15, 10, 20))[0]
         # Holding its course at full speed is its way of breaking off.
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
+        # And one thing done by hand; what was switched on is mostly switched off again.
+        what = chance.random()
+        if self.cloaked and what < 0.4:
+            deed, self.cloaked = "cloak 0", False
+        elif self.towing and what < 0.6:
+            deed, self.towing = "tow 0", False
+        elif what < 0.12:
+            deed, self.cloaked = "cloak 1", True
+        elif what < 0.22:
+            deed, self.towing = "tow 1", True
+        elif what < 0.45:
+            deed = f"power {chance.choice(SLIDERS)} {chance.randrange(0, 126, 25)}"
+        elif what < 0.50:
+            deed = f"phasers {chance.randrange(3)}"
+        else:
+            deed = f"fly {speed}"
         self.game.acts += 1
         self.game.order(do=how, target=chance.choice(captains + ["nearest"]),
                         ship=chance.randint(1, SPECIES),
-                        act=f"{self.game.acts} fly {speed}")
+                        act=f"{self.game.acts} {deed}")
 
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
