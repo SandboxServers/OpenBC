@@ -35,6 +35,14 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
                             r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
+def discard(path):
+    """Remove a file that another thread may be removing, or reading, just now."""
+    try:
+        os.remove(path)
+    except (FileNotFoundError, PermissionError):
+        pass
+
+
 class Farm:
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
@@ -90,7 +98,7 @@ class Farm:
             if record and record["expires"] > now:
                 out[name[:-5]] = record
             elif record:
-                os.remove(path)
+                discard(path)
         return out
 
     def pair(self, asked):
@@ -107,7 +115,7 @@ class Farm:
             ours = secrets.token_hex(32)
             with open(self.path("keys", name + ".key"), "w", encoding="ascii") as f:
                 f.write(wire.lasting_key(once, name, nonce, ours).hex())
-            os.remove(self.path("pending", kit + ".json"))      # it works once
+            discard(self.path("pending", kit + ".json"))        # it works once
             # What the machine of this name had qualified for is not this one's.
             for old in glob.glob(wire.trust_path(self.folder, name, "*")):
                 os.remove(old)
@@ -182,12 +190,13 @@ class Farm:
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
         fights of this kind come out as this PC's do."""
-        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer"):
+        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer") \
+                or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
         job = record["job"]
         return ("drawn" if job.get("draw") else str(job.get("speed"))) in self.trusted(worker)
 
-    def next_for(self, worker, kinds=(False, True), fields=None, now=None):
+    def next_for(self, worker, kinds=(False, True), fields=None, now=None, has=()):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
         oldest. A job of a group goes where its group went, as long as that machine is
@@ -198,8 +207,8 @@ class Farm:
             if r["state"] == "leased":
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
         best = None
-        for order, record in enumerate(self.queue.values()):
-            if record["state"] != "queued" or record.get("pin") not in (None, worker) \
+        for order, (ident, record) in enumerate(self.queue.items()):
+            if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
                     or record["job"].get("draw", False) not in kinds \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
@@ -219,7 +228,8 @@ class Farm:
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
             machine["info"] = said.get("info", {})
-            running = [str(x) for x in said.get("running", [])][:64]
+            # What it flies and what it has flown and not yet handed over.
+            running = [str(x) for x in said.get("running", [])][:1000]
             cancel = []
             for ident in running:
                 record = self.queue.get(ident)
@@ -241,7 +251,7 @@ class Farm:
             fields = said.get("fields") or FIRST_FIELDS
             while True:
                 record = self.next_for(worker, [k for k, n in free.items() if n > 0],
-                                       fields, now)
+                                       fields, now, set(running))
                 if not record:
                     break
                 free[record["job"]["draw"]] -= 1
@@ -324,6 +334,19 @@ class Farm:
             self.save_queue()
         self.log(f"{ident} on {worker}: {record['state']}, rc={rc} {record['note']}")
         return {}
+
+    def tick(self):
+        """What is done every few seconds, whether a worker asks or not."""
+        with self.lock:
+            self.take_in()
+            self.expire()
+            # farm.py forget takes a machine's key away: then it is not listed either.
+            for name, machine in list(self.machines.items()):
+                if "paired" in machine and not os.path.exists(self.path("keys", name + ".key")):
+                    del self.machines[name]
+                    self.save_machines()
+            wire.write_json(self.path("status.json"), self.status())
+        self.pending()
 
     def status(self):
         """For the board and whoever looks: the machines and the queue."""
@@ -525,11 +548,10 @@ def serve(folder, address, port):
         log(f"listening on {address}:{server.server_address[1]}")
         try:
             while not os.path.exists(stop):
-                with farm.lock:
-                    farm.take_in()
-                    farm.expire()
-                    wire.write_json(farm.path("status.json"), farm.status())
-                farm.pending()
+                try:
+                    farm.tick()
+                except OSError as error:    # a file in the way is no reason to stop
+                    log(f"will try again: {error!r}")
                 time.sleep(2)
         except KeyboardInterrupt:
             pass
