@@ -1059,6 +1059,7 @@ def test_desktop_script_order():
 def test_qualify_asks_first():
     """What the grader would refuse is found before anything is flown, and runs that
     cannot be judged are not flown again nor held against the machine."""
+    import group_judge
     with tempfile.TemporaryDirectory() as tmp:
         programs = os.path.join(tmp, "bin")
         os.makedirs(programs)
@@ -1072,13 +1073,18 @@ def test_qualify_asks_first():
         assert expected["client_scripts"] and len(expected["client_build"].split()) == 1
         ref = os.path.join(tmp, "ref")
         for scene, name in expected["scene"].items():
-            for n in range(20):
+            for n in range(group_judge.LEAST_REFERENCE):
                 wire.write_json(os.path.join(ref, f"r{n}-{scene}-stock-client", "run.json"),
-                                {**expected, "scene": name})
+                                {**expected, "scene": name,
+                                 "began": n % group_judge.SITTINGS * group_judge.APART})
         assert farm.unlike(expected, ref) == []
         differ = farm.unlike({**expected, "helper": "other"}, ref)
         assert differ and all("not the same helper" in x for x in differ), differ
-        assert "20 are needed" in farm.unlike(expected, tmp)[0]
+        assert f"{group_judge.LEAST_REFERENCE} from {group_judge.SITTINGS} are needed" \
+            in farm.unlike(expected, tmp)[0]
+        for path in glob.glob(os.path.join(ref, "*", "run.json")):      # one sitting only
+            wire.write_json(path, {**wire.read_json(path), "began": 0})
+        assert "from 1 sittings" in farm.unlike(expected, ref)[0]
 
 
 def test_telemetry():
@@ -1522,8 +1528,9 @@ def test_qualify():
         assert good is None and len(lines) == len(farm.QUALIFY), "nothing to hold it against"
         for scene in farm.QUALIFY:
             for n in range(group_judge.LEAST_REFERENCE):
-                os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
-        runs = {(s, v): [f"{s}-{v}"] * farm.EACH for s in farm.QUALIFY for v in wire.SERVERS}
+                wire.write_json(os.path.join(tmp, f"r{n}-{scene}-stock-client", "run.json"),
+                                {"began": n % group_judge.SITTINGS * group_judge.APART})
+        runs = {(s, v): [f"{s}-{v}"] * group_judge.LEAST for s in farm.QUALIFY for v in wire.SERVERS}
         real = group_judge.judge
 
         def says(odd, verdict, why=""):
