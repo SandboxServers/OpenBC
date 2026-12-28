@@ -2395,6 +2395,16 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                      "rejecting", peer_slot);
             break;
         }
+        /* The original builds no object a second time, and passes such a message on to
+         * nobody (PhysicsObjectClass::CreateFromNetBuffer). A ship that has been lost
+         * keeps its number while it burns. */
+        if (have_ship_blob && (peer->has_ship || peer->ship.dying_time > 0.0f) &&
+            bhdr.object_id == peer->object_id) {
+            if (first_drop(peer_slot, opcode))
+                LOG_WARN("cheat", "slot=%d created a ship it has, dropped (said once)",
+                         peer_slot);
+            break;
+        }
         if (have_ship_blob) {
             const bc_ship_class_t *asked = g_registry_loaded
                 ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
