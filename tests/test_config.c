@@ -544,5 +544,5 @@ int main(void)
     RUN(test_config_free_noop);
     RUN(test_full_parse);
 
-    return 0;
+    return test_fail > 0 ? 1 : 0;
 }
