@@ -1,6 +1,6 @@
 #include "openbc/server_state.h"
 
-bc_holes_t g_holes[BC_MAX_PLAYERS];
+bc_holes_t g_holes[BC_SHIP_SLOTS];
 
 void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength)
 {

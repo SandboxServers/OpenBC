@@ -3,6 +3,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
 #include "openbc/opcodes.h"
@@ -117,7 +118,7 @@ static int bc_mission_init_total_slots(void)
 static const char *peer_name(int slot)
 {
     static char fallback[24];
-    if (slot < 0 || slot >= BC_MAX_PLAYERS) return "???";
+    if (slot < 0 || slot >= BC_SHIP_SLOTS) return "???";
     if (g_peers.peers[slot].name[0] != '\0')
         return g_peers.peers[slot].name;
     snprintf(fallback, sizeof(fallback), "slot %d", slot);
@@ -129,6 +130,8 @@ static const char *peer_name(int slot)
  * uses peer_slot (1-based for humans).  game_slot 0 = peer_slot 1. */
 static const char *object_owner_name(i32 object_id)
 {
+    /* Its id would read as the first player's. */
+    if (bc_server_ship_slot(object_id) >= 0) return peer_name(BC_BASE_SLOT);
     int game_slot = bc_object_id_to_slot(object_id);
     if (game_slot < 0) return "???";
     int peer_slot = game_slot + 1;
@@ -141,6 +144,8 @@ static const char *object_owner_name(i32 object_id)
  * peer_slot = game_slot + 1 because peers[0] is the dedi server. */
 int find_peer_by_object(i32 object_id)
 {
+    int own = bc_server_ship_slot(object_id);
+    if (own >= 0) return own;
     int game_slot = bc_object_id_to_slot(object_id);
     if (game_slot < 0) return -1;
     int peer_slot = game_slot + 1;
@@ -589,6 +594,8 @@ static void reset_round_for_restart(void)
 
     bc_torpedo_mgr_init(&g_torpedoes);
     memset(g_holes, 0, sizeof(g_holes));
+    g_peers.peers[BC_BASE_SLOT].has_ship = false;
+    bc_server_ships_start();
 
     g_game_ended = false;
     g_accept_new_players = true;
@@ -615,7 +622,7 @@ static void start_new_round(void)
 {
     /* Explicitly destroy active ships before reset so all clients
      * clear world objects even if they missed local state transitions. */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         bc_peer_t *rp = &g_peers.peers[i];
         if (!rp->has_ship) continue;
         i32 obj_id = rp->ship.object_id;
@@ -630,6 +637,7 @@ static void start_new_round(void)
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
     reset_round_for_restart();
+    bc_server_ships_tell_all();
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time
@@ -1128,7 +1136,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
     f32 nearest = len;
     bool met = false;
 
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == shooter_slot || !p->has_ship || !p->ship.alive) continue;
         const bc_ship_class_t *cls =
@@ -1180,6 +1188,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
     if (!cls || !victim->has_ship || !victim->ship.alive) return false;
+    if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
     memcpy(hp_snap, victim->ship.subsystem_hp, sizeof(hp_snap));

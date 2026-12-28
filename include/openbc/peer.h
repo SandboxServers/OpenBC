@@ -85,7 +85,7 @@ typedef struct {
 } bc_peer_t;
 
 typedef struct {
-    bc_peer_t peers[BC_MAX_PLAYERS];
+    bc_peer_t peers[BC_SHIP_SLOTS];    /* the last is no connection, see BC_BASE_SLOT */
     int       count;  /* Number of non-empty peers */
 } bc_peer_mgr_t;
 

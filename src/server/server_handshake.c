@@ -274,7 +274,7 @@ static void send_torpedoes(int peer_slot)
             .system = t->system, .system_len = t->system_len,
             .shooter_ship = t->shooter_ship, .target = t->target_id,
             .shooter_number = t->shooter_number, .aim = t->aim };
-        for (int s = 1; s < BC_MAX_PLAYERS; s++) {
+        for (int s = 1; s < BC_SHIP_SLOTS; s++) {
             const bc_peer_t *p = &g_peers.peers[s];
             const bc_ship_class_t *cls =
                 bc_registry_get_ship(&g_registry, p->class_index);
@@ -293,7 +293,7 @@ static void send_torpedoes(int peer_slot)
 
 static void send_holes(int peer_slot)
 {
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
             continue;
@@ -388,7 +388,7 @@ void bc_send_late_join_state(int peer_slot)
     }
 
     /* Forward cached ObjCreateTeam for every already-spawned ship */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {

@@ -3,6 +3,7 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_state.h"
+#include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
 
@@ -16,6 +17,7 @@ static void one_ship(void)
 {
     memset(&g_peers, 0, sizeof(g_peers));
     memset(g_holes, 0, sizeof(g_holes));
+    bc_torpedo_mgr_init(&g_torpedoes);
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[1].has_ship = true;
     g_peers.peers[1].ship.alive = true;
@@ -81,6 +83,62 @@ TEST(a_new_ship_has_no_holes)
     ASSERT_EQ_INT(holes_sent(NULL), 0);
 }
 
+/* Mission5: the server's own starbase, told to whoever joins as the original does. */
+static bool mission5(void)
+{
+    one_ship();
+    /* The first player's ship has the starbase's id in this file's setup. */
+    g_peers.peers[1].ship.object_id = 0x4000000e;
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_map_name = "Multiplayer.Episode.Mission5.Mission5";
+    g_system_index = 3;
+    bc_server_ships_start();
+    return g_registry_loaded;
+}
+
+static void mission1(void)
+{
+    g_map_name = "Multiplayer.Episode.Mission1.Mission1";
+    g_registry_loaded = false;
+}
+
+TEST(a_joiner_is_told_of_the_starbase)
+{
+    ASSERT(mission5());
+    const bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    ASSERT(base->has_ship);
+    ASSERT_EQ(base->ship.object_id, 0x3fffffff);
+    ASSERT_EQ(bc_server_ship_slot(0x3fffffff), BC_BASE_SLOT);
+    ASSERT_EQ(find_peer_by_object(0x3fffffff), BC_BASE_SLOT);
+    ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 1);
+    ASSERT_EQ(base->spawn_payload[1], 0);           /* nobody's */
+    int len = 0;
+    const u8 *system = bc_star_system_of(base, &len);
+    ASSERT(system != NULL && len == 6 && memcmp(system, "Multi3", 6) == 0);
+    mission1();
+}
+
+TEST(other_missions_have_no_starbase)
+{
+    one_ship();
+    mission1();
+    bc_server_ships_start();
+    ASSERT(!g_peers.peers[BC_BASE_SLOT].has_ship);
+    ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 0);
+}
+
+TEST(a_new_round_makes_the_starbase_again)
+{
+    ASSERT(mission5());
+    g_peers.peers[BC_BASE_SLOT].ship.hull_hp = 1.0f;
+    g_game_ended = true;
+    bc_keep_empty_server_open();        /* starts a round */
+    const bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    ASSERT(base->has_ship);
+    ASSERT(base->ship.hull_hp > 200000.0f);
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -135,4 +193,7 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_has_no_holes);
     RUN(a_torpedo_outlives_its_shooter);
     RUN(a_number_given_again_has_no_old_entry);
+    RUN(a_joiner_is_told_of_the_starbase);
+    RUN(other_missions_have_no_starbase);
+    RUN(a_new_round_makes_the_starbase_again);
 TEST_MAIN_END()

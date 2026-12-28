@@ -325,6 +325,7 @@ static void spawn(bot_t *b, u32 now)
 
     /* A stock client ignores an object id it has seen before. */
     i32 id = bc_make_ship_id(b->net.slot) + b->spawns * RESPAWN_ID_STEP;
+    while (rc_find_ship(&b->world, id)) id += RESPAWN_ID_STEP;   /* the starbase's */
     u8 team = g_team >= 0 ? (u8)g_team : b->net.wire_slot;
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, team, b->start);
     b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
