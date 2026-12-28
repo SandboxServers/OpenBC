@@ -198,6 +198,11 @@ one is passed over. With two to four ships listed exactly the second stays: so i
 each of 20 restarts compared in the hour runs, original (o2, o3) and ours. With five or
 more, every other one of the first stays. A fault of the stock client; any server's
 restart meets it.
+On f7a1955, 15 minutes with a stock watcher and four restarts (long-restart): no ship
+alive on the server left the watcher's list while a round ran, no ship was listed twice
+under a name, and nothing the server did not have was listed for more than 13 s (a wreck
+burning). The same run of the build before had phantoms for up to half an hour.
+
 So the deletes run at a restart as well, after the restart message, to whoever was given
 the ship and is in the game. A deviation from the original, under the same setting
 (decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
