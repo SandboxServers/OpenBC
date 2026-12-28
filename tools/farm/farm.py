@@ -168,10 +168,13 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
+SETTABLE = ("slots", "drawn", "idle_minutes")       # numbers a kit may set
 
 
-def make_kit(state, name, address, port, hours, out, python=None, server=False):
-    """Writes join-NAME.cmd; returns its path."""
+def make_kit(state, name, address, port, hours, out, python=None, server=False,
+             settings=None):
+    """settings: worker.json values to start with, of SETTABLE.
+    Writes join-NAME.cmd; returns its path."""
     if not wire.NAME.fullmatch(name):
         raise ValueError("a machine's name: letters, digits, - and _, at most 32")
     wire.parse_address(f"{address}:{port}")
@@ -194,6 +197,10 @@ def make_kit(state, name, address, port, hours, out, python=None, server=False):
         text = text.replace(f"@{word}@", value)
     if server:
         text = text.replace("rem once=", "rem server=1\nrem once=")
+    for key, value in (settings or {}).items():
+        if value is not None:
+            assert key in SETTABLE
+            text = text.replace("rem once=", f"rem {key}={int(value)}\nrem once=")
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, f"join-{name}.cmd")
     with open(path, "w", encoding="ascii", newline="\r\n") as f:
@@ -205,8 +212,9 @@ def read_kit(path):
     with open(path, "rb") as f:
         lines = f.read().decode("ascii").splitlines()
     found = dict(x[4:].split("=", 1) for x in lines if x.startswith("rem ") and "=" in x)
-    return {k: found[k] for k in ("name", "scheduler", "kit", "once", "server")
-            if k in found or k != "server"}
+    want = ("name", "scheduler", "kit", "once")
+    return {**{k: found[k] for k in want},
+            **{k: found[k] for k in ("server", *SETTABLE) if k in found}}
 
 
 def use_up(path, once):
@@ -223,7 +231,8 @@ def join(folder, kit_path, extra=None):
     import worker
     kit = read_kit(kit_path)
     config = {"name": kit["name"], "scheduler": kit["scheduler"], **worker.DEFAULTS,
-              **(SERVER if kit.get("server") else {}), **(extra or {})}
+              **(SERVER if kit.get("server") else {}),
+              **{k: int(kit[k]) for k in SETTABLE if k in kit}, **(extra or {})}
     wrong, notes = worker.preflight(folder, config)
     print("This PC:", json.dumps(worker.machine_info(folder)))
     for text in notes:
@@ -569,7 +578,9 @@ def main(argv=None):
             arg("--address", help="of this PC in the house's network"),
             arg("--port", type=int, default=wire.PORT),
             arg("--hours", type=float, default=1.0),
-            arg("--server", action="store_true", help="nobody sits at it: see SERVER"))
+            arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
+            arg("--slots", type=int), arg("--drawn", type=int),
+            arg("--idle-minutes", type=int))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)
@@ -614,7 +625,7 @@ def main(argv=None):
             ap.error("--address: this PC's address in the house (ipconfig), "
                      "the one the scheduler listens on")
         path = make_kit(a.state, a.name, a.address, a.port, a.hours, a.out,
-                        server=a.server)
+                        server=a.server, settings={k: getattr(a, k) for k in SETTABLE})
         print(f"{path}: carry it to {a.name} and start it there within {a.hours:g} h. "
               "Do not mail or post it.")
     elif a.do == "join":

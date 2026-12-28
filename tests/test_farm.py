@@ -575,6 +575,16 @@ def test_newcomer():
         assert given() == ["t-0"]
 
 
+def test_newcomer_late_result_and_older_machine():
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "machines.json"), {"old": {"paired": 1}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        assert f.machines["old"]["newcomer"]
+        f.add({"job": dict(JOB), "name": "a", "pin": None})
+        f.queue["j1-0"]["had"] = ["old"]        # given to it before this was asked
+        assert f.may_send("old", "j1-0") is None
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
@@ -583,6 +593,9 @@ def test_server_kit():
         for server in (True, False):
             path = farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp, server=server)
             assert farm.read_kit(path).get("server") == ("1" if server else None)
+        kit = farm.read_kit(farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp,
+                                          settings={"slots": 5, "drawn": None}))
+        assert kit["slots"] == "5" and "drawn" not in kit
 
 
 def test_pool_needs_an_owner():

@@ -125,6 +125,17 @@ def uptime_hours():
     return round(ctypes.windll.kernel32.GetTickCount64() / 3.6e6, 1)
 
 
+def nobody_can_sit_here():
+    """Session 0: services and ssh. Nobody's desktop is there to be in the way of, and
+    what Windows says about the screen there means nothing."""
+    if os.name != "nt":
+        return False
+    session = ctypes.c_uint32()
+    kernel32 = ctypes.windll.kernel32
+    return bool(kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))) \
+        and session.value == 0
+
+
 def busy_screen():
     """Somebody watches a full screen or presents, without touching anything."""
     if os.name != "nt":
@@ -557,7 +568,7 @@ class Worker:
 
     def paused(self):
         """Why no new job is taken now, None if one may be. Running fights finish."""
-        if self.config["idle_minutes"]:
+        if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
                 return "somebody uses this machine"

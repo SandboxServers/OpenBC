@@ -49,6 +49,9 @@ class Farm:
             for key, value in (("draw", False), ("tap", False), ("link", {})):
                 record["job"].setdefault(key, value)
         self.machines = wire.read_json(self.path("machines.json"), {})
+        for machine in self.machines.values():  # paired before newcomers were marked
+            if "paired" in machine:
+                machine.setdefault("newcomer", True)
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -235,7 +238,8 @@ class Farm:
         been called off: a recording that comes late is not thrown away."""
         record = self.queue.get(ident)
         return record if record and worker in record.get("had", []) and \
-            record["state"] != "done" and record["note"] != "cancelled" else None
+            record["state"] != "done" and record["note"] != "cancelled" and \
+            self.may_take(worker, record) else None
 
     def result(self, worker, ident, attempt, source):
         """Unpack the recording of one try where the job said, never over another."""
