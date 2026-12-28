@@ -580,9 +580,16 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
             g_player_teams[slot] };
     }
 
-    /* Clear any pending damage ledger entries tied to this slot. */
+    /* What the leaver did to others is kept under their number; the rest of what is
+     * tied to this slot goes. */
+    const bool numbered = g_peers.peers[slot].state >= PEER_IN_GAME &&
+                          bc_is_valid_player_id(number);
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
+    memset(g_gone_damage[slot], 0, sizeof(g_gone_damage[slot]));
     for (int t = 0; t < BC_SHIP_SLOTS; t++) {
+        if (numbered && t != slot)
+            g_gone_damage[t][number] += g_damage_ledger[t][slot].shield_damage +
+                                        g_damage_ledger[t][slot].hull_damage;
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -662,6 +669,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;
