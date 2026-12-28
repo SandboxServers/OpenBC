@@ -892,6 +892,7 @@ int main(int argc, char **argv)
         u32 now = bc_ms_now();
         if (bc_tick_due(&next_tick, now)) {
             u64 began = bc_us_now();
+            u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
@@ -1127,6 +1128,12 @@ int main(int argc, char **argv)
             last_tick = now;
 
             u64 took = bc_us_now() - began;
+            /* Waiting on the disk, on another program, or working? */
+            if (took > BC_TICK_MS * 1000u)
+                LOG_INFO("tick", "Long tick: %u us, %u of them writing the log, "
+                         "%u on the processor", (unsigned)took,
+                         (unsigned)(bc_log_us() - began_log),
+                         (unsigned)(bc_cpu_us() - began_cpu));
             if (took > longest_tick) {
                 longest_tick = took;
                 LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);

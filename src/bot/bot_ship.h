@@ -60,6 +60,8 @@ typedef struct {
     f32 pulse_wait[BC_MAX_SUBSYSTEMS];  /* before a cannon may fire again */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     bool holding;                 /* phasers are being held on their target */
+    f32 dry_sec;                 /* how long nothing has fired with the trigger down */
+    f32 trigger_sec;             /* and how long that may be before it is let go */
     f32 tube_wait;                /* seconds before another tube may fire */
     int torpedoes_fired, phasers_held;    /* since the ship appeared */
 } bot_ship_t;

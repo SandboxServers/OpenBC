@@ -22,6 +22,8 @@
 #define TRACTOR_RANGE    40.0f
 /* Real players fight at range: a quarter of the time under 58, half under 83, a
  * quarter over 130. */
+/* A player keeps the trigger down a while after the last bank stops bearing. */
+#define TRIGGER_SEC      7.0f
 #define PHASER_RANGE     120.0f
 #define TORPEDO_REACH    140.0f
 #define HARD_HIT         0.3f    /* of one shield's worth, lost at once */
@@ -509,8 +511,9 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
         choose(m, s, target, emit, ctx);
     }
     s->phaser_range = PHASER_RANGE;
+    s->trigger_sec = TRIGGER_SEC;
     s->torpedo_range = TORPEDO_REACH;
-    s->volley = 4;
+    s->volley = 2;        /* the players fired two as often as four */
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
 }
