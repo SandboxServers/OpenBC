@@ -334,6 +334,9 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     default:                     return true;
     }
     if (len != size) return false;
+    /* The last byte of these is a switch, 0 or 1, and a phaser setting, 0 to 2 */
+    if (payload[0] == BC_OP_SUBSYS_STATUS && payload[17] > 1) return false;
+    if (payload[0] == BC_OP_SET_PHASER_LEVEL && payload[17] > 2) return false;
     u32 has_cls = (u32)payload[1] | (u32)payload[2] << 8 |
                   (u32)payload[3] << 16 | (u32)payload[4] << 24;
     u32 has_event = (u32)payload[5] | (u32)payload[6] << 8 |
@@ -356,8 +359,8 @@ bool bc_message_is_whole(const u8 *payload, int len)
     case BC_MSG_CHAT:               /* [op][player:4][length:2][text] */
     case BC_MSG_TEAM_CHAT:
         return len >= 7 && len == 7 + ((int)payload[5] | (int)payload[6] << 8);
-    case BC_MSG_TEAM_MESSAGE:       /* [op][player:4][team] */
-        return len == 6;
+    case BC_MSG_TEAM_MESSAGE:       /* [op][player:4][team], one of two teams */
+        return len == 6 && payload[5] <= 1;
     case BC_OP_OBJ_CREATE_TEAM: {
         /* [op][seat][player], then the ship: class, number, species, place (12),
          * turn (16) and speed (7); its name and its system's, each counted */
