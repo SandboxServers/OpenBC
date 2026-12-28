@@ -439,7 +439,8 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
         break;
     case BC_OP_GAME_INIT: {
         const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
-        bot_client_send(c, ready, 2, true);
+        c->set_up = true;
+        if (!c->hold_ready) bot_client_send(c, ready, 2, true);
         break;
     }
     case BC_OP_DELETE_PLAYER_UI:
