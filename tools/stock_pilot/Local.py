@@ -33,6 +33,7 @@
 #   apart=10      every second ship of this player is put that far to the side of "at",
 #                 so that no new ship appears on the wreck of the last one
 #   draws=1       on a flying client: what each system of its ship draws, once a second
+#   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -50,7 +51,8 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws", "apart")
+         "join", "collisions", "draws", "apart",
+         "shots")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -500,7 +502,24 @@ def Pilot():
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
+    if Order("shots", "") == "1":
+        Shots(pShip)
     Fly(pShip)
+
+
+# What this copy has in flight: which script made it, its damage and its place.
+def Shots(pShip):
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return
+    fNow = "%.3f" % App.g_kUtopiaModule.GetGameTime()
+    for pObject in pSet.GetClassObjectList(App.CT_TORPEDO):
+        pShot = App.Torpedo_Cast(pObject)
+        if pShot is not None and not App.IsNull(pShot):
+            vAt = pShot.GetWorldLocation()
+            Log("shot", fNow, pShot.GetObjID(),
+                string.split(pShot.GetModuleName(), ".")[-1], "%.0f" % pShot.GetDamage(),
+                "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
 
 
 # Every collision this copy raises between two objects, and on the host those a player
@@ -1197,6 +1216,7 @@ def Named(pShip, sName):
 #   power NAME_OF_SYSTEM PERCENT              the power sliders
 #   phasers 0|1|2                             low, medium or high
 #   ammo N                                    torpedo type
+#   spread 0|1                                torpedoes one by one, or spread
 #   cloak 0|1          tractor MODE_NUMBER    alert 0|1|2
 #   repair NAME_OF_SYSTEM                     a click in the repair list
 #   chat TEXT          teamchat TEXT          selfdestruct
@@ -1303,6 +1323,8 @@ def Act(pShip, sWhat, lArgs):
         pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
     elif sWhat == "ammo":
         pShip.GetTorpedoSystem().SetAmmoType(string.atoi(lArgs[0]), 0)
+    elif sWhat == "spread":             # the toggle of the weapons panel
+        pShip.GetTorpedoSystem().SetGroupFireMode(string.atoi(lArgs[0]))
     elif sWhat == "cloak":
         pCloak = pShip.GetCloakingSubsystem()
         if pCloak is None or App.IsNull(pCloak):
