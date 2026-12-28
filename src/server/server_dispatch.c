@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/access.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
@@ -626,19 +627,7 @@ void bc_keep_empty_server_open(void)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(void)
 {
-    /* Explicitly destroy active ships before reset so all clients
-     * clear world objects even if they missed local state transitions. */
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
-        bc_peer_t *rp = &g_peers.peers[i];
-        if (!rp->has_ship) continue;
-        i32 obj_id = rp->ship.object_id;
-        if (obj_id <= 0) obj_id = rp->object_id;
-        if (obj_id <= 0) continue;
-        u8 dpkt[8];
-        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), obj_id);
-        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-    }
-
+    /* Restart game is all the original sends: each client clears the ships itself. */
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
@@ -2382,6 +2371,32 @@ void bc_handle_payload(int peer_slot, u8 *payload, int len)
     handle_game_message(peer_slot, &msg);
 }
 
+/* A banned address or a wrong password is turned away before anything else, as by the
+ * original. asked: the connect message. */
+static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key)
+{
+    u8 reason;
+
+    /* [flags][number:u16][ip:4][key:4][password] */
+    const int before = 11;
+    /* The original looks up the address the client says it has, which behind a router
+     * is not the one its packets come from; ours looks up both. */
+    u32 said = from->ip;
+    if (asked->payload_len >= 7) memcpy(&said, asked->payload + 3, sizeof(said));
+
+    if (bc_ban_listed(g_banlist_path, from->ip) || bc_ban_listed(g_banlist_path, said))
+        reason = BC_BOOT_BANNED;
+    else if (!bc_password_matches(g_password,
+                                  asked->payload_len > before ? asked->payload + before : NULL,
+                                  asked->payload_len - before))
+        reason = BC_BOOT_WRONG_PASSWORD;
+    else
+        return true;
+    LOG_INFO("net", "Turning a connect away, reason %d", reason);
+    bc_refuse_at_door(from, key, reason);
+    return false;
+}
+
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 {
     /* Update peer timestamp if known */
@@ -2421,15 +2436,17 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
          * be processed normally. */
         bool has_connect = false;
         u32 key = 0;
+        const bc_transport_msg_t *asked = NULL;
         for (int i = 0; i < pkt.msg_count; i++) {
             if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT) {
                 has_connect = true;
                 key = bc_connect_key(&pkt.msgs[i]);
+                asked = &pkt.msgs[i];
                 break;
             }
         }
         if (slot < 0) {
-            if (has_connect) bc_handle_connect(from, key);
+            if (has_connect && may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -2437,7 +2454,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
-            bc_handle_connect(from, key);
+            if (may_join(from, asked, key)) bc_handle_connect(from, key);
             return;
         }
         if (has_connect) {

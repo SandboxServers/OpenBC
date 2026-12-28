@@ -109,6 +109,23 @@ def main():
         results.append((name, (not found) == want, found))
     for name, bad in BAD:
         results.append((name, bool(validation.problems([check("In progress")], [bad])), []))
+    one = {"id": "X-01", "way": "test", "proof": "tests/test_validation.py"}
+    for name, status, lines, want in (
+            ("proven by a test that is there", "Proven", [one], True),
+            ("proven by hand", "Proven", [{**one, "way": "hand", "proof": "who, when"}], True),
+            ("Proven without a line", "Proven", [], False),
+            ("a line for a check not Proven", "In progress", [one], False),
+            ("two lines", "Proven", [one, one], False),
+            ("no such way", "Proven", [{**one, "way": "trust"}], False),
+            ("nothing to show", "Proven", [{**one, "way": "hand", "proof": ""}], False),
+            ("a test that is gone", "Proven",
+             [{**one, "proof": "tests/test_gone.py"}], False),
+            ("a test way that names none", "Proven", [{**one, "proof": "it works"}], False)):
+        found = validation.problems([check(status)], [], closures=lines)
+        results.append((name, (not found) == want, found))
+    found = validation.problems(
+        [{**check("Proven"), "finding": "seen", "build": "abc"}], [], closures=[one])
+    results.append(("a difference seen is not proven away", bool(found), found))
     results.append(("old rows still load",
                     not validation.problems([check("In progress")], [old("s1")]), []))
     for name, ok, found in results:

@@ -136,9 +136,9 @@ static void gs_info(gs_answer_t *a, const bc_server_info_t *info)
 {
     char part[512];
     snprintf(part, sizeof(part),
-             "\\hostname\\%s\\missionscript\\%s\\mapname\\%s"
+             "\\hostname\\%s%s\\missionscript\\%s\\mapname\\%s"
              "\\numplayers\\%d\\maxplayers\\%d\\gamemode\\%s",
-             info->hostname, info->missionscript, info->mapname,
+             info->password ? "*" : "", info->hostname, info->missionscript, info->mapname,
              info->numplayers, info->maxplayers, info->gamemode);
     gs_add(a, part);
 }
@@ -147,8 +147,8 @@ static void gs_rules(gs_answer_t *a, const bc_server_info_t *info)
 {
     char part[256];
     snprintf(part, sizeof(part),
-             "\\timelimit\\%d\\fraglimit\\%d\\system\\%s\\password\\0",
-             info->timelimit, info->fraglimit, info->system);
+             "\\timelimit\\%d\\fraglimit\\%d\\system\\%s\\password\\%d",
+             info->timelimit, info->fraglimit, info->system, info->password);
     gs_add(a, part);
 }
 

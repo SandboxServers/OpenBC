@@ -206,6 +206,19 @@ TEST(missions_are_named_as_by_their_scripts)
     ASSERT(strcmp(bc_gamespy_mission_name("Race", false), "DM") == 0);
 }
 
+TEST(a_password_marks_the_name)
+{
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
+    info.password = true;
+
+    gs_ask(&info, "\\info\\", &got);
+    ASSERT(strstr(got.data[0], "\\hostname\\*Test\\") != NULL);
+    gs_ask(&info, "\\rules\\", &got);
+    ASSERT(strstr(got.data[0], "\\password\\1") != NULL);
+}
+
 TEST(is_query_detection)
 {
     const u8 query[] = "\\basic\\";
@@ -872,6 +885,7 @@ TEST_MAIN_BEGIN()
     RUN(a_long_answer_is_split_before_1350);
     RUN(secure_is_answered_with_the_validation_alone);
     RUN(is_query_detection);
+    RUN(a_password_marks_the_name);
     RUN(missions_are_named_as_by_their_scripts);
 
     /* Unit tests: secure challenge */
