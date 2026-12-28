@@ -2253,5 +2253,20 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
       {"do": "wait until the round is over", "watch": 90, "answer": "over", "look": "", "events": []}
     ]
+  }],
+  "uvn": [{
+    "version": 1,
+    "about": "Mission3, one side each: both join, see each other and one dies (MODE-01). Not graded.",
+    "setup": {"mission": "Mission3", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 6, "at": "0 40 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat our side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }

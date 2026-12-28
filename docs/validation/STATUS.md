@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 417 runs are on record.
+**25 of 344 checks are closed.** 420 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 4 | 29 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 3 | 30 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **142** | **174** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **141** | **175** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -104,6 +104,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-02 | Race two joins for last seat, abandon one halfway, then refill | Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients started at once for the last seat - one gets it, the other is told Too many players, on both. A client ended as soon as its connect was answered still holds the seat 5 s later and no longer a minute later, on both. In one of the original's runs the browser listed three names with numplayers 2 (the winner twice); ours did not. Not measured: the second after which the seat comes free, and the same connect arriving twice. fights-m1-seats |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round |  |
 | JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
+| MODE-01 | Inventory actual dedicated missions and map combinations including CLI-only choices | Inventory (scripts and language file): the menu lists the folders of Multiplayer/Episode by title: Death Match (DM), Defend the Starbase! (DEF), Team Death Match (TDM), UFP vs. Non-UFP Death Match (UVN). Text for Turkey Shoot and The Border Skirmish has no script. Ours takes any script name with -m, and our data files name the modes their own way. Entry shown on all four: Mission1, 2, 5 in earlier scenes, Mission3 in three pairs (uvn 1), maps 1-9 on Mission1. Not tried: the other maps with other missions. |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. The original admits nobody once a round has ended, also after a restart (reopen, three runs), so these scenes cannot be flown on it; our letting them in is a wanted difference. |  |
@@ -263,9 +264,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| en43-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
-| en45-cloaks | CLOAK-02 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
-| ua-map1 | MAP-Multi1 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 1: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map2 | MAP-Multi2 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 2: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map3 | MAP-Multi3 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 3: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map4 | MAP-Multi4 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 4: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
@@ -283,3 +281,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | xa-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
 | xb-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
 | xc-tie-on-time | END-08 | 2026-12-28 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
+| ya-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
+| yb-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
+| yc-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
