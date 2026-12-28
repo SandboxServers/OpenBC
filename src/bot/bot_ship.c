@@ -448,6 +448,18 @@ static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
     return bc_vec3_dot(from, dir) > cosf(TUBE_ARC);
 }
 
+bool bot_ship_volley_ready(const bot_ship_t *s)
+{
+    int tubes = 0, ready = 0;
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
+        ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
+    }
+    /* Half of them bear at most, ahead or astern. */
+    int need = tubes > 2 ? tubes / 2 : tubes;
+    return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
+}
+
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
@@ -455,16 +467,8 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
         return;
     int tube = -1;
-    if (s->volley && !s->in_volley) {       /* wait until enough can go at once */
-        int tubes = 0, ready = 0;
-        for (int i = 0; i < s->cls->subsystem_count; i++) {
-            if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
-            ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
-        }
-        /* Half of them bear at most, ahead or astern. */
-        int need = tubes > 2 ? tubes / 2 : tubes;
-        if (ready < (need < s->volley ? need : s->volley)) return;
-    }
+    /* Wait until enough can go at once. */
+    if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
     for (int i = 0; i < s->cls->subsystem_count; i++) {
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
         if (strcmp(ss->type, "torpedo_tube") != 0) continue;

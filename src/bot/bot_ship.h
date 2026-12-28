@@ -118,6 +118,9 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx);
 
+/* Are enough tubes loaded to start a volley? */
+bool bot_ship_volley_ready(const bot_ship_t *s);
+
 /* How far a ship's hull reaches, about, for telling when two touch. */
 f32 bot_hull_reach(const bc_ship_class_t *cls);
 

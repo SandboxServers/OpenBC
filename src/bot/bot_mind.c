@@ -66,6 +66,8 @@ void bot_mind_new_ship(bot_mind_t *m)
     m->target_id = 0;
     m->look_sec = 0.0f;
     m->range = 70.0f;
+    m->powered = false;
+    m->throttle = 1.0f;
     m->shields_were = 6.0f;
 }
 
@@ -341,15 +343,21 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     }
     /* An attack run that has arrived turns away rather than closing further. */
     if (m->move == MOVE_RUN && dist < m->range * 0.7f) over = true;
+    /* A loaded volley brings the nose round. */
+    if ((m->move == MOVE_SWEEP || m->move == MOVE_PASS) && dist < TORPEDO_REACH &&
+        !s->in_volley && bot_ship_volley_ready(s))
+        begin(m, MOVE_RUN, some(m, 6.0f, 12.0f));
     if (!over) return;
 
-    m->range = some(m, 50.0f, 110.0f);
+    m->range = some(m, 45.0f, 150.0f);
+    m->throttle = some(m, 0.15f, 1.3f);      /* over 1: flat out, as most of the time */
+    if (m->throttle > 1.0f) m->throttle = 1.0f;
     if (m->move == MOVE_RUN && dist < 35.0f) {
         begin(m, MOVE_PASS, some(m, 3.0f, 6.0f));
     } else if (s->cls->can_cloak && dist > 40.0f && bot_mind_roll(m, 6) == 0) {
         begin(m, MOVE_AMBUSH, some(m, 8.0f, 20.0f));
-    } else if (bot_mind_roll(m, 100) < (m->style ? 8 : 4)) {
-        begin(m, MOVE_HOLD, some(m, 4.0f, 14.0f));
+    } else if (bot_mind_roll(m, 100) < (m->style ? 24 : 18)) {
+        begin(m, MOVE_HOLD, some(m, 4.0f, 18.0f));
     } else if (dist < 1.5f * m->range && bot_mind_roll(m, 3)) {
         begin(m, MOVE_SWEEP, some(m, 8.0f, 20.0f));
     } else {
@@ -364,7 +372,7 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     bc_vec3_t to = bc_vec3_sub(target->ship.pos, s->st.pos);
     f32 dist = bc_vec3_len(to);
     bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
-    f32 full = s->cls->max_speed;
+    f32 full = s->cls->max_speed * m->throttle;
     bc_vec3_t head = way;                 /* where to point */
     f32 wanted = full;
     bc_vec3_t up = s->st.up;              /* and which way up */
@@ -402,6 +410,7 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         break;
     }
     case MOVE_EVADE:
+        wanted = s->cls->max_speed;
         /* Across their path, weaving. */
         head = bc_vec3_add(m->side,
                            bc_vec3_scale(s->st.up, sinf(m->move_sec * 3.0f) * 0.6f));
@@ -479,6 +488,10 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     m->broke_off_sec -= dt;
     m->look_sec -= dt;
     let_go(m, s, dt, emit, ctx);
+    if (!m->powered) {      /* weapons first, as a player in a fight sets them */
+        set_power(m, s, 125, 100, 100, emit, ctx);
+        m->powered = true;
+    }
     if (s->cloak_on) bc_cloak_tick(&s->st, 1.0f, dt);
 
     if (target) {
