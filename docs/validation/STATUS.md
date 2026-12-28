@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**15 of 341 checks are closed.** 275 runs are on record.
+**19 of 344 checks are closed.** 275 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 14 |  | 8 |  | 6 |  |  |  |  |
+| M0 Trust the laboratory | 14 |  | 4 |  | 10 |  |  |  |  |
 | M1 Host compatibility | 35 | 18 | 12 | 3 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 21 | 12 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 33 | 29 | 4 |  |  |  |  |  |  |
-| **All** | **341** | **167** | **156** | **6** | **6** | **2** | **1** |  | **3** |
+| M6 Release qualification | 36 | 32 | 4 |  |  |  |  |  |  |
+| **All** | **344** | **170** | **152** | **6** | **10** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -78,6 +78,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | test | tests/test_validation.py: mixed variants, builds, data, pilot, helper, maps or missions never add up, one row never stands for three pairs, and a row without its digests or ages closes nothing |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | test | tests/test_lab_runner.py: a script that fails, crashes, runs nothing or has no cases fails the command; every .py file in tests is run, so there is no list to be left off. make test-lab ran 11 of 11 on Linux, the same script on Windows. Limits: not run on macOS, and no make on the Windows of the lab |
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | test | Each run records the builds and data by digest, the game's own scripts, the locale, map, pilot, helper and the time of every step, and the seed as unknown (the original draws its own); tests/test_stock_controls.py holds the run to it. Stock variance: stock-scatter.md, and scenes.json says where each tolerance is from. Runs before 2026-12-28 lack scripts, locale and seed |
+| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | audit | source-index.csv: all 1,598 functions of the reference have a disposition and a proof, and each of the 33 gaps names a check that exists. By function, not by every branch: that is AUDIT-05 |
+| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | audit | 61 messages and 24 forwarded events held against our server, the checks and the documents (audits.md). The corrections are AUDIT-06 |
+| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | audit | 63 marked defects read, those that touch a match in original-defects.md. The open ones and the disputed functions are AUDIT-07 |
+| LAB-10 | Run all test programs, then look for servers still running and ports still taken | test | tests/test_leftovers.c (a failing, a killed and a timed-out test leave no server, Windows and Linux) and tests/test_leftovers.py for tools/leftovers.py, which runs with every full check. Limit: macOS, where a killed test can leave its server |
 
 ## Could not be settled yet
 
@@ -92,7 +96,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (Steve), and the same within hours of a restart |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py --cut writes the recording up to the first lasting difference: of the replayed team game, 3100 of 11043 messages, ending where Beta's system 25 parts at 30.9 s. To do: fly such a cut on both servers, and clocks and object lifetimes |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. From a cold start through the game's own LAN browser (movies, Multiplayer, Join Game, LAN, Start Query, the game, Start, a ship, flying), three times each on the original and on ours (tools/stock_join.py, fights-20261227-join j5 to j7). The row listed is the same, 0/8 players included (j9; ours said 0/5 until the default became eight players). Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: the host's menus and the debrief on a running game |  |
-| LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS. Before: a memory-checker run of 27 December left 20 servers running in WSL for almost three hours, its tests ended by timeout, which atexit does not see. Now tests/die_with_us.h takes what a test started with it (a job object on Windows, PR_SET_PDEATHSIG on Linux), and tests/test_leftovers.c kills a test, ends one by SIGTERM and lets one fail: 3 of 3 on Linux. tools/leftovers.py says what a run left running. Limit: macOS has neither, a killed test can leave its server there. To do: the Windows run |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
@@ -136,9 +139,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
-| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
-| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
-| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
 | HULL-sovereign | sovereign — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Takes damage, dies, respawns: deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: firing each group, maneuvering, repair, joining late |  |
 | HULL-vorcha | vorcha — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late |  |
 | RX-SELF_DESTRUCT_REQUEST | self destruct request — trigger through a legitimate stock action and identify the matching wire row | 129 recordings, 0x13. Original: 33 from clients (reliable, 7 runs), never passed unchanged to others, never sent back to the sender. Ours: 25 from clients (reliable, 6 runs), never passed unchanged to others, never sent back to the sender. Shown by wire: it occurs on both; who gets it is compared by count; that its effect is the same is not shown. |  |
