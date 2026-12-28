@@ -931,7 +931,7 @@ TEST(tractor_beam_ends_for_everyone_with_its_system)
     u8 off[24];             /* its only projector cannot be hit, but switched off */
     bc_buffer_t b;
     bc_buf_init(&b, off, sizeof(off));
-    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
           bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
           bc_buf_write_i32(&b, tractors) && bc_buf_write_u8(&b, 0) &&
           test_client_send_reliable(&g_lab.c[0], off, (int)b.pos));

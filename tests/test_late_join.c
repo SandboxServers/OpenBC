@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "event_message.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
 #include <math.h>
@@ -315,9 +316,9 @@ TEST(the_starbase_fires_on_attackers)
  * nobody, then what it is addressed to. */
 static void player_sends_event(u8 opcode, i32 addressed_to)
 {
-    u8 msg[32] = { opcode };
-    memcpy(msg + 13, &addressed_to, 4);
-    bc_handle_payload(1, msg, 25);
+    u8 msg[32];
+    int len = test_event_message(msg, opcode, (u32)addressed_to);
+    bc_handle_payload(1, msg, len);
 }
 
 /* What no client may do to a ship of the server's. */
@@ -464,10 +465,13 @@ TEST(a_client_fires_only_what_is_its_own)
         for (int own = 0; own < 2; own++) {
             u8 msg[32] = { KINDS[i] };
             i32 id = (own ? mine : theirs) + 3;
-            memcpy(msg + (KINDS[i] == BC_OP_START_FIRING ? 13 : 1), &id, 4);
+            int len = KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14;
+            if (KINDS[i] == BC_OP_START_FIRING)
+                len = test_event_message(msg, KINDS[i], (u32)id);
+            else
+                memcpy(msg + 1, &id, 4);
             bc_reliable_clear(heard);
-            bc_handle_payload(1, msg, KINDS[i] == BC_OP_START_FIRING ? 25 :
-                                      KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14);
+            bc_handle_payload(1, msg, len);
             ASSERT_EQ(told_of(2, KINDS[i]), own);
         }
     }
