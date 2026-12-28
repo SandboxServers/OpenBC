@@ -160,6 +160,7 @@ RC_FN const char *rc_layout(u8 species)
     case 14: return "B0R0P1P0S0P0P2P2P8P0";         /* Kessok Light */
     case 15: return "B0P2R0P0S0P1P0P2P1";           /* Shuttle */
     case 16: return "B0P2P1P0P1P0S0R0";             /* Cardassian Freighter: from our ship data, not in the spec page */
+    case 30: return "B0S0P0R0P8P0";                 /* Starbase: from recordings of the original */
     default: return NULL;
     }
 }

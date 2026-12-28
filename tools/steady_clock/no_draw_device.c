@@ -647,7 +647,11 @@ static HRESULT create_surface(const DDSURFACEDESC2 *asked, surface **out)
         half.dwMipMapCount = levels - level;
         half.ddsCaps.dwCaps2 |= DDSCAPS2_MIPMAPSUBLEVEL;
         surface *next = new_surface(&half);
-        if (!next || !attach(last, next)) break;
+        if (!next || !attach(last, next)) {
+            if (next) surface_release(&next->i);
+            surface_release(&first->i);         /* and those attached to it */
+            return DDERR_OUTOFMEMORY;
+        }
         last = next;
     }
     if (d.dwFlags & DDSD_BACKBUFFERCOUNT) {
@@ -656,7 +660,11 @@ static HRESULT create_surface(const DDSURFACEDESC2 *asked, surface **out)
         back.ddsCaps.dwCaps &= ~(DDSCAPS_PRIMARYSURFACE | DDSCAPS_FRONTBUFFER);
         back.ddsCaps.dwCaps |= DDSCAPS_BACKBUFFER;
         surface *b = new_surface(&back);
-        if (b) attach(first, b);
+        if (!b || !attach(first, b)) {
+            if (b) surface_release(&b->i);
+            surface_release(&first->i);
+            return DDERR_OUTOFMEMORY;
+        }
     }
     *out = first;
     return DD_OK;

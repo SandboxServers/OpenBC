@@ -24,7 +24,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import slow_link                                            # noqa: E402
 import wire_view                                            # noqa: E402
-from stock_controls import query                            # noqa: E402
+from stock_controls import close_all, query                 # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEATS = 8
@@ -160,10 +160,12 @@ def main():
                 "messages": sum(told.values())}
         alive = server.poll() is None
     finally:
-        for child in children:                  # the server too, and whatever failed
-            child.kill()
-        for child in children:
-            child.wait()
+        # The server too, and whatever failed; all are killed before any is waited for.
+        stopped = close_all([c.kill for c in children] +
+                            [lambda c=c: c.wait(30) for c in children],
+                            every=True)
+        if stopped:
+            raise stopped
     with open(path("server.log"), encoding="utf-8", errors="replace") as f:
         log = f.read().splitlines()
     # Another server on this PC may hold the port the game's LAN search asks on.

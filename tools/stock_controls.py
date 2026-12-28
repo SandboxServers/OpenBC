@@ -177,12 +177,6 @@ def rates(folder):
     return found
 
 
-def behind(pictures, games, wanted):
-    """The games that did not hand over their pictures in time, those with none counted
-    among them: a run kept up only if every game it started is known to have."""
-    return {n: pictures.get(n) for n in games if pictures.get(n, 0) < 0.95 * wanted}
-
-
 def end(program):
     if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
@@ -195,10 +189,12 @@ def end(program):
         program.wait()
 
 
-def close_all(closers):
+def close_all(closers, every=False):
     """Run each of these, whatever the others do: a game or a server left behind holds
-    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
-    stopped = None
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise; with
+    `every`, also the first failure of another kind. A fight's logs are whole by then, so
+    it is not lost to one."""
+    stopped = failed = None
     for close in closers:
         try:
             close()
@@ -206,10 +202,18 @@ def close_all(closers):
             print(f"closing failed: {error!r}")
             if not isinstance(error, Exception):
                 stopped = stopped or error
-    return stopped
+            failed = failed or error
+    return stopped or (failed if every else None)
+
+
+def slow_games(expected, pictures, asked):
+    """The games that handed over too few pictures for the speed, or none that is known."""
+    return {name: pictures.get(name) for name in sorted(expected)
+            if pictures.get(name, 0) < 0.95 * asked}
 
 
 def run(a):
+    a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
@@ -222,6 +226,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
+    counted = set()     # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -231,6 +236,8 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
+        if game_clock.SPEED != 1:
+            counted.add(os.path.splitext(os.path.basename(game.frames))[0])
         return game
 
     def program(name, *options):
@@ -509,10 +516,8 @@ def run(a):
                                 for f in g.lines if f[2] == "error"]
         if about["speed"]:
             about["pictures"] = rates(a.out)
-            slow = behind(about["pictures"],
-                          [os.path.splitext(os.path.basename(g.frames))[0] for g in games],
-                          float(about["no_draw"]))
-            about["kept up"] = bool(games) and not slow
+            slow = slow_games(counted, about["pictures"], float(about["no_draw"]))
+            about["kept up"] = bool(counted) and not slow
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:

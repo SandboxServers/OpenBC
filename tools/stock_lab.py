@@ -223,11 +223,11 @@ class StockGame:
         self.lines += new
         return new
 
-    def wait(self, test, seconds):
-        """Wait for a reported line that passes a test."""
-        end = time.time() + seconds
+    def wait(self, test, seconds, clock=game_clock.now):
+        """Wait for a reported line that passes a test, for so much of the games' time."""
+        end = clock() + seconds
         seen = 0
-        while time.time() < end and self.process.poll() is None:
+        while clock() < end and self.process.poll() is None:
             for game in self.together:  # a pilot's file only holds its last lines
                 game.poll()
             for line in self.lines[seen:]:
@@ -238,7 +238,9 @@ class StockGame:
         return None
 
     def state(self, name, seconds):
-        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds)
+        # Mostly for a game to start or load, which is not done sooner at speed.
+        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds,
+                         clock=time.time)
 
 
 def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):

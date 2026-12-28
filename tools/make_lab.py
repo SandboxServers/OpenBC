@@ -22,6 +22,10 @@ def make(old, new):
     """Returns (files shared, files copied)."""
     if os.path.exists(new):
         raise FileExistsError(f"{new} is there already")
+    inside = [os.path.join(os.path.realpath(old), game, "") for game in GAMES]
+    if any(os.path.normcase(os.path.join(os.path.realpath(new), "")).startswith(
+            os.path.normcase(game)) for game in inside):
+        raise ValueError(f"{new} is inside what is to be copied")
     count = [0, 0]
     for game in GAMES:
         source = os.path.join(old, game)

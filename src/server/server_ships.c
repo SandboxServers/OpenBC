@@ -21,8 +21,8 @@
 #define STARBASE_TEAM    1      /* the defenders */
 
 /* How often the starbase has been made again: each time it has a new id, as on the
- * original, where its host takes the next of its own. These stay clear of what the first
- * player's ships and torpedoes use up in a round. */
+ * original, where its host takes the next of its own. They are in the first player's range:
+ * that player's client numbers its ships and torpedoes after the starbase it is told of. */
 #define NEW_STARBASE_STEP 0x1000
 static int g_made;
 
@@ -66,12 +66,12 @@ void bc_server_ships_start(void)
      * original's came to rest 382 to 391 from the middle, in any direction. */
     bc_vec3_t out = any_direction();
     f32 off = between(381.0f, 392.0f);
-    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);
     bc_vec3_t up = any_direction();             /* and any way up */
     bc_vec3_t side = fabsf(up.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
                                         : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
     p->ship.up = up;
     p->ship.fwd = bc_vec3_normalize(bc_vec3_cross(up, side));
+    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);     /* turned already */
 
     p->class_index = idx;
     p->has_ship = true;
@@ -108,7 +108,8 @@ static bool blind(const bc_peer_t *p)
     return false;
 }
 
-/* The attackers are team 0's ships. */
+/* The attackers are team 0's ships. One already fired at stays a target whatever team its
+ * player chooses then: the original's script takes a ship off its list only when it dies. */
 static void defend(bc_peer_t *p, f32 dt)
 {
     if (blind(p)) {

@@ -562,11 +562,11 @@ bool bc_parse_delete_player_anim(const u8 *payload, int len,
     if (!bc_buf_read_u8(&buf, &opcode)) return false;
     if (opcode != BC_OP_DELETE_PLAYER_ANIM) return false;
 
-    u16 name_len;
-    if (!bc_buf_read_u16(&buf, &name_len)) return false;
+    i32 name_len;
+    if (!bc_buf_read_i32(&buf, &name_len) || name_len < 0) return false;
 
     /* Clamp to output buffer size (leave room for null terminator) */
-    int copy_len = (int)name_len;
+    int copy_len = name_len;
     if (copy_len > (int)sizeof(out->player_name) - 1)
         copy_len = (int)sizeof(out->player_name) - 1;
     if ((size_t)copy_len > bc_buf_remaining(&buf))
