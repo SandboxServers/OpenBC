@@ -10,7 +10,7 @@ clicked through (`tools/stock_join.py`).
 |---|---|---|---|
 | Player name | up to 15 letters; hidden for a dedicated server | the last used | none: no player of its own |
 | Game name | up to 30 letters | "My Game", then the last used | `-n`, `name` |
-| Password | up to 15 letters | empty, then the last used | **none**; the browser is always told there is none (HOST-11) |
+| Password | up to 15 letters | empty, then the last used | `--password` (HOST-11) |
 | Internet or LAN | one of the two; LAN is off for modems | Internet | `--no-master` for LAN only |
 | Dedicated server | on or off | off | always |
 | Game | Mission1, 2, 3, 5 | the last mission set | `-m` |
@@ -38,7 +38,7 @@ clicked through (`tools/stock_join.py`).
 |---|---|---|
 | Player list with score, kills and deaths in the options window | everyone | the client's own |
 | Boot a player | the host | **none** (HOST-12) |
-| Ban a player's address, which also boots | the host, not for itself | **none** (HOST-12) |
+| Ban a player's address, which also boots | the host, not for itself | **none** (HOST-12); `--banlist` names who may not join (JOIN-13) |
 | Restart at the end of a round | the host | by itself after `--restart-after` seconds |
 
 ## Client

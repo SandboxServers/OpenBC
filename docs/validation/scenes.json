@@ -1818,6 +1818,58 @@
       {"do": "beta chat beta after the round", "watch": 3, "answer": "sent", "look": "", "events": []}
     ]
   }],
+  "silentflight": [
+  {
+   "version": 1,
+   "about": "Beta flies off at half impulse and its game is then ended without a word (drop). What Alpha and the server go on showing of the ship until it is taken out. Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 30 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 50",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": [
+      
+     ]
+    },
+    {
+     "do": "drop Beta",
+     "watch": 10,
+     "answer": "gone",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
   "results": [{
     "version": 1,
     "about": "What players still can do on the results screen: fire, alert, power, tractor, self-destruct and leave, and what each server passes on (END-10). Not graded.",
