@@ -1062,5 +1062,18 @@
       {"do": "restart", "watch": 20, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 15, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "starbasecloak": [{
+    "version": 1,
+    "about": "The starbase fires on one attacker, who cloaks, decloaks and then leaves: what the server says about the beams each time (MODE-05). Beta defends and only watches. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 60 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 20, "answer": "ordered", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 20, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 20, "answer": "done", "look": "", "events": []},
+      {"do": "leave Alpha", "watch": 12, "answer": "left", "look": "", "events": []}
+    ]
   }]
 }
