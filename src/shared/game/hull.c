@@ -1,6 +1,8 @@
 #include "openbc/hull.h"
 #include "openbc/movement.h"
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 /* The bubble reaches the corners of a box, had it that shape: sqrt(3) times half. */
 #define BUBBLE 1.7320508f
@@ -281,18 +283,33 @@ void bc_hull_place_systems(bc_ship_class_t *cls)
         place_system(&cls->hull, &cls->engines[i]);
 }
 
-static bc_vec3_t bubble_centre(const bc_hull_shape_t *h)
+bool bc_hull_box_ok(bc_vec3_t low, bc_vec3_t high)
 {
-    return bc_vec3_scale(bc_vec3_add(h->low, h->high), 0.5f);
+    for (int i = 0; i < 3; i++) {
+        f32 size = axis(high, i) - axis(low, i);
+        if (!isfinite(size) || !(size > 0.0f)) return false;
+    }
+    return true;
+}
+
+static bc_vec3_t bubble_low(const bc_hull_shape_t *h)
+{
+    return h->has_shield_box ? h->shield_low : h->low;
+}
+
+static bc_vec3_t bubble_high(const bc_hull_shape_t *h)
+{
+    return h->has_shield_box ? h->shield_high : h->high;
 }
 
 /* A point in the frame in which the bubble is a ball of size 1. */
 static bc_vec3_t in_bubble(const bc_hull_shape_t *h, bc_vec3_t p)
 {
-    bc_vec3_t v = bc_vec3_sub(p, bubble_centre(h));
-    v.x /= (h->high.x - h->low.x) * 0.5f * BUBBLE;
-    v.y /= (h->high.y - h->low.y) * 0.5f * BUBBLE;
-    v.z /= (h->high.z - h->low.z) * 0.5f * BUBBLE;
+    bc_vec3_t low = bubble_low(h), high = bubble_high(h);
+    bc_vec3_t v = bc_vec3_sub(p, bc_vec3_scale(bc_vec3_add(low, high), 0.5f));
+    v.x /= (high.x - low.x) * 0.5f * BUBBLE;
+    v.y /= (high.y - low.y) * 0.5f * BUBBLE;
+    v.z /= (high.z - low.z) * 0.5f * BUBBLE;
     return v;
 }
 
@@ -334,29 +351,132 @@ static bc_vec3_t seen_from(const bc_hull_pose_t *ship, bc_vec3_t v)
                         bc_vec3_dot(v, ship->fwd), bc_vec3_dot(v, ship->up) };
 }
 
-/* The original compares boxes around handfuls of triangles, which reach a little beyond
- * the hull. With this much, a Vor'cha behind a Sovereign and an Akira behind a Galaxy
- * meet within 0.3 of where they do on the original. */
-#define MARGIN 0.15f
+/* The original collides ships as follows. It fills a grid of cubes of this size, centred
+ * on the model's box, wherever the larger ship's surface passes and inside it, and asks
+ * whether any corner of the smaller ship's model lies in a filled one. Its cells of the
+ * hull surveyed here stand for the corners. */
+#define SOLID_CELL 0.15f
 
-static bool near_hull(const bc_hull_shape_t *h, bc_vec3_t p)
+static bool bit(const u8 *bits, int n) { return (bits[n / 8] >> (n % 8)) & 1; }
+static void set_bit(u8 *bits, int n)   { bits[n / 8] |= (u8)(1 << (n % 8)); }
+
+/* The number of the cube a point is in, or -1 outside the grid. */
+static int solid_at(const bc_hull_shape_t *h, bc_vec3_t p)
 {
-    if (filled(h, cell_at(h, p))) return true;
-    for (int i = 0; i < 6; i++) {
-        f32 off = i % 2 ? MARGIN : -MARGIN;
-        bc_vec3_t q = { p.x + (i / 2 == 0 ? off : 0.0f), p.y + (i / 2 == 1 ? off : 0.0f),
-                        p.z + (i / 2 == 2 ? off : 0.0f) };
-        if (filled(h, cell_at(h, q))) return true;
+    int cell[3];
+    for (int i = 0; i < 3; i++) {
+        f32 at = (axis(p, i) - axis(h->solid_low, i)) / h->solid_cube;
+        if (!(at >= 0.0f) || at >= (f32)h->solid_cells[i]) return -1;
+        cell[i] = (int)at;
+    }
+    return (cell[2] * h->solid_cells[1] + cell[1]) * h->solid_cells[0] + cell[0];
+}
+
+static bc_vec3_t filled_middle(const bc_hull_shape_t *h, int cell)
+{
+    bc_vec3_t size = cell_size(h);
+    int at[3];
+    cell_place(h, cell, at);
+    return (bc_vec3_t){ h->low.x + ((f32)at[0] + 0.5f) * size.x,
+                        h->low.y + ((f32)at[1] + 0.5f) * size.y,
+                        h->low.z + ((f32)at[2] + 0.5f) * size.z };
+}
+
+/* The next cube of the outside to look on from: empty, not yet known to be outside, and
+ * on a face of the grid or beside one that is. */
+static bool reached(const bc_hull_shape_t *h, const u8 *outside, int n, const int at[3])
+{
+    int step = 1;
+    for (int i = 0; i < 3; i++) {
+        if (at[i] == 0 || at[i] == h->solid_cells[i] - 1) return true;
+        if (bit(outside, n - step) || bit(outside, n + step)) return true;
+        step *= h->solid_cells[i];
     }
     return false;
 }
 
-/* The cells of one hull whose middle is in or beside a cell of the other: how many, and the sum of
- * their places, seen from the other. */
+void bc_hull_build_solid(bc_hull_shape_t *h)
+{
+    static u8 outside[BC_SOLID_MAX_CELLS / 8];      /* used while loading only */
+    memset(h->solid, 0, sizeof(h->solid));
+    memset(h->solid_cells, 0, sizeof(h->solid_cells));
+    if (!h->known) return;
+
+    bc_vec3_t low = bubble_low(h), high = bubble_high(h);
+    if (!bc_hull_box_ok(low, high)) return;
+
+    /* A ship too large for the grid, as a mod's may be, gets larger cubes. */
+    f32 cube = SOLID_CELL;
+    bool enlarged = false;
+    for (;;) {
+        f32 want = 1.0f;
+        for (int i = 0; i < 3; i++)
+            want *= floorf((axis(high, i) - axis(low, i)) / cube) + 1.0f;
+        if (want <= (f32)BC_SOLID_MAX_CELLS) break;
+        cube *= 1.25f;
+        enlarged = true;
+    }
+    if (enlarged)
+        fprintf(stderr, "hull: a ship too large for the collision grid: its cubes are "
+                "%.2f, not %.2f\n", (double)cube, (double)SOLID_CELL);
+    h->solid_cube = cube;
+
+    int cells[3], total = 1;
+    f32 corner[3];
+    for (int i = 0; i < 3; i++) {
+        cells[i] = (int)((axis(high, i) - axis(low, i)) / cube) + 1;
+        corner[i] = (axis(high, i) + axis(low, i) - (f32)cells[i] * cube) * 0.5f;
+        total *= cells[i];
+    }
+    memcpy(h->solid_cells, cells, sizeof(cells));
+    h->solid_low = (bc_vec3_t){ corner[0], corner[1], corner[2] };
+
+    /* A cell of the shape longer than a cube, as the Warbird's are, fills all the cubes it
+     * reaches over, or the outside would get in between them. Its parts are a little
+     * shorter than a cube: as long as one, rounding could step over a cube. */
+    const bc_vec3_t size = cell_size(h);
+    int parts[3];
+    for (int i = 0; i < 3; i++) {
+        f32 cubes = floorf(axis(size, i) / cube * 1.001f) + 1.0f;
+        parts[i] = cubes < 1.0f ? 1 : cubes > (f32)cells[i] ? cells[i] : (int)cubes;
+    }
+    int count = h->cells[0] * h->cells[1] * h->cells[2];
+    for (int cell = 0; cell < count; cell++) {
+        if (!filled(h, cell)) continue;
+        bc_vec3_t from = bc_vec3_sub(filled_middle(h, cell), bc_vec3_scale(size, 0.5f));
+        for (int k = 0; k < parts[0] * parts[1] * parts[2]; k++) {
+            int part[3] = { k % parts[0], k / parts[0] % parts[1], k / parts[0] / parts[1] };
+            int n = solid_at(h, (bc_vec3_t){
+                from.x + ((f32)part[0] + 0.5f) * size.x / (f32)parts[0],
+                from.y + ((f32)part[1] + 0.5f) * size.y / (f32)parts[1],
+                from.z + ((f32)part[2] + 0.5f) * size.z / (f32)parts[2] });
+            if (n >= 0) set_bit(h->solid, n);
+        }
+    }
+
+    /* What the outside cannot get to is inside. Sweeps both ways until none is new. */
+    memset(outside, 0, sizeof(outside));
+    bool more = true;
+    for (int sweep = 0; more; sweep++) {
+        more = false;
+        for (int k = 0; k < total; k++) {
+            int n = sweep % 2 ? total - 1 - k : k;
+            if (bit(outside, n) || bit(h->solid, n)) continue;
+            int at[3] = { n % cells[0], n / cells[0] % cells[1], n / cells[0] / cells[1] };
+            if (!reached(h, outside, n, at)) continue;
+            set_bit(outside, n);
+            more = true;
+        }
+    }
+    for (int n = 0; n < total; n++)
+        if (!bit(outside, n)) set_bit(h->solid, n);
+}
+
+/* The corners of one hull in the solid of the other: how many, and the sum of their
+ * places, seen from the other. */
 static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *sum)
 {
     const bc_hull_shape_t *h = &a->cls->hull, *in = &b->cls->hull;
-    bc_vec3_t size = cell_size(h);
     bc_vec3_t right = seen_from(b, bc_vec3_cross(a->fwd, a->up));
     bc_vec3_t fwd = seen_from(b, a->fwd), up = seen_from(b, a->up);
     bc_vec3_t origin = seen_from(b, bc_vec3_sub(a->pos, b->pos));
@@ -367,13 +487,12 @@ static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec
             continue;
         }
         if (!filled(h, cell)) continue;
-        int at[3];
-        cell_place(h, cell, at);
-        bc_vec3_t p = bc_vec3_add(origin, bc_vec3_scale(
-            right, h->low.x + ((f32)at[0] + 0.5f) * size.x));
-        p = bc_vec3_add(p, bc_vec3_scale(fwd, h->low.y + ((f32)at[1] + 0.5f) * size.y));
-        p = bc_vec3_add(p, bc_vec3_scale(up, h->low.z + ((f32)at[2] + 0.5f) * size.z));
-        if (!near_hull(in, p)) continue;
+        bc_vec3_t own = filled_middle(h, cell);
+        bc_vec3_t p = bc_vec3_add(origin, bc_vec3_scale(right, own.x));
+        p = bc_vec3_add(p, bc_vec3_scale(fwd, own.y));
+        p = bc_vec3_add(p, bc_vec3_scale(up, own.z));
+        int n = solid_at(in, p);
+        if (n < 0 || !bit(in->solid, n)) continue;
         *sum = bc_vec3_add(*sum, p);
         found++;
     }
@@ -383,22 +502,33 @@ static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec
 /* How far the corners of a hull's box are from the ship's middle */
 static f32 farthest_corner(const bc_hull_shape_t *h)
 {
-    return bc_vec3_len((bc_vec3_t){ fmaxf(fabsf(h->low.x), fabsf(h->high.x)),
-                                    fmaxf(fabsf(h->low.y), fabsf(h->high.y)),
-                                    fmaxf(fabsf(h->low.z), fabsf(h->high.z)) });
+    bc_vec3_t low = bubble_low(h), high = bubble_high(h);
+    return bc_vec3_len((bc_vec3_t){ fmaxf(fabsf(low.x), fabsf(high.x)),
+                                    fmaxf(fabsf(low.y), fabsf(high.y)),
+                                    fmaxf(fabsf(low.z), fabsf(high.z)) });
+}
+
+/* Half the diagonal of the box: which of two ships is the smaller */
+static f32 size_of(const bc_hull_shape_t *h)
+{
+    return bc_vec3_dist(bubble_low(h), bubble_high(h)) * 0.5f;
 }
 
 bool bc_hulls_touch(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *point)
 {
     if (!a->cls->hull.known || !b->cls->hull.known) return false;
-    if (bc_vec3_dist(a->pos, b->pos) >
-        farthest_corner(&a->cls->hull) + farthest_corner(&b->cls->hull)) return false;
+    /* A solid reaches up to a cube past the box it is centred on. */
+    if (bc_vec3_dist(a->pos, b->pos) > farthest_corner(&a->cls->hull) +
+        farthest_corner(&b->cls->hull) + a->cls->hull.solid_cube +
+        b->cls->hull.solid_cube) return false;
 
-    /* Both ways round: small cells can lie between the middles of large ones. */
+    /* The smaller ship's corners in the larger one; either way for two of a size, so
+     * that it does not matter which of them is given first. */
+    f32 size_a = size_of(&a->cls->hull), size_b = size_of(&b->cls->hull);
     bc_vec3_t sum = { 0.0f, 0.0f, 0.0f };
     const bc_hull_pose_t *seen = b;
-    int found = cells_within(a, b, &sum);
-    if (found == 0) {
+    int found = size_a <= size_b ? cells_within(a, b, &sum) : 0;
+    if (found == 0 && size_b <= size_a) {
         seen = a;
         found = cells_within(b, a, &sum);
     }

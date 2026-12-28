@@ -34,6 +34,10 @@ class Window:
         self.handle, self.shown, self.since, self.picture = None, None, 0.0, None
         self.api = Api() if sys.platform == "win32" else None
 
+    def close(self):
+        if self.api and self.handle:
+            self.api.close(self.handle)
+
     def update(self, title=None):
         """Call this now and then: the window comes some time after the program."""
         self.title = title or self.title
@@ -56,6 +60,10 @@ class Window:
 
 
 class Api:
+    def close(self, handle):
+        """As a player who clicks the cross."""
+        self.user.PostMessageW(handle, 0x10, 0, 0)
+
     def __init__(self):
         from ctypes import wintypes as w
         self.w, self.user, self.kernel = w, ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
@@ -63,6 +71,7 @@ class Api:
         self.visit = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
         u.EnumWindows.argtypes = [self.visit, w.LPARAM]
         u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        u.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
         u.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         u.IsWindowVisible.argtypes = [w.HWND]
         u.GetWindowRect.argtypes = u.GetClientRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]

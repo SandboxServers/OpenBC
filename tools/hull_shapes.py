@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the shape of each ship's hull, as measured on a running original, in the data.
 
-  stock_lab.py LAB dedi --survey 2 --cells "48 80 96" --seconds 300 --log shapes.log
+  stock_lab.py LAB dedi --survey 2 --cells "48 80 96" --rays 160 --seconds 300 --log shapes.log
   hull_shapes.py shapes.log data/vanilla-1.1 48 80 96
 
 The three numbers are the cells across, along and up, the same for both. A single copy
@@ -11,6 +11,8 @@ order "ship" of the pilot), and their logs be put one after the other.
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
 forward, up), and which cells of a grid laid over it the hull passes through. Each
 text is one layer, lowest first; its cells go right, then forward, four to a digit.
+The boxes of the shield bubbles are measured apart: run shield_box.py --write again
+after this.
 """
 import json
 import os

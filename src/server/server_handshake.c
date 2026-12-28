@@ -14,6 +14,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
 #include "openbc/log.h"
+#include "server_updates.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,6 +241,78 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     }
 }
 
+/* Ids for the torpedoes a newcomer is given. Low in the first player's range, above the
+ * numbers ships give their systems. */
+#define LATE_TORPEDO_ID 0x40001000
+
+void bc_torpedo_launched(int index, int shooter_slot)
+{
+    if (index < 0 || index >= BC_MAX_TORPEDOES) return;
+    bc_torpedo_t *t = &g_torpedoes.torpedoes[index];
+    const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
+    int len = 0;
+    const u8 *system = bc_star_system_of(shooter, &len);
+    const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
+    if (!system || len > (int)sizeof(t->system) || !bc_is_valid_player_id(number))
+        return;
+    memcpy(t->system, system, (size_t)len);
+    t->system_len = (u8)len;
+    t->shooter_number = (u8)number;
+    t->shooter_ship = shooter->ship.object_id;
+}
+
+/* Every torpedo and bolt that is on its way, as the original's host sends them. */
+static void send_torpedoes(int peer_slot)
+{
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
+        const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
+        if (!t->active || t->system_len == 0) continue;
+
+        bc_torpedo_object_t object = {
+            .id = LATE_TORPEDO_ID + i, .kind = t->net_type,
+            .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
+            .system = t->system, .system_len = t->system_len,
+            .shooter_ship = t->shooter_ship, .target = t->target_id,
+            .shooter_number = t->shooter_number, .aim = t->aim };
+        for (int s = 1; s < BC_MAX_PLAYERS; s++) {
+            const bc_peer_t *p = &g_peers.peers[s];
+            const bc_ship_class_t *cls =
+                bc_registry_get_ship(&g_registry, p->class_index);
+            if (cls && p->has_ship && p->ship.object_id == t->target_id)
+                object.aim_bound = cls->radius;
+        }
+        u8 msg[128];
+        int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
+        if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+    }
+}
+
+/* The holes in the hulls of the ships there are, as the original's host sends them:
+ * 0x29, which a client only draws. Its lengths are in the units of the ship's model. */
+#define MODEL_UNITS 100.0f      /* to a game unit */
+
+static void send_holes(int peer_slot)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
+            continue;
+        const bc_holes_t *h = &g_holes[i];
+        for (int n = 0; n < h->count; n++) {
+            const bc_hole_t *hole =
+                &h->holes[(h->next - h->count + n + BC_MAX_HOLES) % BC_MAX_HOLES];
+            u8 msg[32];
+            int len = bc_build_explosion(msg, sizeof(msg), p->ship.object_id,
+                                         hole->at.x * MODEL_UNITS,
+                                         hole->at.y * MODEL_UNITS,
+                                         hole->at.z * MODEL_UNITS,
+                                         hole->strength,
+                                         hole->radius * MODEL_UNITS);
+            if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+        }
+    }
+}
+
 /* Bring a joining client up to date: current scores, then every ship already
  * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
 void bc_send_late_join_state(int peer_slot)
@@ -283,6 +356,20 @@ void bc_send_late_join_state(int peer_slot)
                 }
             }
         }
+        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+            const bc_gone_score_t *gone = &g_gone_scores[id];
+            if (!gone->listed || bc_player_slot_of(&g_player_ids, id) >= 0) continue;
+            u8 score_buf[32];
+            int slen = g_team_mode
+                ? bc_build_score_init(score_buf, sizeof(score_buf), id, gone->kills,
+                                      gone->deaths, gone->score, gone->team_id)
+                : bc_build_score(score_buf, sizeof(score_buf), id, gone->kills,
+                                 gone->deaths, gone->score);
+            if (slen > 0) {
+                bc_queue_reliable(peer_slot, score_buf, slen);
+                sent++;
+            }
+        }
         if (sent > 0 || g_team_mode) {
             LOG_DEBUG("handshake", "slot=%d sending %s sync for %d players",
                       peer_slot, g_team_mode ? "team score" : "score", sent);
@@ -310,6 +397,9 @@ void bc_send_late_join_state(int peer_slot)
                       peer_slot, i, other->spawn_len);
         }
     }
+
+    send_torpedoes(peer_slot);
+    send_holes(peer_slot);
 }
 
 static void send_settings_and_gameinit(int peer_slot)
@@ -459,6 +549,12 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     g_player_kills[slot] = g_peers.peers[slot].kills;
     g_player_deaths[slot] = g_peers.peers[slot].deaths;
     store_reconnect_score(slot);
+    const i32 number = bc_player_id_of(&g_player_ids, slot);
+    if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
+        g_gone_scores[number] = (bc_gone_score_t){
+            true, g_player_kills[slot], g_player_deaths[slot], g_player_scores[slot],
+            g_player_teams[slot] };
+    }
 
     /* Clear any pending damage ledger entries tied to this slot. */
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
@@ -537,6 +633,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
 
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
+    g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;

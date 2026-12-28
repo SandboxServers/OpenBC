@@ -152,7 +152,7 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
         total *= h->cells[i];
         if (total > BC_HULL_MAX_CELLS) return false;
     }
-    if (h->high.x <= h->low.x || h->high.y <= h->low.y || h->high.z <= h->low.z ||
+    if (!bc_hull_box_ok(h->low, h->high) ||
         json_array_len(rows) != (size_t)h->cells[2])
         return false;
     int layer = h->cells[0] * h->cells[1];
@@ -164,6 +164,12 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
             if (digit < 0) return false;
             if (digit & (8 >> (i % 4))) h->filled[n / 8] |= (u8)(1 << (n % 8));
         }
+    }
+    h->has_shield_box = load_vec3(json_get(obj, "shield_low"), &h->shield_low) &&
+                        load_vec3(json_get(obj, "shield_high"), &h->shield_high);
+    if (h->has_shield_box && !bc_hull_box_ok(h->shield_low, h->shield_high)) {
+        fprintf(stderr, "ship_data: a shield box of no size: the hull's is used\n");
+        h->has_shield_box = false;
     }
     h->known = true;
     return true;
@@ -621,6 +627,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                 }
                 json_free(hull_obj);
                 bc_hull_place_systems(ship);
+                bc_hull_build_solid(&ship->hull);
             }
 
             /* power.json */

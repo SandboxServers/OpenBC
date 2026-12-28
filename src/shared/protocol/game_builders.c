@@ -1,6 +1,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
+#include <math.h>
 #include <string.h>
 
 /* Object ID formula:
@@ -324,6 +325,44 @@ int bc_build_state_update(u8 *buf, int buf_size,
     }
 
     return (int)b.pos;
+}
+
+static f32 length_of(bc_vec3_t v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
+{
+    enum { TORPEDO_CLASS = 0x8009 };
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+
+    bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
+           && bc_buf_write_u8(&b, 0)                /* no player's object */
+           && bc_buf_write_i32(&b, TORPEDO_CLASS)
+           && bc_buf_write_i32(&b, t->id)
+           && bc_buf_write_u8(&b, t->kind)
+           && bc_buf_write_f32(&b, t->pos.x) && bc_buf_write_f32(&b, t->pos.y)
+           && bc_buf_write_f32(&b, t->pos.z)
+           && bc_buf_write_f32(&b, 1.0f) && bc_buf_write_f32(&b, 0.0f)
+           && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_f32(&b, 0.0f)
+           && bc_buf_write_cv3(&b, t->velocity.x, t->velocity.y, t->velocity.z)
+           && bc_buf_write_f32(&b, length_of(t->velocity))
+           && bc_buf_write_u8(&b, 0)                /* it has no name */
+           && bc_buf_write_u8(&b, (u8)t->system_len)
+           && bc_buf_write_bytes(&b, t->system, (size_t)t->system_len)
+           && bc_buf_write_i32(&b, t->shooter_ship)
+           && bc_buf_write_i32(&b, t->target)
+           && bc_buf_write_u8(&b, t->shooter_number)
+           && bc_buf_write_u8(&b, 0);               /* it homes already */
+
+    f32 length = length_of(t->aim);
+    f32 bound = t->aim_bound > 0.0f ? t->aim_bound : length;
+    f32 part = bound > 0.0f ? (length < bound ? length / bound : 1.0f) : 0.0f;
+    ok = ok && bc_buf_write_cv3(&b, t->aim.x, t->aim.y, t->aim.z)
+            && bc_buf_write_u8(&b, (u8)(part * 255.0f));
+    return ok ? (int)b.pos : -1;
 }
 
 int bc_build_score(u8 *buf, int buf_size,

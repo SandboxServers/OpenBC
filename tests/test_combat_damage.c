@@ -515,6 +515,105 @@ TEST(damage_left_over_behind_a_shield)
     }
 }
 
+/* The original works out how strong a facing is only when it charges it, so two hits
+ * in between bleed alike: its pulses passed 16.2 and 16.2, then 31.6 and 31.6. */
+TEST(hits_between_two_charges_bleed_alike)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f }, aim = { 0.0f, 0.0f, 0.0f };
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.shield_hp[0] = cls->shield_hp[0] * 0.5f;
+    f32 lost[3], hull = ship.hull_hp;
+    for (int i = 0; i < 3; i++) {
+        if (i == 2) bc_combat_shield_tick(&ship, cls, 1.0f, 0.7f);
+        hull = ship.hull_hp;
+        bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead, aim);
+        lost[i] = hull - ship.hull_hp;
+    }
+    ASSERT(lost[0] > 0.0f && fabsf(lost[1] - lost[0]) < 0.01f);
+    ASSERT(lost[2] > lost[0] + 1.0f);
+}
+
+/* Where shots of a stock server met the shields of a Sovereign that sat still: points
+ * in its own frame, from astern. */
+TEST(shields_are_where_the_original_has_them)
+{
+    static const bc_vec3_t SEEN[] = {
+        { -0.026f, -6.228f, -0.016f }, { 0.589f, -5.973f, -0.095f },
+        { -0.588f, -5.974f, -0.095f },
+    };
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    for (size_t i = 0; i < sizeof(SEEN) / sizeof(*SEEN); i++) {
+        bc_vec3_t from = { SEEN[i].x, -20.0f, SEEN[i].z };
+        bc_vec3_t to = { SEEN[i].x, 0.0f, SEEN[i].z }, at;
+        ASSERT(bc_shield_trace(cls, from, to, &at) >= 0);
+        ASSERT(fabsf(at.y - SEEN[i].y) < 0.01f);
+    }
+}
+
+/* A mod's ship may be larger than the collision grid has room for: it still collides. */
+TEST(a_ship_too_large_for_the_grid_still_collides)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    bc_hull_shape_t *h = &cls.hull;
+    h->known = true;
+    h->low = (bc_vec3_t){ -5.0f, -5.0f, -5.0f };
+    h->high = (bc_vec3_t){ 5.0f, 5.0f, 5.0f };
+    h->cells[0] = h->cells[1] = h->cells[2] = 4;
+    memset(h->filled, 0xFF, 8);
+    bc_hull_build_solid(h);
+    ASSERT(h->solid_cube > 0.15f);
+    bc_hull_pose_t a = { &cls, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }, b = a;
+    b.pos.y = 0.1f;
+    ASSERT(bc_hulls_touch(&a, &b, NULL));
+    b.pos.y = 30.0f;
+    ASSERT(!bc_hulls_touch(&a, &b, NULL));
+}
+
+/* A shape in cells longer than the cubes of the grid is as solid as any other. */
+TEST(a_coarse_shape_has_no_gaps)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    bc_hull_shape_t *h = &cls.hull;
+    h->known = true;
+    h->low = (bc_vec3_t){ -1.0f, -1.0f, -1.0f };
+    h->high = (bc_vec3_t){ 1.0f, 1.0f, 1.0f };
+    h->cells[0] = h->cells[1] = h->cells[2] = 4;
+    memset(h->filled, 0xFF, 8);
+    bc_hull_build_solid(h);
+    bc_hull_pose_t a = { &cls, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }, b = a;
+    for (int i = 1; i < 16; i++) {
+        b.pos.y = (f32)i * 0.1f;
+        ASSERT(bc_hulls_touch(&a, &b, NULL));
+    }
+    b.pos.y = 2.5f;
+    ASSERT(!bc_hulls_touch(&a, &b, NULL));
+
+    /* Cells of exactly five cubes: 20 or 21 to a side, by rounding, and 20 are solid. */
+    h->low = (bc_vec3_t){ -1.5f, -1.5f, -1.5f };
+    h->high = (bc_vec3_t){ 1.5f, 1.5f, 1.5f };
+    bc_hull_build_solid(h);
+    int solid = 0, all = h->solid_cells[0] * h->solid_cells[1] * h->solid_cells[2];
+    for (int n = 0; n < all; n++) solid += h->solid[n / 8] >> (n % 8) & 1;
+    ASSERT(solid >= 20 * 20 * 20);
+}
+
+/* A box of no size, or none that ends, is not one to make the shields of. */
+TEST(a_box_of_no_size_is_refused)
+{
+    bc_vec3_t none = { 0, 0, 0 }, one = { 1, 1, 1 }, flat = { 1, 1, 0 };
+    bc_vec3_t endless = { 1, 1, INFINITY }, odd = { 1, NAN, 1 };
+    ASSERT(bc_hull_box_ok(none, one));
+    ASSERT(!bc_hull_box_ok(none, none));
+    ASSERT(!bc_hull_box_ok(one, none));
+    ASSERT(!bc_hull_box_ok(none, flat));
+    ASSERT(!bc_hull_box_ok(none, endless));
+    ASSERT(!bc_hull_box_ok(none, odd));
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -535,4 +634,9 @@ TEST_MAIN_BEGIN()
     RUN(damage_left_over_hits_again);
     RUN(the_last_blow_counts_whole);
     RUN(damage_left_over_behind_a_shield);
+    RUN(hits_between_two_charges_bleed_alike);
+    RUN(shields_are_where_the_original_has_them);
+    RUN(a_ship_too_large_for_the_grid_still_collides);
+    RUN(a_box_of_no_size_is_refused);
+    RUN(a_coarse_shape_has_no_gaps);
 TEST_MAIN_END()

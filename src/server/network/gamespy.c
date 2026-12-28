@@ -119,7 +119,7 @@ int bc_gamespy_build_response(u8 *out, int out_size,
         /* Info callback (comes first in stock BC) */
         "\\gamename\\bcommander"
         "\\gamever\\60"
-        "\\location\\0"
+        "\\location\\1"
         /* Basic callback */
         "\\hostname\\%s"
         "\\missionscript\\%s"
@@ -270,7 +270,7 @@ int bc_gamespy_build_validate(u8 *out, int out_size,
     int written = snprintf((char *)out, (size_t)out_size,
         "\\gamename\\bcommander"
         "\\gamever\\1.6"
-        "\\location\\0"
+        "\\location\\1"
         "\\validate\\%s"
         "\\final\\"
         "\\queryid\\1.1",

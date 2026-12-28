@@ -18,7 +18,6 @@
 #include "openbc/track.h"
 #include "openbc/world.h"
 
-#include <ctype.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,29 +92,7 @@ static void sleep_ms(int ms)
 #endif
 }
 
-static bool same_word(const char *a, const char *b)
-{
-    for (; *a && *b; a++, b++)
-        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
-    return *a == *b;
-}
-
 /* --- Orders --- */
-
-static bool parse_behavior(const char *word, bot_behavior_t *out)
-{
-    static const struct { const char *word; bot_behavior_t behavior; } words[] = {
-        { "idle", BOT_IDLE }, { "stop", BOT_IDLE }, { "circle", BOT_CIRCLE },
-        { "ram", BOT_RAM }, { "come", BOT_COME }, { "attack", BOT_ATTACK },
-    };
-    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
-        if (same_word(word, words[i].word)) {
-            *out = words[i].behavior;
-            return true;
-        }
-    }
-    return false;
-}
 
 static bool is_our_slot(int slot)
 {
@@ -125,12 +102,11 @@ static bool is_our_slot(int slot)
     return false;
 }
 
-/* "ram", or "Bot2 ram" for one bot only, or "Bot2 attack Ann". Anything else is
- * just chat. */
 static void on_chat(bot_t *b, const u8 *payload, int len)
 {
     bc_chat_event_t ev;
-    char text[64], word[32], arg[32], whom[32];
+    char text[64], whom[32];
+    bot_behavior_t behavior;
     if (!bc_parse_chat_message(payload, len, &ev)) return;
     int sender = (int)ev.sender_id;
     for (int i = 0; i < g_bot_count; i++)
@@ -140,20 +116,14 @@ static void on_chat(bot_t *b, const u8 *payload, int len)
     memcpy(text, ev.message, (size_t)n);
     text[n] = '\0';
 
-    int words = sscanf(text, "%31s %31s %31s", word, arg, whom);
-    const char *order = word;
-    if (words >= 2) {
-        if (!same_word(word, b->net.name)) return;
-        order = arg;
-    }
-    bot_behavior_t behavior;
-    if (words < 1 || !parse_behavior(order, &behavior)) return;
-    snprintf(b->target, sizeof(b->target), "%s", words == 3 ? whom : "");
+    if (!bot_parse_order(text, b->net.name, &behavior, whom)) return;
+    snprintf(b->target, sizeof(b->target), "%s", whom);
     b->ship.behavior = behavior;
     b->ship.home = b->ship.st.pos;
     b->follow_id = sender;
-    LOG_INFO("bot", "%s: order \"%s\" from player %d", b->net.name, order,
-             sender);
+    for (int i = 0; text[i]; i++)               /* one order, one line */
+        if ((unsigned char)text[i] < ' ' || text[i] == 127) text[i] = ' ';
+    LOG_INFO("bot", "%s: order \"%s\" from player %d", b->net.name, text, sender);
 }
 
 /* --- World --- */
@@ -209,7 +179,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
         const rc_ship_t *s = &b->world.ships[i];
         if (!s->present || s->exploding || s->id == b->ship.st.object_id) continue;
         if (b->target[0]) {
-            if (same_word(s->name, b->target)) return s;
+            if (bot_same_word(s->name, b->target)) return s;
             continue;
         }
         /* The create message has the player's number where bots in team games put
@@ -453,6 +423,17 @@ static void fly(bot_t *b, u32 now, f32 dt)
     const rc_ship_t *target = pick_target(b);
     bot_obstacle_t goal;
     if (target) goal = as_obstacle(b, target, now);
+    /* Round the ship it was told to, wherever that goes */
+    if (target && b->target[0] && b->ship.behavior == BOT_CIRCLE) b->ship.home = goal.pos;
+    bot_obstacle_t around[RC_MAX_SHIPS];
+    int count = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (!s->present || s == me ||
+            (s->exploding && now - b->died_ms[i] > s->burn_ms)) continue;
+        around[count++] = as_obstacle(b, s, now);
+    }
+    bot_ship_look_out(&b->ship, around, count);
     bot_ship_fly(&b->ship, target ? &goal : NULL, dt);
     fight(b, me, target, now, dt);
 
@@ -564,7 +545,7 @@ static void usage(void)
 static int find_ship(const char *name)
 {
     for (int i = 0; i < g_reg.ship_count; i++)
-        if (same_word(g_reg.ships[i].name, name)) return i;
+        if (bot_same_word(g_reg.ships[i].name, name)) return i;
     return -1;
 }
 
@@ -683,15 +664,15 @@ int main(int argc, char **argv)
         b->net.ctx = b;
         char word[32];
         pick_name(behaviors, i, word, sizeof(word));
-        if (!parse_behavior(word, &b->ship.behavior)) {
+        if (!bot_parse_behavior(word, &b->ship.behavior)) {
             fprintf(stderr, "openbc-bot: unknown behavior \"%s\"\n", word);
             return 2;
         }
         pick_name(weapons, i, word, sizeof(word));
-        if (same_word(word, "all")) b->ship.weapons = BOT_PHASERS | BOT_TORPEDOES;
-        else if (same_word(word, "phasers")) b->ship.weapons = BOT_PHASERS;
-        else if (same_word(word, "torpedoes")) b->ship.weapons = BOT_TORPEDOES;
-        else if (!same_word(word, "none")) {
+        if (bot_same_word(word, "all")) b->ship.weapons = BOT_PHASERS | BOT_TORPEDOES;
+        else if (bot_same_word(word, "phasers")) b->ship.weapons = BOT_PHASERS;
+        else if (bot_same_word(word, "torpedoes")) b->ship.weapons = BOT_TORPEDOES;
+        else if (!bot_same_word(word, "none")) {
             fprintf(stderr, "openbc-bot: unknown weapons \"%s\"\n", word);
             return 2;
         }

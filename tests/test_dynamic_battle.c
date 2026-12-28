@@ -9,7 +9,6 @@
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
-#include <time.h>
 #include <stdio.h>
 
 #define REGISTRY_DIR "data/vanilla-1.1"
@@ -338,7 +337,11 @@ TEST(dynamic_battle)
     ASSERT(bc_registry_load_dir(&g_reg, REGISTRY_DIR));
 
     /* Seed RNG */
-    u32 seed = (u32)time(NULL);
+    /* The same battle every time, so that a change that breaks it is the one that
+     * fails: one seed in 40 or so has too little fighting in it. BC_BATTLE_SEED tries
+     * another. */
+    const char *asked = getenv("BC_BATTLE_SEED");
+    u32 seed = asked ? (u32)strtoul(asked, NULL, 10) : 1798416000u;
     rng_seed(seed);
     printf("    SEED: %u\n", seed);
 

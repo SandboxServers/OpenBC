@@ -8,7 +8,9 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 
+#include <ctype.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #define SHIP_CLASS_ID    0x00008008
@@ -23,6 +25,9 @@
 #define CIRCLE_RADIUS    40.0f
 #define COME_GAP         8.0f    /* space left between hulls */
 #define ATTACK_GAP       25.0f
+#define DODGE_GAP        12.0f   /* nearer than this to any ship, a bot turns away */
+#define DODGE_CLEAR      6.0f    /* that much farther off it goes on */
+#define DODGE_LOOK_SEC   1.5f    /* two ships that close in are seen as nearer */
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
 #define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
 #define TORPEDO_RANGE    100.0f
@@ -140,6 +145,35 @@ static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
     bc_ship_set_speed(&s->st, s->cls, s->st.speed + diff);
 }
 
+void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
+{
+    bool was = s->dodging;
+    f32 nearest = 0.0f;
+    s->dodging = false;
+    if (s->behavior != BOT_ATTACK) return;
+    for (int i = 0; i < count; i++) {
+        bc_vec3_t way = bc_vec3_sub(others[i].pos, s->st.pos);
+        f32 dist = bc_vec3_len(way);
+        if (dist < 0.01f) continue;
+        bc_vec3_t vel = bc_vec3_sub(bc_vec3_scale(s->st.fwd, s->st.speed), others[i].vel);
+        f32 closing = bc_vec3_dot(vel, way) / dist;
+        f32 gap = dist - others[i].radius - bot_hull_reach(s->cls) -
+                  fmaxf(closing, 0.0f) * DODGE_LOOK_SEC;
+        f32 least = DODGE_GAP + (was ? DODGE_CLEAR : 0.0f);
+        if (gap >= least || (s->dodging && gap >= nearest)) continue;
+        s->dodging = true;
+        nearest = gap;
+        /* Past it rather than back: ships turn slowly. One dead ahead is passed below. */
+        bc_vec3_t to = bc_vec3_scale(way, 1.0f / dist);
+        bc_vec3_t past = bc_vec3_sub(s->st.fwd,
+                                     bc_vec3_scale(to, bc_vec3_dot(s->st.fwd, to)));
+        if (bc_vec3_len(past) < 0.1f) past = bc_vec3_scale(s->st.up, -1.0f);
+        s->dodge = bc_vec3_normalize(bc_vec3_sub(bc_vec3_normalize(past),
+                                                 bc_vec3_scale(to, 0.7f)));
+        s->dodge_ahead = bc_vec3_dot(s->st.fwd, to) > 0.5f;
+    }
+}
+
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
 {
     f32 wanted = 0.0f;
@@ -184,7 +218,11 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
     }
     }
 
-    if (wanted > 0.0f || (s->behavior == BOT_ATTACK && target)) bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+    if (s->dodging) {
+        aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
+        wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+    } else if (wanted > 0.0f || (s->behavior == BOT_ATTACK && target)) bc_ship_turn_toward(&s->st, s->cls, aim, dt);
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
 
@@ -285,6 +323,42 @@ int bot_build_collision(const bot_ship_t *s, const bot_impact_t *hit, int points
     }
     ok = ok && bc_buf_write_f32(&b, hit->force);
     return ok ? (int)b.pos : -1;
+}
+
+/* --- Orders --- */
+
+bool bot_same_word(const char *a, const char *b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
+    return *a == *b;
+}
+
+bool bot_parse_behavior(const char *word, bot_behavior_t *out)
+{
+    static const struct { const char *word; bot_behavior_t behavior; } words[] = {
+        { "idle", BOT_IDLE }, { "stop", BOT_IDLE }, { "circle", BOT_CIRCLE },
+        { "ram", BOT_RAM }, { "come", BOT_COME }, { "attack", BOT_ATTACK },
+    };
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+        if (bot_same_word(word, words[i].word)) {
+            *out = words[i].behavior;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
+                     char whom[32])
+{
+    char word[32], arg[32];
+    whom[0] = '\0';
+    /* What follows the order is a player's name, which may have spaces in it. */
+    int words = sscanf(text, "%31s %31s %31[^\r\n]", word, arg, whom);
+    if (words < 1 || (words > 1 && !bot_same_word(word, own_name))) return false;
+    for (size_t end = strlen(whom); end > 0 && isspace((unsigned char)whom[end - 1]); )
+        whom[--end] = '\0';
+    return bot_parse_behavior(words > 1 ? arg : word, behavior);
 }
 
 /* --- Weapons --- */

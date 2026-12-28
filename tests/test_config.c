@@ -66,7 +66,7 @@ TEST(test_defaults)
     obc_config_defaults(&cfg);
 
     ASSERT_EQ_INT(22101, (int)cfg.port);
-    ASSERT_EQ_INT(6,     cfg.max_players);
+    ASSERT_EQ_INT(9,     cfg.max_players);
     ASSERT(strcmp(cfg.name,      "OpenBC Server") == 0);
     ASSERT(strcmp(cfg.log_level, "info") == 0);
     ASSERT(cfg.log_file[0] == '\0');
@@ -291,7 +291,7 @@ TEST(test_load_str_absent_fields_unchanged)
     ASSERT(obc_config_load_str("[server]\nport = 1234\n", &cfg) == true);
 
     ASSERT_EQ_INT(1234, (int)cfg.port);
-    ASSERT_EQ_INT(6, cfg.max_players);      /* default unchanged */
+    ASSERT_EQ_INT(9, cfg.max_players);      /* default unchanged */
     ASSERT_EQ_INT(-1, cfg.time_limit);      /* default unchanged */
     ASSERT(cfg.collision_damage == true);   /* default unchanged */
     ASSERT_EQ_INT(0, cfg.module_count);     /* default unchanged */
@@ -308,7 +308,7 @@ TEST(test_load_nonexistent_returns_false)
 
     /* Defaults untouched */
     ASSERT_EQ_INT(22101, (int)cfg.port);
-    ASSERT_EQ_INT(6,     cfg.max_players);
+    ASSERT_EQ_INT(9,     cfg.max_players);
 }
 
 TEST(test_load_str_invalid_toml_returns_false)

@@ -17,6 +17,12 @@
 typedef struct {
     bool      active;
     int       shooter_slot;
+    u8        net_type;         /* what kind of projectile, as clients number them */
+    /* Who fired it and where, as they were then: a player who joins is told this,
+     * whatever has become of the shooter. No system: nobody can be told of it. */
+    i32       shooter_ship;
+    u8        shooter_number, system_len;
+    u8        system[32];
     i32       target_id;        /* -1 = nothing to steer at */
     bc_vec3_t aim;              /* point aimed at, in the target's own frame */
     bc_vec3_t last_seen;        /* where that point was before it cloaked */

@@ -88,13 +88,14 @@ WINDOW, SLACK, LASTING = 1.5, 5.0, 3.0
 
 def differences(one, two):
     """The start of every lasting difference, in order of time:
-    (seconds, ship, what, original, ours)."""
+    (seconds, ship, what, original, ours, when it was sure to be one)."""
     found = []
     for ship, series in one[4].items():
         mine = two[4].get(ship)
         name = one[0].ships[ship]["name"]
         if not mine:
-            found.append((series[0][0], ship, f"{name}: health", "reported", "never"))
+            found.append((series[0][0], ship, f"{name}: health", "reported", "never",
+                          series[0][0]))
             continue
         flat = lambda row: list(row[1]) + list(row[2] or [None] * 6)
         ours = [(row[0], flat(row)) for row in mine]
@@ -123,7 +124,7 @@ def differences(one, two):
                     what = ("hull" if i == 0 else f"system {i}" if i < parts
                             else f"shield {i - parts}")
                     found.append((start[0], ship, f"{name}: {what}",
-                                  f"{start[1]:.0f}%", f"{start[2]:.0f}%"))
+                                  f"{start[1]:.0f}%", f"{start[2]:.0f}%", t))
     left = list(two[2])
     for t, ship, killer in one[2]:
         same = [d for d in left if d[1] == ship]
@@ -132,8 +133,9 @@ def differences(one, two):
         if not same or abs(same[0][0] - t) > LASTING or same[0][2] != killer:
             found.append((min(t, same[0][0]) if same else t, ship, "death",
                           f"{t:.1f} s by {killer}",
-                          f"{same[0][0]:.1f} s by {same[0][2]}" if same else "alive"))
-    found += [(t, ship, "death", "alive", f"{t:.1f} s by {k}") for t, ship, k in left]
+                          f"{same[0][0]:.1f} s by {same[0][2]}" if same else "alive",
+                          max(t, same[0][0]) if same else t))
+    found += [(t, ship, "death", "alive", f"{t:.1f} s by {k}", t) for t, ship, k in left]
     return sorted(found)
 
 
@@ -141,7 +143,7 @@ def show_first(one, two, clients, count):
     found = differences(one, two)
     print(f"\nlasting differences: {len(found)}; the first {min(count, len(found))}, "
           "original | ours")
-    for t, ship, what, a, b in found[:count]:
+    for t, ship, what, a, b, _ in found[:count]:
         print(f"  {t:7.1f} s  0x{ship:08X} {what}: {a} | {b}")
     if found:
         print("  what the players did in the 5 s before the first:")
@@ -162,6 +164,25 @@ def show_first(one, two, clients, count):
     return found
 
 
+# A cut replay goes on this long past the difference, so that the same comparison still
+# sees it: it has to have lasted, and the health reports may lie far apart.
+PAST = LASTING + WINDOW
+
+
+def cut(source, out, start, until):
+    """Write the recording up to a time (seconds after start), to replay just that.
+    Into a new file only: a recording is never written over."""
+    kept = 0
+    with open(source, encoding="ascii") as f, open(out, "x", encoding="ascii",
+                                                   newline="\n") as g:
+        for line in f:
+            if not line.endswith("\n") or float(line.partition("\t")[0]) - start > until:
+                break
+            g.write(line)
+            kept += 1
+    return kept
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -171,6 +192,8 @@ def main():
     ap.add_argument("--first", type=int, default=8,
                     help="how many lasting differences to list, from the first on")
     ap.add_argument("--ship", type=lambda v: int(v, 0), help="show this ship over time")
+    ap.add_argument("--cut", metavar="OUT.tsv", help="write the recording up to the first "
+                    "lasting difference, to replay only that")
     a = ap.parse_args()
     theirs = list(load(a.stock))
     clients = [r for r in theirs if r[1] == "C>S"]
@@ -186,7 +209,12 @@ def main():
 
     print(f"first {end:.0f} s; not understood: {one[0].unread} | {two[0].unread}")
     if not silent:
-        show_first(one, two, clients, a.first)
+        found = show_first(one, two, clients, a.first)
+        if a.cut and found:
+            until = found[0][5] + PAST
+            n = cut(a.stock, a.cut, clients[0][0], until)
+            print(f"wrote {n} messages up to {until:.1f} s to {a.cut}: replay that, "
+                  "from a freshly started server, to see the first difference again")
 
     print("\nmessages to each client, original | ours")
     kinds = sorted({k[1:] for k in one[1]} | {k[1:] for k in two[1]})

@@ -14,6 +14,7 @@ static bool g_touching[BC_MAX_PLAYERS][BC_MAX_PLAYERS];            /* lower slot
 void bc_updates_new_ship(int slot)
 {
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
+    g_holes[slot] = (bc_holes_t){0};
     memset(g_told[slot], 0, sizeof(g_told[slot]));
     for (int i = 0; i < BC_MAX_PLAYERS; i++)
         memset(&g_told[i][slot], 0, sizeof(g_told[i][slot]));
@@ -36,7 +37,7 @@ static bool in_space(const bc_peer_t *p)
 }
 
 /* The star system the player's client put its ship in, NULL if it did not say. */
-static const u8 *star_system(const bc_peer_t *p, int *len)
+const u8 *bc_star_system_of(const bc_peer_t *p, int *len)
 {
     enum { NAME = 47 };     /* see bc_send_ship_as_it_is */
     if (p->spawn_len <= NAME) return NULL;
@@ -50,7 +51,7 @@ static const u8 *star_system(const bc_peer_t *p, int *len)
 static bool same_star_system(const bc_peer_t *a, const bc_peer_t *b)
 {
     int a_len = 0, b_len = 0;
-    const u8 *a_name = star_system(a, &a_len), *b_name = star_system(b, &b_len);
+    const u8 *a_name = bc_star_system_of(a, &a_len), *b_name = bc_star_system_of(b, &b_len);
     if (!a_name || !b_name) return true;
     return a_len == b_len && memcmp(a_name, b_name, (size_t)a_len) == 0;
 }

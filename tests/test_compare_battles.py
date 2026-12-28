@@ -3,9 +3,10 @@
 import collections
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from compare_battles import differences                      # noqa: E402
+from compare_battles import cut, differences                 # noqa: E402
 
 World = collections.namedtuple("World", "ships")
 SHIP = 0x4003FFFF
@@ -47,7 +48,32 @@ def main():
         got = found[0][0] if found else None
         wrong += got != want
         print("ok  " if got == want else "FAIL", name, "" if got == want else f"{got}")
-    print(f"{len(CASES) - wrong}/{len(CASES)} passed")
+    # Reports ten seconds apart: the difference is sure with the second of them only.
+    seldom = [(t, [100.0 if t < 10 else 50.0], None) for t in (0, 10, 20)]
+    whole = [(t, [100.0], None) for t in (0, 10, 20)]
+    world = World({SHIP: {"name": "Beta"}})
+    found = differences((world, None, [], [], {SHIP: seldom}),
+                        (world, None, [], [], {SHIP: whole}))
+    sure = [(d[0], d[5]) for d in found] == [(10, 20)]
+    with tempfile.TemporaryDirectory() as folder:
+        source, out = os.path.join(folder, "in.tsv"), os.path.join(folder, "out.tsv")
+        with open(source, "w", encoding="ascii", newline="\n") as f:
+            f.write("".join(f"{100 + t}\tC>S\t0\tr\t00\n" for t in range(10)) + "111\tC>")
+        kept = cut(source, out, 100.0, 4.0)
+        with open(out, encoding="ascii") as f:
+            lines = f.readlines()
+        try:
+            cut(source, source, 100.0, 4.0)
+            refused = False
+        except FileExistsError:
+            refused = os.path.getsize(source) > 0
+    for name, ok in (("a replay cut where it differs",
+                      kept == 5 and lines[-1].startswith("104\t")),
+                     ("a recording is not written over", refused),
+                     ("a difference is sure when it has lasted", sure)):
+        wrong += not ok
+        print("ok  " if ok else "FAIL", name)
+    print(f"{len(CASES) + 3 - wrong}/{len(CASES) + 3} passed")
     return 1 if wrong else 0
 
 

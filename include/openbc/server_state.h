@@ -68,6 +68,20 @@ extern bc_server_info_t    g_info;
 extern bc_game_registry_t  g_registry;
 extern bool                g_registry_loaded;
 extern bc_torpedo_mgr_t    g_torpedoes;
+
+/* The holes in a player's hull, as clients draw them: a player who joins later is told
+ * of them. The oldest give way. In the ship's own frame and in game units. */
+#define BC_MAX_HOLES 128
+typedef struct {
+    bc_vec3_t at;
+    f32       radius, strength;
+} bc_hole_t;
+typedef struct {
+    bc_hole_t holes[BC_MAX_HOLES];
+    int       count, next;
+} bc_holes_t;
+extern bc_holes_t          g_holes[BC_MAX_PLAYERS];
+void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength);
 extern bc_world_t          g_world;
 
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
@@ -137,6 +151,16 @@ extern bc_damage_ledger_entry_t
     g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 extern bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
 extern bc_player_ids_t g_player_ids;
+
+/* The score of a player number whose player has gone. The original never takes an entry
+ * off its list, and gives a newcomer all of them. Emptied, not removed, by a restart. */
+typedef struct {
+    bool listed;
+    i32  kills, deaths, score;
+    u8   team_id;
+} bc_gone_score_t;
+
+extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
 
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;

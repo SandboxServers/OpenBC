@@ -16,10 +16,14 @@
 #include <math.h>
 #include <stdlib.h>
 
+#ifndef TB_PORT        /* set apart to run several copies at once */
 #define TB_PORT      29980
+#endif
+#define TB_TEXT_(n)  #n
+#define TB_TEXT(n)   TB_TEXT_(n)
 #define TB_MANIFEST  "tests/fixtures/manifest.json"
 #define TB_GAME_DIR  "tests/fixtures/"
-#define TB_HOST_PORT 29981
+#define TB_HOST_PORT (TB_PORT + 1)
 #define TB_ANSWERS   "manifests/vanilla-1.1-answers.txt"
 #define TB_STOCK_MANIFEST "manifests/vanilla-1.1.json"
 
@@ -220,6 +224,67 @@ TEST(ramming_reaches_the_target_and_coming_stops_short)
         else ASSERT(nearest < hulls);
         if (come) ASSERT(s->st.speed < 0.1f);
     }
+}
+
+/* Three that attack one ship from the same side, and it flies at them: they still get to
+ * firing range, and nobody runs into anybody. In a game with people twelve of sixteen
+ * deaths were collisions, because they all flew straight at their target. */
+TEST(attackers_keep_clear_of_all_ships)
+{
+    static bot_ship_t s[3];
+    ASSERT(load_ships());
+    for (int moving = 0; moving < 2; moving++) {
+        bot_obstacle_t prey, o[3];
+        f32 least = 1e9f;
+        int in_range = 0;
+        memset(&prey, 0, sizeof(prey));
+        prey.pos = (bc_vec3_t){ 25.0f, 150.0f, 0.0f };
+        prey.vel = (bc_vec3_t){ 0.0f, moving ? -3.0f : 0.0f, 0.0f };
+        prey.radius = 4.0f;
+        prey.mass = 100.0f;
+        for (int i = 0; i < 3; i++) {
+            s[i] = *galaxy_at(25.0f * (f32)i, 0.0f, 0.0f);
+            s[i].behavior = BOT_ATTACK;
+        }
+        for (int tick = 0; tick < 12000; tick++) {
+            for (int i = 0; i < 3; i++) {
+                memset(&o[i], 0, sizeof(o[i]));
+                o[i].pos = s[i].st.pos;
+                o[i].vel = bc_vec3_scale(s[i].st.fwd, s[i].st.speed);
+                o[i].radius = bot_hull_reach(s[i].cls);
+            }
+            for (int i = 0; i < 3; i++) {
+                bot_obstacle_t others[3] = { prey, o[(i + 1) % 3], o[(i + 2) % 3] };
+                for (int k = 0; k < 3; k++) {
+                    f32 gap = bc_vec3_dist(others[k].pos, s[i].st.pos) - others[k].radius -
+                              bot_hull_reach(s[i].cls);
+                    if (gap < least) least = gap;
+                }
+                bot_ship_look_out(&s[i], others, 3);
+                bot_ship_fly(&s[i], &prey, 0.01f);
+                if (bc_vec3_dist(s[i].st.pos, prey.pos) < 60.0f) in_range++;
+            }
+            prey.pos = bc_vec3_add(prey.pos, bc_vec3_scale(prey.vel, 0.01f));
+        }
+        printf("    nearest %.1f, in range %d%%\n    ", (double)least, in_range / 360);
+        ASSERT(least > 1.0f);
+        ASSERT(in_range / 360 > 40);
+    }
+}
+
+TEST(orders_name_players_with_spaces)
+{
+    bot_behavior_t did;
+    char whom[32];
+    ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
+    ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
+    ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
+    ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
+    ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
+    ASSERT(bot_parse_order("bot2 come ", "Bot2", &did, whom) && did == BOT_COME && !whom[0]);
+    ASSERT(!bot_parse_order("Bot attack Ann", "Bot2", &did, whom));
+    ASSERT(!bot_parse_order("Bot evasive manuvers", "Bot", &did, whom));
+    ASSERT(!bot_parse_order("", "Bot", &did, whom));
 }
 
 /* Too close to turn towards at full speed. */
@@ -582,7 +647,8 @@ TEST(joins_word_for_word_like_a_stock_client)
     ASSERT(bc_socket_open_at(&h.sock, htonl(0x7F000001), TB_HOST_PORT));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    ASSERT(bot_resolve("127.0.0.1:29981", &addr));
+    ASSERT(bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr));
+    addr.port = htons(TB_HOST_PORT);
     ASSERT(bot_client_open(&bot, &addr));
 
     for (u32 start = bc_ms_now(); bc_ms_now() - start < 3500; Sleep(5)) {
@@ -756,6 +822,33 @@ static int health(i32 id)
     return n > 0 ? sum / n : -1;
 }
 
+/* Is it hurt beyond a scratch, which would be mended in a moment? A ram at speed takes
+ * about 9 points off the hull alone. */
+static bool is_hurt(i32 id, int points_before)
+{
+    int parts;
+    return health_points(id, &parts) <= points_before - 5;
+}
+
+/* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
+ * where she says she is, and may come to rest just as the two touch, which hurts nobody:
+ * then she comes again. */
+static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
+{
+    int parts;
+    const int before = health_points(other_id, &parts);
+    if (!ann_rams(own_id, other_id, speed, force)) return false;
+    for (int wait = 0; wait < 125 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
+        if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
+        for (int wait = 0; wait < 100; wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
+        for (int wait = 0; wait < 100 && !is_hurt(other_id, before); wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
+    }
+    return is_hurt(other_id, before);
+}
+
 /* The bot's own record says the hull of a ship was damaged. */
 static bool track_shows_hull_loss(const char *ship_name)
 {
@@ -792,7 +885,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 68));
+    CHECK(bot_start("idle", 95));      /* time for a few rams that hurt nobody */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -805,7 +898,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(health(bot_ship) == 255);
 
     /* Rammed once: hurt, still there. */
-    CHECK(ann_rams(ann_ship, bot_ship, 3.5f, 400.0f));
+    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
     pump(2500);
     CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
     CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
@@ -859,11 +952,10 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2000);
     before = health(bot_ship2);
     CHECK(before == 255);
-    CHECK(ann_rams(ann_ship2, bot_ship2, 3.5f, 400.0f));
-    WITHIN(2500, health(bot_ship2) < before);
+    CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
     /* Leaves without being timed out. */
-    WITHIN(45000, g_ann.goodbyes[3] == 1);
+    WITHIN(80000, g_ann.goodbyes[3] == 1);
     WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
@@ -890,7 +982,7 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     memset(&bot, 0, sizeof(bot));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    bool opened = bot_resolve("127.0.0.1:29980", &addr) &&
+    bool opened = bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr) &&
                   bot_client_open(&bot, &addr);
     for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
          bot.state != BOT_CLOSED && bc_ms_now() - start < 5000; Sleep(5))
@@ -910,6 +1002,8 @@ TEST_MAIN_BEGIN()
     RUN(updates_place_the_ship_where_it_is);
     RUN(ramming_reaches_the_target_and_coming_stops_short);
     RUN(ramming_something_alongside_does_not_circle_it);
+    RUN(attackers_keep_clear_of_all_ships);
+    RUN(orders_name_players_with_spaces);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);

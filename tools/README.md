@@ -93,6 +93,13 @@ python tools/compare_tracks.py --runs openbc.tsv stock.tsv   # two games: how ha
 
 `trace_to_track.py` works on a trace from any host, stock or OpenBC, and reports how many messages it could not read. That number should be 0; one cut-off message at the end of a session is normal.
 
+`run_timing.py RUN...` says how fast a recorded run's game went: ticks a second, the longest
+pause, shots, how fast the phasers drain and fill and how evenly the target moved. It is for
+holding runs made normal, minimized or many at once against each other (LAB-11).
+
+`stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
+and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
+
 ## Replaying a recorded battle
 
 A packet trace of a battle on an original server can be played into OpenBC, and what
@@ -104,6 +111,10 @@ openbc-server -p 23700 --no-master --data data/vanilla-1.1
 openbc-replay --join 127.0.0.1:23700 --in messages.tsv --out ours.tsv [--seconds 300]
 python tools/compare_battles.py messages.tsv ours.tsv [--until S] [--ship ID]
 ```
+
+To keep a short replay of the first difference, add `--cut short.tsv`: the recording up
+to where the difference has shown, for `openbc-replay --in short.tsv` against a freshly
+started server.
 
 `openbc-replay` joins as each of the players and sends what they sent, when they sent
 it. The players do not react to our server, so once a ship dies at another moment the
@@ -122,7 +133,13 @@ any game played on OpenBC can be played again, on either server.
 
 `hull_shapes.py` writes `ships/*/hull.json` from a measurement of the running game
 (`stock_lab.py LAB dedi --survey 2`): the box around each hull, and which cells of a
-grid over it the hull passes through. The server uses them to find where a shot lands.
+grid over it the hull passes through. The server uses them to find where a shot lands. It also
+collides ships by them: as the original does, it fills 0.15-unit cubes where a hull
+passes and inside it, and asks whether the smaller ship's hull reaches into one.
+Parts thinner than the usual spacing of the lines are missed; `--rays 160` finds more.
+
+`shield_box.py` measures the box each shield bubble is made from, from hits on an
+original host's shields, and adds it to `hull.json`. Run it again after `hull_shapes.py`.
 
 `damage_points.py` does the same for the places where shots hurt each system
 (`--survey 1`). A system outside the hull is hurt on the hull.

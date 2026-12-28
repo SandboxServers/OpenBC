@@ -111,11 +111,22 @@ typedef struct {
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
 #define BC_HULL_MAX_CELLS (48 * 80 * 96)
+#define BC_SOLID_MAX_CELLS (1 << 18)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
     int       cells[3];
     u8        filled[BC_HULL_MAX_CELLS / 8];
+    /* The box the shield bubble is made from, the collision model's on the original:
+     * measured apart, as parts too thin for the survey of the hull reach past it */
+    bool      has_shield_box;
+    bc_vec3_t shield_low, shield_high;
+    /* The hull as the original collides with it: cubes, filled where the hull passes
+     * and inside it (bc_hull_build_solid) */
+    bc_vec3_t solid_low;
+    int       solid_cells[3];
+    f32       solid_cube;           /* the side of one */
+    u8        solid[BC_SOLID_MAX_CELLS / 8];
 } bc_hull_shape_t;
 
 typedef struct {

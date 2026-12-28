@@ -13,8 +13,8 @@ def run(pair, **changes):
     return {"case_id": "X-01", "variant": "alert", "run_id": pair, "openbc_build": "abc",
             "mission": "Mission1", "system": "3", "status": "Matched", "pair": pair,
             "scene": SCENE, "data": "d", "pilot": "p", "helper": "h", "inputs": "",
-            "expected": "", "tolerance": "", "records": "2", "reference_build": "stock a",
-            "client_version": "1.1 a", "ships": "two", "peers": "two", "network": "one PC",
+            "expected": "", "tolerance": "", "records": "2", "reference_build": "1.1 81d884e1922c",
+            "client_version": "1.1", "client_build": "0123456789ab", "ships": "two", "peers": "two", "network": "one PC",
             "evidence": f"lab: {pair}-stock-client, {pair}-ours-client", **changes}
 
 
@@ -46,12 +46,15 @@ CASES = [       # name, runs, does this close the check?
     ("no scene, but all it says", [run(x, **OWN) for x in ("s1", "s2", "s3")], True),
     ("old rows", [old("s1"), old("s2"), old("s3")], False),
     ("from records without ages", [run(x, records="") for x in ("s1", "s2", "s3")], False),
+    ("no digest of the client", [run(x, client_build="") for x in ("s1", "s2", "s3")], False),
+    ("no digest of the server",
+     [run(x, reference_build="original 1.1") for x in ("s1", "s2", "s3")], False),
     # Three that a reviewer closed a check with
     ("three originals and three maps",
-     [run(f"s{i}", reference_build=f"stock {i}", system=str(i), **OWN) for i in (1, 2, 3)],
+     [run(f"s{i}", reference_build=f"{i}" * 12, system=str(i), **OWN) for i in (1, 2, 3)],
      False),
     *[(f"one of three with another {key}", [run("s1"), run("s2"), run("s3", **{key: "other"})],
-       False) for key in ("reference_build", "client_version", "ships", "peers", "network",
+       False) for key in ("reference_build", "client_version", "client_build", "ships", "peers", "network",
                           "variant", "openbc_build", "scene", "data", "pilot", "helper")],
     *[(f"one of three, {key} of its own", [run("s1", **OWN), run("s2", **OWN),
                                            run("s3", **{**OWN, key: "other"})], False)
@@ -75,8 +78,32 @@ def check(status):
     return {"id": "X-01", "status": status, "milestone": "M0", "hook": "", "evidence": "x"}
 
 
+FINDINGS = [    # name, status, finding, build, are the records sound?
+    ("a difference seen", "Different", "seen", "abc", True),
+    ("a fix in place", "In progress", "fixed", "abc", True),
+    ("checked against the original", "In progress", "checked", "abc", True),
+    ("Different after the fix", "Different", "fixed", "abc", False),
+    ("Different without a finding", "Different", "", "", False),
+    ("a finding without its build", "In progress", "fixed", "", False),
+    ("a build without a finding", "In progress", "", "abc", False),
+    ("an unknown finding", "In progress", "solved", "abc", False),
+]
+
+
 def main():
     results = []
+    for name, status, finding, build, want in FINDINGS:
+        one = {**check(status), "finding": finding, "build": build}
+        found = validation.problems([one], [])
+        results.append((name, (not found) == want, found))
+    three = [run("s1"), run("s2"), run("s3")]     # all of build abc
+    for name, finding, build, want in (
+            ("closed on the build that was checked", "checked", "abc", True),
+            ("checked on a build that has no runs", "checked", "def", False),
+            ("Matched with its fix not checked", "fixed", "abc", False)):
+        found = validation.problems(
+            [{**check("Matched"), "finding": finding, "build": build}], three)
+        results.append((name, (not found) == want, found))
     for name, runs, want in CASES:
         found = validation.problems([check("Matched")], runs)
         results.append((name, (not found) == want, found))
