@@ -148,6 +148,24 @@ def busy_screen():
     return state.value in (2, 3, 4)     # busy, full-screen Direct3D, presentation
 
 
+def screen_locked():
+    """The input desktop is not ours to open while the screen is locked."""
+    if os.name != "nt":
+        return False
+    user32 = ctypes.windll.user32
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    desktop = user32.OpenInputDesktop(0, False, 0x100)      # to switch desktops
+    if not desktop:
+        return True
+    user32.CloseDesktop(ctypes.c_void_p(desktop))
+    return False
+
+
+def can_draw_now():
+    """Drawn fights need somebody's desktop, there and not locked."""
+    return not nobody_can_sit_here() and not screen_locked()
+
+
 def on_battery():
     if os.name != "nt":
         return False
@@ -484,7 +502,9 @@ class Worker:
 
     def run_once(self, argv, env, cwd, console, stop, seconds):
         """The runner's exit code, or None if it was ended."""
-        flags = 0x4000 if os.name == "nt" and self.config["priority"] == "below" else 0
+        flags = 0
+        if os.name == "nt":     # no console window for the runner or what it starts
+            flags = 0x08000000 | (0x4000 if self.config["priority"] == "below" else 0)
         with open(console, "wb") as out:
             tree = Tree()
             process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
@@ -616,8 +636,8 @@ class Worker:
                 return "somebody uses this machine"
             if busy_screen():
                 return "something has the whole screen"
-            if on_battery():
-                return "on battery"
+        if on_battery():        # also where nobody sits: a laptop without its cable
+            return "on battery"
         memory = memory_free_mb()
         if memory is not None and memory < self.config["min_free_mem_mb"]:
             return "memory is short"
@@ -646,7 +666,9 @@ class Worker:
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
         free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
-        free_drawn = 0 if why else min(self.config["drawn"] - drawn, MOST - len(self.running))
+        free_drawn = 0
+        if not why and self.config["drawn"] > drawn and can_draw_now():
+            free_drawn = min(self.config["drawn"] - drawn, MOST - len(self.running))
         said = {"fields": wire.FIELDS,
                 "free": max(0, min(free, MOST - len(self.running))),
                 "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
