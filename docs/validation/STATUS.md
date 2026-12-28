@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 101 runs are on record.
+**3 of 340 checks are closed.** 108 runs are on record.
 
 ## By milestone
 
@@ -70,10 +70,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (Steve), and the same within hours of a restart |  |
 | LAB-05 | Replay the first differing shot from a clean spawn | compare_battles.py --cut writes the recording up to the first lasting difference: of the replayed team game, 3100 of 11043 messages, ending where Beta's system 25 parts at 30.9 s. To do: fly such a cut on both servers, and clocks and object lifetimes |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. Not on our server: a password (HOST-11), boot and ban (HOST-12). To do: click through it on a running game |  |
-| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | Each scene's verdict holds the run, the events, the numbers, the paths of the ships and the evidence each by itself. Astra's alterations of copies no longer match. The 30 ledger pairs with run.json keep their verdicts, as do all 84 recorded pairs. To do: a run against a server of ours built wrong has to come out different |  |
+| LAB-07 | Give every scene its own required steps, players, hits and outcome, and grade in three parts: valid, right event, right number | Each scene's verdict holds the run, the events, the numbers, the paths of the ships and the evidence each by itself; Astra's alterations of copies no longer match. A server built wrong on purpose (hits do half their damage to the hull, branch scratch/m0-negative-control) comes out DIFFERENT in three runs of three on scene hull, where the right server matches in three of three. The scene shields did not catch it: in its runs the client kept the shield switch back, so the hull was never hit. A scene proves only what it makes happen |  |
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. END-16 is closed by three such pairs and opens again when one is swapped for an older pair or one of another client, server, build or map (tests/test_validation.py) |  |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
-| LAB-10 | Run all test programs, then look for servers still running and ports still taken | On Linux the smoke test stopped the shell and not the server it had started: two servers were left after every run, 118 on the lab PC. Now the shell becomes the server, and the test waits for its end |  |
+| LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, quiet PC, clock helper, normal and minimized (fights-20261227-lab11 and -lab11b). Alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 94.1 to 94.9 alone and 93.7 to 94.9 at six. Twelve at once: the same rates while firing, but pauses of up to 28 s while loading and, in each batch of twelve, one ram of twelve in which Alpha lost no hull. So at most six at once, as pool.py holds. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
@@ -117,13 +117,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| a1-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
-| a1-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
-| a2-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
-| a2-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
-| a3-deaths | LAB-02 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
-| a3-frags | LAB-02 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
-| b1-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
 | c1-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
 | c1-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
 | b2-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
@@ -137,3 +130,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | lab11-1 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
 | lab11-2 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
+| m0-h1-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| m0-hneg1-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
+| m0-h2-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| m0-hneg2-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
+| m0-h3-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| m0-hneg3-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
+| m0-neg2-shields | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
