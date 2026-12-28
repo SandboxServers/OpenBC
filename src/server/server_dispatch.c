@@ -1606,6 +1606,39 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
 
 /* --- Game message dispatch --- */
 
+/* A player's ships, torpedoes and systems have numbers from the player's own range, the
+ * seat's. Over 129 recorded games no stock client went outside it to create a ship or to
+ * fire. It does to switch another ship's system (0x0A) or stop its beams (0x08), so those
+ * are passed on as the original passes them. */
+static bool names_anothers(int peer_slot, const u8 *payload, int len)
+{
+    static struct { i32 player; u32 told; } warned[BC_MAX_PLAYERS];
+    int at;
+    switch (payload[0]) {
+    case BC_OP_OBJ_CREATE_TEAM: at = 7; break;          /* the new ship */
+    case BC_OP_START_FIRING:    at = 13; break;         /* the weapon system */
+    case BC_OP_TORPEDO_FIRE:
+    case BC_OP_PULSE_FIRE:      at = 1; break;          /* the weapon */
+    default: return false;
+    }
+    if (len < at + 4) return false;
+    u32 id = (u32)payload[at] | (u32)payload[at + 1] << 8 |
+             (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
+    if (bc_object_id_to_slot((i32)id) == peer_slot - 1) return false;
+
+    i32 player = bc_player_id_of(&g_player_ids, peer_slot);
+    if (warned[peer_slot].player != player) {
+        warned[peer_slot].player = player;
+        warned[peer_slot].told = 0;
+    }
+    if (!(warned[peer_slot].told & 1u << payload[0])) {
+        warned[peer_slot].told |= 1u << payload[0];
+        LOG_WARN("cheat", "slot=%d sent 0x%02X with 0x%08X, not a number of its own, "
+                 "dropped (said once)", peer_slot, payload[0], id);
+    }
+    return true;
+}
+
 static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
@@ -1624,11 +1657,14 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
     LOG_DEBUG("game", "slot=%d dispatch opcode=0x%02X (%s) len=%d state=%d",
               peer_slot, opcode, name ? name : "?", payload_len, peer->state);
 
+    /* A stock client says of its own accord that the starbase's beams stopped; the
+     * server says what its ships do itself. */
     if (bc_server_ships_spoken_for(payload, payload_len)) {
-        LOG_WARN("cheat", "slot=%d sent 0x%02X for a ship of the server's, dropped",
-                 peer_slot, opcode);
+        LOG_DEBUG("game", "slot=%d sent 0x%02X for a ship of the server's, dropped",
+                  peer_slot, opcode);
         return;
     }
+    if (names_anothers(peer_slot, payload, payload_len)) return;
 
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
