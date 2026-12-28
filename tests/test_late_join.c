@@ -536,6 +536,34 @@ TEST(a_restart_takes_the_starbase_away)
     }
 }
 
+/* As on the original: while the attacker is cloaked the starbase says at every look that
+ * it fires on it, never that it stops, and no beam reaches it. */
+TEST(the_starbase_keeps_calling_a_cloaked_attacker)
+{
+    ASSERT(mission5());
+    g_game_ended = false;
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    p->ship.alive = true;
+    p->ship.cloak_state = BC_CLOAK_CLOAKED;
+    p->ship.pos = bc_vec3_add(base->ship.pos, (bc_vec3_t){ 250.0f, 0.0f, 0.0f });
+    g_team_mode = true;
+    g_player_teams[1] = 0;
+    seconds_of_defence(7.5f);
+    bc_reliable_clear(heard);
+    seconds_of_defence(9.0f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 3);
+    ASSERT_EQ(told_of(2, BC_OP_STOP_FIRING), 0);
+    ASSERT_EQ(base->ship.phaser_target_id, -1);
+    bc_reliable_clear(heard);
+    p->ship.cloak_state = BC_CLOAK_DECLOAKED;
+    p->has_ship = false;
+    g_team_mode = false;
+    g_player_teams[1] = BC_TEAM_NONE;
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -601,4 +629,5 @@ TEST_MAIN_BEGIN()
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(a_restart_takes_the_starbase_away);
+    RUN(the_starbase_keeps_calling_a_cloaked_attacker);
 TEST_MAIN_END()
