@@ -71,13 +71,15 @@ def figures(rows):
     for r in rows[empty:low]:
         for name, power in r[3].items():
             given[name].append(power)
+    given = {name: sum(v) / len(v) for name, v in given.items()}
     return {
         "backup falls": slope(drain),
         "main then falls": slope(main_down),
         "main rises": slope(main_up),
         "backup rises": slope(backup_up),
         "main left when the backup was empty, %": 100 * rows[empty][1] / full_main,
-        "given to all while dry": sum(sum(v) / len(v) for v in given.values()),
+        "given to all while dry": sum(given.values()),
+        **{f"of that {name}": power for name, power in given.items()},
     }
 
 

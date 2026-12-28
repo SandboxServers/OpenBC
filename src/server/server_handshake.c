@@ -241,10 +241,6 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     }
 }
 
-/* Ids for the torpedoes a newcomer is given. Low in the first player's range, above the
- * numbers ships give their systems. */
-#define LATE_TORPEDO_ID 0x40001000
-
 void bc_torpedo_launched(int index, int shooter_slot)
 {
     if (index < 0 || index >= BC_MAX_TORPEDOES) return;
@@ -269,7 +265,7 @@ static void send_torpedoes(int peer_slot)
         if (!t->active || t->system_len == 0) continue;
 
         bc_torpedo_object_t object = {
-            .id = LATE_TORPEDO_ID + i, .kind = t->net_type,
+            .id = BC_LATE_TORPEDO_IDS + i, .kind = t->net_type,
             .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
             .system = t->system, .system_len = t->system_len,
             .shooter_ship = t->shooter_ship, .target = t->target_id,

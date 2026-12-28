@@ -497,6 +497,50 @@ TEST(a_client_creates_nothing_but_its_ship)
     p->has_ship = false;
 }
 
+/* Whatever a joiner is told of has a number of its own: a player's things, the starbase
+ * of any round with its parts, and all the torpedoes there can be. */
+TEST(the_servers_own_numbers_never_meet)
+{
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    i32 last = 0;
+    for (int round = 0; round < 40; round++) {      /* they come round after 32 */
+        bc_server_ships_start();
+        ASSERT(base->has_ship && base->ship.object_id != last);
+        last = base->ship.object_id;
+        int parts = 0;
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+            i32 part = base->ship.subsys_obj_id[i];
+            if (part == 0) continue;
+            parts++;
+            ASSERT(part > last && part < BC_LATE_TORPEDO_IDS);
+        }
+        ASSERT_EQ(parts, 14);
+        for (int i = 0; i < BC_MAX_TORPEDOES; i++)
+            ASSERT(!bc_server_ships_owns(BC_LATE_TORPEDO_IDS + i));
+    }
+    /* No player's range has them. */
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++)
+        ASSERT_EQ(bc_object_id_to_slot(BC_LATE_TORPEDO_IDS + i), -1);
+    base->has_ship = false;
+    mission1();
+}
+
+/* The starbase keeps the way it was turned when it was made. */
+TEST(the_starbase_stays_as_it_was_turned)
+{
+    ASSERT(mission5());
+    bc_ship_state_t *ship = &g_peers.peers[BC_BASE_SLOT].ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    const bc_vec3_t fwd = ship->fwd, up = ship->up;
+    for (int i = 0; i < 30; i++)
+        bc_ship_follow_tick(ship, cls, bc_ship_engine_power(ship, cls), 0.1f);
+    ASSERT(bc_vec3_dist(fwd, ship->fwd) < 0.001f);
+    ASSERT(bc_vec3_dist(up, ship->up) < 0.001f);
+    g_peers.peers[BC_BASE_SLOT].has_ship = false;
+    mission1();
+}
+
 TEST(a_new_round_has_no_holes)
 {
     one_ship();
@@ -561,4 +605,6 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_has_no_seat_to_take);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
+    RUN(the_servers_own_numbers_never_meet);
+    RUN(the_starbase_stays_as_it_was_turned);
 TEST_MAIN_END()

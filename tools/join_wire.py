@@ -19,6 +19,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHECK = ("20", "21", "28")      # requests, answers, all of them in
 THEN = ("00", "01", "2a", "35")
 REQUESTS = 5                    # four rounds and the last, 0xFF
+WHOLE = ["20", "21"] * REQUESTS + ["28"], ["00", "01", "2a", "35"]
+
+
+def whole(run):
+    """Every message a join is made of is there, once and in its order."""
+    return bool(run) and all([m.split()[2][:2] for m in part] == want
+                             for part, want in zip(run, WHOLE))
 
 
 def join(messages):
@@ -46,8 +53,7 @@ def differences(stock, ours):
     for who in sorted(set(stock) | set(ours)):
         a, b = stock.get(who), ours.get(who)
         for name, run in (("the original", a), ("ours", b)):
-            asked = sum(m.split()[2].startswith("20") for m in run[0]) if run else 0
-            if asked != REQUESTS or not any(m.endswith(":35") for m in run[1]):
+            if not whole(run):
                 lacking.append(f"player {who}: no whole join on {name}")
         if not a or not b:
             continue
