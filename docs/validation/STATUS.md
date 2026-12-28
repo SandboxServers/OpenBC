@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 423 runs are on record.
+**25 of 344 checks are closed.** 435 runs are on record.
 
 ## By milestone
 
@@ -134,7 +134,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CLOAK-04 | Exhaust power or destroy device while hidden, repair and re-engage | Power exhausted while cloaked: both batteries empty at the same rates and the cloak drops after 166 s, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: a destroyed device, repair and engaging again, what others and a late joiner see |  |
 | CLOAK-05 | Cloak under lock with homing shot, beam and tractor active. Ram or take splash while hidden | A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire (scene cloakfire, enf1 to enf6, three pairs, build b4d7a10): hull loss alike on both screens. The first torpedo arrives about 1.9 s after it is fired and the cloak order came 1.8 to 2.1 s after, so it lands as the shields drop: it took the rear face on the original 1, 1 and 2 torpedoes and on ours 1, 0 and 1. Three pairs can neither confirm nor rule out a difference; our torpedo steering and hiding follow the reference. To do: the same with the order well before and well after an arrival, many times, with packets; a tractor held on a ship that cloaks; a ram and splash while hidden |  |
 | CLOAK-06 | Join during fade, fully hidden and appearing | Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: joining during the fade and while appearing, targeting |  |
-| FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start and release on one target: phasers on and off and the Sovereign shield falling, the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: repeats and release after switching targets |  |
+| FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Primary start, release, taps, a second press while held and a change of target while held, scene refire 1 to 3, twelve pairs (build 33fbb87): a change of target stops the phasers on both and they stay off with the button still down, and in the banks' own log the same banks start and stop at the same times within about 0.2 s (one run of the original had one more start). Versions 2 and 3 flag a step where the banks had emptied. The grader calls some single pairs different on the first shots, where the original's own runs differ. To do: a press on a second target inside the beam's arc (at 24 degrees off a Vor'cha's nose neither server fired), and secondary and tertiary |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships |  |
 | ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
@@ -264,18 +264,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| leave-ck2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| leave-ck3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| leave-rd1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| leave-rd2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| leave-rd3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| leave-aq1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-aq2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-aq3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-ak1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-ak2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-ak3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| leave-dq1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
 | leave-dq2 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
 | leave-dq3 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
 | leave-dk1 | JOIN-11 | 2026-12-28 | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
@@ -284,3 +272,15 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | leave-rq1 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
 | leave-rq2 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
 | leave-rq3 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
+| mf1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
+| mf2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
+| mf3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
+| mf4 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 15 steps, the first that differs is 'fire primary 1', 6 runs of the original |
+| mf5 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
+| mf6 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
+| mg1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 18 steps, 3 runs of the original |
+| mg2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 18 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| mg3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 18 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| mh1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
+| mh2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 19 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| mh3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
