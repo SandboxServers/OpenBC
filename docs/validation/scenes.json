@@ -566,5 +566,20 @@
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []},
       {"do": "drop Beta", "watch": 16, "answer": "gone", "look": "", "events": []}
     ]
+  }],
+  "holes": [{
+    "version": 1,
+    "about": "A late joiner onto a damaged hull (SPAWN-05): Alpha's shields stay down, Beta hits it, leaves and comes back. For wire.tsv with --tap: the 0x29 sent to the joiner. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "alert 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Alpha", "watch": 25, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}
+    ]
   }]
 }
