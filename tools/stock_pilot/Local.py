@@ -44,7 +44,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "sound", "often", "banks", "act",
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
          "join", "collisions")
 g_dOrders = {}
 g_iLine = 0
@@ -758,8 +758,30 @@ def MoveIn(pShip, fRadius, iAxis, iSide, iRow, fBest):
     return fBest
 
 
-# Part of a layer of the grid, four cells to a digit.
-def Cells(pShip, lLow, lHigh, iZ, iPart):
+# A point of the hull on a line that meets it, as three digits: how far along the
+# cell it is, across, forward and up, in sixteenths.
+def Surface(pShip, lFrom, lTo, lLow, lSize):
+    fNear, fFar = 0.0, 1.0
+    for i in range(6):
+        fHalf = (fNear + fFar) / 2
+        lMid = []
+        for j in range(3):
+            lMid.append(lFrom[j] + (lTo[j] - lFrom[j]) * fHalf)
+        if Hits(pShip, lFrom, lMid):
+            fFar = fHalf
+        else:
+            fNear = fHalf
+    sOut = ""
+    for j in range(3):
+        f = lFrom[j] + (lTo[j] - lFrom[j]) * fFar
+        iAt = int((f - lLow[j]) / lSize[j] * 16)
+        sOut = sOut + "%x" % max(0, min(15, iAt))
+    return sOut
+
+
+# Part of a layer of the grid, four cells to a digit. Into lFound, if it is not None,
+# go the points of the cells that are filled, in the same order.
+def Cells(pShip, lLow, lHigh, iZ, iPart, lFound):
     lSize = []
     for i in range(3):
         lSize.append((lHigh[i] - lLow[i]) / CELLS[i])
@@ -779,9 +801,17 @@ def Cells(pShip, lLow, lHigh, iZ, iPart):
                 lA = (fX - l[0], fY - l[1], fZ - l[2])
                 lB = (fX + l[0], fY + l[1], fZ + l[2])
                 # The game sees the hull from its outside only
-                if Hits(pShip, lA, lB) or Hits(pShip, lB, lA):
-                    iBits = iBits + 1
-                    break
+                if Hits(pShip, lA, lB):
+                    pass
+                elif Hits(pShip, lB, lA):
+                    lA, lB = lB, lA
+                else:
+                    continue
+                iBits = iBits + 1
+                if lFound is not None:
+                    lCell = (fX - x, fY - y, fZ - z)
+                    lFound.append(Surface(pShip, lA, lB, lCell, lSize))
+                break
             iCount = iCount + 1
             if iCount == 4:
                 lOut.append("%x" % iBits)
@@ -829,8 +859,15 @@ def Shapes():
                 "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
             g_lShape[2:4] = [7, 0]
         else:
+            lFound = None
+            if Order("points", "") == "1":
+                lFound = []
             Log("cells", iShip, iPlace, Cells(pShip, (-lBox[1], -lBox[3], -lBox[5]),
-                (lBox[0], lBox[2], lBox[4]), iPlace / iParts, iPlace % iParts))
+                (lBox[0], lBox[2], lBox[4]), iPlace / iParts, iPlace % iParts, lFound))
+            if lFound is not None:
+                sFound = string.join(lFound, "")
+                for i in range(0, len(sFound), 180):
+                    Log("points", iShip, iPlace, i / 180, sFound[i:i + 180])
             g_lShape[3] = iPlace + 1
             if g_lShape[3] == CELLS[2] * iParts:
                 pShip.SetDeleteMe(1)
