@@ -11,7 +11,8 @@ flown with, when a folder of --bins still holds them; otherwise with --bin.
 
 Step 3 is flown when steps 1 and 2 are complete. A scene without a halt limit in
 docs/validation/speed-limits.json gets one from its speed-1 undrawn runs first, by the rule
-there: 1.5 x the longest halt, up to the next 250, and no less than 750. A speed run that
+there: 1.5 x the longest halt, up to the next 250, and no less than 750; a run that halted over 5 s
+is a stall, not counted and flown again. A speed run that
 breaks its limit is flown again, up to 3 tries. Drawn fights take drawn slots, the others
 undrawn ones, so it can run beside the other sessions' fights. It deletes nothing.
 """

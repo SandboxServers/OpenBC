@@ -10,7 +10,7 @@ speed-scenes; the FOLDERs are searched for run.json.
 Only runs of the scene's newest version count, and only those that were made alike: the
 same pilot, helper, scripts and game. Of those sets of runs, the one that got furthest is
 shown; newer pilots beat older ones that got as far. A run is valid when it has every
-step, kept up, and was within its scene's limit. A valid run of step 2 or 3 is graded
+step, kept up, had no halt over 5 s, and was within its scene's limit. A valid run of step 2 or 3 is graded
 against the drawn runs of the same set on the same server, as compare_drawn.py does, and
 a speed run against the speed-1 undrawn ones where there are three.
 """
@@ -29,6 +29,7 @@ OUT = os.path.join(stock_controls.ROOT, "docs", "validation", "scene-steps.md")
 ALIKE = ("pilot", "helper", "client_scripts", "client_build", "reference_build")
 SERVERS = ("stock", "ours")
 LEAST, MOST = 3, 10
+STALL = 5000    # game ms: a longer halt while flying is a fault of the PC, not a run to count
 # Why a scene stays where it is, whatever is flown.
 NEVER = {"manual": "a person plays it at the screen"}
 # Why a scene stays at speed 1.
@@ -40,6 +41,10 @@ def step_of(about):
     if about.get("speed") and str(about["speed"]) != "1":
         return 3
     return 2 if about.get("no_draw") else 1
+
+
+def stalled(about):
+    return any(h is not None and h > STALL for h in (about.get("halt ms") or {}).values())
 
 
 def find_runs(folders):
@@ -61,6 +66,7 @@ def find_runs(folders):
                     or about.get("other", "client") != "client"):
                 continue        # a variant of the scene, not a rung of it
             valid = bool(steps) and about.get("kept up") is not False \
+                and not stalled(about) \
                 and not stock_controls.outside_limit(about) \
                 and not stock_controls.invalid(steps, scenes.SCENES[name][-1])
             key = (name, tuple(str(about.get(k)) for k in ALIKE))

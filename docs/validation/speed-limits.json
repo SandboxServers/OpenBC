@@ -1,11 +1,47 @@
 {
  "_": "Runs faster than real time (LAB-11). Per scene: the highest speed shown to give the same as speed 1, and the longest halt of a game while flying that runs at speed 1 show, with room (1.5 x the worst, up to the next 250), in game milliseconds. A run at speed outside them counts neither way. A scene that is not here has no limit, so none of its runs at speed count.",
- "controls": {"speed": 4, "halt_ms": 1250},
- "deaths": {"speed": 4, "halt_ms": 1500},
- "ram": {"speed": 4, "halt_ms": 1250},
- "arcs": {"speed": 4, "halt_ms": 1500},
- "shields": {"speed": 4, "halt_ms": 750},
- "match": {"speed": 2, "halt_ms": 1250},
- "cloaks": {"speed": 4, "halt_ms": 2500},
- "starbaseliving": {"speed": 4, "halt_ms": 750}
+ "controls": {
+  "speed": 4,
+  "halt_ms": 1250
+ },
+ "deaths": {
+  "speed": 4,
+  "halt_ms": 1500
+ },
+ "ram": {
+  "speed": 4,
+  "halt_ms": 1250
+ },
+ "arcs": {
+  "speed": 4,
+  "halt_ms": 1500
+ },
+ "shields": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "match": {
+  "speed": 2,
+  "halt_ms": 1250
+ },
+ "cloaks": {
+  "speed": 4,
+  "halt_ms": 2500
+ },
+ "starbaseliving": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "holes": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "starbasefires": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "leaving": {
+  "speed": 4,
+  "halt_ms": 1000
+ }
 }
