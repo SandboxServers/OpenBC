@@ -2802,5 +2802,392 @@
       {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
       {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
     ]
-  }]
+  }],
+ "torpedoleave": [
+  {
+   "version": 1,
+   "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -300 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "helm": [
+  {
+   "version": 1,
+   "about": "MOTION-01: Alpha goes from stop to half, full, stop, reverse, and from full ahead straight into reverse; Beta watches from the side. Not graded: compare the speed curves.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "60 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "fly 25",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly -25",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly -25",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "turns": [
+  {
+   "version": 1,
+   "about": "MOTION-02: Alpha pitches, yaws and rolls each way and all at once, standing and at full ahead; Beta watches. Not graded: compare the turn.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "60 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "turn 100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn -100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 -100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 -100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 60 60 60",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn -100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 -100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 -100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 60 60 60",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
