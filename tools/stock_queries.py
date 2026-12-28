@@ -2,8 +2,9 @@
 """What a server answers to the server browser's questions, on either server.
 
     python tools/stock_queries.py LAB --launcher openbc-play.exe --bin build-win \\
-        --server ours|stock --out DIR [--port PORT] [--system N] [--time MIN]
-        [--frags N] [--points] [--empty-only]
+        --server ours|stock --out DIR [--port PORT] [--system N] [--mission N]
+        [--time MIN]
+        [--frags N] [--kills] [--empty-only]
     python tools/stock_queries.py --compare STOCK_DIR OURS_DIR
 
 The questions are asked of the empty lobby, with original clients as they come and go
@@ -121,8 +122,9 @@ class Lobby(Table):
         a = self.a
         if a.server == "stock":
             self.dedi = self.start(stock_lab.dedi(
-                a.lab, self.path("server.log"), a.launcher, a.system, time=a.time,
-                frags=a.frags, **({"points": 1} if a.points else {})))
+                a.lab, self.path("server.log"), a.launcher, a.system, f"Mission{a.mission}",
+                time=a.time,
+                frags=a.frags, points=0 if a.kills else 1))
             if not self.dedi.state("hosting", 60):
                 self.__exit__()
                 raise SystemExit("the original server did not start")
@@ -131,17 +133,15 @@ class Lobby(Table):
         if a.time > 0:
             limits += ["--time-limit", str(a.time)]
         if a.frags > 0:
-            limits += ["--frag-limit", str(a.frags),
-                       "--score-limit" if a.points else "--kill-limit"]
-        elif a.points:
-            limits += ["--score-limit"]
+            limits += ["--frag-limit", str(a.frags)]
+        limits += ["--kill-limit" if a.kills else "--score-limit"]
         self.server = subprocess.Popen(
             [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")), "-p", str(a.port),
-             "--no-master", "--bind", "127.0.0.1",
+             "--no-master", "--bind", "127.0.0.1", "-n", "My Game",
              "--data", os.path.abspath(os.path.join(a.bin, "data", "vanilla-1.1")),
              "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
              "--log-file", self.path("server.log"), "-v", "--system", str(a.system),
-             "-m", "Multiplayer.Episode.Mission1.Mission1", *limits],
+             "-m", f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", *limits],
             cwd=ROOT, env=dict(os.environ, __COMPAT_LAYER="RunAsInvoker"),
             stdin=subprocess.DEVNULL, stdout=open(self.path("server.out"), "w"),
             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
@@ -230,9 +230,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=22101)
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--system", type=int, default=3)
+    ap.add_argument("--mission", type=int, choices=(1, 2, 3, 5), default=1)
     ap.add_argument("--time", type=int, default=-1)
     ap.add_argument("--frags", type=int, default=-1)
-    ap.add_argument("--points", action="store_true")
+    ap.add_argument("--kills", action="store_true", help="the limit is of kills")
     ap.add_argument("--empty-only", action="store_true")
     ap.add_argument("--out")
     a = ap.parse_args(argv)

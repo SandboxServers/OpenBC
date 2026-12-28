@@ -60,6 +60,20 @@ static const char *value_of(const u8 *query, int len, const char *key, int *valu
     return NULL;
 }
 
+const char *bc_gamespy_mission_name(const char *script, bool team)
+{
+    static const char *const stock[][2] = {
+        { "Mission1", "DM" }, { "Mission2", "TDM" },
+        { "Mission3", "UVN" }, { "Mission5", "DEF" },
+    };
+    const char *last = strrchr(script, '.');
+
+    last = last ? last + 1 : script;
+    for (size_t i = 0; i < sizeof(stock) / sizeof(stock[0]); i++)
+        if (strcmp(last, stock[i][0]) == 0) return stock[i][1];
+    return team ? "TDM" : "DM";
+}
+
 bool bc_gamespy_is_secure(const u8 *data, int len)
 {
     int vlen = 0;

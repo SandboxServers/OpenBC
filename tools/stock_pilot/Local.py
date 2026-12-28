@@ -13,7 +13,8 @@
 #   join=1        from the main menu, find a game on the LAN and join it: Join()
 #   time=N        time limit in minutes, when hosting
 #   frags=N       kills that end the round, when hosting
-#   points=1      the limit is of points (frags times 10000), not of kills
+#   points=1|0    the limit is of points (frags times 10000) or of kills; the
+#                 game's own choice is points
 #   team=N        0 or 1, in a team game
 #   at=X Y Z      where to put the ship when it appears
 #   face=random   which way the game turned it; else along the map's Y axis
@@ -1011,8 +1012,8 @@ def Finish(pMenus, iShip):
         pShared.SelectSystem(string.atoi(Order("system", "1")))
         pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
-        if Order("points", "0") == "1":
-            pShared.g_iUseScoreLimit = 1
+        if Order("points", ""):
+            pShared.g_iUseScoreLimit = string.atoi(Order("points", ""))
     if iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):

@@ -196,6 +196,16 @@ TEST(a_long_answer_is_split_before_1350)
     ASSERT(strstr(got.data[1], "\\final\\") != NULL);
 }
 
+TEST(missions_are_named_as_by_their_scripts)
+{
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission1.Mission1", false), "DM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission2.Mission2", true), "TDM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission3.Mission3", true), "UVN") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Multiplayer.Episode.Mission5.Mission5", true), "DEF") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Mods.Race", true), "TDM") == 0);
+    ASSERT(strcmp(bc_gamespy_mission_name("Race", false), "DM") == 0);
+}
+
 TEST(is_query_detection)
 {
     const u8 query[] = "\\basic\\";
@@ -862,6 +872,7 @@ TEST_MAIN_BEGIN()
     RUN(a_long_answer_is_split_before_1350);
     RUN(secure_is_answered_with_the_validation_alone);
     RUN(is_query_detection);
+    RUN(missions_are_named_as_by_their_scripts);
 
     /* Unit tests: secure challenge */
     RUN(is_secure_detection);
