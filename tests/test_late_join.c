@@ -566,6 +566,7 @@ TEST(the_starbase_stays_as_it_was_turned)
  * player's ship. A starbase that has burnt out is not there to take away. */
 TEST(a_restart_takes_the_starbase_away)
 {
+    one_ship();
     for (int burnt = 0; burnt < 3; burnt++) {
         ASSERT(mission5());
         g_game_ended = false;
@@ -607,6 +608,7 @@ TEST(a_restart_takes_the_starbase_away)
  * it fires on it, never that it stops, and no beam reaches it. */
 TEST(the_starbase_keeps_calling_a_cloaked_attacker)
 {
+    one_ship();
     ASSERT(mission5());
     g_game_ended = false;
     bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];

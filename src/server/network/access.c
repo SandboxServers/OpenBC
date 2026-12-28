@@ -2,6 +2,7 @@
 #include "openbc/log.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef _WIN32
@@ -13,7 +14,6 @@
 #  include <netdb.h>
 #endif
 
-#define BANS_MAX 256
 #define NAME_MAX_LEN 253
 
 typedef struct {
@@ -22,8 +22,8 @@ typedef struct {
     char name[NAME_MAX_LEN + 1];        /* "" for a line that was an address */
 } ban_t;
 
-static ban_t g_bans[BANS_MAX];
-static int   g_ban_count;
+static ban_t *g_bans;
+static int    g_ban_count, g_ban_room;
 static u32   g_looked;                  /* the file whose names were last looked up */
 
 static bool look_up(const char *name, u8 part[4])
@@ -81,13 +81,15 @@ static char *next_line(FILE *f, char *line, int size)
 
 void bc_ban_refresh(const char *path, bool may_look_up)
 {
-    static ban_t before[BANS_MAX];
-    int had = g_ban_count;
-    memcpy(before, g_bans, sizeof(before[0]) * (size_t)had);
-    g_ban_count = 0;
-
     FILE *f = path ? fopen(path, "r") : NULL;
-    if (!f) return;
+    if (!f) {
+        g_ban_count = 0;
+        return;
+    }
+    ban_t *before = g_bans;
+    int had = g_ban_count;
+    g_bans = NULL;
+    g_ban_count = g_ban_room = 0;
 
     char buf[NAME_MAX_LEN + 8], *line;
     u32 mark = 2166136261u;             /* FNV-1a of the lines: has the file changed? */
@@ -99,7 +101,17 @@ void bc_ban_refresh(const char *path, bool may_look_up)
     bool look = may_look_up && mark != g_looked;
 
     rewind(f);
-    while (g_ban_count < BANS_MAX && (line = next_line(f, buf, sizeof(buf))) != NULL) {
+    while ((line = next_line(f, buf, sizeof(buf))) != NULL) {
+        if (g_ban_count == g_ban_room) {
+            int room = g_ban_room ? g_ban_room * 2 : 64;
+            ban_t *grown = realloc(g_bans, sizeof(*grown) * (size_t)room);
+            if (!grown) {
+                LOG_ERROR("net", "Ban list: no memory past %d entries", g_ban_count);
+                break;
+            }
+            g_bans = grown;
+            g_ban_room = room;
+        }
         ban_t *ban = &g_bans[g_ban_count];
         memset(ban, 0, sizeof(*ban));
         if (dotted(line, ban->part)) {
@@ -120,6 +132,7 @@ void bc_ban_refresh(const char *path, bool may_look_up)
         g_ban_count++;
     }
     fclose(f);
+    free(before);
     if (look) g_looked = mark;
 }
 

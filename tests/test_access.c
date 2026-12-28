@@ -109,6 +109,21 @@ TEST(a_connect_waits_for_no_name)
     remove(BANLIST);
 }
 
+TEST(a_long_list_is_read_whole)
+{
+    FILE *f = fopen(BANLIST, "wb");
+    ASSERT(f != NULL);
+    for (int i = 0; i < 1000; i++) fprintf(f, "10.0.%d.%d\n", i / 250, i % 250 + 1);
+    fclose(f);
+    bc_ban_set_lookup(NULL);
+    bc_ban_refresh(BANLIST, true);
+    bc_ban_refresh(BANLIST, false);         /* and read again over itself */
+    remove(BANLIST);
+    ASSERT(bc_ban_listed(address(10, 0, 0, 1)));
+    ASSERT(bc_ban_listed(address(10, 0, 3, 250)));
+    ASSERT(!bc_ban_listed(address(10, 0, 4, 1)));
+}
+
 TEST(no_file_bans_nobody)
 {
     ASSERT(listed("127.0.0.2\n", address(127, 0, 0, 2)));
@@ -141,6 +156,7 @@ TEST_MAIN_BEGIN()
     RUN(a_host_name_bans_its_address);
     RUN(only_what_can_be_a_name_is_looked_up);
     RUN(a_connect_waits_for_no_name);
+    RUN(a_long_list_is_read_whole);
     RUN(no_file_bans_nobody);
     RUN(the_password_is_compared_without_regard_to_case);
     RUN(no_password_takes_anything);
