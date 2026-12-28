@@ -42,6 +42,7 @@ NOT_SERVED_ENDS = (".log", ".bmp", ".jpg", ".dmp", ".new")
 OWN_SETTINGS = (b"game path=", b"data path=", b"captain name", b"player name", b"game name",
                 b"password", b"direct join address", b"display device=")
 QUALIFY = ("controls", "deaths", "ram")     # scenes with a known verdict: MATCHED
+EACH = 6        # runs a machine flies of each, the least tools/group_judge.py judges
 
 
 def clean_options(data):
@@ -173,9 +174,6 @@ exit /b 1
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
 SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show")      # numbers a kit may set
-
-
-NO_COMPARISON = "NO COMPARISON"      # as tools/stock_controls.py has it
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -481,19 +479,6 @@ def register(state, args):
             "tools": store.add(tools_files(ROOT)), "game": game}
 
 
-def grade(reference, run):
-    """The verdict on one run held against runs of the original, as tools/compare_drawn.py
-    judges a faster clock against speed 1: a run at speed also has to keep its scene's
-    limit. Where the runs cannot be held against each other, with why."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import compare_drawn
-    verdict, report = compare_drawn.grade(reference, run)
-    if verdict == NO_COMPARISON:
-        why = [x for x in report.splitlines() if x.startswith(NO_COMPARISON)]
-        return why[-1] if why else verdict
-    return verdict
-
-
 def would_be(state, game, programs, scenes_flown):
     """What run.json would say, of all the grader wants alike, for a fight of these
     programs on the game copy the workers fetch: {key: value or, for scene, {scene: it}}."""
@@ -527,17 +512,29 @@ def would_be(state, game, programs, scenes_flown):
 
 def references(reference, scene):
     """The runs of the original to hold a scene against, and those left out: a run that
-    itself halted longer than the scene allows says nothing about another."""
+    itself halted longer than the scene allows says nothing about another. reference: the
+    folders they lie in."""
     with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
               encoding="utf-8") as f:
         limit = json.load(f).get(scene, {}).get("halt_ms")
     counted, left_out = [], []
-    for folder in sorted(glob.glob(os.path.join(reference or "", f"*-{scene}-stock-*"))) \
-            if reference else []:
-        halts = wire.read_json(os.path.join(folder, "run.json"), {}).get("halt ms") or {}
-        worst = max((x for x in halts.values() if x is not None), default=0)
-        (left_out if limit and worst > limit else counted).append(folder)
+    for where in [reference] if isinstance(reference, str) else reference or []:
+        for folder in sorted(glob.glob(os.path.join(where, f"*-{scene}-stock-*"))):
+            halts = wire.read_json(os.path.join(folder, "run.json"), {}).get("halt ms") or {}
+            worst = max((x for x in halts.values() if x is not None), default=0)
+            (left_out if limit and worst > limit else counted).append(folder)
     return counted, left_out
+
+
+def too_few(scene, counted, halted):
+    """What is wrong with a scene's reference, None if it is enough."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import group_judge
+    if len(counted) >= group_judge.LEAST_REFERENCE:
+        return None
+    return (f"{scene}: {len(counted)} runs of the original to hold it against, "
+            f"{group_judge.LEAST_REFERENCE} are needed"
+            + (f" ({len(halted)} more halted too long to count)" if halted else ""))
 
 
 def unlike(expected, reference):
@@ -546,9 +543,9 @@ def unlike(expected, reference):
     out = []
     for scene, name in expected["scene"].items():
         found, halted = references(reference, scene)
-        if len(found) < 3:
-            out.append(f"{scene}: {len(found)} runs of the original there, 3 are needed"
-                       + (f" ({len(halted)} more halted too long to count)" if halted else ""))
+        few = too_few(scene, found, halted)
+        if few:
+            out.append(few)
             continue
         for folder in found:
             about = wire.read_json(os.path.join(folder, "run.json"), {})
@@ -559,46 +556,38 @@ def unlike(expected, reference):
     return out
 
 
-def judge(runs, reference, speed=1, again=None):
-    """What a new machine's runs say: every one held against the original's runs flown on
-    this PC at speed 1. A run that does not match is flown once more before it counts, as
-    any odd fight in the lab is; both are listed. runs: {(scene, server): [folders]};
-    again(keys) flies one run for each and returns them alike. ([lines], trusted); trusted
-    is None where the runs cannot be judged at all, which says nothing about the machine."""
-    lines, good, odd, theirs, unjudged = [], True, [], {}, []
-
-    def one(key, run):
-        verdict = grade(theirs[key[0]], run)
-        lines.append(f"{key[0]} {key[1]} at speed {speed}: {verdict} ({run})")
-        if verdict.startswith(NO_COMPARISON):
-            unjudged.append(run)
-        return verdict == "MATCHED"
-
+def judge(runs, reference, speed=1):
+    """What a new machine's runs say: all of one scene on one server held together against
+    all runs of the original flown on this PC, as tools/group_judge.py does. Nothing is
+    flown again: dropping the odd run would hide what is measured. runs: {(scene, server):
+    [folders]}. ([lines], trusted); trusted is None where nothing shows a difference and
+    not all could be judged, which says nothing about the machine."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import group_judge
+    lines, verdicts = [], []
     for scene in QUALIFY:
-        theirs[scene], halted = references(reference, scene)
-        lines += [f"{scene}: not counted, halted too long: {x}" for x in halted]
-        if len(theirs[scene]) < 3:
-            lines.append(f"{scene}: no three runs of the original from this PC to hold it "
-                         "against: it cannot be trusted")
-            good = False
+        theirs, halted = references(reference, scene)
+        lines += [f"{scene}: of the original, not counted for halting too long: {x}"
+                  for x in halted]
+        few = too_few(scene, theirs, halted)
+        if few:
+            lines.append(few)
+            verdicts.append(None)
             continue
         for server in wire.SERVERS:
             found = runs.get((scene, server), [])
-            if len(found) < 3:
-                lines.append(f"{scene} {server}: not all runs came back")
-                good = False
-            odd += [(scene, server) for run in found if not one((scene, server), run)]
-    if unjudged:        # flying more would not help
-        return lines, None
-    if odd:
-        more = again(odd) if again else {}
-        for key in odd:
-            if not more.get(key):
-                lines.append(f"{key[0]} {key[1]}: not flown again")
-                good = False
-            elif not one(key, more[key].pop(0)):
-                good = False
-    return lines, None if unjudged else good
+            verdict, said = group_judge.judge(theirs, found) if found else (
+                group_judge.TOO_FEW, ["TOO FEW: no run came back"])
+            lines += [f"{scene} {server} at speed {speed}: {verdict}", *said]
+            if verdict == group_judge.NO_COMPARISON and any(
+                    "not the same" in x or "both servers" in x for x in said):
+                verdict = None      # not the machine's doing
+            verdicts.append(verdict and verdict == group_judge.MATCHED)
+            if verdict == group_judge.DIFFERENT:
+                verdicts.append(group_judge.DIFFERENT)
+    if group_judge.DIFFERENT in verdicts:
+        return lines, False
+    return lines, None if None in verdicts else all(verdicts)
 
 
 def fleet_report(args):
@@ -637,9 +626,9 @@ def qualify(args):
                     done["folders"][-1])
         return runs
 
-    keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS for _ in range(3)]
-    lines, good = judge(fly(keys, ""), args.reference, args.speed,
-                        lambda odd: fly(odd, "again-"))
+    keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS
+            for _ in range(EACH)]
+    lines, good = judge(fly(keys, ""), args.reference, args.speed)
     print(*lines, sep="\n")
     if good is None:
         print(f"{args.name} could not be judged: what it says of its trust is left as it was")
@@ -730,7 +719,8 @@ def main(argv=None):
             arg("--port", type=int, default=wire.PORT))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
             arg("--drawn", action="store_true"),
-            arg("--reference", help="folder of runs on the original flown on this PC"))
+            arg("--reference", action="append",
+                help="a folder of runs on the original flown on this PC; more than once"))
     a = ap.parse_args(argv)
 
     if a.do == "scheduler":

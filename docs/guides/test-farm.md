@@ -107,7 +107,7 @@ tried on a machine.
 
 `qualify` first holds the programs and the game copy against the reference runs (scene,
 pilot, helper, the game's scripts and executables): where they differ, nothing is flown.
-Runs that cannot be compared are not flown again and leave the machine's trust as it was.
+Runs that cannot be compared leave the machine's trust as it was.
 
 ## What comes back from every machine
 
@@ -230,12 +230,13 @@ servers, and those of this PC's original:
 
     python tools/farm/farm.py qualify KITCHEN --state S --bin BIN --out OUT --reference RUNS
 
-It flies `controls`, `deaths` and `ram` three times on each server on that machine and
-grades every run against three runs of the original flown on this PC at speed 1, in
-`RUNS` (folders `*-controls-stock-*` and so on, same programs and runner), as
-`compare_drawn.py` judges a faster clock. Without those it is never trusted. A run that
-does not match is flown once more before it counts (points scatter on the original too);
-both are listed.
+It flies `controls`, `deaths` and `ram` six times on each server on that machine. The six
+of one scene and server are held together against all runs of the original in `RUNS`
+(folders `*-controls-stock-*` and so on, same programs and runner, flown on this PC at
+speed 1; give `--reference` more than once for several folders), as
+`tools/group_judge.py` does. It needs 20 such runs of each scene, not counting any that
+halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than six runs
+that can be judged, is not trusted.
 
 Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says
 nothing about speed 1, and the other way round. `machine trusted` in `run.json` goes by

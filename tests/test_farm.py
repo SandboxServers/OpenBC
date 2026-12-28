@@ -1057,26 +1057,13 @@ def test_qualify_asks_first():
         assert expected["client_scripts"] and len(expected["client_build"].split()) == 1
         ref = os.path.join(tmp, "ref")
         for scene, name in expected["scene"].items():
-            for n in (1, 2, 3):
+            for n in range(20):
                 wire.write_json(os.path.join(ref, f"r{n}-{scene}-stock-client", "run.json"),
                                 {**expected, "scene": name})
         assert farm.unlike(expected, ref) == []
         differ = farm.unlike({**expected, "helper": "other"}, ref)
         assert differ and all("not the same helper" in x for x in differ), differ
-        assert "3 are needed" in farm.unlike(expected, tmp)[0]
-
-        runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
-        real = farm.grade
-        try:
-            farm.grade = lambda *a: "NO COMPARISON: not the same helper"
-
-            def again(odd):
-                raise AssertionError("flown again")
-
-            lines, good = farm.judge(runs, ref, 1, again)
-            assert good is None and "not the same helper" in lines[0]
-        finally:
-            farm.grade = real
+        assert "20 are needed" in farm.unlike(expected, tmp)[0]
 
 
 def test_telemetry():
@@ -1226,28 +1213,35 @@ def test_tidy():
 
 
 def test_qualify():
+    import group_judge
     with tempfile.TemporaryDirectory() as tmp:
         lines, good = farm.judge({}, None)
-        assert not good and len(lines) == len(farm.QUALIFY)
+        assert good is None and len(lines) == len(farm.QUALIFY), "nothing to hold it against"
         for scene in farm.QUALIFY:
-            for n in (1, 2, 3):
+            for n in range(group_judge.LEAST_REFERENCE):
                 os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
-        runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
-        real = farm.grade
+        runs = {(s, v): [f"{s}-{v}"] * farm.EACH for s in farm.QUALIFY for v in wire.SERVERS}
+        real = group_judge.judge
+
+        def says(odd, verdict, why=""):
+            group_judge.judge = lambda ref, found: (
+                (verdict, [why]) if found[0] == odd else ("MATCHED", []))
+
         try:
-            farm.grade = lambda *a: "MATCHED"
-            assert farm.judge(runs, tmp)[1]
-            assert not farm.judge(runs, None)[1], "nothing of this PC to hold it against"
-            assert not farm.judge({**runs, ("ram", "ours"): ["a"]}, tmp)[1]
-            farm.grade = lambda ref, run: "INCONCLUSIVE" if run == "b" else "MATCHED"
-            assert not farm.judge(runs, tmp)[1]
-            flew = lambda run: lambda odd: {k: [run] * odd.count(k) for k in odd}
-            lines, good = farm.judge(runs, tmp, 4, flew("d"))
-            assert good and sum("INCONCLUSIVE" in x for x in lines) == 6, "both are listed"
-            assert not farm.judge(runs, tmp, 4, flew("b"))[1], "odd twice is a difference"
-            assert not farm.judge(runs, tmp, 4, lambda odd: {})[1]
+            says(None, None)
+            assert farm.judge(runs, tmp)[1] is True
+            assert farm.judge({**runs, ("ram", "ours"): []}, [tmp])[1] is False
+            says("ram-ours", "TOO FEW")
+            assert farm.judge(runs, tmp)[1] is False
+            says("ram-ours", "NO COMPARISON", "NO COMPARISON: not the same helper: a | b")
+            assert farm.judge(runs, tmp)[1] is None
+            says("ram-ours", "NO COMPARISON", "NO COMPARISON: a group has no run to judge")
+            assert farm.judge(runs, tmp)[1] is False
+            says("deaths-stock", "DIFFERENT")
+            lines, good = farm.judge(runs, tmp, 4)
+            assert good is False and "deaths stock at speed 4: DIFFERENT" in lines
         finally:
-            farm.grade = real
+            group_judge.judge = real
 
 
 def test_show():
