@@ -11,7 +11,7 @@ again. With --names the three are called so and nobody leaves before the end. Th
 packets go through a relay into wire.tsv. --read lists, for each receiver,
 every transport message about players: 0 (who is who), 4 (boot), 5 (gone). steps.json
 has what the server browser is told in between. With --waiting the first comes and takes
-no ship for half a minute, the second comes and flies, and only then the first takes one:
+no ship for half a minute (--alone), the second comes and flies, and only then the first takes one:
 steps.json has the ships' numbers as each client is told them. LAB3 is another lab, for the third
 client's copy. Addresses inside the messages are not printed: they are this PC's own.
 """
@@ -116,8 +116,11 @@ def waiting(table, a):
     if not alpha.state("choosing", 60):
         table.found["Alpha did not get in"] = True
     table.found["alone from"] = time.time()
-    table.watch(30)
+    table.watch(a.alone)
+    alpha.poll()
     table.found["alone to"] = time.time()
+    table.found["Alpha still in ship selection"] = alpha.in_state("choosing")
+    table.found["browser after the wait"] = browser(a.port)
     beta = client("Beta", "127.0.0.2", "client2", SOVEREIGN, "0 15 0")
     if not beta.state("flying", 60):
         table.found["Beta did not get in"] = True
@@ -151,6 +154,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--names", help="of the three, with commas")
     ap.add_argument("--waiting", action="store_true")
+    ap.add_argument("--alone", type=float, default=30, help="seconds of --waiting alone")
     ap.add_argument("--read", nargs="+")
     a = ap.parse_args()
     if a.read:
