@@ -96,7 +96,14 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
             os.mkdir(path)
             seen = world(i) if world else {}            # what every screen listed
             if seen is not None:
+                if any(r["do"] == "join Gamma" for r in scenes.SCENES[name][0]["steps"]):
+                    seen = {"views": ("alpha", "beta", "server", "gamma"), **seen}
                 test_world_check.run(path, **seen)
+                # over the time of those records
+                each = test_world_check.SECONDS / max(1, len(steps))
+                steps = [{**s, "began": test_world_check.T0 + i * each,
+                          "ended": test_world_check.T0 + (i + 1) * each}
+                         for i, s in enumerate(steps)]
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
