@@ -114,8 +114,11 @@ class StockGame:
 
     def end(self):
         # The launcher waits for the game: end it with everything it started.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
-                       capture_output=True, check=False)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                           capture_output=True, check=False)
+        else:               # only the tests run here, and have no launcher in between
+            self.process.kill()
         self.process.wait()
         self.keep_device()
         self.log.close()

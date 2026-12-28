@@ -177,8 +177,14 @@ def rates(folder):
     return found
 
 
+def behind(pictures, games, wanted):
+    """The games that did not hand over their pictures in time, those with none counted
+    among them: a run kept up only if every game it started is known to have."""
+    return {n: pictures.get(n) for n in games if pictures.get(n, 0) < 0.95 * wanted}
+
+
 def end(program):
-    if game_clock.SPEED != 1:       # behind the launcher: end what it started too
+    if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
                        capture_output=True, check=False)
     program.terminate()
@@ -503,11 +509,12 @@ def run(a):
                                 for f in g.lines if f[2] == "error"]
         if about["speed"]:
             about["pictures"] = rates(a.out)
-            slow = {n: r for n, r in about["pictures"].items()
-                    if r < 0.95 * float(about["no_draw"])}
-            about["kept up"] = bool(about["pictures"]) and not slow
+            slow = behind(about["pictures"],
+                          [os.path.splitext(os.path.basename(g.frames))[0] for g in games],
+                          float(about["no_draw"]))
+            about["kept up"] = bool(games) and not slow
             if not about["kept up"]:
-                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no pictures counted'}")
+                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:

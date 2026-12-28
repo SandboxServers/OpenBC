@@ -270,6 +270,8 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
      (points(1461), points(1698)), INCONCLUSIVE),
     ("hull a little lower", "shields", SHIELDS, hull(90.5, 90.5, 90.5, 90.5, 90.5), (),
      MATCHED),
+    ("95 percent of hull left against 1", "shields", hull(95, 95, 95, 95, 95, 95, 95, 95),
+     hull(1, 1, 1, 1, 1, 1, 1, 1), (), DIFFERENT),
     ("half of the hull damage", "shields", SHIELDS, hull(96, 96, 96, 96, 96, 96, 96, 96), (),
      DIFFERENT),
     ("damage where the original has none", "shields", SHIELDS,
@@ -537,6 +539,12 @@ def main():
         Game.__exit__ = kept
     check("a run whose first game fails to close ends the others", len(closed), 3)
     check("and is still recorded", [len(done), bool(about)], [len(SHIELDS), True])
+
+    pictures, games = {"dedi": 120.0, "alpha": 119.0, "beta": 40.0}, ["dedi", "alpha", "beta"]
+    check("every game in time", stock_controls.behind(dict(pictures, beta=118.0), games, 120), {})
+    check("a slow game is named", stock_controls.behind(pictures, games, 120), {"beta": 40.0})
+    check("and one with nothing counted",
+          stock_controls.behind({"dedi": 120.0, "alpha": 119.0}, games, 120), {"beta": None})
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
