@@ -117,7 +117,11 @@ static bool bears(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_vec3_t local = { bc_vec3_dot(off, bc_vec3_cross(ship->fwd, ship->up)),
                         bc_vec3_dot(off, ship->fwd), bc_vec3_dot(off, ship->up) };
     bc_vec3_t d = bc_vec3_sub(local, ss->position);
-    if (bc_vec3_len(d) > fminf(BC_TRACTOR_REACH, ss->max_damage_distance)) return false;
+    /* The original keeps a projector's charge at its maximum and lets the beam reach as
+     * far as that allows, and no further than the projector's own distance. */
+    f32 charge = ss->max_charge > 0.0f ? ss->max_charge : 1.0f;
+    if (bc_vec3_len(d) > fminf(BC_TRACTOR_REACH * charge, ss->max_damage_distance))
+        return false;
 
     f32 ahead = bc_vec3_dot(d, ss->forward);
     if (ahead <= 0.0f) return false;

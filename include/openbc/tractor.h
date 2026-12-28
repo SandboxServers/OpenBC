@@ -14,7 +14,7 @@
  * its player holds; ship->tractor_beam is the projector whose beam is on, if any does
  * reach. The beam comes back by itself when it can, for as long as the target is held. */
 
-#define BC_TRACTOR_REACH      500.0f  /* no beam is longer, whatever its data says */
+#define BC_TRACTOR_REACH      500.0f  /* per unit of the projector's full charge */
 #define BC_TRACTOR_START      0.05f   /* of the main battery, to put a beam on */
 #define BC_TRACTOR_KEEP       0.01f   /* of the main battery, to keep it on */
 #define BC_TRACTOR_TOW_SPEED  3.0f    /* most a target is drawn in, units a second */

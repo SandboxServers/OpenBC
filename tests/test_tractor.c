@@ -200,6 +200,25 @@ TEST(cloaks_and_blind_sensors_end_a_beam)
     ASSERT(!pull(STEP));
 }
 
+/* The Nebula's aft projector reaches 700, past the 500 of a charge of one. */
+TEST(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance)
+{
+    const bc_ship_class_t *nebula = bc_registry_find_ship(&g_reg, 4);
+    ASSERT(nebula);
+    static bc_ship_state_t me, it;
+    bc_ship_init(&me, nebula, 3, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&it, nebula, 3, bc_make_ship_id(1), 1, 1);
+    bc_ship_assign_subsystem_ids(&me, nebula);
+    static const f32 astern[2] = { 690.0f, 720.0f };
+    for (int i = 0; i < 2; i++) {
+        it.pos = (bc_vec3_t){ 0.0f, -astern[i], 0.0f };
+        ASSERT(bc_tractor_hold(&me, nebula, it.object_id, CENTRE));
+        bool on = bc_tractor_tick(&me, nebula, &it, nebula, STEP, NULL, NULL);
+        ASSERT(on == (i == 0));
+        bc_tractor_release(&me);
+    }
+}
+
 TEST(ships_have_their_base_sensor_range)
 {
     ASSERT(bc_registry_find_ship(&g_reg, 1)->sensor_range == 2000.0f);    /* Akira */
@@ -314,6 +333,7 @@ TEST_MAIN_BEGIN()
     RUN(main_battery_starts_and_ends_a_beam);
     RUN(beam_takes_power_only_while_it_is_on);
     RUN(cloaks_and_blind_sensors_end_a_beam);
+    RUN(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance);
     RUN(ships_have_their_base_sensor_range);
     RUN(sensors_see_a_target_by_range_power_condition_nebula_and_cloak);
     RUN(broken_system_does_not_work);
