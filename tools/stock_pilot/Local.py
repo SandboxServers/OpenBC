@@ -1210,6 +1210,30 @@ def Named(pShip, sName):
     return None
 
 
+# The bow on the other ship, the top as near the map's up as that allows, and no spin
+# left over from an earlier turn.
+def Face(pShip, pOther):
+    vTo = pOther.GetWorldLocation()
+    vTo.Subtract(pShip.GetWorldLocation())
+    fLong = vTo.Length()
+    fX, fY, fZ = vTo.x / fLong, vTo.y / fLong, vTo.z / fLong
+    fUp = (0.0, 0.0, 1.0)
+    if fZ > 0.9 or fZ < -0.9:
+        fUp = (0.0, 1.0, 0.0)
+    fDot = fX * fUp[0] + fY * fUp[1] + fZ * fUp[2]
+    vAhead = App.TGPoint3()
+    vAhead.SetXYZ(fX, fY, fZ)
+    vUp = App.TGPoint3()
+    vUp.SetXYZ(fUp[0] - fDot * fX, fUp[1] - fDot * fY, fUp[2] - fDot * fZ)
+    vUp.Unitize()
+    vStill = App.TGPoint3()
+    vStill.SetXYZ(0.0, 0.0, 0.0)
+    pShip.SetTargetAngularVelocityDirect(vStill)
+    pShip.SetAngularVelocity(vStill, App.PhysicsObjectClass.DIRECTION_WORLD_SPACE)
+    pShip.AlignToVectors(vAhead, vUp)
+    pShip.UpdateNodeOnly()
+
+
 # One thing a player can do, done as the game's own keys and menus do it.
 #   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
 #   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
@@ -1223,6 +1247,7 @@ def Named(pShip, sName):
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
+#   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
@@ -1297,6 +1322,12 @@ def Act(pShip, sWhat, lArgs):
                                       vAt.y + string.atof(lArgs[2]),
                                       vAt.z + string.atof(lArgs[3]))
                 pShip.UpdateNodeOnly()
+                return "done"
+        return "no such ship"
+    elif sWhat == "face":
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                Face(pShip, pOther)
                 return "done"
         return "no such ship"
     elif sWhat == "fly":
