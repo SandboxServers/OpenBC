@@ -8,40 +8,91 @@ void bc_torpedo_mgr_init(bc_torpedo_mgr_t *mgr)
     memset(mgr, 0, sizeof(*mgr));
 }
 
-int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr,
-                      i32 shooter_id, int shooter_slot,
-                      i32 target_id,
-                      bc_vec3_t pos, bc_vec3_t vel_dir, f32 speed,
-                      f32 damage, f32 damage_radius,
-                      f32 lifetime, f32 guidance_life,
-                      f32 max_angular)
+/* Direction to where the target will be when a torpedo gets there. */
+static bc_vec3_t lead(bc_vec3_t from, f32 speed, const bc_torpedo_target_t *target)
 {
-    /* Find free slot */
+    f32 time = speed > 0.0f ? bc_vec3_dist(target->point, from) / speed : 0.0f;
+    bc_vec3_t vel = bc_vec3_add(target->vel, bc_vec3_scale(target->accel, 0.5f * time));
+    bc_vec3_t there = bc_vec3_add(target->point, bc_vec3_scale(vel, time));
+    return bc_vec3_normalize(bc_vec3_sub(there, from));
+}
+
+/* Turn a unit vector toward another by at most limit radians. */
+static bc_vec3_t turn_to(bc_vec3_t dir, bc_vec3_t want, f32 limit)
+{
+    f32 along = bc_vec3_dot(dir, want);
+    bc_vec3_t side = bc_vec3_sub(want, bc_vec3_scale(dir, along));
+    f32 across = bc_vec3_len(side);
+    f32 angle = atan2f(across, along);
+    if (angle <= limit) return want;
+    if (across < 1e-6f) {       /* straight behind: any way round will do */
+        bc_vec3_t axis = fabsf(dir.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
+                                             : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        side = bc_vec3_cross(dir, axis);
+        across = bc_vec3_len(side);
+    }
+    return bc_vec3_normalize(bc_vec3_add(
+        bc_vec3_scale(dir, cosf(limit)),
+        bc_vec3_scale(side, sinf(limit) / across)));
+}
+
+int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
+                      int shooter_slot, i32 target_id, bc_vec3_t aim,
+                      const bc_torpedo_target_t *target,
+                      bc_vec3_t pos, bc_vec3_t dir, f32 speed)
+{
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
-        if (!mgr->torpedoes[i].active) {
-            bc_torpedo_t *t = &mgr->torpedoes[i];
-            t->active = true;
-            t->shooter_id = shooter_id;
-            t->shooter_slot = shooter_slot;
-            t->target_id = target_id;
-            t->pos = pos;
-            t->vel = vel_dir;
-            t->speed = speed;
-            t->damage = damage;
-            t->damage_radius = damage_radius;
-            t->lifetime = lifetime;
-            t->guidance_life = guidance_life;
-            t->max_angular = max_angular;
-            mgr->count++;
-            return i;
-        }
+        bc_torpedo_t *t = &mgr->torpedoes[i];
+        if (t->active) continue;
+        bool guided = kind->max_angular_accel > 0.0f &&
+                      kind->guidance_lifetime > 0.0f;
+        if (!guided && target)
+            dir = lead(pos, speed, target);
+
+        t->active = true;
+        t->shooter_slot = shooter_slot;
+        t->target_id = target ? target_id : -1;
+        t->aim = aim;
+        t->last_seen = target ? target->point : pos;
+        t->pos = pos;
+        t->dir = dir;
+        t->speed = speed;
+        t->damage = kind->damage;
+        t->damage_radius = kind->damage_radius_factor;
+        t->lifetime = kind->lifetime > 0.0f ? kind->lifetime
+                                            : BC_TORPEDO_LIFETIME_SEC;
+        t->guidance = guided
+                    ? kind->guidance_lifetime * BC_TORPEDO_GUIDANCE_FACTOR : 0.0f;
+        t->guidance_left = t->guidance;
+        t->max_turn = kind->max_angular_accel * BC_TORPEDO_TURN_FACTOR;
+        mgr->count++;
+        return i;
     }
     return -1; /* full */
 }
 
+static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
+                  void *user_data)
+{
+    bc_torpedo_target_t target;
+    if (t->target_id < 0 || t->guidance_left <= 0.0f) return;
+    if (get_target && get_target(t->target_id, t->aim, &target, user_data)) {
+        if (target.cloaked) {
+            target.point = t->last_seen;
+            target.vel = target.accel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+        }
+        t->last_seen = target.point;
+        if (bc_vec3_dist(target.point, t->pos) > 1e-3f)
+            t->dir = turn_to(t->dir,
+                             lead(t->pos, t->speed, &target),
+                             t->guidance_left / t->guidance * t->max_turn * dt);
+    }
+    t->guidance_left -= dt;
+}
+
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
-                      f32 hit_radius,
                       bc_torpedo_target_fn get_target,
+                      bc_torpedo_meet_fn meet,
                       bc_torpedo_hit_fn on_hit,
                       void *user_data)
 {
@@ -51,51 +102,19 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
         bc_torpedo_t *t = &mgr->torpedoes[i];
         if (!t->active) continue;
 
-        /* Homing: turn velocity toward target */
-        if (t->target_id >= 0 && t->guidance_life > 0.0f && get_target) {
-            bc_vec3_t target_pos;
-            if (get_target(t->target_id, &target_pos, user_data)) {
-                bc_vec3_t to_target = bc_vec3_normalize(
-                    bc_vec3_sub(target_pos, t->pos));
-
-                /* Blend velocity toward target by max angular rate */
-                f32 max_turn = t->max_angular * dt;
-                bc_vec3_t desired = bc_vec3_normalize(
-                    bc_vec3_add(
-                        bc_vec3_scale(t->vel, 1.0f),
-                        bc_vec3_scale(to_target, max_turn)));
-                t->vel = desired;
-            }
-            t->guidance_life -= dt;
-        }
-
-        /* Advance position */
-        t->pos = bc_vec3_add(t->pos, bc_vec3_scale(t->vel, t->speed * dt));
-
-        /* Check hit: distance to target */
-        if (t->target_id >= 0 && get_target) {
-            bc_vec3_t target_pos;
-            if (get_target(t->target_id, &target_pos, user_data)) {
-                f32 dist = bc_vec3_dist(t->pos, target_pos);
-                if (dist < hit_radius) {
-                    /* HIT */
-                    if (on_hit) {
-                        on_hit(t->shooter_slot, t->target_id,
-                               t->damage, t->damage_radius,
-                               t->pos, user_data);
-                    }
-                    t->active = false;
-                    mgr->count--;
-                    continue;
-                }
-            }
-        }
-
-        /* Decrement lifetime */
+        steer(t, dt, get_target, user_data);
+        bc_vec3_t from = t->pos;
+        t->pos = bc_vec3_add(from, bc_vec3_scale(t->dir, t->speed * dt));
         t->lifetime -= dt;
-        if (t->lifetime <= 0.0f) {
+
+        i32 ship_id = -1;
+        bc_vec3_t point = t->pos;
+        bool hit = meet && meet(t->shooter_slot, from, t->pos, &ship_id, &point,
+                                user_data);
+        if (hit || t->lifetime <= 0.0f) {
             t->active = false;
             mgr->count--;
         }
+        if (hit && on_hit) on_hit(t, ship_id, point, user_data);
     }
 }

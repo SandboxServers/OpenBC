@@ -2,8 +2,6 @@
 
 Complete catalog of timing-critical constants in the Bridge Commander multiplayer protocol. An implementation must honor these values to avoid client timeouts, desyncs, or network flooding.
 
-**Clean room statement**: This document describes timing behavior as observable through packet capture analysis, keepalive interval measurement, and retry pattern observation. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Connection Management
@@ -22,12 +20,12 @@ Complete catalog of timing-critical constants in the Bridge Commander multiplaye
 
 | Constant | Value | Notes |
 |----------|-------|-------|
-| **Update rate** | **Every frame** | No timer — one peer updated per tick via round-robin index rotation |
-| **Effective rate** | **~10 Hz per ship** | Result of frame rate (~30fps) divided by peer count |
+| **Update interval, near** | **0.1 seconds** | The viewer's own ship and ships less than 170 units from it |
+| **Update interval, farther** | **0.2 / 0.5 / 1.0 seconds** | From 170 / 228 / 343 units |
 | **Forced absolute position** | **1.0 seconds** | Full position write every 1.0s (prevents delta drift) |
 | **Subsystem budget** | **10 bytes per tick** | Round-robin subsystem health serialization budget |
 
-The StateUpdate rate is NOT a fixed timer. The server sends one StateUpdate per frame, rotating through connected peers. With 3 players at 30fps, each player receives ~10 updates/second.
+The server checks every frame, for each player and ship, whether an update is due. The number of players changes the interval only over a modem. See [force-update timing](../wire-formats/stateupdate-wire-format/13-force-update-timing.md).
 
 ---
 
@@ -36,11 +34,13 @@ The StateUpdate rate is NOT a fixed timer. The server sends one StateUpdate per 
 | Constant | Value | Notes |
 |----------|-------|-------|
 | **Initial retransmit interval** | **1.0 seconds** | First retransmit after 1.0s with no ACK |
-| **Retransmit step (additive mode)** | **1.0 seconds** | Interval increases by 1.0s per retry, capped at 5.0s |
-| **Max retransmit count** | **9** | Drop message after 9th retry |
+| **Retransmit step (additive mode)** | **1.0 seconds** | Interval increases by 1.0s per retry; after 5.0s it starts again at 1.0s |
+| **Max ACK sends** | **9** | An ACK is forgotten after that. Messages have no such limit |
 | **Max UDP send buffer** | **512 bytes** | Maximum single UDP datagram payload |
 | **Max UDP recv buffer** | **32,768 bytes** | Receive buffer size |
-| **Unreliable message max age** | **360.0 seconds** | Drop stale unreliable messages after 6 minutes |
+| **Message max age** | **360.0 seconds** | A message not acknowledged for 6 minutes is given up; the peer stays |
+| **Fragment size** | **412 bytes** | Longer messages are split, header included |
+| **Max wait for goodbyes** | **15.0 seconds** | A host or client that leaves waits this long for the ACK |
 
 ### Retransmit Modes
 
@@ -49,12 +49,10 @@ Three retransmit backoff strategies are used for different message types:
 | Mode | Behavior | Retry sequence (seconds) |
 |------|----------|-------------------------|
 | Fixed | Constant 1.0s interval | 1, 1, 1, 1, 1, 1, 1, 1, 1 |
-| Additive | +1.0s per retry, cap 5.0s | 1, 2, 3, 4, 5, 5, 5, 5, 5 |
+| Additive | +1.0s per retry, cap 5.0s | 1, 2, 3, 4, 5, 1, 2, 3, 4 |
 | Exponential | Double each retry (from base) | 1, 1, 3, 5, 9, 17, 33, ... |
 
-**Fixed mode** total time to drop: ~9 seconds (9 retries × 1.0s)
-**Additive mode** total time to drop: ~35 seconds (1+2+3+4+5+5+5+5+5)
-**Exponential mode** total time to drop: ~75 seconds (grows rapidly)
+Game messages use the additive mode. No mode has a retry limit: only the age ends it.
 
 ---
 
@@ -95,7 +93,7 @@ These are not protocol constants but practical requirements derived from the con
 | Requirement | Derived From | Consequence of Violation |
 |-------------|-------------|------------------------|
 | Send data at least every 45s | Peer timeout = 45s | Server disconnects client |
-| ACK reliable messages within 9s | Max retransmit count × fixed interval | Server gives up and may disconnect |
+| ACK reliable messages | Resent until acknowledged | The same messages come again and again; the server never disconnects for it |
 | Process StateUpdates at ~10Hz | Server sends at frame rate / peer count | Stale position data, rubber-banding |
 
 ### Server Must...

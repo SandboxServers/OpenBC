@@ -28,6 +28,6 @@ labels: enhancement
 
 - [ ]
 
-## Clean Room Notes
+## Protocol Notes
 
 <!-- Does this touch protocol or game logic? If so, which docs in docs/ are relevant? -->

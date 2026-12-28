@@ -20,11 +20,11 @@
 - [ ] `make test` passes (all suites)
 - [ ]
 
-## Clean Room Compliance
+## Sources
 
-<!-- Confirm that no original BC source, decompiled code, or binary data was referenced. -->
+<!-- Where do any protocol or game rules come from? Docs, packet captures, measurements, game scripts. -->
 
-- [ ] All protocol/game logic derived from `docs/` or observable wire behavior only
+-
 
 ## Issue
 

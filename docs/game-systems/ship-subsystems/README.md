@@ -5,8 +5,6 @@ This document has been decomposed into focused chapters for faster lookup and lo
 
 This document defines how ship subsystems are organized, serialized in the wire protocol, and how health data maps to byte positions in StateUpdate flag 0x20 messages.
 
-**Clean room statement**: This specification is derived from observable network behavior (packet captures), the game's shipped Python scripting API, and hardpoint script analysis. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 

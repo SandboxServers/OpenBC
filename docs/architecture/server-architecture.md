@@ -6,7 +6,7 @@
 
 ## 1. Goals
 
-OpenBC is a fully open-source, mod-extensible multiplayer server for Star Trek: Bridge Commander. It replaces all original STBC content -- binary, scripts, and data files -- with clean-room implementations while maintaining wire-protocol compatibility with stock BC 1.1 clients.
+OpenBC is a fully open-source, mod-extensible multiplayer server for Star Trek: Bridge Commander. It replaces all original STBC content -- binary, scripts, and data files -- with its own implementations while maintaining wire-protocol compatibility with stock BC 1.1 clients.
 
 **Design principles:**
 - **Protocol-first**: The client is a protocol endpoint. Compatibility means speaking the wire protocol correctly.

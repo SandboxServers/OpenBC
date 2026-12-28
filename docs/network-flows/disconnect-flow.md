@@ -5,9 +5,8 @@ Observed and inferred behavior of the Bridge Commander 1.1 player disconnect pro
 **Date**: 2026-02-17
 **Method**: Packet capture with decryption (AlbyRules stream cipher), Python mission script analysis
 **Trace corpus**: 2,648,271 lines / 136MB combat session (3 players, 34 minutes), plus 4,343-line loopback session
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler tables. All formats are derived from observable wire data or readable Python source.
-
 **Update 2026-02-19**: A graceful disconnect has been captured in a stock-dedi loopback trace. The transport disconnect type is **0x05** (DisconnectMessage), verified on the wire. See Section 7 for the complete verified disconnect sequence.
+**Update 2026-12-27**: What the other players are told is now measured: two stock clients on a stock server, one leaves and comes back, three runs with the same result (scene `late`). Sections 2, 4 and 5 were guesses before and have been rewritten. Neither 0x14 nor 0x17 is sent for a leaver.
 
 ---
 
@@ -19,10 +18,10 @@ Player disconnects in Bridge Commander follow a detect-cleanup-notify pattern:
 2. **Cleanup**: The server removes the player's game objects and internal state
 3. **Notification**: The server sends cleanup messages to all remaining clients so they can update their UI and game world
 
-Three cleanup opcodes are sent to remaining clients:
-- **0x14** (DestroyObject) — removes the player's ship from the game world
-- **0x17** (DeletePlayerUI) — removes the player from the scoreboard
-- **0x18** (DeletePlayerAnim) — displays a "Player X has left" notification
+The remaining clients are told in this order:
+- **transport 0x05**, the leaver's own goodbye passed on (or **0x04**, a boot, after a timeout): takes the player off the list
+- **0x18** (DeletePlayerAnim): shows the "Player X has left" text
+- **0x06** (ObjectExploding), **0x36** (score) and the events of any lost ship: the ship explodes and counts as a death without a killer
 
 ---
 
@@ -61,53 +60,19 @@ The server sends a boot message to the target peer, then performs the same clean
 
 ---
 
-## 2. Cleanup Messages to Remaining Clients
+## 2. Messages to the Remaining Clients
 
-After detecting a disconnect, the server sends three messages (all using reliable delivery) to every remaining client.
+### 2.1 The Goodbye (Transport 0x05) or Boot (Transport 0x04)
 
-### 2.1 DestroyObject (Opcode 0x14)
+The host passes the goodbye on to every other player, numbered and repeated until acknowledged like the introductions: `[player number][ip:4]`. After a timeout there is no goodbye to pass on, and it sends everybody a boot instead: `[reason 1 = timed out][player number]`.
 
-Removes the disconnected player's ship from the game world.
+A client whose own number is in it, or the host's (1) in a goodbye, leaves the game. For any other number it takes that player off its list, and deletes the entry 15 seconds later **by number**. A player who comes back sooner must therefore have a different number.
 
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode = 0x14
-1       4     i32     object_id     (the disconnected player's ship network ID)
-```
+### 2.2 The Ship
 
-The client receiving this message removes the specified object from its game world. If the object is a ship, it is marked as dead and removed from rendering.
+If the leaver has a ship, the host destroys its hull. Everything after that is as in any death without a killer: ObjectExploding (0x06), the score message (0x36) with one more death for the leaver, and the events of the systems that were on the repair list. The wreck burns for its usual 5 to 15 seconds. There is no DestroyObject (0x14).
 
-**Trace note**: Opcode 0x14 was observed once in the combat trace, but for a combat-related ship destruction, not a disconnect. No disconnect-triggered 0x14 was captured.
-
-### 2.2 DeletePlayerUI (Opcode 0x17)
-
-Removes the disconnected player from the client's scoreboard and player list.
-
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      opcode = 0x17
-1       var   stream  connection_id + cleanup_data
-```
-
-The client receiving this message removes the specified player's entry from all UI elements (scoreboard, player list, team roster).
-
-**Trace note**: Opcode 0x17 was observed 6 times in the combat trace and 1 time in the loopback trace, but **all instances occurred at join time**, not at disconnect. This suggests the opcode serves double duty — removing stale player slot entries when a slot is being reused by a new player joining.
-
-### Hex Dump: DeletePlayerUI at Join Time (Packet #20)
-
-```
-Server -> Client (Peer#1), embedded in 39-byte packet:
-  [msg 2] Reliable seq=2304: opcode 0x17 (DeletePlayerUI)
-  0000: 17 66 08 00 00 F1 00 80 00 00 00 00 00 91 07 00  |.f..............|
-  0010: 00 02                                              |..|
-
-  17 bytes of player UI cleanup data
-  Sent immediately after MISSION_INIT (0x35) in the same packet
-```
-
-This is the only wire-observed instance of opcode 0x17. It appears at join time, paired with the MISSION_INIT message. The same format would be sent at disconnect time to remove the departing player.
+A player without a ship just goes: neither 0x18 nor a death.
 
 ### 2.3 DeletePlayerAnim (Opcode 0x18)
 
@@ -124,7 +89,7 @@ The client receiving this message creates a temporary floating text element disp
 
 **Client crash risk**: The stock client performs **no validation** on the TGL resource lookup result before passing it to a string conversion function. If `data/TGL/Multiplayer.tgl` is missing, corrupt, or does not contain the `"Delete Player"` entry, the client will crash with an access violation. The same vulnerability exists in the "New Player" join notification handler, which uses the same TGL file but looks up the `"New Player"` entry. An OpenBC reimplementation must validate TGL lookup results in both paths. See [../wire-formats/delete-player-anim-wire-format.md](../wire-formats/delete-player-anim-wire-format.md) for details.
 
-**Trace note**: 0 instances of opcode 0x18 were observed in either trace, consistent with no player disconnects occurring.
+Sent before the explosion, and only if the leaver had a ship (or its wreck still burns).
 
 ---
 
@@ -159,7 +124,7 @@ def DeletePlayerHandler(TGObject, pEvent):
 
 2. **Connection guard**: The handler only runs if the network is still connected. During game-end scenarios where the network is being torn down, it skips cleanup to preserve the final scoreboard for the end-game dialog. This prevents a race condition where the score display is corrupted during shutdown.
 
-3. **Minimal cleanup**: Only `RebuildPlayerList()` is called. The Python layer does not need to remove game objects (the engine handles that via opcodes 0x14/0x17/0x18 before the Python handler fires).
+3. **Minimal cleanup**: Only `RebuildPlayerList()` is called. The Python layer does not need to remove game objects (the host does that by destroying the ship).
 
 ---
 
@@ -173,37 +138,21 @@ Reconstructed from protocol structure, script behavior, and transport layer obse
 Time 0s:     Player stops sending packets (network failure, crash, etc.)
              Server continues sending StateUpdates and keepalives
 
-Time ~12s:   First missed keepalive cycle
-Time ~24s:   Second missed keepalive cycle
-Time ~36s:   Third missed keepalive cycle
+Time ~45s:   Server detects the timeout and tells the remaining clients (all reliable):
 
-Time ~45s:   Server detects timeout
-             Server begins cleanup:
+             1. Transport 0x04: boot, reason 1, with the player's number
+             2. 0x18: "Player X has left"
+             3. 0x06: the ship explodes
+             4. 0x36: one more death for the leaver
+             5. 0x06: events of systems that were on the repair list
 
-             1. Sends opcode 0x14 (DestroyObject) to all remaining clients
-                - Removes the disconnected player's ship from the game world
-                - Reliable delivery, requires ACK from each client
-
-             2. Sends opcode 0x17 (DeletePlayerUI) to all remaining clients
-                - Removes the player from the scoreboard and player list
-                - Reliable delivery
-
-             3. Sends opcode 0x18 (DeletePlayerAnim) to all remaining clients
-                - Creates "Player X has left" floating text notification
-                - Reliable delivery
-
-             4. Python DeletePlayerHandler fires on remaining clients:
-                - Calls RebuildPlayerList() to update the UI
-                - Score dictionaries preserved (player can rejoin with same score)
-
-             5. Server removes player from its internal state
-                - Frees the player slot (available for new connections)
-                - Cleans up network peer entry
+             The clients call RebuildPlayerList(); the leaver is off the list.
+             The seat is free at once, the number not for 15 seconds.
 ```
 
 ### 4.2 Graceful Disconnect
 
-Same as timeout, but the transport 0x05 DisconnectMessage triggers cleanup immediately instead of waiting ~45 seconds. See Section 7 for the verified wire sequence.
+Same as timeout, but at once, and with the goodbye (0x05) passed on in place of the boot. See Section 7 for the verified wire sequence.
 
 ### 4.3 Boot/Kick
 
@@ -213,27 +162,21 @@ Same as timeout, but triggered by the host sending a boot message to the target 
 
 ## 5. Implementation Notes
 
-### 5.1 Cleanup Opcode Ordering
+### 5.1 Player Numbers and Seats
 
-The three cleanup opcodes (0x14, 0x17, 0x18) should be sent in order:
-1. **First** destroy the ship (0x14) — so the game world is updated
-2. **Then** remove from UI (0x17) — so the scoreboard reflects the change
-3. **Last** show notification (0x18) — cosmetic feedback to remaining players
+A player's number (`GetNetID()`, in chat, scores, the ship's create message and the first byte of each packet) is not the seat. The original gives out 2 to 126, always the next free one, and frees a number 15 seconds after its player left. In the recorded runs the second player was 3, left, and came back as 4. The ship's object ID follows the **seat** and was the same as before.
 
-All three use reliable delivery, so each must be ACK'd by every remaining client.
+OpenBC does the same with 2 to 110; those refused at the door get 111 to 126.
 
-### 5.2 Score Persistence on Rejoin
+### 5.2 Score on Rejoin
 
-The original Python scripts explicitly preserve score dictionaries when a player disconnects. This means:
-- When player "Alice" disconnects with 3 kills, her score entry stays in the dictionary
-- When "Alice" reconnects, the `SCORE_MESSAGE` (0x37) sent to her will include her preserved score
-- Other players will see her score restored on the scoreboard
+The scripts keep the score of a player who leaves, "if the player rejoins, his score will be preserved". They keep it by number, though, and a returning player has a new one, so on the original the score starts at zero again.
 
-A reimplementation should preserve this behavior. Do NOT clear scores on disconnect.
+OpenBC does what was meant and gives a returning player the old score back, by name. This differs from the original on purpose (decided 2026-12-27).
 
-### 5.3 DeletePlayerUI at Join Time
+### 5.3 DeletePlayerUI (0x17)
 
-Opcode 0x17 is sent at both join and disconnect times. At join time, it appears to clear any stale UI entries from the player slot being reused. An implementation should handle 0x17 gracefully regardless of whether the target player is currently displayed.
+Sent when a player joins, with the event code for a new player, to everybody. It has never been seen at a leave.
 
 ### 5.4 Timeout Value
 
@@ -300,7 +243,7 @@ After ACK retransmission stops:
 \heartbeat\0\gamename\bcommander\statechanged\1
 ```
 
-Sent to the master server at 81.205.81.173:27900. The `statechanged=1` field signals that the server's player count has changed.
+Sent to the master server at 81.205.81.173:27900. This is the message the original sends once when the host closes its game. It is not sent when a player leaves.
 
 ### 7.4 Complete Timeline
 
@@ -323,8 +266,8 @@ Sent to the master server at 81.205.81.173:27900. The `statechanged=1` field sig
 
 - A reimplementation should handle the disconnect message arriving **multiplexed** with other transport messages in the same packet. Process all messages in the packet normally — ACKs, data messages, then the disconnect.
 - The server should ACK the disconnect (it's a reliable low-type message) but does NOT need to retransmit the ACK 7 times. The stock behavior of endless retransmission is the ACK-outbox bug, not intentional protocol design.
-- After processing the disconnect, trigger the same cleanup path as a timeout disconnect (destroy ship, remove from scoreboard, notify remaining clients, update GameSpy).
-- The `statechanged=1` GameSpy heartbeat should be sent after cleanup completes.
+- After processing the disconnect, trigger the same cleanup path as a timeout disconnect (pass the goodbye on, tell of the leaver, lose the ship).
+- Send no GameSpy heartbeat when a player leaves. `statechanged=1` belongs to closing the server.
 
 ---
 
@@ -333,10 +276,10 @@ Sent to the master server at 81.205.81.173:27900. The `statechanged=1` field sig
 | Property | Value |
 |----------|-------|
 | Disconnect detection | Timeout (~45s), graceful (transport 0x05), or kick |
-| Cleanup messages | 0x14 (DestroyObject) + 0x17 (DeletePlayerUI) + 0x18 (DeletePlayerAnim) |
-| Cleanup delivery | All reliable (ACK required from each remaining client) |
+| Messages to the others | transport 0x05 (or 0x04 after a timeout), 0x18, then the ship's end: 0x06, 0x36 |
+| Delivery | All reliable (ACK required from each remaining client) |
 | Python behavior | RebuildPlayerList() only; scores preserved for rejoin |
-| Score persistence | By design — scores survive disconnect/reconnect |
-| DeletePlayerUI dual use | Sent at both join time (clear stale slot) and disconnect time |
+| Score persistence | Meant to survive, but kept under the old number: a returning player starts at zero. OpenBC gives it back |
+| DeletePlayerUI (0x17) | Only at a join |
 | Trace evidence | **Graceful disconnect captured** (2026-02-19, stock-dedi loopback, transport 0x05) |
 | Primary source | Wire trace verification + readable Python mission scripts |

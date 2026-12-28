@@ -1,0 +1,851 @@
+#!/usr/bin/env python3
+"""Try everything a player can do in a game, with original clients, and compare.
+
+    python tools/stock_controls.py LAB --launcher openbc-play.exe --bin build-win \\
+        --server ours --out ours/
+    python tools/stock_controls.py LAB --launcher openbc-play.exe --bin build-win \\
+        --server stock --out stock/
+    python tools/stock_controls.py --compare stock/ ours/ --scatter stock2/ stock3/
+
+An original client, Alpha, does one thing after another. The other player, Beta, is
+a second original client (--other client) or an OpenBC bot (--other bot). After each
+step it is written down what both see of both ships. Run on the original server and
+on ours, the two results should be the same. What is done and what has to come of it is
+in docs/validation/scenes.json, see scenes.py. LAB is described in stock_lab.py; the
+second client is a third copy of the game in it, client2.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenes                                               # noqa: E402
+import slow_link                                            # noqa: E402
+import stock_lab                                            # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 22101          # the original's own; the launcher can give it another
+BOT_SHIPS = {3: "galaxy", 5: "sovereign"}
+
+# The game never sets whether a system tells the others that it goes on or off, except
+# for the phasers (docs/validation/original-defects.md), so for all others that is by
+# chance. Where the phasers are in the power list of the ships of the scenes:
+ANNOUNCED = {"Alpha": 3, "Beta": 7}
+
+# A scene in which that decides what happens: the step, who looks at whom, the place of
+# the system in the power list, and what has to happen when it was kept back. A run is
+# held only against runs of the original in which the same was announced.
+KINDS = {"shields": {
+    "do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1,
+    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}}
+
+
+def fight(alpha, ended, until):
+    """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
+    end up close by with its torpedoes spent, and take minutes to a kill."""
+    while time.time() < until:
+        after = time.time()
+        alpha.order(do="attack", target="Beta")
+        event = alpha.wait(lambda f: ended(f) or
+                           f[2] == "ship" and f[3] == "Beta" and f[14] == "1" and
+                           float(f[1]) > after, until - after)
+        if event is None or event[2] == "state":
+            return event
+        alpha.order(do="hold", target="Beta")
+        over = alpha.wait(ended, 3)
+        if over:
+            return over
+        alpha.act("selfdestruct")
+        over = alpha.wait(ended, 22)    # the count, the explosion and the next ship
+        if over:
+            return over
+    return None
+
+
+def digest(*paths):
+    """A short mark for the contents of files and folders, None if one is not there."""
+    mark = hashlib.sha256()
+    for path in paths:
+        if not os.path.exists(path):
+            return None
+        files = [path] if os.path.isfile(path) else sorted(
+            os.path.join(folder, name) for folder, _, names in os.walk(path)
+            for name in names)
+        for file in files:
+            with open(file, "rb") as f:     # the same with either kind of line end
+                mark.update(f.read().replace(b"\r\n", b"\n") + b"\0")
+    return mark.hexdigest()[:12]
+
+
+def facts(a, data):
+    """What a line in runs.csv needs to know about a run."""
+    helper = "none"
+    if a.launcher:
+        helper = str(digest(a.launcher, os.path.join(os.path.dirname(a.launcher),
+                                                     "openbc-clock.dll")))
+        helper += ", own clock" if a.own_clock else ""
+    ours = a.server == "ours"
+    copies = {a.copy, *(["client2"] if a.other == "client" else [])}
+    build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
+    return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+            "server": a.server, "other": a.other, "records": RECORDS,
+            "link": a.link, "minimized": a.minimize,
+            "client_build": " ".join(sorted({str(digest(os.path.join(a.lab, x, "stbc.exe")))
+                                             for x in copies})),
+            "openbc_build": f"{a.build} {build}".strip() if ours else None,
+            "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
+            "data": digest(data) if ours else None,
+            "pilot": digest(stock_lab.PILOT), "helper": helper}
+
+
+def end(program):
+    program.terminate()
+    try:
+        program.wait(20)
+    except subprocess.TimeoutExpired:
+        program.kill()
+        program.wait()
+
+
+def close_all(closers):
+    """Run each of these, whatever the others do: a game or a server left behind holds
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
+    stopped = None
+    for close in closers:
+        try:
+            close()
+        except BaseException as error:
+            print(f"closing failed: {error!r}")
+            if not isinstance(error, Exception):
+                stopped = stopped or error
+    return stopped
+
+
+def run(a):
+    os.makedirs(a.out)
+    path = lambda name: os.path.join(a.out, name)
+    env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
+    os.environ.pop("OPENBC_GAME_PORT", None)
+    if a.port != PORT:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+    stock_lab.FIRST_WINDOW = 2 * a.lane
+    stock_lab.MINIMIZE = a.minimize
+    os.environ.pop("OPENBC_CLOCK_KEEP_ALL", None)
+    if a.own_clock:
+        os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
+    games, programs, links = [], [], []
+
+    def start(game, own="127.0.0.1"):
+        # Inside this PC only, or Windows asks about every new copy. An original
+        # server takes one player from each address.
+        os.environ["OPENBC_GAME_ADDRESS"] = own
+        game.doing(f"{a.scene}: starting", server)
+        game.together = games
+        game.__enter__()
+        games.append(game)
+        return game
+
+    def program(name, *options):
+        exe = os.path.abspath(os.path.join(a.bin, name))
+        out = open(path(name + ".out"), "w", encoding="utf-8")
+        programs.append(subprocess.Popen([exe, *options], cwd=ROOT, env=env, stdout=out,
+                                         stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL))
+
+    def watch(seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            for game in games:
+                game.poll()
+            time.sleep(0.1)
+
+    data = os.path.join(a.bin, "data", "vanilla-1.1")       # a build kept with its data
+    if not os.path.isdir(data):
+        data = os.path.join(ROOT, "data", "vanilla-1.1")
+    data = os.path.abspath(data)
+    done = []
+    server = "ORIGINAL" if a.server == "stock" else "OPENBC"
+    about = facts(a, data)
+    scene = scenes.SCENES[a.scene][-1]
+    setup = scene["setup"]
+    system, mission, limits = setup["map"], setup["mission"], setup["limits"]
+
+    def pilot(name):
+        return dict(name=name, do="hold", **setup[name])
+
+    def join_beta():
+        if a.other == "client":
+            beta = start(stock_lab.client(a.lab, path("beta.log"), a.launcher,
+                                          copy="client2", **pilot("Beta")), "127.0.0.2")
+            if not beta.state("flying", 40):
+                raise SystemExit("Beta got no ship")
+            return beta
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{a.port}", "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.2", "--name", "Beta",
+                "--ship", BOT_SHIPS[setup["Beta"]["ship"]],
+                "--pos", setup["Beta"]["at"].replace(" ", ","), "--behavior", "idle", "--weapons", "none",
+                "--track", path("beta.tsv"), "--capture", path("messages.txt"), "-v",
+                *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
+        return None
+    try:
+        if a.server == "ours":
+            program("openbc-server.exe", "-p", str(a.port), "--no-master",
+                    "--bind", "127.0.0.1", "--data", data,
+                    "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
+                    "--record", path("sent.tsv"), "--system", str(system),
+                    "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                    *(["--time-limit", str(limits["time"])] if "time" in limits else []),
+                    *(["--frag-limit", str(limits["frags"])] if "frags" in limits
+                      else []))
+            time.sleep(1)
+        else:
+            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
+                                        mission=mission, **limits))
+            if not dedi.state("hosting", 40):
+                raise SystemExit("the original server did not start")
+        if a.link:                              # the players go through it, the server not
+            link = a.port + 500
+            links.append(slow_link.Link(link, a.port, *a.link).__enter__())
+            os.environ["OPENBC_GAME_PORT"] = str(link)
+        alpha = start(stock_lab.client(a.lab, path("alpha.log"), a.launcher,
+                                       copy=a.copy, **pilot("Alpha")))
+        if not alpha.state("flying", 40):
+            raise SystemExit("Alpha got no ship")
+        beta = join_beta() if "Beta" in scene["players"] else None
+        watch(5)
+        sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
+
+        for rule in scene["steps"]:
+            what, seconds = rule["do"], rule["watch"]
+            marks = {n: len(g.lines) for n, g in sides.items()}
+            for g in games:
+                g.doing(f"{a.scene}: {what}", server)
+                g.window.update()
+            words = what.split()
+            if words[0] == "restart":
+                # Only the host has a button for it; to ours the first player is that.
+                answer = (alpha if a.server == "ours" else dedi).act("restart")
+            elif "until the round is over" in what:
+                began = time.time()
+                ended = lambda f, after=began: (f[2] == "state" and
+                                                f[3] == "round over" and
+                                                float(f[1]) > after)
+                if words[0] == "fight":
+                    over = fight(alpha, ended, began + 1200)
+                else:
+                    over = alpha.wait(ended, 90)
+                print(f"after {time.time() - began:.1f} s")
+                answer = "over" if over else "never over"
+            elif words[0] == "join":
+                beta = join_beta()
+                sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
+                marks["beta"] = 0           # a bot has no game to look into
+                answer = "joined"
+            elif words[0] == "leave":
+                beta.act("quit", 3)         # killed, it would stay in the game a while
+                try:
+                    beta.process.wait(20)
+                except subprocess.TimeoutExpired:
+                    print("Beta did not quit by itself")
+                beta.__exit__()
+                games.remove(beta)
+                sides = {"alpha": alpha}
+                answer = "left"
+            elif words[0] == "do":
+                alpha.order(do=words[1], target="Beta")
+                answer = "ordered"
+                if len(words) > 2:
+                    lost = lambda f, n=words[3], after=time.time(): (
+                        f[2] == "ship" and f[3] == n and f[14] == "1" and
+                        float(f[1]) > after)
+                    answer = "lost" if alpha.wait(lost, 150) else "never lost"
+                    alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "beta":
+                answer = beta.act(" ".join(words[1:]))
+            else:
+                answer = alpha.act(what)
+            watch(seconds)
+            step = {"what": what, "answer": answer}
+            for n, g in sides.items():
+                new = g.lines[marks[n]:]
+                ships = {}
+                for name in ("Alpha", "Beta"):
+                    gear, ship = g.last("gear", name), g.last("ship", name)
+                    if ship and len(ship) < SHIP_ROW:
+                        ship = None         # cut off: none of it can be trusted
+                    # A row stays the last one when no more come: how old it is, and
+                    # whose ship it was, tell whether it says anything about now.
+                    ships[name] = {"gear": gear[4] if gear else None,
+                                   "hull": ship[12] if ship else None,
+                                   "shields": ship[13] if ship else None,
+                                   "at": [float(x) for x in ship[6:9]] if ship else None,
+                                   "id": ship[4] if ship else None,
+                                   "player": ship[5] if ship else None,
+                                   "age": time.time() - float(ship[1]) if ship else None,
+                                   "dead": ship[14] if ship else None}
+                scores, place = g.last("scores"), g.last("map")
+                state, players = g.last("state"), g.last("players")
+                step[n] = {"silent": time.time() - float(g.lines[-1][1]) if g.lines else None,
+                           "ships": ships, "scores": scores[3] if scores else None,
+                           "state": state[3] if state else None,
+                           "map": place[3] if place else None,
+                           "players": players[3] if players else None,
+                           "messages": [f[3:] for f in new if f[2] == "message"],
+                           "errors": [f[3] for f in new if f[2] == "error"]}
+            done.append(step)
+            print(f"{what}: {answer}")
+        crashes = sum(g.crashes() for g in games)
+        print(f"{crashes} crash reports")
+    finally:
+        stopped = close_all([g.__exit__ for g in reversed(games)]
+                            + [lambda p=p: end(p) for p in programs]
+                            + [link.__exit__ for link in links])
+        with open(path("steps.json"), "w", encoding="utf-8") as f:
+            json.dump(done, f, indent=1)
+        # The pilot makes the original's host step over errors of its scripts.
+        about["host_errors"] = [f[3] for g in games if g.role == "dedi"
+                                for f in g.lines if f[2] == "error"]
+        with open(path("run.json"), "w", encoding="utf-8") as f:
+            json.dump(about, f, indent=1)
+        if stopped:
+            raise stopped
+
+
+# Grading. Three things have to be right, and each is judged by itself: the run is valid,
+# what the scene is about happened, and the numbers are the original's.
+MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
+INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
+SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
+SCREENS = ("alpha", "beta")
+ORIGINALS = 3       # runs of the original it takes to know what it does alike every time
+SILENCE = 10.0      # seconds; a pilot writes about every ship once a second
+# A ship's row is older than this only when no more come: in the recordings up to
+# 27 December 2026 the rows of a live ship were never 3 s apart.
+FRESH = 5.0
+RECORDS = 2         # what run.json and steps.json hold; 2: the age and owner of each row
+FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+SHIP_ROW = 16       # the columns of a pilot's row about a ship
+# How far the same ship may be from where an original had it: at rest, and under way
+# (see together). The original's own runs of a scene put a ship at rest in one place.
+AT_REST, UNDER_WAY, A_SECOND = 3.0, 7.3, 7.0
+
+
+def health(s):
+    """Every ship's hull and shields on a screen, in percent."""
+    out = {}
+    for name, ship in s["ships"].items():
+        hull = {"*": "100", "-": None}.get(ship["hull"], ship["hull"])
+        if hull is not None:
+            out[f"{name}'s hull"] = float(hull)
+        for i, x in enumerate((ship["shields"] or "").split(",")):
+            if x:
+                out[f"{name}'s shield {i}"] = float(x)
+    return out
+
+
+def tally(s):
+    """The score list on a screen: for each of SCORES, {number of player or team: value}."""
+    return {name: {int(n): int(v) for n, _, v in (x.partition(":") for x in part.split(","))}
+            if part else {}
+            for name, part in zip(SCORES, (s["scores"] or "").split(" "))}
+
+
+def number(s, name):
+    """A player's number, None if the player is not in the game."""
+    for player in (s["players"] or "").split(","):
+        n, _, who = player.partition(":")
+        if who == name:
+            return int(n)
+    return None
+
+
+def present(scene):
+    """The players who are in the game at each step of a scene."""
+    there = set(scene["players"])
+    for rule in scene["steps"]:
+        words = rule["do"].split()
+        if words[0] == "join":
+            there.add(words[1])
+        elif words[0] == "leave":
+            there.discard(words[1])
+        yield frozenset(there)
+
+
+def sound(steps, scene):
+    """A copy of a run without what does not say anything about the step it is recorded
+    at: the row of a ship that stopped coming, or that was another player's."""
+    steps = json.loads(json.dumps(steps))
+    for step, there in zip(steps, present(scene)):
+        for side in SCREENS:
+            s = step.get(side)
+            if not s:
+                continue
+            for name in ("Alpha", "Beta"):
+                ship = s["ships"].setdefault(name, {})
+                for key in FIELDS:
+                    ship.setdefault(key, None)
+                if name not in there:
+                    continue        # what is left of a player who left stays as seen
+                old = (ship.get("age") or 0.0) > FRESH and ship["dead"] != "1"
+                other = (ship.get("player") is not None and number(s, name) is not None
+                         and int(ship["player"]) != number(s, name))
+                if old or other:
+                    ship.update(dict.fromkeys(FIELDS))
+    return steps
+
+
+def needed(event, side):
+    """Of which ship, and what of it, has to be known on a screen to say whether an event
+    happened: (name, field), and whether also at the step before."""
+    name, _, what = event.partition(" ")
+    words = what.split()
+    if name == "round" or what in ("here", "gone") or words[0] in (
+            "hears", "misses", "kills", "deaths", "points"):
+        return []
+    if what == "alive":
+        return [(name, "dead", False)]
+    if what == "new ship":
+        return [(name, "id", True), (name, "dead", False)]
+    if words[0] in ("hull", "shield"):
+        return [(name, "hull" if words[0] == "hull" else "shields", True)]
+    if side != name.lower():        # only a player's own screen says what they set
+        return []
+    return [(name, "at", True) if what == "moves" else (name, "gear", False)]
+
+
+def missing(rules, there, runs, i):
+    """What a step needs and a run does not have: {(side, name, field): run numbers}."""
+    out = {}
+    look = rules[i]["look"].split()
+    for side in [x for x in SCREENS if runs[0][i].get(x)]:
+        want = [(name, field, False) for name in there[i] for field, needs in
+                (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
+                 ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
+        want += [w for event in rules[i]["events"] for w in needed(event, side)
+                 if w[0] in there[i]]
+        for name, field, before in want:
+            for j in [i] + ([i - 1] if before and i and name in there[i - 1] else []):
+                for n, run in enumerate(runs):
+                    if run[j][side]["ships"][name][field] in (None, "", "-"):
+                        out.setdefault((side, name, field), set()).add(n)
+    return out
+
+
+def about_field(key):
+    """The ship and field that a compared value is made from, None if from no ship."""
+    name, found, what = key.partition("'s ")
+    if not found:
+        return None
+    if key.endswith(SAME_PLACE):
+        return name, "at"
+    if "shield" in what:
+        return name, "shields"
+    return name, "hull" if what == "hull" else "gear"
+
+
+def known_of(values, side, lacking):
+    """These values without the ones made from something a run does not have."""
+    gone = {(name, field) for s, name, field in lacking
+            if s == side or field == "at"}      # a place is compared across the screens
+    return {k: v for k, v in values.items() if about_field(k) not in gone and not (
+        k == "ships there" and any(field == "dead" for _, field in gone))}
+
+
+def apart(p, q):
+    return sum((a - b) ** 2 for a, b in zip(p, q)) ** 0.5
+
+
+def paths(runs, i, side, name):
+    """Whether our ship is where the original's runs had it: None, or what is wrong and
+    whether that is certain. Both screens agreeing with each other does not show that."""
+    *known, ours = [run[i][side] for run in runs]
+    at = ours["ships"][name]["at"]
+    spread = max(apart(a["ships"][name]["at"], b["ships"][name]["at"])
+                 for a in known for b in known)
+    far = []
+    for run, s in zip(runs, known):
+        there = s["ships"][name]["at"]
+        then = run[i - 1][side]["ships"][name]["at"] if i and run[i - 1].get(side) else None
+        room = AT_REST
+        if then and apart(then, there) > 0.5:
+            room = UNDER_WAY + A_SECOND * abs((s.get("silent") or 0.0) -
+                                              (ours.get("silent") or 0.0))
+        off = apart(at, there)
+        if off <= room:
+            return None
+        far.append((off, off > spread + room))
+    return (f"{side} sees {name}'s path {min(far)[0]:.0f} from the original's: {at}",
+            all(sure for _, sure in far))
+
+
+def happened(event, before, s, side):
+    """Whether something a scene is about shows on a screen. Before is what the same screen
+    showed after the step before, None if nothing."""
+    name, _, what = event.partition(" ")
+    if name == "round":
+        return (s["state"] == "round over") == (what == "over")
+    if what in ("here", "gone"):
+        return (number(s, name) is not None) == (what == "here")
+    own, words = side == name.lower(), what.split()
+    ship = s["ships"][name]
+    old = before["ships"][name] if before else None
+    if words[0] in ("hears", "misses"):
+        return not own or (words[1] in [m[0] for m in s["messages"]]) == (words[0] == "hears")
+    if what == "alive":
+        return ship["dead"] == "0"
+    if what == "new ship":
+        return bool(old) and ship["dead"] == "0" and ship["id"] != old["id"]
+    if what == "moves":
+        return not own or bool(old and old["at"] and ship["at"]) and ship["at"] != old["at"]
+    if words[0] in ("hull", "shield"):
+        key = f"{name}'s " + " ".join(words[:-1])
+        now, then = health(s).get(key), health(before).get(key) if before else 100.0
+        return None not in (now, then) and (now < then) == (words[-1] == "falls")
+    if words[0] in ("kills", "deaths", "points"):
+        n = number(s, name)
+        change = tally(s).get(words[0], {}).get(n, 0) - (
+            tally(before).get(words[0], {}).get(n, 0) if before else 0)
+        return n is not None and (change > 0 if words[1] == "rise" else change < 0
+                                  if words[1] == "fall" else change == int(words[1]))
+    key, _, value = what.partition("=")
+    gear = dict(w.split("=", 1) for w in (ship["gear"] or "").split())
+    if key.startswith("power["):
+        return not own or gear.get("power", "").split(",")[int(key[6:-1]):][:1] == [value]
+    if key not in ("target", "phasers", "ammo", "alert", "cloak", "tractor"):
+        raise ValueError(f"unknown event {event!r}")
+    return not own or gear.get(key) == value
+
+
+def announced(steps, kind):
+    """Whether the others were told that the system went off, None if that is not known."""
+    for step in steps:
+        if step["what"] == kind["do"]:
+            gear = step[kind["screen"]]["ships"][kind["of"]]["gear"]
+            if not gear:
+                return None
+            power = dict(w.split("=", 1) for w in gear.split())["power"].split(",")
+            return power[kind["power"]].startswith("-")
+    return None
+
+
+def together(step, before, name):
+    """Whether both screens have a ship at the same place. They write their rows at other
+    times, up to a second apart, in which a ship that flies gets on."""
+    own, other = (step[x]["ships"][name]["at"] for x in SCREENS)
+    room = 3.0
+    then = (before or {}).get("alpha")
+    if then and then["ships"].get(name, {}).get("at") not in (None, own):
+        # A ship under way is shown up to 0.96 s late on either server (runs y and z),
+        # which is 7.3 for a Vor'cha. With 5 the original differed from itself (k1).
+        room = 7.3 + 7.0 * abs((step["alpha"].get("silent") or 0.0) -
+                               (step["beta"].get("silent") or 0.0))
+    return sum((p - q) ** 2 for p, q in zip(own, other)) ** 0.5 < room
+
+
+def seen(step, side, look, before=None):
+    """What a screen showed after a step that is either the same or not."""
+    s, look = step[side], look.split()
+    out = {}
+    if "gear" in look:
+        for name, ship in s["ships"].items():
+            for word in (ship["gear"] or "").split():
+                key, _, value = word.partition("=")
+                if key == "power" and name.lower() != side:
+                    value = ",".join(p if i == ANNOUNCED.get(name) or p == "-" else
+                                     p.lstrip("-") for i, p in enumerate(value.split(",")))
+                out[f"{name}'s {key}"] = value
+    if "scores" in look:
+        for name, values in tally(s).items():
+            # Who is on the list. What the points are is measured.
+            out[name] = sorted(values) if "points" in name else values
+    if "round" in look:
+        out["round"] = "over" if s["state"] == "round over" else "on"
+    if "players" in look:
+        out["players"] = sorted(s["players"].split(","))
+    if "messages" in look:
+        out["messages"] = [m for m in s["messages"] if int(m[0]) >= 44]
+    if "lost" in look:
+        out["ships there"] = {n: x["dead"] for n, x in s["ships"].items()}
+    if "place" in look and side == "beta":
+        for name, ship in s["ships"].items():
+            own = step["alpha"]["ships"][name]
+            if ship["at"] and own["at"]:
+                out[f"{name}{SAME_PLACE}"] = together(step, before, name)
+    if "hurt" in look:
+        for name in s["ships"]:
+            out[f"{name}'s fallen shields"] = [
+                k for k, x in health(s).items() if k.startswith(f"{name}'s shield") and x < 98]
+    return out
+
+
+SAME_PLACE = "'s place, same on both screens"
+
+
+def measured(step, side, look):
+    """What a screen showed that is measured: {what: (kind, value, value if untouched)}."""
+    out = {}
+    if "hurt" in look.split():
+        for key, value in health(step[side]).items():
+            out[key] = ("hull" if key.endswith("hull") else "shield", value, 100.0)
+    if "scores" in look.split():
+        for name, values in tally(step[side]).items():
+            if "points" in name:
+                out.update({f"{name} of {n}": ("points", v, 0) for n, v in values.items()})
+    return out
+
+
+def near(value, original, untouched, tolerance):
+    """Whether a measured value is the original's. The tolerance never takes in half of what
+    happened, so a hit that is missing always shows."""
+    return abs(value - original) <= min(tolerance, abs(original - untouched) / 2)
+
+
+def invalid(steps, scene, bot=False):
+    """Why a run cannot be graded, None if it can."""
+    rules = scene["steps"]
+    for i, rule in enumerate(rules):
+        if i >= len(steps) or steps[i]["what"] != rule["do"]:
+            return f"step {i + 1} of {len(rules)} is not '{rule['do']}'"
+    if len(steps) != len(rules):
+        return f"{len(steps)} steps instead of {len(rules)}"
+    for step, rule, there in zip(steps, rules, present(scene)):
+        what = rule["do"]
+        for side in SCREENS:
+            s = step.get(side)
+            if bool(s) != (side.capitalize() in there and not (bot and side == "beta")):
+                return f"{side} was {'' if s else 'not '}there at '{what}'"
+            if not s:
+                continue
+            if s["errors"]:
+                return f"{side}'s pilot failed at '{what}': {s['errors'][0]}"
+            # What is known of it then is old. Older runs only show the former.
+            if s["state"] is None or (s.get("silent") or 0.0) > SILENCE:
+                return f"{side} wrote nothing at '{what}'"
+            if not s.get("map") or not s["players"] or s["scores"] is None:
+                return f"{side} has no map, players or scores at '{what}'"
+        # That nobody died or won is a result, not a failed order.
+        if step["answer"] != rule["answer"] and not step["answer"].startswith("never"):
+            return f"the order '{what}' was not carried out: {step['answer']}"
+    return None
+
+
+def load(folder):
+    """The steps of a run, and what else is known about it."""
+    out = []
+    for name, nothing in (("steps.json", []), ("run.json", {})):
+        path, text = os.path.join(folder, name), ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        out.append(json.loads(text) if text.strip() else nothing)
+    return out
+
+
+def either(values):
+    return " or ".join(dict.fromkeys(map(str, values)))
+
+
+def grade(rules, tolerance, runs, players, names):
+    """Hold the last of these runs against the others, which are the original's. Gives for
+    each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
+    the ships and the evidence that is not there."""
+    for i, rule in enumerate(rules):
+        steps = [run[i] for run in runs]
+        events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
+        lacking = missing(rules, players, runs, i)
+        for (side, name, field), who in sorted(lacking.items()):
+            evidence[1].append(f"insufficient evidence: {side} has no {name}'s {field} in "
+                               + ", ".join(names[n] for n in sorted(who)))
+        for side in [x for x in SCREENS if steps[0].get(x)]:
+            for name in sorted(players[i]):
+                if (side, name, "at") not in lacking:
+                    found = paths(runs, i, side, name)
+                    if found:
+                        path[0 if found[1] else 1].append(found[0])
+            for event in rule["events"]:
+                if any((side, n, f) in lacking for n, f, _ in needed(event, side)):
+                    continue
+                there = [happened(event, run[i - 1].get(side) if i else None, run[i][side],
+                                  side) for run in runs]
+                if not all(there[:-1]):
+                    events[1].append(f"{side}: '{event}' did not happen on the original")
+                elif not there[-1]:
+                    events[0].append(f"{side}: '{event}' did not happen on ours")
+            values = [known_of(seen(step, side, rule["look"], run[i - 1] if i else None),
+                               side, lacking) for step, run in zip(steps, runs)]
+            for key in dict.fromkeys(k for v in values for k in v):
+                *known, ours = [v.get(key) for v in values]
+                line = f"{side} sees {key}: {either(known)} | {ours}"
+                if any(k != known[0] for k in known):
+                    numbers[1].append("the original's own runs differ: " + line)
+                elif SAME_PLACE in key and not known[0]:
+                    numbers[1].append("not even on the original: " + line)
+                elif ours != known[0]:
+                    numbers[0].append(line)
+            values = [known_of(measured(step, side, rule["look"]), side, lacking)
+                      for step in steps]
+            for key in dict.fromkeys(k for v in values for k in v):
+                have = [key in v for v in values]
+                if not all(have):
+                    if "points" not in key:     # who has points is compared above
+                        numbers[any(h != have[0] for h in have[:-1])].append(
+                            f"{side} does not see {key} in every run")
+                    continue
+                kind, ours, _ = values[-1][key]
+                known, room = [v[key][1:] for v in values[:-1]], tolerance.get(kind, 0)
+                amounts = [x for x, _ in known]
+                line = f"{side} sees {key}: {either(amounts)} | {ours}"
+                if not any(near(ours, x, untouched, room) for x, untouched in known):
+                    numbers[0].append(line)
+                elif max(amounts) - min(amounts) > room:
+                    # Like one of them, and which one it is, is by chance.
+                    numbers[1].append("the original's own runs are too far apart: " + line)
+        yield events, numbers, path, evidence
+
+
+def compare(one, two, more=(), name=None):
+    """Hold a run on our server against one on the original, and more of the original's."""
+    names = [one, *more, two]
+    try:
+        runs, about = zip(*map(load, names))
+    except ValueError as error:
+        print(f"valid run:    no\nNO COMPARISON: a record cannot be read: {error}")
+        return NO_COMPARISON
+
+    def refuse(why):
+        print(f"valid run:    no\nNO COMPARISON: {why} ({one} | {two})")
+        return NO_COMPARISON
+
+    if len(set(map(os.path.abspath, names))) < len(names):
+        return refuse("a run is given twice")
+    for key in ("scene", "pilot", "helper", "other", "reference_build", "client_build",
+                "link"):
+        values = {str(x.get(key)) for x in about}
+        if len(values) > 1:
+            return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    if any(about):
+        unfinished = [n for n, x, steps in zip(names, about, runs) if not x or not steps]
+        if unfinished:
+            return refuse("the run did not finish, or wrote no record: " + ", ".join(unfinished))
+    if about[0]:
+        if [x.get("server") for x in about] != ["stock"] * (len(names) - 1) + ["ours"]:
+            return refuse("the first and the --scatter runs have to be the original's, "
+                          "the second ours")
+        if name and about[0]["scene"].split()[0] != name:
+            return refuse(f"these are runs of {about[0]['scene']}")
+        try:
+            scene = scenes.find(about[0]["scene"])
+        except ValueError as error:
+            return refuse(error)
+    elif name:
+        scene = scenes.SCENES[name][0]      # from before the scenes had versions
+    else:
+        return refuse("no run.json tells which scene this is; say it with --scene")
+    for steps, folder in zip(runs, names):
+        why = invalid(steps, scene, about[0].get("other") == "bot")
+        if why:
+            return refuse(f"{why} in {folder}")
+    maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
+    if maps != {f"Multi{scene['setup']['map']}"}:
+        return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
+
+    runs = [sound(steps, scene) for steps in runs]
+    there = list(present(scene))
+    rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
+    if kind:
+        told = [announced(steps, kind) for steps in runs]
+        if told[-1] is None:
+            print(f"insufficient evidence: whether '{kind['do']}' was announced on ours")
+            print(f"{INCONCLUSIVE}: ({one} | {two})")
+            return INCONCLUSIVE
+        same = [i for i, x in enumerate(told) if x == told[-1]]
+        what = "announced" if told[-1] else "kept back"
+        print(f"'{kind['do']}' was {what} on ours, and in {len(same) - 1} of "
+              f"{len(told) - 1} runs of the original")
+        if len(same) == 1:
+            return refuse("the original's client did the other thing in every run")
+        runs, names = [runs[i] for i in same], [names[i] for i in same]
+        rules, done = [], set()
+        for rule in scene["steps"]:
+            if not told[-1] and rule["do"] in kind["kept back"] and rule["do"] not in done:
+                done.add(rule["do"])
+                rule = {**rule, "events": kind["kept back"][rule["do"]]}
+            rules.append(rule)
+
+    first = None
+    count = {x: [0, 0] for x in ("right event", "right number", "right path",
+                                 "all evidence")}
+    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names)):
+        wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
+        for part, n in zip(parts, count.values()):
+            n[0] += bool(part[0])
+            n[1] += bool(part[1])
+        first = first or wrong and rule["do"]
+        print(("DIFFERS " if wrong else "unclear " if unclear else "same    ") + rule["do"])
+        for line in wrong + ["(unclear) " + x for x in unclear]:
+            print("          " + line)
+    print("valid run:    yes")
+    for part, (wrong, unclear) in count.items():
+        print(f"{part + ':':14}" + (f"no, {wrong} steps differ" if wrong else
+                                    f"unclear in {unclear} steps" if unclear else "yes"))
+    few = len(names) - 1 < ORIGINALS
+    if few:
+        print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
+    verdict = (DIFFERENT if first else
+               INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    notes = []
+    helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
+    if helped:
+        notes.append(f"assisted: the original's host stepped over {helped} script errors")
+    if any(x.get("records", 1) < RECORDS for x in about):
+        notes.append("older recording: how old each ship's row was is not known")
+    print(f"{verdict}: {len(scene['steps'])} steps"
+          + (f", the first that differs is '{first}'" if first else "")
+          + f", {len(names) - 1} runs of the original ({one} | {two})"
+          + "".join(f"; {x}" for x in notes))
+    return verdict
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("lab", nargs="?")
+    ap.add_argument("--launcher")
+    ap.add_argument("--minimize", action="store_true",
+                    help="keep the players' windows out of the way too")
+    ap.add_argument("--own-clock", action="store_true",
+                    help="let the games have Windows' own clocks (needs --launcher)")
+    ap.add_argument("--link", type=int, nargs=2, metavar=("LEAST", "MOST"),
+                    help="packets are this many ms late, not all equally, as on a network")
+    ap.add_argument("--port", type=int, default=PORT,
+                    help="for tests side by side: each its own port and its own LAB")
+    ap.add_argument("--lane", type=int, default=0, help="where its windows go: 0, 1, 2...")
+    ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
+    ap.add_argument("--server", choices=("ours", "stock"), default="ours")
+    ap.add_argument("--other", choices=("client", "bot"), default="client")
+    ap.add_argument("--scene", choices=sorted(scenes.SCENES),
+                    help="default controls; for --compare, of runs without a run.json")
+    ap.add_argument("--build", default="", help="a name for this build, as its commit")
+    ap.add_argument("--copy", default="client", help="the copy of the game Alpha uses")
+    ap.add_argument("--out")
+    ap.add_argument("--compare", nargs=2, metavar="RESULTS")
+    ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
+                    help="more runs on the first server, to see what it does alike every time")
+    a = ap.parse_args()
+    if a.compare:
+        return 0 if compare(*a.compare, a.scatter, a.scene) == MATCHED else 1
+    if not a.lab or not a.out:
+        ap.error("LAB and --out are needed")
+    a.scene = a.scene or "controls"
+    run(a)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

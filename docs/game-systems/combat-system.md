@@ -2,8 +2,6 @@
 
 This document describes the combat mechanics implemented in Bridge Commander multiplayer: damage processing, shields, weapons, cloaking, tractor beams, and the repair system.
 
-**Clean room statement**: This document describes combat mechanics as observable in-game behavior and readable game scripts. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Damage Pipeline
@@ -158,7 +156,7 @@ hp_gain = (charge_per_second[facing] * power_budget) / (total_power / 6)
 - Overflow power from a fully-charged facing is redistributed to others
 - Recharge runs through the engine's periodic event system, not a direct per-tick call
 
-**Recharge stops while cloaked** (shield subsystem is disabled during cloak).
+**Shields that are off, lowered or by the cloak, charge from the batteries**, see [shield-system.md](shield-system.md#recharge-while-the-shields-are-off).
 
 ### Example: Sovereign Shield HP (from hardpoint scripts)
 
@@ -183,9 +181,11 @@ Overflow damage from shields is applied directly to hull HP:
 
 ### Subsystem Damage Distribution
 
-After shield absorption, remaining damage is tested against subsystems using **axis-aligned bounding box (AABB) overlap tests**. Each subsystem has a defined position and radius in ship-local coordinates. The damage volume (built from the hit position and damage radius) is tested against each subsystem's bounding box.
+What gets through the shields hurts the hull and every working system whose ball the hit's ball touches: the distance from the point hit to the system's damage point is less than the system's `radius` plus the radius of the hit. Each takes the full amount.
 
-Subsystems whose bounding box overlaps the damage volume take damage. This is a spatial overlap test, not a distance calculation.
+- **Radius of the hit**: `damage_radius_factor`, of the phaser bank for a beam (0.08 to 0.25, in `subsystems.json`; 0.25 if it names none), of the projectile for torpedoes and pulses. That of a projectile shrinks with the damage it has left.
+- **Damage point**: the system's position if that lies within the hull. If not, the first point of the hull on the way from there to the middle of the ship, and 0.05 further. Torpedoes and pulses leave the ship from this point too. The server works it out from the measured `hull.json`; where that is too coarse to tell, it uses the position.
+- **Never hit**: systems that cannot be targeted. In all stock ships these include the weapon groups ("Phasers", "Torpedoes", "Tractors") and the engine groups. The impulse pods and warp nacelles are hit, at the place and size in `serialization.json`.
 
 ### Subsystem Disabled Threshold
 
@@ -216,7 +216,7 @@ charge += recharge_rate * power_level * dt * power_multiplier
 ```
 - `power_level` is 0.0-1.0 (power allocation to weapons)
 - `power_multiplier` comes from the weapon system's power budget
-- Non-owner ships (in multiplayer) recharge at a reduced rate
+- A game recharges the banks of ships other than its own player's 1.25 times as fast; for a dedicated server that is every ship
 - Capped at `max_charge`
 - Only recharges when not cloaked and subsystem is alive
 
@@ -225,7 +225,7 @@ charge += recharge_rate * power_level * dt * power_multiplier
 **On fire**:
 - Charge begins discharging at the intensity-dependent rate
 - When charge reaches 0, firing stops automatically
-- Builds a BeamFire (0x1A) packet with shooter ID, direction, and optional target
+- A stock client announces it with StartFiring (0x07) and StopFiring (0x08); the host works out the damage while it lasts
 
 ### Torpedo Tubes
 
@@ -322,65 +322,12 @@ Transitions use a configurable timer (settable via `SetCloakTime()`). The timer 
 
 ## 6. Tractor Beams
 
-### Modes
+See [tractor-beam-system.md](tractor-beam-system.md) for the complete specification. In short:
 
-Tractor beams support 6 modes:
-
-| Mode | Name | Behavior |
-|------|------|----------|
-| 0 | HOLD | Zero target velocity |
-| 1 | TOW | Move target toward source (default) |
-| 2 | PULL | Pull target closer |
-| 3 | PUSH | Push target away |
-| 4 | DOCK_STAGE_1 | Docking approach phase |
-| 5 | DOCK_STAGE_2 | Final docking alignment |
-
-### Engagement Prerequisites
-
-- Ship is alive and not cloaked
-- Ship class has tractor capability
-- Tractor beam subsystem is alive (HP > 0)
-
-### Tractor Force
-
-Per-projector force each tick:
-```
-distance_ratio = min(1.0, max_damage_distance / beam_distance)
-force = max_damage * system_condition_pct * projector_condition_pct * distance_ratio * dt
-```
-
-Key characteristics:
-- **Distance falloff**: Linear beyond max_damage_distance
-- **Health scaling**: Both tractor system and individual projector health affect force output
-- A damaged tractor system produces less force
-
-### Speed Drag
-
-Tractor beams reduce the target's speed **multiplicatively**:
-```
-tractor_ratio = force_used / total_max_damage
-effective_speed *= (1.0 - tractor_ratio)
-```
-
-- At full tractor output, target speed drops to zero
-- At half output, speed is halved
-- The same ratio is applied to acceleration, angular velocity, and angular acceleration
-- The impulse engine subsystem reads the tractor ratio each tick
-
-### Tractor Beams Do NOT Apply Direct Damage
-
-The tractor beam modes only manipulate target velocity and angular velocity. No damage is applied to the target ship through the tractor beam itself.
-
-### Friendly Fire Protection
-
-The game tracks cumulative tractor time against friendly ships, with a warning threshold and a maximum before forced release.
-
-### Auto-Release
-
-The tractor beam releases when:
-- Beam intersection test fails (target out of range or line-of-sight lost)
-- Tractor subsystem is disabled or destroyed
-- Either ship is destroyed
+- In multiplayer a beam always tows: it stops the target, then draws it in slowly
+- Force: `max_damage * projector_condition * system_condition * engine_condition * dt`
+- It needs 5% of the main battery to start and 1% to go on, and a clear line within range and arc
+- It does no damage, and does not slow the ship it comes from
 
 ---
 
@@ -421,7 +368,7 @@ In an N-player game, weapon events are relayed by the server to all (N-1) other 
 | 0x07 | StartFiring | 978 | 2,918 | (N-1):1 |
 | 0x08 | StopFiring | 477 | 1,448 | (N-1):1 |
 | 0x19 | TorpedoFire | 363 | 1,089 | (N-1):1 |
-| 0x1A | BeamFire | 52 | 156 | (N-1):1 |
+| 0x1A | PulseFire | 52 | 156 | (N-1):1 |
 | 0x1B | TorpTypeChange | 4 | 12 | (N-1):1 |
 
 The server relays without filtering or deduplication — every weapon event from one client is forwarded to all others.

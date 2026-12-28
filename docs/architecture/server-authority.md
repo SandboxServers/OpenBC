@@ -25,8 +25,8 @@ These systems are controlled by the host in the stock game:
 
 | System | How | Wire Format |
 |--------|-----|-------------|
-| **Movement/position** | Each client writes its own ship's StateUpdate (`0x1C`) at ~10Hz. Sends POSITIONS, not inputs: absolute position (flag `0x01`), position delta (flag `0x02`), forward vector (flag `0x04`), up vector (flag `0x08`), speed (flag `0x10`). The host relays but does not validate. | Verified from wire format spec + packet traces |
-| **Weapon fire** | TorpedoFire (`0x19`) and BeamFire (`0x1A`) sent by the firing client. Host relays to all (N-1) peers without validation. Exact (N-1):1 relay ratio verified across all weapon opcodes in a 3-player, 33.5-minute trace: TorpedoFire 363 received → 1,089 wire (3:1), BeamFire 52 received → 156 wire (3:1). | Verified from Valentine's Day battle trace (2026-02-14) |
+| **Movement/position** | Each client writes its own ship's StateUpdate (`0x1C`) at ~10Hz. Sends POSITIONS, not inputs: absolute position (flag `0x01`), position delta (flag `0x02`), forward vector (flag `0x04`), up vector (flag `0x08`), speed (flag `0x10`). The host does not validate it. It flies its own copy of the ship after what was reported, and that copy is what others see and shots hit (see below). | Verified from wire format spec + packet traces |
+| **Weapon fire** | TorpedoFire (`0x19`) and PulseFire (`0x1A`) sent by the firing client. Host relays to all (N-1) peers without validation. Exact (N-1):1 relay ratio verified across all weapon opcodes in a 3-player, 33.5-minute trace: TorpedoFire 363 received → 1,089 wire (3:1), PulseFire 52 received → 156 wire (3:1). | Verified from Valentine's Day battle trace (2026-02-14) |
 | **Event forwarding** | Opcodes `0x07`-`0x12` and `0x1B` (StartFiring, StopFiring, StartCloak, StopCloak, StartWarp, SetPhaserLevel, etc.) are "I did a thing, tell everyone" messages. The originating client is authoritative. All show exact (N-1):1 relay ratio. | Verified from protocol observation — all use same relay pattern |
 
 ### RECEIVER-LOCAL (each client computes independently)
@@ -86,9 +86,9 @@ The server inspects incoming messages for impossible values and drops or correct
 
 | Check | How | What It Catches |
 |-------|-----|-----------------|
-| **Weapon fire rate** | Track last fire time per weapon subsystem. Drop TorpedoFire (`0x19`) / BeamFire (`0x1A`) that arrive faster than the weapon's known reload time. Weapon types identified by subsystem type (PhaserEmitter, TorpedoTube). | Rapid fire cheats |
+| **Weapon fire rate** | Track last fire time per weapon subsystem. Drop TorpedoFire (`0x19`) / PulseFire (`0x1A`) that arrive faster than the weapon's known reload time. Weapon types identified by subsystem type (PhaserEmitter, TorpedoTube). | Rapid fire cheats |
 | **Damage bounds** | Explosion (`0x29`) carries CompressedFloat16 damage/radius. Validate against known weapon maximums. CollisionEffect (`0x15`) carries collision parameters — validate against plausible physics given known ship masses and velocities. | Damage multiplication |
-| **Health floor/ceiling** | Server has ship objects with subsystem data (populated by DeferredInitObject). When receiving StateUpdate with weapon health (flag `0x80`), validate values are within `[0.0, max_health]`. Server's flag `0x20` updates override on all other clients anyway. | Health manipulation |
+| **Health floor/ceiling** | Server has ship objects with subsystem data (populated by DeferredInitObject). A StateUpdate from an owner carries no health: flag `0x80` holds power settings, at most 125%. Server's flag `0x20` updates override on all other clients anyway. | Health manipulation |
 | **Speed validation** | Reject StateUpdate with velocity exceeding ship class maximum. | Speed hacks |
 | **Subsystem integrity** | Reject weapon fire from a destroyed subsystem. Server tracks subsystem health via flag `0x20`. | Firing destroyed weapons |
 | **Cloak eligibility** | Reject StartCloak (`0x0E`) from a ship with no functional cloak subsystem or insufficient power. | Invalid cloak |
@@ -102,21 +102,30 @@ The server cannot correct the cheating client's local display, but it can:
 
 The server checks whether weapon hits are geometrically plausible given known positions.
 
-When the server receives BeamFire (`0x1A`), it knows:
+> OpenBC has gone further than the tiers below: it flies every torpedo and pulse and traces
+> every phaser itself, against measured hull shapes, and takes no word of a client for a hit.
+
+When the server receives PulseFire (`0x1A`), it knows:
 - Firing ship's last position/orientation (from its StateUpdate)
 - Target ship's last position (from its StateUpdate)
 - Weapon type and maximum range (from property set data loaded during ship creation)
 
 The server computes: Is the target within weapon range? Is it within a reasonable firing arc? Is the firing ship alive and uncloaked?
 
-**The position lag problem**: The server's position data lags behind each client's true position by at least one StateUpdate interval (~100ms) plus network latency. Tolerance margins are required — e.g., weapon range + (target speed * 0.5s). This catches gross violations (hitting a target across the map) but not subtle ones.
+**The host's copy of a ship.** The original host never puts a player's ship where that player's game says it is. It keeps the reported position and moves it on along the reported heading at the reported speed; its own copy of the ship flies after that point:
+
+- The engines bring the copy to the reported speed, no faster than the ship's acceleration and top speed at its present power and damage allow.
+- The gap to the reported position closes by its own size per second (so 95% in three seconds), unless it is under half a unit.
+- The helm turns the copy, within the ship's angular acceleration, toward where the reported ship will be in five seconds. Below half a unit per second it takes the reported attitude at once.
+
+In a hard turn the copy trails by several units and up to 50 degrees. Shots are judged against the copy, and it is what the host sends to the other players, so a shooter sees about what the host judges by. On a recorded three-player battle, the copy these rules give was within 0.2 units (half the time) and 0.7 units (nine times in ten) of what an original host sent for an Akira; the reported positions were off by 2.4 and 6.6. `bc_ship_follow_tick()` does this in OpenBC.
 
 ### Tier 3: Server-Side Damage Computation (1-2 weeks, hybrid approach)
 
 **Recommended approach**: Trust the client's hit report (which target was hit), but have the server compute the damage amount. This avoids the need for hit geometry or lag compensation.
 
-1. Client fires beam, computes hit locally, sends BeamFire (`0x1A`) with target ID
-2. Server receives BeamFire, runs Tier 2 plausibility checks
+1. Client fires a pulse and sends PulseFire (`0x1A`) with target ID
+2. Server receives PulseFire, runs Tier 2 plausibility checks
 3. Server looks up weapon's damage value from the ship's property set (loaded during DeferredInitObject)
 4. Server runs its DoDamage logic on the target with the correct damage value — collision damage already proves the pipeline is functional
 5. Server's StateUpdate flag `0x20` sends authoritative subsystem health to all clients, overriding any local computation

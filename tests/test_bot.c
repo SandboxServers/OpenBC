@@ -1,0 +1,923 @@
+/* The headless bot: the messages it builds, how it moves, and a live game in
+ * which another player rams it. */
+
+#include "test_util.h"
+#include "test_harness.h"
+#include "stock_spawns.h"
+#include "bot/bot_client.h"
+#include "bot/bot_ship.h"
+#include "bot/world_view.h"
+#include "openbc/ship_power.h"
+#include "openbc/cipher.h"
+#include "openbc/game_builders.h"
+#include "openbc/game_events.h"
+#include "openbc/handshake.h"
+#include "openbc/movement.h"
+#include <math.h>
+#include <stdlib.h>
+
+#define TB_PORT      29980
+#define TB_MANIFEST  "tests/fixtures/manifest.json"
+#define TB_GAME_DIR  "tests/fixtures/"
+#define TB_HOST_PORT 29981
+#define TB_ANSWERS   "manifests/vanilla-1.1-answers.txt"
+#define TB_STOCK_MANIFEST "manifests/vanilla-1.1.json"
+
+static bc_game_registry_t g_reg;
+
+static bool load_ships(void)
+{
+    return g_reg.loaded || bc_registry_load_dir(&g_reg, "data/vanilla-1.1");
+}
+
+/* --- Spawn message --- */
+
+/* Rebuild a captured spawn from what it says, and compare. */
+static bool same_as_captured(const u8 *body, int body_len, u8 slot, u8 team,
+                             const char *name)
+{
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 stock[256], ours[256];
+    stock[0] = 0x03; stock[1] = slot; stock[2] = team;
+    memcpy(stock + 3, body, (size_t)body_len);
+    int stock_len = body_len + 3;
+
+    memset(&w, 0, sizeof(w));
+    rc_on_message(&w, stock, stock_len);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(slot));
+    if (!seen || w.malformed || strcmp(seen->name, name) != 0) return false;
+
+    int idx = bc_registry_find_ship_index(&g_reg, seen->species);
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, seen->id, slot,
+                  team, (bc_vec3_t){ seen->pos[0], seen->pos[1], seen->pos[2] });
+    s.st.fwd = (bc_vec3_t){ seen->fwd[0], seen->fwd[1], seen->fwd[2] };
+    s.st.up = (bc_vec3_t){ seen->up[0], seen->up[1], seen->up[2] };
+
+    int len = bot_build_spawn(&s, name, "Multi1", ours, sizeof(ours));
+    if (len != stock_len) {
+        printf("\n    length %d, stock sent %d\n    ", len, stock_len);
+        return false;
+    }
+    for (int i = 0; i < len; i++) {
+        if (i >= 24 && i < 40) continue;              /* rotation, below */
+        if (ours[i] == stock[i]) continue;
+        printf("\n    byte %d is %02X, stock sent %02X\n    ", i, ours[i], stock[i]);
+        return false;
+    }
+    for (int i = 0; i < 4; i++) {
+        f32 a, b;
+        memcpy(&a, ours + 24 + 4 * i, 4);
+        memcpy(&b, stock + 24 + 4 * i, 4);
+        if (fabsf(a - b) > 0.001f) {
+            printf("\n    rotation %d is %f, stock sent %f\n    ", i,
+                   (double)a, (double)b);
+            return false;
+        }
+    }
+    return true;
+}
+
+TEST(spawn_matches_stock_akira_and_galaxy)
+{
+    ASSERT(load_ships());
+    ASSERT(same_as_captured(CADY_SHIP_DATA, (int)sizeof(CADY_SHIP_DATA), 0, 2,
+                            "Cady2"));
+    ASSERT(same_as_captured(DAUNTLESS_SHIP_DATA,
+                            (int)sizeof(DAUNTLESS_SHIP_DATA), 1, 3,
+                            "XFS01 Dauntless"));
+}
+
+/* What the original client writes for each ship's systems when it spawns. */
+TEST(every_ship_spawns_as_from_a_stock_client)
+{
+    ASSERT(load_ships());
+    int checked = 0;
+    for (int n = 0; n < STOCK_SPAWN_HEALTH_COUNT; n++) {
+        const bc_ship_class_t *cls =
+            bc_registry_find_ship(&g_reg, STOCK_SPAWN_HEALTH[n].species);
+        ASSERT(cls != NULL);
+        u8 want[128], got[128];
+        const char *hex = STOCK_SPAWN_HEALTH[n].hex;
+        int len = (int)strlen(hex) / 2;
+        for (int i = 0; i < len; i++) {
+            char two[3] = { hex[2 * i], hex[2 * i + 1], '\0' };
+            want[i] = (u8)strtoul(two, NULL, 16);
+        }
+        int ours = bc_ship_build_spawn_health(NULL, cls, got, sizeof(got));
+        if (ours != len || memcmp(got, want, (size_t)len) != 0) {
+            printf("\n    %s differs: %d bytes, stock %d\n    ", cls->name, ours, len);
+            for (int i = 0; i < ours; i++) printf("%02X", got[i]);
+            printf("\n    %s\n    ", hex);
+            ASSERT(false);
+        }
+        checked++;
+    }
+    ASSERT_EQ_INT(g_reg.ship_count - 1, checked);   /* the freighter is not offered */
+}
+
+/* A stock server's full update of a ship that can cloak: the cloak bit comes before
+ * the health, though its flag is the higher one. */
+TEST(cloak_and_health_in_one_update)
+{
+    static const u8 msg[] = {
+        0x1C, 0xFF, 0xFF, 0xFF, 0x3F, 0x32, 0xAC, 0x3A, 0x40, 0x7D,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x64, 0x00, 0x7F, 0x00, 0x00, 0x00, 0x7F, 0x00, 0x00,
+        0x00, 0xFF, 0xFF, 0x64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 spawn[256];
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 6);           /* Bird of Prey */
+    memset(&w, 0, sizeof(w));
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Bot", "Multi1", spawn, sizeof(spawn));
+    ASSERT(len > 0);
+    rc_on_message(&w, spawn, len);
+    rc_on_message(&w, msg, (int)sizeof(msg));
+    ASSERT_EQ_INT(0, w.malformed);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(0));
+    ASSERT(seen != NULL);
+    ASSERT(!seen->cloak_bit);
+    ASSERT_EQ_INT(1, seen->health_updates);
+    ASSERT_EQ_INT(0xFF, seen->entry_cond[1][0]);
+    ASSERT_EQ_INT(0xFF, seen->shields[5]);
+
+    bc_state_update_t su;
+    ASSERT(bc_parse_state_update(msg, (int)sizeof(msg), &su));
+    ASSERT(su.has_cloak && !su.cloaked);
+}
+
+/* --- Movement --- */
+
+static bot_ship_t *galaxy_at(f32 x, f32 y, f32 z)
+{
+    static bot_ship_t s;
+    int idx = bc_registry_find_ship_index(&g_reg, 3);
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx,
+                  bc_make_ship_id(0), 0, 2, (bc_vec3_t){ x, y, z });
+    return &s;
+}
+
+TEST(updates_place_the_ship_where_it_is)
+{
+    static rc_world_t w;
+    u8 msg[256];
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(30.0f, -10.0f, 5.0f);
+    memset(&w, 0, sizeof(w));
+    int len = bot_build_spawn(s, "Bot", "Multi1", msg, sizeof(msg));
+    ASSERT(len > 0);
+    rc_on_message(&w, msg, len);
+
+    s->behavior = BOT_CIRCLE;
+    s->home = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    f32 moved = 0.0f;
+    for (int tick = 0; tick < 200; tick++) {
+        bc_vec3_t was = s->st.pos;
+        bot_ship_fly(s, NULL, 0.1f);
+        moved += bc_vec3_dist(was, s->st.pos);
+        len = bot_build_update(s, (f32)tick * 0.1f, tick % 10 == 0, msg,
+                               sizeof(msg));
+        ASSERT(len > 0);
+        rc_on_message(&w, msg, len);
+        const rc_ship_t *seen = rc_find_ship(&w, s->st.object_id);
+        ASSERT(seen != NULL);
+        ASSERT(bc_vec3_dist(s->st.pos, (bc_vec3_t){ seen->pos[0], seen->pos[1],
+                                                    seen->pos[2] }) < 0.1f);
+        ASSERT(fabsf(seen->speed - s->st.speed) < 0.05f);
+    }
+    ASSERT_EQ_INT(w.malformed, 0);
+    ASSERT(moved > 20.0f);
+}
+
+TEST(ramming_reaches_the_target_and_coming_stops_short)
+{
+    ASSERT(load_ships());
+    bot_obstacle_t target;
+    memset(&target, 0, sizeof(target));
+    target.pos = (bc_vec3_t){ -60.0f, 25.0f, 10.0f };
+    target.radius = 4.0f;
+    target.mass = 100.0f;
+
+    for (int come = 0; come < 2; come++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        s->behavior = come ? BOT_COME : BOT_RAM;
+        f32 nearest = 1e9f;
+        for (int tick = 0; tick < 6000; tick++) {
+            bot_ship_fly(s, &target, 0.01f);
+            f32 d = bc_vec3_dist(s->st.pos, target.pos);
+            if (d < nearest) nearest = d;
+        }
+        f32 hulls = target.radius + bot_hull_reach(s->cls);
+        if (come) ASSERT(nearest > hulls && nearest < hulls + 12.0f);
+        else ASSERT(nearest < hulls);
+        if (come) ASSERT(s->st.speed < 0.1f);
+    }
+}
+
+/* Too close to turn towards at full speed. */
+TEST(ramming_something_alongside_does_not_circle_it)
+{
+    bot_ship_t *s;
+    bot_obstacle_t target;
+    int tick = 0;
+    ASSERT(load_ships());
+    s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->behavior = BOT_RAM;
+    s->st.speed = s->cls->max_speed;
+    memset(&target, 0, sizeof(target));
+    target.pos = bc_vec3_scale(bc_vec3_cross(s->st.fwd, s->st.up), 12.0f);
+    target.radius = 2.0f;
+    target.mass = 100.0f;
+    while (tick < 4000 && bc_vec3_dist(s->st.pos, target.pos) >
+                          target.radius + bot_hull_reach(s->cls)) {
+        bot_ship_fly(s, &target, 0.01f);
+        tick++;
+    }
+    ASSERT(tick < 4000);
+}
+
+/* A heavier ship pushes harder. The first contact counts in full; while the
+ * ships stay in contact they are only nudged apart. */
+TEST(being_rammed_pushes_the_bot_away)
+{
+    ASSERT(load_ships());
+    f32 pushed[2];
+    bot_impact_t hit;
+    for (int heavy = 0; heavy < 2; heavy++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        bot_obstacle_t rammer;
+        bool touching = false;
+        memset(&rammer, 0, sizeof(rammer));
+        rammer.pos = (bc_vec3_t){ 2.0f, 0.0f, 0.0f };
+        rammer.vel = (bc_vec3_t){ -6.0f, 0.0f, 0.0f };
+        rammer.radius = rammer.size = 3.0f;
+        rammer.mass = heavy ? 400.0f : 15.0f;
+        ASSERT(bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+        ASSERT(touching);
+        f32 first = hit.force;
+        ASSERT(bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+        ASSERT(hit.force > 0.0f && hit.force < 0.01f * first);
+        ASSERT(hit.force / s->cls->mass < 0.02f);
+        for (int tick = 0; tick < 100; tick++) bot_ship_fly(s, NULL, 0.01f);
+        ASSERT(s->st.pos.x < 0.0f && fabsf(s->st.pos.y) < 0.01f);
+        pushed[heavy] = -s->st.pos.x;
+
+        rammer.pos.x = 500.0f;                   /* far away */
+        ASSERT(!bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+        ASSERT(!touching);
+    }
+    ASSERT(pushed[1] > 3.0f * pushed[0]);
+}
+
+/* --- Weapons --- */
+
+static struct { int start, stop, torpedo; u8 last[32]; int last_len; } g_sent;
+
+static void note_sent(void *ctx, const u8 *msg, int len)
+{
+    (void)ctx;
+    if (msg[0] == 0x07) g_sent.start++;
+    if (msg[0] == 0x08) g_sent.stop++;
+    if (msg[0] == 0x19) g_sent.torpedo++;
+    memcpy(g_sent.last, msg, (size_t)len);
+    g_sent.last_len = len;
+}
+
+/* Messages captured from a stock Galaxy: phasers on another Galaxy's hull. */
+TEST(phasers_are_held_like_a_stock_client)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bot_target_t target = { bc_make_ship_id(1), s->cls, { 0.0f, 30.0f, 0.0f },
+                            { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f },
+                            { 0.0f, 0.0f, 1.0f }, false };
+    u8 want[25] = { 0x07, 0x28, 0x81, 0x00, 0x00, 0xD8, 0x00, 0x80, 0x00 };
+    const u8 aim[4] = { 0x00, 0x88, 0xD8, 0x5C };
+    i32 group = s->st.object_id + 12;
+    memcpy(want + 13, &group, 4);
+    memcpy(want + 17, &target.object_id, 4);
+
+    memset(&g_sent, 0, sizeof(g_sent));
+    s->weapons = BOT_PHASERS;
+    bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    ASSERT_EQ_INT(g_sent.start, 2);
+    ASSERT_EQ_INT(g_sent.last_len, 25);
+    ASSERT(memcmp(g_sent.last, want, 21) == 0);
+    for (int i = 0; i < 4; i++)
+        ASSERT(abs((int)(i8)g_sent.last[21 + i] - (int)(i8)aim[i]) <= 1);
+
+    /* Until the four forward banks are spent, one after another: 5 to 5.3 seconds of
+     * charge each, and the beam's rise. */
+    f32 t = 0.0f;
+    for (; g_sent.stop == 0 && t < 40.0f; t += 0.01f)
+        bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    ASSERT(t > 20.0f && t < 22.9f);
+    ASSERT_EQ_INT(g_sent.start, 2);
+    ASSERT_EQ_INT(g_sent.last_len, 17);
+
+    s = galaxy_at(0.0f, 0.0f, 0.0f);         /* lets go of a ship that is gone */
+    s->weapons = BOT_PHASERS;
+    memset(&g_sent, 0, sizeof(g_sent));
+    bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    bot_ship_fire(s, NULL, 0.01f, note_sent, NULL);
+    ASSERT_EQ_INT(g_sent.stop, 1);
+}
+
+TEST(torpedoes_leave_one_tube_at_a_time)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bot_target_t target = { bc_make_ship_id(1), s->cls, { 0.0f, 50.0f, 0.0f },
+                            { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f },
+                            { 0.0f, 0.0f, 1.0f }, false };
+    s->weapons = BOT_TORPEDOES;
+    s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+    memset(&g_sent, 0, sizeof(g_sent));
+    for (int i = 0; i < 40; i++) bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    ASSERT_EQ_INT(g_sent.torpedo, 1);
+    ASSERT_EQ_INT(g_sent.last[5], 2);        /* slot 0 is player 2 */
+    for (int i = 0; i < 1000; i++) bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    ASSERT_EQ_INT(g_sent.torpedo, 4);        /* the four forward tubes, once each */
+
+    target.pos = (bc_vec3_t){ 50.0f, 0.0f, 0.0f };      /* no tube bears */
+    s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->weapons = BOT_TORPEDOES;
+    s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+    memset(&g_sent, 0, sizeof(g_sent));
+    for (int i = 0; i < 100; i++) bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+    ASSERT_EQ_INT(g_sent.torpedo, 0);
+}
+
+/* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
+TEST(collision_reports_match_a_stock_client)
+{
+    static bot_ship_t galaxy;
+    const bc_ship_class_t *akira;
+    bot_obstacle_t other;
+    bot_impact_t hit;
+    bc_collision_event_t ev;
+    u8 msg[32];
+    int idx;
+
+    ASSERT(load_ships());
+    galaxy = *galaxy_at(0.0f, 0.0f, 0.0f);
+    akira = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(akira != NULL);
+    galaxy.st.speed = 7.85f;
+    memset(&other, 0, sizeof(other));
+    other.pos = bc_vec3_scale(galaxy.st.fwd, 3.88f);
+    other.vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    other.radius = bot_hull_reach(akira);
+    other.mass = akira->mass;
+    other.size = akira->radius;
+    bool touching = false;
+    ASSERT(bot_ship_bump(&galaxy, &other, &touching, 0.01f, &hit));
+    ASSERT(fabsf(hit.force - 694.55f) < 2.0f);
+
+    idx = bot_build_collision(&galaxy, &hit, 1, msg, sizeof(msg));
+    ASSERT_EQ_INT(idx, 26);
+    ASSERT(bc_parse_collision_effect(msg, idx, &ev));
+    ASSERT_EQ_INT(ev.source_object_id, 0);
+    ASSERT_EQ_INT(ev.target_object_id, galaxy.st.object_id);
+    ASSERT_EQ_INT(ev.contact_count, 1);
+    ASSERT(ev.contacts[0].dir_y > 120 && abs(ev.contacts[0].dir_x) < 3 &&
+           abs(ev.contacts[0].dir_z) < 3);
+    ASSERT(bot_build_collision(&galaxy, &hit, 1, msg, 25) < 0);
+    ASSERT_EQ_INT(bot_build_collision(&galaxy, &hit, 2, msg, sizeof(msg)), 30);
+    ASSERT(bc_parse_collision_effect(msg, 30, &ev));
+    ASSERT_EQ_INT(ev.contact_count, 2);
+    ASSERT(ev.contacts[0].dir_x * ev.contacts[1].dir_x < 0);
+}
+
+/* Ships are far from round: an Akira over a Galaxy is met far closer than one behind it.
+ * That touches it 5.5 away on the original. */
+TEST(hulls_meet_as_hulls)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bot_obstacle_t other;
+    bot_impact_t hit;
+    memset(&other, 0, sizeof(other));
+    other.cls = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(other.cls != NULL && other.cls->hull.known && s->cls->hull.known);
+    other.radius = bot_hull_reach(other.cls);
+    other.size = other.cls->radius;
+    other.mass = other.cls->mass;
+    other.fwd = s->st.fwd;
+    other.up = s->st.up;
+    f32 round = other.radius + bot_hull_reach(s->cls);
+
+    f32 meet[2];
+    for (int above = 0; above < 2; above++) {
+        bc_vec3_t way = above ? s->st.up : bc_vec3_scale(s->st.fwd, -1.0f);
+        bool touching = false;
+        f32 d = 12.0f;
+        for (; d > 0.0f; d -= 0.02f) {
+            other.pos = bc_vec3_scale(way, d);
+            if (bot_ship_bump(s, &other, &touching, 0.01f, &hit)) break;
+        }
+        printf("[%s %.2f] ", above ? "above" : "behind", (double)d);
+        meet[above] = d;
+        ASSERT(touching);
+        if (!above) ASSERT(bc_vec3_dot(hit.toward, way) > 0.5f);
+
+        /* A little apart is not apart yet, much is. */
+        other.pos = bc_vec3_scale(way, d + 0.3f);
+        ASSERT(!bot_ship_bump(s, &other, &touching, 0.01f, &hit) && touching);
+        other.pos = bc_vec3_scale(way, d + 1.5f);
+        ASSERT(!bot_ship_bump(s, &other, &touching, 0.01f, &hit) && !touching);
+    }
+    ASSERT(fabsf(meet[0] - 5.5f) < 0.4f);
+    ASSERT(meet[1] < 0.5f * round);
+}
+
+/* --- Transport --- */
+
+/* Acknowledging one fragment takes a fifth byte, the fragment's number. */
+TEST(fragment_acks_do_not_swallow_the_next_message)
+{
+    static bc_packet_t p;
+    const u8 raw[] = { 0x01, 0x02, 0x01, 0x05, 0x00, 0x01, 0x02,
+                       0x01, 0x06, 0x00, 0x00 };
+    ASSERT(bc_transport_parse(raw, (int)sizeof(raw), &p));
+    ASSERT_EQ_INT(p.msg_count, 2);
+    ASSERT_EQ_INT(p.msgs[0].seq, 5);
+    ASSERT_EQ_INT(p.msgs[0].payload_len, 1);
+    ASSERT_EQ_INT(p.msgs[0].payload[0], 2);
+    ASSERT_EQ_INT(p.msgs[1].seq, 6);
+    ASSERT_EQ_INT(p.msgs[1].payload_len, 0);
+}
+
+/* What an idle stock game sends every five seconds is one byte long, and the
+ * acknowledgements in the same packet come after it. */
+TEST(idle_messages_have_no_length)
+{
+    static bc_packet_t p;
+    const u8 alone[] = { 0x01, 0x01, 0x02 };
+    ASSERT(bc_transport_parse(alone, (int)sizeof(alone), &p));
+    ASSERT_EQ_INT(p.msg_count, 1);
+    ASSERT_EQ_INT(p.msgs[0].type, BC_TRANSPORT_NOTHING);
+    ASSERT_EQ_INT(p.msgs[0].payload_len, 0);
+
+    const u8 with_ack[] = { 0x01, 0x02, 0x02, 0x01, 0x06, 0x00, 0x00 };
+    ASSERT(bc_transport_parse(with_ack, (int)sizeof(with_ack), &p));
+    ASSERT_EQ_INT(p.msg_count, 2);
+    ASSERT_EQ_INT(p.msgs[1].type, BC_TRANSPORT_ACK);
+    ASSERT_EQ_INT(p.msgs[1].seq, 6);
+}
+
+/* --- Joining --- */
+
+/* A host that asks for every file check, as a stock server does, and keeps what
+ * it is told. It ignores the first identity message, as if that got lost. */
+typedef struct {
+    bc_socket_t sock;
+    bc_addr_t   bot;
+    int  asked;               /* checks requested so far */
+    int  identities;
+    u8   identity[64];
+    int  identity_len;
+    int  parts;               /* fragments of the current answer */
+    int  part_len[8];
+    u8   answer[1024];
+    int  answer_len;
+    int  matched;             /* answers identical to the recorded ones */
+} fake_host_t;
+
+static const u8 FH_ROUNDS[] = { 0, 1, 2, 3, 0xFF };
+
+static void fh_send(fake_host_t *h, const u8 *msg, int len)
+{
+    u8 pkt[512];
+    pkt[0] = 0x01;
+    pkt[1] = 1;
+    memcpy(pkt + 2, msg, (size_t)len);
+    alby_cipher_encrypt(pkt, (size_t)len + 2);
+    bc_socket_send(&h->sock, &h->bot, pkt, len + 2);
+}
+
+static void fh_ask(fake_host_t *h)
+{
+    u8 msg[128];
+    int n;
+    if (h->asked >= (int)sizeof(FH_ROUNDS)) return;
+    n = FH_ROUNDS[h->asked] == 0xFF
+      ? bc_checksum_request_final_build(msg + 5, (int)sizeof(msg) - 5)
+      : bc_checksum_request_build(msg + 5, (int)sizeof(msg) - 5,
+                                  FH_ROUNDS[h->asked]);
+    msg[0] = 0x32;
+    msg[1] = (u8)(n + 5);
+    msg[2] = 0x80;
+    msg[3] = (u8)h->asked;
+    msg[4] = 0x00;
+    h->asked++;
+    h->parts = h->answer_len = 0;
+    fh_send(h, msg, n + 5);
+}
+
+static void fh_message(fake_host_t *h, const bc_transport_msg_t *m,
+                       const bot_answers_t *want)
+{
+    if (m->type == BC_TRANSPORT_CONNECT) {
+        const u8 welcome[6] = { 0x03, 0x06, 0xC0, 0x00, 0x00, 0x02 };
+        fh_send(h, welcome, 6);
+        fh_ask(h);
+    } else if (m->type == BC_TRANSPORT_KEEPALIVE) {
+        const u8 ack[4] = { 0x01, 0x01, 0x00, 0x02 };
+        h->identities++;
+        h->identity_len = m->payload_len;
+        memcpy(h->identity, m->payload, (size_t)m->payload_len);
+        if (h->identities > 1) fh_send(h, ack, 4);
+    } else if (m->type == BC_TRANSPORT_RELIABLE && (m->flags & 0x80)) {
+        bool split = (m->flags & BC_RELIABLE_FLAG_FRAGMENT) != 0;
+        int skip = !split ? 0 : m->payload[0] == 0 ? 2 : 1;
+        int len = m->payload_len - skip;
+        const u8 ack[5] = { 0x01, (u8)(m->seq & 0xFF), (u8)(m->seq >> 8), split ? 1 : 0,
+                            split ? m->payload[0] : 0 };
+        fh_send(h, ack, split ? 5 : 4);
+        if (h->parts >= 8 || h->answer_len + len > (int)sizeof(h->answer)) return;
+        memcpy(h->answer + h->answer_len, m->payload + skip, (size_t)len);
+        h->part_len[h->parts++] = len;
+        h->answer_len += len;
+        if (h->answer_len < want->list[h->asked - 1].len) return;
+        if (h->answer_len == want->list[h->asked - 1].len &&
+            memcmp(h->answer, want->list[h->asked - 1].data,
+                   (size_t)h->answer_len) == 0)
+            h->matched++;
+        if (h->asked == 3)            /* round 2, as recorded */
+            ASSERT(h->parts == 3 && h->part_len[0] == 405 &&
+                   h->part_len[1] == 406 && h->part_len[2] == 21);
+        fh_ask(h);
+    }
+}
+
+TEST(joins_word_for_word_like_a_stock_client)
+{
+    static bot_client_t bot;
+    static fake_host_t h;
+    static bot_answers_t answers;
+    static bc_packet_t pkt;
+    u8 buf[1024];
+    bc_addr_t addr;
+    int got;
+    const u8 name[] = { 'A', 0, 'c', 0, 'e', 0, 0, 0 };
+
+    ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    ASSERT_EQ_INT(answers.count, (int)sizeof(FH_ROUNDS));
+    for (int i = 0; i < answers.count; i++)
+        ASSERT_EQ_INT(answers.list[i].round, FH_ROUNDS[i]);
+    ASSERT_EQ_INT(answers.list[4].len, 268);
+
+    ASSERT(bc_net_init());
+    memset(&bot, 0, sizeof(bot));
+    memset(&h, 0, sizeof(h));
+    ASSERT(bc_socket_open_at(&h.sock, htonl(0x7F000001), TB_HOST_PORT));
+    snprintf(bot.name, sizeof(bot.name), "Ace");
+    bot.answers = &answers;
+    ASSERT(bot_resolve("127.0.0.1:29981", &addr));
+    ASSERT(bot_client_open(&bot, &addr));
+
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 3500; Sleep(5)) {
+        while ((got = bc_socket_recv(&h.sock, &h.bot, buf, sizeof(buf))) > 0) {
+            alby_cipher_decrypt(buf, (size_t)got);
+            ASSERT(bc_transport_parse(buf, got, &pkt));
+            for (int i = 0; i < pkt.msg_count; i++)
+                fh_message(&h, &pkt.msgs[i], &answers);
+        }
+        bot_client_update(&bot, bc_ms_now());
+    }
+    ASSERT_EQ_INT(bot.state, BOT_JOINING);
+    ASSERT_EQ_INT(h.matched, (int)sizeof(FH_ROUNDS));
+
+    /* [C0][01][00][slot][ip:4][name]: again because the first was not
+     * acknowledged, then never more. */
+    ASSERT_EQ_INT(h.identities, 2);
+    ASSERT_EQ_INT(h.identity_len, 16);
+    ASSERT(h.identity[0] == 0xC0 && h.identity[1] == 1 && h.identity[2] == 0 &&
+           h.identity[3] == 2);
+    ASSERT(memcmp(h.identity + 8, name, sizeof(name)) == 0);
+
+    bot_client_leave(&bot);
+    bc_socket_close(&h.sock);
+    bc_net_shutdown();
+}
+
+/* --- A live game --- */
+
+static bc_test_server_t g_srv, g_bot;
+static bc_test_client_t g_ann;
+static rc_world_t       g_world;
+static bool g_srv_up, g_ann_up;
+
+static bool bot_start(const char *behavior, int seconds)
+{
+    char host[32], duration[16];
+    snprintf(host, sizeof(host), "127.0.0.1:%d", TB_PORT);
+    snprintf(duration, sizeof(duration), "%d", seconds);
+    memset(&g_bot, 0, sizeof(g_bot));
+#ifdef _WIN32
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd),
+             "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d.tsv",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT);
+    STARTUPINFO si;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (!CreateProcess(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+                       NULL, &si, &g_bot.pi)) return false;
+    test_server_registry_add(g_bot.pi.hProcess);
+#else
+    char track[64];
+    snprintf(track, sizeof(track), "bot_test_%d.tsv", TB_PORT);
+    pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        execl("build/openbc-bot", "build/openbc-bot", "--join", host,
+              "--name", "Rammy", "--behavior", behavior, "--duration", duration,
+              "--respawn", "2",
+              "--game-dir", TB_GAME_DIR,
+              "--track", track, (char *)NULL);
+        _exit(1);
+    }
+    g_bot.pid = pid;
+    test_server_registry_add(pid);
+#endif
+    g_bot.running = true;
+    return true;
+}
+
+static void pump(int ms)
+{
+    u32 start = bc_ms_now();
+    do {
+        int len = 0;
+        (void)test_client_recv_msg(&g_ann, &len, 10);
+    } while ((int)(bc_ms_now() - start) < ms);
+}
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        failed = true; \
+        goto cleanup; \
+    } \
+} while (0)
+
+#define WITHIN(ms, cond) do { \
+    u32 w_start = bc_ms_now(); \
+    while (!(cond) && (int)(bc_ms_now() - w_start) < (ms)) pump(20); \
+    CHECK(cond); \
+} while (0)
+
+static bool ann_spawns(i32 id, f32 x)
+{
+    static bot_ship_t s;
+    u8 msg[256];
+    int idx = bc_registry_find_ship_index(&g_reg, 3);
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, id, 0, 2,
+                  (bc_vec3_t){ x, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Ann", "Multi1", msg, sizeof(msg));
+    return len > 0 && test_client_send_reliable(&g_ann, msg, len);
+}
+
+static bool ann_reports_collision(i32 own_id, i32 other_id, f32 force)
+{
+    u8 raw[40];
+    bc_buffer_t b;
+    bc_buf_init(&b, raw, sizeof(raw));
+    bool ok = bc_buf_write_u8(&b, 0x15) && bc_buf_write_i32(&b, 0x00008124) &&
+              bc_buf_write_i32(&b, 0x00800050) && bc_buf_write_i32(&b, other_id) &&
+              bc_buf_write_i32(&b, own_id) && bc_buf_write_u8(&b, 1) &&
+              bc_buf_write_i32(&b, (i32)0xD9007E0Du) && bc_buf_write_f32(&b, force);
+    return ok && test_client_send_reliable(&g_ann, raw, (int)b.pos);
+}
+
+/* Put Ann's ship at an offset from the bot, moving along +X. */
+static bool ann_flies(i32 own_id, i32 other_id, f32 dx, f32 dy, f32 speed)
+{
+    static bot_ship_t s;
+    u8 msg[128];
+    const rc_ship_t *other = rc_find_ship(&g_world, other_id);
+    int idx = bc_registry_find_ship_index(&g_reg, 3);
+    if (!other) return false;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, own_id, 0, 2,
+                  (bc_vec3_t){ other->pos[0] + dx, other->pos[1] + dy,
+                               other->pos[2] });
+    s.st.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+    s.st.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    s.st.speed = speed;
+    f32 now = (f32)(bc_ms_now() % 10000000u) / 1000.0f;  /* old news would be ignored */
+    int len = bot_build_update(&s, now, true, msg, sizeof(msg));
+    if (len <= 0 || !test_client_send_unreliable(&g_ann, msg, len)) return false;
+    pump(200);
+    return true;
+}
+
+/* Fly Ann's ship into the bot from a distance, then stop. The bot sees it coming and reports
+ * being hit, which is what hurts it. Ann's own report hurts Ann. */
+static bool ann_rams(i32 own_id, i32 other_id, f32 speed, f32 force)
+{
+    return ann_flies(own_id, other_id, -20.0f, 0.0f, 0.0f) &&
+           ann_flies(own_id, other_id, -3.0f, 0.0f, speed) &&
+           ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f) &&
+           ann_reports_collision(own_id, other_id, force);
+}
+
+/* Condition of every part Ann was told about, 0-255 each, added up. */
+static int health_points(i32 id, int *parts)
+{
+    const rc_ship_t *s = rc_find_ship(&g_world, id);
+    int sum = 0, n = 0;
+    for (int e = 0; s && e < RC_MAX_ENTRIES; e++) {
+        if (!s->entry_seen[e]) continue;
+        sum += s->entry_cond[e][0];
+        n++;
+    }
+    if (parts) *parts = n;
+    return sum;
+}
+
+/* Average condition, 0-255; -1 = none. */
+static int health(i32 id)
+{
+    int n;
+    int sum = health_points(id, &n);
+    return n > 0 ? sum / n : -1;
+}
+
+/* The bot's own record says the hull of a ship was damaged. */
+static bool track_shows_hull_loss(const char *ship_name)
+{
+    char path[64];
+    static char line[2048];
+    snprintf(path, sizeof(path), "bot_test_%d.tsv", TB_PORT);
+    FILE *f = fopen(path, "r");
+    bool found = false;
+    while (f && fgets(line, sizeof(line), f)) {
+        char kind[16], name[32];
+        float hull;
+        if (sscanf(line, "%*s %*s %15s %*s %31s %*s %*s %*s %*s %*s %f", kind,
+                   name, &hull) == 3 &&
+            strcmp(name, ship_name) == 0 && hull > 0.0f && hull < 99.0f)
+            found = true;
+    }
+    if (f) fclose(f);
+    return found;
+}
+
+TEST(bot_can_be_rammed_destroyed_and_rammed_again)
+{
+    bool failed = false;
+    const i32 ann_ship = bc_make_ship_id(0), bot_ship = bc_make_ship_id(1);
+    const i32 ann_ship2 = ann_ship + 0x22, bot_ship2 = bot_ship + 0x80;
+    int before = 0;
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    g_srv_up = g_ann_up = false;
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 0,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
+    CHECK(bot_start("idle", 68));
+
+    /* Joins and appears where it was told to, undamaged. */
+    WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
+    {
+        const rc_ship_t *s = rc_find_ship(&g_world, bot_ship);
+        CHECK(strcmp(s->name, "Rammy") == 0 && s->species == 3 && s->owner == 1);
+        CHECK(fabsf(s->pos[0] - 30.0f) < 1.0f);
+    }
+    pump(2500);
+    CHECK(health(bot_ship) == 255);
+
+    /* Rammed once: hurt, still there. */
+    CHECK(ann_rams(ann_ship, bot_ship, 3.5f, 400.0f));
+    pump(2500);
+    CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
+    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
+
+    /* Takes orders from chat. Setting off scrapes it along Ann, which it reports
+     * itself: it is hurt though Ann says nothing. */
+    {
+        CHECK(ann_flies(ann_ship, bot_ship, 0.0f, 7.0f, 0.0f)); /* ahead of it */
+        pump(2500);                 /* until the server's copy of the ship is there */
+        int was = health_points(bot_ship, NULL);
+        u8 msg[64];
+        f32 x = rc_find_ship(&g_world, bot_ship)->pos[0];
+        int len = bc_build_chat(msg, sizeof(msg), 2, false, "circle");
+        CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
+        WITHIN(5000, fabsf(rc_find_ship(&g_world, bot_ship)->pos[0] - x) > 1.0f);
+        WITHIN(2000, health_points(bot_ship, NULL) < was);
+    }
+
+    /* Told to stop, or its next ship would scrape along Ann again. */
+    {
+        u8 msg[64];
+        int len = bc_build_chat(msg, sizeof(msg), 2, false, "stop");
+        CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
+        pump(300);
+    }
+
+    /* Rammed to death: both ships go. It takes a few runs, each with time for the
+     * server's copy of Ann's ship to fly it. */
+    bool dead = false;
+    for (int step = 0; step < 24 && !dead; step++) {
+        bool back = step % 2 == 0;
+        CHECK(ann_flies(ann_ship, bot_ship, back ? -15.0f : -9.0f, 0.0f,
+                        back ? 0.0f : 6.3f));
+        for (int wait = 0; wait < 100 && !dead; wait++) {
+            pump(20);
+            const rc_ship_t *s = rc_find_ship(&g_world, bot_ship);
+            CHECK(s != NULL);
+            dead = s->exploding;
+        }
+    }
+    CHECK(dead);
+    /* Ann's wreck must not lie where the bot comes back. */
+    CHECK(ann_flies(ann_ship, bot_ship, -90.0f, 0.0f, 0.0f));
+    pump(4500);
+    CHECK(ann_reports_collision(ann_ship, bot_ship, 100000.0f));
+
+    /* Comes back as a new object, whole again, and can be hit again. */
+    CHECK(ann_spawns(ann_ship2, 0.0f));     /* clear of where the bot appears */
+    /* once its wreck has burned out, which takes up to 15 s */
+    WITHIN(17000, rc_find_ship(&g_world, bot_ship2) != NULL);
+    pump(2000);
+    before = health(bot_ship2);
+    CHECK(before == 255);
+    CHECK(ann_rams(ann_ship2, bot_ship2, 3.5f, 400.0f));
+    WITHIN(2500, health(bot_ship2) < before);
+
+    /* Leaves without being timed out. */
+    WITHIN(45000, g_ann.goodbyes[3] == 1);
+    WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
+    CHECK(g_world.malformed == 0);
+    CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
+
+cleanup:
+    test_server_stop(&g_bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
+/* Our own server, checking against the real game's file list. */
+TEST(joins_a_server_that_checks_for_the_original_files)
+{
+    static bot_client_t bot;
+    static bot_answers_t answers;
+    static bc_test_server_t srv;
+    bc_addr_t addr;
+
+    ASSERT(bc_net_init());
+    ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    ASSERT(test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST));
+    memset(&bot, 0, sizeof(bot));
+    snprintf(bot.name, sizeof(bot.name), "Ace");
+    bot.answers = &answers;
+    bool opened = bot_resolve("127.0.0.1:29980", &addr) &&
+                  bot_client_open(&bot, &addr);
+    for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
+         bot.state != BOT_CLOSED && bc_ms_now() - start < 5000; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    bot_state_t reached = bot.state;
+    bot_client_leave(&bot);
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    if (reached != BOT_IN_GAME) printf("\n    %s\n", bot.reason);
+    ASSERT_EQ_INT(reached, BOT_IN_GAME);
+}
+
+TEST_MAIN_BEGIN()
+    RUN(spawn_matches_stock_akira_and_galaxy);
+    RUN(every_ship_spawns_as_from_a_stock_client);
+    RUN(cloak_and_health_in_one_update);
+    RUN(updates_place_the_ship_where_it_is);
+    RUN(ramming_reaches_the_target_and_coming_stops_short);
+    RUN(ramming_something_alongside_does_not_circle_it);
+    RUN(being_rammed_pushes_the_bot_away);
+    RUN(collision_reports_match_a_stock_client);
+    RUN(hulls_meet_as_hulls);
+    RUN(phasers_are_held_like_a_stock_client);
+    RUN(torpedoes_leave_one_tube_at_a_time);
+    RUN(fragment_acks_do_not_swallow_the_next_message);
+    RUN(idle_messages_have_no_length);
+    RUN(joins_word_for_word_like_a_stock_client);
+    RUN(joins_a_server_that_checks_for_the_original_files);
+    RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+TEST_MAIN_END()

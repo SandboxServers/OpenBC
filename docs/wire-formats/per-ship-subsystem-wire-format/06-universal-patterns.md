@@ -3,7 +3,7 @@
 
 All 16 stock ships share these 7 subsystem types (always present):
 1. **Hull** (Base) — at least 1; Federation capital ships + Warbird have 2 (Hull + Bridge)
-2. **Shield Generator** (Base) — always 1 (shield facing HP is in flag 0x40, not 0x20)
+2. **Shield Generator** (Shield) — always 1; its entry also carries the six shield conditions
 3. **Reactor** — always 1 (named "Warp Core" or "Power Plant")
 4. **Sensor Array** (Powered) — always 1
 5. **Impulse Engines** (Powered) — always 1 system with 1–4 child engines

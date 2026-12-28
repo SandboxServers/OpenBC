@@ -3,8 +3,9 @@
 
 ### What OpenBC does
 - Header: `[direction:1][msg_count:1]` (2 bytes)
-- ACK: `[0x01][counter:1][0x00][flags:1]` (4 bytes fixed)
-- Reliable: `[0x32][totalLen:1][flags:1][seqHi:1][seqLo:1][payload...]`
+- ACK: `[0x01][seq:u16 LE][flags:1]` (4 bytes; 5 for a part of a message)
+- Reliable: `[0x32][flags_len:u16 LE][seq:u16 LE][payload...]`. The number goes up by one with each message. OpenBC treated its second byte as always 0 until 2026-12-27, and lost touch with a client after 256 reliable messages
+- Repeats are dropped and messages handled in order, as the original does (`include/openbc/inbox.h`)
 - Other: `[type:1][totalLen:1][data...]`
 
 ### What traces show

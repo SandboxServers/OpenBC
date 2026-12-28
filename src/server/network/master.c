@@ -16,9 +16,10 @@
 #  include <unistd.h>
 #endif
 
-/* Default master servers: 333networks affiliates + OpenSpy */
+/* Default master servers: 333networks and affiliates. All of them, because a
+ * master only passes on servers that contacted it directly, so being on one
+ * list does not put us on the others. */
 static const char *bc_default_masters[] = {
-    /* 333networks and affiliates */
     "master.333networks.com:27900",
     "master.errorist.eu:27900",
     "master.gonespy.com:27900",
@@ -28,8 +29,6 @@ static const char *bc_default_masters[] = {
     "master.eatsleeput.com:27900",
     "master.frag-net.com:27900",
     "master.exsurge.net:27900",
-    /* OpenSpy (independent) */
-    "master.openspy.net:27900",
     NULL
 };
 
@@ -69,21 +68,14 @@ static bool resolve_address(const char *host_port, bc_addr_t *out)
 }
 
 static void send_heartbeat_entry(bc_master_entry_t *entry, u16 game_port,
-                                  bc_socket_t *sock, bool final)
+                                  bc_socket_t *sock, bool closing)
 {
     if (!entry->enabled) return;
 
     char buf[128];
-    int len;
-    if (final) {
-        len = snprintf(buf, sizeof(buf),
-                       "\\heartbeat\\%u\\gamename\\bcommander\\final\\",
-                       game_port);
-    } else {
-        len = snprintf(buf, sizeof(buf),
-                       "\\heartbeat\\%u\\gamename\\bcommander\\",
-                       game_port);
-    }
+    int len = snprintf(buf, sizeof(buf),
+                       "\\heartbeat\\%u\\gamename\\bcommander%s",
+                       game_port, closing ? "\\statechanged\\1" : "");
 
     bc_socket_send(sock, &entry->addr, (const u8 *)buf, len);
 }
@@ -201,7 +193,7 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
     /* Poll for responses up to the probe timeout.
      *
      * Master server handshake (QR1 protocol):
-     *   1. We send:   \heartbeat\<port>\gamename\bcommander\
+     *   1. We send:   \heartbeat\<port>\gamename\bcommander
      *   2. Master sends: \secure\<challenge>
      *   3. We respond: \gamename\bcommander\...\validate\<hash>\final\...
      *   4. Master registers us (may also send \status\ queries)
@@ -356,24 +348,15 @@ void bc_master_tick(bc_master_list_t *ml, bc_socket_t *sock, u32 now_ms)
         bc_master_entry_t *entry = &ml->entries[i];
         if (!entry->enabled) continue;
 
-        if (now_ms - entry->last_beat >= BC_MASTER_HEARTBEAT_INTERVAL) {
-            send_heartbeat_entry(entry, ml->game_port, sock, false);
-            entry->last_beat = now_ms;
-        }
-    }
-}
+        u32 elapsed = now_ms - entry->last_beat;
+        bool retry = !entry->verified
+                  && entry->retries < BC_MASTER_MAX_RETRIES
+                  && elapsed > BC_MASTER_RETRY_INTERVAL;
+        if (elapsed <= BC_MASTER_HEARTBEAT_INTERVAL && !retry) continue;
 
-void bc_master_statechanged(bc_master_list_t *ml, bc_socket_t *sock)
-{
-    for (int i = 0; i < ml->count; i++) {
-        bc_master_entry_t *entry = &ml->entries[i];
-        if (!entry->enabled) continue;
-
-        char buf[128];
-        int len = snprintf(buf, sizeof(buf),
-                           "\\heartbeat\\%u\\gamename\\bcommander\\statechanged\\1",
-                           ml->game_port);
-        bc_socket_send(sock, &entry->addr, (const u8 *)buf, len);
+        send_heartbeat_entry(entry, ml->game_port, sock, false);
+        entry->last_beat = now_ms;
+        if (retry) entry->retries++;
     }
 }
 

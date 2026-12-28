@@ -2,8 +2,6 @@
 
 Bridge Commander contains a remarkable amount of partially-implemented, disabled, and developer-only functionality. This document catalogs these features and assesses restoration feasibility for a reimplementation.
 
-**Clean room statement**: All information in this document comes from the game's shipped Python scripts, hardpoint files, the public scripting API, and observable in-game behavior. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Executive Summary
@@ -238,11 +236,9 @@ The scripting API exposes: current friendly-fire points, max tolerance, warning 
 
 **Status**: FULLY IMPLEMENTED (C++ + Python)
 
-`Nebula.SetupDamage(damagePerTick, -1.0)` configures continuous damage for ships inside nebulae. `SetDamageResolution()` controls tick interval. The default resolution (15.0) is set globally in `GlobalPropertyTemplates.py`.
+`Nebula.SetupDamage(damagePerSecond, -1.0)` configures continuous damage for ships inside nebulae.
 
-No multiplayer maps include damaging nebulae, but the infrastructure is complete.
-
-**Restoration feasibility**: HIGH. Place a nebula in an MP map and call `SetupDamage()`.
+Multi6 has one: its script calls `SetupDamage(1.0)`, one point a second. The nebulae of Multi5 do no damage. OpenBC applies this, see [the map registry](../game-systems/data-registry/05-4-map-registry.md#44-what-is-on-the-maps).
 
 ### Damage Volumes
 

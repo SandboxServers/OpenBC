@@ -3,6 +3,7 @@
   "species_id": 12,
   "faction": "Cardassian",
   "hull_hp": 11000.0,
+  "radius": 4.597,
   "mass": 200.0,
   "rotational_inertia": 10000.0,
   "max_speed": 5.4,
@@ -25,6 +26,7 @@
     10.0,
     10.0
   ],
+  "phasers_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 3,
@@ -32,5 +34,8 @@
   "pulse_weapons": 1,
   "tractor_beams": 2,
   "max_repair_points": 40.0,
-  "num_repair_teams": 3
+  "num_repair_teams": 3,
+  "torpedo_types": [
+    4
+  ]
 }

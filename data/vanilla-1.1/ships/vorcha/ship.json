@@ -3,6 +3,7 @@
   "species_id": 7,
   "faction": "Klingon",
   "hull_hp": 18000.0,
+  "radius": 3.2368,
   "mass": 150.0,
   "rotational_inertia": 15000.0,
   "max_speed": 7.6,
@@ -25,6 +26,7 @@
     2.0,
     2.0
   ],
+  "phasers_single": true,
   "can_cloak": true,
   "has_tractor": true,
   "torpedo_tubes": 3,
@@ -32,5 +34,9 @@
   "pulse_weapons": 2,
   "tractor_beams": 2,
   "max_repair_points": 32.0,
-  "num_repair_teams": 2
+  "num_repair_teams": 2,
+  "torpedo_types": [
+    6,
+    2
+  ]
 }

@@ -53,7 +53,8 @@ typedef struct {
     char map[64];             /* Capped at GameSpy missionscript field size */
     int  system;              /* Star system index 1-9 */
     int  time_limit;          /* Minutes; -1 = no limit */
-    int  frag_limit;          /* Kill count; -1 = no limit */
+    int  restart_after;       /* Seconds from a round to the next; 0 = never */
+    int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
@@ -79,7 +80,7 @@ typedef struct {
     int  master_count;
 
     /* [master] */
-    int heartbeat_interval;   /* Seconds */
+    int heartbeat_interval;   /* Read but not used: masters get the original timing */
 
     /* [[modules]] */
     obc_module_cfg_t modules[OBC_CFG_MODULES_MAX];

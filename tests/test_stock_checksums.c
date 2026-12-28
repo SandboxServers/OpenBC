@@ -1,0 +1,276 @@
+/*
+ * A stock client's own answers to the script checks, played back to our
+ * manifest and to a live server.
+ *
+ * The other join tests answer with hashes computed by this project, so they
+ * pass even when our hashing disagrees with the game. These cannot.
+ */
+
+#include "test_util.h"
+#include "test_harness.h"
+#include "openbc/checksum.h"
+#include "openbc/handshake.h"
+#include "openbc/manifest.h"
+#include "openbc/opcodes.h"
+
+#define SC_PORT      29890
+#define SC_MANIFEST  "manifests/vanilla-1.1.json"
+#define SC_ANSWERS   "manifests/vanilla-1.1-answers.txt"
+#define SC_ROUNDS    5
+#define SC_MAX       1024
+
+typedef struct {
+    u8  round;
+    u8  data[SC_MAX];
+    int len;
+} sc_answer_t;
+
+static sc_answer_t g_answers[SC_ROUNDS];
+
+static bool load_answers(void)
+{
+    static char line[2 * SC_MAX + 16];
+    FILE *fp = fopen(SC_ANSWERS, "r");
+    if (!fp) return false;
+
+    int n = 0;
+    bool ok = true;
+    memset(g_answers, 0, sizeof(g_answers));
+    while (ok && fgets(line, sizeof(line), fp)) {
+        unsigned v;
+        if (line[0] == '#') continue;
+        if (n >= SC_ROUNDS || sscanf(line, "%2x", &v) != 1) { ok = false; break; }
+        sc_answer_t *a = &g_answers[n++];
+        a->round = (u8)v;
+        for (const char *h = line + 3; h[0] > ' ' && h[1] > ' '; h += 2) {
+            if (a->len >= SC_MAX || sscanf(h, "%2x", &v) != 1) { ok = false; break; }
+            a->data[a->len++] = (u8)v;
+        }
+    }
+    fclose(fp);
+    return ok && n == SC_ROUNDS;
+}
+
+/* --- Against the manifest --- */
+
+TEST(manifest_accepts_a_stock_client)
+{
+    static bc_manifest_t m;
+    static bc_checksum_resp_t resp;
+    ASSERT(load_answers());
+    ASSERT(bc_manifest_load(&m, SC_MANIFEST));
+
+    for (int i = 0; i < 4; i++) {
+        const sc_answer_t *a = &g_answers[i];
+        ASSERT_EQ_INT(a->round, i);
+        ASSERT(bc_checksum_response_parse(&resp, a->data, a->len));
+        ASSERT_EQ_INT(resp.file_count, m.dirs[i].file_count);
+        ASSERT_EQ_INT(resp.subdir_count, m.dirs[i].subdir_count);
+        ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &m.dirs[i]), CHECKSUM_OK);
+    }
+}
+
+TEST(folder_hash_covers_the_whole_path)
+{
+    static const char *const paths[SC_ROUNDS] = {
+        "scripts", "scripts", "scripts/ships", "scripts/mainmenu",
+        "Scripts/Multiplayer"
+    };
+    static bc_checksum_resp_t resp;
+    ASSERT(load_answers());
+    for (int i = 0; i < SC_ROUNDS; i++) {
+        ASSERT(bc_checksum_response_parse(&resp, g_answers[i].data,
+                                          g_answers[i].len));
+        ASSERT_EQ(resp.dir_hash, string_hash(paths[i]));
+    }
+}
+
+/* --- Against a live server --- */
+
+typedef struct {
+    int  asked;      /* Last round the server asked for, -1 for none */
+    int  refused;    /* 0x22 or 0x23, -1 for none */
+    char why[64];    /* the file or version it names */
+    bool settings;
+    bool game_init;
+} sc_seen_t;
+
+static void on_message(void *ctx, const u8 *p, int len)
+{
+    sc_seen_t *s = (sc_seen_t *)ctx;
+    if (len < 1) return;
+    if (p[0] == BC_OP_CHECKSUM_REQ && len > 1) s->asked = p[1];
+    if ((p[0] == 0x22 || p[0] == 0x23) && len >= 3 && len - 3 == (p[1] | (p[2] << 8))) {
+        s->refused = p[0];
+        snprintf(s->why, sizeof(s->why), "%.*s", len - 3, (const char *)p + 3);
+    }
+    if (p[0] == BC_OP_SETTINGS) s->settings = true;
+    if (p[0] == BC_OP_GAME_INIT) s->game_init = true;
+}
+
+/* Send one message cut the way the stock client cut it: 405 bytes in the first
+ * fragment, 406 in the next ones, all sharing one counter. */
+static void send_answer(bc_test_client_t *c, const u8 *data, int len)
+{
+    bool split = len > 480;
+    int parts = 1;
+    for (int left = len - 405; split && left > 0; left -= 406) parts++;
+
+    int from = 0;
+    for (int part = 0; part < parts; part++) {
+        u8 pkt[512];
+        int n = 7, count = len - from;
+        int most = part == 0 ? 405 : 406;
+        if (split) {
+            if (count > most) count = most;
+            pkt[n++] = (u8)part;
+            if (part == 0) pkt[n++] = (u8)parts;
+        }
+        memcpy(pkt + n, data + from, (size_t)count);
+        n += count;
+        from += count;
+
+        u16 flags_len = (u16)(0x8000 | (split ? 0x2000 : 0) | (n - 2));
+        pkt[0] = (u8)(BC_DIR_CLIENT + c->slot);
+        pkt[1] = 1;
+        pkt[2] = BC_TRANSPORT_RELIABLE;
+        pkt[3] = (u8)(flags_len & 0xFF);
+        pkt[4] = (u8)(flags_len >> 8);
+        pkt[5] = (u8)(c->seq_out & 0xFF);
+        pkt[6] = (u8)(c->seq_out >> 8);
+        tc_send_raw(c, pkt, n);
+    }
+    c->seq_out++;
+}
+
+/* Join as the stock client did. With spoil >= 0, that answer is changed first:
+ * cut > 0 shortens it by that many bytes, WRONG_VERSION changes the version's hash,
+ * otherwise its last hash byte flips. */
+#define WRONG_VERSION -1
+static sc_seen_t join(u16 port, int spoil, int cut)
+{
+    sc_seen_t seen = { -1, -1, "", false, false };
+    bc_test_client_t c;
+    memset(&c, 0, sizeof(c));
+    c.on_msg = on_message;
+    c.on_msg_ctx = &seen;
+    snprintf(c.name, sizeof(c.name), "Stock");
+    c.server_addr.ip = htonl(0x7F000001);
+    c.server_addr.port = htons(port);
+    if (!bc_socket_open(&c.sock, 0)) return seen;
+
+    u8 pkt[256];
+    int n = bc_client_build_connect(pkt, sizeof(pkt), htonl(0x7F000001));
+    if (n > 0) tc_send_raw(&c, pkt, n);
+
+    int answered = 0, len;
+    u32 start = bc_ms_now();
+    while ((int)(bc_ms_now() - start) < 5000) {
+        (void)test_client_recv_msg(&c, &len, 50);
+        if (seen.refused >= 0 || (seen.settings && seen.game_init)) break;
+        if (answered >= SC_ROUNDS || seen.asked != g_answers[answered].round)
+            continue;
+
+        static u8 data[SC_MAX];
+        const sc_answer_t *a = &g_answers[answered];
+        int size = a->len;
+        memcpy(data, a->data, (size_t)size);
+        if (answered == spoil) {
+            if (cut > 0) size -= cut;
+            else if (cut == WRONG_VERSION) data[2] ^= 0x01;
+            else data[size - 2] ^= 0x01;   /* the last byte counts subfolders */
+        }
+        if (answered == 0) {
+            n = bc_client_build_keepalive_name(pkt, sizeof(pkt), c.slot,
+                                               htonl(0x7F000001), c.name);
+            if (n > 0) tc_send_raw(&c, pkt, n);
+        }
+        send_answer(&c, data, size);
+        answered++;
+    }
+    bc_socket_close(&c.sock);
+    return seen;
+}
+
+/* Each case gets its own server: one address may not reconnect within 2 s. */
+static bool run_case(int index, int spoil, int cut, sc_seen_t *out)
+{
+    bc_test_server_t srv;
+    u16 port = (u16)(SC_PORT + index);
+    if (!load_answers() || !bc_net_init()) return false;
+    bool up = test_server_start(&srv, port, SC_MANIFEST);
+    if (up) {
+        *out = join(port, spoil, cut);
+        test_server_stop(&srv);
+    }
+    bc_net_shutdown();
+    return up;
+}
+
+TEST(server_admits_a_stock_client)
+{
+    sc_seen_t s;
+    ASSERT(run_case(0, -1, 0, &s));
+    ASSERT_EQ_INT(s.refused, -1);
+    ASSERT_EQ_INT(s.asked, 0xFF);
+    ASSERT(s.settings);
+    ASSERT(s.game_init);
+}
+
+/* A refused player used to be dropped without a word, leaving the game stuck
+ * on its "checksumming" screen. */
+TEST(refused_player_is_told_wrong_file)
+{
+    sc_seen_t s;
+    ASSERT(run_case(1, 0, 0, &s));
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strcmp(s.why, "scripts/App.pyc") == 0);
+    ASSERT(!s.settings);
+}
+
+TEST(refused_player_is_told_wrong_file_in_fragments)
+{
+    sc_seen_t s;
+    ASSERT(run_case(2, 2, 0, &s));
+    ASSERT_EQ_INT(s.asked, 2);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strncmp(s.why, "scripts/ships/", 14) == 0);
+    ASSERT(strstr(s.why, ".pyc") != NULL);
+}
+
+TEST(refused_player_is_told_unreadable_answer)
+{
+    sc_seen_t s;
+    ASSERT(run_case(3, 1, 6, &s));
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(strcmp(s.why, "scripts") == 0);
+}
+
+TEST(refused_player_is_told_our_version)
+{
+    sc_seen_t s;
+    ASSERT(run_case(5, 0, WRONG_VERSION, &s));
+    ASSERT_EQ_INT(s.refused, 0x23);
+    ASSERT(strcmp(s.why, "60") == 0);
+    ASSERT(!s.settings);
+}
+
+TEST(refused_player_is_told_unreadable_last_answer)
+{
+    sc_seen_t s;
+    ASSERT(run_case(4, 4, 6, &s));
+    ASSERT_EQ_INT(s.asked, 0xFF);
+    ASSERT_EQ_INT(s.refused, 0x22);
+    ASSERT(!s.settings);
+}
+
+TEST_MAIN_BEGIN()
+    RUN(manifest_accepts_a_stock_client);
+    RUN(folder_hash_covers_the_whole_path);
+    RUN(server_admits_a_stock_client);
+    RUN(refused_player_is_told_wrong_file);
+    RUN(refused_player_is_told_wrong_file_in_fragments);
+    RUN(refused_player_is_told_unreadable_answer);
+    RUN(refused_player_is_told_unreadable_last_answer);
+    RUN(refused_player_is_told_our_version);
+TEST_MAIN_END()

@@ -34,11 +34,14 @@ Seven message types are registered in the factory table:
 |------|------|---------|
 | 0x00 | DataMessage | Small control data (keepalive, peer info). 14-bit length, NO fragment support |
 | 0x01 | HeaderMessage (ACK) | Acknowledgment for reliable delivery |
-| 0x02 | ConnectMessage | Connection request (client→server and server→client) |
-| 0x03 | ConnectAckMessage | Connection acknowledgment with slot assignment |
-| 0x04 | BootMessage | Peer kick notification |
-| 0x05 | DisconnectMessage | Graceful disconnect |
+| 0x02 | DoNothingMessage | Sent when nothing else was for 5 s. **This one byte only: no length, no flags** |
+| 0x03 | ConnectMessage | Connection request and the reply with the slot assignment |
+| 0x04 | BootMessage | A player is out, and why |
+| 0x05 | DisconnectMessage | Graceful disconnect, of a client or of the host |
 | 0x32 | Message (base) | **ALL game payloads**. 13-bit length, fragment support |
+
+Acknowledgements are added to a packet after its other messages, so an idle message
+can have some behind it. A parser that expects a length there loses them.
 
 **Key architectural split**: Types < 0x32 are connection management. Type 0x32 carries all game-layer content. This distinction matters because they use **separate reliable sequence counters** per peer.
 
@@ -152,8 +155,8 @@ These share the same `[type:1][flags_len:2 LE][seq:2][payload...]` format as typ
 
 - **0x02 (Connect)**: `[slot:1][IP:4][name:UTF-16LE+null]` — peer identity
 - **0x03 (ConnectAck)**: `[assigned_slot:1]` — slot assignment response
-- **0x04 (Boot)**: Kick notification
-- **0x05 (Disconnect)**: Graceful shutdown
+- **0x04 (Boot)**: `[reason:1][player_id:1]` — see [protocol-reference.md](protocol-reference.md) Section 6.13
+- **0x05 (Disconnect)**: `[player_id:1][IP:4]` — who leaves. ID 1 is the host: the game is over for everybody
 
 ---
 
@@ -181,7 +184,7 @@ Each message has a retry strategy field (0, 1, or 2):
 - **Strategy 1 (additive)**: Increase delay by `delay_factor` each retry
 - **Strategy 2 (doubling)**: Double the delay each retry
 
-After 8 retransmissions without ACK, the peer is considered disconnected.
+Game messages use strategy 1: resent after 1 second, then 2, 3, 4 and 5 more, then 1 again. A message is given up 360 seconds after it was first sent. The peer is never disconnected for a missing ACK, only for 45 seconds of silence.
 
 ### ACK for Fragments
 
@@ -193,7 +196,7 @@ When acknowledging a fragmented message, the ACK includes the fragment index (5-
 
 ### When Fragmentation Occurs
 
-Messages larger than the maximum per-message size (~480 bytes after headers) are split into multiple type 0x32 messages. Fragmentation is only supported for type 0x32, not type 0x00.
+Messages larger than the maximum per-message size (412 bytes, header included) are split into multiple type 0x32 messages. Fragmentation is only supported for type 0x32, not type 0x00.
 
 ### Send-Side Fragmentation
 
@@ -254,7 +257,7 @@ Single msg:  flags_len_hi=0x81 (reliable, length=273)
              [no frag_idx][checksum_data...]
 ```
 
-**Key insight**: Round 0xFF fits in a single message (273 bytes < ~480 byte limit). The `0x81` high byte does NOT indicate fragmentation — it means the total message length has bit 8 set (273 = 0x111, bit 8 = 1).
+**Key insight**: Round 0xFF fits in a single message (273 bytes < 412 byte limit). The `0x81` high byte does NOT indicate fragmentation — it means the total message length has bit 8 set (273 = 0x111, bit 8 = 1).
 
 Previous documentation incorrectly interpreted `0x81` as `reliable(0x80) + more_fragments(0x01)`. The `0x01` is part of the 13-bit length field, not a flag.
 
@@ -331,7 +334,7 @@ for i in range(msg_count):
 
 ### Packet Size Budget
 
-Maximum UDP payload for BC: 512 bytes (buffer size). After peer_id (1) + msg_count (1) = 2 bytes header, 510 bytes remain for messages. A single type 0x32 message with reliable delivery uses: 1 (type) + 2 (flags_len) + 2 (seq) = 5 bytes overhead, leaving ~505 bytes for payload. The fragment threshold is approximately 480 bytes (with margin for batching multiple messages).
+Maximum UDP payload for BC: 512 bytes (buffer size). After peer_id (1) + msg_count (1) = 2 bytes header, 510 bytes remain for messages. A single type 0x32 message with reliable delivery uses: 1 (type) + 2 (flags_len) + 2 (seq) = 5 bytes overhead, leaving ~505 bytes for payload. The fragment threshold is 412 bytes: the first part carries 405 bytes of data after its 7-byte header, each later one 406 after 6. An unreliable message over the threshold is split too, and its parts are reliable.
 
 ---
 

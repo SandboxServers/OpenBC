@@ -12,7 +12,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Warp Core",
@@ -42,7 +52,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      -0.06,
+      -0.03
+    ]
   },
   {
     "name": "Repair System",
@@ -59,7 +74,12 @@
     "is_targetable": true,
     "repair_complexity": 1.0,
     "max_repair_points": 15.0,
-    "num_repair_teams": 3
+    "num_repair_teams": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -74,7 +94,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 0.4
+    "repair_complexity": 0.4,
+    "damage_point": [
+      0.0,
+      0.04,
+      -0.014
+    ]
   },
   {
     "name": "Shield Generator",
@@ -89,7 +114,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      -0.04,
+      0.04
+    ]
   },
   {
     "name": "Phaser",
@@ -129,6 +159,14 @@
     "arc_height": [
       -1.047198,
       0.610865
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.001,
+    "width": 0.001,
+    "damage_point": [
+      0.0,
+      0.0496,
+      -0.0058
     ]
   },
   {
@@ -146,7 +184,12 @@
     "is_targetable": false,
     "repair_complexity": 4.0,
     "max_repair_points": 2.0,
-    "num_repair_teams": 1
+    "num_repair_teams": 1,
+    "damage_point": [
+      0.0,
+      0.03,
+      0.0
+    ]
   },
   {
     "name": "Warp Engines",
@@ -161,7 +204,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.02
+    ]
   },
   {
     "name": "Forward Tractor",
@@ -202,6 +250,11 @@
       -0.698132,
       0.349066
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      0.0546,
+      -0.0045
+    ]
   }
 ]

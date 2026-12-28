@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Tests of the runner of the original game, with no game: what a half-written file of
+the pilot's gives, and that closing ends the game whatever goes wrong."""
+import os
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from stock_lab import StockGame                              # noqa: E402
+
+SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
+                  "-", "0"])
+WHOLE = f"[Pilot Log]\nL0=0\t1.0\tstate\tflying\nL1=1\t{SHIP}\n"
+
+
+def game(folder):
+    folder = os.path.join(folder, "dedi")       # the name says it is a host
+    os.mkdir(folder)
+    g = StockGame(folder, ["-Dedicated"], os.path.join(folder, "game.log"))
+    g.window.update = lambda: None
+    return g
+
+
+def says(g, text):
+    with open(os.path.join(g.folder, "pilot.cfg"), "w", encoding="latin-1") as f:
+        f.write(text)
+    return [line[2] for line in g.poll()]
+
+
+def cut_line(folder):
+    """A line the game has not finished is read when it is whole, and only then."""
+    g = game(folder)
+    ok = says(g, WHOLE[:-20]) == ["state"] and says(g, WHOLE) == ["ship"]
+    g.log.close()
+    g.track.close()
+    return ok
+
+
+def closes(folder):
+    """The game is ended also when reading its last report fails."""
+    g = game(folder)
+    g.process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+
+    def fail():
+        raise IndexError("a broken report")
+    g.poll = fail
+    try:
+        g.__exit__()
+    except IndexError:
+        pass
+    ended = g.process.poll() is not None
+    g.process.kill()
+    return ended and g.log.closed and g.track.closed
+
+
+def main():
+    cases = [("a line cut off", cut_line), ("closing after an error", closes)]
+    good = 0
+    for name, case in cases:
+        with tempfile.TemporaryDirectory() as folder:
+            ok = case(folder)
+        good += ok
+        print("ok  " if ok else "FAIL", name)
+    print(f"{good}/{len(cases)} passed")
+    return 0 if good == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

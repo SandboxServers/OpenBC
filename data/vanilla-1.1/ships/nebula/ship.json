@@ -3,6 +3,7 @@
   "species_id": 4,
   "faction": "Federation",
   "hull_hp": 12000.0,
+  "radius": 3.2013,
   "mass": 100.0,
   "rotational_inertia": 10000.0,
   "max_speed": 6.0,
@@ -25,6 +26,7 @@
     10.0,
     10.0
   ],
+  "phasers_single": true,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 6,
@@ -32,5 +34,8 @@
   "pulse_weapons": 0,
   "tractor_beams": 2,
   "max_repair_points": 40.0,
-  "num_repair_teams": 3
+  "num_repair_teams": 3,
+  "torpedo_types": [
+    2
+  ]
 }

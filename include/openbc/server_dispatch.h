@@ -1,10 +1,12 @@
 #ifndef OPENBC_SERVER_DISPATCH_H
 #define OPENBC_SERVER_DISPATCH_H
 
+#include "openbc/torpedo_tracker.h"
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_data.h"
+#include "openbc/combat.h"
 
 /* Handle an incoming game packet (decrypt, parse transport, dispatch). */
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len);
@@ -23,14 +25,32 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           const char *child_type);
 
+/* Queue systems too damaged to work for repair, and tell the clients. */
+/* Tell everyone what a repair tick finished or gave up on. */
+void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
+void bc_queue_repairs(int slot);
+
+/* Do dt worth of damage with the phasers a ship holds on its target, if any.
+ * Called from the main loop's simulation tick: beams advance every frame. */
+void bc_phaser_hold_step(int shooter_slot, f32 dt);
+
+/* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
+ * false if that was its end. */
+bool bc_world_step(int slot, f32 dt);
+
+/* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
+void bc_lose_leaving_ship(int slot);
+
+/* Pull at the ship a player holds in a tractor beam, if any, for dt. */
+void bc_tractor_hold_step(int slot, f32 dt);
+
 /* Torpedo callbacks for bc_torpedo_tick() -- defined in server_dispatch.c,
  * called from the main loop's simulation tick. */
-void bc_torpedo_hit_callback(int shooter_slot, i32 target_id,
-                             f32 damage, f32 damage_radius,
-                             bc_vec3_t impact_pos,
-                             void *user_data);
-
-bool bc_torpedo_target_pos(i32 target_id, bc_vec3_t *out_pos,
-                           void *user_data);
+void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                    void *user_data);
+bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
+                       void *user_data);
+bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+                     i32 *out_id, bc_vec3_t *out_point, void *user_data);
 
 #endif /* OPENBC_SERVER_DISPATCH_H */

@@ -22,6 +22,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.019,
+      0.982,
+      -0.0285
     ]
   },
   {
@@ -37,7 +42,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.184,
+      -0.08
+    ]
   },
   {
     "name": "Shield Generator",
@@ -52,7 +62,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.8,
+      0.4
+    ]
   },
   {
     "name": "Sensor Array",
@@ -67,7 +82,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.02,
+      1.0658,
+      0.34
+    ]
   },
   {
     "name": "Warp Core",
@@ -82,7 +102,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.5,
+      0.0
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -97,7 +122,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.63,
+      -0.158,
+      0.02
+    ]
   },
   {
     "name": "Warp Engine",
@@ -112,7 +142,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      -0.63,
+      -0.158,
+      0.02
+    ]
   },
   {
     "name": "Aft Torpedo",
@@ -137,6 +172,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      0.03,
+      -2.0,
+      0.33
     ]
   },
   {
@@ -154,7 +194,12 @@
     "is_targetable": false,
     "repair_complexity": 4.0,
     "max_repair_points": 20.0,
-    "num_repair_teams": 2
+    "num_repair_teams": 2,
+    "damage_point": [
+      0.0234,
+      -2.3694,
+      -0.01
+    ]
   },
   {
     "name": "Forward Beam",
@@ -194,6 +239,14 @@
     "arc_height": [
       -1.134464,
       0.349066
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.001,
+    "width": 0.001,
+    "damage_point": [
+      0.0,
+      1.021,
+      -0.0019
     ]
   },
   {
@@ -234,6 +287,14 @@
     "arc_height": [
       -0.698132,
       1.221731
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.05,
+    "width": 0.05,
+    "damage_point": [
+      -1.4598,
+      -0.1844,
+      0.008
     ]
   },
   {
@@ -274,6 +335,14 @@
     "arc_height": [
       -0.698132,
       1.221731
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.05,
+    "width": 0.05,
+    "damage_point": [
+      1.4783,
+      -0.1776,
+      0.0077
     ]
   },
   {
@@ -315,7 +384,12 @@
       1.047198,
       -1.221731
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.29
+    ]
   },
   {
     "name": "Aft Beam",
@@ -355,6 +429,14 @@
     "arc_height": [
       0.087266,
       0.610865
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.02,
+    "width": 0.02,
+    "damage_point": [
+      0.02,
+      -2.72,
+      0.22
     ]
   },
   {
@@ -396,6 +478,11 @@
       1.047198,
       -0.034907
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -1.98,
+      0.3
+    ]
   }
 ]

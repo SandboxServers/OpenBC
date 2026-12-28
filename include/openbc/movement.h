@@ -13,10 +13,16 @@
 #define BC_DIRTY_SPEED       0x10
 #define BC_DIRTY_SUBSYS      0x20
 #define BC_DIRTY_CLOAK       0x40
-#define BC_DIRTY_WEAPON      0x80
 
 /* Advance ship position: pos += fwd * speed * engine_efficiency * dt */
 void bc_ship_move_tick(bc_ship_state_t *ship, f32 engine_efficiency, f32 dt);
+
+/* Fly the server's copy of a player's ship after the one that player reported
+ * (ship->told). engine_power, from bc_ship_engine_power(), scales the limits of
+ * the class. The original host does the same, so that its copy trails a turning
+ * ship by several units and tens of degrees. */
+void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         f32 engine_power, f32 dt);
 
 /* Rotate ship forward vector toward a target position.
  * Turn rate clamped by cls->max_angular_velocity. */
@@ -41,6 +47,9 @@ f32       bc_vec3_dot(bc_vec3_t a, bc_vec3_t b);
 f32       bc_vec3_len(bc_vec3_t v);
 bc_vec3_t bc_vec3_normalize(bc_vec3_t v);
 bc_vec3_t bc_vec3_cross(bc_vec3_t a, bc_vec3_t b);
+
+/* Rotation (w, x, y, z) taking a ship's own axes, forward +Y and up +Z, to these. */
+void bc_axes_to_quat(bc_vec3_t fwd, bc_vec3_t up, f32 q[4]);
 bc_vec3_t bc_vec3_sub(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_add(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_scale(bc_vec3_t v, f32 s);

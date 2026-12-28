@@ -17,7 +17,7 @@
         {
           "filename": "App.pyc",
           "name_hash": "0x373EB677",
-          "content_hash": "0xF8A0A740"
+          "content_hash": "0xF8A0A768"
         }
       ],
       "subdirs": [
@@ -33,7 +33,7 @@
         {
           "filename": "Autoexec.pyc",
           "name_hash": "0x8501E6A1",
-          "content_hash": "0x17930067"
+          "content_hash": "0x17930049"
         }
       ],
       "subdirs": [
@@ -44,7 +44,7 @@
       "path": "scripts/ships",
       "filter": "*.pyc",
       "recursive": true,
-      "dir_name_hash": "0xB831D315",
+      "dir_name_hash": "0xC017D1C4",
       "files": [
         {
           "filename": "Akira.pyc",
@@ -54,12 +54,12 @@
         {
           "filename": "Amagon.pyc",
           "name_hash": "0x45FC7597",
-          "content_hash": "0xB277FCD0"
+          "content_hash": "0xB277FCFC"
         },
         {
           "filename": "Ambassador.pyc",
           "name_hash": "0xE6C0D878",
-          "content_hash": "0xE819F2BE"
+          "content_hash": "0xE819F28A"
         },
         {
           "filename": "Asteroid.pyc",
@@ -79,27 +79,27 @@
         {
           "filename": "Asteroid3.pyc",
           "name_hash": "0x95CA658D",
-          "content_hash": "0x0AF84264"
+          "content_hash": "0x0AF84258"
         },
         {
           "filename": "Asteroidh1.pyc",
           "name_hash": "0xCDDF111F",
-          "content_hash": "0xA02835BE"
+          "content_hash": "0xA02835BA"
         },
         {
           "filename": "Asteroidh2.pyc",
           "name_hash": "0xC090F057",
-          "content_hash": "0xA32B03B8"
+          "content_hash": "0xA32B03BC"
         },
         {
           "filename": "Asteroidh3.pyc",
           "name_hash": "0x2E1758E1",
-          "content_hash": "0xF6B2E32A"
+          "content_hash": "0xF6B2E33A"
         },
         {
           "filename": "BiranuStation.pyc",
           "name_hash": "0x1A72E060",
-          "content_hash": "0x2A353867"
+          "content_hash": "0x2A353855"
         },
         {
           "filename": "BirdOfPrey.pyc",
@@ -114,7 +114,7 @@
         {
           "filename": "CardFacility.pyc",
           "name_hash": "0x7593FABC",
-          "content_hash": "0xAFF48CC2"
+          "content_hash": "0xAFF48CFC"
         },
         {
           "filename": "CardFreighter.pyc",
@@ -124,7 +124,7 @@
         {
           "filename": "CardHybrid.pyc",
           "name_hash": "0x7E43513F",
-          "content_hash": "0x3AF7934A"
+          "content_hash": "0x3AF79366"
         },
         {
           "filename": "CardOutpost.pyc",
@@ -139,7 +139,7 @@
         {
           "filename": "CardStation.pyc",
           "name_hash": "0xE0FABB1F",
-          "content_hash": "0x35762B4B"
+          "content_hash": "0x35762B79"
         },
         {
           "filename": "CommArray.pyc",
@@ -154,7 +154,7 @@
         {
           "filename": "Decoy.pyc",
           "name_hash": "0x2F9FC4A9",
-          "content_hash": "0x699C828C"
+          "content_hash": "0x699C82B4"
         },
         {
           "filename": "DryDock.pyc",
@@ -164,7 +164,7 @@
         {
           "filename": "E2M0Warbird.pyc",
           "name_hash": "0x5297FE01",
-          "content_hash": "0xBAFBAAAA"
+          "content_hash": "0xBAFBAAF2"
         },
         {
           "filename": "Enterprise.pyc",
@@ -189,7 +189,7 @@
         {
           "filename": "Freighter.pyc",
           "name_hash": "0x91312029",
-          "content_hash": "0x22E52406"
+          "content_hash": "0x22E5242E"
         },
         {
           "filename": "Galaxy.pyc",
@@ -199,7 +199,7 @@
         {
           "filename": "Galor.pyc",
           "name_hash": "0xB42D7C88",
-          "content_hash": "0xEDE2306D"
+          "content_hash": "0xEDE2305F"
         },
         {
           "filename": "GenericTemplate.pyc",
@@ -209,17 +209,17 @@
         {
           "filename": "Geronimo.pyc",
           "name_hash": "0x89ABC52E",
-          "content_hash": "0x456C084A"
+          "content_hash": "0x456C087E"
         },
         {
           "filename": "Keldon.pyc",
           "name_hash": "0x0FFFB996",
-          "content_hash": "0x62C2716A"
+          "content_hash": "0x62C27140"
         },
         {
           "filename": "KessokHeavy.pyc",
           "name_hash": "0xB223C78E",
-          "content_hash": "0x2316DBF0"
+          "content_hash": "0x2316DBC4"
         },
         {
           "filename": "KessokLight.pyc",
@@ -234,7 +234,7 @@
         {
           "filename": "Marauder.pyc",
           "name_hash": "0xCA278656",
-          "content_hash": "0x12F3AF10"
+          "content_hash": "0x12F3AF24"
         },
         {
           "filename": "MatanKeldon.pyc",
@@ -254,17 +254,17 @@
         {
           "filename": "Probe.pyc",
           "name_hash": "0x79400952",
-          "content_hash": "0xC7B4ACF0"
+          "content_hash": "0xC7B4ACC8"
         },
         {
           "filename": "RanKuf.pyc",
           "name_hash": "0xA21393D7",
-          "content_hash": "0x639FE9BF"
+          "content_hash": "0x639FE993"
         },
         {
           "filename": "Shuttle.pyc",
           "name_hash": "0x8E3EC2EC",
-          "content_hash": "0x7CEEE5E4"
+          "content_hash": "0x7CEEE5D2"
         },
         {
           "filename": "Sovereign.pyc",
@@ -274,7 +274,7 @@
         {
           "filename": "SpaceFacility.pyc",
           "name_hash": "0xC81B7007",
-          "content_hash": "0x51528C33"
+          "content_hash": "0x51528C01"
         },
         {
           "filename": "Sunbuster.pyc",
@@ -284,17 +284,17 @@
         {
           "filename": "Transport.pyc",
           "name_hash": "0xC11F951B",
-          "content_hash": "0xC467F409"
+          "content_hash": "0xC467F421"
         },
         {
           "filename": "Vorcha.pyc",
           "name_hash": "0x1556D45E",
-          "content_hash": "0x20601436"
+          "content_hash": "0x2060141A"
         },
         {
           "filename": "Warbird.pyc",
           "name_hash": "0x70D9B0B8",
-          "content_hash": "0xD500143B"
+          "content_hash": "0xD5001463"
         },
         {
           "filename": "__init__.pyc",
@@ -320,27 +320,27 @@
             {
               "filename": "ambassador.pyc",
               "name_hash": "0x412691AF",
-              "content_hash": "0xEB3868A2"
+              "content_hash": "0xEB3868EE"
             },
             {
               "filename": "asteroid.pyc",
               "name_hash": "0x8ED2A632",
-              "content_hash": "0x25415003"
+              "content_hash": "0x25415023"
             },
             {
               "filename": "asteroid1.pyc",
               "name_hash": "0x24237B45",
-              "content_hash": "0x7238BAF8"
+              "content_hash": "0x7238BAB4"
             },
             {
               "filename": "asteroid2.pyc",
               "name_hash": "0x110EA8DE",
-              "content_hash": "0x1A50E28B"
+              "content_hash": "0x1A50E2AB"
             },
             {
               "filename": "asteroid3.pyc",
               "name_hash": "0x5C7F437F",
-              "content_hash": "0x862374C1"
+              "content_hash": "0x862374E1"
             },
             {
               "filename": "asteroidh1.pyc",
@@ -350,47 +350,47 @@
             {
               "filename": "asteroidh2.pyc",
               "name_hash": "0x8562BCCE",
-              "content_hash": "0x1A35034A"
+              "content_hash": "0x1A35036A"
             },
             {
               "filename": "asteroidh3.pyc",
               "name_hash": "0x902F5C87",
-              "content_hash": "0xA8925807"
+              "content_hash": "0xA8925827"
             },
             {
               "filename": "biranustation.pyc",
               "name_hash": "0xC7DDFB47",
-              "content_hash": "0xFFE81CBD"
+              "content_hash": "0xFFE81C9D"
             },
             {
               "filename": "birdofprey.pyc",
               "name_hash": "0x24B7B20B",
-              "content_hash": "0xAA73B5A4"
+              "content_hash": "0xAA73B5E8"
             },
             {
               "filename": "bombfreighter.pyc",
               "name_hash": "0x0F29D80D",
-              "content_hash": "0x1BD724EE"
+              "content_hash": "0x1BD724CE"
             },
             {
               "filename": "cardfacility.pyc",
               "name_hash": "0x4AEBE16F",
-              "content_hash": "0xFD88AAA2"
+              "content_hash": "0xFD88AA82"
             },
             {
               "filename": "cardfreighter.pyc",
               "name_hash": "0x0FD4F0A4",
-              "content_hash": "0x30FADF77"
+              "content_hash": "0x30FADF57"
             },
             {
               "filename": "cardhybrid.pyc",
               "name_hash": "0xB7C9AB76",
-              "content_hash": "0x6FE63F54"
+              "content_hash": "0x6FE63F74"
             },
             {
               "filename": "cardoutpost.pyc",
               "name_hash": "0x2D4B2820",
-              "content_hash": "0x7BBBC1E9"
+              "content_hash": "0x7BBBC1C9"
             },
             {
               "filename": "cardstarbase.pyc",
@@ -410,7 +410,7 @@
             {
               "filename": "commlight.pyc",
               "name_hash": "0x21DDDA87",
-              "content_hash": "0x7B5364CB"
+              "content_hash": "0x7B536487"
             },
             {
               "filename": "drydock.pyc",
@@ -425,7 +425,7 @@
             {
               "filename": "enterprise.pyc",
               "name_hash": "0xCB98BB6A",
-              "content_hash": "0xEC6F521B"
+              "content_hash": "0xEC6F5257"
             },
             {
               "filename": "escapepod.pyc",
@@ -445,7 +445,7 @@
             {
               "filename": "freighter.pyc",
               "name_hash": "0x06B7B458",
-              "content_hash": "0x2E37529B"
+              "content_hash": "0x2E3752BB"
             },
             {
               "filename": "galaxy.pyc",
@@ -470,27 +470,27 @@
             {
               "filename": "keldon.pyc",
               "name_hash": "0xA29FC9B5",
-              "content_hash": "0x859A09A4"
+              "content_hash": "0x859A0984"
             },
             {
               "filename": "kessokheavy.pyc",
               "name_hash": "0xF1265576",
-              "content_hash": "0x65DEB76B"
+              "content_hash": "0x65DEB74B"
             },
             {
               "filename": "kessoklight.pyc",
               "name_hash": "0x3D11CF61",
-              "content_hash": "0x4015E4E3"
+              "content_hash": "0x4015E4C3"
             },
             {
               "filename": "kessokmine.pyc",
               "name_hash": "0x030C6585",
-              "content_hash": "0x2790F14E"
+              "content_hash": "0x2790F102"
             },
             {
               "filename": "marauder.pyc",
               "name_hash": "0xDA209364",
-              "content_hash": "0x5A9FE0FB"
+              "content_hash": "0x5A9FE0B7"
             },
             {
               "filename": "matankeldon.pyc",
@@ -500,12 +500,12 @@
             {
               "filename": "nebula.pyc",
               "name_hash": "0x9977E2D6",
-              "content_hash": "0xFC02ADA9"
+              "content_hash": "0xFC02ADE5"
             },
             {
               "filename": "peregrine.pyc",
               "name_hash": "0xAA18D497",
-              "content_hash": "0x53578FEA"
+              "content_hash": "0x53578FA6"
             },
             {
               "filename": "probe.pyc",
@@ -515,7 +515,7 @@
             {
               "filename": "probe2.pyc",
               "name_hash": "0xCC8A8AB2",
-              "content_hash": "0xAB9B7107"
+              "content_hash": "0xAB9B7127"
             },
             {
               "filename": "rankuf.pyc",
@@ -530,12 +530,12 @@
             {
               "filename": "sovereign.pyc",
               "name_hash": "0x21C31841",
-              "content_hash": "0x785310BD"
+              "content_hash": "0x7853109D"
             },
             {
               "filename": "spacefacility.pyc",
               "name_hash": "0xF6CDB1B8",
-              "content_hash": "0x2D524346"
+              "content_hash": "0x2D52430A"
             },
             {
               "filename": "sunbuster.pyc",
@@ -573,17 +573,17 @@
       "path": "scripts/mainmenu",
       "filter": "*.pyc",
       "recursive": false,
-      "dir_name_hash": "0x3F7BF00A",
+      "dir_name_hash": "0x3409475D",
       "files": [
         {
           "filename": "CardSpecificSetup.pyc",
           "name_hash": "0x5846668B",
-          "content_hash": "0x89097430"
+          "content_hash": "0x8909747C"
         },
         {
           "filename": "KeyboardConfig.pyc",
           "name_hash": "0x4370D29D",
-          "content_hash": "0xB858BB0B"
+          "content_hash": "0xB858BBC1"
         },
         {
           "filename": "mainmenu.pyc",

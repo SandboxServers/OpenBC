@@ -12,9 +12,10 @@ Navigation index for all design documents, protocol references, and system speci
 | [game-systems/](game-systems/) | Game simulation: combat, power, repair, subsystems, collisions, AI, camera | [README.md](game-systems/README.md) |
 | [network-flows/](network-flows/) | Connection lifecycle: join, disconnect, wire format audit | [README.md](network-flows/README.md) |
 | [modding/](modding/) | Modding guides: getting started, DLL, Lua, TOML, total conversion | [getting-started.md](modding/getting-started.md) |
+| [validation/](validation/) | Stock parity: the checks, every experiment, and where it stands | [README.md](validation/README.md), [STATUS.md](validation/STATUS.md) |
 | [planning/](planning/) | Future work: game modes, extensibility, cut content analysis | [gamemode-system.md](planning/gamemode-system.md) |
 | [bugs/](bugs/) | Bug analyses, postmortems, and fix documentation | -- |
-| [guides/](guides/) | Coding patterns, cross-platform portability, tech stack gotchas, PR review process | [coding-patterns.md](guides/coding-patterns.md), [pr-review-process.md](guides/pr-review-process.md) |
+| [guides/](guides/) | Coding patterns, cross-platform portability, tech stack gotchas, PR review process, staged fights | [coding-patterns.md](guides/coding-patterns.md), [pr-review-process.md](guides/pr-review-process.md), [staged-fights.md](guides/staged-fights.md) |
 | [archive/](archive/) | Historical planning documents kept for reference | [phase1-requirements.md](archive/phase1-requirements.md) |
 
 ## Recent Additions
@@ -23,18 +24,18 @@ Navigation index for all design documents, protocol references, and system speci
 - [shield-system.md](game-systems/shield-system.md) — 6-facing ellipsoid shields, recharge formula, cloak delay
 - [weapon-system.md](game-systems/weapon-system.md) — Phaser charge/discharge, torpedo reload, CanFire gates
 - [cloaking-system.md](game-systems/cloaking-system.md) — 4-state cloak machine, shield interaction, energy failure
-- [tractor-beam-system.md](game-systems/tractor-beam-system.md) — 6 modes, force computation, speed drag
+- [tractor-beam-system.md](game-systems/tractor-beam-system.md) — towing, start and end conditions, power
 
 ### Wire Formats (`wire-formats/`)
 - [tgobjptrevent-wire-format.md](wire-formats/tgobjptrevent-wire-format.md) — TGObjPtrEvent (factory 0x010C), 45% of combat PythonEvents
-- [objnotfound-requestobj-wire-format.md](wire-formats/objnotfound-requestobj-wire-format.md) — Object recovery protocol (opcodes 0x1D/0x1E)
+- [objnotfound-requestobj-wire-format.md](wire-formats/objnotfound-requestobj-wire-format.md) — How a client gets a ship it missed (opcodes 0x1D/0x1E)
 - [enter-set-wire-format.md](wire-formats/enter-set-wire-format.md) — EnterSet (opcode 0x1F), multi-zone missions
 
 ### Protocol (`protocol/`)
 - [stream-primitives.md](protocol/stream-primitives.md) — CF16 encoding, bit packing, CompressedVector3/4
 
 ### Bugs (`bugs/bug-reports/`)
-- [20260226-stateupdate-authority-and-cadence-gap.md](bugs/bug-reports/20260226-stateupdate-authority-and-cadence-gap.md) — Clean-room wire-behavior report on shield flicker/subsystem drift/hull disagreement and replication fix targets
+- [20260226-stateupdate-authority-and-cadence-gap.md](bugs/bug-reports/20260226-stateupdate-authority-and-cadence-gap.md) — Wire-behavior report on shield flicker/subsystem drift/hull disagreement and replication fix targets
 
 ## Quick Reference
 

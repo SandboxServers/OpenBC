@@ -76,9 +76,10 @@ int bc_checksum_request_final_build(u8 *buf, int buf_size)
 int bc_settings_build(u8 *buf, int buf_size,
                       f32 game_time,
                       bool collision_dmg,
-                      bool friendly_fire,
+                      bool slow_host,
                       u8 player_slot,
-                      const char *map_name)
+                      const char *map_name,
+                      const char *new_name)
 {
     u16 map_len = (u16)strlen(map_name);
 
@@ -86,16 +87,22 @@ int bc_settings_build(u8 *buf, int buf_size,
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     /* Wire format from checksum-handshake-protocol.md:
-     * [opcode:u8][gameTime:f32][collision:bit][friendly:bit][slot:u8]
-     * [mapLen:u16][mapName:bytes][checksumFlag:bit] */
+     * [opcode:u8][gameTime:f32][collision:bit][slow host:bit][slot:u8]
+     * [mapLen:u16][mapName:bytes][renamed:bit]
+     *   [length:i32][name:u16 each]  -- only if renamed */
     if (!bc_buf_write_u8(&b, BC_OP_SETTINGS)) return -1;
     if (!bc_buf_write_f32(&b, game_time)) return -1;
     if (!bc_buf_write_bit(&b, collision_dmg)) return -1;
-    if (!bc_buf_write_bit(&b, friendly_fire)) return -1;
+    if (!bc_buf_write_bit(&b, slow_host)) return -1;
     if (!bc_buf_write_u8(&b, player_slot)) return -1;
     if (!bc_buf_write_u16(&b, map_len)) return -1;
     if (!bc_buf_write_bytes(&b, (const u8 *)map_name, map_len)) return -1;
-    if (!bc_buf_write_bit(&b, false)) return -1;  /* checksumFlag = 0 (no corrections) */
+    if (!bc_buf_write_bit(&b, new_name != NULL)) return -1;
+    if (new_name) {
+        if (!bc_buf_write_i32(&b, (i32)strlen(new_name))) return -1;
+        for (const char *c = new_name; *c; c++)
+            if (!bc_buf_write_u16(&b, (u8)*c)) return -1;
+    }
 
     return (int)b.pos;
 }
@@ -150,12 +157,16 @@ int bc_ui_collision_build(u8 *buf, int buf_size, bool collision_enabled)
     return (int)b.pos;
 }
 
-int bc_bootplayer_build(u8 *buf, int buf_size, u8 reason)
+int bc_file_refusal_build(u8 *buf, int buf_size, u8 opcode, const char *text)
 {
-    if (buf_size < 2) return -1;
-    buf[0] = BC_OP_BOOT_PLAYER;
-    buf[1] = reason;
-    return 2;
+    bc_buffer_t b;
+    size_t len = strlen(text);
+    if (len > 0xFFFF) return -1;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+    if (!bc_buf_write_u8(&b, opcode)) return -1;
+    if (!bc_buf_write_u16(&b, (u16)len)) return -1;
+    if (!bc_buf_write_bytes(&b, (const u8 *)text, len)) return -1;
+    return (int)b.pos;
 }
 
 int bc_delete_player_ui_build(u8 *buf, int buf_size,
@@ -443,6 +454,58 @@ bc_checksum_result_t bc_checksum_response_validate(
     }
 
     return CHECKSUM_OK;
+}
+
+static const bc_checksum_file_t *answered_file(const bc_checksum_file_t *files, int count,
+                                               u32 name_hash)
+{
+    for (int i = 0; i < count; i++)
+        if (files[i].name_hash == name_hash) return &files[i];
+    return NULL;
+}
+
+/* The first of a folder's files that differs, or with `missing` that is not there. */
+static const char *wrong_file(const bc_manifest_file_t *ours, int ours_count,
+                              const bc_checksum_file_t *theirs, int theirs_count,
+                              bool missing)
+{
+    for (int i = 0; i < ours_count; i++) {
+        const bc_checksum_file_t *f = answered_file(theirs, theirs_count, ours[i].name_hash);
+        if (missing ? !f : f && f->content_hash != ours[i].content_hash)
+            return ours[i].name;
+    }
+    return NULL;
+}
+
+void bc_checksum_wrong_path(const bc_checksum_resp_t *resp, const bc_manifest_dir_t *dir,
+                            char *out, int out_size)
+{
+    snprintf(out, (size_t)out_size, "%s", dir->path);
+    if (resp->dir_hash != dir->dir_name_hash) return;
+
+    /* As the original names them: a file that differs, in the folder before its
+     * subfolders. It lets a player pass who lacks a file; we do not, so name that. */
+    for (int missing = 0; missing < 2; missing++) {
+        const char *name = wrong_file(dir->files, dir->file_count,
+                                      resp->files, resp->file_count, missing != 0);
+        if (name) {
+            snprintf(out, (size_t)out_size, "%s/%s", dir->path, name);
+            return;
+        }
+        for (int s = 0; s < dir->subdir_count; s++) {
+            const bc_manifest_subdir_t *sub = &dir->subdirs[s];
+            const bc_checksum_subdir_resp_t *theirs = NULL;
+            for (int i = 0; i < resp->subdir_count; i++)
+                if (resp->subdirs[i].name_hash == sub->name_hash)
+                    theirs = &resp->subdirs[i].data;
+            name = wrong_file(sub->files, sub->file_count, theirs ? theirs->files : NULL,
+                              theirs ? theirs->file_count : 0, missing != 0);
+            if (name) {
+                snprintf(out, (size_t)out_size, "%s/%s/%s", dir->path, sub->name, name);
+                return;
+            }
+        }
+    }
 }
 
 const char *bc_checksum_result_name(bc_checksum_result_t result)

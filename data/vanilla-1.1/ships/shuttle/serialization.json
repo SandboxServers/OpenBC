@@ -2,7 +2,8 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 3500
+    "max_condition": 1600,
+    "part": 1
   },
   {
     "format": "powered",
@@ -12,78 +13,149 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 1000.0
+        "max_condition": 1100.0,
+        "part": 8,
+        "position": [
+          -0.05,
+          -0.08,
+          0.034
+        ],
+        "radius": 0.03,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 1.0,
+        "damage_point": [
+          -0.05,
+          -0.08,
+          0.034
+        ]
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 1000.0
+        "max_condition": 1100.0,
+        "part": 9,
+        "position": [
+          0.05,
+          -0.08,
+          0.034
+        ],
+        "radius": 0.03,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 1.0,
+        "damage_point": [
+          0.05,
+          -0.08,
+          0.034
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 2
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 1500
+    "max_condition": 1000,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 2000,
+    "max_condition": 1400,
     "normal_power": 50,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 3500
+    "max_condition": 2600,
+    "part": 5,
+    "normal_power": 30
   },
   {
     "format": "powered",
     "name": "Phasers",
-    "max_condition": 3000,
+    "max_condition": 800,
     "normal_power": 50,
     "children": [
       {
-        "name": "Phaser"
+        "name": "Phaser",
+        "part": 7
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 6
   },
   {
     "format": "powered",
     "name": "Repair",
-    "max_condition": 3000,
+    "max_condition": 200,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 10
   },
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 2000,
+    "max_condition": 1600,
     "normal_power": 0,
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 1000.0
+        "max_condition": 800.0,
+        "part": 12,
+        "position": [
+          -0.072,
+          -0.04,
+          -0.034
+        ],
+        "radius": 0.03,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 1.0,
+        "damage_point": [
+          -0.072,
+          -0.04,
+          -0.034
+        ]
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 1000.0
+        "max_condition": 800.0,
+        "part": 13,
+        "position": [
+          0.072,
+          -0.04,
+          -0.034
+        ],
+        "radius": 0.03,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 1.0,
+        "damage_point": [
+          0.072,
+          -0.04,
+          -0.034
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 11
   },
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 1500,
+    "max_condition": 400,
     "normal_power": 100,
     "children": [
       {
-        "name": "Forward Tractor"
+        "name": "Forward Tractor",
+        "part": 15
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 14
   }
 ]

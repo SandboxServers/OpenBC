@@ -51,7 +51,7 @@ The first 13 bytes are constant across all observed CollisionEffect packets:
 | `50 00 80 00` | 0x00800050 | Event code (collision effect) |
 | `00 00 00 00` | 0x00000000 | Source object ID = 0 (environment/asteroid collision) |
 
-The source object ID is 0 in all observed single-player-vs-environment collisions. In ship-vs-ship collisions, this field would contain the other ship's network object ID.
+The source object ID is 0 in every packet captured from a stock client, ship-to-ship collisions included. A client reports only its own ship.
 
 ### Target Object ID (bytes 13-16)
 
@@ -99,6 +99,8 @@ IEEE 754 single-precision float representing the impact force magnitude. Observe
 | ~1281 | Heavy collision |
 
 This value directly determines how much hull/subsystem damage to apply.
+
+Reports from a stock client fit `force = 2 x m x closing speed`, with `m = m1 x m2 / (m1 + m2)` from the two ship masses. An asteroid behaves as a mass of 400. While two objects scrape along each other the client reports about every 0.12 s.
 
 ## Decoded Packet Examples
 
@@ -171,8 +173,8 @@ If all checks pass:
 1. The collision event is re-categorized internally as a "host collision" (distinct event code)
 2. For each contact point, the engine:
    - Decompresses the contact position back to world-space Vec3
-   - Determines which subsystem is nearest to the contact point
-   - Applies damage based on `collision_force` to that subsystem
+   - Applies damage based on `collision_force` to the hull and to every subsystem near the contact point
+   - Leaves the shields alone; see [collision-shield-interaction.md](../game-systems/collision-shield-interaction.md)
 3. A secondary event is posted for visual/audio effects (explosions at contact points)
 4. Other connected clients see the collision effects via the event broadcast system
 
@@ -194,8 +196,8 @@ For proper subsystem-specific damage:
 
 1. Parse all fields including contact points
 2. Decompress each contact point to ship-relative Vec3
-3. Map each contact position to the nearest subsystem on the ship model
-4. Distribute collision_force across the affected subsystems
+3. Find the subsystems near each contact position
+4. Apply the full damage to each of them and to the hull
 5. Perform ownership and proximity validation
 
 ### Python Scripting API
@@ -215,13 +217,13 @@ These are accessible in collision event handlers registered through the standard
 | Opcode | Name | Relationship |
 |--------|------|-------------|
 | 0x15 | CollisionEffect | This message (client reports collision) |
-| 0x14 | DestroyObject | Sent if collision destroys a ship |
-| 0x29 | Explosion | Sent for explosion visual effects |
-| 0x0A | SubsysStatus | Subsystem state changes from damage |
-| 0x06 | PythonEvent | May carry collision-related script events |
+| 0x14 | DestroyObject | Not sent when a collision destroys a ship |
+| 0x29 | Explosion | Not sent for collisions |
+| 0x0A | SubsysStatus | A player switched a system; not from damage |
+| 0x06 | PythonEvent | Ship exploding, and systems added to the repair list |
 
 ## Open Questions
 
-- **Ship-vs-ship source_object_id**: All captured samples show `source_object_id = 0` (environment collisions). In ship-vs-ship combat, this field should contain the other ship's object ID, but no captures of this case are available yet.
+- **Sideways hits**: The rule was measured on head-on hits, light and heavy, with one and two contacts.
 - **Contact decompression constants**: The exact scale factors used in the CompressedVec4_Byte compression/decompression are engine internals. The algorithm is described behaviorally above; the specific numeric constants need further captures to reverse-engineer purely from packet data.
 - **Maximum contact_count**: Observed range is 1-2. The theoretical maximum is bounded by the collision detection system; values above 4 are unlikely.

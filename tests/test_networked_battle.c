@@ -286,7 +286,7 @@ static void nb_apply_damage(battle_player_t *target, battle_player_t *attacker,
     target->ship.hull_hp -= hull_damage;
     if (target->ship.hull_hp < 0.0f) target->ship.hull_hp = 0.0f;
 
-    /* Subsystem damage: AABB overlap test */
+    /* Subsystem damage: what the hit reaches */
     bc_vec3_t right = bc_vec3_cross(target->ship.fwd, target->ship.up);
     bc_vec3_t local = {
         bc_vec3_dot(impact_dir, right),
@@ -569,8 +569,9 @@ static void nb_ai_update(int idx)
         /* Fire weapons */
         {
             u8 pkt[256];
+            /* where the shot lands: the side facing the shooter */
             bc_vec3_t impact = bc_vec3_normalize(
-                bc_vec3_sub(tgt->ship.pos, p->ship.pos));
+                bc_vec3_sub(p->ship.pos, tgt->ship.pos));
 
             /* Phasers */
             for (int b = 0; b < p->cls->phaser_banks; b++) {
@@ -582,7 +583,7 @@ static void nb_ai_update(int idx)
 
                 p->phasers_fired++;
 
-                /* Send StartFiring + BeamFire + StopFiring bracket */
+                /* Send StartFiring + PulseFire + StopFiring bracket */
                 u8 start_data[4];
                 memcpy(start_data, &p->ship.object_id, 4);
                 u8 start_buf[16];
@@ -643,7 +644,7 @@ static void nb_ai_update(int idx)
                 bc_vec3_t dir = bc_vec3_normalize(
                     bc_vec3_sub(tgt->ship.pos, p->ship.pos));
                 int n = bc_combat_fire_torpedo(&p->ship, p->cls, t,
-                                                tgt->ship.object_id, dir,
+                                                tgt->ship.object_id, dir, 2,
                                                 pkt, sizeof(pkt));
                 if (n <= 0) continue;
 
@@ -656,13 +657,9 @@ static void nb_ai_update(int idx)
                 }
 
                 /* Torpedo damage */
-                f32 dmg = 500.0f;
-                for (int pr = 0; pr < g_reg.projectile_count; pr++) {
-                    if (g_reg.projectiles[pr].net_type_id == p->ship.torpedo_type) {
-                        dmg = g_reg.projectiles[pr].damage;
-                        break;
-                    }
-                }
+                const bc_projectile_def_t *torp =
+                    bc_registry_get_torpedo(&g_reg, p->cls, p->ship.torpedo_type);
+                f32 dmg = torp ? torp->damage : 0.0f;
                 printf("    [tick %3d] %s fires torpedo tube %d -> %s (dmg=%.0f)\n",
                        g_tick, p->cls->name, t, tgt->cls->name, dmg);
                 nb_apply_damage(tgt, p, dmg, impact, "torpedo");
@@ -973,7 +970,7 @@ static int run_networked_battle(void)
     /* === Packet stats === */
     printf("\n    Packets: %d sent, %d received\n", g_sent_count, g_recv_count);
     const u8 tracked_ops[] = {
-        BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_BEAM_FIRE,
+        BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_PULSE_FIRE,
         BC_OP_TORPEDO_FIRE, BC_OP_EXPLOSION, BC_OP_DESTROY_OBJ,
         BC_OP_START_FIRING, BC_OP_STOP_FIRING,
         BC_OP_START_CLOAK, BC_OP_STOP_CLOAK, BC_OP_SUBSYS_STATUS,
@@ -1004,19 +1001,19 @@ static int run_networked_battle(void)
     int validation_pass = 0;
     int validation_total = 0;
 
-    /* BeamFire format: [0x1A][shooter:i32][flags:u8][dir:cv3][more_flags:u8][optional target:i32] */
+    /* PulseFire format: [0x1A][shooter:i32][flags:u8][dir:cv3][more_flags:u8][optional target:i32] */
     validation_total++;
     if (g_captured_beam_len > 0) {
-        if (g_captured_beam[0] == BC_OP_BEAM_FIRE && g_captured_beam_len >= 10) {
-            printf("      BeamFire: op=0x%02X len=%d (>=10) PASS\n",
+        if (g_captured_beam[0] == BC_OP_PULSE_FIRE && g_captured_beam_len >= 10) {
+            printf("      PulseFire: op=0x%02X len=%d (>=10) PASS\n",
                    g_captured_beam[0], g_captured_beam_len);
             validation_pass++;
         } else {
-            printf("      BeamFire: FAIL (op=0x%02X len=%d)\n",
+            printf("      PulseFire: FAIL (op=0x%02X len=%d)\n",
                    g_captured_beam[0], g_captured_beam_len);
         }
     } else {
-        printf("      BeamFire: SKIP (no phasers fired)\n");
+        printf("      PulseFire: SKIP (no phasers fired)\n");
         validation_pass++; /* not a failure */
     }
 
@@ -1068,7 +1065,7 @@ static int run_networked_battle(void)
     assert_fail = 0;
 
     /* Battle actually happened */
-    if (g_op_sent[BC_OP_BEAM_FIRE] + g_op_sent[BC_OP_TORPEDO_FIRE] == 0) {
+    if (g_op_sent[BC_OP_PULSE_FIRE] + g_op_sent[BC_OP_TORPEDO_FIRE] == 0) {
         printf("    ASSERT FAIL: no weapons fired\n"); assert_fail++;
     }
 

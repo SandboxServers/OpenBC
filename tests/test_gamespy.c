@@ -573,7 +573,7 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -v --log-file server_test.log "
-             "--master 127.0.0.1:%u -p %u",
+             "--master 127.0.0.1:%u --bind 127.0.0.1 -p %u",
              manifest, master_port, game_port);
 
     STARTUPINFO si;
@@ -606,6 +606,7 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
               "-v",
               "--log-file", "server_test.log",
               "--master", arg_master,
+              "--bind", "127.0.0.1",
               "-p", arg_port,
               (char *)NULL);
         _exit(1);
@@ -636,7 +637,7 @@ TEST(mock_master_full_handshake)
     net_ok = true;
 
     /* Step 1: Open mock master socket */
-    CHECK(bc_socket_open(&master, MOCK_MASTER_PORT));
+    CHECK(bc_socket_open_at(&master, htonl(0x7F000001), MOCK_MASTER_PORT));
     sock_ok = true;
 
     /* Step 2: Start server with our mock master */

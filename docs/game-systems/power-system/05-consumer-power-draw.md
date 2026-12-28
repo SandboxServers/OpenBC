@@ -46,33 +46,22 @@ Each subsystem type has a fixed power draw mode assigned at construction time:
 | Torpedoes | 0 (main-first) | Standard draw |
 | Pulse weapons | 0 (main-first) | Standard draw |
 | Repair | 0 (main-first) | Standard draw |
-| **Tractor beams** | **1 (backup-first)** | Draws from backup battery first, then main as fallback |
+| **Tractor beams** | **1 (both)** | Draws from the main battery first, then from the backup |
 | **Cloaking device** | **2 (backup-only)** | Draws exclusively from backup battery; never touches main |
 
 Only **2 of 11** subsystem types override the default power mode. This creates a power priority hierarchy:
 
 1. **Main battery** (mode 0): Reserved for combat-critical systems (weapons, shields, engines, sensors). These get first access to the primary power reservoir.
-2. **Backup battery** (mode 1): Tractor beams draw from backup first. This prevents tractor operations from draining combat power unless the backup battery is exhausted.
+2. **Both batteries** (mode 1): Tractor beams draw from main first and go on with the backup once main is empty. A beam ends below 1% of main all the same, so the backup is hardly touched.
 3. **Backup-only** (mode 2): The cloaking device is completely isolated from the main power grid. It can only operate while the backup battery has charge, creating a natural time limit on cloak duration and making it impossible for cloaking to starve combat systems.
 
 This is consistent with Star Trek engineering: backup/auxiliary power for stealth and utility systems, primary power for weapons and shields.
 
-### Shield Recharge Special Path
+### Shields That Are Off
 
-When the shield subsystem itself is destroyed (condition = 0), individual shield facings that are still intact need recharge power. In this scenario, the shield system draws directly from the **backup battery** using a hardcoded path that bypasses the normal power mode switch.
+Shields that are switched off, by the player, the alert level or the cloak, still charge as long as the generator is not disabled. This does not go through the power mode: every 0.66 s each facing takes a sixth of the shields' normal power straight from the batteries, main first and then backup, whatever the slider and the conduits say. What a facing has no room for goes back to the batteries.
 
-This is NOT driven by the shield's power mode (which remains mode 0). It is a separate code path specifically for the dead-shield recovery state:
-
-```
-Shield Update:
-  if shield subsystem is alive AND enabled:
-    → Normal path: recharge facings using power from mode 0 (main-first)
-  else (shield subsystem destroyed OR disabled):
-    → Recovery path: for each surviving facing, draw from backup battery directly
-    → Excess power returned to backup battery after recharge
-```
-
-This design means damaged shields preferentially consume backup batteries during recovery, preserving main battery charge for active combat systems during the vulnerable period when shields are down.
+On a host, a player's ship gets the full amount even when the batteries hold less, so with empty batteries the charge is free. See [shield-system.md](../shield-system.md#recharge-while-the-shields-are-off).
 
 ---
 

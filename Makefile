@@ -39,12 +39,15 @@ PKG_CONFIG ?= pkg-config
 # Build directory
 BUILD    := build
 
+# Python for the lab's tools and tests. Windows itself has no python3.
+PYTHON   ?= $(if $(filter Windows_NT,$(OS)),python,python3)
+
 # Source files by component
 CHECKSUM_SRC := src/shared/checksum/string_hash.c src/shared/checksum/file_hash.c src/shared/checksum/hash_tables.c src/shared/checksum/manifest.c
 PROTOCOL_SRC := src/shared/protocol/cipher.c src/shared/protocol/buffer.c src/shared/protocol/opcodes.c src/shared/protocol/handshake.c src/shared/protocol/game_events.c src/shared/protocol/game_builders.c src/shared/protocol/client_transport.c
-SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/master.c
+SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/inbox.c src/server/network/master.c
 JSON_SRC     := src/shared/json/json_parse.c
-GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/combat.c src/shared/game/torpedo_tracker.c
+GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c
 MANIFEST_SRC := tools/manifest.c
 TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
@@ -54,7 +57,12 @@ MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c \
                 $(MODULE_LOADER_SRC)
+
+BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c
+BOT_SRC      := src/bot/main.c $(BOT_LIB_SRC)
+REPLAY_SRC   := src/bot/replay.c src/bot/bot_client.c
 
 CLIENT_BACKEND ?= noop
 SDL3_CFLAGS ?=
@@ -103,6 +111,9 @@ EVENT_BUS_OBJ := $(EVENT_BUS_SRC:%.c=$(BUILD)/%.o)
 MODULE_LOADER_OBJ := $(MODULE_LOADER_SRC:%.c=$(BUILD)/%.o)
 SERVER_OBJ   := $(SERVER_SRC:%.c=$(BUILD)/%.o)
 CLIENT_OBJ   := $(CLIENT_SRC:%.c=$(BUILD)/%.o)
+BOT_LIB_OBJ  := $(BOT_LIB_SRC:%.c=$(BUILD)/%.o)
+BOT_OBJ      := $(BOT_SRC:%.c=$(BUILD)/%.o)
+REPLAY_OBJ   := $(REPLAY_SRC:%.c=$(BUILD)/%.o)
 
 # All library objects (everything except tools and server main)
 SHARED_OBJ   := $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(GAME_OBJ) $(LOG_OBJ)
@@ -113,10 +124,14 @@ LIB_OBJ      := $(SERVER_LIB_OBJ)
 TEST_SRC     := $(wildcard tests/test_*.c)
 TEST_BIN     := $(TEST_SRC:tests/%.c=$(BUILD)/tests/%$(EXE))
 
-# Targets
-.PHONY: all clean test server client check-client-config
+# Rebuild tests when a shared test header changes
+$(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
-all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE)
+# Targets
+.DEFAULT_GOAL := all
+.PHONY: all clean test test-lab server client bot check-client-config
+
+all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
 # --- Hash manifest tool ---
 $(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OBJ) $(MANIFEST_OBJ)
@@ -129,6 +144,34 @@ server: $(BUILD)/openbc-server$(EXE)
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# --- Headless bot client ---
+bot: $(BUILD)/openbc-bot$(EXE)
+
+$(BUILD)/openbc-bot$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(BOT_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+
+# --- Plays the clients of a recorded game to a host ---
+$(BUILD)/openbc-replay$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(REPLAY_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+
+# --- Launcher for the stock client (Windows only, like the client itself) ---
+# Its clocks start near zero, so the game stays smooth on a PC that is up for days.
+ifeq ($(PLATFORM),Windows)
+PLAY_BIN := $(BUILD)/openbc-play$(EXE) $(BUILD)/openbc-clock.dll
+
+$(BUILD)/openbc-play$(EXE): tools/steady_clock/launcher.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+
+$(BUILD)/openbc-clock.dll: tools/steady_clock/clock_dll.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $< -lwinmm -lws2_32
+
+all: $(PLAY_BIN)
+endif
 
 # --- Client binary ---
 client: $(BUILD)/openbc-client$(EXE)
@@ -166,23 +209,42 @@ test: $(TEST_BIN)
 	echo "=== $$pass passed, $$fail failed ===";\
 	[ $$fail -eq 0 ]
 
+# Every Python test, and the records in docs/validation. Needs no build.
+test-lab:
+	$(PYTHON) -B tools/test_lab.py
+
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.
 $(BUILD)/tests/test_module_loader$(EXE): tests/test_module_loader.c $(LIB_OBJ) $(MODULE_LOADER_OBJ) $(BUILD)/src/server/server_state.o
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # Smoke test: spawns server binary, no library linkage needed
 $(BUILD)/tests/test_smoke_modules$(EXE): tests/test_smoke_modules.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(LDLIBS)
 
+# Starts itself through the launcher
+$(BUILD)/tests/test_client_clock$(EXE): tests/test_client_clock.c $(PLAY_BIN)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $< $(if $(PLAY_BIN),-lwinmm -lwsock32) $(LDLIBS)
+
+# The bot test also builds spawn messages with the bot's own code
+$(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
+
+# Runs the server's own code in the test, all but its main()
+$(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ)) $(BUILD)/openbc-server$(EXE)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
 # Each test binary links against all library objects.
 # Tests use -O1 to avoid i686-w64-mingw32-gcc -O2 dead-store bugs that occur
 # when a test .c is compiled separately from the library .o files.
 $(BUILD)/tests/test_%$(EXE): tests/test_%.c $(LIB_OBJ)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)

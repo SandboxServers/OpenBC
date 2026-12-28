@@ -8,18 +8,16 @@
 #define BC_MAX_PROJECTILES    16
 #define BC_MAX_SUBSYSTEMS     64
 #define BC_MAX_SHIELD_FACINGS  6
+#define BC_MAX_AMMO_TYPES      4
 
 /* Serialization list formats (for flag 0x20 health round-robin) */
-#define BC_SS_FORMAT_BASE     0   /* Hull, Shield Gen, Bridge: [cond:u8][children...] */
+#define BC_SS_FORMAT_BASE     0   /* Hull, Bridge: [cond:u8][children...] */
 #define BC_SS_FORMAT_POWERED  1   /* Sensors, Engines, etc.: Base + [bit][power_pct:u8] */
 #define BC_SS_FORMAT_POWER    2   /* Reactor only: Base + [main_batt:u8][backup_batt:u8] */
-#define BC_SS_MAX_CHILDREN   12   /* Max children per serialization list entry (authoring only) */
-/* Max top-level entries in the runtime (FLATTENED) serialization list.
- * Stock flattens the hardpoint tree before StateUpdate runs, so every weapon
- * mount / engine nacelle is its own top-level round-robin entry.  This must be
- * large enough to hold a ship's parent entries + all flattened children
- * (galaxy = ~34).  Sized to BC_MAX_SUBSYSTEMS so any stock ship fits. */
-#define BC_SS_MAX_ENTRIES    64   /* Max top-level entries in serialization list */
+#define BC_SS_FORMAT_SHIELD   3   /* Shield Generator: Base + [bit][power_pct:u8] + 6 facing bytes */
+#define BC_SS_MAX_CHILDREN   12   /* Max children per top-level system */
+#define BC_MAX_ENGINE_PARTS   8   /* Stock ships have up to 5 pods and nacelles */
+#define BC_SS_MAX_ENTRIES    32   /* Max top-level systems (stock ships have 9-13) */
 
 typedef struct { f32 x, y, z; } bc_vec3_t;
 
@@ -27,6 +25,9 @@ typedef struct {
     char    name[64];
     char    type[32];       /* "hull", "phaser", "torpedo_tube", "shield", etc. */
     bc_vec3_t position;
+    bc_vec3_t damage_point; /* where shots hurt it, and leave it: position, or the
+                             * hull near it if that lies outside */
+    bool    damage_point_known;     /* from the data, not worked out */
     f32     radius;
     f32     max_condition;
     f32     disabled_pct;
@@ -41,13 +42,19 @@ typedef struct {
     f32     recharge_rate;
     f32     discharge_rate;
     f32     max_damage_distance;
+    f32     damage_radius_factor;   /* size of a phaser's hit; other weapons have
+                                     * their projectile's */
     u8      weapon_id;
+    char    projectile[32]; /* what a pulse weapon fires, by script name */
 
     /* Phaser/pulse orientation */
     bc_vec3_t forward;
     bc_vec3_t up;
     f32     arc_width[2];   /* min, max angles */
     f32     arc_height[2];
+    f32     length;         /* a bank is an arc with these half-axes; 0 = the */
+    f32     width;          /* data does not say, so it is taken as a point */
+    bc_vec3_t arc_centre;   /* what the arc lies around; position is its middle */
 
     /* Torpedo tube */
     f32     reload_delay;
@@ -70,15 +77,15 @@ typedef struct {
 } bc_subsystem_def_t;
 
 /* Serialization list entry: one top-level subsystem in the flag 0x20 round-robin.
- * Each entry has a format (Base/Powered/Power), an hp_index into subsystem_hp[],
+ * Each entry has a format, an hp_index into subsystem_hp[],
  * and optionally children that are serialized recursively. */
 /* Power draw modes for powered subsystems */
 #define BC_POWER_MODE_MAIN_FIRST   0  /* Draw from main conduit, fallback to backup */
-#define BC_POWER_MODE_BACKUP_FIRST 1  /* Draw from backup conduit, fallback to main */
-#define BC_POWER_MODE_BACKUP_ONLY  2  /* Draw only from backup conduit */
+#define BC_POWER_MODE_BACKUP_FIRST 1  /* Tractors: both batteries, the main one first */
+#define BC_POWER_MODE_BACKUP_ONLY  2  /* Cloaks: the backup battery alone */
 
 typedef struct {
-    u8  format;                               /* BC_SS_FORMAT_BASE/POWERED/POWER */
+    u8  format;                               /* BC_SS_FORMAT_* */
     int hp_index;                             /* index into subsystem_hp[] */
     f32 max_condition;                        /* max HP for this entry */
     int child_count;
@@ -86,6 +93,8 @@ typedef struct {
     f32 child_max_condition[BC_SS_MAX_CHILDREN];
     f32 normal_power;                         /* power draw units/sec at 100% */
     u8  power_mode;                           /* BC_POWER_MODE_* (0=main-first default) */
+    u8  part;                                 /* object ID minus the ship's; 0 = not known */
+    u8  child_part[BC_SS_MAX_CHILDREN];
 } bc_ss_entry_t;
 
 /* Complete serialization list for a ship class. Determines wire format order
@@ -96,6 +105,18 @@ typedef struct {
     int total_hp_slots;                       /* subsystem_count + container slots */
     int reactor_entry_idx;                    /* which entry is the reactor (-1 if none) */
 } bc_ss_list_t;
+
+#define BC_PULSE_DAMAGE 0.5f    /* a pulse does half its script's damage in a game */
+
+/* The hull's box in the ship's own frame, and a grid over it: which cells the hull
+ * passes through, one bit each, going right, then forward, then up. */
+#define BC_HULL_MAX_CELLS (48 * 80 * 96)
+typedef struct {
+    bool      known;
+    bc_vec3_t low, high;
+    int       cells[3];
+    u8        filled[BC_HULL_MAX_CELLS / 8];
+} bc_hull_shape_t;
 
 typedef struct {
     char    name[32];
@@ -110,19 +131,29 @@ typedef struct {
     f32     max_angular_velocity;
     f32     shield_hp[BC_MAX_SHIELD_FACINGS];
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
+    bool    phasers_single;         /* one bank fires at a time */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;
     u8      phaser_banks;
     u8      pulse_weapons;
     u8      tractor_beams;
+    u8      torpedo_types[BC_MAX_AMMO_TYPES]; /* net_type_id per slot, 0 = not known */
     f32     max_repair_points;
     i32     num_repair_teams;
     f32     damage_radius_multiplier;  /* 1.0 = normal, 0.0 = immune */
     f32     damage_falloff_multiplier; /* 1.0 = normal */
     f32     bounding_extent;           /* max distance from origin to any subsystem center */
+    f32     radius;                    /* the size a client scales hull points by */
+    bc_hull_shape_t hull;
     int     subsystem_count;
     bc_subsystem_def_t subsystems[BC_MAX_SUBSYSTEMS];
+
+    /* Impulse pods and warp nacelles, which are only in the list below. Their
+     * health is kept in slots past the subsystems. */
+    int     engine_count;
+    int     engine_slot[BC_MAX_ENGINE_PARTS];
+    bc_subsystem_def_t engines[BC_MAX_ENGINE_PARTS];
 
     /* Hierarchical serialization list for flag 0x20 health round-robin */
     bc_ss_list_t ser_list;
@@ -174,6 +205,19 @@ const bc_ship_class_t *bc_registry_find_ship(const bc_game_registry_t *reg, u16 
 int bc_registry_find_ship_index(const bc_game_registry_t *reg, u16 species_id);
 
 /* Lookup projectile by net_type_id. Returns NULL if not found. */
+const bc_projectile_def_t *bc_registry_find_projectile(const bc_game_registry_t *reg, const char *script);
 const bc_projectile_def_t *bc_registry_get_projectile(const bc_game_registry_t *reg, u8 net_type_id);
+
+/* The torpedo a ship of this class has in an ammunition slot. */
+const bc_projectile_def_t *bc_registry_get_torpedo(const bc_game_registry_t *reg,
+                                                   const bc_ship_class_t *cls, u8 slot);
+
+/* Stands in where the data does not say what a slot holds, as a mod's may not: the
+ * photon torpedo. */
+#define BC_DEFAULT_TORPEDO 2
+
+/* Size of a ship whose own is not in the data, as a multiple of its
+ * bounding_extent. The three measured ships are 1.3 to 1.8 times theirs. */
+#define BC_SHIP_RADIUS_GUESS 1.4f
 
 #endif /* OPENBC_SHIP_DATA_H */

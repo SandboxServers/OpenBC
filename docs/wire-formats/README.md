@@ -13,7 +13,7 @@ Per-opcode wire format specifications.
 
 ## Other Wire Specs
 
-- [beam-fire-wire-format.md](beam-fire-wire-format.md)
+- [pulse-fire-wire-format.md](pulse-fire-wire-format.md)
 - [collision-effect-wire-format.md](collision-effect-wire-format.md)
 - [delete-player-anim-wire-format.md](delete-player-anim-wire-format.md)
 - [delete-player-ui-wire-format.md](delete-player-ui-wire-format.md)

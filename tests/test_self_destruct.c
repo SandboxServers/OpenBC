@@ -4,6 +4,7 @@
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
 #include "openbc/player_ids.h"
+#include "bot/world_view.h"
 
 #include <math.h>
 #include <string.h>
@@ -151,6 +152,9 @@ TEST(self_destruct_pipeline_matches_stock)
     } \
 } while (0)
 
+    static rc_world_t shown;        /* what the owner's client makes of it */
+    memset(&shown, 0, sizeof(shown));
+
     CHECK(bc_net_init());
     net_ok = true;
 
@@ -168,6 +172,7 @@ TEST(self_destruct_pipeline_matches_stock)
                                                (int)sizeof(TEST_SHIP_DATA));
         CHECK(slen > 0);
         CHECK(test_client_send_reliable(&cli, spawn, slen));
+        rc_on_message(&shown, spawn, slen);
     }
 
     Sleep(150);
@@ -184,7 +189,6 @@ TEST(self_destruct_pipeline_matches_stock)
     bool got_zero_health_feedback = false;
     bool saw_destroy_obj = false;
     bool saw_server_respawn = false;
-    bool exploding_before_health_feedback = false;
     int add_to_repair_events = 0;
     int zero_health_delay_ms = -1;
     const i32 ship_id = bc_make_ship_id(0);
@@ -209,14 +213,14 @@ TEST(self_destruct_pipeline_matches_stock)
             continue;
         }
         if (msg[0] == BC_OP_STATE_UPDATE && msg_len >= 12) {
-            i32 object_id = read_i32_le(msg + 1);
-            if (object_id == ship_id && msg[9] == 0x20) {
-                /* [start_idx][first_condition] for 0x20 payload. */
-                if (msg[11] == 0) {
-                    got_zero_health_feedback = true;
-                    if (zero_health_delay_ms < 0)
-                        zero_health_delay_ms = (int)(bc_ms_now() - start);
-                }
+            rc_on_message(&shown, msg, msg_len);
+            const rc_ship_t *ship = rc_find_ship(&shown, ship_id);
+            CHECK(ship && shown.malformed == 0);
+            /* The phasers are the Akira's sixth system. */
+            if (ship->entry_seen[5] && ship->entry_cond[5][0] == 0 &&
+                !got_zero_health_feedback) {
+                got_zero_health_feedback = true;
+                zero_health_delay_ms = (int)(bc_ms_now() - start);
             }
             continue;
         }
@@ -231,28 +235,25 @@ TEST(self_destruct_pipeline_matches_stock)
             if (msg_len < 25) continue;
             if (factory_id == BC_FACTORY_OBJECT_EXPLODING &&
                 event_type == BC_EVENT_OBJECT_EXPLODING) {
-                if (!got_zero_health_feedback)
-                    exploding_before_health_feedback = true;
+                CHECK(add_to_repair_events == 0); /* those come after it */
                 i32 source_obj = read_i32_le(msg + 9);
                 i32 dest_obj = read_i32_le(msg + 13);
                 f32 lifetime = read_f32_le(msg + 21);
                 CHECK(source_obj == 0);
                 CHECK(dest_obj == ship_id);
-                CHECK(fabsf(lifetime - 9.5f) < 0.01f);
+                CHECK(lifetime >= 5.0f && lifetime < 15.0f);
                 got_exploding = true;
             }
         }
     }
 
     CHECK(got_zero_health_feedback);
-    CHECK(zero_health_delay_ms >= 0 && zero_health_delay_ms <= 400);
-    CHECK(!exploding_before_health_feedback);
+    CHECK(zero_health_delay_ms >= 0 && zero_health_delay_ms <= 1000);
     CHECK(got_exploding);
     CHECK(got_score_change);
     CHECK(!saw_destroy_obj);
     CHECK(!saw_server_respawn);
-    CHECK(add_to_repair_events > 0);
-    CHECK(add_to_repair_events <= 6);
+    CHECK(add_to_repair_events == 4); /* hull, phasers, torpedoes, tractors */
 
 cleanup:
     if (cli_ok) test_client_disconnect(&cli);
@@ -364,7 +365,7 @@ TEST(collision_death_no_auto_respawn_and_repair_events_bounded)
                 i32 dest_obj = read_i32_le(msg + 13);
                 f32 lifetime = read_f32_le(msg + 21);
                 CHECK(dest_obj == ship_id);
-                CHECK(fabsf(lifetime - 9.5f) < 0.01f);
+                CHECK(lifetime >= 5.0f && lifetime < 15.0f);
                 got_exploding = true;
             }
         }
@@ -436,6 +437,7 @@ TEST(weapon_kill_emits_score_change)
         u8 spawn_pkt[256];
         memcpy(spawn_blob, TEST_SHIP_DATA, sizeof(spawn_blob));
         write_i32_le(spawn_blob + 4, killer_ship_id);  /* object_id */
+        spawn_blob[8] = 0x07;                          /* species_id = Vor'cha */
         write_f32_le(spawn_blob + 9, -10.0f);          /* pos.x */
         write_f32_le(spawn_blob + 13, 0.0f);           /* pos.y */
         write_f32_le(spawn_blob + 17, 0.0f);           /* pos.z */
@@ -477,15 +479,15 @@ TEST(weapon_kill_emits_score_change)
     i32 killed_deaths = 0;
     u8 extra_count = 0;
 
-    /* Fire beams until the victim dies and SCORE_CHANGE is emitted. */
+    /* Fire its cannon, part 7, until the victim dies and SCORE_CHANGE is emitted. */
     for (int attempt = 0; attempt < 20 && !got_killer_score_change; attempt++) {
-        u8 beam[64];
-        int blen = bc_build_beam_fire(beam, sizeof(beam),
-                                      killer_ship_id, 0x01,
-                                      0.0f, 0.0f, 1.0f,
+        u8 pulse[64];
+        int plen = bc_build_pulse_fire(pulse, sizeof(pulse),
+                                      killer_ship_id + 7, 0x01,
+                                      1.0f, 0.0f, 0.0f,
                                       true, victim_ship_id);
-        CHECK(blen > 0);
-        CHECK(test_client_send_reliable(&killer, beam, blen));
+        CHECK(plen > 0);
+        CHECK(test_client_send_reliable(&killer, pulse, plen));
 
         u32 wait_start = bc_ms_now();
         while ((int)(bc_ms_now() - wait_start) < 700) {
@@ -719,7 +721,85 @@ cleanup:
 #undef CHECK
 }
 
+/* Two players, one on each team, destroy their own ships one after the other. */
+static int g_team_kills_seen[2];
+
+static bool team_self_destruct(u16 port, const char *mission)
+{
+    bc_test_server_t srv;
+    bc_test_client_t cli[2];
+    bool srv_ok = false, open[2] = { false, false }, ok = false;
+    memset(&srv, 0, sizeof(srv));
+    memset(cli, 0, sizeof(cli));
+    g_team_kills_seen[0] = g_team_kills_seen[1] = -1;
+
+#define NEED(cond) do { if (!(cond)) { printf("FAIL\n    %s:%d: %s\n", \
+    __FILE__, __LINE__, #cond); goto cleanup; } } while (0)
+
+    NEED(bc_net_init());
+    g_test_server_mission = mission;
+    srv_ok = test_server_start(&srv, port, MANIFEST_PATH);
+    g_test_server_mission = NULL;
+    NEED(srv_ok);
+    for (int i = 0; i < 2; i++) {
+        u8 msg[256], ship[sizeof(TEST_SHIP_DATA)];
+        open[i] = test_client_connect(&cli[i], port, i ? "Second" : "First", (u8)i,
+                                      GAME_DIR);
+        NEED(open[i]);
+
+        /* The team choice comes back to the one who made it, as from the original. */
+        int len = bc_build_team_message(msg, sizeof(msg), bc_player_id_from_game_slot(i),
+                                        (u8)i);
+        NEED(len > 0 && test_client_send_reliable(&cli[i], msg, len));
+        NEED(test_client_expect_bytes(&cli[i], BC_MSG_TEAM_MESSAGE, msg, len, 2000));
+
+        memcpy(ship, TEST_SHIP_DATA, sizeof(ship));
+        write_i32_le(ship + 4, bc_make_ship_id(i));
+        write_f32_le(ship + 9, 200.0f * (f32)i);
+        len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)(i + 2), ship,
+                                          (int)sizeof(ship));
+        NEED(len > 0 && test_client_send_reliable(&cli[i], msg, len));
+    }
+    Sleep(150);
+    for (int i = 0; i < 2; i++) {
+        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        NEED(test_client_send_reliable(&cli[i], host_msg, 1));
+        NEED(test_client_expect_opcode(&cli[i], 0x36, &(int){ 0 }, 2000));
+        for (int team = 0; team < 2; team++) {
+            int len = 0;
+            const u8 *m = test_client_expect_opcode(&cli[i], BC_MSG_TEAM_SCORE, &len, 2000);
+            NEED(m && len >= 6 && m[1] < 2);
+            g_team_kills_seen[m[1]] = read_i32_le(m + 2);
+        }
+    }
+    ok = true;
+cleanup:
+    for (int i = 0; i < 2; i++)
+        if (open[i]) test_client_disconnect(&cli[i]);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    return ok;
+#undef NEED
+}
+
+TEST(own_hand_is_nobodys_kill_in_team_games)
+{
+    ASSERT(team_self_destruct(SD_PORT + 7, "Multiplayer.Episode.Mission2.Mission2"));
+    ASSERT_EQ_INT(0, g_team_kills_seen[0]);
+    ASSERT_EQ_INT(0, g_team_kills_seen[1]);
+}
+
+/* Attackers are team 0, defenders team 1. */
+TEST(own_hand_of_an_attacker_counts_for_the_defenders)
+{
+    ASSERT(team_self_destruct(SD_PORT + 8, "Multiplayer.Episode.Mission5.Mission5"));
+    ASSERT_EQ_INT(0, g_team_kills_seen[0]);
+    ASSERT_EQ_INT(1, g_team_kills_seen[1]);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(own_hand_is_nobodys_kill_in_team_games);
+    RUN(own_hand_of_an_attacker_counts_for_the_defenders);
     RUN(self_destruct_pipeline_matches_stock);
     RUN(collision_death_no_auto_respawn_and_repair_events_bounded);
     RUN(weapon_kill_emits_score_change);

@@ -16,7 +16,11 @@
 #define BC_WEAPON_TICK_INTERVAL  (1.0f / 3.0f)  /* exactly 3 Hz (stock WeaponSystem cadence) */
 
 /* Tick phaser/pulse weapon charge (recharge toward max_charge).
- * power_level: 0.0-1.0, affects recharge rate. */
+ * power_level: 0.0-1.0, affects recharge rate, as does the bank's health. A bank
+ * whose group is disabled does not charge.
+ * Stock charges the ships of others a quarter faster than the player's own, and
+ * to a dedicated server every ship is another's. */
+#define BC_RECHARGE_FACTOR 1.25f
 void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
@@ -33,13 +37,63 @@ bool bc_combat_can_fire_phaser(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                int bank_idx);
 
-/* Fire phaser. Builds BeamFire packet. Resets charge to 0.
+/* Fire phaser. Builds PulseFire packet. Resets charge to 0.
  * Returns bytes written to buf, or -1 on error / cannot fire. */
 int bc_combat_fire_phaser(bc_ship_state_t *shooter,
                           const bc_ship_class_t *cls,
                           int bank_idx,
                           i32 target_id,
                           u8 *buf, int buf_size);
+
+/* Is this object ID the ship's phaser group? A class without part
+ * numbers in its data, as a mod's may be, cannot tell its groups apart, so any of
+ * its own systems counts. */
+bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls, i32 weapon_id);
+
+/* A beam charges, grows, and then stays on the target. It discharges the bank
+ * from the time it grows, and does damage only once it is there, whenever it has
+ * been on the target for longer than BC_BEAM_DAMAGE_SEC. */
+#define BC_BEAM_CHARGE_SEC 0.35f
+#define BC_BEAM_GROW_SEC   0.25f
+#define BC_BEAM_DAMAGE_SEC 0.5f
+
+/* Every weapon looks this often, by a clock of its own, whether it can open fire,
+ * and by another it loses the charge of so much firing at once. A full bank of
+ * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
+#define BC_BEAM_STEP_SEC   0.33f
+
+/* Let the discharge clocks run while the phasers are not held. */
+void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
+
+/* Is there a bank that fires, or could, at the target? */
+bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                             const bc_ship_state_t *target);
+
+/* Advance the phasers a ship holds on target by dt, and return the damage they
+ * do. A bank that works and points at the target fires until its charge is gone,
+ * and starts again once it has min_firing_charge. Most ships fire one bank at a
+ * time, the next one when it is spent; the others fire all of them. Damage per second is
+ * max_damage by the health of the bank and its group, by half (a quarter at the
+ * low setting, which discharges at 0.35 of the rate), and less in proportion
+ * beyond max_damage_distance.
+ * Each bank's beam is a hit of its own: hits, if given, has room for
+ * BC_MAX_PHASER_BANKS and gets the damage of each. */
+f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               const bc_ship_state_t *target,
+                               f32 dt, f32 *hits);
+
+/* What an atmosphere or a nebula does: every shield facing loses shields and, if the
+ * shields are off or one of them is down after that, the hull loses hull. Says whether
+ * the hull was hurt. */
+bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          f32 shields, f32 hull);
+
+/* Stop holding the phasers. Returns the damage for the time on target not yet
+ * counted, by bank in hits as above; none without cls and target. */
+f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                             const bc_ship_state_t *target, f32 *hits);
 
 /* --- Torpedo fire --- */
 
@@ -50,12 +104,14 @@ bool bc_combat_can_fire_torpedo(const bc_ship_state_t *ship,
 
 /* Fire torpedo. Builds TorpedoFire packet. Sets cooldown.
  * direction = normalized velocity direction for the torpedo.
+ * player_id = the firing player's number on the wire.
  * Returns bytes written, or -1. */
 int bc_combat_fire_torpedo(bc_ship_state_t *shooter,
                            const bc_ship_class_t *cls,
                            int tube_idx,
                            i32 target_id,
                            bc_vec3_t direction,
+                           u8 player_id,
                            u8 *buf, int buf_size);
 
 /* Switch torpedo type. Imposes reload delay on all tubes. */
@@ -65,63 +121,161 @@ void bc_combat_switch_torpedo_type(bc_ship_state_t *ship,
 
 /* --- Damage --- */
 
-/* Determine which shield facing an impact comes from.
- * impact_dir = normalized direction FROM attacker TO target in world space.
+/* Determine which shield facing an impact lands on.
+ * impact_dir points OUTWARD, from the target's centre toward the impact (so
+ * toward the attacker), in world space. Any length.
  * Returns shield index (0-5). */
 int bc_combat_shield_facing(const bc_ship_state_t *target,
                             bc_vec3_t impact_dir);
 
-/* Find all subsystems whose AABB overlaps the damage volume.
- * Each subsystem AABB expanded by search_radius: [pos - r*sr, pos + r*sr].
- * Damage AABB = [impact - damage_radius, impact + damage_radius].
- * search_radius scales each subsystem's effective bounding radius (1.0 = normal,
- * 1.5 = find subsystems within 1.5x their radius from the damage origin).
- * Returns count of overlapping subsystems written to out_indices. */
+/* Find the systems within damage_radius of an impact, measured from the edge of
+ * each system's own sphere. The hull is left out, since it is hurt wherever the
+ * ship is hit, and so are systems that cannot be targeted, as the weapon groups.
+ * Pods and nacelles come with the number of their HP slot.
+ * search_radius scales each system's own radius (1.0 = as in the data).
+ * Returns the number of indices written to out_indices. */
 int bc_combat_find_hit_subsystems(const bc_ship_class_t *cls,
                                   bc_vec3_t local_impact, f32 damage_radius,
                                   f32 search_radius,
                                   int *out_indices, int max_out);
 
 /* Apply damage to target with shield absorption.
- * impact_dir = normalized direction from attacker to target.
+ * impact = offset from the target's centre to the impact point, in world space.
+ *   Its direction picks the shield facing; its position picks the subsystems.
  * area_effect: true = damage/6 per shield facing, false = single facing.
- * damage_radius: used for subsystem AABB overlap test (scaled by target's
- * damage_radius_multiplier; pass 0.0 to skip subsystem damage).
- * search_radius: spatial search expansion factor for subsystem hit detection.
- *   Each subsystem's bounding radius is scaled by this value in the AABB test.
- *   1.0 = normal (weapons); 1.5 = collision path (wider spatial search).
- * Pipeline: shields absorb first; hit subsystems absorb from overflow
- * independently (each up to min(overflow, ss_hp)); hull gets remainder. */
+ * damage_radius: size of the hit (scaled by the target's
+ *   damage_radius_multiplier; pass 0.0 to hurt the hull alone).
+ * search_radius: scales each system's own radius; 1.0 = as in the data.
+ * Shields absorb first. What gets through does its full damage to the hull and
+ * to each working system hit; neither shields the other. The ship is lost with its hull
+ * or its first critical system. */
 void bc_combat_apply_damage(bc_ship_state_t *target,
                             const bc_ship_class_t *cls,
                             f32 damage, f32 damage_radius,
-                            bc_vec3_t impact_dir,
+                            bc_vec3_t impact,
                             bool area_effect,
                             f32 search_radius);
+
+/* Same, with the impact point already in the ship's own frame
+ * (+X right, +Y forward, +Z up). */
+void bc_combat_apply_damage_local(bc_ship_state_t *target,
+                                  const bc_ship_class_t *cls,
+                                  f32 damage, f32 damage_radius,
+                                  bc_vec3_t local_impact,
+                                  bool area_effect,
+                                  f32 search_radius);
+
+/* Apply one weapon hit. from_dir points from the target's centre toward the
+ * shooter, in world space: it picks the shield facing. local_hit is the point
+ * hit, in the ship's own frame: a client aims at a system's centre, which can be
+ * on the far side of the ship. A facing below 10% stops nothing; from there to
+ * 60% it lets part of the damage through, 60% of it falling to none. What gets
+ * through does its full damage to the hull and to each system within
+ * damage_radius. */
+void bc_combat_apply_weapon(bc_ship_state_t *target,
+                            const bc_ship_class_t *cls,
+                            f32 damage, f32 damage_radius,
+                            bc_vec3_t from_dir, bc_vec3_t local_hit);
+
+/* The same for a torpedo, whose blast shrinks with the damage it has left. */
+void bc_combat_apply_torpedo(bc_ship_state_t *target,
+                             const bc_ship_class_t *cls,
+                             f32 damage, f32 damage_radius,
+                             bc_vec3_t from_dir, bc_vec3_t local_hit);
+
+/* What a shot on its way from one point to another, in world space, meets of a ship
+ * whose hull shape is known. A facing below 10% stops nothing. */
+typedef enum { BC_STRIKE_NONE, BC_STRIKE_SHIELD, BC_STRIKE_HULL } bc_strike_t;
+bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
+                             bc_vec3_t from, bc_vec3_t to, int *facing,
+                             bc_vec3_t *local);
+
+/* A shot traced to a ship whose hull shape is known: to the shields, and what they let
+ * through on to the hull, where it hurts the systems around the point it hits. False if
+ * it misses. */
+typedef struct {
+    f32 shields, hull;        /* strength of the hits, which is what earns points */
+} bc_hits_t;
+typedef struct {
+    bc_vec3_t from, to;       /* world space; to is past what is aimed at */
+    f32       damage;
+    f32       damage_radius;
+    bool      shrinks;        /* a torpedo's blast shrinks with the damage it has left */
+    bool      spare_hull;     /* phasers at low power, when they hit a system */
+} bc_shot_t;
+bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
+                          const bc_shot_t *shot, bc_hits_t *hits);
+
+/* The size of a hit by a phaser bank. */
+f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
+
+/* Where a phaser bank is, in world space. */
+bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
+                                  const bc_ship_class_t *cls, int bank);
+
+/* A point in a ship's own frame (+X right, +Y forward, +Z up) in world space. */
+bc_vec3_t bc_combat_ship_to_world(const bc_ship_state_t *ship, bc_vec3_t local);
+
+/* Where a torpedo leaves the ship, and how fast: the ship's velocity adds to the
+ * launch speed. A tube_id that is not one of its tubes counts as one at the
+ * centre, pointing forward. */
+void bc_combat_torpedo_launch(const bc_ship_state_t *ship,
+                              const bc_ship_class_t *cls, i32 tube_id,
+                              f32 launch_speed,
+                              bc_vec3_t *out_pos, f32 *out_speed);
+
+/* Size of a phaser hit, in game units, for a bank whose data names none: the
+ * game's default. The stock ships have 0.08 to 0.25. */
+#define BC_PHASER_HIT_RADIUS 0.25f
+
+/* Size of a collision contact, in game units. */
+#define BC_COLLISION_CONTACT_RADIUS 1.5f
+
+/* Apply one collision report to one ship. local_points holds the contact points
+ * in the ship's frame. As a stock server does it:
+ *   - shields play no part;
+ *   - the force is shared out between the contacts, see path2 below;
+ *   - a contact hurts the hull and each working system it reaches, all by the
+ *     full amount;
+ *   - the next contact does whatever damage those had no health left for, added
+ *     up. A second contact does nothing unless the first destroyed something;
+ *   - the ship is lost with its first critical system, not only the hull, but
+ *     the remaining contacts still count.
+ * Returns the damage of the first contact. */
+f32 bc_combat_apply_collision(bc_ship_state_t *target,
+                              const bc_ship_class_t *cls,
+                              f32 collision_force,
+                              const bc_vec3_t *local_points, int point_count);
 
 /* Path 1 — Direct collision: raw * 0.1 + 0.1, cap 0.5 (fractional). */
 f32 bc_combat_collision_damage_path1(f32 collision_energy, f32 ship_mass,
                                       int contact_count);
 
-/* Path 2 — Collision effect handler: raw * 900 + 500 (absolute HP).
- * Dead zone at raw <= 0.01. Used by server collision handler. */
+/* Path 2 — Collision effect handler: raw * 900 + 500 (absolute HP), where raw =
+ * energy / mass / contacts. Up to 0.01 the raw value itself is the damage. */
 f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
                                       int contact_count);
 
 /* --- Shield recharge --- */
 
-/* Tick shield recharge with power budget and overflow redistribution.
- * power_level: 0.0-1.0, scales recharge rate. Only when not cloaked. */
+/* Part of the power the shields get that ends up in them. */
+#define BC_SHIELD_CHARGE_EFFICIENCY 0.85f
+
+/* Shields charge once in this many seconds: the original looks at them every 0.33 s
+ * and charges them when at least half a second has gone by. */
+#define BC_SHIELD_STEP 0.66f
+
+/* Recharge the shields, each facing for itself. All of them are lost when the
+ * generator is disabled. Shields that are off, lowered or by the cloak, charge too:
+ * a second's worth each BC_SHIELD_STEP, straight from the batteries.
+ * power_level: 0.0-1.0, scales the recharge rate of shields that are on. */
 void bc_combat_shield_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
 
 /* --- Cloaking device --- */
 
-/* Default cloak transition time (seconds).
- * Binary-confirmed: DAT_008E4E1C in stbc.exe = 5.0f (raw bytes 00 00 A0 40).
- * Settable per-ship via SWIG CloakingSubsystem_SetCloakTime in stock;
- * not exposed via hardpoint script API. */
+/* Default cloak transition time (seconds). */
 #define BC_CLOAK_TRANSITION_TIME  5.0f
 
 /* Cloak energy threshold: if the cloaking device's power efficiency
@@ -153,42 +307,21 @@ bool bc_cloak_stop(bc_ship_state_t *ship);
  * On DECLOAKING->DECLOAKED transition: any shield facing at 0 HP set to 1.0. */
 void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt);
 
-/* Check if ship can fire weapons (only when fully DECLOAKED). */
+/* Can the ship fire, and be held in a beam? Not while it is fully cloaked. */
 bool bc_cloak_can_fire(const bc_ship_state_t *ship);
 
 /* Check if shields are active (only when fully DECLOAKED). */
 bool bc_cloak_shields_active(const bc_ship_state_t *ship);
-
-/* --- Tractor beams --- */
-
-/* Check if tractor beam can engage (has charge, not cloaked, subsystem alive). */
-bool bc_combat_can_tractor(const bc_ship_state_t *ship,
-                            const bc_ship_class_t *cls,
-                            int beam_idx);
-
-/* Engage tractor beam on target. Sets tractor_target_id.
- * Returns the tractor subsystem index, or -1 on failure. */
-int bc_combat_tractor_engage(bc_ship_state_t *ship,
-                              const bc_ship_class_t *cls,
-                              int beam_idx,
-                              i32 target_id);
-
-/* Release tractor beam. */
-void bc_combat_tractor_disengage(bc_ship_state_t *ship);
-
-/* Tick tractor beam: apply multiplicative drag to SOURCE ship's engine stats.
- * Reduces speed directly and sets tractor_drag for angular velocity scaling.
- * No damage applied (spec: tractor beams do NOT apply direct damage). */
-void bc_combat_tractor_tick(bc_ship_state_t *ship,
-                             bc_ship_state_t *target,
-                             const bc_ship_class_t *cls,
-                             f32 dt);
 
 /* --- Repair system --- */
 
 /* Add a subsystem to the repair queue.
  * Returns true if added, false if queue full or already queued. */
 bool bc_repair_add(bc_ship_state_t *ship, u8 subsys_idx);
+
+/* A click in the repair list: a system a team is on goes to the end of the queue,
+ * one that waits to the front. Nothing if it is not listed. */
+void bc_repair_toggle(bc_ship_state_t *ship, const bc_ship_class_t *cls, u8 subsys_idx);
 
 /* Remove a subsystem from the repair queue. */
 void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx);
@@ -205,9 +338,17 @@ typedef struct {
     u8  kind;          /* BC_REPAIR_EVT_COMPLETED or BC_REPAIR_EVT_CANNOT */
 } bc_repair_event_t;
 
+bool bc_repair_listed(const bc_ship_state_t *ship, u8 subsys_idx);
+
+/* A system destroyed while on the repair list cannot be repaired: take every such
+ * system off it, with an event for each. bc_repair_tick does this first. */
+void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_events,
+                              int out_cap, int *out_count);
+
 /* Tick repair: heal up to num_repair_teams subsystems simultaneously.
  * raw_repair = max_repair_points * repair_system_health_pct * dt
  * per_sub = raw_repair / min(queue_count, num_repair_teams)
+ * Destroyed systems take no team.
  * condition_gain = per_sub / repair_complexity
  *
  * Queue transitions are reported through the optional out_events array (caller
@@ -222,7 +363,7 @@ void bc_repair_tick(bc_ship_state_t *ship,
                     bc_repair_event_t *out_events, int out_cap,
                     int *out_count);
 
-/* Auto-queue any subsystem below its disabled threshold. */
+/* Put every system that is damaged but not destroyed on the repair list. */
 void bc_repair_auto_queue(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls);
 

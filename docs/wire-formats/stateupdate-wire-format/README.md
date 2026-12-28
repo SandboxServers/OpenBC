@@ -18,7 +18,7 @@ Wire format specification for Star Trek: Bridge Commander's state synchronizatio
 - [Flag 0x10 — Speed](08-flag-0x10-speed.md)
 - [Flag 0x20 — Subsystem Health (Round-Robin)](09-flag-0x20-subsystem-health-round-robin.md)
 - [Flag 0x40 — Cloak State](10-flag-0x40-cloak-state.md)
-- [Flag 0x80 — Weapon Health (Round-Robin)](11-flag-0x80-weapon-health-round-robin.md)
+- [Flag 0x80 — Power Settings (Round-Robin)](11-flag-0x80-power-settings-round-robin.md)
 - [Compressed Data Types](12-compressed-data-types.md)
 - [Force-Update Timing](13-force-update-timing.md)
 - [Decoded Packet Examples](14-decoded-packet-examples.md)

@@ -37,7 +37,7 @@ reviews:
     - "!docs/wire-formats/**"
 
     # Markdown -- exclude most, but keep guideline files reviewed
-    # (CLAUDE.md, METHODOLOGY.md, docs/guides/*.md are NOT excluded)
+    # (CLAUDE.md, docs/guides/*.md are NOT excluded)
     - "!README.md"
     - "!AGENTS.md"
     - "!.claude/**/*.md"
@@ -154,11 +154,6 @@ reviews:
       instructions: |
         Project instructions file read by AI coding assistants.
         Review for accuracy, completeness, and consistency with docs/guides/.
-
-    - path: "METHODOLOGY.md"
-      instructions: |
-        Project methodology documentation.
-        Review for accuracy and consistency with CLAUDE.md and docs/guides/.
 
     # Test code should be thorough
     - path: "tests/**"

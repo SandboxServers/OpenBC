@@ -23,6 +23,15 @@ import sys
 
 # Ship name -> folder name mapping (derived from FLYABLE_SHIPS)
 # Used to produce consistent folder names when splitting the monolith.
+# The scripts do not give a ship's radius: it comes from its model. These were
+# read from the running game (tools/stock_lab.py LAB dedi --survey 1).
+MEASURED_RADIUS = {
+    "Akira": 2.7568, "Ambassador": 3.3439, "Galaxy": 4.3665, "Nebula": 3.2013,
+    "Sovereign": 3.9295, "BirdOfPrey": 1.3488, "Vorcha": 3.2368, "Warbird": 7.5483,
+    "Marauder": 2.5753, "Galor": 1.8502, "Keldon": 2.4849, "CardHybrid": 4.5970,
+    "KessokHeavy": 6.1742, "KessokLight": 2.6195, "Shuttle": 0.1506,
+}
+
 SHIP_FOLDER = {
     "Akira":        "akira",
     "Ambassador":   "ambassador",
@@ -156,6 +165,10 @@ def _system_key(type_cat, prop):
     return None
 
 
+ENGINE_CHILD_KEYS = ("position", "radius", "disabled_pct", "is_targetable",
+                     "repair_complexity")
+
+
 def build_serialization_list(text, name_to_prop):
     """
     Build the ordered serialization list from a hardpoint file's LoadPropertySet().
@@ -229,6 +242,9 @@ def build_serialization_list(text, name_to_prop):
             if prop.get("type") == "engine":
                 ep = prop.get("ep_type", "EP_IMPULSE")  # default: impulse
                 child_entry["engine_type"] = "warp" if "WARP" in ep else "impulse"
+                # Not in subsystems.json, so what a hit on one needs is here.
+                for key in ENGINE_CHILD_KEYS:
+                    child_entry[key] = prop[key]
             ser_list[idx].setdefault("children", []).append(child_entry)
         else:
             print(f"  WARNING: no parent for child '{name}' "
@@ -270,6 +286,15 @@ def scrape_hardpoint(filepath):
     shield_hp = [0.0] * 6
     shield_recharge = [0.0] * 6
     can_cloak = False
+    # Does its phaser system fire one bank at a time?
+    phasers_single = False
+    for m in re.finditer(r"^(\w+)\.SetWeaponSystemType\(\1\.WST_PHASER\)", text, re.M):
+        single = re.search(rf"^{m.group(1)}\.SetSingleFire\((\d+)\)", text, re.M)
+        phasers_single = single is not None and single.group(1) != "0"
+    # The torpedo of each ammunition slot, by script; main() turns it into its number.
+    torpedo_scripts = [script.rsplit(".", 1)[-1] for _, script in sorted(
+        (int(slot), script) for slot, script in re.findall(
+            r'^\w+\.SetTorpedoScript\(\s*(\d+)\s*,\s*"([^"]+)"\s*\)', text, re.M))]
     has_tractor = False
     max_repair_points = 0.0
     num_repair_teams = 0
@@ -379,6 +404,16 @@ def scrape_hardpoint(filepath):
             subsys["discharge_rate"] = parse_float(get_set("SetNormalDischargeRate", "0"))
             subsys["max_damage_distance"] = parse_float(get_set("SetMaxDamageDistance", "0"))
             subsys["weapon_id"] = parse_int(get_set("SetWeaponID", "0"))
+            if category == "pulse_weapon":      # which projectile it fires
+                module = re.search(rf'{re.escape(var_name)}\.SetModuleName\s*\(\s*"([^"]+)"',
+                                   text)
+                if module:
+                    subsys["projectile"] = module.group(1).split(".")[-1]
+            if category == "phaser":
+                subsys["damage_radius_factor"] = parse_float(
+                    get_set("SetDamageRadiusFactor", "0.25"))    # the game's default
+                subsys["length"] = parse_float(get_set("SetLength", "0"))
+                subsys["width"] = parse_float(get_set("SetWidth", "0"))
 
             # Orientation
             fwd_m = re.search(
@@ -517,6 +552,7 @@ def scrape_hardpoint(filepath):
         "max_accel": max_accel,
         "max_angular_accel": max_angular_accel,
         "max_angular_velocity": max_angular_velocity,
+        "phasers_single": phasers_single,
         "can_cloak": can_cloak,
         "has_tractor": has_tractor,
         "torpedo_tubes": torpedo_tubes,
@@ -525,6 +561,7 @@ def scrape_hardpoint(filepath):
         "tractor_beams": tractor_beams,
         "max_repair_points": max_repair_points,
         "num_repair_teams": num_repair_teams,
+        "torpedo_scripts": torpedo_scripts,
         "power_output": power_output,
         "main_battery_limit": main_battery_limit,
         "backup_battery_limit": backup_battery_limit,
@@ -553,6 +590,8 @@ def scrape_ships(scripts_dir):
             "species_id": species_id,
             "faction": faction,
             "hull_hp": data["hull_hp"],
+            **({"radius": MEASURED_RADIUS[name]}
+               if name in MEASURED_RADIUS else {}),
             "mass": data["mass"],
             "rotational_inertia": data["rotational_inertia"],
             "max_speed": data["max_speed"],
@@ -561,6 +600,7 @@ def scrape_ships(scripts_dir):
             "max_angular_velocity": data["max_angular_velocity"],
             "shield_hp": data["shield_hp"],
             "shield_recharge": data["shield_recharge"],
+            "phasers_single": data["phasers_single"],
             "can_cloak": data["can_cloak"],
             "has_tractor": data["has_tractor"],
             "torpedo_tubes": data["torpedo_tubes"],
@@ -569,6 +609,7 @@ def scrape_ships(scripts_dir):
             "tractor_beams": data["tractor_beams"],
             "max_repair_points": data["max_repair_points"],
             "num_repair_teams": data["num_repair_teams"],
+            "torpedo_scripts": data["torpedo_scripts"],
             "power_output": data["power_output"],
             "main_battery_limit": data["main_battery_limit"],
             "backup_battery_limit": data["backup_battery_limit"],
@@ -926,13 +967,13 @@ GAMEMODES = {
         },
     },
     "defenders-vs-attackers": {
-        "id": "mission3",
+        "id": "mission5",
         "name": "Defenders vs Attackers",
         "description": "Two-team objective mode. Attackers must destroy the starbase. Defenders win if time runs out or attackers are eliminated.",
-        "script": "Multiplayer.Episode.Mission3.Mission3",
+        "script": "Multiplayer.Episode.Mission5.Mission5",
         "teams": True,
         "team_count": 2,
-        "team_names": ["Federation", "Non-Federation"],
+        "team_names": ["Attackers", "Defenders"],
         "has_objective": True,
         "objective": "destroy_starbase",
         "scoring": {
@@ -944,30 +985,6 @@ GAMEMODES = {
         "defaults": {
             "player_limit": 8,
             "time_limit_minutes": 15,
-            "frag_limit": -1,
-        },
-    },
-    "base-assault": {
-        "id": "mission4",
-        "name": "Base Assault",
-        "description": "Two-team asymmetric mode. Both teams have a starbase. Destroy the enemy starbase to win.",
-        "script": "Multiplayer.Episode.Mission4.Mission4",
-        "teams": True,
-        "team_count": 2,
-        "team_names": ["Attackers", "Defenders"],
-        "has_objective": True,
-        "objective": "destroy_enemy_starbase",
-        "asymmetric_scoring": True,
-        "scoring": {
-            "mode": "objective_plus_frags",
-            "kill_awards_frag": True,
-            "damage_contributes_score": True,
-            "friendly_fire_penalty": True,
-            "only_defender_kills_count": True,
-        },
-        "defaults": {
-            "player_limit": 8,
-            "time_limit_minutes": 20,
             "frag_limit": -1,
         },
     },
@@ -1005,12 +1022,12 @@ def split_monolith(monolith_path, output_dir):
         # ship.json -- identity + physics (no subsystems, power, or ser list)
         identity_keys = [
             "name", "species_id", "faction",
-            "hull_hp", "mass", "rotational_inertia",
+            "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "can_cloak", "has_tractor",
+            "phasers_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
-            "max_repair_points", "num_repair_teams",
+            "max_repair_points", "num_repair_teams", "torpedo_types",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)
@@ -1074,12 +1091,12 @@ def write_registry_dir(ships, projectiles, output_dir):
 
         identity_keys = [
             "name", "species_id", "faction",
-            "hull_hp", "mass", "rotational_inertia",
+            "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "can_cloak", "has_tractor",
+            "phasers_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
-            "max_repair_points", "num_repair_teams",
+            "max_repair_points", "num_repair_teams", "torpedo_types",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)
@@ -1155,6 +1172,11 @@ def main():
     print("\nScraping projectiles...", file=sys.stderr)
     projectiles = scrape_projectiles(args.scripts_dir)
     print(f"Found {len(projectiles)} projectile types", file=sys.stderr)
+    numbers = {name.rsplit(".", 1)[-1]: number for number, _, name in TORP_TYPES}
+    for ship in ships:
+        kinds = ship.pop("torpedo_scripts")
+        if kinds:
+            ship["torpedo_types"] = [numbers[kind] for kind in kinds]
 
     manifest_data = None
     if args.game_dir:

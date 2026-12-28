@@ -1,0 +1,39 @@
+#ifndef OPENBC_HULL_H
+#define OPENBC_HULL_H
+
+#include "openbc/types.h"
+#include "openbc/ship_data.h"
+
+/* Where a shot meets a ship. Points are in the ship's own frame (+X right, +Y forward,
+ * +Z up). Only for classes whose hull shape is in the data (cls->hull.known). */
+
+/* The first point of the hull on the way from one point to another. */
+bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
+                   bc_vec3_t *point);
+
+/* Do two hulls meet? Each ship's place and attitude are given, and where they meet, about,
+ * comes back in the frame both are given in. point may be NULL. */
+typedef struct {
+    const bc_ship_class_t *cls;
+    bc_vec3_t pos, fwd, up;
+} bc_hull_pose_t;
+bool bc_hulls_touch(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *point);
+
+/* Set the damage_point of every system. One that lies outside the hull is hurt where
+ * the way from it to the middle of the ship first meets the hull. Where the survey is
+ * too coarse to tell, it stays at its position. */
+void bc_hull_place_systems(bc_ship_class_t *cls);
+
+/* The shields are a bubble around the ship: an ellipsoid the shape of the hull's box.
+ * Which facing does a shot meet first, coming in or, from within, going out? -1 if it
+ * does not get there. point may be NULL. */
+int bc_shield_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
+                    bc_vec3_t *point);
+
+/* The facing on the side of the ship a direction points to. */
+int bc_shield_side(bc_vec3_t local);
+
+/* Is a point within the shield bubble? */
+bool bc_shield_encloses(const bc_ship_class_t *cls, bc_vec3_t point);
+
+#endif /* OPENBC_HULL_H */

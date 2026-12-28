@@ -1,0 +1,26 @@
+{
+  "name": "Multi2",
+  "bodies": [
+    {"kind": "planet", "name": "Planet 1", "position": [-91.0, -303.0, -778.0], "radius": 221.0, "extent": 221.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 2", "position": [488.0, 316.0, -680.0], "radius": 224.0, "extent": 224.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 3", "position": [255.0, 908.0, -772.0], "radius": 290.0, "extent": 290.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 4", "position": [777.0, 500.0, 128.0], "radius": 110.0, "extent": 110.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 5", "position": [463.0, -457.0, -589.0], "radius": 364.0, "extent": 364.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 6", "position": [246.0, -308.0, 62.0], "radius": 237.0, "extent": 237.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 7", "position": [243.0, 29.0, 591.0], "radius": 198.0, "extent": 198.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 8", "position": [766.0, -507.0, 344.0], "radius": 149.0, "extent": 149.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 9", "position": [853.0, -964.0, -359.0], "radius": 263.0, "extent": 263.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 10", "position": [-251.0, -1000.0, -582.0], "radius": 342.0, "extent": 342.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 11", "position": [-95.0, 1205.0, -992.0], "radius": 217.0, "extent": 217.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 12", "position": [-495.0, -284.0, 424.0], "radius": 266.0, "extent": 266.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 13", "position": [-638.0, 591.0, -175.0], "radius": 391.0, "extent": 391.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 14", "position": [504.0, -975.0, -941.0], "radius": 219.0, "extent": 219.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 15", "position": [-843.0, -253.0, -86.0], "radius": 343.0, "extent": 343.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 16", "position": [-795.0, -701.0, -832.0], "radius": 322.0, "extent": 322.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 17", "position": [758.0, 202.0, 260.0], "radius": 216.0, "extent": 216.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 18", "position": [321.0, 89.0, -135.0], "radius": 210.0, "extent": 210.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 19", "position": [1041.0, 757.0, 608.0], "radius": 439.0, "extent": 439.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Planet 20", "position": [-742.0, 662.0, -870.0], "radius": 255.0, "extent": 255.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

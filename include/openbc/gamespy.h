@@ -37,7 +37,7 @@ typedef struct {
     char hostname[64];
     char missionscript[64];    /* Mission script path (e.g. "Multiplayer.Episode.Mission1.Mission1") */
     char mapname[64];          /* Game mode display (e.g. "DM") -- shown in Type column */
-    char gamemode[32];         /* "openplaying", "settings", etc. */
+    char gamemode[32];         /* "openplaying", or "debriefing" between rounds */
     char system[64];           /* System key (e.g. "Multi1") -- shown in Game Info */
     int  numplayers;
     int  maxplayers;

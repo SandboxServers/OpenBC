@@ -9,7 +9,7 @@
  *   - Relay-only opcodes: StopFiringAt, ClientEvent, TorpTypeChange
  *   - Absorbed opcodes: PythonEvent2 (C->S only, not relayed)
  *   - Warp anti-cheat: alive relay
- *   - RequestObj / ObjNotFound
+ *   - RequestObj
  *   - TeamMessage relay
  *   - Graceful disconnect (transport 0x06)
  *   - NetFile smoke test (unhandled opcodes don't crash server)
@@ -190,10 +190,10 @@ static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 }
 
 /* ======================================================================
- * RequestObj / ObjNotFound
+ * RequestObj
  * ====================================================================== */
 
-static void request_obj_not_found_sends_nf(bc_test_client_t *cB)
+static void request_obj_gone_gets_no_answer(bc_test_client_t *cB)
 {
     i32 fake_id = bc_make_ship_id(5);  /* No player in slot 5 */
     u8 req[8];
@@ -202,16 +202,9 @@ static void request_obj_not_found_sends_nf(bc_test_client_t *cB)
 
     CHECK(test_client_send_reliable(cB, req, 5));
 
+    /* A 0x1D would tell the client to ask again, for ever. */
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(cB, BC_OP_OBJ_NOT_FOUND,
-                                                &recv_len, OC_TIMEOUT);
-    CHECK(msg != NULL);
-    CHECK_EQ(recv_len, 5);
-    CHECK_EQ(msg[0], BC_OP_OBJ_NOT_FOUND);
-
-    i32 returned_id;
-    memcpy(&returned_id, msg + 1, 4);
-    CHECK_EQ((u32)returned_id, (u32)fake_id);
+    CHECK(test_client_expect_opcode(cB, BC_OP_VERIFY_OBJECT, &recv_len, 500) == NULL);
 }
 
 static void request_obj_found_resends_spawn(bc_test_client_t *cA,
@@ -260,6 +253,11 @@ static void team_message_relay(bc_test_client_t *cA, bc_test_client_t *cB)
     CHECK(msg != NULL);
     CHECK_EQ(recv_len, len);
     CHECK(memcmp(msg, payload, (size_t)len) == 0);
+
+    /* The first player cannot choose for the second. */
+    len = bc_build_team_message(payload, sizeof(payload), 3, 0);
+    CHECK(test_client_send_reliable(cA, payload, len));
+    CHECK(test_client_expect_opcode(cB, BC_MSG_TEAM_MESSAGE, &recv_len, 700) == NULL);
 }
 
 /* ======================================================================
@@ -321,7 +319,7 @@ static void graceful_disconnect_removes_peer(void)
     test_client_drain(&cA, 500);
     test_client_drain(&cB, 500);
 
-    /* Client A must have a ship for the server to send DestroyObject.
+    /* Client A must have a ship for the server to tell of its end.
      * First joiner = internal slot 1, game_slot 0. */
     u8 spawn[64];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
@@ -334,13 +332,13 @@ static void graceful_disconnect_removes_peer(void)
     /* Client A disconnects */
     test_client_disconnect(&cA);
 
-    /* Client B should receive DestroyObject for Client A's ship */
+    /* Client B hears the goodbye and that A's ship explodes, as from the original */
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(&cB, BC_OP_DESTROY_OBJ,
+    const u8 *msg = test_client_expect_opcode(&cB, BC_OP_PYTHON_EVENT,
                                                 &recv_len, OC_TIMEOUT);
     CHECK(msg != NULL);
-    CHECK_EQ(recv_len, 5);
-    CHECK_EQ(msg[0], BC_OP_DESTROY_OBJ);
+    CHECK_EQ(recv_len, 25);
+    CHECK_EQ(cB.goodbyes[2], 1);
 
     test_client_disconnect(&cB);
     Sleep(100);
@@ -408,7 +406,7 @@ int main(void)
     RUN2(python_event2_absorbed);
     RUN2(torp_type_change_relay);
     RUN2(start_warp_alive_relays);
-    RUN1(request_obj_not_found_sends_nf, &clientB);
+    RUN1(request_obj_gone_gets_no_answer, &clientB);
     RUN2(request_obj_found_resends_spawn);
     RUN2(team_message_relay);
     RUN2(netfile_opcodes_no_crash);

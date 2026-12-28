@@ -75,6 +75,7 @@ TEST(test_defaults)
     ASSERT_EQ_INT(1,  cfg.system);
     ASSERT_EQ_INT(-1, cfg.time_limit);
     ASSERT_EQ_INT(-1, cfg.frag_limit);
+    ASSERT_EQ_INT(30, cfg.restart_after);
     ASSERT(cfg.collision_damage == true);
     ASSERT(cfg.friendly_fire    == false);
     ASSERT_EQ_INT(1,  cfg.difficulty);
@@ -129,6 +130,7 @@ TEST(test_load_str_game_section)
         "system           = 4\n"
         "time_limit       = 10\n"
         "frag_limit       = 15\n"
+        "restart_after    = 0\n"
         "collision_damage = false\n"
         "friendly_fire    = true\n"
         "difficulty       = 0\n"
@@ -141,6 +143,7 @@ TEST(test_load_str_game_section)
     ASSERT_EQ_INT(4,  cfg.system);
     ASSERT_EQ_INT(10, cfg.time_limit);
     ASSERT_EQ_INT(15, cfg.frag_limit);
+    ASSERT_EQ_INT(0, cfg.restart_after);
     ASSERT(cfg.collision_damage == false);
     ASSERT(cfg.friendly_fire    == true);
     ASSERT_EQ_INT(0, cfg.difficulty);

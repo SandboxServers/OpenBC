@@ -11,12 +11,14 @@
  * cleanup sequence to display "Player X has left" floating text.
  */
 
+#include <math.h>
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
 #include "openbc/handshake.h"
+#include "stock_spawns.h"
 
 #include <string.h>
 
@@ -287,33 +289,16 @@ TEST(join_sends_delete_player_ui_to_others)
     CHECK(test_client_connect(&cli2, JF_PORT + 1, "Player2", 0, GAME_DIR));
     cli2_ok = true;
 
-    /* First client should receive DeletePlayerUI (0x17) for the second player.
-     *
-     * Two distinct 0x17 messages now arrive for a join:
-     *   1. The connect-event broadcast (#202), carrying event_code
-     *      BC_EVENT_NEW_PEER_CONNECTED (0x00060007), fired at transport
-     *      connect time -- before checksum exchange.
-     *   2. The NewPlayerInGame player-list add, carrying event_code
-     *      BC_EVENT_NEW_PLAYER (0x008000F1).
-     * Both are valid; this test targets the NEW_PLAYER one, so scan past any
-     * connect-event 0x17 until the NEW_PLAYER-coded message is found. */
+    /* First client should receive DeletePlayerUI (0x17) for the second player,
+     * and it must be the one that adds a player. */
     int msg_len = 0;
-    i32 event_code = 0;
-    u8 wire_peer = 0;
-    bool found_new_player = false;
-    for (int attempt = 0; attempt < 8 && !found_new_player; attempt++) {
-        const u8 *msg = test_client_expect_opcode(&cli1, BC_OP_DELETE_PLAYER_UI,
-                                                   &msg_len, 2000);
-        CHECK(msg != NULL);
-        CHECK(msg_len == 18);
-        event_code = read_i32_le(msg + 5);
-        wire_peer  = msg[17];
-        if (event_code == (i32)BC_EVENT_NEW_PLAYER)
-            found_new_player = true;
-        else
-            CHECK(event_code == (i32)BC_EVENT_NEW_PEER_CONNECTED);
-    }
-    CHECK(found_new_player);
+    const u8 *msg = test_client_expect_opcode(&cli1, BC_OP_DELETE_PLAYER_UI,
+                                              &msg_len, 2000);
+    CHECK(msg != NULL);
+    CHECK(msg_len == 18);
+    i32 event_code = read_i32_le(msg + 5);
+    u8 wire_peer = msg[17];
+    CHECK(event_code == (i32)BC_EVENT_NEW_PLAYER);
 
     /* Wire peer ID should be the second player's wire slot */
     CHECK(wire_peer == 3);  /* peer_slot=2 -> wire_slot=3 */
@@ -329,26 +314,58 @@ cleanup2:
 #undef CHECK
 }
 
-/*
- * Verify the disconnect cleanup sequence: when a player disconnects,
- * remaining players receive DeletePlayerUI (0x17) with PLAYER_REMOVED
- * and DeletePlayerAnim (0x18) with the departing player's name.
- *
- * Issue #102: the stock server sends 0x14 + 0x17 + 0x18 on disconnect.
- */
-TEST(disconnect_sends_delete_player_anim)
-{
-    bool net_ok = false;
-    bool srv_ok = false;
-    bool cli1_ok = false;
-    bool cli2_ok = false;
-    int fail = 0;
+/* What a player who stays hears of one who leaves. */
+typedef struct {
+    int  left;              /* 0x18, with the right name */
+    int  explosions;        /* 0x06 for the leaver's ship */
+    int  deaths;            /* 0x36: the victim's deaths */
+    i32  victim, killer;
+    int  removed;           /* 0x14, or a 0x17 that is not a join */
+    char order[8];
+} leaving_t;
 
+static void on_leaving(void *ctx, const u8 *p, int len)
+{
+    leaving_t *l = (leaving_t *)ctx;
+    char what = 0;
+    if (p[0] == BC_OP_DELETE_PLAYER_ANIM) {
+        bc_delete_player_anim_event_t ev;
+        if (bc_parse_delete_player_anim(p, len, &ev) &&
+            strcmp(ev.player_name, "Leaver") == 0) l->left++;
+        what = 'L';
+    } else if (p[0] == BC_OP_PYTHON_EVENT && len == 25) {
+        l->explosions++;
+        what = 'X';
+    } else if (p[0] == BC_MSG_SCORE_CHANGE && len >= 13) {
+        /* [36][killer][if there is one: kills, score][victim][deaths]... */
+        l->killer = read_i32_le(p + 1);
+        l->victim = read_i32_le(p + 5);
+        l->deaths = read_i32_le(p + 9);
+        what = 'S';
+    } else if (p[0] == BC_OP_DESTROY_OBJ ||
+               (p[0] == BC_OP_DELETE_PLAYER_UI && len >= 9 &&
+                read_i32_le(p + 5) != (i32)BC_EVENT_NEW_PLAYER)) {
+        l->removed++;
+    }
+    size_t n = strlen(l->order);
+    if (what && n + 1 < sizeof(l->order)) l->order[n] = what;
+}
+
+/* As the original's host does it, seen in three recorded runs: the goodbye is passed on,
+ * then "has left", the ship explodes and counts as a death with no killer. Whoever comes
+ * back has a new number, for the clients still have the old one on their list. */
+TEST(who_leaves_loses_the_ship_and_the_number)
+{
+    bool net_ok = false, srv_ok = false, stay_ok = false, leave_ok = false;
+    int fail = 0;
     bc_test_server_t srv;
-    bc_test_client_t cli1, cli2;
-    memset(&srv, 0, sizeof(srv));
-    memset(&cli1, 0, sizeof(cli1));
-    memset(&cli2, 0, sizeof(cli2));
+    static bc_test_client_t stay, leave;
+    static leaving_t heard;
+    u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
+    memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
+    i32 id = bc_make_ship_id(1);
+    for (int i = 0; i < 4; i++) spawn[7 + i] = (u8)((u32)id >> (8 * i));
+    memset(&heard, 0, sizeof(heard));
 
 #define CHECK(cond) do { \
     if (!(cond)) { \
@@ -360,72 +377,324 @@ TEST(disconnect_sends_delete_player_anim)
 
     CHECK(bc_net_init());
     net_ok = true;
-
     CHECK(test_server_start(&srv, JF_PORT + 2, MANIFEST_PATH));
     srv_ok = true;
+    CHECK(test_client_connect_observed(&stay, JF_PORT + 2, "Survivor", 0, GAME_DIR,
+                                       on_leaving, &heard));
+    stay_ok = true;
+    CHECK(test_client_connect(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR));
+    leave_ok = true;
+    CHECK(stay.number == 2 && leave.number == 3);
+    CHECK(test_client_send_reliable(&leave, spawn, (int)sizeof(spawn)));
+    test_client_drain(&stay, 500);
+    CHECK(heard.order[0] == 0 && stay.goodbyes[3] == 0);
 
-    /* Connect first client (will remain connected) */
-    CHECK(test_client_connect(&cli1, JF_PORT + 2, "Survivor", 0, GAME_DIR));
-    cli1_ok = true;
-    Sleep(100);
-    test_client_drain(&cli1, 500);
+    test_client_disconnect(&leave);
+    leave_ok = false;
+    test_client_drain(&stay, 2300);         /* also the wait before one may come back */
+    CHECK(stay.goodbyes[3] == 1);
+    CHECK(strcmp(heard.order, "LXS") == 0);
+    CHECK(heard.left == 1 && heard.explosions == 1);
+    CHECK(heard.killer == 0 && heard.victim == 3 && heard.deaths == 1);
+    CHECK(heard.removed == 0);
 
-    /* Connect second client (will disconnect) */
-    CHECK(test_client_connect(&cli2, JF_PORT + 2, "Leaver", 0, GAME_DIR));
-    cli2_ok = true;
-    Sleep(100);
-
-    /* Drain the join notification from cli1 (0x17 for cli2 joining) */
-    test_client_drain(&cli1, 500);
-
-    /* Disconnect cli2 -- server should send cleanup notifications to cli1 */
-    test_client_disconnect(&cli2);
-    cli2_ok = false;
-    Sleep(200);  /* Give server time to process disconnect */
-
-    /* cli1 should receive DeletePlayerUI (0x17) with PLAYER_REMOVED */
-    bool got_delete_ui = false;
-    bool got_delete_anim = false;
-    u8 anim_payload[128];
-    int anim_len = 0;
-
-    u32 start = bc_ms_now();
-    while ((int)(bc_ms_now() - start) < 3000) {
-        int msg_len = 0;
-        const u8 *msg = test_client_recv_msg(&cli1, &msg_len, 200);
-        if (!msg) continue;
-
-        if (msg_len > 0 && msg[0] == BC_OP_DELETE_PLAYER_UI) {
-            /* Verify it's a PLAYER_REMOVED event */
-            if (msg_len >= 9) {
-                i32 event_code = read_i32_le(msg + 5);
-                if (event_code == (i32)BC_EVENT_PLAYER_REMOVED)
-                    got_delete_ui = true;
-            }
-        }
-
-        if (msg_len > 0 && msg[0] == BC_OP_DELETE_PLAYER_ANIM) {
-            got_delete_anim = true;
-            anim_len = msg_len < (int)sizeof(anim_payload)
-                     ? msg_len : (int)sizeof(anim_payload);
-            memcpy(anim_payload, msg, (size_t)anim_len);
-        }
-
-        if (got_delete_ui && got_delete_anim) break;
-    }
-
-    CHECK(got_delete_ui);
-    CHECK(got_delete_anim);
-
-    /* Parse the DeletePlayerAnim and verify the player name */
-    bc_delete_player_anim_event_t ev;
-    CHECK(bc_parse_delete_player_anim(anim_payload, anim_len, &ev));
-    CHECK(ev.name_len == 6);  /* "Leaver" */
-    CHECK(strcmp(ev.player_name, "Leaver") == 0);
+    CHECK(test_client_connect(&leave, JF_PORT + 2, "Leaver", 1, GAME_DIR));
+    leave_ok = true;
+    test_client_drain(&stay, 300);
+    CHECK(leave.number == 4);
+    CHECK(stay.introductions[4] == 1 && strcmp(stay.known[4], "Leaver") == 0);
+    CHECK(leave.introductions[2] == 1 && stay.strangers == 0 && leave.strangers == 0);
 
 cleanup3:
-    if (cli2_ok) test_client_disconnect(&cli2);
-    if (cli1_ok) test_client_disconnect(&cli1);
+    if (leave_ok) test_client_disconnect(&leave);
+    if (stay_ok) test_client_disconnect(&stay);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
+/* --- Joining a game that already has a ship in it --- */
+
+typedef struct {
+    int n;             /* game messages so far */
+    int mission;       /* position of the first of each, -1 if none */
+    int player_list;
+    int score;
+    int ship;
+    int update;
+    int early;         /* messages about the game sent before MissionInit */
+    int ships;
+    int scores;
+    u8  spawn[256];
+    int spawn_len;
+} join_order_t;
+
+static void note_first(int *where, int n)
+{
+    if (*where < 0) *where = n;
+}
+
+static void record_join(void *ctx, const u8 *payload, int len)
+{
+    join_order_t *o = ctx;
+    int n = o->n++;
+
+    switch (payload[0]) {
+    case BC_OP_GAME_INIT:
+        /* The real game takes a moment to answer. Anything the server sends
+         * in that time reaches a client that has no mission loaded. */
+        Sleep(400);
+        return;
+    case BC_MSG_MISSION_INIT:
+        note_first(&o->mission, n);
+        return;
+    case BC_OP_DELETE_PLAYER_UI:
+        note_first(&o->player_list, n);
+        break;
+    case BC_MSG_SCORE:
+        note_first(&o->score, n);
+        o->scores++;
+        break;
+    case BC_OP_OBJ_CREATE_TEAM:
+        note_first(&o->ship, n);
+        o->ships++;
+        if (len <= (int)sizeof(o->spawn)) {
+            memcpy(o->spawn, payload, (size_t)len);
+            o->spawn_len = len;
+        }
+        break;
+    case BC_OP_STATE_UPDATE:
+        note_first(&o->update, n);
+        break;
+    default:
+        return;
+    }
+    if (o->mission < 0) o->early++;
+}
+
+/* Stock order: MissionInit, player list, scores, existing ships, and only then
+ * updates for those ships (docs/network-flows/join-flow.md, section 5).
+ * A real client crashed on joining when ships came first. */
+TEST(existing_ships_come_after_the_mission)
+{
+    static bc_test_client_t first, joiner;
+    bc_test_server_t srv;
+    join_order_t got;
+    bool net_ok = false, srv_ok = false, first_ok = false, joiner_ok = false;
+    int fail = 0;
+    u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
+
+    memset(&srv, 0, sizeof(srv));
+    memset(&got, 0, sizeof(got));
+    got.mission = got.player_list = got.score = got.ship = got.update = -1;
+    memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup4; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 3, MANIFEST_PATH));
+    srv_ok = true;
+
+    CHECK(test_client_connect(&first, JF_PORT + 3, "Cady2", 0, GAME_DIR));
+    first_ok = true;
+    CHECK(test_client_send_reliable(&first, spawn, (int)sizeof(spawn)));
+    test_client_drain(&first, 500);
+
+    CHECK(test_client_connect_observed(&joiner, JF_PORT + 3, "Late", 1,
+                                       GAME_DIR, record_join, &got));
+    joiner_ok = true;
+    test_client_drain(&joiner, 800);
+    CHECK(got.update < 0);      /* nothing for somebody without a ship */
+    {
+        u8 own[sizeof(spawn)];
+        i32 id = bc_make_ship_id(1);
+        memcpy(own, spawn, sizeof(own));
+        own[1] = 1;
+        memcpy(own + 7, &id, 4);
+        CHECK(test_client_send_reliable(&joiner, own, (int)sizeof(own)));
+        test_client_drain(&joiner, 500);
+    }
+
+    printf("[mission %d, list %d, score %d, ship %d, update %d, early %d] ",
+           got.mission, got.player_list, got.score, got.ship, got.update,
+           got.early);
+    CHECK(got.mission >= 0);
+    CHECK(got.early == 0);
+    CHECK(got.player_list > got.mission);
+    CHECK(got.score > got.player_list);
+    CHECK(got.ship > got.score);
+    CHECK(got.update > got.ship);
+    CHECK(got.scores == 1); /* the player who was there, not the new one */
+    CHECK(got.ships == 1);
+    CHECK(got.spawn_len == (int)sizeof(spawn));
+    /* As it is now: its health is what the server says, so only up to the place
+     * and from the name to the star system is it what the owner sent. */
+    CHECK(memcmp(got.spawn, spawn, 12) == 0);
+    {
+        f32 was[3], is[3];
+        memcpy(was, spawn + 12, sizeof(was));
+        memcpy(is, got.spawn + 12, sizeof(is));
+        for (int i = 0; i < 3; i++) CHECK(fabsf(was[i] - is[i]) < 0.01f);
+        int systems = 48 + spawn[47];
+        systems += 1 + spawn[systems];
+        CHECK(memcmp(got.spawn + 47, spawn + 47, (size_t)(systems - 47)) == 0);
+        for (int i = 40; i < (int)sizeof(spawn); i++)
+            if (got.spawn[i] != spawn[i])
+                printf("[byte %d: %02X, sent %02X] ", i, got.spawn[i], spawn[i]);
+    }
+
+    /* Asking again must not create the same ship a second time. */
+    {
+        const u8 again[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+        CHECK(test_client_send_reliable(&joiner, again, 2));
+        test_client_drain(&joiner, 500);
+        CHECK(got.ships == 1);
+    }
+
+cleanup4:
+    if (joiner_ok) test_client_disconnect(&joiner);
+    if (first_ok) test_client_disconnect(&first);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
+/* Counts what a client is told about joining players. */
+typedef struct {
+    int joins[16];       /* 0x17 joins by wire slot */
+    int new_in_game;     /* 0x2A, which only clients send */
+} join_news_t;
+
+static void record_news(void *ctx, const u8 *p, int len)
+{
+    join_news_t *w = ctx;
+    if (p[0] == BC_OP_NEW_PLAYER_IN_GAME) w->new_in_game++;
+    if (p[0] == BC_OP_DELETE_PLAYER_UI && len >= 18 && p[5] == 0xF1 && p[17] < 16)
+        w->joins[p[17]]++;
+}
+
+/* The real game crashed, or fell silent, when it was told that a player it had
+ * never been introduced to was joining. */
+TEST(players_are_introduced_before_they_are_named)
+{
+    static bc_test_client_t c[3];
+    static const char *const names[3] = { "Cady", "Cady2", "Late" };
+    bc_test_server_t srv;
+    join_news_t news[3];
+    bool net_ok = false, srv_ok = false;
+    int joined = 0, fail = 0;
+
+    memset(&srv, 0, sizeof(srv));
+    memset(news, 0, sizeof(news));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup5; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 4, MANIFEST_PATH));
+    srv_ok = true;
+
+    for (int i = 0; i < 3; i++) {
+        CHECK(test_client_connect_observed(&c[i], JF_PORT + 4, names[i], (u8)i,
+                                           GAME_DIR, record_news, &news[i]));
+        joined++;
+        for (int j = 0; j <= i; j++) test_client_drain(&c[j], 300);
+    }
+
+    for (int i = 0; i < 3; i++) {
+        CHECK(c[i].strangers == 0);
+        CHECK(news[i].new_in_game == 0);
+        for (int j = 0; j < 3; j++) {
+            CHECK(strcmp(c[i].known[j + 2], names[j]) == 0);
+            /* One 0x17 per join, to those present: none about earlier players */
+            CHECK(news[i].joins[j + 2] == (j >= i ? 1 : 0));
+        }
+    }
+
+cleanup5:
+    for (int i = 0; i < joined; i++) test_client_disconnect(&c[i]);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
+/* Introductions are repeated until acknowledged, and acknowledging one says
+ * nothing about the game message that happens to have the same number. */
+TEST(introductions_and_game_messages_are_acknowledged_separately)
+{
+    static bc_test_client_t first, second;
+    bc_test_server_t srv;
+    bool net_ok = false, srv_ok = false, first_ok = false, second_ok = false;
+    int fail = 0, seen, dups;
+
+    memset(&srv, 0, sizeof(srv));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup6; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 5, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&first, JF_PORT + 5, "Cady", 0, GAME_DIR));
+    first_ok = true;
+    test_client_drain(&first, 300);
+
+    seen = first.seen_count;
+    first.skip_game_acks = first.skip_identity_acks = true;
+    CHECK(test_client_connect(&second, JF_PORT + 5, "Cady2", 1, GAME_DIR));
+    second_ok = true;
+    test_client_drain(&first, 300);
+    CHECK(first.introductions[3] == 1);
+    CHECK(first.seen_count > seen);
+
+    /* Acknowledge the new game messages, but as if they were introductions */
+    for (int i = seen; i < first.seen_count; i++)
+        tc_send_low_ack(&first, first.seen_seq[i % TC_SEEN_WINDOW]);
+    dups = first.dup_count;
+    test_client_drain(&first, 3500);
+    CHECK(first.introductions[3] > 1);
+    CHECK(first.dup_count > dups);
+
+    /* Acknowledged properly, both stop */
+    first.skip_game_acks = first.skip_identity_acks = false;
+    test_client_drain(&first, 3500);
+    seen = first.introductions[3];
+    dups = first.dup_count;
+    test_client_drain(&first, 3500);
+    CHECK(first.introductions[3] == seen);
+    CHECK(first.dup_count == dups);
+
+cleanup6:
+    if (second_ok) test_client_disconnect(&second);
+    if (first_ok) test_client_disconnect(&first);
     Sleep(100);
     if (srv_ok) test_server_stop(&srv);
     if (net_ok) bc_net_shutdown();
@@ -437,5 +706,8 @@ cleanup3:
 TEST_MAIN_BEGIN()
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
-    RUN(disconnect_sends_delete_player_anim);
+    RUN(who_leaves_loses_the_ship_and_the_number);
+    RUN(existing_ships_come_after_the_mission);
+    RUN(players_are_introduced_before_they_are_named);
+    RUN(introductions_and_game_messages_are_acknowledged_separately);
 TEST_MAIN_END()

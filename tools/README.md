@@ -6,6 +6,7 @@
 |------|------|---------|
 | `manifest.c` → `openbc-hash.exe` | C (built by `make all`) | Hash manifest CLI: generate, verify, hash-string, hash-file |
 | `scrape_bc.py` | Python 3 | Extract ship/projectile data from BC reference scripts → `data/vanilla-1.1/` |
+| `scrape_maps.py` | Python 3 | Planets, suns, asteroids and nebulae of the maps → `data/vanilla-1.1/maps/` |
 | `compare_traces.py` | Python 3 | Compare OBCTRACE binary logs vs reference payloads |
 | `gs_query.py` | Python 3 | GameSpy query diagnostic tool |
 | `ahk/bc-test.ahk` | AutoHotkey v2 | Automate real BC client for manual integration testing ([see README](ahk/README.md)) |
@@ -15,8 +16,8 @@
 Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 
 ```
-# Generate a manifest from a BC install
-./build/openbc-hash.exe generate /path/to/bc/install -o manifests/vanilla-1.1.json
+# Generate a manifest from a BC install (not over vanilla-1.1.json, see below)
+./build/openbc-hash.exe generate /path/to/bc/install -o manifests/my-install.json
 
 # Verify a game directory against a manifest
 ./build/openbc-hash.exe verify manifests/vanilla-1.1.json /path/to/bc/install
@@ -28,6 +29,8 @@ Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 ./build/openbc-hash.exe hash-file /path/to/file.pyc
 ```
 
+**Known limitation:** files whose length is not a multiple of 4 get a wrong low byte, because how a stock client hashes the last 1-3 bytes is not known yet. `generate` warns when that happens; a server using such a manifest refuses players. `verify` lists differences of that kind as `UNSURE` and does not count them as mismatches. `manifests/vanilla-1.1.json` is correct because its values come from a stock client's own answers. Do not regenerate it with this tool.
+
 ## scrape_bc.py
 
 Extracts ship stats and projectile data from Bridge Commander reference scripts. Parses the auto-generated Python hardpoint files using regex (doesn't import them, since they depend on the BC runtime).
@@ -37,7 +40,17 @@ Extracts ship stats and projectile data from Bridge Commander reference scripts.
 python3 tools/scrape_bc.py <bc-scripts-dir> -o data/vanilla-1.1/
 ```
 
+**Check the diff before committing regenerated data:** the `part` numbers in `ships/*/serialization.json` come from packet captures of stock clients, not from the scripts. The scraper does not know them and drops them.
+
 Output: JSON with 16 flyable ships (hull, shields, subsystems, weapon hardpoints) and 15 projectile types (damage, speed, lifetime, guidance).
+
+## scrape_maps.py
+
+```
+python3 tools/scrape_maps.py <bc-scripts-dir> <bc-install-dir> -o data/vanilla-1.1/
+```
+
+Runs the map scripts with a stand-in for the game, and writes what they place to `maps/system-N.json`, N being the number of the map in `SpeciesToSystem.py`. It works for the maps of a mod too. The scripts are really run: only use it on ones you trust.
 
 ## compare_traces.py
 
@@ -66,3 +79,75 @@ Tests direct queries, broadcast queries, and response field parsing.
 ## ahk/bc-test.ahk
 
 AutoHotkey v2 script that automates a real BC 1.1 client for manual integration testing. See [ahk/README.md](ahk/README.md) for setup, hotkeys, and calibration.
+
+## Ship tracks: what the server held and what the player saw
+
+`openbc-server --track` and `openbc-bot --track` write one line per ship update, hit and death. A stock client's packet trace can be turned into the same format:
+
+```
+python tools/trace_to_track.py packet_trace.log client.tsv   # stock client's trace -> track
+python tools/compare_tracks.py client.tsv                    # list hits and losses
+python tools/compare_tracks.py server.tsv client.tsv         # one game, both sides: where do they differ?
+python tools/compare_tracks.py --runs openbc.tsv stock.tsv   # two games: how hard did hits land?
+```
+
+`trace_to_track.py` works on a trace from any host, stock or OpenBC, and reports how many messages it could not read. That number should be 0; one cut-off message at the end of a session is normal.
+
+## Replaying a recorded battle
+
+A packet trace of a battle on an original server can be played into OpenBC, and what
+the two servers told the players compared:
+
+```bash
+python tools/read_trace.py packet_trace.log messages.tsv     # every message, in order
+openbc-server -p 23700 --no-master --data data/vanilla-1.1
+openbc-replay --join 127.0.0.1:23700 --in messages.tsv --out ours.tsv [--seconds 300]
+python tools/compare_battles.py messages.tsv ours.tsv [--until S] [--ship ID]
+```
+
+`openbc-replay` joins as each of the players and sends what they sent, when they sent
+it. The players do not react to our server, so once a ship dies at another moment the
+two battles part ways. The original differs from its own recording by about as much:
+to see how much is chance, play the battle into an original server too, with
+
+    openbc-replay ... --from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt
+
+It takes one player from an address, so the players get addresses counting up from
+that one, and it wants the answers to its file checks that a real game would give.
+
+`openbc-server --record sent.tsv` writes down what players send in the same format, so
+any game played on OpenBC can be played again, on either server.
+
+## Hull shapes
+
+`hull_shapes.py` writes `ships/*/hull.json` from a measurement of the running game
+(`stock_lab.py LAB dedi --survey 2`): the box around each hull, and which cells of a
+grid over it the hull passes through. The server uses them to find where a shot lands.
+
+`damage_points.py` does the same for the places where shots hurt each system
+(`--survey 1`). A system outside the hull is hurt on the hull.
+
+With `--survey 6` the game writes down where 400 lines meet the hull of each ship. A
+seventh of them are in `tests/fixtures/hull_lines.txt`, and `test_hit_places` checks our
+answers against them: 3 % are more than 0.2 off.
+
+With `--survey 7` it writes down which of 2000 directions each phaser bank of each ship can
+hit. All of them are in `tests/fixtures/phaser_arcs.txt`, and `test_held_weapons` checks
+ours: all 75 banks are the same in every direction.
+
+The copies the lab starts are silent. The order `sound=1` lets one be heard.
+
+## openbc-play (Windows, for players)
+
+Starts the stock client with clocks that begin near zero. Windows counts its
+clocks from boot, and after some days up the client's game clock gets coarse: it
+moves in steps of 1/8 second after 12 days, and the game stutters on any server.
+Restarting Windows also cures it.
+
+    openbc-play.exe "C:\path\to\game.exe" [game options]
+
+Or drop the game's .exe onto it. `openbc-clock.dll` must be in the same folder. No
+game file is read or changed; Windows' own clock functions are replaced in the
+running game only. If the picture misbehaves, `--keep-qpc` before the path leaves
+the performance counter alone, but that is the clock behind the stutter.
+Source: `tools/steady_clock/`, test: `tests/test_client_clock.c`.

@@ -2,8 +2,6 @@
 
 How Bridge Commander's repair system works: queue management, repair rate formula, priority toggling, wire formats, and Engineering panel behavior. This document describes observable behavior and game script values only.
 
-**Clean room statement**: This document describes repair system mechanics as observable in-game behavior, readable game scripts, and wire protocol analysis. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview
@@ -56,7 +54,8 @@ condition_gain = per_subsystem / subsystem_repair_complexity
 2. **Multiple subsystems repaired simultaneously**: Up to `num_repair_teams` subsystems are repaired each tick.
 3. **Equal division**: The raw repair amount is split equally among all active repair slots (`min(queue_count, num_repair_teams)`).
 4. **RepairComplexity divisor**: Each subsystem has a complexity value that further reduces repair speed. Higher complexity = slower repair.
-5. **Destroyed subsystems are skipped**: If a queued subsystem reaches 0 HP, it is not repaired. Instead, a "cannot be completed" notification is sent. It does NOT consume a repair team slot.
+5. **Switched off, nothing is repaired** and the list stays as it is. No control of the stock client switches the repair system: the power bars, their keys and the alert levels leave it out.
+6. **Destroyed subsystems are skipped**: If a queued subsystem reaches 0 HP, it is not repaired. Instead, a "cannot be completed" notification is sent. It does NOT consume a repair team slot.
 
 ### Example (Sovereign class, healthy repair system, 2 items queued)
 
@@ -99,6 +98,8 @@ When a subsystem takes damage (its condition drops below max_condition), the rep
 2. Repair subsystem catches the event
 3. Calls add-to-queue with duplicate rejection
 4. If added AND this is the host in multiplayer: broadcasts notification to all clients
+
+One hit can damage several subsystems. They join in the order of the ship's serialization list, each system followed by its own parts, and the hull after all others. In a recorded battle on a stock server every hit on a Sovereign (60) and a Galaxy (37) that hurt more than one was announced this way. With three teams, a hull damaged together with three other subsystems has to wait.
 
 ### Auto-Remove on Full Repair
 
@@ -163,8 +164,8 @@ different factory classes:
 | Event | Event Type | Factory | Wire Size (on-wire incl. opcode) |
 |-------|-----------|---------|----------------------------------|
 | ADD_TO_REPAIR_LIST | 0x008000DF | 0x0101 (base TGEvent) | 17 bytes (16-byte payload + opcode) |
-| REPAIR_COMPLETED | 0x00800074 | 0x010C (TGObjPtrEvent) | 21 bytes (pending verification — see open question) |
-| REPAIR_CANNOT_BE_COMPLETED | 0x00800075 | 0x010C (TGObjPtrEvent) | 21 bytes (pending verification — see open question) |
+| REPAIR_COMPLETED | 0x00800074 | 0x010C (TGObjPtrEvent) | 21 bytes (measured on a stock server 2026-12-27) |
+| REPAIR_CANNOT_BE_COMPLETED | 0x00800075 | 0x010C (TGObjPtrEvent) | 21 bytes (measured on a stock server 2026-12-27) |
 
 > **Wire-emission clarification (2026-05-29, Pass 1)**: REPAIR_COMPLETED and
 > REPAIR_CANNOT_BE_COMPLETED **DO** emit on the wire as opcode 0x06 PythonEvent in

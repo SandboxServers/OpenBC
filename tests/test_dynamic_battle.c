@@ -3,6 +3,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
+#include "openbc/tractor.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
 #include <string.h>
@@ -196,10 +197,12 @@ static void ai_update(int idx, f32 dt)
                         }
                         if (ss >= 0) {
                             f32 dmg = p->cls->subsystems[ss].max_damage;
-                            bc_vec3_t impact = bc_vec3_normalize(
-                                bc_vec3_sub(tgt->ship.pos, p->ship.pos));
-                            bc_combat_apply_damage(&tgt->ship, tgt->cls, dmg, 0.0f,
-                                                   impact, false, 1.0f);
+                            /* aimed at the middle of the ship */
+                            bc_vec3_t aim = { 0.0f, 0.0f, 0.0f };
+                            bc_combat_apply_weapon(&tgt->ship, tgt->cls, dmg,
+                                                   BC_PHASER_HIT_RADIUS,
+                                                   bc_vec3_sub(p->ship.pos, tgt->ship.pos),
+                                                   aim);
                             p->damage_dealt += dmg;
                             tgt->damage_taken += dmg;
                         }
@@ -213,32 +216,22 @@ static void ai_update(int idx, f32 dt)
                     bc_vec3_t dir = bc_vec3_normalize(
                         bc_vec3_sub(tgt->ship.pos, p->ship.pos));
                     int n = bc_combat_fire_torpedo(&p->ship, p->cls, t,
-                                                    tgt->ship.object_id, dir, pkt, sizeof(pkt));
+                                                    tgt->ship.object_id, dir, 2, pkt, sizeof(pkt));
                     if (n > 0) {
                         p->torpedoes_fired++;
                         g_total_torpedo_fires++;
 
                         /* Simplified: instant hit (no flight time in simulation) */
                         /* Lookup torpedo damage from projectile registry */
-                        f32 dmg = 500.0f; /* default photon */
-                        for (int pr = 0; pr < g_reg.projectile_count; pr++) {
-                            if (g_reg.projectiles[pr].net_type_id == p->ship.torpedo_type) {
-                                dmg = g_reg.projectiles[pr].damage;
-                                break;
-                            }
-                        }
-                        bc_vec3_t impact = bc_vec3_normalize(
-                            bc_vec3_sub(tgt->ship.pos, p->ship.pos));
-                        f32 dmg_radius = 0.0f;
-                        for (int pr2 = 0; pr2 < g_reg.projectile_count; pr2++) {
-                            if (g_reg.projectiles[pr2].net_type_id == p->ship.torpedo_type) {
-                                dmg_radius = g_reg.projectiles[pr2].damage *
-                                             g_reg.projectiles[pr2].damage_radius_factor;
-                                break;
-                            }
-                        }
-                        bc_combat_apply_damage(&tgt->ship, tgt->cls, dmg, dmg_radius,
-                                               impact, (dmg_radius > 0.0f), 1.0f);
+                        const bc_projectile_def_t *torp =
+                            bc_registry_get_torpedo(&g_reg, p->cls, p->ship.torpedo_type);
+                        if (!torp) continue;
+                        f32 dmg = torp->damage;
+                        f32 dmg_radius = torp->damage_radius_factor;
+                        bc_vec3_t aim = { 0.0f, 0.0f, 0.0f };
+                        bc_combat_apply_weapon(&tgt->ship, tgt->cls, dmg, dmg_radius,
+                                               bc_vec3_sub(p->ship.pos, tgt->ship.pos),
+                                               aim);
                         p->damage_dealt += dmg;
                         tgt->damage_taken += dmg;
                     }
@@ -247,10 +240,9 @@ static void ai_update(int idx, f32 dt)
 
             /* Tractor: engage if available and in range */
             if (p->cls->has_tractor && p->ship.tractor_target_id < 0 && dist < 90.0f) {
-                if (bc_combat_can_tractor(&p->ship, p->cls, 0)) {
-                    bc_combat_tractor_engage(&p->ship, p->cls, 0, tgt->ship.object_id);
+                bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
+                if (bc_tractor_hold(&p->ship, p->cls, tgt->ship.object_id, centre))
                     g_total_tractor_engages++;
-                }
             }
         }
 
@@ -259,7 +251,7 @@ static void ai_update(int idx, f32 dt)
             g_total_deaths++;
             /* Release tractor if targeting dead ship */
             if (p->ship.tractor_target_id == tgt->ship.object_id)
-                bc_combat_tractor_disengage(&p->ship);
+                bc_tractor_release(&p->ship);
             p->target_idx = find_nearest_enemy(idx);
             p->ai_state = AI_APPROACH;
             p->engage_timer = 0;
@@ -269,7 +261,7 @@ static void ai_update(int idx, f32 dt)
         if (shield_ratio < 0.2f) {
             p->ai_state = AI_EVADE;
             p->engage_timer = 0;
-            bc_combat_tractor_disengage(&p->ship);
+            bc_tractor_release(&p->ship);
         }
         break;
 
@@ -444,8 +436,9 @@ TEST(dynamic_battle)
                 /* Find the target */
                 for (int j = 0; j < g_num_players; j++) {
                     if (g_players[j].ship.object_id == g_players[i].ship.tractor_target_id) {
-                        bc_combat_tractor_tick(&g_players[i].ship, &g_players[j].ship,
-                                               g_players[i].cls, dt);
+                        bc_tractor_tick(&g_players[i].ship, g_players[i].cls,
+                                        &g_players[j].ship, g_players[j].cls, dt,
+                                        NULL, NULL);
                         break;
                     }
                 }
@@ -544,10 +537,10 @@ TEST(dynamic_battle)
         ASSERT_EQ(pkt[0], 0x1C); /* StateUpdate opcode */
     }
 
-    /* Weapon fire packet format: verify BeamFire and TorpedoFire can build */
+    /* Weapon fire packet format: verify PulseFire and TorpedoFire can build */
     {
         u8 pkt[256];
-        int n = bc_build_beam_fire(pkt, sizeof(pkt),
+        int n = bc_build_pulse_fire(pkt, sizeof(pkt),
                                     bc_make_ship_id(0), 0,
                                     0.0f, 1.0f, 0.0f, true, bc_make_ship_id(1));
         ASSERT(n > 0);
@@ -556,7 +549,7 @@ TEST(dynamic_battle)
         n = bc_build_torpedo_fire(pkt, sizeof(pkt),
                                    bc_make_ship_id(0), 0,
                                    0.0f, 1.0f, 0.0f, true, bc_make_ship_id(1),
-                                   0, 0, 0);
+                                   (bc_hull_point_t){ 0, -120, -40, 92 });
         ASSERT(n > 0);
         ASSERT_EQ(pkt[0], 0x19);
     }
@@ -634,7 +627,7 @@ TEST(galaxy_vs_shuttle_asymmetric)
             if (bc_combat_can_fire_torpedo(&galaxy, galaxy_cls, t)) {
                 bc_vec3_t dir = {0, 1, 0};
                 bc_combat_fire_torpedo(&galaxy, galaxy_cls, t,
-                                        shuttle.object_id, dir, pkt, sizeof(pkt));
+                                        shuttle.object_id, dir, 2, pkt, sizeof(pkt));
                 /* Photon torpedo damage = 500, area-effect */
                 bc_vec3_t imp = {0, 1, 0};
                 bc_combat_apply_damage(&shuttle, shuttle_cls, 500.0f, 500.0f,
@@ -694,8 +687,8 @@ TEST(bop_cloak_attack_cycle)
     ASSERT_EQ((int)bop.cloak_state, BC_CLOAK_CLOAKING);
     ASSERT(bop.shield_hp[0] == initial_shield); /* shields preserved */
 
-    /* Cannot fire while cloaking */
-    ASSERT(!bc_combat_can_fire_phaser(&bop, bop_cls, 0));
+    /* Can fire until the cloak is up */
+    ASSERT(bc_combat_can_fire_phaser(&bop, bop_cls, 0));
 
     /* 2. Complete cloak */
     bc_cloak_tick(&bop, /* cloak_efficiency */ 1.0f,
@@ -712,8 +705,8 @@ TEST(bop_cloak_attack_cycle)
     ASSERT(bc_cloak_stop(&bop));
     ASSERT_EQ((int)bop.cloak_state, BC_CLOAK_DECLOAKING);
 
-    /* Vulnerability window: visible but can't fire */
-    ASSERT(!bc_combat_can_fire_phaser(&bop, bop_cls, 0));
+    /* Vulnerability window: visible, and able to fire */
+    ASSERT(bc_combat_can_fire_phaser(&bop, bop_cls, 0));
 
     /* 5. Complete decloak */
     bc_cloak_tick(&bop, /* cloak_efficiency */ 1.0f,

@@ -9,19 +9,27 @@
  * Master server heartbeat -- registers with GameSpy-compatible master
  * servers for internet play discovery.
  *
- * Heartbeat format: \heartbeat\<port>\gamename\bcommander\
- * Shutdown format:  \heartbeat\<port>\gamename\bcommander\final\
+ * Heartbeat format: \heartbeat\<port>\gamename\bcommander
+ * Shutdown format:  \heartbeat\<port>\gamename\bcommander\statechanged\1
  *
- * Supports multiple master servers (333networks affiliates, OpenSpy, etc.).
+ * Each master hears from us exactly as often as from an original host:
+ *   - once at start
+ *   - every 30 seconds while it has not answered, at most 10 times
+ *   - otherwise every 5 minutes
+ *   - once when the server closes
+ * Nothing is sent when players join or leave: masters and clients ask for the
+ * player count themselves. These servers are run by volunteers, so don't add
+ * messages the original doesn't send.
+ *
+ * Supports multiple master servers (333networks and affiliates by default).
  * At startup, probes all masters and reports which responded.
  * Continues heartbeating all enabled masters regardless of probe result.
  */
 
 #define BC_MAX_MASTERS              16
-/* Binary-confirmed: stock heartbeats at 30s via FUN_006abd80 gate
- * "30000 < DVar2 - uVar1" (per networking-foundation-gamespy-crypto
- * -validation-20260528 memo). */
-#define BC_MASTER_HEARTBEAT_INTERVAL 30000  /* 30 seconds */
+#define BC_MASTER_HEARTBEAT_INTERVAL 300000 /* 5 minutes */
+#define BC_MASTER_RETRY_INTERVAL     30000  /* 30 seconds, while unanswered */
+#define BC_MASTER_MAX_RETRIES        10
 #define BC_MASTER_PROBE_TIMEOUT_MS   3000   /* 3 second startup probe window */
 
 typedef struct {
@@ -30,6 +38,7 @@ typedef struct {
     u32       last_beat;         /* Timestamp of last heartbeat sent */
     bool      enabled;           /* DNS resolved, active */
     bool      verified;          /* Got response (secure or status query) */
+    int       retries;           /* Early heartbeats repeated for want of an answer */
     u32       status_checks;     /* Number of \status\ queries received */
 } bc_master_entry_t;
 
@@ -87,13 +96,10 @@ const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from)
  * NULL if not from a known master or already status-checked. */
 const char *bc_master_record_status_check(bc_master_list_t *ml, const bc_addr_t *from);
 
-/* Notify masters that player count changed (connect/disconnect). */
-void bc_master_statechanged(bc_master_list_t *ml, bc_socket_t *sock);
-
-/* Periodic tick: heartbeat all enabled masters if interval elapsed. */
+/* Periodic tick: send the heartbeats that are due (see the top of this file). */
 void bc_master_tick(bc_master_list_t *ml, bc_socket_t *sock, u32 now_ms);
 
-/* Shutdown: send final heartbeat to all. */
+/* Shutdown: tell every master once that the server is going away. */
 void bc_master_shutdown(bc_master_list_t *ml, bc_socket_t *sock);
 
 #endif /* OPENBC_MASTER_H */

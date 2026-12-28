@@ -2,79 +2,152 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 16000
+    "max_condition": 18000,
+    "part": 1
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 8000
+    "max_condition": 7000,
+    "part": 2
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 8000,
     "normal_power": 200,
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 5000.0,
+        "part": 4,
+        "position": [
+          -1.5,
+          -5.2,
+          0.5
+        ],
+        "radius": 1.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -1.5,
+          -5.2,
+          0.5
+        ]
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 5000.0,
+        "part": 5,
+        "position": [
+          1.5,
+          -5.2,
+          0.5
+        ],
+        "radius": 1.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          1.5,
+          -5.2,
+          0.5
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 0,
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 4000.0
+        "max_condition": 7000.0,
+        "part": 7,
+        "position": [
+          -3.8,
+          -0.8,
+          -1.0
+        ],
+        "radius": 2.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -3.8,
+          -0.8,
+          -1.0
+        ]
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 4000.0
+        "max_condition": 7000.0,
+        "part": 8,
+        "position": [
+          3.8,
+          -0.8,
+          -1.0
+        ],
+        "radius": 2.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          3.8,
+          -0.8,
+          -1.0
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 6
   },
   {
     "format": "powered",
     "name": "Positron Beams",
-    "max_condition": 8000,
+    "max_condition": 9000,
     "normal_power": 200,
     "children": [
       {
-        "name": "Forward Beam 1"
+        "name": "Forward Beam 1",
+        "part": 16
       },
       {
-        "name": "Forward Beam 2"
+        "name": "Forward Beam 2",
+        "part": 17
       },
       {
-        "name": "Ventral Beam 1"
+        "name": "Ventral Beam 1",
+        "part": 18
       },
       {
-        "name": "Ventral Beam 2"
+        "name": "Ventral Beam 2",
+        "part": 19
       },
       {
-        "name": "Dorsal Beam 1"
+        "name": "Dorsal Beam 1",
+        "part": 20
       },
       {
-        "name": "Dorsal Beam 2"
+        "name": "Dorsal Beam 2",
+        "part": 21
       },
       {
-        "name": "Forward Beam 3"
+        "name": "Forward Beam 3",
+        "part": 23
       },
       {
-        "name": "Forward Beam 4"
+        "name": "Forward Beam 4",
+        "part": 24
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 9
   },
   {
     "format": "powered",
@@ -83,38 +156,46 @@
     "normal_power": 200,
     "children": [
       {
-        "name": "Torpedo Tube 1"
+        "name": "Torpedo Tube 1",
+        "part": 11
       },
       {
-        "name": "Torpedo Tube 2"
+        "name": "Torpedo Tube 2",
+        "part": 12
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 10
   },
   {
     "format": "powered",
     "name": "Repair System",
-    "max_condition": 8000,
+    "max_condition": 3000,
     "normal_power": 50,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 13
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 12000
+    "max_condition": 12000,
+    "part": 14,
+    "normal_power": 500
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 200,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 15
   },
   {
     "format": "powered",
     "name": "Cloaking Device",
-    "max_condition": 7000,
+    "max_condition": 2000,
     "normal_power": 1300,
-    "power_mode": 2
+    "power_mode": 2,
+    "part": 22
   }
 ]

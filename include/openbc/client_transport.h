@@ -26,7 +26,7 @@ int bc_client_build_keepalive_name(u8 *out, int out_size, u8 slot,
                                     u32 local_ip, const char *name);
 
 /* Build a reliable game message with client direction byte.
- * Wire: [dir=0x02+slot][count=1][0x32][totalLen][flags=0x80][seqHi][0x00][payload]
+ * Wire: [dir=0x02+slot][count=1][0x32][totalLen][flags=0x80][seq:u16 LE][payload]
  * Uses the same envelope format as server-side reliable. */
 int bc_client_build_reliable(u8 *out, int out_size,
                               u8 slot, const u8 *payload, int payload_len, u16 seq);

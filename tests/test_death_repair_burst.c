@@ -1,6 +1,6 @@
 /* Issue #61 + #85: death repair burst unit tests.
  * Verifies that collision death sends ADD_TO_REPAIR_LIST for all damaged
- * subsystems without bucket limiting.  Issue #85: the death burst sends
+ * subsystems whether or not they are queued already.  Issue #85: the death burst sends
  * events unconditionally for every damaged subsystem, regardless of whether
  * bc_repair_add() rejects the add as a duplicate.  The repair queue is
  * preserved (not cleared) so prior damage state is maintained. */
@@ -24,7 +24,7 @@ TEST(load_registry)
 }
 
 /* Death burst covers all damaged subsystems regardless of pre-queued state.
- * Pre-damage 10 subsystems, queue 3 (simulating bucket-limited damage events),
+ * Pre-damage 10 subsystems, queue 3 (as if by an earlier hit),
  * then verify the death burst produces 10 events (unconditional send). */
 TEST(death_burst_covers_all_damaged)
 {
@@ -46,7 +46,7 @@ TEST(death_burst_covers_all_damaged)
     }
     ASSERT(damaged_count == 10);
 
-    /* Simulate bucket-limited generate_damage_events: queue only 3. */
+    /* As if an earlier hit had queued only 3. */
     int pre_queued = 0;
     for (int i = 0; i < cls->subsystem_count && pre_queued < 3; i++) {
         if (ship.subsystem_hp[i] < cls->subsystems[i].max_condition) {
@@ -190,7 +190,7 @@ TEST(death_burst_uses_valid_subsystem_ids)
 
 /* Issue #85 regression: first-ship scenario.  The first ship takes many
  * collision hits before dying.  Each hit adds subsystems to the repair queue
- * via generate_damage_events() (bucket-limited), and bc_repair_auto_queue()
+ * via generate_damage_events() and bc_repair_auto_queue()
  * silently adds more each tick.  Without the fix, the death burst only
  * produced events for subsystems NOT already in the queue (~1 event).
  * With the fix, events are sent unconditionally for ALL damaged subsystems
@@ -208,14 +208,14 @@ TEST(first_ship_deficit_regression)
 
     /* Simulate multiple collision hits damaging subsystems progressively.
      * Each "hit" damages a few subsystems and adds them to the queue
-     * (mimicking generate_damage_events bucket behavior). */
+     * (as if by generate_damage_events). */
     int total_with_max_cond = 0;
     for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
         if (cls->subsystems[i].max_condition > 0.0f)
             total_with_max_cond++;
     }
 
-    /* Hit 1: damage first third of subsystems, queue 2 (bucket limited) */
+    /* Hit 1: damage first third of subsystems, queue 2 */
     int third = total_with_max_cond / 3;
     if (third < 2) third = 2;
     int damaged = 0;
@@ -225,7 +225,7 @@ TEST(first_ship_deficit_regression)
             damaged++;
         }
     }
-    /* Bucket-limited: queue first 2 from this hit */
+    /* Queue the first 2 from this hit */
     int queued = 0;
     for (int i = 0; i < cls->subsystem_count && queued < 2; i++) {
         if (ship.subsystem_hp[i] < cls->subsystems[i].max_condition) {

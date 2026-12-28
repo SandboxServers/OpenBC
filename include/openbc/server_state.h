@@ -2,6 +2,7 @@
 #define OPENBC_SERVER_STATE_H
 
 #include "openbc/config.h"
+#include "openbc/player_ids.h"
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/peer.h"
@@ -10,6 +11,7 @@
 #include "openbc/ship_data.h"
 #include "openbc/combat.h"
 #include "openbc/torpedo_tracker.h"
+#include "openbc/world.h"
 #include "openbc/gamespy.h"
 
 #ifdef _WIN32
@@ -66,6 +68,7 @@ extern bc_server_info_t    g_info;
 extern bc_game_registry_t  g_registry;
 extern bool                g_registry_loaded;
 extern bc_torpedo_mgr_t    g_torpedoes;
+extern bc_world_t          g_world;
 
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
@@ -75,6 +78,7 @@ extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
 extern int         g_time_limit;
+extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;
 extern f32         g_round_end_time;
@@ -95,6 +99,8 @@ extern bc_friendly_fire_t g_ff;
 
 /* Reset FF accumulator/latch to a fresh round (keeps configured thresholds). */
 void bc_ff_reset_round(void);
+void bc_keep_empty_server_open(void);
+void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds
  * and game-over policy based on mode; resets the round accumulator. */
@@ -130,6 +136,7 @@ extern i32 g_team_kills[2];
 extern bc_damage_ledger_entry_t
     g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 extern bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
+extern bc_player_ids_t g_player_ids;
 
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;

@@ -2,8 +2,6 @@
 
 How Bridge Commander drives its game loop, computes frame time, and schedules updates. Documented from the NetImmerse/Gamebryo NiApplication framework (public SDK) and observable runtime behavior.
 
-**Clean room statement**: This document describes timing behavior derived from the public Gamebryo 1.2 SDK source (NiApplication framework), observable frame rates, and the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

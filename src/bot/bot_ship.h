@@ -1,0 +1,106 @@
+#ifndef OPENBC_BOT_SHIP_H
+#define OPENBC_BOT_SHIP_H
+
+#include "openbc/types.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_state.h"
+
+/* A bot's own ship: flying it, and the messages a stock client sends for it. */
+
+typedef enum {
+    BOT_IDLE,      /* stay put; still gets pushed when rammed */
+    BOT_CIRCLE,    /* fly a circle around where it was told to */
+    BOT_RAM,       /* chase a target and hit it */
+    BOT_COME,      /* fly up to a target and stop beside it */
+    BOT_ATTACK     /* keep a target ahead at firing range */
+} bot_behavior_t;
+
+/* What piloting and collisions need to know about another ship. */
+typedef struct {
+    bc_vec3_t pos, vel;
+    f32       radius;             /* of the sphere it is met as */
+    f32       size;               /* the game's radius for the ship */
+    f32       mass;
+    const bc_ship_class_t *cls;   /* NULL if not known: it is met as a sphere */
+    bc_vec3_t fwd, up;            /* only needed with a class */
+} bot_obstacle_t;
+
+/* What a bot may fire */
+#define BOT_PHASERS   1
+#define BOT_TORPEDOES 2
+
+/* A ship to shoot at */
+typedef struct {
+    i32       object_id;
+    const bc_ship_class_t *cls;
+    bc_vec3_t pos, vel, fwd, up;
+    bool      cloaked;
+} bot_target_t;
+
+/* Takes a message the bot wants sent. */
+typedef void (*bot_emit_fn)(void *ctx, const u8 *msg, int len);
+
+typedef struct {
+    const bc_ship_class_t *cls;
+    bc_ship_state_t st;           /* object id, position, direction, speed */
+    bc_vec3_t push;               /* extra velocity from being hit */
+    bc_vec3_t home;               /* centre of the circle */
+    bc_vec3_t sent_abs;           /* last absolute position sent */
+    bot_behavior_t behavior;
+    int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES */
+    const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
+    bool holding;                 /* phasers are being held on their target */
+    f32 tube_wait;                /* seconds before another tube may fire */
+    int torpedoes_fired, phasers_held;    /* since the ship appeared */
+} bot_ship_t;
+
+void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
+                   i32 object_id, u8 slot, u8 team, bc_vec3_t pos);
+
+/* Tells the server that all power sliders stand at so many percent, 0-125. */
+int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
+                    int size);
+
+/* 0x03 message creating the ship in star system `system` ("Multi1"). */
+int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
+                    u8 *buf, int size);
+
+/* 0x1C message for the ship's movement. `full` sends the absolute position,
+ * otherwise the offset from the last absolute one. */
+int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size);
+
+/* Fly for dt seconds. target may be NULL. */
+void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
+
+/* A collision as the ship that reports it sees it. */
+typedef struct {
+    f32       force;
+    bc_vec3_t toward;             /* unit direction to where they meet */
+} bot_impact_t;
+
+/* Push a ship that meets another, as the game does. Returns true while the two
+ * overlap and describes the push in *hit. On a new contact it is the difference
+ * of their velocities, by the other's share of the mass. While they stay in
+ * contact, which *touching keeps from call to call, it is a slight push apart
+ * that grows with dt. Ships whose hulls have been surveyed meet as those. */
+bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
+                   f32 dt, bot_impact_t *hit);
+
+/* Fire at a target, or at nothing if it is NULL, for dt seconds. The bot keeps
+ * its own count of charge and loaded tubes, as a client does, and sends what a
+ * stock client sends: StartFiring twice when it takes hold of a target,
+ * StopFiring when its banks are spent or it lets go, and a message for each
+ * torpedo. */
+void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
+                   bot_emit_fn emit, void *ctx);
+
+/* How far a ship's hull reaches, about, for telling when two touch. */
+f32 bot_hull_reach(const bc_ship_class_t *cls);
+
+/* 0x15 message reporting that this ship was hit. A stock client reports only
+ * its own ship and gives the other one as 0, even when it rammed a player.
+ * points is 1, or 2 for a hull that touches in two places. */
+int bot_build_collision(const bot_ship_t *s, const bot_impact_t *hit, int points,
+                        u8 *buf, int size);
+
+#endif /* OPENBC_BOT_SHIP_H */

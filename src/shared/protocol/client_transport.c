@@ -36,8 +36,9 @@ int bc_client_build_connect(u8 *out, int out_size, u32 local_ip)
 int bc_client_build_keepalive_name(u8 *out, int out_size, u8 slot,
                                     u32 local_ip, const char *name)
 {
-    /* Wire: [dir=0x02+slot][count=1][type=0x00][totalLen][flags=0x80]
-     *   [pad:2][slot:1][ip:4][name_utf16le...] */
+    /* Wire: [dir=0x02+slot][count=1][type=0x00][totalLen][flags=0xC0]
+     *   [seq=1:2][wire slot:1][ip:4][name_utf16le...]
+     * The wire slot is the direction byte, as a real client sends it. */
     int name_len = (int)strlen(name);
     int name_bytes = name_len * 2 + 2; /* UTF-16LE + null terminator */
     int payload_len = 1 + 2 + 1 + 4 + name_bytes; /* flags+pad+slot+ip+name */
@@ -50,10 +51,10 @@ int bc_client_build_keepalive_name(u8 *out, int out_size, u8 slot,
     out[1] = 1;
     out[2] = BC_TRANSPORT_KEEPALIVE;
     out[3] = (u8)msg_len;
-    out[4] = 0x80;            /* flags */
-    out[5] = 0x00;            /* pad */
-    out[6] = 0x00;            /* pad */
-    out[7] = slot;
+    out[4] = 0xC0;            /* flags: reliable, ordered */
+    out[5] = 0x01;            /* seq: 0 was the connect request */
+    out[6] = 0x00;
+    out[7] = (u8)(BC_DIR_CLIENT + slot);
     out[8] = (u8)(local_ip & 0xFF);
     out[9] = (u8)((local_ip >> 8) & 0xFF);
     out[10] = (u8)((local_ip >> 16) & 0xFF);
@@ -75,7 +76,7 @@ int bc_client_build_keepalive_name(u8 *out, int out_size, u8 slot,
 int bc_client_build_reliable(u8 *out, int out_size,
                               u8 slot, const u8 *payload, int payload_len, u16 seq)
 {
-    /* Wire: [dir=0x02+slot][count=1][0x32][totalLen][flags=0x80][seqHi][0x00][payload] */
+    /* Wire: [dir=0x02+slot][count=1][0x32][totalLen][flags=0x80][seq:u16 LE][payload] */
     int total_msg_len = 5 + payload_len;
     int pkt_len = 2 + total_msg_len;
 
@@ -87,7 +88,7 @@ int bc_client_build_reliable(u8 *out, int out_size,
     out[3] = (u8)total_msg_len;
     out[4] = 0x80;
     out[5] = (u8)(seq & 0xFF);
-    out[6] = 0;
+    out[6] = (u8)(seq >> 8);
     memcpy(out + 7, payload, (size_t)payload_len);
 
     return pkt_len;
@@ -116,14 +117,14 @@ int bc_client_build_unreliable(u8 *out, int out_size,
 
 int bc_client_build_ack(u8 *out, int out_size, u8 slot, u16 seq, u8 flags)
 {
-    /* Wire: [dir=0x02+slot][count=1][0x01][counter][0x00][flags] */
+    /* Wire: [dir=0x02+slot][count=1][0x01][seq:u16 LE][flags] */
     if (out_size < 6) return -1;
 
     out[0] = BC_DIR_CLIENT + slot;
     out[1] = 1;
     out[2] = BC_TRANSPORT_ACK;
-    out[3] = (u8)(seq >> 8); /* counter = high byte of wire seq */
-    out[4] = 0x00;
+    out[3] = (u8)(seq & 0xFF);
+    out[4] = (u8)(seq >> 8);
     out[5] = flags;
 
     return 6;
@@ -346,10 +347,8 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
 {
     memset(scan, 0, sizeof(*scan));
 
-    /* Compute directory name hash.
-     * The real BC client hashes only the LEAF directory name (e.g. "ships"
-     * not "scripts/ships/"). Strip trailing separators, then find the last
-     * path component. */
+    /* A stock client hashes the whole requested path without its trailing
+     * separator: "scripts/ships", not "ships". */
     char dir_for_hash[64];
     strncpy(dir_for_hash, sub_dir, sizeof(dir_for_hash) - 1);
     dir_for_hash[sizeof(dir_for_hash) - 1] = '\0';
@@ -357,14 +356,7 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
     while (dlen > 0 && (dir_for_hash[dlen - 1] == '/' || dir_for_hash[dlen - 1] == '\\')) {
         dir_for_hash[--dlen] = '\0';
     }
-    /* Find last path component */
-    const char *leaf = dir_for_hash;
-    for (size_t i = 0; i < dlen; i++) {
-        if (dir_for_hash[i] == '/' || dir_for_hash[i] == '\\') {
-            leaf = dir_for_hash + i + 1;
-        }
-    }
-    scan->dir_hash = string_hash(leaf);
+    scan->dir_hash = string_hash(dir_for_hash);
 
     /* Build full path: base_dir + sub_dir */
     char full_path[260];
@@ -406,7 +398,7 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
             bc_client_subdir_hash_t *sd = &scan->subdirs[scan->subdir_count];
             sd->name_hash = string_hash(fd.cFileName);
 
-            char subdir_path[260];
+            char subdir_path[sizeof(full_path) + sizeof(fd.cFileName) + 1];
             snprintf(subdir_path, sizeof(subdir_path), "%s%s\\",
                      full_path, fd.cFileName);
 

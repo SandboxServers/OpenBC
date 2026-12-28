@@ -1,16 +1,12 @@
 /*
- * test_serialization_parity.c -- Verify each stock ship's FLATTENED runtime
- * serialization list matches stock's flag-0x20 round-robin.
+ * test_serialization_parity.c -- each stock ship's subsystem list, as the
+ * flag-0x20 round-robin walks it.
  *
- * Stock flattens the hardpoint tree before StateUpdate runs (#186): every
- * weapon mount / engine nacelle is its OWN top-level round-robin entry, so
- * start_idx legitimately lands on individual weapon indices (6,7,8,...).  This
- * test verifies the flattened entry counts and total cycle bytes.
- *
- * Cycle bytes are INVARIANT under flattening (a nested Powered parent with N
- * children = parent[3B] + N children[1B] = 3+N, identical to N flat BASE
- * entries after a Powered parent), so the byte budget the receiver windows on
- * is unchanged -- only the top-level entry COUNT grows.
+ * The list holds the ship's top-level systems. Weapon mounts and engine
+ * nacelles are children: their conditions follow their parent's and they have
+ * no index of their own. The start index a client receives counts top-level
+ * systems, so one extra or missing entry puts every later value on the wrong
+ * system. Captured stock bytes confirm the nesting (test_stock_vectors.c).
  */
 #include "test_util.h"
 #include "openbc/ship_data.h"
@@ -24,62 +20,47 @@
 
 static bc_game_registry_t g_reg;
 
-/* Expected wire format data per stock ship. */
+/* One "<format><children>" pair per top-level system, in order:
+ * B = base, P = powered, R = reactor, S = shield generator. */
 typedef struct {
     u16 species_id;
-    int entry_count;   /* FLATTENED top-level entry count */
-    int cycle_bytes;   /* total bytes for one full round-robin cycle */
+    const char *layout;
+    int cycle_bytes;   /* bytes for one full cycle, one bit byte per powered or
+                       * shield entry */
 } expected_ship_t;
 
-/* Compute cycle bytes from a serialization list.
- * The runtime list is FLAT, so every entry contributes its own bytes:
- *   Base:    1            (condition)
- *   Powered: 3            (condition + standalone has_power bit-byte + powerPct)
- *   Reactor: 3            (condition + mainBattery + backupBattery)
- * (child_count is always 0 in the flattened runtime list.)
- */
 static int compute_cycle_bytes(const bc_ss_list_t *sl)
 {
     int total = 0;
     for (int i = 0; i < sl->count; i++) {
         const bc_ss_entry_t *e = &sl->entries[i];
-        switch (e->format) {
-        case BC_SS_FORMAT_BASE:
-            total += 1 + e->child_count;
-            break;
-        case BC_SS_FORMAT_POWERED:
-            total += 3 + e->child_count;
-            break;
-        case BC_SS_FORMAT_POWER:
-            total += 3;
-            break;
-        }
+        int own = e->format == BC_SS_FORMAT_BASE ? 1
+                : e->format == BC_SS_FORMAT_SHIELD ? 2 + BC_MAX_SHIELD_FACINGS : 3;
+        total += own + e->child_count;
     }
     return total;
 }
 
-/*
- * All 15 stock ships (Enterprise species 37 not in registry).
- * Flattened entry counts measured from the flattened runtime ser_list; cycle
- * bytes are invariant under flattening (cross-checked against the prior
- * nested values: galaxy 50, sovereign 49, etc.).
- */
+/* From docs/wire-formats/per-ship-subsystem-wire-format/
+ * 05-per-ship-subsystem-lists.md. Species 37 (Enterprise) is not in the
+ * registry. The shield entry is from the stock captures instead: that page
+ * listed it as a plain base entry. */
 static const expected_ship_t EXPECTED[] = {
-    { 1, 31, 47 },  /* Akira */
-    { 2, 29, 45 },  /* Ambassador */
-    { 3, 34, 50 },  /* Galaxy */
-    { 4, 31, 47 },  /* Nebula */
-    { 5, 33, 49 },  /* Sovereign */
-    { 6, 16, 32 },  /* Bird of Prey */
-    { 7, 24, 44 },  /* Vor'cha */
-    { 8, 26, 46 },  /* Warbird */
-    { 9, 19, 35 },  /* Marauder */
-    {10, 17, 31 },  /* Galor */
-    {11, 23, 39 },  /* Keldon */
-    {12, 29, 47 },  /* CardHybrid */
-    {13, 24, 40 },  /* KessokHeavy */
-    {14, 23, 39 },  /* KessokLight */
-    {15, 15, 29 },  /* Shuttle */
+    { 1, "B0 S0 P0 R0 P2 P8 P2 P6 P0 P2 B0",       54 },  /* Akira */
+    { 2, "B0 S0 P0 R0 P2 P8 P2 P4 P0 B0 P2",       52 },  /* Ambassador */
+    { 3, "B0 R0 S0 P0 P6 P8 P3 P2 P4 B0 P0",       57 },  /* Galaxy */
+    { 4, "B0 S0 P0 R0 P2 P8 P2 P6 P0 P2 B0",       54 },  /* Nebula */
+    { 5, "B0 S0 P0 R0 P2 P6 P0 P8 P4 P2 B0",       56 },  /* Sovereign */
+    { 6, "B0 S0 R0 P2 P1 P1 P2 P0 P0 P0",          39 },  /* Bird of Prey */
+    { 7, "B0 S0 R0 P1 P2 P3 P2 P2 P0 P0 P0 P2",    51 },  /* Vor'cha */
+    { 8, "B0 S0 R0 P1 P4 P2 P2 P2 P0 P0 P0 B0 P2", 53 },  /* Warbird */
+    { 9, "B0 S0 R0 P1 P2 P2 P2 P0 P0 P2",          42 },  /* Marauder */
+    {10, "B0 S0 R0 P4 P1 P2 P1 P0 P0",             38 },  /* Galor */
+    {11, "B0 S0 R0 P4 P2 P4 P1 P0 P0 P2",          46 },  /* Keldon */
+    {12, "B0 R0 P3 P0 S0 P0 P2 P3 P7 P1 P2",       54 },  /* CardHybrid */
+    {13, "B0 R0 P2 P2 P8 P2 P0 S0 P0 P0",          47 },  /* KessokHeavy */
+    {14, "B0 R0 P1 P0 S0 P0 P2 P2 P8 P0",          46 },  /* KessokLight */
+    {15, "B0 P2 R0 P0 S0 P1 P0 P2 P1",             36 },  /* Shuttle */
 };
 
 #define EXPECTED_COUNT  (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]))
@@ -101,16 +82,29 @@ TEST(all_stock_ships_present)
     }
 }
 
-TEST(entry_counts_match)
+TEST(layouts_match_spec)
 {
     for (int i = 0; i < EXPECTED_COUNT; i++) {
         const expected_ship_t *exp = &EXPECTED[i];
         const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, exp->species_id);
         ASSERT(cls != NULL);
-        if (cls->ser_list.count != exp->entry_count) {
-            printf("FAIL\n    species %d (%s): entry_count=%d, expected=%d\n",
-                   exp->species_id, cls->name, cls->ser_list.count, exp->entry_count);
-            test_fail++; test_pass--;
+
+        char got[128];
+        int n = 0;
+        got[0] = '\0';
+        for (int j = 0; j < cls->ser_list.count; j++) {
+            const bc_ss_entry_t *e = &cls->ser_list.entries[j];
+            char f = e->format == BC_SS_FORMAT_BASE ? 'B'
+                   : e->format == BC_SS_FORMAT_POWERED ? 'P'
+                   : e->format == BC_SS_FORMAT_SHIELD ? 'S' : 'R';
+            n += snprintf(got + n, sizeof(got) - (size_t)n, "%s%c%d",
+                          j ? " " : "", f, e->child_count);
+            ASSERT(n < (int)sizeof(got));
+        }
+        if (strcmp(got, exp->layout) != 0) {
+            printf("FAIL\n    species %d (%s): %s\n    expected %s\n",
+                   exp->species_id, cls->name, got, exp->layout);
+            test_fail++;
             return;
         }
     }
@@ -126,90 +120,40 @@ TEST(cycle_bytes_match)
         if (actual != exp->cycle_bytes) {
             printf("FAIL\n    species %d (%s): cycle_bytes=%d, expected=%d\n",
                    exp->species_id, cls->name, actual, exp->cycle_bytes);
-            test_fail++; test_pass--;
+            test_fail++;
             return;
         }
     }
 }
 
-TEST(runtime_list_is_flat)
+TEST(children_are_the_right_mounts)
 {
-    /* After flattening, NO runtime entry retains inline children -- every
-     * weapon mount / nacelle is its own top-level entry (#186). */
-    for (int i = 0; i < EXPECTED_COUNT; i++) {
-        const expected_ship_t *exp = &EXPECTED[i];
-        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, exp->species_id);
-        ASSERT(cls != NULL);
-        for (int j = 0; j < cls->ser_list.count; j++) {
-            ASSERT_EQ_INT(cls->ser_list.entries[j].child_count, 0);
+    /* Galaxy: 6 torpedo tubes, 8 phasers and 4 tractors, each under its own
+     * system and none of them top-level. */
+    static const struct { int entry; const char *type; int count; } groups[] = {
+        { 4, "torpedo_tube", 6 }, { 5, "phaser", 8 }, { 8, "tractor_beam", 4 },
+    };
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+
+    for (int g = 0; g < 3; g++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[groups[g].entry];
+        ASSERT_EQ_INT(e->child_count, groups[g].count);
+        for (int c = 0; c < e->child_count; c++) {
+            int hp = e->child_hp_index[c];
+            ASSERT(hp >= 0 && hp < cls->subsystem_count);
+            ASSERT(strcmp(cls->subsystems[hp].type, groups[g].type) == 0);
+        }
+        for (int i = 0; i < cls->ser_list.count; i++) {
+            int hp = cls->ser_list.entries[i].hp_index;
+            ASSERT(hp >= cls->subsystem_count ||
+                   strcmp(cls->subsystems[hp].type, groups[g].type) != 0);
         }
     }
 }
 
-TEST(every_weapon_mount_is_top_level)
-{
-    /* Galaxy has 6 torpedo tubes + 8 phasers + 4 tractors = 18 weapon mounts,
-     * each of which must appear as its OWN top-level ser_list entry (BASE).
-     * Under the old nested model these collapsed into 3 powered parents. */
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-
-    int torps = 0, phasers = 0, tractors = 0;
-    for (int i = 0; i < cls->ser_list.count; i++) {
-        int hp = cls->ser_list.entries[i].hp_index;
-        if (hp < 0 || hp >= cls->subsystem_count) continue;
-        const char *ty = cls->subsystems[hp].type;
-        if (strcmp(ty, "torpedo_tube") == 0) torps++;
-        else if (strcmp(ty, "phaser") == 0) phasers++;
-        else if (strcmp(ty, "tractor_beam") == 0) tractors++;
-    }
-    ASSERT_EQ_INT(torps, 6);
-    ASSERT_EQ_INT(phasers, 8);
-    ASSERT_EQ_INT(tractors, 4);
-
-    /* The flattened galaxy has many more top-level entries than the 11 of the
-     * old nested model -- proving weapons are no longer collapsed. */
-    ASSERT(cls->ser_list.count > 11);
-}
-
-TEST(start_idx_reaches_weapon_indices)
-{
-    /* Wire proof for #186: stock start_idx legitimately lands on 6-11 (the
-     * weapon-mount range).  This is only possible if those mounts are distinct
-     * top-level entries.  Verify galaxy has valid (in-range) entries at
-     * indices 6..11 and that they are weapon mounts, not a collapsed parent. */
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-    ASSERT(cls->ser_list.count > 11);
-
-    /* Galaxy flat layout (AddToSet order):
-     *   0 Hull, 1 WarpCore, 2 ShieldGen, 3 Sensor,
-     *   4 Torpedoes(parent), 5-10 six torpedo tubes,
-     *   11 Phasers(parent), 12-19 eight phasers, ...
-     * Indices 6-10 are individual torpedo tubes -- impossible to reach as a
-     * start_idx if they were collapsed under one parent.  This is the #186
-     * wire proof: start_idx legitimately lands in this range. */
-    for (int idx = 6; idx <= 10; idx++) {
-        int hp = cls->ser_list.entries[idx].hp_index;
-        ASSERT(hp >= 0 && hp < cls->subsystem_count);
-        ASSERT_EQ_INT(strcmp(cls->subsystems[hp].type, "torpedo_tube"), 0);
-    }
-    /* And the phaser mounts sit at the higher indices (12+), each its own
-     * top-level entry. */
-    int phasers_at_high_idx = 0;
-    for (int idx = 12; idx < cls->ser_list.count; idx++) {
-        int hp = cls->ser_list.entries[idx].hp_index;
-        if (hp >= 0 && hp < cls->subsystem_count &&
-            strcmp(cls->subsystems[hp].type, "phaser") == 0)
-            phasers_at_high_idx++;
-    }
-    ASSERT_EQ_INT(phasers_at_high_idx, 8);
-}
-
 TEST(reactor_entry_format_is_power)
 {
-    /* The recorded reactor entry index must still point at the Power entry
-     * after flattening (the reactor index is recomputed to the flat position). */
     for (int i = 0; i < EXPECTED_COUNT; i++) {
         const expected_ship_t *exp = &EXPECTED[i];
         const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, exp->species_id);
@@ -220,10 +164,10 @@ TEST(reactor_entry_format_is_power)
     }
 }
 
-/* Write a synthetic registry JSON whose flattened serialization tree exceeds
+/* Write a synthetic registry JSON whose serialization tree exceeds
  * BC_MAX_SUBSYSTEMS.  The ship has ZERO real subsystems, so every
  * serialization entry is a synthetic container that consumes a fresh HP slot.
- * With (BC_MAX_SUBSYSTEMS + 8) parent entries the flatten loop must saturate
+ * With (BC_MAX_SUBSYSTEMS + 8) parent entries the loader must saturate
  * next_hp_slot and STOP -- it must never emit hp_index == BC_MAX_SUBSYSTEMS. */
 static const char *write_oversized_registry(void)
 {
@@ -281,16 +225,13 @@ TEST(oversized_tree_never_emits_oob_hp_index)
  * (every ship folder in the manifest, including non-combat hulls such as the
  * Cardassian freighter) so a newly added or re-authored ship cannot slip past
  * the parity checks.  They are the per-ship guards required by #205's
- * verification item: confirm the flattened order is sane for every ship, not
- * just galaxy. */
+ * verification item: confirm the order is sane for every ship, not just
+ * galaxy. */
 
-/* Independently recompute the expected FLATTENED top-level entry count straight
- * from a ship's serialization.json authoring tree: one entry per parent plus
- * one per child mount.  This is the count the loader MUST produce after
- * promoting every weapon mount / nacelle to its own top-level entry.  If a
- * future change regressed to nesting (children left under a parent), the loader
- * count would drop below this value and the test would fail. */
-static int authored_flat_count(const char *ship_folder)
+/* Check a loaded list against the ship's serialization.json: one entry per
+ * parent, holding all of that parent's children. Returns the number of
+ * parents, -1 if the file cannot be read, -2 if a child count differs. */
+static int authored_parent_count(const char *ship_folder, const bc_ss_list_t *sl)
 {
     char path[512];
     snprintf(path, sizeof(path), "%s/%s/serialization.json", SHIPS_DIR, ship_folder);
@@ -311,20 +252,19 @@ static int authored_flat_count(const char *ship_folder)
     free(buf);
     if (!arr || arr->type != JSON_ARRAY) { json_free(arr); return -1; }
 
-    int total = 0;
-    size_t n = json_array_len(arr);
-    for (size_t i = 0; i < n; i++) {
-        const json_value_t *e = json_array_get(arr, i);
-        total += 1; /* the parent entry itself */
-        const json_value_t *children = json_get(e, "children");
-        if (children && children->type == JSON_ARRAY)
-            total += (int)json_array_len(children); /* each mount -> own entry */
+    int n = (int)json_array_len(arr);
+    int result = n;
+    for (int i = 0; i < n && i < sl->count; i++) {
+        const json_value_t *children = json_get(json_array_get(arr, (size_t)i), "children");
+        int want = children && children->type == JSON_ARRAY
+                 ? (int)json_array_len(children) : 0;
+        if (sl->entries[i].child_count != want) result = -2;
     }
     json_free(arr);
-    return total;
+    return result;
 }
 
-/* The manifest folder list, matched 1:1 to load order so authored_flat_count()
+/* The manifest folder list, matched 1:1 to load order so authored_parent_count()
  * can be cross-checked against the corresponding loaded ship class. */
 static const char *const SHIP_FOLDERS[] = {
     "akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey",
@@ -335,7 +275,7 @@ static const char *const SHIP_FOLDERS[] = {
 
 TEST(all_ships_hp_index_in_range)
 {
-    /* Core OOB guard: for EVERY loaded ship, no flattened entry may carry an
+    /* Core OOB guard: for EVERY loaded ship, no entry or child may carry an
      * hp_index outside the addressable HP-slot range.  subsystem_hp[] has
      * exactly BC_MAX_SUBSYSTEMS slots; synthetic containers legitimately use
      * slots in [subsystem_count, total_hp_slots).  An out-of-range hp_index
@@ -355,40 +295,31 @@ TEST(all_ships_hp_index_in_range)
                 printf("FAIL\n    ship '%s' entry %d: hp_index=%d "
                        "(total_hp_slots=%d, max=%d)\n",
                        cls->name, j, hp, sl->total_hp_slots, BC_MAX_SUBSYSTEMS);
-                test_fail++; test_pass--;
+                test_fail++;
                 return;
             }
-            /* The runtime list is flat: children must already be promoted. */
-            ASSERT_EQ_INT(sl->entries[j].child_count, 0);
+            ASSERT(sl->entries[j].child_count >= 0);
+            ASSERT(sl->entries[j].child_count <= BC_SS_MAX_CHILDREN);
+            for (int c = 0; c < sl->entries[j].child_count; c++) {
+                int child = sl->entries[j].child_hp_index[c];
+                ASSERT(child >= 0 && child < sl->total_hp_slots);
+            }
         }
     }
 }
 
-TEST(flat_count_matches_authored_tree)
+TEST(nesting_matches_authored_tree)
 {
-    /* For every ship folder, the loader's flattened entry count must equal the
-     * authored (parents + mounts) count.  A regression to nesting would make
-     * the loaded count smaller than the authored count -- caught here without
-     * relying on the hand-maintained EXPECTED[] table. */
     ASSERT_EQ_INT(g_reg.ship_count, SHIP_FOLDER_COUNT);
     for (int i = 0; i < SHIP_FOLDER_COUNT; i++) {
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, i);
         ASSERT(cls != NULL);
-
-        int authored = authored_flat_count(SHIP_FOLDERS[i]);
-        ASSERT(authored > 0);
-
-        if (cls->ser_list.count != authored) {
-            printf("FAIL\n    ship '%s' (folder '%s'): loaded flat count=%d, "
-                   "authored flat count=%d\n",
-                   cls->name, SHIP_FOLDERS[i], cls->ser_list.count, authored);
-            test_fail++; test_pass--;
-            return;
-        }
+        ASSERT_EQ_INT(cls->ser_list.count,
+                      authored_parent_count(SHIP_FOLDERS[i], &cls->ser_list));
     }
 }
 
-/* flat_count_matches_authored_tree pairs registry index i with SHIP_FOLDERS[i],
+/* nesting_matches_authored_tree pairs registry index i with SHIP_FOLDERS[i],
  * which only holds if the registry loads ships in SHIP_FOLDERS order. That order
  * comes from the manifest, so verify SHIP_FOLDERS matches the manifest's ship
  * enumeration exactly -- if the manifest is reordered, fail loudly here instead
@@ -425,7 +356,7 @@ TEST(ship_folders_match_manifest_order)
         if (!folder || strcmp(folder, SHIP_FOLDERS[i]) != 0) {
             printf("FAIL\n    manifest ship[%d]='%s' != SHIP_FOLDERS[%d]='%s'\n",
                    i, folder ? folder : "(null)", i, SHIP_FOLDERS[i]);
-            test_fail++; test_pass--;
+            test_fail++;
             json_free(root);
             return;
         }
@@ -438,14 +369,12 @@ TEST(ship_folders_match_manifest_order)
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(all_stock_ships_present);
-    RUN(entry_counts_match);
+    RUN(layouts_match_spec);
     RUN(cycle_bytes_match);
-    RUN(runtime_list_is_flat);
-    RUN(every_weapon_mount_is_top_level);
-    RUN(start_idx_reaches_weapon_indices);
+    RUN(children_are_the_right_mounts);
     RUN(reactor_entry_format_is_power);
     RUN(oversized_tree_never_emits_oob_hp_index);
     RUN(all_ships_hp_index_in_range);
-    RUN(flat_count_matches_authored_tree);
+    RUN(nesting_matches_authored_tree);
     RUN(ship_folders_match_manifest_order);
 TEST_MAIN_END()

@@ -177,9 +177,9 @@ Full evidence chain with addresses and decompile excerpts:
 
 `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\networking-mid-tgmessage-cleanroom-validation-20260528.md`
 
-This memo documents the v5 validation of the clean-room TGMessage routing spec against
+This memo documents the v5 validation of the TGMessage routing spec against
 `docs/protocol/tgmessage-routing.md`. Headline finding: the "Automatic Relay (C++ Layer)"
-section of the clean-room spec was anchored false — relay is per-handler, not transport-level.
+section of the spec was anchored false — relay is per-handler, not transport-level.
 
 ---
 

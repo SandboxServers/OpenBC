@@ -4,10 +4,6 @@ Wire format specification for Bridge Commander's generic event forwarding mechan
 This group of opcodes shares a common handler, payload structure, and relay behavior.
 Documented from network packet captures of stock dedicated servers.
 
-**Clean room statement**: This document contains no decompiled code, no binary addresses,
-no internal memory offsets. All formats and behaviors are derived from observable wire data
-and the shipped Python scripting API.
-
 ---
 
 ## Overview
@@ -87,7 +83,7 @@ Offset  Size  Type    Field                    Notes
 | 0x0105 | CharEvent | +1 byte value | 18 bytes |
 | 0x010C | ObjPtrEvent | +4 byte object ID | 21 bytes |
 | 0x0866 | DeletePlayerEvent | +1 byte (team) | 18 bytes |
-| 0x8128 | StartFiringEvent | +8 bytes (unknown) | 25 bytes |
+| 0x8128 | StartFiringEvent | +8 bytes (target, aim point) | 25 bytes |
 | 0x812A | StartWarpEvent | +1 str_len + name + 4×f32 | Variable |
 
 **Notes on newly documented factories** (verified from 2-player stock dedi trace, Feb 2026):
@@ -95,7 +91,7 @@ Offset  Size  Type    Field                    Notes
   — 18 bytes, with one extra byte beyond the base event. Sibling class, different factory ID.
 - **0x0866**: Used exclusively by DeletePlayerUI (0x17). 18 bytes total, extra byte is team number.
 - **0x8128**: Used exclusively by StartFiring (0x07). 25 bytes total (17 base + 8 extra). Content
-  of the 8 extra bytes is opaque on the wire. StartFiring is always sent as a **duplicate pair**
+  of the 8 extra bytes: the target's object ID, then the point aimed at. StartFiring often comes as a **pair**
   (two identical reliable messages in the same datagram).
 - **0x812A**: Used exclusively by StartWarp (0x10). Variable length. After the 17-byte base event:
   1 byte string length, N bytes set name, then 4 × float32 (destination X/Y/Z + warp speed).
@@ -135,10 +131,10 @@ a 3-player stock trace:
 | 0x07 StartFiring | 978 | 2,918 | 3:1 (N-1 + 1) |
 | 0x08 StopFiring | 477 | 1,448 | 3:1 |
 | 0x19 TorpedoFire* | 363 | 1,089 | 3:1 |
-| 0x1A BeamFire* | 52 | 156 | 3:1 |
+| 0x1A PulseFire* | 52 | 156 | 3:1 |
 | 0x1B TorpTypeChange | 4 | 12 | 3:1 |
 
-*TorpedoFire (0x19) and BeamFire (0x1A) are NOT part of this handler group — they have
+*TorpedoFire (0x19) and PulseFire (0x1A) are NOT part of this handler group — they have
 their own specialized handlers — but they follow the same relay pattern.
 
 ---
@@ -196,7 +192,7 @@ Not all opcodes in this group use the same event class factory:
 
 | Opcode | Observed Factory | Wire Size | Notes |
 |--------|-----------------|-----------|-------|
-| 0x07 StartFiring | 0x8128 | 25 bytes | Always duplicate pair, +8 extra bytes |
+| 0x07 StartFiring | 0x8128 | 25 bytes | Often as a pair; +8 bytes: target and aim point |
 | 0x08 StopFiring | 0x0101 | 17 bytes | Base TGEvent (no extra fields), single message |
 | 0x0A SubsysStatus | 0x0104 | 18 bytes | NOT 0x0105; sibling class, same +1 byte layout |
 | 0x10 StartWarp | 0x812A | Variable | +string + 4×f32 (destination + speed) |
@@ -226,7 +222,7 @@ For anti-cheat purposes, the server can rate-limit these messages per source shi
 | 0x06 | PythonEvent | Host-generated | Host creates and sends directly to clients |
 | 0x0D | PythonEvent2 | C→S only, NOT relayed | Client targeting updates, absorbed by server |
 | 0x19 | TorpedoFire | Yes (N-1 relay) | Separate handler, same relay pattern |
-| 0x1A | BeamFire | Yes (N-1 relay) | Separate handler, same relay pattern |
+| 0x1A | PulseFire | Yes (N-1 relay) | Separate handler, same relay pattern |
 | 0x13 | HostMsg | C→S only | Not relayed — server processes locally |
 | 0x15 | CollisionEffect | C→S only | Not relayed — server applies damage, generates 0x06 events |
 

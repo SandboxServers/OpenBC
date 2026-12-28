@@ -4,59 +4,74 @@
 #include "openbc/types.h"
 
 /*
- * Reliable delivery queue -- tracks unACKed outgoing messages.
+ * What we have sent somebody and they have not acknowledged yet.
  *
- * When a reliable message is sent, it's added to the queue with its
- * sequence number and timestamp. The server periodically checks for
- * messages that need retransmission (every 2 seconds) and disconnects
- * peers that fail to ACK after 8 retries.
+ * As in the original: a message is sent again after 1 second, then after 2, 3, 4
+ * and 5 more, then after 1 again, and given up after 6 minutes. Nobody is dropped
+ * for not acknowledging, only for being silent (BC_SILENCE_LIMIT_MS).
  *
- * Ring buffer of 16 entries should be sufficient for the handshake
- * phase (4 checksum requests + settings + gameinit) and typical
- * in-game reliable traffic.
+ * The queue hands out the numbers. A message that finds no room gets none, or the
+ * receiver would wait for it for ever and handle nothing after it.
  */
 
-#define BC_RELIABLE_QUEUE_SIZE   16
-#define BC_RELIABLE_MAX_PAYLOAD  512
-#define BC_RELIABLE_RETRANSMIT_MS 2000  /* Retransmit after 2 seconds */
-#define BC_RELIABLE_MAX_RETRIES  8      /* Give up after 8 retries */
+#define BC_RELIABLE_WAIT_STEP_MS  1000
+#define BC_RELIABLE_WAIT_MAX_MS   5000
+#define BC_RELIABLE_GIVE_UP_MS    360000
+#define BC_SILENCE_LIMIT_MS       45000
 
-typedef struct {
-    u8   payload[BC_RELIABLE_MAX_PAYLOAD];
-    int  payload_len;
-    u16  seq;
-    u32  send_time;    /* Timestamp when last sent (ms) */
-    u8   retries;      /* Number of retransmission attempts */
-    bool active;       /* Entry is in use (waiting for ACK) */
+/* A longer game message is cut into parts of this size, header included. */
+#define BC_RELIABLE_PART_SIZE     412
+
+/* One silent player may cost us this much, far more than 45 seconds of battle. */
+#define BC_RELIABLE_MAX_ENTRIES   4096
+#define BC_RELIABLE_MAX_BYTES     (512 * 1024)
+
+/* A transport message, or one part of a long one. */
+typedef struct bc_reliable_entry {
+    struct bc_reliable_entry *next;
+    u32 first_ms;      /* first sent */
+    u32 sent_ms;       /* last sent */
+    u32 wait_ms;       /* send again this long after sent_ms */
+    u16 seq;
+    i16 part;          /* -1 = not in parts */
+    int len;
+    u8  data[];        /* ready for a packet, header included */
 } bc_reliable_entry_t;
 
+/* All zero is an empty queue. Owns its entries: clear it before forgetting it. */
 typedef struct {
-    bc_reliable_entry_t entries[BC_RELIABLE_QUEUE_SIZE];
-    int count;  /* Number of active entries */
+    bc_reliable_entry_t *first;    /* oldest */
+    bc_reliable_entry_t *last;
+    int  count;
+    int  bytes;
+    u16  next_seq;                 /* number of the next message */
 } bc_reliable_queue_t;
 
-/* Initialize a reliable queue (all entries inactive). */
 void bc_reliable_init(bc_reliable_queue_t *q);
 
-/* Add a message to the queue. Returns true on success.
- * Caller provides the pre-built reliable payload and sequence number.
- * now_ms is the current timestamp. */
-bool bc_reliable_add(bc_reliable_queue_t *q,
-                     const u8 *payload, int payload_len,
-                     u16 seq, u32 now_ms);
+/* Forget every message. The numbering goes on. */
+void bc_reliable_clear(bc_reliable_queue_t *q);
 
-/* Mark a message as acknowledged (remove from queue).
- * Returns true if the seq was found and removed. */
-bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq);
+/* Number a message and keep it. type: 0x32 for a game message, below that one of the
+ * transport's own, which have a queue and numbers of their own.
+ * Returns the message, or its first part with the others after it, to be sent now;
+ * NULL if there is no room, and then no number is used. */
+const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
+                                           const u8 *payload, int payload_len,
+                                           u32 now_ms);
 
-/* Check for messages that need retransmission.
- * Returns the index of the next entry needing retransmit, or -1 if none.
- * Caller should send the payload and call again until -1 is returned.
- * Updates the entry's send_time and retry count. */
-int bc_reliable_check_retransmit(bc_reliable_queue_t *q, u32 now_ms);
+/* The receiver has it. part: -1 for a message that is not in parts.
+ * Returns true if it was still waiting. */
+bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq, int part);
 
-/* Check if any entry has exceeded max retries.
- * Returns true if the peer should be considered dead. */
-bool bc_reliable_check_timeout(const bc_reliable_queue_t *q);
+/* The next message to send again, after `after` (NULL: from the oldest on), or NULL. */
+bc_reliable_entry_t *bc_reliable_due(const bc_reliable_queue_t *q,
+                                     const bc_reliable_entry_t *after, u32 now_ms);
+
+/* It has been sent again: the next wait begins. */
+void bc_reliable_resent(bc_reliable_entry_t *e, u32 now_ms);
+
+/* Drop what has waited too long. Returns how many. */
+int bc_reliable_give_up(bc_reliable_queue_t *q, u32 now_ms);
 
 #endif /* OPENBC_RELIABLE_H */

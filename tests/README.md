@@ -1,13 +1,17 @@
 # OpenBC Test Suite
 
-21 test suites, 299 tests, 1,397 assertions. All tests cross-compile from WSL2 to Win32 and run natively.
+45 test suites, about 590 tests. The table lists the older ones. All tests cross-compile from WSL2 to Win32 and run natively.
 
 ## Running Tests
 
 ```
-make test                            # all 21 suites
+make test                            # all suites
 ./build/tests/test_checksum.exe      # single suite (verbose)
+make test-lab                        # the Python tests, and the records in docs/validation
 ```
+
+A Python test is any `.py` file here. It prints `N/N passed` at the end; one that does not
+counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
 
 ## Test Suites
 
@@ -24,7 +28,7 @@ make test                            # all 21 suites
 | `test_death_repair_burst.c` | 6 | 31 | Ship death lifecycle, repair burst handling |
 | `test_self_destruct.c` | 5 | 5 | Self-destruct countdown, abort, explosion damage |
 | `test_combat_damage.c` | 4 | 11 | Combat damage pipeline, subsystem targeting |
-| `test_player_ids.c` | 4 | 15 | Player slot ID assignment and validation |
+| `test_player_ids.c` | 4 | 15 | Players' numbers: next free one, rest of 15 seconds, limits |
 | `test_battle.c` | 3 | 103 | Valentine's Day battle replay from real packet traces |
 | `test_dynamic_battle.c` | 3 | 42 | Seeded RNG AI battle: 3-7 ships, combat/cloak/tractor/repair |
 | `test_subsystem_anticheat.c` | 2 | 11 | Subsystem integrity validation, anticheat checks |

@@ -42,7 +42,7 @@ FF FF FF FF           dest_obj = sentinel (-1)
 00 00 80 3F           lifetime = 1.0f (1 second explosion)
 ```
 
-### Example 4: REPAIR_COMPLETED (21 bytes — pending verification of obj_ptr extension size)
+### Example 4: REPAIR_COMPLETED (21 bytes, size measured on a stock server 2026-12-27)
 
 ```
 06                    opcode = 0x06 (PythonEvent)

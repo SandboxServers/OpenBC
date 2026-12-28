@@ -1,7 +1,7 @@
 # OpenBC: Bridge Commander Protocol Architecture Reference
 
 ## Document Status
-- **Created**: 2026-02-15, **Updated**: 2026-02-17 (clean room audit: all binary addresses and struct offsets removed)
+- **Created**: 2026-02-15, **Updated**: 2026-02-17 (binary addresses and struct offsets removed)
 - **Source**: Observable protocol behavior, packet captures, readable Python scripts
 - **Purpose**: Provide implementors with a clear understanding of BC's original engine layers, so OpenBC can reimplement the protocol-relevant parts. OpenBC is a standalone C server with data-driven configuration -- it does not embed Python, use SWIG, or replicate the original engine's class hierarchy. This document describes the behavioral architecture that OpenBC must be wire-compatible with.
 - **Cross-reference**: [protocol-reference.md](../protocol/protocol-reference.md) for wire format, [server-architecture.md](server-architecture.md) for OpenBC's architecture
@@ -266,7 +266,8 @@ The server does NOT need to understand most message payloads. It operates on raw
 |--------|------|------|
 | 0x00 | Settings | After checksum pass |
 | 0x01 | GameInit | After checksum pass |
-| 0x04 | BootPlayer | When rejecting (server full, kicked) |
+| 0x22 | ChecksumFailed | When a file of the client differs (names it) |
+| 0x23 | VersionDifferent | When the client has another version |
 | 0x14 | DestroyObject | When a ship is destroyed |
 | 0x29 | Explosion | When damage creates an explosion |
 | 0x2A | NewPlayerInGame | When a player fully joins |

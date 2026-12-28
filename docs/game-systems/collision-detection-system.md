@@ -2,8 +2,6 @@
 
 How Bridge Commander detects collisions between game objects. This covers the detection pipeline that determines two objects have collided, BEFORE any damage calculation occurs.
 
-**Clean room statement**: This document describes collision detection behavior as observable in gameplay, from the public NetImmerse SDK (bounding volumes), and from the game's shipped Python scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview
@@ -196,7 +194,13 @@ function HandleShipShipCollision(ship_a, ship_b):
         PostSeparationEvent(ship_a, ship_b)
 ```
 
-**Key design decision**: Ship-to-ship collisions use ONLY bounding spheres. There is no triangle-mesh intersection test for ship-ship collisions. The NiBound radius determines the collision volume. This is why large ships with elongated shapes (like the Galaxy class) can collide before they visually touch.
+The spheres only choose the pairs to look at. Whether two ships touch is decided by their hulls: points of one ship's model are tested against the filled volume of the other. A Vor'cha behind a Sovereign touches it 5.3 to 5.5 away, an Akira behind a Galaxy 5.5 (staged fights).
+
+**The host does this too.** A dedicated host moves its own copies of the players' ships, and when two of them meet it changes their speed and spin as it would for its own ship. It does no damage: that comes only from what the players report. The other players see these copies, so a ship is already braking, and its target already moving, before either player's own game has noticed the contact (0.2 to 0.35 s, three runs). OpenBC does the same in `src/shared/game/collision.c`, with the hull shapes of `hull.json`.
+
+- First contact: each ship's speed changes by (the other's speed at the point - its own there) x 2 x the other's mass / both masses. The speed at the point includes the spin.
+- While they stay in touch: a slight push along the line between their middles.
+- Two ships at rest that did not touch before are skipped.
 
 ### Torpedo Collision
 

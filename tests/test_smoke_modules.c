@@ -71,7 +71,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
     char cmd[1024];
 #ifdef _WIN32
     snprintf(cmd, sizeof(cmd),
-             "%s --config %s --log-file %s --no-master -p %d -vv",
+             "%s --config %s --log-file %s --no-master --bind 127.0.0.1 -p %d -vv",
              SERVER_BIN, config, log, port);
 
     STARTUPINFOA si;
@@ -88,7 +88,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
     proc->hThread  = pi.hThread;
 #else
     snprintf(cmd, sizeof(cmd),
-             "%s --config %s --log-file %s --no-master -p %d -vv",
+             "exec %s --config %s --log-file %s --no-master --bind 127.0.0.1 -p %d -vv",
              SERVER_BIN, config, log, port);
 
     pid_t pid = fork();
@@ -109,7 +109,14 @@ static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
 {
 #ifdef _WIN32
     DWORD result = WaitForSingleObject(proc->hProcess, (DWORD)timeout_ms);
-    if (result == WAIT_TIMEOUT) return -1;
+    if (result == WAIT_TIMEOUT) {
+        /* Leave nothing running on the port. */
+        TerminateProcess(proc->hProcess, 1);
+        WaitForSingleObject(proc->hProcess, 5000);
+        CloseHandle(proc->hProcess);
+        CloseHandle(proc->hThread);
+        return -1;
+    }
 
     DWORD exit_code = 1;
     GetExitCodeProcess(proc->hProcess, &exit_code);
@@ -130,6 +137,9 @@ static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
         usleep(50000); /* 50 ms */
         elapsed += 50;
     }
+    /* Leave nothing running on the port. */
+    kill(proc->pid, SIGKILL);
+    waitpid(proc->pid, &status, 0);
     return -1; /* timed out */
 #endif
 }

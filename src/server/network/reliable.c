@@ -1,67 +1,168 @@
 #include "openbc/reliable.h"
+#include "openbc/opcodes.h"
+#include <stdlib.h>
 #include <string.h>
+
+#define FLAG_RELIABLE  0x8000
+#define FLAG_PRIORITY  0x4000   /* on all the transport's own messages */
+#define FLAG_PART      0x2000
+
+#define HEADER_SIZE    5        /* type, flags and length, number */
+#define MAX_PARTS      255
 
 void bc_reliable_init(bc_reliable_queue_t *q)
 {
     memset(q, 0, sizeof(*q));
 }
 
-bool bc_reliable_add(bc_reliable_queue_t *q,
-                     const u8 *payload, int payload_len,
-                     u16 seq, u32 now_ms)
+static void free_chain(bc_reliable_entry_t *e)
 {
-    if (payload_len > BC_RELIABLE_MAX_PAYLOAD) return false;
-
-    /* Find a free slot */
-    for (int i = 0; i < BC_RELIABLE_QUEUE_SIZE; i++) {
-        if (!q->entries[i].active) {
-            memcpy(q->entries[i].payload, payload, (size_t)payload_len);
-            q->entries[i].payload_len = payload_len;
-            q->entries[i].seq = seq;
-            q->entries[i].send_time = now_ms;
-            q->entries[i].retries = 0;
-            q->entries[i].active = true;
-            q->count++;
-            return true;
-        }
+    while (e) {
+        bc_reliable_entry_t *next = e->next;
+        free(e);
+        e = next;
     }
-    return false; /* Queue full */
 }
 
-bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq)
+void bc_reliable_clear(bc_reliable_queue_t *q)
 {
-    for (int i = 0; i < BC_RELIABLE_QUEUE_SIZE; i++) {
-        if (q->entries[i].active && q->entries[i].seq == seq) {
-            q->entries[i].active = false;
-            q->count--;
+    free_chain(q->first);
+    q->first = q->last = NULL;
+    q->count = 0;
+    q->bytes = 0;
+}
+
+/* part: -1 for a whole message. Only part 0 says how many there are. */
+static bc_reliable_entry_t *make_entry(u8 type, u16 seq, int part, int parts,
+                                       const u8 *payload, int payload_len, u32 now_ms)
+{
+    int len = HEADER_SIZE + (part >= 0 ? 1 : 0) + (part == 0 ? 1 : 0) + payload_len;
+    bc_reliable_entry_t *e = malloc(sizeof(*e) + (size_t)len);
+    if (!e) return NULL;
+
+    u16 flags_len = (u16)(FLAG_RELIABLE | len);
+    if (type < BC_TRANSPORT_RELIABLE) flags_len |= FLAG_PRIORITY;
+    if (part >= 0) flags_len |= FLAG_PART;
+
+    e->next = NULL;
+    e->first_ms = e->sent_ms = now_ms;
+    e->wait_ms = BC_RELIABLE_WAIT_STEP_MS;
+    e->seq = seq;
+    e->part = (i16)part;
+    e->len = len;
+
+    u8 *p = e->data;
+    *p++ = type;
+    *p++ = (u8)(flags_len & 0xFF);
+    *p++ = (u8)(flags_len >> 8);
+    *p++ = (u8)(seq & 0xFF);
+    *p++ = (u8)(seq >> 8);
+    if (part >= 0) *p++ = (u8)part;
+    if (part == 0) *p++ = (u8)parts;
+    if (payload_len > 0) memcpy(p, payload, (size_t)payload_len);
+    return e;
+}
+
+const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
+                                           const u8 *payload, int payload_len,
+                                           u32 now_ms)
+{
+    if (payload_len < 0) return NULL;
+
+    int parts = 1;
+    bool split = HEADER_SIZE + payload_len > BC_RELIABLE_PART_SIZE;
+    if (split) {
+        /* The first part has one byte less, for the number of parts. */
+        const int room = BC_RELIABLE_PART_SIZE - HEADER_SIZE - 1;
+        if (type < BC_TRANSPORT_RELIABLE || payload_len > MAX_PARTS * room - 1)
+            return NULL;
+        parts = (payload_len + 1 + room - 1) / room;
+    }
+
+    /* All of it or nothing */
+    bc_reliable_entry_t *chain = NULL, *tail = NULL;
+    int bytes = 0;
+    for (int part = 0, from = 0; part < parts; part++) {
+        int n = payload_len - from;
+        if (split) {
+            int room = BC_RELIABLE_PART_SIZE - HEADER_SIZE - (part == 0 ? 2 : 1);
+            if (n > room) n = room;
+        }
+        bc_reliable_entry_t *e = make_entry(type, q->next_seq, split ? part : -1, parts,
+                                            payload_len > 0 ? payload + from : NULL,
+                                            n, now_ms);
+        if (!e) {
+            free_chain(chain);
+            return NULL;
+        }
+        if (tail) tail->next = e;
+        else chain = e;
+        tail = e;
+        from += n;
+        bytes += e->len;
+    }
+    if (q->count + parts > BC_RELIABLE_MAX_ENTRIES ||
+        q->bytes + bytes > BC_RELIABLE_MAX_BYTES) {
+        free_chain(chain);
+        return NULL;
+    }
+
+    if (q->last) q->last->next = chain;
+    else q->first = chain;
+    q->last = tail;
+    q->count += parts;
+    q->bytes += bytes;
+    q->next_seq++;
+    return chain;
+}
+
+static void unlink_entry(bc_reliable_queue_t *q, bc_reliable_entry_t *before,
+                         bc_reliable_entry_t *e)
+{
+    if (before) before->next = e->next;
+    else q->first = e->next;
+    if (q->last == e) q->last = before;
+    q->count--;
+    q->bytes -= e->len;
+    free(e);
+}
+
+bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq, int part)
+{
+    bc_reliable_entry_t *before = NULL;
+    for (bc_reliable_entry_t *e = q->first; e; before = e, e = e->next) {
+        if (e->seq == seq && e->part == part) {
+            unlink_entry(q, before, e);
             return true;
         }
     }
     return false;
 }
 
-int bc_reliable_check_retransmit(bc_reliable_queue_t *q, u32 now_ms)
+bc_reliable_entry_t *bc_reliable_due(const bc_reliable_queue_t *q,
+                                     const bc_reliable_entry_t *after, u32 now_ms)
 {
-    for (int i = 0; i < BC_RELIABLE_QUEUE_SIZE; i++) {
-        bc_reliable_entry_t *e = &q->entries[i];
-        if (!e->active) continue;
-
-        if (now_ms - e->send_time >= BC_RELIABLE_RETRANSMIT_MS) {
-            e->retries++;
-            e->send_time = now_ms;
-            return i;
-        }
-    }
-    return -1;
+    bc_reliable_entry_t *e = after ? after->next : q->first;
+    /* Signed: a message queued just now may be younger than the caller's clock. */
+    while (e && (i32)(now_ms - e->sent_ms) < (i32)e->wait_ms) e = e->next;
+    return e;
 }
 
-bool bc_reliable_check_timeout(const bc_reliable_queue_t *q)
+void bc_reliable_resent(bc_reliable_entry_t *e, u32 now_ms)
 {
-    for (int i = 0; i < BC_RELIABLE_QUEUE_SIZE; i++) {
-        if (q->entries[i].active &&
-            q->entries[i].retries >= BC_RELIABLE_MAX_RETRIES) {
-            return true;
-        }
+    e->sent_ms = now_ms;
+    e->wait_ms += BC_RELIABLE_WAIT_STEP_MS;
+    if (e->wait_ms > BC_RELIABLE_WAIT_MAX_MS) e->wait_ms = BC_RELIABLE_WAIT_STEP_MS;
+}
+
+int bc_reliable_give_up(bc_reliable_queue_t *q, u32 now_ms)
+{
+    int dropped = 0;
+    /* Oldest first, so the first young one ends it. */
+    while (q->first &&
+           (i32)(now_ms - q->first->first_ms) > BC_RELIABLE_GIVE_UP_MS) {
+        unlink_entry(q, NULL, q->first);
+        dropped++;
     }
-    return false;
+    return dropped;
 }

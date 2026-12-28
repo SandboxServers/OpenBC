@@ -52,19 +52,19 @@ VDAY_REFS = {
     #   02 01 32 17 80 0D 00 | 19 0D 00 00 40 02 01 DF 87 11 FF FF 03 40 00 88 D8 5C
     #   ^^^^^^^^^^^^^^^^^^^^^^^^ transport envelope (7 bytes)
     #                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ game payload (18 bytes)
-    # Decode: obj=0x4000000D flags=0x02,0x01 vel=(-0.26,-0.95,0.13) +arc trailing=8b
+    # Decode: tube=0x4000000D type=2 flags=0x01 vel=(-0.26,-0.95,0.13) + target and aim point
     0x19: {
         'payload': bytes([
             0x19,                           # opcode
             0x0D, 0x00, 0x00, 0x40,         # shooter_id (LE: 0x4000000D)
-            0x02,                           # subsys_index
-            0x01,                           # flags
+            0x02,                           # torpedo type
+            0x01,                           # flags (bit 0x04 = no target)
             0xDF, 0x87, 0x11,               # velocity cv3
             0xFF, 0xFF, 0x03, 0x40,         # target_id (LE: 0x4003FFFF)
-            0x00, 0x88, 0xD8, 0x5C,         # impact/arc data (4 bytes)
+            0x00, 0x88, 0xD8, 0x5C,         # aim point: s8 x3 direction, u8 distance
         ]),
         'line': 12322,
-        'decode': 'obj=0x4000000D subsys=2 flags=0x01 vel=(-0.26,-0.95,0.13) target=0x4003FFFF',
+        'decode': 'tube=0x4000000D type=2 flags=0x01 vel=(-0.26,-0.95,0.13) target=0x4003FFFF',
     },
 
     # ── Explosion 0x29 (line 46666) ──
@@ -445,29 +445,18 @@ def compare_opcode(opcode, ref_payload, obc_payload, spec):
 
     elif opcode == 0x19:  # TorpedoFire
         if len(obc_payload) >= 10 and ref_payload and len(ref_payload) >= 10:
-            # Trailing data depends on flags byte (byte 6):
-            #   bit 0 (0x01) = has_arc   → arc/homing parameters follow
-            #   bit 1 (0x02) = has_target → target_id(i32) + impact(cv4) follow
-            # These are DIFFERENT valid flag modes, not a structural error.
+            # Unless flags bit 2 (0x04) says there is no target, a target id and
+            # a 4-byte aim point follow.
             our_flags = obc_payload[6]
             ref_flags = ref_payload[6]
             our_trailing = len(obc_payload) - 10
             ref_trailing = len(ref_payload) - 10
-            our_mode = []
-            if our_flags & 0x01: our_mode.append('has_arc')
-            if our_flags & 0x02: our_mode.append('has_target')
-            ref_mode = []
-            if ref_flags & 0x01: ref_mode.append('has_arc')
-            if ref_flags & 0x02: ref_mode.append('has_target')
-            checks.append(('flag mode', True,
-                            f'ours=0x{our_flags:02X} [{",".join(our_mode)}] '
-                            f'ref=0x{ref_flags:02X} [{",".join(ref_mode)}]'))
-            if our_trailing > 0:
-                if our_flags & 0x02:  # has_target: expect target_id(4) + cv4(5)
-                    checks.append(('has_target trailing (9B)', our_trailing == 9,
-                                    f'target_id(4)+cv4_impact(5)={our_trailing}B'))
-                elif our_flags & 0x01:  # has_arc only
-                    checks.append(('has_arc trailing', True, f'{our_trailing}B arc data'))
+            for who, flags, trailing in (('ours', our_flags, our_trailing),
+                                         ('ref', ref_flags, ref_trailing)):
+                expected = 0 if flags & 0x04 else 8
+                checks.append((f'{who}: trailing bytes', trailing == expected,
+                                f'flags=0x{flags:02X} trailing={trailing} '
+                                f'expected={expected}'))
 
     elif opcode == 0x29:  # Explosion
         if ref_payload and len(obc_payload) == 14 and len(ref_payload) == 14:
@@ -614,7 +603,7 @@ def main():
          0x1A in obc),
         ('TorpedoFire 0x19',
          'core 10 bytes match',
-         '[op:1][shooter_id:i32:4][subsys:u8:1][flags:u8:1][vel:cv3:3]+target_data',
+         '[op:1][tube_id:i32:4][type:u8:1][flags:u8:1][vel:cv3:3]+[target_id:i32:4][aim:4]',
          0x19 in obc),
         ('Explosion 0x29',
          '14 bytes exact',

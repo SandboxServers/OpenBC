@@ -4,10 +4,6 @@ Behavioral specification for the player self-destruct feature in Star Trek: Brid
 multiplayer, documented from the shipped game's observable behavior, keyboard configuration
 files, Python scripting API, and network packet captures.
 
-**Clean room statement**: This document describes only externally observable behavior — key
-bindings, network messages, game state changes, and scoring outcomes. No binary addresses,
-decompiled code, or internal data structure offsets are referenced.
-
 ---
 
 ## 1. Overview
@@ -166,19 +162,12 @@ Self-destruct has specific scoring behavior because there is no attacker:
 
 ### Team Mode Behavior
 
-In team deathmatch (stock Mission5), self-destruct awards a team kill to the **opposing
-team**:
+In Mission2 and Mission3 self-destruct gives **no team** a kill. Measured in the stock lab
+on 2026-12-27: the team kills stay 0:0 on an original server.
 
-```
-If self-destructing player is on Team 0 (Attackers):
-    → Team 1 (Defenders) gets +1 team kill
-
-If self-destructing player is on Team 1 (Defenders):
-    → Team 0 (Attackers) gets +1 team kill
-```
-
-This prevents players from self-destructing to deny the enemy team a kill — the opposing
-team benefits regardless.
+Mission5, where team 1 defends a starbase, has a rule of its own: an attacker (team 0)
+whose ship is lost to nobody, by self-destruct or a collision, counts as a kill for the
+defenders. A defender's own loss counts for nobody.
 
 ### FFA Mode
 
@@ -250,7 +239,6 @@ pShip.DamageSystem(pShip.GetHull(), pShip.GetHull().GetMaxCondition())
 | 0x13 | HostMsg | Self-destruct request (this document) |
 | 0x06 | PythonEvent | Carries OBJECT_EXPLODING after ship death |
 | 0x14 | DestroyObject | NOT sent for self-destruct (or any MP ship death) |
-| 0x17 | DeletePlayerUI | Removes player from scoreboard (if disconnecting) |
 | 0x29 | Explosion | Area-of-effect explosion damage (NOT used by self-destruct) |
 | 0x36 | SCORE_CHANGE | Score update broadcast after death |
 
@@ -265,14 +253,15 @@ A server that handles self-destruct needs to:
 1. **Receive opcode 0x13** (1 byte, no payload)
 2. **Identify the sender** from the transport envelope's connection ID
 3. **Look up the sender's ship** in the player→ship mapping
-4. **Apply lethal damage** to the ship's power subsystem (HP = maxHP of damage)
+4. **Destroy the hull** (damage it by its whole maximum)
 5. **Let the normal death pipeline handle the rest** — explosion broadcast, scoring, cleanup
 
 ### Key Details
 
 - The message has **zero payload** — sender identity comes from the transport layer
-- Damage should be applied to the **power subsystem**, not the hull directly. This triggers
-  cascade failure through all powered subsystems, matching stock behavior
+- Only the **hull** is destroyed. As with every dying ship the weapon systems (phasers,
+  torpedoes, pulse weapons, tractors; not their banks and tubes) then go to zero. All
+  other systems keep their health. Measured on a stock server on 2026-12-27 (Vor'cha)
 - The `force_kill` flag should be set to ensure the damage goes through even if the subsystem
   would normally survive
 - God mode and damage-disabled checks should still be respected
@@ -284,14 +273,15 @@ A server that handles self-destruct needs to:
 The ObjectExplodingEvent sent after self-destruct must have these specific field values:
 - **source_obj = NULL** (no attacker — this is a self-inflicted death)
 - **dest_obj = dying ship's object ID**
-- **lifetime = 9.5 seconds** (controls how long the client plays the explosion animation)
+- **lifetime = random, 5.0 to 14.9 seconds in steps of 0.1** (`Effects.ObjectExploding`; controls how long the client plays the explosion animation)
 
 ### Death Pipeline Messages
 
 After applying lethal damage, the server must:
 1. Send ObjectExplodingEvent (opcode 0x06, factory 0x8129) with the fields above
-2. Send SCORE_CHANGE (0x36) with death counted, no kill credit
-3. Do **NOT** send DestroyObject (0x14) — the ship lives as wreckage during the 9.5s explosion
+2. Send SCORE_CHANGE (0x36) with death counted, no kill credit, then one ADD_TO_REPAIR_LIST
+   (0x06) for the hull and each weapon system
+3. Do **NOT** send DestroyObject (0x14) — the ship lives as wreckage during the explosion
 4. Do **NOT** auto-respawn — the client returns to ship selection and sends ObjCreateTeam
 5. Continue sending/receiving StateUpdates during the explosion period (both directions)
 
@@ -300,7 +290,7 @@ After applying lethal damage, the server must:
 - When processing the death, set attacker to NULL/0
 - Award no individual kill credit (attacker is NULL)
 - Always count the death for the destroyed player
-- In team modes, award +1 team kill to the opposing team
+- No team gets a kill, except the defenders in Mission5 for a lost attacker
 - No damage ledger entries are created (the damage is instant and internal)
 
 ### Respawn

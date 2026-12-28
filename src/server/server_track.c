@@ -1,0 +1,101 @@
+#include "server_track.h"
+
+#include "openbc/server_state.h"
+#include "openbc/log.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_state.h"
+#include "openbc/track.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static FILE *g_record;
+
+bool bc_record_open(const char *path)
+{
+    g_record = fopen(path, "w");
+    return g_record != NULL;
+}
+
+void bc_record_close(void)
+{
+    if (g_record) fclose(g_record);
+    g_record = NULL;
+}
+
+void bc_record_message(int slot, bool reliable, const u8 *payload, int len)
+{
+    if (!g_record) return;
+    fprintf(g_record, "%.3f\tC>S\t%d\t%c\t", (double)bc_ms_now() / 1000.0, slot - 1,
+            reliable ? 'r' : 'u');
+    for (int i = 0; i < len; i++) fprintf(g_record, "%02x", payload[i]);
+    fputc('\n', g_record);
+    fflush(g_record);
+}
+
+static f32 percent(f32 value, f32 max)
+{
+    return max > 0.0f ? value * 100.0f / max : BC_TRACK_UNKNOWN;
+}
+
+void bc_track_peer(int slot, const char *kind, const char *detail)
+{
+    static f32 systems[BC_SS_MAX_ENTRIES][1 + BC_SS_MAX_CHILDREN];
+    f32 shields[BC_MAX_SHIELD_FACINGS];
+    if (!bc_track_active() || slot < 0 || slot >= BC_MAX_PLAYERS) return;
+
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    if (!cls) return;
+
+    for (int e = 0; e < cls->ser_list.count; e++) {
+        const bc_ss_entry_t *entry = &cls->ser_list.entries[e];
+        systems[e][0] = percent(p->ship.subsystem_hp[entry->hp_index],
+                                entry->max_condition);
+        for (int c = 0; c < entry->child_count; c++)
+            systems[e][1 + c] = percent(p->ship.subsystem_hp[entry->child_hp_index[c]],
+                                        entry->child_max_condition[c]);
+    }
+    for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+        shields[f] = percent(p->ship.shield_hp[f], cls->shield_hp[f]);
+
+    bc_track_row_t row;
+    memset(&row, 0, sizeof(row));
+    row.source = "server";
+    row.kind = kind;
+    row.ship_id = p->ship.object_id;
+    row.name = p->name;
+    row.cls = cls;
+    row.pos = p->ship.pos;
+    row.speed = p->ship.speed;
+    row.hull = percent(p->ship.hull_hp, cls->hull_hp);
+    row.shields = shields;
+    row.systems = (const f32 (*)[1 + BC_SS_MAX_CHILDREN])systems;
+    row.detail = detail;
+    bc_track_write(&row);
+}
+
+void bc_track_all_peers(void)
+{
+    static i32 flying[BC_MAX_PLAYERS];      /* object id, 0 = no ship */
+    static bool burning[BC_MAX_PLAYERS];
+    if (!bc_track_active()) return;
+
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
+               ? p->ship.object_id : 0;
+        /* The old ship's numbers are still there unless it was replaced or
+         * its player left. */
+        if (flying[i] != 0 && id == 0 && p->ship.object_id == flying[i])
+            bc_track_peer(i, "death", NULL);
+        if (id != 0 && id != flying[i]) bc_track_peer(i, "spawn", NULL);
+        if (id != 0) bc_track_peer(i, "ship", NULL);
+        flying[i] = id;
+
+        /* From here on this player is told nothing, until there is a new ship. */
+        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
+        if (burning[i] && !burns && id == 0) bc_track_peer(i, "gone", NULL);
+        burning[i] = burns;
+    }
+}

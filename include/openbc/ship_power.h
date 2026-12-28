@@ -2,6 +2,7 @@
 #define OPENBC_SHIP_POWER_H
 
 #include "openbc/types.h"
+#include "openbc/buffer.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_data.h"
 
@@ -21,6 +22,18 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
                                  bool is_own_ship,
                                  u8 *buf, int buf_size);
 
+/* The same block without a message around it, for an update that holds more. The bits
+ * of a message share their bytes, so it must be written to the same buffer as the
+ * rest. The class must have systems. */
+bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
+                          const bc_ship_class_t *cls,
+                          u8 start_idx, u8 *next_idx, bool is_own_ship);
+
+/* The part of a spawn message about the ship's systems: health, power, what is on.
+ * ship is NULL for a new ship, with everything whole. Returns its length or -1. */
+int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls, u8 *buf, int size);
+
 /* Tick the reactor/power simulation: generate power, distribute to consumers,
  * compute efficiency ratios. Call once per frame. */
 void bc_ship_power_tick(bc_ship_state_t *ship,
@@ -30,7 +43,8 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
 /* Apply remote power allocation values from an incoming StateUpdate (0x1C)
  * subsystem block (dirty flag 0x20) to server ship state.
  *
- * This reads only the power allocation/on-off intent for Powered entries.
+ * This reads only the power percentage of Powered entries; a system that is off is
+ * announced by 0x0A instead.
  * Health bytes are consumed for stream alignment but not applied.
  *
  * Returns number of powered entries updated, or 0 if no applicable 0x20 block
@@ -39,5 +53,35 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
                                      int state_update_len,
                                      const bc_ship_class_t *cls,
                                      bc_ship_state_t *ship);
+
+/* The power one subsystem gets, as a fraction of its normal power: what its system is
+ * set to (up to 1.25) times how much of that the reactor supplies. 1 for one that
+ * needs none. */
+f32 bc_ship_power_to(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                     int subsystem);
+
+/* What the impulse engines can give, as a fraction of the class's top speed and
+ * accelerations: their power times the average condition of the engines, a disabled
+ * one counting for nothing. 0 when the whole system is disabled. */
+f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* The owner set a system (by its place in the serialization list) to so many percent.
+ * False if it has no power setting. */
+bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                       int index, u8 percent);
+
+/* Take power straight from the batteries, the main one first, whatever the conduits
+ * carry. What they do not have is not missed: the host leaves no player's ship short. */
+void bc_ship_take_power(bc_ship_state_t *ship, f32 amount);
+
+/* Put power back: the main battery first, then the backup. */
+void bc_ship_return_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 amount);
+
+/* The owner switched the system with this object ID on or off: shields that are off
+ * stop nothing, weapons that are off do not charge. Returns its place in the
+ * serialization list, or -1 if the ship has no such system or it is the cloak, which
+ * goes by the ship's own updates. */
+int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          i32 system_id, bool on);
 
 #endif /* OPENBC_SHIP_POWER_H */

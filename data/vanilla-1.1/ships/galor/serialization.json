@@ -2,93 +2,153 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 8000
+    "max_condition": 5000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000
+    "max_condition": 6000,
+    "part": 2,
+    "normal_power": 200
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 5000
+    "max_condition": 3200,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Compressors",
-    "max_condition": 5000,
+    "max_condition": 800,
     "normal_power": 150,
     "children": [
       {
-        "name": "Forward Beam"
+        "name": "Forward Beam",
+        "part": 5
       },
       {
-        "name": "Port Beam"
+        "name": "Port Beam",
+        "part": 6
       },
       {
-        "name": "Star Beam"
+        "name": "Star Beam",
+        "part": 7
       },
       {
-        "name": "Aft Beam"
+        "name": "Aft Beam",
+        "part": 17
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 3000,
+    "max_condition": 400,
     "normal_power": 50,
     "children": [
       {
-        "name": "Forward Torpedo"
+        "name": "Forward Torpedo",
+        "part": 9
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 1200,
     "normal_power": 50,
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 1200.0,
+        "part": 11,
+        "position": [
+          -0.638,
+          -0.3,
+          -0.036
+        ],
+        "radius": 0.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 4.0,
+        "damage_point": [
+          -0.638,
+          -0.3,
+          -0.036
+        ]
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 1200.0,
+        "part": 12,
+        "position": [
+          0.638,
+          -0.3,
+          -0.036
+        ],
+        "radius": 0.2,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 4.0,
+        "damage_point": [
+          0.638,
+          -0.3,
+          -0.036
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 10
   },
   {
     "format": "powered",
     "name": "Warp Engine",
-    "max_condition": 4000,
+    "max_condition": 3000,
     "normal_power": 0,
     "children": [
       {
         "name": "Warp Engine 1",
-        "max_condition": 4000.0
+        "max_condition": 4000.0,
+        "part": 14,
+        "position": [
+          0.0,
+          -1.2,
+          0.0
+        ],
+        "radius": 0.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          0.0,
+          -1.2,
+          0.0
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 13
   },
   {
     "format": "powered",
     "name": "Repair Subsystem",
-    "max_condition": 5000,
+    "max_condition": 1000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 15
   },
   {
     "format": "powered",
     "name": "Sensor Array",
     "max_condition": 5000,
     "normal_power": 50,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 16
   }
 ]

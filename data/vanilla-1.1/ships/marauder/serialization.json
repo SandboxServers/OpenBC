@@ -2,29 +2,35 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 8000
+    "max_condition": 9000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 8000
+    "max_condition": 12000,
+    "part": 2,
+    "normal_power": 200
   },
   {
     "format": "power",
     "name": "Warp Core",
-    "max_condition": 5000
+    "max_condition": 8000,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Phasers",
-    "max_condition": 5000,
+    "max_condition": 1200,
     "normal_power": 100,
     "children": [
       {
-        "name": "Ventral Phaser"
+        "name": "Ventral Phaser",
+        "part": 14
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
@@ -34,74 +40,144 @@
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 2800.0,
+        "part": 6,
+        "position": [
+          -0.29,
+          -1.8,
+          0.151
+        ],
+        "radius": 0.12,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 4.0,
+        "damage_point": [
+          -0.29,
+          -1.8,
+          0.151
+        ]
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 2800.0,
+        "part": 7,
+        "position": [
+          0.29,
+          -1.8,
+          0.151
+        ],
+        "radius": 0.12,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 4.0,
+        "damage_point": [
+          0.29,
+          -1.8,
+          0.151
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 5
   },
   {
     "format": "powered",
     "name": "Warp Engines",
-    "max_condition": 6000,
+    "max_condition": 400,
     "normal_power": 0,
     "children": [
       {
         "name": "Star Warp",
-        "max_condition": 3000.0
+        "max_condition": 5000.0,
+        "part": 9,
+        "position": [
+          1.35,
+          -0.75,
+          0.12
+        ],
+        "radius": 0.6,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          1.35,
+          -0.75,
+          0.12
+        ]
       },
       {
         "name": "Port Warp",
-        "max_condition": 3000.0
+        "max_condition": 5000.0,
+        "part": 10,
+        "position": [
+          -1.35,
+          -0.75,
+          0.12
+        ],
+        "radius": 0.6,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -1.35,
+          -0.75,
+          0.12
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 8
   },
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 2000,
     "normal_power": 2000,
     "children": [
       {
-        "name": "Forward Tractor"
+        "name": "Forward Tractor",
+        "part": 18
       },
       {
-        "name": "Aft Tractor"
+        "name": "Aft Tractor",
+        "part": 19
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 11
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 6000,
+    "max_condition": 8000,
     "normal_power": 100,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 12
   },
   {
     "format": "powered",
     "name": "Repair Subsystem",
-    "max_condition": 6000,
+    "max_condition": 2000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 13
   },
   {
     "format": "powered",
     "name": "Plasma Emitters",
-    "max_condition": 5000,
+    "max_condition": 4000,
     "normal_power": 200,
     "children": [
       {
-        "name": "Port Emitter"
+        "name": "Port Emitter",
+        "part": 16
       },
       {
-        "name": "Star Emitter"
+        "name": "Star Emitter",
+        "part": 17
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 15
   }
 ]

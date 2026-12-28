@@ -147,6 +147,15 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
             warn_invalid_i64("[game].time_limit", value.u.i, "32-bit signed integer");
     }
 
+    value = toml_table_int(game, "restart_after");
+    if (value.ok) {
+        int parsed_restart_after = 0;
+        if (parse_i64_for_int(value.u.i, &parsed_restart_after))
+            cfg->restart_after = parsed_restart_after;
+        else
+            warn_invalid_i64("[game].restart_after", value.u.i, "32-bit signed integer");
+    }
+
     value = toml_table_int(game, "frag_limit");
     if (value.ok) {
         int parsed_frag_limit = 0;
@@ -409,6 +418,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
              "Multiplayer.Episode.Mission1.Mission1");
     cfg->system           = 1;
     cfg->time_limit       = -1;
+    cfg->restart_after    = 30;
     cfg->frag_limit       = -1;
     cfg->collision_damage = true;
     cfg->friendly_fire    = false;

@@ -22,6 +22,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0,
+      0.7021,
+      -0.0654
     ]
   },
   {
@@ -37,7 +42,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.1
+    ]
   },
   {
     "name": "Shield Generator",
@@ -52,7 +62,12 @@
     "disabled_pct": 0.65,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.1,
+      0.13
+    ]
   },
   {
     "name": "Sensor Array",
@@ -67,7 +82,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      0.75,
+      0.24
+    ]
   },
   {
     "name": "Warp Core",
@@ -82,7 +102,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.3,
+      -0.12
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -97,7 +122,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.4,
+      -0.18,
+      0.02
+    ]
   },
   {
     "name": "Warp Engine",
@@ -112,7 +142,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      -0.4,
+      0.02
+    ]
   },
   {
     "name": "Repair Subsystem",
@@ -129,7 +164,12 @@
     "is_targetable": false,
     "repair_complexity": 4.0,
     "max_repair_points": 16.0,
-    "num_repair_teams": 2
+    "num_repair_teams": 2,
+    "damage_point": [
+      0.0,
+      -1.603,
+      0.027
+    ]
   },
   {
     "name": "Forward Beam",
@@ -169,6 +209,14 @@
     "arc_height": [
       -1.134464,
       0.349066
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.001,
+    "width": 0.001,
+    "damage_point": [
+      0.0,
+      0.741,
+      -0.0446
     ]
   },
   {
@@ -209,6 +257,14 @@
     "arc_height": [
       -0.698132,
       1.221731
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.02,
+    "width": 0.02,
+    "damage_point": [
+      -1.0694,
+      -0.1311,
+      -0.0235
     ]
   },
   {
@@ -249,6 +305,14 @@
     "arc_height": [
       -0.698132,
       1.221731
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.02,
+    "width": 0.02,
+    "damage_point": [
+      1.0694,
+      -0.1311,
+      -0.0235
     ]
   },
   {
@@ -289,6 +353,14 @@
     "arc_height": [
       0.087266,
       0.610865
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.02,
+    "width": 0.02,
+    "damage_point": [
+      0.0,
+      -2.08,
+      0.12
     ]
   }
 ]

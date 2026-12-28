@@ -2,34 +2,34 @@
 
 How collision damage interacts with shields in Bridge Commander multiplayer, documented from observable behavior, network packet captures, and the game's shipped Python scripting API.
 
-**Clean room statement**: This document describes collision-shield interaction as observable gameplay behavior. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview
 
-Collision damage does **not** bypass shields. Shields absorb collision damage directionally — the shield facing closest to the impact point absorbs damage first, and only overflow reaches hull and subsystems.
+Collision damage **bypasses** shields. An earlier version of this page said the opposite; a stock capture disproved it.
 
-However, collision damage interacts with shields differently than weapons or explosions. The three damage paths each have distinct shield behavior.
+The three damage paths each have distinct shield behavior.
 
 ---
 
 ## Three Damage Paths and Their Shield Behavior
 
-### 1. Collision Damage: Directional Per-Subsystem Absorption
+### 1. Collision Damage: Shields Play No Part
 
-When a collision occurs:
+Measured from a stock dedicated server and stock client on 2026-12-26: three full-speed hits on an asteroid, by a Galaxy, a Sovereign and a Nebula with full shields.
 
-1. The engine finds all subsystems (including shield facings) near the collision point
-2. Each subsystem absorbs damage from its HP pool
-3. Shield facings absorb damage like any other subsystem — based on spatial proximity to the impact point
-4. Whatever damage shields and subsystems don't absorb flows through to hull structural damage
+1. All six shields and the shield generator were still at full afterwards
+2. The hull took the full damage of each contact
+3. So did every system near a contact point, without reducing what the hull took
+4. The torpedo, phaser and tractor systems were lost in all three hits. Individual tubes were not
+5. The Nebula was destroyed with hull left (1,938 of 12,000), because its Bridge had reached zero: a ship is lost with its first critical system
 
-**Key characteristics:**
-- **Directional**: A head-on collision primarily drains front shields, not all facings equally
-- **No pre-filter**: 100% of collision damage enters the subsystem damage pipeline (unlike weapons which have a shield gate)
-- **Power subsystem exposed**: Collisions can directly damage the reactor/power subsystem; weapons exclude it
-- **Per-contact**: Multi-contact collisions apply damage once per contact point, each going through shield absorption independently
+Damage per contact is `force / mass / contacts x 900 + 500`, applied in full to the hull
+and to each system near that contact. Checked with staged rams on the original server
+(2026-12-26, see [staged-fights.md](../guides/staged-fights.md)), with one contact and
+with two: force 182.62 on an Akira left its hull at 6151.9 of 9000.
+
+When the shield generator falls below its disabled level, all six shields go to zero.
 
 ### 2. Weapon Damage: Binary Shield Gate + Per-Subsystem
 
@@ -55,31 +55,23 @@ When a ship explodes (area-of-effect):
 
 | Aspect | Collision | Weapon | AoE Explosion |
 |--------|-----------|--------|---------------|
-| Shield check | Directional (per-subsystem) | Binary gate + per-subsystem | Uniform 1/6 per facing |
-| Shield bypass rate | 0% bypass (always checked) | ~72% absorbed at gate | 0% bypass (always checked) |
+| Shield check | None | Binary gate + per-subsystem | Uniform 1/6 per facing |
+| Shield bypass rate | 100% | ~72% absorbed at gate | 0% bypass (always checked) |
 | Damage reach rate | 100% enters pipeline | ~28% enters pipeline | 100% enters pipeline |
 | Power subsystem hit? | Yes | No (excluded from list) | Yes (via subsystem path) |
-| Facing selectivity | Impact-facing only | Hit-facing only | All 6 equally |
+| Facing selectivity | None | Hit-facing only | All 6 equally |
 | Contact multiplication | Per-contact point | Single hit | Single area |
 
 ---
 
 ## Observable Consequences
 
-### Why Collisions Feel Powerful
+### What a Stock Server Sends When a Collision Destroys a Ship
 
-- **No shield gate**: Every collision enters the damage pipeline. Weapons lose 72% at the shield gate.
-- **Multiple contacts**: A collision can produce 2+ contact points, each applying damage independently through shield absorption. This can overwhelm a single shield facing in one physics tick.
-- **Power subsystem exposed**: Collisions can hit the warp core directly, potentially cascading into power failures.
-
-### Shield Facing Depletion Pattern
-
-A head-on collision at full speed:
-- **Front shields** absorb the impact; other facings are unaffected
-- If front shields are depleted, overflow immediately hits hull + subsystems in the forward arc
-- Rear shields remain at 100% even as the ship takes serious forward damage
-
-This is different from explosions, which drain all facings equally regardless of direction.
+1. OBJECT_EXPLODING (0x06), 6-8 ms after the report, with a lifetime of 12.4 to 13.8 s
+2. The score (0x36)
+3. One ADD_TO_REPAIR_LIST (0x06) for each system this hit took to zero and for each weapon system, which go to zero with any lost ship. Systems on the repair list already get none, and nor do damaged ones
+4. Ordinary health updates (flag 0x20) until the lifetime ends. The hull keeps falling by 5% of its maximum about every 0.58 s
 
 ### Stock Trace Data (15-minute 3-player session)
 
@@ -95,25 +87,7 @@ This is different from explosions, which drain all facings equally regardless of
 
 ## Server Implementation Notes
 
-### Current Bug: Area-Effect Used for Collisions
-
-The current OpenBC implementation uses area-effect shield absorption (damage/6 per facing) for collision damage. This is **incorrect** — it matches the explosion path, not the collision path.
-
-**What stock does**: Directional absorption — find the shield facing(s) nearest the collision point, absorb damage from those facings only, pass overflow to hull/subsystems.
-
-**What OpenBC does**: Uniform absorption — divide damage by 6, absorb from all facings equally. This means:
-- Shields absorb ALL collision damage (total shield pool is huge when spread across 6 facings)
-- Hull and subsystems never take damage from collisions (shields absorb everything)
-- Client sees directional shield drain locally but server disagrees → flickering
-
-### Required Fix
-
-Switch collision damage from area-effect to directed shield absorption:
-
-1. Determine which shield facing the collision impacts (from the impact direction vector)
-2. Absorb damage from that facing's HP
-3. If facing is depleted, overflow goes to hull and nearby subsystems
-4. Do NOT distribute across all 6 facings
+Collisions: `bc_combat_apply_collision()` in `src/shared/game/combat.c`. The three captured hits are test vectors in `tests/test_collision_damage.c`. The exploding lifetime is fixed at 9.5 s, shorter than stock. Every report counts: the original has no limit on the host, only on how often a client reports.
 
 ### Shield Facing Determination
 
@@ -141,9 +115,9 @@ The stock game excludes the power subsystem (reactor/warp core) from the subsyst
 Collision damage uses the same network messages as other damage types:
 - **Opcode 0x15** (CollisionEffect): Client → Host, carries collision force and contact points
 - **Flag 0x20** (StateUpdate): Host → Client, carries authoritative subsystem conditions
-- **Opcode 0x06** (PythonEvent): Host → Client, carries ADD_TO_REPAIR_LIST events per damaged subsystem
+- **Opcode 0x06** (PythonEvent): Host → Client, carries ADD_TO_REPAIR_LIST events
 
-The server must correctly apply directional shield absorption when processing opcode 0x15, then send the resulting subsystem conditions via flag 0x20 health updates and repair events via opcode 0x06.
+The server works out the damage from opcode 0x15, then sends the resulting subsystem conditions via flag 0x20 health updates and repair events via opcode 0x06.
 
 ---
 

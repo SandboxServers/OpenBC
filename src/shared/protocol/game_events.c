@@ -28,12 +28,24 @@ int bc_object_id_to_slot(i32 object_id)
  * TorpedoFire (opcode 0x19)
  *
  * Wire format:
- *   [0x19][object_id:i32][flags1:u8][flags2:u8][velocity:cv3]
- *   if flags2 bit 1: [target_id:i32][impact_point:cv4]
+ *   [0x19][tube_id:i32][player_id:u8][flags:u8][velocity:cv3]
+ *   unless flags bit 2: [target_id:i32][aim:s8 x3, u8]
  *
- * Minimum: 1+4+1+1+3 = 10 bytes
- * With target: 10+4+5 = 19 bytes
+ * Without a target: 1+4+1+1+3 = 10 bytes
+ * With one: 10+4+4 = 18 bytes
  */
+static bool read_hull_point(bc_buffer_t *buf, bc_hull_point_t *out)
+{
+    u8 v[4];
+    for (int i = 0; i < 4; i++)
+        if (!bc_buf_read_u8(buf, &v[i])) return false;
+    out->dir_x = (i8)v[0];
+    out->dir_y = (i8)v[1];
+    out->dir_z = (i8)v[2];
+    out->distance = v[3];
+    return true;
+}
+
 bool bc_parse_torpedo_fire(const u8 *payload, int len, bc_torpedo_event_t *out)
 {
     memset(out, 0, sizeof(*out));
@@ -46,35 +58,89 @@ bool bc_parse_torpedo_fire(const u8 *payload, int len, bc_torpedo_event_t *out)
     if (opcode != BC_OP_TORPEDO_FIRE) return false;
 
     if (!bc_buf_read_i32(&buf, &out->shooter_id)) return false;
-    if (!bc_buf_read_u8(&buf, &out->subsys_index)) return false;
+    if (!bc_buf_read_u8(&buf, &out->player_id)) return false;
     if (!bc_buf_read_u8(&buf, &out->flags)) return false;
     if (!bc_buf_read_cv3(&buf, &out->vel_x, &out->vel_y, &out->vel_z)) return false;
 
-    /* flags bit 1 = has_target */
-    out->has_target = (out->flags & 0x02) != 0;
+    out->has_target = (out->flags & BC_TORPEDO_NO_TARGET) == 0;
     if (out->has_target) {
         if (!bc_buf_read_i32(&buf, &out->target_id)) return false;
-        if (!bc_buf_read_cv4(&buf, &out->impact_x, &out->impact_y, &out->impact_z))
-            return false;
+        if (!read_hull_point(&buf, &out->aim)) return false;
     }
 
     return true;
 }
 
 /*
- * BeamFire (opcode 0x1A)
+ * StartFiring (opcode 0x07), 25 bytes, and StopFiring (0x08), 17 bytes
  *
  * Wire format:
- *   [0x1A][target_id:i32][weapon_param:u8][hit_dir:cv3][flags:u8]
- *   if flags bit 1: [secondary_obj_id:i32]
+ *   [opcode][class_id:i32][code:i32][source:i32=0][weapon_id:i32]
+ *   StartFiring only: [target_id:i32][aim:s8 x3, u8]
+ */
+static bool read_firing(const u8 *payload, int len, u8 opcode,
+                        bc_firing_event_t *out)
+{
+    memset(out, 0, sizeof(*out));
+
+    bc_buffer_t buf;
+    bc_buf_init(&buf, (u8 *)payload, (size_t)len);
+
+    u8 op;
+    i32 skip32;
+    if (!bc_buf_read_u8(&buf, &op) || op != opcode) return false;
+    for (int i = 0; i < 3; i++)
+        if (!bc_buf_read_i32(&buf, &skip32)) return false;
+    if (!bc_buf_read_i32(&buf, &out->weapon_id)) return false;
+    if (opcode != BC_OP_START_FIRING) return true;
+    return bc_buf_read_i32(&buf, &out->target_id) &&
+           read_hull_point(&buf, &out->aim);
+}
+
+bool bc_parse_start_firing(const u8 *payload, int len, bc_firing_event_t *out)
+{
+    return read_firing(payload, len, BC_OP_START_FIRING, out);
+}
+
+bool bc_parse_stop_firing(const u8 *payload, int len, bc_firing_event_t *out)
+{
+    return read_firing(payload, len, BC_OP_STOP_FIRING, out);
+}
+
+/*
+ * SubsysStatus (opcode 0x0A), 18 bytes
  *
- *   flags bit 0: hasShieldEffect (visual only, no extra data)
- *   flags bit 1: hasSecondaryObject (4-byte object ID follows)
+ * Wire format:
+ *   [0x0A][class_id:i32][code:i32][source:i32=0][system_id:i32][on:u8]
+ */
+bool bc_parse_system_switch(const u8 *payload, int len, i32 *system_id, bool *on)
+{
+    bc_buffer_t buf;
+    bc_buf_init(&buf, (u8 *)payload, (size_t)len);
+
+    u8 value;
+    i32 skip32;
+    if (!bc_buf_read_u8(&buf, &value) || value != BC_OP_SUBSYS_STATUS) return false;
+    for (int i = 0; i < 3; i++)
+        if (!bc_buf_read_i32(&buf, &skip32)) return false;
+    if (!bc_buf_read_i32(&buf, system_id) || !bc_buf_read_u8(&buf, &value)) return false;
+    *on = value != 0;
+    return true;
+}
+
+/*
+ * PulseFire (opcode 0x1A)
+ *
+ * Wire format:
+ *   [0x1A][weapon_id:i32][player number:u8][direction:cv3][flags:u8]
+ *   if flags bit 1: [target_id:i32]
+ *
+ *   flags bit 0: play the sound
  *
  * Minimum: 1+4+1+3+1 = 10 bytes
- * With secondary object: 10+4 = 14 bytes
+ * With target: 10+4 = 14 bytes
  */
-bool bc_parse_beam_fire(const u8 *payload, int len, bc_beam_event_t *out)
+bool bc_parse_pulse_fire(const u8 *payload, int len, bc_pulse_event_t *out)
 {
     memset(out, 0, sizeof(*out));
 
@@ -83,7 +149,7 @@ bool bc_parse_beam_fire(const u8 *payload, int len, bc_beam_event_t *out)
 
     u8 opcode;
     if (!bc_buf_read_u8(&buf, &opcode)) return false;
-    if (opcode != BC_OP_BEAM_FIRE) return false;
+    if (opcode != BC_OP_PULSE_FIRE) return false;
 
     if (!bc_buf_read_i32(&buf, &out->shooter_id)) return false;
     if (!bc_buf_read_u8(&buf, &out->flags)) return false;
@@ -214,10 +280,19 @@ bool bc_parse_collision_effect(const u8 *payload, int len,
 
     if (!bc_buf_read_u8(&buf, &out->contact_count)) return false;
 
-    /* Skip contact_count * 4 bytes of contact point data */
-    u8 skip;
-    for (int i = 0; i < (int)out->contact_count * 4; i++) {
-        if (!bc_buf_read_u8(&buf, &skip)) return false;
+    /* Contact points: three signed direction bytes and a distance byte each.
+     * Read every one so the force that follows is found; keep the first few. */
+    for (int i = 0; i < (int)out->contact_count; i++) {
+        u8 raw[4];
+        for (int b = 0; b < 4; b++) {
+            if (!bc_buf_read_u8(&buf, &raw[b])) return false;
+        }
+        if (i < BC_COLLISION_MAX_CONTACTS) {
+            out->contacts[i].dir_x = (i8)raw[0];
+            out->contacts[i].dir_y = (i8)raw[1];
+            out->contacts[i].dir_z = (i8)raw[2];
+            out->contacts[i].distance = raw[3];
+        }
     }
 
     /* Last 4 bytes: collision force */
@@ -277,9 +352,9 @@ bool bc_parse_ship_blob_header(const u8 *blob, int len,
  *   0x04: [fwd:cv3] (compressed vector3)
  *   0x08: [up:cv3]
  *   0x10: [speed:cf16]
+ *   0x40: cloaked, a packed bit; it shares the 0x01 hash bit's byte
  *   0x20: [startIdx:u8][health_bytes...]
- *   0x40: [cloak:u8]
- *   0x80: [weapon data...]
+ *   0x80: [index:u8][power:u8]... to the end; 255 is a setting of 125%
  */
 bool bc_parse_state_update(const u8 *payload, int len,
                             bc_state_update_t *out)
@@ -325,7 +400,20 @@ bool bc_parse_state_update(const u8 *payload, int len,
     if (out->dirty & 0x10) {
         if (!bc_buf_read_cf16(&buf, &out->speed)) return false;
     }
-    /* Flags 0x20, 0x40, 0x80 are server-authoritative or not needed here */
+    if (out->dirty & 0x40) {        /* comes before the 0x20 block */
+        if (!bc_buf_read_bit(&buf, &out->cloaked)) return false;
+        out->has_cloak = true;
+    }
+    if (out->dirty & 0x20) return true;     /* runs to the end; not needed here */
+    while ((out->dirty & 0x80) && buf.pos < (size_t)len &&
+           out->power_count < BC_MAX_POWER_SETTINGS) {
+        u8 index, power;
+        if (!bc_buf_read_u8(&buf, &index)) return false;
+        if (!bc_buf_read_u8(&buf, &power)) return false;
+        out->power[out->power_count].index = index;
+        out->power[out->power_count].percent = (u8)(power * 125 / 255);
+        out->power_count++;
+    }
 
     return true;
 }
@@ -362,6 +450,19 @@ bool bc_parse_set_phaser_level(const u8 *payload, int len,
 
     if (!bc_buf_read_u8(&buf, &out->phaser_level)) return false;
 
+    return true;
+}
+
+/*
+ * TorpTypeChange (opcode 0x1B), 18 bytes
+ *
+ * Wire format:
+ *   [0x1B][class_id:i32][code:i32][system_id:i32][system_id:i32][slot:u8]
+ */
+bool bc_parse_torpedo_type_change(const u8 *payload, int len, u8 *slot)
+{
+    if (len < 18 || payload[0] != BC_OP_TORP_TYPE_CHANGE) return false;
+    *slot = payload[17];
     return true;
 }
 
@@ -420,11 +521,7 @@ bool bc_parse_chat_message(const u8 *payload, int len, bc_chat_event_t *out)
     if (!bc_buf_read_u8(&buf, &opcode)) return false;
     if (opcode != BC_MSG_CHAT && opcode != BC_MSG_TEAM_CHAT) return false;
 
-    if (!bc_buf_read_u8(&buf, &out->sender_slot)) return false;
-
-    /* Skip 3 padding bytes */
-    u8 pad[3];
-    if (!bc_buf_read_bytes(&buf, pad, 3)) return false;
+    if (!bc_buf_read_i32(&buf, &out->sender_id)) return false;
 
     u16 str_len;
     if (!bc_buf_read_u16(&buf, &str_len)) return false;

@@ -2,8 +2,6 @@
 
 This document describes the complete lifecycle of a client connecting to a Bridge Commander multiplayer server, from the initial UDP packet through active gameplay.
 
-**Clean room statement**: All wire formats and timing data are derived from packet captures of stock BC clients and servers. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Peer State Machine
@@ -45,10 +43,19 @@ The direction byte `0xFF` identifies this as an initial handshake (no assigned s
 The server responds with a multi-message packet containing:
 1. **ACK** for the connect (transport type 0x01)
 2. **Connect response** (transport type 0x03): `[0x03][0x06][0xC0][0x00][0x00][slot]`
-3. **ConnectAck** (transport type 0x05): `[0x05][0x0A][0xC0][status][0x00][slot][ip:4]`
-   - `status = 0x02` = accept connection
    - `slot` = 1-based player index
-4. **First ChecksumReq** (game opcode 0x20, round 0)
+3. **First ChecksumReq** (game opcode 0x20, round 0)
+
+### Refused, or Told to Wait
+
+- **Server full**: the connect response comes all the same, because a client believes a
+  boot only when it carries the ID it was given. The **boot** follows (transport type 0x04,
+  reason 3, see [transport-layer.md](../protocol/transport-layer.md)).
+- **Between two rounds**: only the connect response. The server tries again every second,
+  45 times; when the next round is open the checksum requests begin, otherwise the client
+  is booted with reason 1 (timed out).
+- A client that is sent away says goodbye itself (type 0x05) and stands still for up to 15
+  seconds until that is acknowledged, so the server must go on answering it.
 
 These are typically bundled into a single UDP packet with 3-4 transport messages.
 
@@ -98,7 +105,14 @@ After all 5 rounds pass validation, the server sends opcode `0x28` (no game payl
 
 ### Validation Failure
 
-If any round fails, the server sends a BootPlayer (opcode 0x04) with reason code 4 (checksum validation failed) and disconnects the peer.
+The server tells the client what is wrong and does nothing else: the client shows it and disconnects by itself.
+
+- **0x22** `[0x22][length:u16][path]`: this file differs, e.g. `scripts/ships/Akira.pyc`, or
+  the directory if that is wrong
+- **0x23** `[0x23][length:u16][version]`: the version string's hash in round 0 differs; the
+  text is the server's own version, `60`
+
+OpenBC also refuses a client that lacks a file (0x22). The original compares only the files both have.
 
 ---
 
@@ -109,11 +123,11 @@ After checksums complete, the server sends a burst of configuration messages to 
 ### Settings (Opcode 0x00)
 
 ```
-[0x00][gameTime:f32le][collision:bit][friendlyFire:bit][playerSlot:u8][mapLen:u16le][mapName:bytes][checksumFlag:bit]
+[0x00][gameTime:f32le][collision:bit][slowHost:bit][playerSlot:u8][mapLen:u16le][mapName:bytes][renamed:bit]([length:i32][name:u16 each] if renamed)
 ```
 
 - `gameTime`: Current game clock in seconds
-- `collision/friendlyFire`: Bit-packed booleans (see verified-protocol.md Section 7)
+- `collision/slowHost`: Bit-packed booleans (see verified-protocol.md Section 7)
 - `playerSlot`: 0-based player index
 - `mapName`: Mission script path (e.g., `Multiplayer.Episode.Mission1.Mission1`)
 - `checksumFlag`: If set, checksum correction data follows (rarely used)
@@ -269,14 +283,14 @@ If the player returns to ship selection and picks a different ship, the client s
 
 Once in the IN_GAME state, the following message patterns are active:
 
-### Continuous (per tick, ~10 Hz)
+### Continuous (~10 Hz; from the server less often for ships far away, see [timing](../wire-formats/stateupdate-wire-format/13-force-update-timing.md))
 - **StateUpdate (0x1C)**: Position, orientation, speed (client→server, unreliable)
 - **StateUpdate (0x1C)**: Subsystem health (server→clients, unreliable)
 
 ### Event-Driven (reliable)
 - **StartFiring (0x07) / StopFiring (0x08)**: Weapon fire events
 - **TorpedoFire (0x19)**: Torpedo launch
-- **BeamFire (0x1A)**: Beam weapon hit
+- **PulseFire (0x1A)**: Pulse weapon fired
 - **PythonEvent (0x06)**: Script events (most frequent reliable message)
 - **CollisionEffect (0x15)**: Collision damage reports
 - **SubsysStatus (0x0A)**: Subsystem toggles (shields, etc.)
@@ -298,6 +312,11 @@ The client periodically sends its identity data as a keepalive. The server cache
 ```
 
 Transport type 0x00, with flags byte 0x80.
+
+### Idle Message
+
+Apart from that, either side sends a single byte `0x02` (no length) when it has
+sent nothing else for 5 seconds.
 
 ### Server Echo
 
@@ -321,13 +340,13 @@ Three disconnect paths exist:
 The client sends a Disconnect message (transport type 0x06). The server immediately cleans up.
 
 ### Timeout Disconnect
-No packets received for ~30 seconds. The server removes the peer.
+No packets received for 45 seconds. The server removes the peer. Messages that are not acknowledged never cause this.
 
-### Kick (BootPlayer)
-The server sends BootPlayer (opcode 0x04) with a reason code, then removes the peer.
+### Kick (Boot)
+The server sends a boot (transport type 0x04) with a reason code. The client answers with its own disconnect.
 
 ### Server Shutdown
-The server sends a ConnectAck (transport type 0x05) with `status = 0x00` to each connected peer, then sends a final GameSpy heartbeat with `\final\` to all master servers.
+The server sends a last GameSpy heartbeat with `\statechanged\1` to all master servers, and a disconnect (transport type 0x05) with its own ID, 1, to each connected peer. That has the next number of the connection's own messages and is repeated until acknowledged. The client goes back to its menu at once and answers with its own disconnect. The server waits for the answers, 15 seconds at most.
 
 ---
 

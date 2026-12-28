@@ -1,8 +1,6 @@
-# Stream Primitives — Clean Room Specification
+# Stream Primitives — Specification
 
 Specification of the serialization primitives used in Bridge Commander's multiplayer protocol: the buffer stream, bit packing, CompressedFloat16 (CF16), and CompressedVector3/4 types.
-
-**Clean room statement**: This specification describes wire format behavior as observable from network packet captures and the game's shipped scripting API. No binary addresses, memory offsets, or decompiled code are referenced.
 
 **Implementation criticality**: These primitives underpin ALL wire formats in the protocol. Incorrect implementation of CF16 or bit packing will cause deserialization failures across every opcode that uses them.
 

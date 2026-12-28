@@ -33,6 +33,9 @@ void bc_net_shutdown(void);
 /* Create and bind a non-blocking UDP socket */
 bool bc_socket_open(bc_socket_t *sock, u16 port);
 
+/* The same on one of this computer's addresses, in network byte order. */
+bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port);
+
 /* Close a socket */
 void bc_socket_close(bc_socket_t *sock);
 

@@ -2,82 +2,127 @@
   {
     "format": "base",
     "name": "Hull",
-    "max_condition": 14000
+    "max_condition": 24000,
+    "part": 1
   },
   {
     "format": "base",
     "name": "Shield Generator",
-    "max_condition": 10000
+    "max_condition": 12000,
+    "part": 2,
+    "normal_power": 400
   },
   {
     "format": "power",
     "name": "Power Plant",
-    "max_condition": 8000
+    "max_condition": 6000,
+    "part": 3
   },
   {
     "format": "powered",
     "name": "Disruptor Beam",
-    "max_condition": 5000,
+    "max_condition": 1400,
     "normal_power": 100,
     "children": [
       {
-        "name": "Disruptor"
+        "name": "Disruptor",
+        "part": 5
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 4
   },
   {
     "format": "powered",
     "name": "Disruptor Cannons",
-    "max_condition": 5000,
+    "max_condition": 3600,
     "normal_power": 200,
     "children": [
       {
-        "name": "Star Cannon 1"
+        "name": "Port Cannon 1",
+        "part": 7
       },
       {
-        "name": "Port Cannon 1"
+        "name": "Port Cannon 2",
+        "part": 8
       },
       {
-        "name": "Star Cannon 2"
+        "name": "Star Cannon 1",
+        "part": 9
       },
       {
-        "name": "Port Cannon 2"
+        "name": "Star Cannon 2",
+        "part": 10
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 6
   },
   {
     "format": "powered",
     "name": "Torpedoes",
-    "max_condition": 5000,
+    "max_condition": 6000,
     "normal_power": 150,
     "children": [
       {
-        "name": "Forward Torpedo"
+        "name": "Forward Torpedo",
+        "part": 12
       },
       {
-        "name": "Aft Torpedo"
+        "name": "Aft Torpedo",
+        "part": 13
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 11
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
-    "max_condition": 3000,
+    "max_condition": 3200,
     "normal_power": 300,
     "children": [
       {
         "name": "Port Impulse",
-        "max_condition": 3000.0
+        "max_condition": 2200.0,
+        "part": 15,
+        "position": [
+          -4.68,
+          -1.4,
+          0.04
+        ],
+        "radius": 0.23,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -4.68,
+          -1.4,
+          0.04
+        ]
       },
       {
         "name": "Starboard Impulse",
-        "max_condition": 3000.0
+        "max_condition": 2200.0,
+        "part": 16,
+        "position": [
+          4.68,
+          -1.4,
+          0.04
+        ],
+        "radius": 0.23,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          4.68,
+          -1.4,
+          0.04
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 14
   },
   {
     "format": "powered",
@@ -87,54 +132,92 @@
     "children": [
       {
         "name": "Port Warp",
-        "max_condition": 4000.0
+        "max_condition": 4000.0,
+        "part": 18,
+        "position": [
+          -4.7,
+          0.6,
+          0.066
+        ],
+        "radius": 1.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          -4.7,
+          0.6,
+          0.066
+        ]
       },
       {
         "name": "Starboard Warp",
-        "max_condition": 4000.0
+        "max_condition": 4000.0,
+        "part": 19,
+        "position": [
+          4.7,
+          0.6,
+          0.066
+        ],
+        "radius": 1.5,
+        "disabled_pct": 0.5,
+        "is_targetable": true,
+        "repair_complexity": 3.0,
+        "damage_point": [
+          4.7,
+          0.6,
+          0.066
+        ]
       }
     ],
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 17
   },
   {
     "format": "powered",
     "name": "Cloaking Device",
-    "max_condition": 7000,
+    "max_condition": 3000,
     "normal_power": 1000,
-    "power_mode": 2
+    "power_mode": 2,
+    "part": 20
   },
   {
     "format": "powered",
     "name": "Sensor Array",
-    "max_condition": 8000,
+    "max_condition": 10000,
     "normal_power": 200,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 21
   },
   {
     "format": "powered",
     "name": "Engineering",
-    "max_condition": 8000,
+    "max_condition": 1000,
     "normal_power": 1,
-    "power_mode": 0
+    "power_mode": 0,
+    "part": 22
   },
   {
     "format": "base",
     "name": "Bridge",
-    "max_condition": 10000
+    "max_condition": 14000,
+    "part": 23
   },
   {
     "format": "powered",
     "name": "Tractors",
-    "max_condition": 3000,
+    "max_condition": 2000,
     "normal_power": 800,
     "children": [
       {
-        "name": "Aft Tractor"
+        "name": "Aft Tractor",
+        "part": 25
       },
       {
-        "name": "Forward Tractor"
+        "name": "Forward Tractor",
+        "part": 26
       }
     ],
-    "power_mode": 1
+    "power_mode": 1,
+    "part": 24
   }
 ]

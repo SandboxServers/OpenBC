@@ -1,12 +1,12 @@
 # OpenBC -- Open Bridge Commander
 
-A clean-room, open-source reimplementation of Star Trek: Bridge Commander (2002).
+An open-source reimplementation of Star Trek: Bridge Commander (2002).
 
 Phase 1 server complete. Stock BC 1.1 clients connect and play.
 
 ## What Is OpenBC?
 
-OpenBC is a from-scratch reimplementation of Star Trek: Bridge Commander in portable C. The goal is a fully playable game -- server, client, and mod support -- built entirely from clean-room reverse engineering. No original source code is used.
+OpenBC is a from-scratch reimplementation of Star Trek: Bridge Commander in portable C. The goal is a fully playable game -- server, client, and mod support -- written from scratch. No original source code is used.
 
 This is not a wrapper, proxy, or compatibility layer around the original engine. OpenBC is a new implementation that speaks the same wire protocol. Stock BC 1.1 clients connect to an OpenBC server today, with no modifications needed. The future game client will load textures, sounds, and models from a legitimate BC install but run on a modern engine.
 
@@ -88,16 +88,20 @@ Run the server:
 
 Options:
   -p <port>          Listen port (default: 22101)
+  --bind <address>   Listen on this address of the PC only (default: all of them)
   -n <name>          Server name (default: "OpenBC Server")
   -m <mode>          Game mode
   --system <n>       Star system index 1-9 (default: 1)
   --max <n>          Max players (default: 6)
   --time-limit <n>   Time limit in minutes
-  --frag-limit <n>   Frag/kill limit
+  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
+  --frag-limit <n>   Points that end the round, in ten thousands (as stock)
+  --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
-  --friendly-fire    Enable friendly fire
-  --no-friendly-fire Disable friendly fire (default)
+  --friendly-fire    No effect: in the original teammates can always be hurt
+  --no-friendly-fire No effect
+  --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating
@@ -271,7 +275,7 @@ Contributions are welcome. The most useful things right now:
 - **Data files**: Ship stats, map definitions, game rule sets
 - **Code review**: Protocol correctness, edge cases, platform compatibility
 
-**Clean room requirement:** This is a clean-room reimplementation. All protocol knowledge must come from observable wire behavior (packet captures, behavioral observation) and the docs in `docs/` -- never from decompiled or original source code. Do not reference disassembly output, binary addresses, or decompiled pseudocode in issues, PRs, or comments. See `CLAUDE.md` for the full clean room rules and legal basis.
+**Sources:** Say where a protocol or game rule comes from: a packet capture, a measurement on the original game, a game script or the docs in `docs/`. Write your own code; do not paste original or decompiled code into the repository, issues or PRs.
 
 **Code style:** Builds must pass with zero warnings under `-Wall -Wextra -Wpedantic`. Run `make test` before submitting.
 
@@ -305,13 +309,11 @@ TOML mission files with C handler DLLs per episode. Bridge interiors, NIF animat
 
 ## Related Projects
 
-- [STBC-Dedicated-Server](https://github.com/cadacious/STBC-Dedicated-Server) -- Functional DDraw proxy dedicated server used for packet capture and protocol verification. Behavioral observations feed directly into OpenBC's clean-room documentation.
+- [STBC-Dedicated-Server](https://github.com/cadacious/STBC-Dedicated-Server) -- Functional DDraw proxy dedicated server used for packet capture and protocol verification. Observations feed directly into OpenBC's documentation.
 
-## Legal Basis
+## Legal
 
-OpenBC is a clean-room reimplementation of the Bridge Commander multiplayer protocol, created for interoperability. No copyrighted code or assets are distributed. The server ships with zero original STBC content.
-
-Legal precedent for clean-room reimplementation: *Oracle America v. Google* (2021, U.S. Supreme Court), *Sega v. Accolade* (1992, 9th Circuit), EU Software Directive Article 6.
+OpenBC is an independent reimplementation of the Bridge Commander multiplayer protocol, created for interoperability. No copyrighted code or assets are distributed. The server ships with zero original STBC content.
 
 Star Trek, Bridge Commander, and related marks are trademarks of CBS Studios and Paramount Global. This project is not affiliated with or endorsed by the trademark holders.
 

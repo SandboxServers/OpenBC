@@ -1,8 +1,6 @@
-# Shield System — Clean Room Specification
+# Shield System — Specification
 
 Behavioral specification of the Bridge Commander shield system. Describes the 6-facing directional shield model, recharge mechanics, power interaction, and network serialization.
-
-**Clean room statement**: This specification is derived from observable behavior, network packet captures, the game's shipped Python scripting API, and hardpoint script analysis. No binary addresses, memory offsets, or decompiled code are referenced.
 
 ---
 
@@ -180,6 +178,11 @@ else:
     return 0.0                                    # all power consumed
 ```
 
+**Measured on the original dedicated server (2026-12-26)**: at full power each
+facing gains `0.85 * chargePerSecond` a second, in steps of about 0.6 s, whether or
+not other facings are full. What a full facing cannot take is lost. The notes
+below on redistribution do not match this; the server follows the measurement.
+
 **Key details**:
 - `powerBudget` is an energy allocation from the power system, NOT frame time
 - `chargePerSecond` is the conversion factor from energy to shield HP
@@ -196,15 +199,17 @@ Shield recharge does NOT run every frame. Instead, it runs through the event/tim
 3. The recharge tick fires periodically; each tick calls the per-facing recharge formula
 4. Power redistribution across facings happens within a single tick — facings that are full give their excess budget to facings that need it
 
-### Recharge Gate Conditions
+### Recharge While the Shields Are Off
 
-Shield recharge requires all of the following:
-1. **Shield subsystem exists** on the ship
-2. **Shield subsystem is enabled** (not disabled by cloaking or other effects)
-3. **Shield subsystem is not destroyed** (HP > 0)
-4. **Power is available** (subsystem power level > 0)
+| Generator | Shields | What happens |
+|-----------|---------|--------------|
+| Works | On | Each facing charges with the power it received, times 0.85. With the slider at 0 nothing |
+| Works | Off (switch, alert level, cloak) | Each facing charges from the batteries, see below |
+| Disabled | Either | All facings drop to 0, and no power is drawn |
 
-If any condition fails, shields do not recharge.
+Off, each facing gains `chargePerSecond` (without the 0.85) every 0.66 s: 1.5 times `chargePerSecond` in a second, 1.8 times as fast as raised shields at full power. The shields still stop nothing. The power is a sixth of the shields' normal power for each facing, from the main battery first, then the backup; a facing gives back what it has no room for. The slider does not matter.
+
+For a player's ship on a host the charge is always in full, also when the batteries are empty. A ship without a player gets only what the batteries hold.
 
 ---
 
@@ -233,7 +238,7 @@ Shield behavior during cloak transitions:
 1. When cloaking begins, a **delayed disable** is scheduled
 2. The delay equals the CloakingSubsystem's ShieldDelay parameter (default: 1.0 second)
 3. During this delay window, shields are still active (the ship can take shield-absorbed hits while cloaking)
-4. After the delay, the shield subsystem is disabled: no absorption, no recharge, hidden visually
+4. After the delay, the shield subsystem is off: no absorption, hidden visually. It charges from the batteries from the start of the cloak on
 5. **Shield HP is preserved** — the values are NOT zeroed, the subsystem is simply turned off
 
 ### Decloaking (shields come back)
@@ -245,8 +250,8 @@ Shield behavior during cloak transitions:
 
 ### Summary
 
-- During cloak: shields are functionally disabled (no absorption, no recharge)
-- Shield HP values are preserved through the cloak/decloak cycle
+- During cloak: shields absorb nothing, but charge from the batteries
+- Shield HP is not lost in the cloak/decloak cycle
 - There is a brief window (ShieldDelay seconds) at both ends of the transition where the cloaking/decloaking state doesn't match the shield state
 
 See [cloaking-system.md](cloaking-system.md) for the full cloaking state machine.

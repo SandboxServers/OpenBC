@@ -84,7 +84,7 @@ static void test_kill_all_servers(void)
 #else
     for (int i = 0; i < g_server_count; i++) {
         if (g_server_pids[i] > 0) {
-            kill(g_server_pids[i], SIGTERM);
+            kill(g_server_pids[i], SIGKILL);
             waitpid(g_server_pids[i], NULL, 0);
             g_server_pids[i] = -1;
         }
@@ -137,6 +137,12 @@ static void test_server_registry_remove(pid_t pid)
 /* Forward declarations */
 static void test_server_stop(bc_test_server_t *srv);
 
+/* The mission the next servers play; NULL for the server's own choice. */
+static const char *g_test_server_mission = NULL;
+
+/* More arguments for the next servers, up to the first NULL. */
+static const char *g_test_server_args[8];
+
 /* Start server with manifest for real checksum validation. */
 static bool test_server_start(bc_test_server_t *srv, u16 port,
                                const char *manifest_path)
@@ -148,8 +154,14 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u.log"
-             " --no-master -p %u",
-             manifest_path, port, port);
+             " --no-master --bind 127.0.0.1 -p %u%s%s",
+             manifest_path, port, port,
+             g_test_server_mission ? " -m " : "",
+             g_test_server_mission ? g_test_server_mission : "");
+    for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
+        size_t used = strlen(cmd);
+        snprintf(cmd + used, sizeof(cmd) - used, " %s", g_test_server_args[i]);
+    }
 
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
@@ -177,22 +189,20 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     }
     if (pid == 0) {
         /* Child: exec the server */
+        const char *args[24] = { "build/openbc-server", "-vv", "--log-file", arg_logfile,
+                                 "--no-master", "--bind", "127.0.0.1", "-p", arg_port };
+        int n = 9;
         if (manifest_path) {
-            execl("build/openbc-server", "build/openbc-server",
-                  "--manifest", manifest_path,
-                  "-vv",
-                  "--log-file", arg_logfile,
-                  "--no-master",
-                  "-p", arg_port,
-                  (char *)NULL);
-        } else {
-            execl("build/openbc-server", "build/openbc-server",
-                  "-vv",
-                  "--log-file", arg_logfile,
-                  "--no-master",
-                  "-p", arg_port,
-                  (char *)NULL);
+            args[n++] = "--manifest";
+            args[n++] = manifest_path;
         }
+        if (g_test_server_mission) {
+            args[n++] = "-m";
+            args[n++] = g_test_server_mission;
+        }
+        for (int i = 0; i < 8 && g_test_server_args[i]; i++)
+            args[n++] = g_test_server_args[i];
+        execv(args[0], (char *const *)args);
         _exit(1);
     }
 
@@ -256,6 +266,8 @@ static void test_server_stop(bc_test_server_t *srv)
 
     if (srv->pid > 0) {
         kill(srv->pid, SIGTERM);
+        usleep(50000);
+        kill(srv->pid, SIGTERM);    /* do not wait for clients that are gone */
         waitpid(srv->pid, NULL, 0);
         srv->pid = -1;
     }
@@ -265,12 +277,31 @@ static void test_server_stop(bc_test_server_t *srv)
 
 /* --- Test client --- */
 
+/* Called once for every fresh game message a client accepts, in arrival order,
+ * including messages the connect and drain helpers would otherwise discard. */
+typedef void (*tc_msg_hook_t)(void *ctx, const u8 *payload, int len);
+
+/* Reliable counters are 8 bits on the wire, so the window must stay well under
+ * 256 or a legitimately reused counter would look like a duplicate. */
+#define TC_SEEN_WINDOW 64
+
 typedef struct {
     bc_socket_t  sock;
     bc_addr_t    server_addr;
     u8           slot;
     u16          seq_out;    /* Next outgoing reliable seq counter */
-    u16          seq_in;     /* Track incoming for duplicate detection */
+    u16          seen_seq[TC_SEEN_WINDOW]; /* Recent incoming reliable seqs */
+    int          seen_count; /* Total recorded; ring index is count % window */
+    int          dup_count;  /* Retransmitted reliables ignored */
+    /* Players the server has introduced, by wire slot (type 0x00 messages) */
+    char         known[16][32];
+    int          introductions[16];
+    int          goodbyes[16];     /* of other players, by number */
+    int          thrown_out[16];   /* other players sent away: the reason */
+    u8           number;           /* ours, from the server */
+    int          strangers;  /* 0x17 joins naming a player not yet introduced */
+    bool         skip_game_acks, skip_identity_acks;
+    int          boot_reason;      /* sent away: the reason, else 0 */
     char         name[32];
     u8           recv_buf[2048];
     int          recv_len;
@@ -279,6 +310,8 @@ typedef struct {
     bc_packet_t  cached_pkt;
     int          cached_idx;   /* Next message index to check */
     bool         has_cached;
+    tc_msg_hook_t on_msg;    /* Optional observer, see tc_msg_hook_t */
+    void        *on_msg_ctx;
 } bc_test_client_t;
 
 /* Internal: send a raw packet (encrypt + send) */
@@ -318,22 +351,107 @@ static void tc_send_ack(bc_test_client_t *c, u16 seq)
     if (len > 0) tc_send_raw(c, pkt, len);
 }
 
+/* Internal: ACK a message below type 0x32; those are counted separately. */
+static void tc_send_low_ack(bc_test_client_t *c, u16 counter)
+{
+    u8 pkt[16];
+    int len = bc_client_build_ack(pkt, sizeof(pkt), c->slot,
+                                  counter, 0x02);
+    if (len > 0) tc_send_raw(c, pkt, len);
+}
+
+/* Internal: [flags][counter][00][wire slot][ip:4][name utf-16, zero ended] */
+static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
+{
+    int n = 0;
+    if (len < 10 || p[3] >= 16) return;
+    c->introductions[p[3]]++;
+    for (int i = 8; i + 1 < len && p[i] != 0 && n < 31; i += 2)
+        c->known[p[3]][n++] = (char)p[i];
+    c->known[p[3]][n] = '\0';
+}
+
+/* Internal: record an incoming reliable seq. Returns false if already seen. */
+static bool tc_note_reliable(bc_test_client_t *c, u16 seq)
+{
+    int n = c->seen_count < TC_SEEN_WINDOW ? c->seen_count : TC_SEEN_WINDOW;
+    for (int i = 0; i < n; i++) {
+        if (c->seen_seq[i] == seq) {
+            c->dup_count++;
+            return false;
+        }
+    }
+    c->seen_seq[c->seen_count % TC_SEEN_WINDOW] = seq;
+    c->seen_count++;
+    return true;
+}
+
+/* Internal: the single entry point for every received transport message.
+ * ACKs reliables (repeats too: the first ACK may have been lost), drops
+ * repeated reliables, and shows fresh game payloads to the observer.
+ * Returns true if the message carries a fresh game payload. */
+static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
+{
+    if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
+        if (!c->skip_game_acks) tc_send_ack(c, msg->seq);
+        if (!tc_note_reliable(c, msg->seq)) return false;
+    }
+    if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len > 2) {
+        if (!c->skip_identity_acks) tc_send_low_ack(c, (u16)(msg->payload[1] |
+                                                       (msg->payload[2] << 8)));
+        tc_note_identity(c, msg->payload, msg->payload_len);
+        return false;
+    }
+    if (msg->type == BC_TRANSPORT_CONNECT || msg->type == BC_TRANSPORT_BOOT ||
+        msg->type == BC_TRANSPORT_CONNECT_ACK) {
+        if (msg->payload_len >= 3)
+            tc_send_low_ack(c, (u16)(msg->payload[1] | (msg->payload[2] << 8)));
+        if (msg->type == BC_TRANSPORT_CONNECT && msg->payload_len >= 4) {
+            c->number = msg->payload[3];
+            c->slot = (u8)(c->number - BC_DIR_CLIENT);      /* how packets begin */
+        }
+        if (msg->type == BC_TRANSPORT_BOOT && msg->payload_len >= 5) {
+            if (msg->payload[4] == c->number) c->boot_reason = msg->payload[3];
+            else if (msg->payload[4] < 16) c->thrown_out[msg->payload[4]] = msg->payload[3];
+        }
+        if (msg->type == BC_TRANSPORT_CONNECT_ACK && msg->payload_len >= 4 &&
+            msg->payload[3] < 16)
+            c->goodbyes[msg->payload[3]]++;
+        return false;
+    }
+    if (msg->type == BC_TRANSPORT_RELIABLE && msg->payload_len >= 18 &&
+        msg->payload[0] == BC_OP_DELETE_PLAYER_UI && msg->payload[5] == 0xF1 &&
+        (msg->payload[17] >= 16 || c->introductions[msg->payload[17]] == 0))
+        c->strangers++;
+    if (msg->type == BC_TRANSPORT_ACK || msg->payload_len <= 0) return false;
+    /* Keepalive with a small payload carries no game opcode */
+    if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len <= 2)
+        return false;
+
+    /* Only type 0x32 carries game messages, and the harness does not
+     * reassemble fragments, so neither of the others reaches the observer. */
+    if (c->on_msg && msg->type == BC_TRANSPORT_RELIABLE &&
+        !(msg->flags & BC_RELIABLE_FLAG_FRAGMENT))
+        c->on_msg(c->on_msg_ctx, msg->payload, msg->payload_len);
+    return true;
+}
+
 /* Build a real checksum response from scanned directory data.
  * Handles rounds 0-3 (non-recursive and recursive). */
 static int tc_build_real_checksum(u8 *buf, int buf_size, u8 round,
                                     const bc_client_dir_scan_t *scan)
 {
-    /* ref_hash = dir_hash for consistency with real BC client */
+    const u32 version = string_hash("60");    /* sent with round 0 */
     if (round == 2 && scan->subdir_count > 0) {
         return bc_client_build_checksum_resp_recursive(
             buf, buf_size, round,
-            scan->dir_hash, scan->dir_hash,
+            version, scan->dir_hash,
             scan->files, scan->file_count,
             scan->subdirs, scan->subdir_count);
     }
     return bc_client_build_checksum_resp(
         buf, buf_size, round,
-        scan->dir_hash, scan->dir_hash,
+        version, scan->dir_hash,
         scan->files, scan->file_count);
 }
 
@@ -345,12 +463,10 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
 {
     bc_transport_msg_t *found = NULL;
     for (int i = 0; i < parsed->msg_count; i++) {
-        if (parsed->msgs[i].type == BC_TRANSPORT_RELIABLE &&
-            (parsed->msgs[i].flags & 0x80)) {
-            tc_send_ack(c, parsed->msgs[i].seq);
-            if (!found && parsed->msgs[i].payload_len > 0)
-                found = &parsed->msgs[i];
-        }
+        bc_transport_msg_t *msg = &parsed->msgs[i];
+        if (tc_accept(c, msg) && !found &&
+            msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80))
+            found = msg;
     }
     return found;
 }
@@ -359,11 +475,14 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
  * Connect -> ConnectAck (batched with ChecksumReq round 0) -> keepalive name
  * -> 4 more checksum rounds -> receive Settings/GameInit -> send 0x2A ->
  * receive MissionInit. */
-static bool test_client_connect(bc_test_client_t *c, u16 port,
-                                 const char *name, u8 slot,
-                                 const char *game_dir)
+static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
+                                         const char *name, u8 slot,
+                                         const char *game_dir,
+                                         tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
+    c->on_msg = on_msg;
+    c->on_msg_ctx = ctx;
     c->slot = slot;
     c->seq_out = 0;
     strncpy(c->name, name, sizeof(c->name) - 1);
@@ -403,7 +522,7 @@ static bool test_client_connect(bc_test_client_t *c, u16 port,
     }
 
     /* 3. Send keepalive with name */
-    len = bc_client_build_keepalive_name(pkt, sizeof(pkt), slot,
+    len = bc_client_build_keepalive_name(pkt, sizeof(pkt), c->slot,
                                           htonl(0x7F000001), name);
     if (len > 0) tc_send_raw(c, pkt, len);
 
@@ -482,7 +601,7 @@ static bool test_client_connect(bc_test_client_t *c, u16 port,
             }
 
             resp_len = tc_build_real_checksum(resp, sizeof(resp),
-                                               (u8)round, &scan);
+                                               req.round, &scan);
         } else {
             /* Final round: send empty response */
             resp_len = bc_client_build_checksum_final(resp, sizeof(resp), 0);
@@ -513,13 +632,11 @@ static bool test_client_connect(bc_test_client_t *c, u16 port,
 
         for (int i = 0; i < parsed.msg_count; i++) {
             bc_transport_msg_t *msg = &parsed.msgs[i];
-            if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
-                tc_send_ack(c, msg->seq);
-                if (msg->payload_len > 0) {
-                    u8 op = msg->payload[0];
-                    if (op == BC_OP_SETTINGS) got_settings = true;
-                    if (op == BC_OP_GAME_INIT) got_gameinit = true;
-                }
+            if (tc_accept(c, msg) &&
+                msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
+                u8 op = msg->payload[0];
+                if (op == BC_OP_SETTINGS) got_settings = true;
+                if (op == BC_OP_GAME_INIT) got_gameinit = true;
             }
         }
         if (got_settings && got_gameinit) break;
@@ -550,11 +667,10 @@ static bool test_client_connect(bc_test_client_t *c, u16 port,
 
         for (int i = 0; i < parsed.msg_count; i++) {
             bc_transport_msg_t *msg = &parsed.msgs[i];
-            if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
-                tc_send_ack(c, msg->seq);
-                if (msg->payload_len > 0 && msg->payload[0] == BC_MSG_MISSION_INIT)
-                    got_mission = true;
-            }
+            if (tc_accept(c, msg) &&
+                msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80) &&
+                msg->payload[0] == BC_MSG_MISSION_INIT)
+                got_mission = true;
         }
         if (got_mission) break;
     }
@@ -566,6 +682,15 @@ static bool test_client_connect(bc_test_client_t *c, u16 port,
 
     c->connected = true;
     return true;
+}
+
+/* Connect without observing messages. */
+static bool __attribute__((unused)) test_client_connect(bc_test_client_t *c,
+                                 u16 port, const char *name, u8 slot,
+                                 const char *game_dir)
+{
+    return test_client_connect_observed(c, port, name, slot, game_dir,
+                                        NULL, NULL);
 }
 
 /* Send a reliable game payload (wrap in client transport, encrypt, send). */
@@ -599,18 +724,7 @@ static const u8 *tc_scan_cached(bc_test_client_t *c, int *out_len)
     while (c->cached_idx < c->cached_pkt.msg_count) {
         bc_transport_msg_t *msg = &c->cached_pkt.msgs[c->cached_idx++];
 
-        /* Auto-ACK reliable messages (type 0x32 with flags & 0x80) */
-        if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
-            tc_send_ack(c, msg->seq);
-        }
-
-        /* Skip ACKs and keepalives without payload */
-        if (msg->type == BC_TRANSPORT_ACK) continue;
-        if (msg->payload_len == 0) continue;
-
-        /* Skip keepalives (type 0x00 with small payload, no game opcode) */
-        if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len <= 2)
-            continue;
+        if (!tc_accept(c, msg)) continue;
 
         /* Return this game message */
         *out_len = msg->payload_len;
@@ -654,10 +768,15 @@ static const u8 *test_client_recv_msg(bc_test_client_t *c, int *out_len,
     return NULL;
 }
 
-/* Drain all pending messages (auto-ACKs reliables). Clears cached state. */
+/* Drain all pending messages (auto-ACKs reliables), including any still
+ * unread in the cached packet. */
+__attribute__((unused))
 static void test_client_drain(bc_test_client_t *c, int timeout_ms)
 {
-    c->has_cached = false;
+    if (c->has_cached) {
+        int ignored = 0;
+        while (tc_scan_cached(c, &ignored)) { }
+    }
 
     u32 start = bc_ms_now();
     while ((int)(bc_ms_now() - start) < timeout_ms) {
@@ -667,11 +786,8 @@ static void test_client_drain(bc_test_client_t *c, int timeout_ms)
         if (!bc_transport_parse(c->recv_buf, c->recv_len, &parsed))
             continue;
 
-        for (int i = 0; i < parsed.msg_count; i++) {
-            if (parsed.msgs[i].type == BC_TRANSPORT_RELIABLE &&
-                (parsed.msgs[i].flags & 0x80))
-                tc_send_ack(c, parsed.msgs[i].seq);
-        }
+        for (int i = 0; i < parsed.msg_count; i++)
+            tc_accept(c, &parsed.msgs[i]);
     }
 }
 
@@ -735,6 +851,7 @@ static bool test_client_expect_bytes(bc_test_client_t *c, u8 opcode,
     return true;
 }
 
+__attribute__((unused))
 static void test_client_disconnect(bc_test_client_t *c)
 {
     if (c->connected) {

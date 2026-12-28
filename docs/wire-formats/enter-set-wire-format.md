@@ -2,8 +2,6 @@
 
 Wire format specification for the EnterSet message in Bridge Commander multiplayer, documented from network packet captures and the game's shipped Python scripting API.
 
-**Clean room statement**: This document contains no decompiled code, no binary addresses, no internal memory offsets, and no handler function names. All formats are derived from observable wire data, protocol structure analysis, and the public SWIG scripting API.
-
 ---
 
 ## Overview
@@ -68,7 +66,7 @@ Source: `scripts/Multiplayer/SpeciesToSystem.py` (shipped with the game). Custom
 
 When the host receives an EnterSet message:
 
-1. **Look up the ship** by `objectID`. If not found, send an ObjNotFound (0x1D) response back to the originating client connection and stop. (Note: EnterSet is Client → Host, so the "source" here is the client that sent the message, not the host. The host should direct the recovery response to that client.)
+1. **Look up the ship** by `objectID`. If it is not known, ask for it with RequestObj (0x1E).
 
 2. **Validate**: the ship must have a warp engine subsystem AND must not currently be mid-warp-transition.
 
@@ -91,7 +89,7 @@ A client sends 0x1F when its local ship changes Set membership during an in-syst
 1. Ship's warp engine is in-flight (warp state flag is non-zero)
 2. Current Set name != default space Set name
 
-If the warp engine is NOT active (unexpected set change), the client sends 0x1D (ObjNotFound) instead, which triggers a recovery sequence.
+When a ship enters a set without warping, which is what every spawn does, the host sends 0x1D (VerifyObject) instead.
 
 The message is sent to the "NoMe" network group (all peers except self).
 
@@ -112,6 +110,6 @@ The message is sent to the "NoMe" network group (all peers except self).
 
 ## Related Documents
 
-- **[objnotfound-requestobj-wire-format.md](objnotfound-requestobj-wire-format.md)** — Opcodes 0x1D and 0x1E: object recovery protocol
+- **[objnotfound-requestobj-wire-format.md](objnotfound-requestobj-wire-format.md)** — Opcodes 0x1D and 0x1E: how a client gets a ship it missed
 - **[objcreate-wire-format/](objcreate-wire-format/)** — Object creation wire format (response to 0x1E)
 - **[../protocol/protocol-reference.md](../protocol/protocol-reference.md)** — Complete opcode table

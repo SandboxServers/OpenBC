@@ -1,13 +1,13 @@
 {
-  "id": "mission3",
+  "id": "mission5",
   "name": "Defenders vs Attackers",
   "description": "Two-team objective mode. Attackers must destroy the starbase. Defenders win if time runs out or attackers are eliminated.",
-  "script": "Multiplayer.Episode.Mission3.Mission3",
+  "script": "Multiplayer.Episode.Mission5.Mission5",
   "teams": true,
   "team_count": 2,
   "team_names": [
-    "Federation",
-    "Non-Federation"
+    "Attackers",
+    "Defenders"
   ],
   "has_objective": true,
   "objective": "destroy_starbase",

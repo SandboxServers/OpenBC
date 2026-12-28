@@ -18,9 +18,10 @@
  */
 #define BC_TRANSPORT_KEEPALIVE     0x00
 #define BC_TRANSPORT_ACK           0x01
+#define BC_TRANSPORT_NOTHING       0x02  /* Sent when idle: this byte, no length */
 #define BC_TRANSPORT_CONNECT       0x03
-#define BC_TRANSPORT_CONNECT_DATA  0x04
-#define BC_TRANSPORT_CONNECT_ACK   0x05
+#define BC_TRANSPORT_BOOT          0x04  /* [reason][player ID]: that player is out */
+#define BC_TRANSPORT_CONNECT_ACK   0x05  /* In truth the goodbye: [player ID][ip:4], 1 = the host */
 #define BC_TRANSPORT_DISCONNECT    0x06
 #define BC_TRANSPORT_RELIABLE      0x32  /* Reliable data envelope */
 
@@ -32,8 +33,7 @@
 #define BC_OP_GAME_INIT            0x01  /* Game initialization data */
 #define BC_OP_OBJ_CREATE           0x02  /* Object creation (single player) */
 #define BC_OP_OBJ_CREATE_TEAM      0x03  /* Object creation with team assignment */
-#define BC_OP_BOOT_PLAYER          0x04  /* Kick a player */
-/* 0x05 does not exist (skipped in jump table) */
+/* 0x04 and 0x05 do not exist: no client handles them. See BC_TRANSPORT_BOOT. */
 #define BC_OP_PYTHON_EVENT         0x06  /* Python event dispatch */
 #define BC_OP_START_FIRING         0x07  /* Weapon start firing */
 #define BC_OP_STOP_FIRING          0x08  /* Weapon stop firing */
@@ -54,10 +54,10 @@
 #define BC_OP_DELETE_PLAYER_UI     0x17  /* Delete player UI elements */
 #define BC_OP_DELETE_PLAYER_ANIM   0x18  /* Delete player animations */
 #define BC_OP_TORPEDO_FIRE         0x19  /* Torpedo fired */
-#define BC_OP_BEAM_FIRE            0x1A  /* Beam weapon fired */
+#define BC_OP_PULSE_FIRE            0x1A  /* Pulse weapon fired: a bolt that flies */
 #define BC_OP_TORP_TYPE_CHANGE     0x1B  /* Torpedo type changed */
 #define BC_OP_STATE_UPDATE         0x1C  /* Ship state update (position, orientation, etc.) */
-#define BC_OP_OBJ_NOT_FOUND        0x1D  /* Object not found response */
+#define BC_OP_VERIFY_OBJECT        0x1D  /* This ship is in the game: ask if you lack it */
 #define BC_OP_REQUEST_OBJ          0x1E  /* Request object data */
 #define BC_OP_ENTER_SET            0x1F  /* Enter game set (scene) */
 /* 0x20-0x28 are NetFile opcodes, not game opcodes */
@@ -69,8 +69,8 @@
  */
 #define BC_OP_CHECKSUM_REQ         0x20  /* Server requests file checksums */
 #define BC_OP_CHECKSUM_RESP        0x21  /* Client responds with checksums */
-#define BC_OP_VERSION_MISMATCH     0x22  /* Version string mismatch */
-#define BC_OP_SYS_CHECKSUM_FAIL    0x23  /* System checksum validation failed */
+#define BC_OP_SYS_CHECKSUM_FAIL    0x22  /* Refused: this file differs [len:u16][path] */
+#define BC_OP_VERSION_MISMATCH     0x23  /* Refused: the host has version [len:u16][text] */
 #define BC_OP_FILE_TRANSFER        0x25  /* File transfer data */
 #define BC_OP_FILE_TRANSFER_ACK    0x27  /* File transfer acknowledgment */
 #define BC_OP_UNKNOWN_28           0x28  /* Unknown NetFile opcode */
@@ -102,7 +102,7 @@
 #define BC_DIRTY_SPEED             0x10  /* CompressedFloat16 (2 bytes) */
 #define BC_DIRTY_SUBSYSTEM_STATES  0x20  /* Round-robin subsystem health */
 #define BC_DIRTY_CLOAK_STATE       0x40  /* u8 cloak on/off */
-#define BC_DIRTY_WEAPON_STATES     0x80  /* Round-robin weapon health */
+#define BC_DIRTY_POWER             0x80  /* The owner's power settings */
 
 /* === Subsystem Indices ===
  * Fixed indices for ship subsystems (used in subsystem status messages).

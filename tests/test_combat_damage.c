@@ -1,16 +1,17 @@
 /*
  * test_combat_damage.c — Regression tests for issue #87
  *
- * Verifies the three structural fixes to bc_combat_apply_damage:
+ * and what weapons do once they are through the shields.
  *
- *   A. Subsystems absorb BEFORE hull (ordering fix).
- *      Old: hull took full overflow; subsystems took overflow*0.5 additionally.
- *      New: subsystems absorb from overflow first; hull gets the remainder.
+ *   A. The hull and every subsystem hit each take the full damage; neither
+ *      shields the other. #87 had subsystems absorb first and the hull take the
+ *      rest, but the captured stock collisions (test_collision_damage.c) hurt
+ *      both in full. The ship is lost with its first critical system.
  *
  *   B. Full per-contact damage to each hit subsystem (no 0.5x multiplier),
  *      and no 25% propagation to parent containers.
  *
- *   C. search_radius parameter expands each subsystem's effective AABB radius
+ *   C. search_radius parameter scales each subsystem's own radius
  *      for the hit test (was incorrectly used as shield HP multiplier).
  *
  * Test ship: Galaxy-class (species_id=3, loaded from registry).
@@ -28,6 +29,8 @@
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
 #include "openbc/combat.h"
+#include "openbc/hull.h"
+#include "openbc/movement.h"
 #include "openbc/game_builders.h"
 #include <string.h>
 #include <math.h>
@@ -42,55 +45,156 @@ TEST(load_registry)
     ASSERT(bc_registry_load_dir(&g_reg, REGISTRY_DIR));
 }
 
-/*
- * Issue #87-A and #87-B: Ordering fix + full per-contact absorption.
- *
- * Galaxy, shields stripped, impact at Forward Torpedo position [0,-0.25,-0.25]
- * with damage_radius=0.1. Several subsystems are within this radius (4 torpedo
- * tubes at HP=2400 each, Sensor Array at HP=8000, Shield Generator at HP=12000).
- * damage = 3000 HP.
- *
- * OLD (bug): each tube took overflow*0.5 = 1500 HP (survived at 900 HP),
- *            hull took full 3000 HP damage regardless.
- *
- * NEW (fix): each tube absorbs min(3000, 2400) = 2400 HP independently;
- *            combined absorption easily exceeds 3000, so hull takes 0 damage.
- */
-TEST(subsystem_absorbs_full_before_hull)
+static int part_named(const bc_ship_class_t *cls, const char *name)
+{
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (strcmp(cls->subsystems[i].name, name) == 0) return i;
+    return -1;
+}
+
+static void bare_galaxy(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    bc_ship_init(ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) ship->shield_hp[i] = 0.0f;
+}
+
+TEST(hull_and_subsystem_each_take_the_whole_hit)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3); /* Galaxy */
     ASSERT(cls != NULL);
+    int sensor = part_named(cls, "Sensor Array");
+    ASSERT(sensor >= 0);
 
-    /* Locate first torpedo tube (all forward tubes share [0,-0.25,-0.25]) */
-    int torp_ss = -1;
-    for (int i = 0; i < cls->subsystem_count; i++) {
-        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0 &&
-            cls->subsystems[i].radius > 0.0f) {
-            torp_ss = i;
-            break;
-        }
-    }
-    ASSERT(torp_ss >= 0);
+    bc_ship_state_t ship;
+    bare_galaxy(&ship, cls);
+    f32 before = ship.subsystem_hp[sensor];
+    bc_combat_apply_damage(&ship, cls, 3000.0f, 0.1f,
+                           cls->subsystems[sensor].position, false, 1.0f);
+    ASSERT(fabsf(before - ship.subsystem_hp[sensor] - 3000.0f) < 0.01f);
+    ASSERT(fabsf(cls->hull_hp - ship.hull_hp - 3000.0f) < 0.01f);
+}
+
+/* A Galaxy's hull is centred on its stern half, so a shot from ahead still aims
+ * behind the ship's centre. The shields it meets are the forward ones. */
+TEST(weapon_meets_the_shields_that_face_the_shooter)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int core = part_named(cls, "Warp Core");
+    ASSERT(core >= 0);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f };
+    bc_vec3_t aim = cls->subsystems[core].position;
+    ASSERT(aim.y < 0.0f);
 
     bc_ship_state_t ship;
     bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
-    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) ship.shield_hp[i] = 0.0f;
+    f32 full = cls->shield_hp[0];
+    f32 rear = ship.shield_hp[1];
+    f32 core_before = ship.subsystem_hp[core];
 
-    f32 hull_before = ship.hull_hp;
-    bc_vec3_t impact = cls->subsystems[torp_ss].position; /* [0, -0.25, -0.25] */
-    f32 damage = 3000.0f;
+    /* A strong shield stops all of it. */
+    bc_combat_apply_weapon(&ship, cls, 900.0f, 0.15f, ahead, aim);
+    ASSERT(fabsf(ship.shield_hp[0] - (full - 900.0f)) < 0.01f);
+    ASSERT(ship.subsystem_hp[core] == core_before);
+    ASSERT(ship.hull_hp == cls->hull_hp);
 
-    bc_combat_apply_damage(&ship, cls, damage, 0.1f, impact, false, 1.0f);
+    /* One that breaks passes on what it cannot stop. */
+    bc_combat_apply_weapon(&ship, cls, full + 100.0f, 0.15f, ahead, aim);
+    ASSERT(ship.shield_hp[0] == 0.0f);
+    ASSERT(ship.shield_hp[1] == rear);
+    ASSERT(fabsf(core_before - ship.subsystem_hp[core] - 1000.0f) < 0.01f);
+    ASSERT(fabsf(cls->hull_hp - ship.hull_hp - 1000.0f) < 0.01f);
+}
 
-    /* Torpedo tube must have absorbed its full HP (2400), not 0.5*3000=1500.
-     * HP=2400-2400=0, not HP=2400-1500=900. */
-    ASSERT(ship.subsystem_hp[torp_ss] < 0.01f);
+/* Between a tenth and six tenths a shield lets part of a hit through. */
+TEST(weak_shields_let_part_of_a_hit_through)
+{
+    static const struct { f32 level, through; } cases[] = {
+        { 0.05f, 1.0f }, { 0.1001f, 0.6f }, { 0.35f, 0.3f }, { 0.5f, 0.12f },
+        { 0.6f, 0.0f }, { 1.0f, 0.0f },
+    };
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f }, aim = { 0.0f, 0.0f, 0.0f };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+        f32 level = ship.shield_hp[0] = cls->shield_hp[0] * cases[i].level;
+        bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead, aim);
+        f32 through = cls->hull_hp - ship.hull_hp;
+        ASSERT(fabsf(through - 200.0f * cases[i].through) < 0.5f);
+        f32 stopped = cases[i].through < 1.0f ? 200.0f - through : 0.0f;
+        ASSERT(fabsf(level - ship.shield_hp[0] - stopped) < 0.5f);
+    }
+}
 
-    /* Hull must have received 0 damage — subsystems collectively absorbed all
-     * of overflow (total absorption >> 3000), so hull_damage=max(0,3000-N)=0.
-     * Old code gave hull the full 3000 regardless of subsystem absorption. */
-    f32 hull_delta = hull_before - ship.hull_hp;
-    ASSERT(hull_delta < 0.01f);
+TEST(no_shields_without_a_working_generator)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    int gen = part_named(cls, "Shield Generator");
+    ASSERT(gen >= 0);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f }, aim = { 0.0f, 0.0f, 0.0f };
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.subsystem_hp[gen] = cls->subsystems[gen].max_condition *
+                             (cls->subsystems[gen].disabled_pct - 0.01f);
+    bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead, aim);
+    ASSERT(fabsf(cls->hull_hp - ship.hull_hp - 200.0f) < 0.01f);
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.1f);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) ASSERT(ship.shield_hp[i] == 0.0f);
+}
+
+TEST(weapon_that_breaks_a_critical_system_destroys_the_ship)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int core = part_named(cls, "Warp Core");
+    int sensor = part_named(cls, "Sensor Array");
+    ASSERT(core >= 0 && sensor >= 0);
+    ASSERT(cls->subsystems[core].is_critical && !cls->subsystems[sensor].is_critical);
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f };
+
+    bc_ship_state_t ship;
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[sensor] = 100.0f;
+    bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead,
+                           cls->subsystems[sensor].position);
+    ASSERT(ship.subsystem_hp[sensor] == 0.0f);
+    ASSERT(ship.alive);
+
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[core] = 100.0f;
+    bc_combat_apply_weapon(&ship, cls, 200.0f, 0.01f, ahead,
+                           cls->subsystems[core].position);
+    ASSERT(ship.subsystem_hp[core] == 0.0f);
+    ASSERT(ship.hull_hp > 0.0f);
+    ASSERT(!ship.alive);
+}
+
+/* Our data gives the bridge the type "hull". It is still a system of its own. */
+TEST(bridge_can_be_hit)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int bridge = part_named(cls, "Bridge");
+    ASSERT(bridge >= 0);
+    bc_ship_state_t ship;
+    bare_galaxy(&ship, cls);
+    f32 before = ship.subsystem_hp[bridge];
+    bc_vec3_t ahead = { 0.0f, 50.0f, 0.0f };
+    bc_combat_apply_weapon(&ship, cls, 700.0f, 0.15f, ahead,
+                           cls->subsystems[bridge].position);
+    ASSERT(fabsf(before - ship.subsystem_hp[bridge] - 700.0f) < 0.01f);
+}
+
+/* The size a client scales an aim point by, read from the running game. */
+TEST(ships_have_the_size_clients_use)
+{
+    ASSERT(fabsf(bc_registry_find_ship(&g_reg, 1)->radius - 2.7568f) < 0.001f);
+    ASSERT(fabsf(bc_registry_find_ship(&g_reg, 3)->radius - 4.3665f) < 0.001f);
+    ASSERT(fabsf(bc_registry_find_ship(&g_reg, 5)->radius - 3.9295f) < 0.001f);
+    for (int i = 0; i < g_reg.ship_count; i++)
+        ASSERT(g_reg.ships[i].radius > 0.0f);
 }
 
 /*
@@ -139,7 +243,7 @@ TEST(no_parent_propagation)
 }
 
 /*
- * Issue #87-C: search_radius expands each subsystem's effective AABB radius.
+ * Issue #87-C: search_radius scales each subsystem's own radius.
  *
  * Impact placed at (ss_pos.y + ss_r * 1.2) on the Y axis — just outside the
  * 1.0x radius boundary but inside the 1.5x boundary.
@@ -190,8 +294,7 @@ TEST(search_radius_expands_hit_set)
         bc_combat_apply_damage(&ship, cls, damage, damage_radius, impact, false, 1.0f);
 
         /* Torpedo tube is outside 1.0x effective radius → HP must be unchanged.
-         * Other subsystems (e.g. Shield Generator) may still absorb, but that does
-         * not affect this assertion which targets only the torpedo tube slot. */
+         * Other systems nearer the impact may be hurt; only this one is checked. */
         ASSERT(fabsf(ship.subsystem_hp[torp_ss] - torp_hp_before) < 0.01f);
     }
 
@@ -209,9 +312,227 @@ TEST(search_radius_expands_hit_set)
     }
 }
 
+/* Every ship players fly has a hull shape, and a line through it meets it. */
+TEST(hulls_can_be_traced)
+{
+    int known = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_reg.ships[i];
+        if (!cls->hull.known) continue;
+        known++;
+        const bc_hull_shape_t *h = &cls->hull;
+        bc_vec3_t mid = bc_vec3_scale(bc_vec3_add(h->low, h->high), 0.5f), at;
+        bc_vec3_t above = { mid.x, mid.y, 50.0f }, below = { mid.x, mid.y, -50.0f };
+        ASSERT(bc_hull_trace(cls, above, below, &at));
+        ASSERT(at.z >= h->low.z && at.z <= h->high.z);
+        f32 top = at.z;
+        ASSERT(bc_hull_trace(cls, below, above, &at));
+        ASSERT(at.z <= top + 0.001f);
+        /* Past the ship, and short of it */
+        ASSERT(!bc_hull_trace(cls, (bc_vec3_t){ h->high.x + 0.1f, 50.0f, 0.0f },
+                              (bc_vec3_t){ h->high.x + 0.1f, -50.0f, 0.0f }, &at));
+        ASSERT(!bc_hull_trace(cls, above, (bc_vec3_t){ mid.x, mid.y, 40.0f }, &at));
+        ASSERT(!bc_hull_trace(cls, above, above, &at));
+    }
+    ASSERT_EQ_INT(known, 15);
+}
+
+/* Every pulse weapon fires something we know. */
+TEST(pulse_weapons_have_a_projectile)
+{
+    int found = 0;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        for (int s = 0; s < g_reg.ships[i].subsystem_count; s++) {
+            const bc_subsystem_def_t *ss = &g_reg.ships[i].subsystems[s];
+            if (strcmp(ss->type, "pulse_weapon") != 0) continue;
+            const bc_projectile_def_t *p = bc_registry_find_projectile(&g_reg, ss->projectile);
+            ASSERT(p != NULL && p->damage > 0.0f && p->launch_speed > 0.0f);
+            found++;
+        }
+    ASSERT_EQ_INT(found, 11);
+    ASSERT(bc_registry_find_projectile(&g_reg, "") == NULL);
+}
+
+/* Ships are flat and so is the bubble: a shot from ahead that comes in a little low
+ * meets the bottom shield. The original does this throughout a recorded battle. */
+TEST(low_shots_from_ahead_meet_the_bottom_shield)
+{
+    const bc_ship_class_t *akira = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(akira != NULL);
+    bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
+    bc_vec3_t level = { 0.0f, 50.0f, 0.0f }, low = { 0.0f, 50.0f, -15.0f };
+    bc_vec3_t high = { 0.0f, 50.0f, 15.0f }, astern = { 0.0f, -50.0f, 0.0f };
+    ASSERT_EQ_INT(bc_shield_trace(akira, level, centre, NULL), BC_SHIELD_FRONT);
+    ASSERT_EQ_INT(bc_shield_trace(akira, low, centre, NULL), BC_SHIELD_BOTTOM);
+    ASSERT_EQ_INT(bc_shield_trace(akira, high, centre, NULL), BC_SHIELD_TOP);
+    ASSERT_EQ_INT(bc_shield_trace(akira, astern, centre, NULL), BC_SHIELD_REAR);
+    /* From within, going out */
+    ASSERT_EQ_INT(bc_shield_trace(akira, centre, level, NULL), BC_SHIELD_FRONT);
+    ASSERT_EQ_INT(bc_shield_trace(akira, level, (bc_vec3_t){ 0.0f, 20.0f, 0.0f }, NULL), -1);
+}
+
+/* Through a shield that is gone, a shot hurts what is near the hull it meets, not what
+ * it was aimed at deep inside. At low power phasers spare the hull for a system. */
+TEST(shots_stop_at_the_hull)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int sensors = part_named(cls, "Sensor Array");
+    ASSERT(sensors >= 0);
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    bc_shot_t shot = { { aim.x, aim.y, 60.0f }, { aim.x, aim.y, aim.z - 10.0f },
+                       100.0f, 0.15f, false, false };
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));    /* from above */
+    ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
+    ASSERT(ship.subsystem_hp[sensors] == cls->subsystems[sensors].max_condition);
+
+    /* Straight up from below, the sensors are right behind the hull. */
+    shot.from = (bc_vec3_t){ aim.x, aim.y, -60.0f };
+    shot.to = (bc_vec3_t){ aim.x, aim.y, 10.0f };
+    shot.spare_hull = true;
+    f32 hull = ship.hull_hp;
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(ship.subsystem_hp[sensors] < cls->subsystems[sensors].max_condition);
+    ASSERT(ship.hull_hp == hull);
+
+    shot.from = (bc_vec3_t){ 0.0f, 60.0f, 9.0f };
+    shot.to = (bc_vec3_t){ 0.0f, -60.0f, 9.0f };
+    ASSERT(!bc_combat_apply_shot(&ship, cls, &shot, &hits));
+}
+
+/* The original's points: all of a hit at the shield, and what came through again. */
+TEST(hits_count_with_their_full_strength)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls != NULL);
+    int sensors = part_named(cls, "Sensor Array");
+    ASSERT(sensors >= 0);
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       100.0f, 0.15f, false, true };
+
+    /* No shields, and only a system hurt: it counts all the same. */
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(ship.hull_hp == cls->hull_hp);
+    ASSERT(hits.shields == 0.0f && hits.hull == 100.0f);
+
+    /* A shield at half strength lets 12 % through. */
+    int below = BC_SHIELD_BOTTOM;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    ship.shield_hp[below] = cls->shield_hp[below] * 0.5f;
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(hits.shields == 100.0f);
+    ASSERT(fabsf(hits.hull - 12.0f) < 0.01f);
+
+    /* More than the ship had left: all of it, and the 90 it had no health for again */
+    bare_galaxy(&ship, cls);
+    bc_ship_set_hull_hp(&ship, cls, 10.0f);
+    shot.spare_hull = false;
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(!ship.alive && hits.hull == 190.0f);
+}
+
+/* A cell says only that the hull is somewhere in it: the middle is the best guess. */
+TEST(hull_hits_are_in_the_middle_of_a_cell)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    cls.hull.known = true;
+    cls.hull.low = (bc_vec3_t){ -1.0f, -4.0f, -1.0f };
+    cls.hull.high = (bc_vec3_t){ 1.0f, 4.0f, 1.0f };
+    cls.hull.cells[0] = cls.hull.cells[2] = 1;
+    cls.hull.cells[1] = 8;
+    cls.hull.filled[0] = 1 << 2;                      /* y from -2 to -1 */
+    bc_vec3_t at;
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, -20, 0 }, (bc_vec3_t){ 0, 20, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, 20, 0 }, (bc_vec3_t){ 0, -20, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+    /* A line that ends just inside the cell */
+    ASSERT(bc_hull_trace(&cls, (bc_vec3_t){ 0, -20, 0 }, (bc_vec3_t){ 0, -1.9f, 0 }, &at));
+    ASSERT(fabsf(at.y + 1.5f) < 0.001f);
+}
+
+/* What a lost system had no health for hits the ship once more. */
+TEST(damage_left_over_hits_again)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    int sensors = part_named(cls, "Sensor Array");
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[sensors] = 30.0f;
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       100.0f, 0.15f, false, false };
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(ship.subsystem_hp[sensors] == 0.0f);
+    ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
+}
+
+/* The torpedo that takes the warp core takes the ship. What the core had no health for
+ * still counts: in the lab a kill paid some 85 points more for it on the original. */
+TEST(the_last_blow_counts_whole)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    int core = part_named(cls, "Warp Core");
+    bc_ship_state_t ship;
+    bc_hits_t hits;
+    bare_galaxy(&ship, cls);
+    ship.subsystem_hp[core] = 550.0f;
+    bc_vec3_t aim = cls->subsystems[core].position;
+    bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                       1400.0f, 0.2f, true, false };
+    ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+    ASSERT(!ship.alive);
+    ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
+}
+
+/* Through a weak shield, a torpedo still has its second hit at the hull; a beam not. */
+TEST(damage_left_over_behind_a_shield)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    int sensors = part_named(cls, "Sensor Array");
+    bc_vec3_t aim = cls->subsystems[sensors].position;
+    for (int torpedo = 0; torpedo < 2; torpedo++) {
+        bc_ship_state_t ship;
+        bc_hits_t hits;
+        bare_galaxy(&ship, cls);
+        for (int i = 0; i < 6; i++) ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
+        ship.subsystem_hp[sensors] = 30.0f;
+        bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                           1000.0f, 0.6f, torpedo != 0, false };
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
+        printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);
+        ASSERT(fabsf(hits.hull - (torpedo ? 360.0f + 330.0f : 360.0f)) < 0.5f);
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
-    RUN(subsystem_absorbs_full_before_hull);
+    RUN(hull_and_subsystem_each_take_the_whole_hit);
+    RUN(weapon_meets_the_shields_that_face_the_shooter);
+    RUN(weak_shields_let_part_of_a_hit_through);
+    RUN(no_shields_without_a_working_generator);
+    RUN(weapon_that_breaks_a_critical_system_destroys_the_ship);
+    RUN(bridge_can_be_hit);
+    RUN(ships_have_the_size_clients_use);
     RUN(no_parent_propagation);
     RUN(search_radius_expands_hit_set);
+    RUN(hulls_can_be_traced);
+    RUN(pulse_weapons_have_a_projectile);
+    RUN(low_shots_from_ahead_meet_the_bottom_shield);
+    RUN(shots_stop_at_the_hull);
+    RUN(hits_count_with_their_full_strength);
+    RUN(hull_hits_are_in_the_middle_of_a_cell);
+    RUN(damage_left_over_hits_again);
+    RUN(the_last_blow_counts_whole);
+    RUN(damage_left_over_behind_a_shield);
 TEST_MAIN_END()

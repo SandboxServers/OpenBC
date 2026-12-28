@@ -25,9 +25,10 @@ bc_server_info_t g_info;
 bc_game_registry_t g_registry;
 bool               g_registry_loaded = false;
 bc_torpedo_mgr_t   g_torpedoes;
+bc_world_t         g_world;
 
 /* System lookup table: index 1-9 maps to SpeciesToSystem key + display name.
- * Keys come from Multiplayer/SpeciesToSystem.py (clean room doc Section 4.2).
+ * Keys come from Multiplayer/SpeciesToSystem.py.
  * Display names come from the BC multiplayer system selector (observable).
  * Multi1 = Asteroids confirmed.  Other mappings are alphabetical best-guess
  * and may need correction from live testing. */
@@ -51,8 +52,9 @@ const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */
 int         g_max_players = BC_MAX_PLAYERS;  /* Total slots incl. dedi */
 int         g_time_limit = -1;    /* Minutes, -1 = no limit */
-int         g_frag_limit = -1;    /* Kills, -1 = no limit */
-bool        g_use_score_limit = false;
+int         g_restart_after = 30; /* Seconds from a round to the next, 0 = never */
+int         g_frag_limit = -1;    /* Tens of thousands of points, -1 = no limit */
+bool        g_use_score_limit = true;   /* as every stock mission; false: kills */
 f32         g_game_time = 0.0f;
 f32         g_round_end_time = -1.0f;
 bool        g_team_mode = false;
@@ -81,6 +83,7 @@ i32 g_team_scores[2];
 i32 g_team_kills[2];
 bc_damage_ledger_entry_t g_damage_ledger[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 bc_reconnect_score_t g_reconnect_scores[BC_MAX_PLAYERS];
+bc_player_ids_t g_player_ids;
 
 /* Manifest / checksum validation */
 bc_manifest_t g_manifest;

@@ -398,6 +398,13 @@ static void wrap_ship_apply_subsystem_damage(int slot, int subsys_index,
     hp -= amount;
     if (hp < 0.f) hp = 0.f;
     g_peers.peers[slot].ship.subsystem_hp[subsys_index] = hp;
+
+    /* The hull is a subsystem too; keep its two copies equal. */
+    const bc_ship_class_t *cls = g_registry_loaded
+        ? bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index)
+        : NULL;
+    if (cls && bc_ship_hull_index(cls) == subsys_index)
+        g_peers.peers[slot].ship.hull_hp = hp;
 }
 
 static void wrap_ship_kill(int slot, int killer_slot, int method)
@@ -416,9 +423,7 @@ static void wrap_ship_set_position(int slot, float x, float y, float z)
 {
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
     if (!g_peers.peers[slot].has_ship) return;
-    g_peers.peers[slot].ship.pos.x = x;
-    g_peers.peers[slot].ship.pos.y = y;
-    g_peers.peers[slot].ship.pos.z = z;
+    bc_ship_place(&g_peers.peers[slot].ship, x, y, z);
 }
 
 static void wrap_ship_set_orientation(int slot, float fx, float fy, float fz,
@@ -432,6 +437,8 @@ static void wrap_ship_set_orientation(int slot, float fx, float fy, float fz,
     g_peers.peers[slot].ship.up.x = ux;
     g_peers.peers[slot].ship.up.y = uy;
     g_peers.peers[slot].ship.up.z = uz;
+    g_peers.peers[slot].ship.told.fwd = g_peers.peers[slot].ship.fwd;
+    g_peers.peers[slot].ship.told.up = g_peers.peers[slot].ship.up;
 }
 
 /* --- Scoring --- */

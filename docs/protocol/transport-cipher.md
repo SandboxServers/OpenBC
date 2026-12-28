@@ -2,8 +2,6 @@
 
 The BC multiplayer protocol encrypts all game traffic with a stream cipher keyed on the string `"AlbyRules!"`. GameSpy traffic (first byte `\`) is transmitted in plaintext and is NOT encrypted.
 
-**Clean room statement**: This document describes the cipher algorithm as implemented in `src/protocol/cipher.c`. No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## Overview

@@ -7,7 +7,9 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/tick.h"
 #include "openbc/server_stats.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -24,6 +26,9 @@
 #include "openbc/buffer.h"
 #include "openbc/config.h"
 #include "openbc/log.h"
+#include "openbc/track.h"
+#include "server_track.h"
+#include "server_updates.h"
 #include "openbc/module_loader.h"
 #include "openbc/event_bus.h"
 
@@ -42,6 +47,11 @@ static obc_module_loader_t g_module_loader;
 
 /* --- Signal handler --- */
 
+/* How long to wait for the players' goodbyes. A second Ctrl+C ends it at once, and
+ * Windows gives a closing window 5 seconds. */
+#define CLOSING_WINDOW_LIMIT_MS 4000
+static volatile u32 g_leave_limit_ms = BC_LEAVE_LIMIT_MS;
+
 #ifdef _WIN32
 static BOOL WINAPI console_handler(DWORD type)
 {
@@ -49,6 +59,7 @@ static BOOL WINAPI console_handler(DWORD type)
     case CTRL_C_EVENT:
     case CTRL_BREAK_EVENT:
         /* Console stays open -- main thread will run cleanup normally */
+        if (!g_running) g_leave_limit_ms = 0;
         g_running = false;
         return TRUE;
     case CTRL_CLOSE_EVENT:
@@ -57,6 +68,7 @@ static BOOL WINAPI console_handler(DWORD type)
         /* Console is closing -- Windows will force-kill us after handler returns.
          * Signal main thread to stop, then wait for it to finish cleanup so
          * sockets are closed and the process exits cleanly. */
+        g_leave_limit_ms = CLOSING_WINDOW_LIMIT_MS;
         g_running = false;
         WaitForSingleObject(g_shutdown_done, 5000);
         return TRUE;
@@ -68,6 +80,7 @@ static BOOL WINAPI console_handler(DWORD type)
 static void posix_signal_handler(int sig)
 {
     (void)sig;
+    if (!g_running) g_leave_limit_ms = 0;
     g_running = false;
 }
 #endif
@@ -81,18 +94,21 @@ static void usage(const char *prog)
         "Options:\n"
         "  --config <path>    Config file path (default: server.toml)\n"
         "  -p <port>          Listen port (default: 22101)\n"
+        "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Max players (default: 6)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
-        "  --frag-limit <n>   Frag/kill limit (default: none)\n"
-        "  --score-limit      Use score threshold (fragLimit*10000)\n"
-        "  --kill-limit       Use kill threshold for --frag-limit\n"
+        "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
+        "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
+        "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
+        "  --kill-limit       Count kills for --frag-limit instead\n"
         "  --collision        Enable collision damage (default)\n"
         "  --no-collision     Disable collision damage\n"
-        "  --friendly-fire    Enable friendly fire\n"
-        "  --no-friendly-fire Disable friendly fire (default)\n"
+        "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
+        "  --no-friendly-fire No effect\n"
+        "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
@@ -101,6 +117,8 @@ static void usage(const char *prog)
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
         "  --no-log-file      Disable disk logging entirely\n"
+        "  --track <path>     Record every ship's position and health (see tools/compare_tracks.py)\n"
+        "  --record <path>    Write down what players send, for openbc-replay\n"
         "  -q                 Shorthand for --log-level quiet\n"
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
@@ -120,48 +138,14 @@ static bc_log_level_t parse_log_level(const char *str)
     return LOG_INFO;
 }
 
-/* Build a server-shaped downstream StateUpdate (dirty=0x3D) by combining
- * the server-tracked movement snapshot with a prebuilt 0x20 subsystem block.
- * health_pkt must be a valid 0x1C packet with dirty=0x20. */
-static int build_mixed_stateupdate_remote(const bc_ship_state_t *ship,
-                                          f32 game_time,
-                                          const u8 *health_pkt,
-                                          int health_len,
-                                          u8 *out,
-                                          int out_size)
+/* Anyone connected, joining included (slot 0 is the server itself), but not those who
+ * only wait for the next round: it need not wait for them. */
+static int players_present(void)
 {
-    if (!ship || !health_pkt || health_len <= 10 || !out || out_size <= 0)
-        return -1;
-    if (health_pkt[0] != BC_OP_STATE_UPDATE)
-        return -1;
-    if (health_pkt[9] != BC_DIRTY_SUBSYSTEM_STATES)
-        return -1;
-
-    const u8 *health_data = health_pkt + 10;
-    int health_data_len = health_len - 10;
-
-    u8 fields[256];
-    bc_buffer_t fb;
-    bc_buf_init(&fb, fields, sizeof(fields));
-
-    if (!bc_buf_write_f32(&fb, ship->pos.x)) return -1;
-    if (!bc_buf_write_f32(&fb, ship->pos.y)) return -1;
-    if (!bc_buf_write_f32(&fb, ship->pos.z)) return -1;
-    if (!bc_buf_write_bit(&fb, false)) return -1; /* no hash payload */
-    if (!bc_buf_write_cv3(&fb, ship->fwd.x, ship->fwd.y, ship->fwd.z)) return -1;
-    if (!bc_buf_write_cv3(&fb, ship->up.x, ship->up.y, ship->up.z)) return -1;
-    if (!bc_buf_write_cf16(&fb, ship->speed)) return -1;
-    if (!bc_buf_write_bytes(&fb, health_data, (size_t)health_data_len)) return -1;
-
-    return bc_build_state_update(
-        out, out_size,
-        ship->object_id, game_time,
-        (u8)(BC_DIRTY_POSITION_ABS |
-             BC_DIRTY_ORIENT_FWD |
-             BC_DIRTY_ORIENT_UP |
-             BC_DIRTY_SPEED |
-             BC_DIRTY_SUBSYSTEM_STATES),
-        fields, (int)fb.pos);
+    int n = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state > PEER_WAITING) n++;
+    return n;
 }
 
 static bool read_small_text_file(const char *path, char *out, size_t out_size)
@@ -200,7 +184,8 @@ static bool mode_is_team(const char *map_name)
     static const char *gamemode_files[] = {
         "data/vanilla-1.1/gamemodes/deathmatch.json",
         "data/vanilla-1.1/gamemodes/team-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/faction-deathmatch.json"
+        "data/vanilla-1.1/gamemodes/faction-deathmatch.json",
+        "data/vanilla-1.1/gamemodes/defenders-vs-attackers.json"
     };
 
     bool team_mode = false;
@@ -212,7 +197,8 @@ static bool mode_is_team(const char *map_name)
     /* Fallback for custom/non-standard packs that don't ship gamemode JSON. */
     if (!map_name) return false;
     return strstr(map_name, "Mission2") != NULL ||
-           strstr(map_name, "Mission3") != NULL;
+           strstr(map_name, "Mission3") != NULL ||
+           strstr(map_name, "Mission5") != NULL;
 }
 
 int main(int argc, char **argv)
@@ -228,9 +214,12 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
     bool no_log_file = false;
+    const char *track_path = NULL;
+    const char *record_path = NULL;
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
@@ -260,6 +249,7 @@ int main(int argc, char **argv)
     if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
+    g_restart_after = g_server_cfg.restart_after;
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
@@ -283,6 +273,16 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             port = (u16)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
+            unsigned a, b, c, d;
+            char more;
+            if (sscanf(argv[++i], "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                fprintf(stderr, "--bind wants an address like 127.0.0.1, not %s\n", argv[i]);
+                return 1;
+            }
+            u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+            memcpy(&bind_ip, bytes, sizeof(bind_ip));
         } else if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
             name = argv[++i];
         } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
@@ -297,6 +297,8 @@ int main(int argc, char **argv)
             if (g_system_index > 9) g_system_index = 9;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             g_time_limit = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
+            g_restart_after = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             g_frag_limit = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -313,6 +315,8 @@ int main(int argc, char **argv)
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
+        } else if (strcmp(argv[i], "--no-checksum") == 0) {
+            g_no_checksum = true;
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
@@ -329,6 +333,10 @@ int main(int argc, char **argv)
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
             log_file_path = argv[++i];
+        } else if (strcmp(argv[i], "--track") == 0 && i + 1 < argc) {
+            track_path = argv[++i];
+        } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {
+            record_path = argv[++i];
         } else if (strcmp(argv[i], "--no-log-file") == 0) {
             no_log_file = true;
         } else if (strcmp(argv[i], "-q") == 0) {
@@ -403,6 +411,9 @@ int main(int argc, char **argv)
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
 
+    /* Places to come back at, and the clocks of the phasers */
+    srand((unsigned)bc_ms_now());
+
     /* Initialize session stats */
     memset(&g_stats, 0, sizeof(g_stats));
     g_stats.start_time = bc_ms_now();
@@ -447,6 +458,11 @@ int main(int argc, char **argv)
         if (json_count == 1) {
             manifest_path = auto_path;
             LOG_INFO("init", "Auto-detected manifest: %s", manifest_path);
+        } else if (json_count > 1 && !g_no_checksum) {
+            LOG_ERROR("init", "%d manifests in manifests/: choose one with --manifest,"
+                      " or give --no-checksum", json_count);
+            bc_log_shutdown();
+            return 1;
         }
     }
 
@@ -557,6 +573,10 @@ int main(int argc, char **argv)
             data_path = auto_json;
             data_is_dir = false;
             LOG_INFO("init", "Auto-detected data registry: %s", data_path);
+        } else if (dir_count + json_count > 1) {
+            LOG_ERROR("init", "Several sets of ship data in data/: choose one with --data");
+            bc_log_shutdown();
+            return 1;
         }
     } else {
 #ifdef _WIN32
@@ -582,9 +602,27 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
         } else {
-            LOG_WARN("init", "Failed to load ship registry: %s", data_path);
-            LOG_WARN("init", "  Running in relay-only mode (no damage authority)");
+            LOG_ERROR("init", "Failed to load ship registry: %s", data_path);
+            bc_log_shutdown();
+            return 1;
         }
+        if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index))
+            LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
+                     g_world.body_count, g_world.nebula_count);
+        else
+            LOG_WARN("init", "No data for map %d: ships and shots pass through "
+                     "whatever is on it", g_system_index);
+    }
+
+    if (track_path && !bc_track_open(track_path)) {
+        LOG_ERROR("init", "Cannot write track file: %s", track_path);
+        bc_log_shutdown();
+        return 1;
+    }
+    if (record_path && !bc_record_open(record_path)) {
+        LOG_ERROR("init", "Cannot write recording: %s", record_path);
+        bc_log_shutdown();
+        return 1;
     }
 
     /* Initialize */
@@ -594,7 +632,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (!bc_socket_open(&g_socket, port)) {
+    if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
         bc_log_shutdown();
@@ -604,7 +642,7 @@ int main(int argc, char **argv)
      * BC clients broadcast queries here for LAN server discovery.
      * Non-fatal if port is in use (e.g., another server instance). */
     if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open(&g_query_socket, BC_GAMESPY_QUERY_PORT)) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
                      BC_GAMESPY_QUERY_PORT);
@@ -656,7 +694,10 @@ int main(int argc, char **argv)
     g_info.numplayers = 0;
     g_info.maxplayers = max_players > 1 ? max_players - 1 : 1; /* exclude dedi slot */
     g_info.timelimit = g_time_limit > 0 ? g_time_limit : -1;
-    g_info.fraglimit = g_frag_limit > 0 ? g_frag_limit : -1;
+    /* The browser takes 10000 and more, and -2 for none, as a limit of points. */
+    g_info.fraglimit = g_frag_limit > 0
+                     ? g_frag_limit * (g_use_score_limit ? 10000 : 1)
+                     : (g_use_score_limit ? -2 : -1);
     /* Player list: slot 0 = "Dedicated Server" (always present, not shown in lobby/scoreboard) */
     snprintf(g_info.player_names[0], sizeof(g_info.player_names[0]),
              "Dedicated Server");
@@ -711,9 +752,7 @@ int main(int argc, char **argv)
     printf("Listening on port %u (%d max players)\n", port, g_info.maxplayers);
     printf("Server name: %s | System: %s (%s)\n", name,
            g_info.system, g_info.mapname);
-    printf("Collision damage: %s | Friendly fire: %s\n",
-           g_collision_dmg ? "on" : "off",
-           g_friendly_fire ? "on" : "off");
+    printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
     if (g_manifest_loaded) {
         printf("Checksum validation: on (manifest loaded)\n");
@@ -740,6 +779,7 @@ int main(int argc, char **argv)
         }
     }
     printf("Press Ctrl+C to stop.\n\n");
+    fflush(stdout);     /* only bc_log() does it by itself */
 
     /* Initialize event bus and load modules */
     obc_event_bus_init();
@@ -773,11 +813,14 @@ int main(int argc, char **argv)
 
     /* Main loop -- 33ms tick (~30 Hz).
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.
-     * 30 Hz is more than sufficient: network sends StateUpdates at ~10 Hz
+     * 30 Hz is more than sufficient: a player is told of a ship ten times a second at most
      * and most game timers fire at 1-second intervals. */
     u8 recv_buf[2048];
     u32 last_tick = bc_ms_now();
+    u32 next_tick = last_tick + BC_TICK_MS;
     u32 tick_counter = 0;
+    u32 last_track = last_tick;
+    bc_match_clock_t match_clock = { 0 };
 
     while (g_running) {
         /* Receive all pending packets on game port */
@@ -805,54 +848,26 @@ int main(int argc, char **argv)
 
         /* Tick at ~33ms intervals (~30 Hz) */
         u32 now = bc_ms_now();
-        if (now - last_tick >= 33) {
+        if (bc_tick_due(&next_tick, now)) {
             /* Advance game clock */
-            g_game_time += (f32)(now - last_tick) / 1000.0f;
+            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
+            if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+            g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
+            if (players_present() == 0) bc_keep_empty_server_open();
+            bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             tick_counter++;
 
-            /* Every 30 ticks (~1 second): retransmit, timeout, master heartbeat */
+            /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
-                /* Retransmit unACKed reliable messages (skip slot 0 = dedi) */
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *peer = &g_peers.peers[i];
-                    if (peer->state == PEER_EMPTY) continue;
-
-                    /* Check for dead peers (max retries exceeded) */
-                    if (bc_reliable_check_timeout(&peer->reliable_out)) {
-                        char addr_str[32];
-                        bc_addr_to_string(&peer->addr, addr_str, sizeof(addr_str));
-                        LOG_INFO("net", "Peer %s (slot %d) timed out (no ACK)",
-                                 addr_str, i);
-                        bc_handle_peer_disconnect(i);
-                        continue;
-                    }
-
-                    /* Retransmit overdue messages (direct send, not via outbox) */
-                    int idx;
-                    while ((idx = bc_reliable_check_retransmit(
-                                &peer->reliable_out, now)) >= 0) {
-                        g_stats.reliable_retransmits++;
-                        bc_reliable_entry_t *e = &peer->reliable_out.entries[idx];
-                        u8 pkt[BC_MAX_PACKET_SIZE];
-                        int len = bc_transport_build_reliable(
-                            pkt, sizeof(pkt), e->payload, e->payload_len, e->seq);
-                        if (len > 0) {
-                            bc_packet_t trace;
-                            if (bc_transport_parse(pkt, len, &trace))
-                                bc_log_packet_trace(&trace, i, "RTXM");
-                            alby_cipher_encrypt(pkt, (size_t)len);
-                            bc_socket_send(&g_socket, &peer->addr, pkt, len);
-                        }
-                    }
-                }
+                bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     if (g_peers.peers[i].state == PEER_EMPTY) continue;
-                    if (now - g_peers.peers[i].last_recv_time > 30000) {
+                    if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
-                        bc_handle_peer_disconnect(i);
+                        bc_handle_peer_disconnect(i, true);
                     }
                 }
 
@@ -868,27 +883,27 @@ int main(int argc, char **argv)
 
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     bc_peer_t *p = &g_peers.peers[i];
-                    if (!p->has_ship || !p->ship.alive) continue;
+                    if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
 
                     const bc_ship_class_t *cls =
                         bc_registry_get_ship(&g_registry, p->class_index);
                     if (!cls) continue;
 
-                    /* Collision cooldown decay */
-                    if (p->ship.collision_cooldown > 0.0f) {
-                        p->ship.collision_cooldown -= dt;
-                        if (p->ship.collision_cooldown < 0.0f)
-                            p->ship.collision_cooldown = 0.0f;
+                    if (!p->has_ship) {
+                        bc_ship_follow_tick(&p->ship, cls, 0.0f, dt);
+                        bc_ship_dying_tick(&p->ship, cls, dt);
                     }
+                    if (!p->has_ship || !p->ship.alive) continue;
 
                     /* Reactor: generate power, compute per-subsystem efficiency */
                     bc_ship_power_tick(&p->ship, cls, dt);
 
-                    /* Server-side position estimate for range checks + torpedo targeting */
-                    f32 eng_eff = bc_powered_efficiency(&p->ship, cls, "impulse");
-                    bc_ship_move_tick(&p->ship, eng_eff, dt);
+                    /* The copy that shots hit and the other players see */
+                    bc_ship_follow_tick(&p->ship, cls,
+                                        bc_ship_engine_power(&p->ship, cls), dt);
+                    if (!bc_world_step(i, dt)) continue;
 
-                    /* Shield recharge (shield gen is Base format, eff = 1.0) */
+                    /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
 
                     /* Phaser charge + torpedo cooldown (use weapon efficiency).
@@ -901,162 +916,56 @@ int main(int argc, char **argv)
                     p->ship.weapon_tick_accum += dt;
                     while (p->ship.weapon_tick_accum >= BC_WEAPON_TICK_INTERVAL) {
                         p->ship.weapon_tick_accum -= BC_WEAPON_TICK_INTERVAL;
-                        f32 wep_eff = bc_powered_efficiency(&p->ship, cls, "phaser");
-                        f32 pulse_eff = bc_powered_efficiency(&p->ship, cls, "pulse_weapon");
-                        f32 min_wep = (pulse_eff < wep_eff) ? pulse_eff : wep_eff;
-                        bc_combat_charge_tick(&p->ship, cls, min_wep,
+                        bc_combat_charge_tick(&p->ship, cls, 1.0f,
                                               BC_WEAPON_TICK_INTERVAL);
                         bc_combat_torpedo_tick(&p->ship, cls,
                                                BC_WEAPON_TICK_INTERVAL);
                     }
+
+                    bc_phaser_hold_step(i, dt);
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
 
-                    /* Repair.
+                    /* Repair, three times a second like the weapons: a ship that burns is
+                     * hurt all the time, and would be repaired and reported as often.
                      * Queue transitions (subsystem fully repaired, or destroyed
                      * while queued) must be announced to clients so their
                      * Engineering panel state stays in sync. Stock emits these
                      * as PythonEvent (0x06) to all peers, reliably:
-                     *   - REPAIR_COMPLETED (0x00800074): factory 0x0101 TGEvent
-                     *   - REPAIR_CANNOT_BE_COMPLETED (0x00800075): factory 0x010C
-                     *     TGObjPtrEvent (carries the subsystem obj_ptr).
+                     *   - REPAIR_COMPLETED (0x00800074)
+                     *   - REPAIR_CANNOT_BE_COMPLETED (0x00800075)
+                     * from the repair system, to the ship, naming the system.
                      * Host-only: only the simulating server emits these. */
-                    {
+                    p->ship.repair_tick_accum += dt;
+                    while (p->ship.repair_tick_accum >= BC_WEAPON_TICK_INTERVAL) {
+                        p->ship.repair_tick_accum -= BC_WEAPON_TICK_INTERVAL;
                         bc_repair_event_t rq_evts[BC_MAX_SUBSYSTEMS];
                         int rq_count = 0;
-                        bc_repair_tick(&p->ship, cls, dt,
+                        bc_repair_tick(&p->ship, cls, BC_WEAPON_TICK_INTERVAL,
                                        rq_evts, BC_MAX_SUBSYSTEMS, &rq_count);
-                        for (int e = 0; e < rq_count; e++) {
-                            int ss_idx = rq_evts[e].subsys_index;
-                            if (ss_idx < 0 || ss_idx >= BC_MAX_SUBSYSTEMS) continue;
-                            i32 ss_obj = p->ship.subsys_obj_id[ss_idx];
-                            i32 repair_obj = p->ship.repair_subsys_obj_id;
-                            if (rq_evts[e].kind == BC_REPAIR_EVT_COMPLETED) {
-                                u8 evt[17];
-                                int len = bc_build_python_subsystem_event(
-                                    evt, sizeof(evt),
-                                    BC_EVENT_REPAIR_COMPLETED,
-                                    repair_obj, ss_obj);
-                                if (len > 0) bc_send_to_all(evt, len, true);
-                            } else { /* BC_REPAIR_EVT_CANNOT */
-                                u8 evt[21];
-                                int len = bc_build_python_obj_ptr_event(
-                                    evt, sizeof(evt),
-                                    BC_EVENT_REPAIR_CANNOT,
-                                    repair_obj, ss_obj, ss_obj);
-                                if (len > 0) bc_send_to_all(evt, len, true);
-                            }
-                        }
+                        bc_send_repair_events(i, rq_evts, rq_count);
                     }
-                    bc_repair_auto_queue(&p->ship, cls);
+                    bc_queue_repairs(i);
 
-                    /* Tractor beam physics: drag target if engaged */
-                    if (p->ship.tractor_target_id >= 0) {
-                        int tgt = find_peer_by_object(p->ship.tractor_target_id);
-                        if (tgt >= 0 && g_peers.peers[tgt].has_ship &&
-                            g_peers.peers[tgt].ship.alive) {
-                            bc_combat_tractor_tick(&p->ship,
-                                                    &g_peers.peers[tgt].ship,
-                                                    cls, dt);
-                        } else {
-                            bc_combat_tractor_disengage(&p->ship);
-                        }
-                    }
+                    bc_tractor_hold_step(i, dt);
                 }
+
+                bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
                 if (g_torpedoes.count > 0) {
-                    bc_torpedo_tick(&g_torpedoes, dt, 5.0f,
-                                    bc_torpedo_target_pos,
-                                    bc_torpedo_hit_callback, NULL);
+                    bc_torpedo_tick(&g_torpedoes, dt, bc_torpedo_target,
+                                    bc_torpedo_meet, bc_torpedo_hit, NULL);
                 }
             }
 
-            /* Downstream StateUpdate broadcast: every 3 ticks (~100ms = 10 Hz).
-             *
-             * Owner lane: send subsystem-only 0x20 (no power bytes for own ship).
-             * Remote lanes: send mixed 0x3D (position/orientation/speed + 0x20)
-             * so downstream stays server-shaped instead of relaying raw owner
-             * payloads.
-             *
-             * Anti-drift / force-resend (#194): NO separate periodic resend
-             * timer is needed. The two state classes self-heal as follows:
-             *   - Position / orientation (fwd, up) / speed: re-sent ABSOLUTELY
-             *     (BC_DIRTY_POSITION_ABS, not delta) in build_mixed_stateupdate_remote
-             *     on EVERY remote broadcast -> fully refreshed every 100ms.
-             *   - Subsystem HP / power: round-robin in bc_ship_build_health_update,
-             *     ~10 bytes/tick. The cursor (p->subsys_rr_idx) advances over the
-             *     <=16 top-level ser_list entries; each entry serializes itself +
-             *     all its children in one shot, so a FULL cycle re-sends every
-             *     subsystem's HP. Worst case is 1 entry/tick (count<=16) =>
-             *     <=16 broadcasts = <=1.6s for a full refresh; typical ships
-             *     (~7-11 entries) complete in ~0.5-1.1s. This round-robin cycle
-             *     IS the "~0.5s force-resend" measured in stock trace mining --
-             *     it is the cycle period, not a separate timer. Adding a blanket
-             *     full-StateUpdate resend would duplicate this and waste bandwidth. */
-            if (g_registry_loaded && (tick_counter % 3 == 0)) {
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *p = &g_peers.peers[i];
-                    if (!p->has_ship || !p->ship.alive) continue;
-
-                    const bc_ship_class_t *cls =
-                        bc_registry_get_ship(&g_registry, p->class_index);
-                    if (!cls) continue;
-
-                    /* Build owner version (no power data in Powered entries) */
-                    u8 hbuf_own[128];
-                    u8 next_idx;
-                    int hlen_own = bc_ship_build_health_update(
-                        &p->ship, cls, g_game_time,
-                        p->subsys_rr_idx, &next_idx, true,
-                        hbuf_own, sizeof(hbuf_own));
-
-                    /* Build remote version (with power data) using same
-                     * start_idx so both cover the same entries. */
-                    u8 hbuf_rmt[128];
-                    u8 rmt_next = p->subsys_rr_idx;
-                    int hlen_rmt = bc_ship_build_health_update(
-                        &p->ship, cls, g_game_time,
-                        p->subsys_rr_idx, &rmt_next, false,
-                        hbuf_rmt, sizeof(hbuf_rmt));
-
-                    /* Build mixed downstream packet for remote observers. */
-                    u8 mixed_rmt[256];
-                    int mixed_rmt_len = -1;
-                    if (hlen_rmt > 0) {
-                        mixed_rmt_len = build_mixed_stateupdate_remote(
-                            &p->ship, g_game_time,
-                            hbuf_rmt, hlen_rmt,
-                            mixed_rmt, sizeof(mixed_rmt));
-                    }
-
-                    /* Advance the shared cursor by the lane covering the FEWER entries.
-                     * The remote (power-bearing) packet adds a pct byte per Powered entry,
-                     * so it exhausts the 10-byte budget sooner and covers <= the owner lane.
-                     * Advancing by the owner cursor would skip the [rmt_next, next_idx) band
-                     * on remote lanes every tick, permanently starving remote observers. */
-                    if (hlen_rmt > 0)
-                        p->subsys_rr_idx = rmt_next;
-                    else if (hlen_own > 0)
-                        p->subsys_rr_idx = next_idx;
-
-                    /* Send appropriate version to each client */
-                    for (int j = 1; j < BC_MAX_PLAYERS; j++) {
-                        if (g_peers.peers[j].state < PEER_LOBBY) continue;
-                        if (j == i && hlen_own > 0) {
-                            bc_queue_unreliable(j, hbuf_own, hlen_own);
-                        } else if (j != i && mixed_rmt_len > 0) {
-                            bc_queue_unreliable(j, mixed_rmt, mixed_rmt_len);
-                        } else if (j != i && hlen_rmt > 0) {
-                            /* Fallback to 0x20-only if mixed build fails. */
-                            bc_queue_unreliable(j, hbuf_rmt, hlen_rmt);
-                        }
-                    }
-                }
-            }
+            /* What each player is told about each ship. There is no resending of lost
+             * updates: each second everything is said again, and the health of all
+             * systems comes round by itself. */
+            if (g_registry_loaded) bc_updates_tick();
 
             /* Win condition: time limit */
             if (g_registry_loaded && !g_game_ended && g_round_end_time >= 0.0f) {
@@ -1094,12 +1003,14 @@ int main(int argc, char **argv)
                     int gs = i > 0 ? i - 1 : 0;
                     bc_ship_init(&rp->ship, rcls, rp->respawn_class,
                                  bc_make_ship_id(gs), (u8)i, team_id);
-                    rp->ship.pos.x = (f32)(rand() % 4001) - 2000.0f;
-                    rp->ship.pos.y = (f32)(rand() % 1001) - 500.0f;
-                    rp->ship.pos.z = (f32)(rand() % 4001) - 2000.0f;
+                    bc_ship_shuffle_clocks(&rp->ship);
+                    f32 spawn_x = (f32)(rand() % 4001) - 2000.0f;
+                    f32 spawn_y = (f32)(rand() % 1001) - 500.0f;
+                    f32 spawn_z = (f32)(rand() % 4001) - 2000.0f;
+                    bc_ship_place(&rp->ship, spawn_x, spawn_y, spawn_z);
                     rp->class_index = rp->respawn_class;
                     rp->has_ship = true;
-                    rp->subsys_rr_idx = 0;
+                    bc_updates_new_ship(i);
                     bc_ship_assign_subsystem_ids(&rp->ship, rcls);
 
                     /* Build respawn ObjCreateTeam by patching the cached
@@ -1121,7 +1032,7 @@ int main(int argc, char **argv)
                      *   16-19: pos_y
                      *   20-23: pos_z
                      */
-                    u8 cpkt[256];
+                    u8 cpkt[sizeof(rp->spawn_payload)];
                     int clen = rp->spawn_len;
                     if (clen > (int)sizeof(cpkt)) clen = (int)sizeof(cpkt);
                     memcpy(cpkt, rp->spawn_payload, (size_t)clen);
@@ -1152,7 +1063,7 @@ int main(int argc, char **argv)
 
             /* Every 30 ticks (~1 second): send keepalive to all active peers.
              * Stock dedi echoes the client's identity data (22 bytes) back
-             * instead of sending a minimal [0x00][0x02] keepalive. */
+             * once it is known. */
             if (tick_counter % 30 == 0) {
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     bc_peer_t *peer = &g_peers.peers[i];
@@ -1167,10 +1078,18 @@ int main(int argc, char **argv)
                 }
             }
 
-            /* Flush all peer outboxes (skip slot 0 = dedi) */
+            /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
+             * acknowledged in time */
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 if (g_peers.peers[i].state == PEER_EMPTY) continue;
                 bc_flush_peer(i);
+                bc_resend_overdue(i, now);
+            }
+            bc_door_tick(now);
+
+            if (now - last_track >= BC_TRACK_INTERVAL_MS) {
+                bc_track_all_peers();
+                last_track = now;
             }
 
             last_tick = now;
@@ -1191,8 +1110,14 @@ int main(int argc, char **argv)
     obc_module_loader_shutdown(&g_module_loader);
     obc_event_bus_shutdown();
 
+    bc_track_close();
+    bc_record_close();
+
     /* Log session summary before tearing down */
     bc_log_session_summary();
+
+    /* Unregister from master servers (sends exit heartbeat) */
+    bc_master_shutdown(&g_masters, &g_socket);
 
     /* Flush all pending outbox data before sending shutdown (skip slot 0 = dedi) */
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
@@ -1200,32 +1125,21 @@ int main(int argc, char **argv)
         bc_flush_peer(i);
     }
 
-    /* Send ConnectAck shutdown notification to all connected peers.
-     * Real BC server sends ConnectAck (0x05) to each peer on shutdown,
-     * NOT BootPlayer or DeletePlayer. (skip slot 0 = dedi) */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        bc_peer_t *peer = &g_peers.peers[i];
-        if (peer->state == PEER_EMPTY) continue;
-
-        u8 pkt[16];
-        int len = bc_transport_build_shutdown_notify(
-            pkt, sizeof(pkt), (u8)(i + 1), peer->addr.ip);
-        if (len > 0) {
-            bc_packet_t trace;
-            if (bc_transport_parse(pkt, len, &trace))
-                bc_log_packet_trace(&trace, i, "SEND");
-            alby_cipher_encrypt(pkt, (size_t)len);
-            bc_socket_send(&g_socket, &peer->addr, pkt, len);
-            LOG_INFO("shutdown", "Sent shutdown to slot %d", i);
+    /* Tell the players, and stay until they have answered: a client that is told goes
+     * back to its menu at once, one that is not stands still for 45 seconds. */
+    {
+        u32 start = bc_ms_now();
+        bc_goodbye_start(start);
+        while (!bc_goodbye_step(bc_ms_now()) &&
+               bc_ms_now() - start < g_leave_limit_ms) {
+#ifdef _WIN32
+            Sleep(1);
+#else
+            usleep(1000);
+#endif
         }
-
-        /* Clear peer state */
-        peer->state = PEER_EMPTY;
     }
-    g_peers.count = 0;
-
-    /* Unregister from master servers (sends exit heartbeat) */
-    bc_master_shutdown(&g_masters, &g_socket);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
 
     /* Close all sockets */
     if (g_query_socket_open) {

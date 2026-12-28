@@ -1,4 +1,6 @@
 #include "openbc/ship_power.h"
+#include <string.h>
+#include <math.h>
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
@@ -15,75 +17,131 @@ static u8 encode_condition(f32 current, f32 max)
     return (u8)(ratio * 255.0f);
 }
 
-int bc_ship_build_health_update(const bc_ship_state_t *ship,
-                                 const bc_ship_class_t *cls,
-                                 f32 game_time,
-                                 u8 start_idx, u8 *next_idx,
-                                 bool is_own_ship,
-                                 u8 *buf, int buf_size)
+static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e)
+{
+    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count)
+        return cls->subsystems[e->hp_index].type;
+    if (e->child_count > 0 && e->child_hp_index[0] >= 0 &&
+        e->child_hp_index[0] < cls->subsystem_count)
+        return cls->subsystems[e->child_hp_index[0]].type;
+    return "";
+}
+
+static u8 battery_byte(f32 now, f32 limit)
+{
+    return limit > 0.0f ? (u8)(now / limit * 255.0f) : 0;
+}
+
+int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls, u8 *buf, int size)
+{
+    bc_buffer_t b;
+    bool ok = true;
+    bc_buf_init(&b, buf, (size_t)size);
+
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        const char *type = entry_type(cls, e);
+
+        ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
+            encode_condition(ship->subsystem_hp[e->hp_index], e->max_condition));
+        for (int c = 0; c < e->child_count; c++)
+            ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
+                encode_condition(ship->subsystem_hp[e->child_hp_index[c]],
+                                 e->child_max_condition[c]));
+
+        /* Power in percent, negative while the system is off, as a cloak is. */
+        i8 power = strcmp(type, "cloak") == 0 ? -100 : 100;
+        if (ship && strcmp(type, "cloak") != 0)
+            power = (i8)(ship->subsys_enabled[i] ? ship->power_pct[i]
+                                                 : -(int)ship->power_pct[i]);
+        bool cloaked = ship && ship->cloak_requested;
+        if (cloaked && strcmp(type, "cloak") == 0) power = 100;
+
+        if (e->format == BC_SS_FORMAT_POWER) {              /* batteries */
+            ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
+                     battery_byte(ship->main_battery, cls->main_battery_limit)) &&
+                 bc_buf_write_u8(&b, !ship ? 0xFF :
+                     battery_byte(ship->backup_battery, cls->backup_battery_limit));
+        } else if (e->format == BC_SS_FORMAT_POWERED) {
+            ok = ok && bc_buf_write_u8(&b, (u8)power);
+        }
+
+        if (strcmp(type, "shield") == 0) {
+            if (e->format != BC_SS_FORMAT_POWERED)
+                ok = ok && bc_buf_write_u8(&b, (u8)power);
+            for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+                ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
+                    encode_condition(ship->shield_hp[f], cls->shield_hp[f]));
+        } else if (strcmp(type, "torpedo_tube") == 0) {
+            ok = ok && bc_buf_write_bit(&b, false) &&       /* not firing */
+                 bc_buf_write_u8(&b, ship ? ship->torpedo_type : 0);
+        } else if (strcmp(type, "phaser") == 0) {
+            ok = ok && bc_buf_write_bit(&b, false) &&
+                 bc_buf_write_u8(&b, ship ? ship->phaser_level : 1);
+        } else if (strcmp(type, "tractor_beam") == 0) {
+            ok = ok && bc_buf_write_bit(&b, false) && bc_buf_write_u8(&b, 1);
+        } else if (strcmp(type, "pulse_weapon") == 0) {
+            ok = ok && bc_buf_write_bit(&b, false);
+        } else if (strcmp(type, "cloak") == 0) {
+            ok = ok && bc_buf_write_bit(&b, cloaked);
+        }
+    }
+    return ok ? (int)b.pos : -1;
+}
+
+bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
+                          const bc_ship_class_t *cls,
+                          u8 start_idx, u8 *next_idx, bool is_own_ship)
 {
     const bc_ss_list_t *sl = &cls->ser_list;
-    if (!ship->alive || sl->count == 0) {
-        *next_idx = 0;
-        return 0;
-    }
+    size_t start_pos = fb->pos;
+    bool ok = true;
 
     /* Clamp start_idx */
     if ((int)start_idx >= sl->count)
         start_idx = 0;
 
-    u8 field[128];
-    bc_buffer_t fb;
-    bc_buf_init(&fb, field, sizeof(field));
-
     /* Write start_index byte (counts toward 10-byte budget) */
-    bc_buf_write_u8(&fb, start_idx);
+    ok &= bc_buf_write_u8(fb, start_idx);
 
     int cursor = (int)start_idx;
     int initial = cursor;
-    bool first = true;
 
     while (1) {
         const bc_ss_entry_t *e = &sl->entries[cursor];
 
-        /* The runtime ser_list is FLAT: each entry (including former weapon
-         * children) is its own top-level node serializing a single condition
-         * byte.  No inline child recursion. */
-
-        /* Each entry begins with a fresh byte boundary -- any prior Powered
-         * has_power bit-group is closed.  This forces each powered entry's
-         * has_power bit into its OWN single-bit group byte (0x20/0x21),
-         * matching stock where the surrounding WriteByte calls break the bit
-         * group every time.  See OpenBC #186 (Bug 2). */
-        fb.bit_count = 0;
-
-        /* Write condition byte */
-        bc_buf_write_u8(&fb, encode_condition(
+        /* The system's own condition, then one condition byte per child. */
+        ok &= bc_buf_write_u8(fb, encode_condition(
             ship->subsystem_hp[e->hp_index], e->max_condition));
+        for (int c = 0; c < e->child_count; c++) {
+            ok &= bc_buf_write_u8(fb, encode_condition(
+                ship->subsystem_hp[e->child_hp_index[c]],
+                e->child_max_condition[c]));
+        }
 
-        /* Format-specific extras. */
-        if (e->format == BC_SS_FORMAT_POWERED) {
+        /* Format-specific extras. The has_power bits of one window share a bit
+         * byte, up to five per byte, wherever the other bytes fall. Captured
+         * stock windows show this; do not reset bit_count between entries. */
+        if (e->format == BC_SS_FORMAT_POWERED ||
+            e->format == BC_SS_FORMAT_SHIELD) {
             if (is_own_ship) {
-                /* Owner's client has local power state; send false
-                 * (no power_pct byte follows).  Standalone single-bit
-                 * group -> 0x20 on the wire. */
-                bc_buf_write_bit(&fb, false);
-                fb.bit_count = 0; /* close the single-bit group immediately */
+                /* The owner's client has its own power state: no pct follows. */
+                ok &= bc_buf_write_bit(fb, false);
             } else {
-                /* Remote observers need the power allocation data.
-                 * Sign-bit encoding: positive = ON, negative = OFF.
-                 * Disabled subsystem at pct%: write -(i8)pct so the
-                 * client recovers both the slider position and the
-                 * off state.  See power-system.md §Sign Bit.
-                 * The has_power bit is a standalone single-bit group
-                 * (0x21), broken by the condition byte before and the
-                 * power_pct byte after -- matching stock. */
-                bc_buf_write_bit(&fb, true);
-                fb.bit_count = 0; /* close the single-bit group before the u8 */
-                u8 pct = ship->power_pct[cursor];
-                if (!ship->subsys_enabled[cursor])
-                    pct = (u8)(-(i8)pct);
-                bc_buf_write_u8(&fb, pct);
+                /* The others get the slider's position. Not whether the system
+                 * is off: 0x0A says that, and only the state a ship is
+                 * introduced with has a negative for it. A client takes a
+                 * negative here as the percentage itself. */
+                ok &= bc_buf_write_bit(fb, true);
+                ok &= bc_buf_write_u8(fb, ship->power_pct[cursor]);
+            }
+            /* Strength of each shield facing. Without these bytes a stock
+             * client reads every later value in the window as another system. */
+            if (e->format == BC_SS_FORMAT_SHIELD) {
+                for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+                    ok &= bc_buf_write_u8(fb, encode_condition(ship->shield_hp[f],
+                                                          cls->shield_hp[f]));
             }
         } else if (e->format == BC_SS_FORMAT_POWER) {
             /* Battery percentages: truncate(current / limit * 255) */
@@ -93,8 +151,8 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
             u8 backup_pct = (cls->backup_battery_limit > 0.0f)
                 ? (u8)(ship->backup_battery / cls->backup_battery_limit * 255.0f)
                 : 0;
-            bc_buf_write_u8(&fb, main_pct);
-            bc_buf_write_u8(&fb, backup_pct);
+            ok &= bc_buf_write_u8(fb, main_pct);
+            ok &= bc_buf_write_u8(fb, backup_pct);
         }
 
         /* Advance cursor */
@@ -104,12 +162,30 @@ int bc_ship_build_health_update(const bc_ship_state_t *ship,
         /* Stop conditions */
         if (cursor == initial) break; /* full cycle */
 
-        if (!first && (int)fb.pos >= 10) break; /* budget exhausted */
-        first = false;
+        if (fb->pos - start_pos >= 10) break; /* budget exhausted */
     }
 
     *next_idx = (u8)cursor;
 
+    return ok;
+}
+
+int bc_ship_build_health_update(const bc_ship_state_t *ship,
+                                 const bc_ship_class_t *cls,
+                                 f32 game_time,
+                                 u8 start_idx, u8 *next_idx,
+                                 bool is_own_ship,
+                                 u8 *buf, int buf_size)
+{
+    u8 field[128];
+    bc_buffer_t fb;
+
+    if (cls->ser_list.count == 0) {
+        *next_idx = 0;
+        return 0;
+    }
+    bc_buf_init(&fb, field, sizeof(field));
+    if (!bc_ship_write_health(&fb, ship, cls, start_idx, next_idx, is_own_ship)) return -1;
     return bc_build_state_update(buf, buf_size,
                                   ship->object_id, game_time, 0x20,
                                   field, (int)fb.pos);
@@ -187,7 +263,7 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
     /* The 0x20 block has no explicit length field. Keep parsing constrained
      * to cases where no unknown variable-length tail (0x80 weapon block) can
      * follow it in the same packet. */
-    if (dirty & BC_DIRTY_WEAPON_STATES)
+    if (dirty & BC_DIRTY_POWER)
         return 0;
 
     if (dirty & BC_DIRTY_CLOAK_STATE)
@@ -204,52 +280,39 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
     int updated = 0;
     int start_cursor = cursor;
 
-    /* Stream-exhaustion bounded (matches stock receiver Ship__ReadStateUpdate
-     * 0x005B21C0): there is NO count field on the wire.  Walk start_idx hops
-     * (done above), then apply each FLAT entry's ReadState until the payload
-     * is exhausted, advancing one top-level node per entry and wrapping at the
-     * tail.  Each entry is self-delimiting from the local ser_list format. */
+    /* The block has no count: read systems until the payload runs out, wrapping
+     * at the end of the list. Layout and bit sharing match the builder above. */
     while (bc_buf_remaining(&buf) > 0) {
         const bc_ss_entry_t *e = &sl->entries[cursor];
         u8 condition_byte;
 
-        /* Each entry starts on a fresh byte boundary -- any prior single-bit
-         * group is closed (mirrors the sender's per-entry bit_count reset). */
-        buf.bit_count = 0;
-
         if (!bc_buf_read_u8(&buf, &condition_byte))
             break;
+        bool truncated = false;
+        for (int c = 0; c < e->child_count && !truncated; c++)
+            truncated = !bc_buf_read_u8(&buf, &condition_byte);
+        if (truncated) break;
 
-        if (e->format == BC_SS_FORMAT_POWERED) {
-            /* has_power is a standalone single-bit group (0x20/0x21). */
+        if (e->format == BC_SS_FORMAT_POWERED ||
+            e->format == BC_SS_FORMAT_SHIELD) {
             bool has_power_data = false;
             if (!bc_buf_read_bit(&buf, &has_power_data))
                 return updated;
-            buf.bit_count = 0; /* close the single-bit group */
 
             if (has_power_data) {
                 u8 raw_pct;
                 if (!bc_buf_read_u8(&buf, &raw_pct))
                     return updated;
 
-                i8 signed_pct = (i8)raw_pct;
-                bool enabled = signed_pct > 0;
-                u8 pct = enabled ? raw_pct : (u8)(-signed_pct);
-
-                if (signed_pct == 0) {
-                    enabled = false;
-                    pct = 0;
-                }
-
-                /* Clamp wire-supplied percentage to the valid 0..100 range:
-                 * the magnitude of a signed byte can reach 128, which would
-                 * over-drive the power demand math downstream. */
-                if (pct > 100)
-                    pct = 100;
-
-                ship->power_pct[cursor] = pct;
-                ship->subsys_enabled[cursor] = enabled;
+                /* A slider goes to 125. */
+                ship->power_pct[cursor] = raw_pct > 125 ? 125 : raw_pct;
                 updated++;
+            }
+            /* Shield strength is the server's own; read past the sender's. */
+            if (e->format == BC_SS_FORMAT_SHIELD) {
+                u8 skip;
+                for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+                    if (!bc_buf_read_u8(&buf, &skip)) return updated;
             }
         } else if (e->format == BC_SS_FORMAT_POWER) {
             /* Battery percentages follow the power entry; consume for
@@ -271,6 +334,50 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
 }
 
 /* --- Reactor / power simulation --- */
+
+/* Take power from the batteries. Tractors and cloaks tap them directly, everything else
+ * gets no more than the conduits carry in a second. */
+static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
+{
+    if (mode == BC_POWER_MODE_MAIN_FIRST) {
+        f32 from_main = fminf(amount, ship->main_conduit_remaining);
+        ship->main_conduit_remaining -= from_main;
+        ship->main_battery -= from_main;
+        f32 rest = amount - from_main;
+        if (rest <= ship->backup_conduit_remaining) {
+            ship->backup_conduit_remaining -= rest;
+            ship->backup_battery -= rest;
+        } else {
+            /* The original takes the last of the conduit without charging for it */
+            ship->backup_conduit_remaining = 0.0f;
+        }
+    } else {
+        if (mode != BC_POWER_MODE_BACKUP_ONLY) {
+            f32 from_main = fminf(amount, ship->main_battery);
+            ship->main_battery -= from_main;
+            amount -= from_main;
+        }
+        ship->backup_battery -= amount;
+    }
+    if (ship->main_battery < 0.0f) ship->main_battery = 0.0f;
+    if (ship->backup_battery < 0.0f) ship->backup_battery = 0.0f;
+}
+
+/* A cloak and a tractor beam need power while they are on. */
+static bool idle(const bc_ship_state_t *ship, const bc_ss_entry_t *e)
+{
+    if (e->power_mode == BC_POWER_MODE_BACKUP_ONLY) return !ship->cloak_requested;
+    if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) return ship->tractor_beam < 0;
+    return false;
+}
+
+static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                           const bc_ss_entry_t *e)
+{
+    if (e->hp_index < 0 || e->hp_index >= cls->subsystem_count) return false;
+    const bc_subsystem_def_t *ss = &cls->subsystems[e->hp_index];
+    return ship->subsystem_hp[e->hp_index] <= ss->max_condition * ss->disabled_pct;
+}
 
 void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
@@ -296,7 +403,9 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             if (condition_pct > 1.0f) condition_pct = 1.0f;
         }
 
-        f32 generated = cls->power_output * condition_pct;
+        bool working = sl->reactor_entry_idx < 0 ||
+                       !entry_disabled(ship, cls, &sl->entries[sl->reactor_entry_idx]);
+        f32 generated = working ? cls->power_output * condition_pct : 0.0f;
 
         /* Fill main battery first, overflow to backup */
         f32 main_before = ship->main_battery;
@@ -321,58 +430,96 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             ship->backup_conduit_remaining = ship->backup_battery;
     }
 
-    /* --- Per-frame efficiency estimate (no drain) ---
-     * Stock BC dedi doesn't run a power simulation -- batteries always
-     * report 0xFF (100%).  We compute efficiency from conduit capacity
-     * vs demand so server-side mechanics (movement, weapons) can use it,
-     * but we never deduct from battery/conduit state. */
-    f32 main_avail  = ship->main_conduit_remaining;
-    f32 backup_avail = ship->backup_conduit_remaining;
-
+    /* What the systems use comes out of the batteries, but the host never leaves
+     * another player's ship short: whatever it asks for counts as received, and the
+     * player's own game decides what an empty battery means. */
     for (int i = 0; i < sl->count; i++) {
         const bc_ss_entry_t *e = &sl->entries[i];
-        if (e->format != BC_SS_FORMAT_POWERED) {
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) {
             ship->efficiency[i] = 1.0f;
             continue;
         }
-
-        if (!ship->subsys_enabled[i] || e->normal_power <= 0.0f) {
-            ship->efficiency[i] = 0.0f;
-            continue;
-        }
-
-        f32 demand = e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt;
-        if (demand <= 0.0f) {
-            ship->efficiency[i] = 1.0f;
-            continue;
-        }
-
-        /* Draw from conduits according to power mode:
-         *   0 = main-first (fallback to backup)
-         *   1 = backup-first (fallback to main)
-         *   2 = backup-only (never touches main) */
-        f32 from_primary = 0.0f, from_secondary = 0.0f;
-        f32 *primary, *secondary;
-        if (e->power_mode == BC_POWER_MODE_BACKUP_FIRST) {
-            primary = &backup_avail;
-            secondary = &main_avail;
-        } else if (e->power_mode == BC_POWER_MODE_BACKUP_ONLY) {
-            primary = &backup_avail;
-            secondary = NULL;
-        } else { /* BC_POWER_MODE_MAIN_FIRST (default) */
-            primary = &main_avail;
-            secondary = &backup_avail;
-        }
-
-        from_primary = (demand < *primary) ? demand : *primary;
-        *primary -= from_primary;
-
-        f32 remaining = demand - from_primary;
-        if (remaining > 0.0f && secondary) {
-            from_secondary = (remaining < *secondary) ? remaining : *secondary;
-            *secondary -= from_secondary;
-        }
-
-        ship->efficiency[i] = (from_primary + from_secondary) / demand;
+        bool on = ship->subsys_enabled[i] && e->normal_power > 0.0f;
+        ship->efficiency[i] = on || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
+        if (on && !idle(ship, e) && !entry_disabled(ship, cls, e))
+            use_power(ship, e->power_mode,
+                      e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt);
     }
+}
+
+f32 bc_ship_power_to(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                     int subsystem)
+{
+    if (subsystem < 0 || subsystem >= cls->subsystem_count) return 1.0f;
+    int parent = cls->subsystems[subsystem].parent_idx;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (e->hp_index != subsystem && (parent < 0 || e->hp_index != parent)) continue;
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD)
+            return 1.0f;
+        return ship->efficiency[i] * (f32)ship->power_pct[i] / 100.0f;
+    }
+    return 1.0f;
+}
+
+f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        if (strcmp(ss->type, "impulse_engine") != 0) continue;
+        if (ship->subsystem_hp[i] <= ss->max_condition * ss->disabled_pct) return 0.0f;
+        f32 whole = 0.0f;
+        int engines = 0;
+        for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
+            const bc_subsystem_def_t *engine = &cls->subsystems[j];
+            if (engine->parent_idx != i || engine->max_condition <= 0.0f) continue;
+            engines++;
+            if (ship->subsystem_hp[j] > engine->max_condition * engine->disabled_pct)
+                whole += ship->subsystem_hp[j] / engine->max_condition;
+        }
+        return bc_ship_power_to(ship, cls, i) *
+               (engines > 0 ? whole / (f32)engines : 1.0f);
+    }
+    return 1.0f;
+}
+
+bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                       int index, u8 percent)
+{
+    if (index < 0 || index >= cls->ser_list.count) return false;
+    u8 format = (u8)cls->ser_list.entries[index].format;
+    if (format != BC_SS_FORMAT_POWERED && format != BC_SS_FORMAT_SHIELD) return false;
+    ship->power_pct[index] = percent > 125 ? 125 : percent;
+    return true;
+}
+
+void bc_ship_take_power(bc_ship_state_t *ship, f32 amount)
+{
+    use_power(ship, BC_POWER_MODE_BACKUP_FIRST, amount);
+}
+
+void bc_ship_return_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 amount)
+{
+    if (amount <= 0.0f) return;
+    f32 to_main = fminf(amount, fmaxf(cls->main_battery_limit - ship->main_battery, 0.0f));
+    ship->main_battery += to_main;
+    ship->backup_battery = fminf(ship->backup_battery + (amount - to_main),
+                                 cls->backup_battery_limit);
+}
+
+int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          i32 system_id, bool on)
+{
+    if (system_id == 0) return -1;
+    for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (e->hp_index < 0 || e->hp_index >= BC_MAX_SUBSYSTEMS) continue;
+        if (ship->subsys_obj_id[e->hp_index] != system_id) continue;
+        if (e->format != BC_SS_FORMAT_POWERED && strcmp(entry_type(cls, e), "shield") != 0)
+            return -1;
+        if (strcmp(entry_type(cls, e), "cloak") == 0) return -1;
+        ship->subsys_enabled[i] = on;
+        return i;
+    }
+    return -1;
 }

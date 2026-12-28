@@ -11,9 +11,10 @@
 3. **Only top-level subsystems participate in the round-robin.** Children are serialized
    recursively inside their parent's WriteState call.
 
-4. **Shield facing HP uses a different flag.** The Shield Generator in the subsystem list
-   only writes 1 condition byte. The 6 individual shield facing values use a separate
-   serialization path (flag 0x40).
+4. **The Shield Generator carries the shields.** Its entry holds the generator's own
+   condition, a power bit, and one condition byte for each of the six shields. A server
+   that writes only the first byte makes the client misread everything after it in the
+   same update. (Flag 0x40 is the cloak.)
 
 5. **Mod ships will have different layouts.** This catalog covers only stock ships.
    Any mod-added ship will have its own subsystem order and composition, determined

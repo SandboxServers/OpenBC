@@ -2,8 +2,6 @@
 
 This document describes Bridge Commander's ship AI architecture. Relevant to Quick Battle (AI opponents) and single-player campaign (enemy ships, wingmen, fleet commands).
 
-**Clean room statement**: This document describes AI behavior as observable in-game and readable from shipped Python scripts (`AI/`, `Conditions/`). No binary addresses, memory offsets, or decompiled code are referenced.
-
 ---
 
 ## 1. Architecture Overview

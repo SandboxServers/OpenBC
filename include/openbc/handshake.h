@@ -35,16 +35,18 @@ int bc_checksum_request_final_build(u8 *buf, int buf_size);
  * Parameters:
  *   game_time       - current game clock value
  *   collision_dmg   - collision damage enabled
- *   friendly_fire   - friendly fire enabled
+ *   slow_host       - the host is on a modem: clients then send less often
  *   player_slot     - assigned player slot (0-5)
  *   map_name        - mission module path (e.g. "Multiplayer.Episode.Mission1.Mission1")
+ *   new_name        - what the player is called from now on, NULL to keep the name
  * Returns bytes written, or -1 on error. */
 int bc_settings_build(u8 *buf, int buf_size,
                       f32 game_time,
                       bool collision_dmg,
-                      bool friendly_fire,
+                      bool slow_host,
                       u8 player_slot,
-                      const char *map_name);
+                      const char *map_name,
+                      const char *new_name);
 
 /* Build the GameInit payload (opcode 0x01).
  * Returns bytes written (always 1), or -1 on error. */
@@ -70,19 +72,22 @@ int bc_mission_init_build(u8 *buf, int buf_size,
  * Returns bytes written, or -1 on error. */
 int bc_ui_collision_build(u8 *buf, int buf_size, bool collision_enabled);
 
-/* --- BootPlayer and disconnect messages --- */
+/* --- Refusals and disconnect messages --- */
 
-/* BootPlayer reasons (opcode 0x04) */
-#define BC_BOOT_GENERIC     0   /* Generic kick */
-#define BC_BOOT_VERSION     1   /* Version mismatch */
-#define BC_BOOT_SERVER_FULL 2   /* Server is full */
-#define BC_BOOT_BANNED      3   /* Player is banned */
-#define BC_BOOT_CHECKSUM    4   /* Checksum validation failed */
+/* Why a player is out: first byte of the transport's boot message (type 0x04), the
+ * second is the player's ID. The client shows a text for each. */
+#define BC_BOOT_GENERIC         0   /* "Disconnected" */
+#define BC_BOOT_TIMED_OUT       1
+#define BC_BOOT_WRONG_PASSWORD  2
+#define BC_BOOT_SERVER_FULL     3
+#define BC_BOOT_BY_HOST         4
+#define BC_BOOT_BANNED          5
 
-/* Build a BootPlayer payload (opcode 0x04).
- * reason: one of BC_BOOT_* constants.
+/* Build the answer to a failed file check: [opcode][length:u16][text].
+ * BC_OP_SYS_CHECKSUM_FAIL with the file's path, BC_OP_VERSION_MISMATCH with our
+ * version. The client shows it and leaves; it is not booted.
  * Returns bytes written, or -1 on error. */
-int bc_bootplayer_build(u8 *buf, int buf_size, u8 reason);
+int bc_file_refusal_build(u8 *buf, int buf_size, u8 opcode, const char *text);
 
 /* Build a DeletePlayerUI payload (opcode 0x17).
  * 18-byte event structure:
@@ -155,6 +160,12 @@ bool bc_checksum_response_parse(bc_checksum_resp_t *resp,
 bc_checksum_result_t bc_checksum_response_validate(
     const bc_checksum_resp_t *resp,
     const bc_manifest_dir_t *manifest_dir);
+
+/* The path to name to a player whose answer was refused: of the first file that differs,
+ * else of the first one missing, else of the folder. */
+void bc_checksum_wrong_path(const bc_checksum_resp_t *resp,
+                            const bc_manifest_dir_t *manifest_dir,
+                            char *out, int out_size);
 
 /* Return a human-readable name for a checksum result. */
 const char *bc_checksum_result_name(bc_checksum_result_t result);

@@ -4,29 +4,55 @@
 #include "openbc/types.h"
 #include "openbc/ship_data.h"
 
-#define BC_MAX_TORPEDOES 32
+#define BC_MAX_TORPEDOES 128      /* pulses count */
+
+/* How long a torpedo flies when the data does not say: the game's default. */
+#define BC_TORPEDO_LIFETIME_SEC 60.0f
+
+/* A guided torpedo fired by another player turns harder and is guided for
+ * longer than its data says. To a dedicated server every torpedo is one. */
+#define BC_TORPEDO_TURN_FACTOR     1.5f
+#define BC_TORPEDO_GUIDANCE_FACTOR 1.25f
 
 typedef struct {
     bool      active;
-    i32       shooter_id;
     int       shooter_slot;
-    i32       target_id;        /* -1 = dumbfire */
+    i32       target_id;        /* -1 = nothing to steer at */
+    bc_vec3_t aim;              /* point aimed at, in the target's own frame */
+    bc_vec3_t last_seen;        /* where that point was before it cloaked */
     bc_vec3_t pos;
-    bc_vec3_t vel;              /* normalized direction */
+    bc_vec3_t dir;              /* unit direction */
     f32       speed;
     f32       damage;
     f32       damage_radius;
-    f32       lifetime;         /* remaining seconds */
-    f32       guidance_life;    /* remaining homing time */
-    f32       max_angular;      /* homing turn rate (rad/s) */
+    f32       lifetime;         /* seconds left */
+    f32       guidance;         /* seconds of guidance, and those left */
+    f32       guidance_left;
+    f32       max_turn;         /* rad/s with all its guidance left */
 } bc_torpedo_t;
 
-/* Hit callback: called when a torpedo hits a target.
- * shooter_slot, target_slot, damage, impact position. */
-typedef void (*bc_torpedo_hit_fn)(int shooter_slot, i32 target_id,
-                                   f32 damage, f32 damage_radius,
-                                   bc_vec3_t impact_pos,
-                                   void *user_data);
+/* What a torpedo is steered by. */
+typedef struct {
+    bc_vec3_t point;            /* the point aimed at, in world space */
+    bc_vec3_t vel;              /* the ship's velocity */
+    bc_vec3_t accel;            /* and acceleration */
+    bool      cloaked;
+} bc_torpedo_target_t;
+
+/* Look up the aim point of a ship. False if the ship is gone. */
+typedef bool (*bc_torpedo_target_fn)(i32 target_id, bc_vec3_t aim,
+                                      bc_torpedo_target_t *out,
+                                      void *user_data);
+
+/* Does a torpedo of this player meet a ship between from and to? If so, give the
+ * ship and the point. */
+typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, bc_vec3_t from,
+                                    bc_vec3_t to, i32 *out_id,
+                                    bc_vec3_t *out_point, void *user_data);
+
+/* Called when a torpedo hits a ship. */
+typedef void (*bc_torpedo_hit_fn)(const bc_torpedo_t *torpedo, i32 ship_id,
+                                   bc_vec3_t point, void *user_data);
 
 typedef struct {
     bc_torpedo_t torpedoes[BC_MAX_TORPEDOES];
@@ -36,24 +62,22 @@ typedef struct {
 /* Initialize torpedo manager (all slots inactive) */
 void bc_torpedo_mgr_init(bc_torpedo_mgr_t *mgr);
 
-/* Spawn a torpedo. Returns slot index, or -1 if full. */
-int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr,
-                      i32 shooter_id, int shooter_slot,
-                      i32 target_id,
-                      bc_vec3_t pos, bc_vec3_t vel_dir, f32 speed,
-                      f32 damage, f32 damage_radius,
-                      f32 lifetime, f32 guidance_life,
-                      f32 max_angular);
+/* Spawn a torpedo as the server sees one that a player fired: with the stock
+ * factors above for a guided one, and otherwise pointed at where the target will
+ * be. dir is a unit vector. target is NULL if there is none.
+ * Returns slot index, or -1 if full. */
+int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
+                      int shooter_slot, i32 target_id, bc_vec3_t aim,
+                      const bc_torpedo_target_t *target,
+                      bc_vec3_t pos, bc_vec3_t dir, f32 speed);
 
-/* Tick all torpedoes: advance position, apply homing, check hits.
- * get_target_pos: callback to look up current position of a target object.
- * Returns NULL pos if target not found. */
-typedef bool (*bc_torpedo_target_fn)(i32 target_id, bc_vec3_t *out_pos,
-                                      void *user_data);
-
+/* Fly all torpedoes for dt seconds. A torpedo keeps its speed. While it is
+ * guided it turns toward where its aim point will be, more slowly the less
+ * guidance it has left, or to where that point was last seen if the ship has
+ * cloaked. It hits whatever ship it meets on the way. */
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
-                      f32 hit_radius,
                       bc_torpedo_target_fn get_target,
+                      bc_torpedo_meet_fn meet,
                       bc_torpedo_hit_fn on_hit,
                       void *user_data);
 

@@ -3,17 +3,24 @@
 
 #include "openbc/types.h"
 #include "openbc/net.h"
+#include "openbc/reliable.h"
+#include "openbc/transport.h"
 
-/* Queue a reliable message into a peer's outbox + track for retransmit. */
+/* Queue a reliable message into a peer's outbox + track for retransmit. A long one
+ * goes in parts, which a client puts together again. */
 void bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len);
+
+/* The same for a message of the transport's own (type below 0x32), such as a boot. */
+void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len);
+
+/* Send a player what is overdue for an acknowledgement, one packet at most. */
+void bc_resend_overdue(int peer_slot, u32 now_ms);
+
+/* Put what is overdue into an outbox, as much as fits. Returns how many. */
+int bc_put_overdue(bc_reliable_queue_t *q, bc_outbox_t *outbox, u32 now_ms);
 
 /* Queue an unreliable message into a peer's outbox. */
 void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len);
-
-/* Send a single unreliable message directly (used for one-off sends
- * to addresses that don't have a peer slot yet, e.g. BootPlayer). */
-void bc_send_unreliable_direct(const bc_addr_t *to,
-                               const u8 *payload, int payload_len);
 
 /* Flush a peer's outbox with optional SEND trace logging. */
 void bc_flush_peer(int slot);
@@ -25,5 +32,8 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
 
 /* Send a message to ALL peers (including the sender) reliably. */
 void bc_send_to_all(const u8 *payload, int payload_len, bool reliable);
+
+/* Send a player the ship of another as it is now: where, how fast, how damaged. */
+void bc_send_ship_as_it_is(int to_slot, int owner_slot);
 
 #endif /* OPENBC_SERVER_SEND_H */

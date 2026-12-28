@@ -1,0 +1,16 @@
+{
+  "name": "Multi4",
+  "bodies": [
+    {"kind": "sun", "name": "Star 1", "position": [-600.0, 869.0, -944.0], "radius": 275.0, "extent": 404.0653, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 2", "position": [715.0, -818.0, 597.0], "radius": 395.0, "extent": 525.2849, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 3", "position": [-370.0, -933.0, 269.0], "radius": 345.0, "extent": 474.7768, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 4", "position": [-242.0, -909.0, -860.0], "radius": 212.0, "extent": 340.425, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 5", "position": [-686.0, 88.0, -536.0], "radius": 300.0, "extent": 429.3194, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 6", "position": [-272.0, -191.0, 384.0], "radius": 146.0, "extent": 273.7543, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 7", "position": [-110.0, 262.0, 515.0], "radius": 167.0, "extent": 294.9677, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 8", "position": [520.0, -255.0, -313.0], "radius": 115.0, "extent": 242.4392, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 9", "position": [-4.0, 591.0, 138.0], "radius": 202.0, "extent": 330.3234, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0},
+    {"kind": "sun", "name": "Star 10", "position": [557.0, -662.0, -135.0], "radius": 139.0, "extent": 266.6831, "atmosphere": 125.0, "shield_damage": 10.0, "hull_damage": 25.0}
+  ],
+  "nebulae": []
+}

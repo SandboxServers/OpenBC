@@ -12,7 +12,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Warp Core",
@@ -27,7 +32,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -1.8,
+      0.02
+    ]
   },
   {
     "name": "Repair System",
@@ -44,7 +54,12 @@
     "is_targetable": false,
     "repair_complexity": 20.0,
     "max_repair_points": 40.0,
-    "num_repair_teams": 3
+    "num_repair_teams": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -59,7 +74,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      -0.025,
+      1.8,
+      0.4
+    ]
   },
   {
     "name": "Shield Generator",
@@ -74,7 +94,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.5,
+      0.3
+    ]
   },
   {
     "name": "Warp Engines",
@@ -89,7 +114,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      -1.0,
+      0.0
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -104,7 +134,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.0,
+      -1.0,
+      0.0
+    ]
   },
   {
     "name": "Forward Compressor",
@@ -144,6 +179,14 @@
     "arc_height": [
       -1.745329,
       0.261799
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      -0.0291,
+      1.5698,
+      0.0194
     ]
   },
   {
@@ -184,6 +227,14 @@
     "arc_height": [
       -0.349066,
       -1.570796
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      -2.4,
+      -0.41,
+      -0.2
     ]
   },
   {
@@ -224,6 +275,14 @@
     "arc_height": [
       -0.349066,
       -1.570796
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      2.4,
+      -0.41,
+      -0.2
     ]
   },
   {
@@ -264,6 +323,14 @@
     "arc_height": [
       0.523599,
       2.879793
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      -1.4017,
+      0.0098,
+      -0.01
     ]
   },
   {
@@ -304,6 +371,14 @@
     "arc_height": [
       0.523599,
       2.879793
+    ],
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      1.2453,
+      0.0087,
+      0.0089
     ]
   },
   {
@@ -344,6 +419,14 @@
     "arc_height": [
       -0.698132,
       0.698132
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      -1.6,
+      0.51,
+      -0.08
     ]
   },
   {
@@ -384,6 +467,14 @@
     "arc_height": [
       -0.698132,
       0.698132
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.01,
+    "width": 0.01,
+    "damage_point": [
+      1.6,
+      0.51,
+      -0.08
     ]
   },
   {
@@ -407,6 +498,7 @@
     "discharge_rate": 1.0,
     "max_damage_distance": 150.0,
     "weapon_id": 1,
+    "projectile": "KessokDisruptor",
     "forward": [
       0.0,
       1.0,
@@ -424,6 +516,11 @@
     "arc_height": [
       -0.349066,
       0.349066
+    ],
+    "damage_point": [
+      -0.02,
+      1.54,
+      -0.08
     ]
   },
   {
@@ -449,6 +546,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -2.4,
+      0.3,
+      -0.24
     ]
   },
   {
@@ -474,6 +576,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      2.4,
+      0.3,
+      -0.24
     ]
   },
   {
@@ -499,6 +606,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0,
+      -4.0,
+      0.01
     ]
   },
   {
@@ -540,7 +652,12 @@
       -0.523599,
       0.087266
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      0.7,
+      -0.36
+    ]
   },
   {
     "name": "Aft Tractor",
@@ -581,6 +698,11 @@
       -2.96706,
       -2.268928
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -0.7,
+      -0.36
+    ]
   }
 ]

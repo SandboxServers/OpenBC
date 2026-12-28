@@ -1,0 +1,553 @@
+#include "test_util.h"
+#include "test_harness.h"
+#include "openbc/handshake.h"
+#include "openbc/reliable.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_door.h"
+#include "openbc/server_send.h"
+#include "openbc/server_state.h"
+
+/*
+ * Coming and going, with the server's own code in this process, so that 45 seconds
+ * need not pass. The last two cases need the real program.
+ */
+
+#define SD_SERVER_PORT 29985
+#define SD_PORT        29986
+#define SD_MANIFEST    "tests/fixtures/manifest.json"
+#define SD_GAME_DIR    "tests/fixtures/"
+
+typedef struct {
+    bc_socket_t sock;
+    u8  dir;                   /* 0xFF until it has an ID */
+} guest_t;
+
+typedef struct {
+    int count;
+    struct { u8 type, flags; u16 seq; int len; u8 body[BC_MAX_PACKET_SIZE]; } m[32];
+    int packets;
+} got_t;
+
+static void take_packets(void)
+{
+    u8 buf[2048];
+    bc_addr_t from;
+    int len;
+    Sleep(5);
+    while ((len = bc_socket_recv(&g_socket, &from, buf, sizeof(buf))) > 0)
+        bc_handle_packet(&from, buf, len);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY) bc_flush_peer(i);
+}
+
+static void say(guest_t *g, const u8 *msgs, int len, int count)
+{
+    const bc_addr_t server = { htonl(0x7F000001), htons(SD_PORT) };
+    u8 pkt[BC_MAX_PACKET_SIZE];
+    pkt[0] = g->dir;
+    pkt[1] = (u8)count;
+    memcpy(pkt + 2, msgs, (size_t)len);
+    alby_cipher_encrypt(pkt, (size_t)len + 2);
+    bc_socket_send(&g->sock, &server, pkt, len + 2);
+}
+
+/* Everything that has arrived for a client, in order. */
+static void hear(guest_t *g, got_t *got)
+{
+    u8 buf[2048];
+    bc_addr_t from;
+    int len;
+    memset(got, 0, sizeof(*got));
+    Sleep(5);
+    while ((len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) > 0) {
+        bc_packet_t pkt;
+        alby_cipher_decrypt(buf, (size_t)len);
+        got->packets++;
+        if (!bc_transport_parse(buf, len, &pkt)) continue;
+        for (int i = 0; i < pkt.msg_count && got->count < 32; i++) {
+            const bc_transport_msg_t *m = &pkt.msgs[i];
+            got->m[got->count].type = m->type;
+            got->m[got->count].flags = m->flags;
+            got->m[got->count].seq = m->seq;
+            got->m[got->count].len = m->payload_len;
+            if (m->payload_len > 0)
+                memcpy(got->m[got->count].body, m->payload, (size_t)m->payload_len);
+            got->count++;
+        }
+    }
+}
+
+static int find_type(const got_t *got, u8 type)
+{
+    for (int i = 0; i < got->count; i++)
+        if (got->m[i].type == type) return i;
+    return -1;
+}
+
+static bool open_guest(guest_t *g)
+{
+    g->dir = BC_DIR_INIT;
+    return bc_socket_open(&g->sock, 0);
+}
+
+/* As a stock client: [03][length|flags][number][ip:4][key:4], empty password. */
+static void ask_in(guest_t *g, u8 key)
+{
+    const u8 msg[] = { 0x03, 15, 0xC0, 0, 0, 127, 0, 0, 1, key, 1, 1, 1, 0, 0 };
+    say(g, msg, (int)sizeof(msg), 1);
+    take_packets();
+}
+
+static void ack_system(guest_t *g, u8 seq)
+{
+    const u8 msg[] = { 0x01, seq, 0, 0x02 };
+    say(g, msg, (int)sizeof(msg), 1);
+}
+
+static void say_goodbye(guest_t *g, u8 id)
+{
+    const u8 msg[] = { 0x05, 10, 0xC0, 1, 0, id, 127, 0, 0, 1 };
+    say(g, msg, (int)sizeof(msg), 1);
+}
+
+static bool open_server(int seats)
+{
+    Sleep(2100);    /* who has just left is not let in again for 2 seconds */
+    bc_log_init(LOG_ERROR, NULL);
+    if (!bc_net_init() || !bc_socket_open(&g_socket, SD_PORT)) return false;
+    bc_peers_init(&g_peers);
+    g_peers.peers[0].state = PEER_LOBBY;
+    g_peers.count = 1;
+    g_info.maxplayers = seats;
+    g_accept_new_players = true;
+    g_no_checksum = true;
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    return true;
+}
+
+static void close_server(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+    bc_door_tick(bc_ms_now() + 100000);    /* forgets everybody */
+    bc_socket_close(&g_socket);
+    bc_net_shutdown();
+}
+
+/* Checks inside the cases must close what they opened. */
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        test_fail++; \
+        goto done; \
+    } \
+} while (0)
+
+TEST(full_server_says_so)
+{
+    static got_t got;
+    guest_t a, b;
+    u32 now;
+    int i;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    CHECK(g_peers.peers[1].state == PEER_CHECKSUMMING);
+
+    ask_in(&b, 2);
+    now = bc_ms_now();
+    hear(&b, &got);
+    CHECK(got.packets == 1 && got.count == 3);
+    CHECK(got.m[0].type == BC_TRANSPORT_ACK && got.m[0].flags == 0x02);
+    CHECK(got.m[1].type == BC_TRANSPORT_CONNECT);
+    /* [flags][number:u16][reason][the ID it was given] */
+    CHECK(got.m[2].type == BC_TRANSPORT_BOOT && got.m[2].len == 5);
+    CHECK(got.m[2].body[0] == 0xC0 && got.m[2].body[1] == 1);
+    CHECK(got.m[2].body[3] == BC_BOOT_SERVER_FULL);
+    CHECK(got.m[2].body[4] == got.m[1].body[3]);
+    CHECK(got.m[2].body[4] > BC_MAX_PLAYERS);    /* nobody else's */
+    CHECK(g_peers.count == 2);
+    b.dir = got.m[1].body[3];
+
+    /* Lost: told again after a second, until it is acknowledged */
+    bc_door_tick(now + 500);
+    hear(&b, &got);
+    CHECK(got.count == 0);
+    bc_door_tick(now + 1000);
+    hear(&b, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_BOOT) >= 0);
+    ack_system(&b, 0);
+    ack_system(&b, 1);
+    take_packets();
+    bc_door_tick(now + 10000);
+    hear(&b, &got);
+    CHECK(got.count == 0);
+
+    /* Its goodbye is acknowledged, also when it has to be repeated */
+    for (i = 0; i < 2; i++) {
+        say_goodbye(&b, b.dir);
+        take_packets();
+        hear(&b, &got);
+        CHECK(got.count == 1 && got.m[0].type == BC_TRANSPORT_ACK);
+        CHECK(got.m[0].seq == 1 && got.m[0].flags == 0x02);
+    }
+    bc_door_tick(bc_ms_now() + 15100);
+    say_goodbye(&b, b.dir);
+    take_packets();
+    hear(&b, &got);
+    CHECK(got.count == 0);
+
+    /* With a seat free, the same player gets in */
+    g_info.maxplayers = 2;
+    b.dir = BC_DIR_INIT;
+    ask_in(&b, 3);
+    CHECK(g_peers.count == 3);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+TEST(refused_player_can_try_again)
+{
+    static got_t got;
+    guest_t b;
+    ASSERT(open_server(0));
+    ASSERT(open_guest(&b));
+    ask_in(&b, 1);
+    hear(&b, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_BOOT) >= 0);
+    ask_in(&b, 1);              /* the same attempt, repeated: only acknowledged */
+    hear(&b, &got);
+    CHECK(got.count == 1 && got.m[0].type == BC_TRANSPORT_ACK);
+    g_info.maxplayers = 1;
+    ask_in(&b, 2);
+    hear(&b, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_CONNECT) >= 0);
+    CHECK(find_type(&got, BC_TRANSPORT_BOOT) < 0);
+    CHECK(g_peers.peers[1].state == PEER_CHECKSUMMING);
+done:
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+TEST(between_rounds_a_player_waits)
+{
+    static got_t got;
+    guest_t a;
+    u32 since;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    g_accept_new_players = false;
+    ask_in(&a, 1);
+    since = g_peers.peers[1].state_time;
+    hear(&a, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_CONNECT) >= 0);
+    CHECK(find_type(&got, BC_TRANSPORT_RELIABLE) < 0);
+    CHECK(find_type(&got, BC_TRANSPORT_BOOT) < 0);
+
+    /* It must hear something, or it gives up by itself */
+    bc_waiting_tick(since + 20000);
+    bc_flush_peer(1);
+    hear(&a, &got);
+    CHECK(got.count == 1 && got.m[0].type == BC_TRANSPORT_NOTHING);
+
+    /* The next round begins: the file check does too */
+    g_accept_new_players = true;
+    bc_waiting_tick(since + 21000);
+    bc_flush_peer(1);
+    hear(&a, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_RELIABLE) >= 0);
+    CHECK(got.m[find_type(&got, BC_TRANSPORT_RELIABLE)].body[0] == BC_OP_CHECKSUM_REQ);
+    CHECK(g_peers.peers[1].state == PEER_CHECKSUMMING);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+TEST(between_rounds_refused_after_45_seconds)
+{
+    static got_t got;
+    guest_t a;
+    u32 since;
+    int i;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    g_accept_new_players = false;
+    ask_in(&a, 1);
+    since = g_peers.peers[1].state_time;
+    bc_waiting_tick(since + 45900);
+    CHECK(g_peers.peers[1].state == PEER_WAITING);
+    hear(&a, &got);
+    bc_waiting_tick(since + 46000);
+    hear(&a, &got);
+    i = find_type(&got, BC_TRANSPORT_BOOT);
+    CHECK(i >= 0);
+    CHECK(got.m[i].body[3] == BC_BOOT_TIMED_OUT && got.m[i].body[4] == 2);
+
+    a.dir = 2;
+    say_goodbye(&a, 2);
+    take_packets();
+    hear(&a, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
+    CHECK(g_peers.peers[1].state == PEER_EMPTY);
+    CHECK(g_peers.count == 1);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+TEST(player_who_comes_again_replaces_the_old_one)
+{
+    guest_t a;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    ask_in(&a, 1);
+    ask_in(&a, 1);
+    CHECK(g_peers.count == 2 && g_peers.peers[1].connect_key == 0x01010101);
+    ask_in(&a, 2);
+    CHECK(g_peers.count == 1);
+    Sleep(2100);
+    ask_in(&a, 2);
+    CHECK(g_peers.count == 2 && g_peers.peers[1].connect_key == 0x01010102);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+TEST(long_message_reaches_a_player)
+{
+    static got_t got;
+    static u8 msg[900];
+    guest_t a;
+    int count, seq, part = 0, at = 0;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    ask_in(&a, 1);
+    hear(&a, &got);
+    a.dir = 2;
+    for (int i = 0; i < (int)sizeof(msg); i++) msg[i] = (u8)(i * 3);
+    count = g_peers.peers[1].reliable_out.count;
+    seq = g_peers.peers[1].reliable_out.next_seq;
+
+    bc_queue_reliable(1, msg, (int)sizeof(msg));
+    bc_queue_unreliable(1, msg, 500);
+    bc_queue_reliable(1, msg, 300);
+    CHECK(g_peers.peers[1].reliable_out.next_seq == seq + 3);
+    bc_flush_peer(1);
+    hear(&a, &got);
+    CHECK(got.count == 3 + 2 + 1);
+    for (int i = 0; i < 3; i++) {
+        int head = i == 0 ? 2 : 1;
+        CHECK(got.m[i].seq == seq && got.m[i].body[0] == i);
+        CHECK(memcmp(got.m[i].body + head, msg + at, (size_t)(got.m[i].len - head)) == 0);
+        at += got.m[i].len - head;
+    }
+    CHECK(at == (int)sizeof(msg));
+    CHECK(got.m[5].seq == seq + 2 && got.m[5].len == 300);
+    CHECK(memcmp(got.m[5].body, msg, 300) == 0);
+
+    CHECK(g_peers.peers[1].reliable_out.count == count + 6);
+    for (part = 0; part < 3; part++) {
+        const u8 ack[] = { 0x01, (u8)seq, 0, 0x01, (u8)part };
+        say(&a, ack, (int)sizeof(ack), 1);
+    }
+    take_packets();
+    CHECK(g_peers.peers[1].reliable_out.count == count + 3);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* A dead player's queue fills up; the others get everything, numbered without a gap. */
+TEST(silent_player_costs_the_others_nothing)
+{
+    static got_t got;
+    guest_t a, b;
+    u8 msg[2] = { 0x06, 0 };
+    int seq;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    ask_in(&b, 2);
+    hear(&b, &got);
+    b.dir = 3;
+    seq = g_peers.peers[2].reliable_out.next_seq;
+    for (int i = 0; i < BC_RELIABLE_MAX_ENTRIES + 100; i++) {
+        const u8 ack[] = { 0x01, (u8)(seq + i), (u8)((seq + i) >> 8), 0x00 };
+        bc_queue_reliable(1, msg, 2);
+        bc_queue_reliable(2, msg, 2);
+        CHECK(g_peers.peers[2].reliable_out.last->seq == seq + i);
+        say(&b, ack, (int)sizeof(ack), 1);
+        if (i % 20 == 0) take_packets();
+    }
+    take_packets();
+    CHECK(g_peers.peers[1].reliable_out.count == BC_RELIABLE_MAX_ENTRIES);
+    CHECK(g_peers.peers[1].reliable_out.next_seq == BC_RELIABLE_MAX_ENTRIES);
+    CHECK(g_peers.peers[2].reliable_out.count <= 1);    /* the file check's request */
+
+    /* One packet at a time to the silent one */
+    hear(&a, &got);
+    bc_resend_overdue(1, bc_ms_now() + 1000);
+    hear(&a, &got);
+    CHECK(got.packets == 1);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+TEST(goodbye_is_repeated_until_answered)
+{
+    static got_t got;
+    guest_t a, b;
+    u32 now;
+    int i;
+    ASSERT(open_server(4));
+    CHECK((bc_goodbye_start(bc_ms_now()), bc_goodbye_step(bc_ms_now())));  /* nobody */
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    ask_in(&b, 2);
+    hear(&a, &got);
+    hear(&b, &got);
+    a.dir = 2;
+    b.dir = 3;
+
+    now = bc_ms_now();
+    bc_goodbye_start(now);
+    CHECK(!bc_goodbye_step(now));
+    hear(&a, &got);
+    i = find_type(&got, BC_TRANSPORT_CONNECT_ACK);
+    CHECK(i >= 0 && got.m[i].len == 8);
+    /* The next number after the connect answer, 0, and the host's own ID */
+    CHECK(got.m[i].body[0] == 0xC0 && got.m[i].body[1] == 1 && got.m[i].body[2] == 0);
+    CHECK(got.m[i].body[3] == 1);
+    hear(&b, &got);
+
+    /* A answers as a stock client does: acknowledged, and its own goodbye */
+    ack_system(&a, 1);
+    say_goodbye(&a, 2);
+    Sleep(5);
+    CHECK(!bc_goodbye_step(now + 1100));
+    hear(&a, &got);
+    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
+    CHECK(find_type(&got, BC_TRANSPORT_CONNECT_ACK) < 0);
+    hear(&b, &got);
+    i = find_type(&got, BC_TRANSPORT_CONNECT_ACK);
+    CHECK(i >= 0 && got.m[i].body[1] == 1);
+
+    ack_system(&b, 0);
+    ack_system(&b, 1);
+    Sleep(5);
+    CHECK(bc_goodbye_step(now + 1200));
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+/* --- The real program --- */
+
+TEST(silent_player_is_dropped_after_45_seconds)
+{
+    static bc_test_client_t quiet, other;
+    bc_test_server_t srv;
+    u32 start;
+    ASSERT(bc_net_init());
+    ASSERT(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
+    CHECK(test_client_connect(&quiet, SD_SERVER_PORT, "Quiet", 0, SD_GAME_DIR));
+    start = bc_ms_now();
+    CHECK(test_client_connect(&other, SD_SERVER_PORT, "Other", 1, SD_GAME_DIR));
+    /* It acknowledges nothing either: the message about Other is never answered */
+    while (bc_ms_now() - start < 43000) {
+        test_client_drain(&other, 500);
+        tc_send_low_ack(&other, 0);
+        CHECK(other.thrown_out[2] == 0);
+    }
+    while (other.thrown_out[2] == 0 && bc_ms_now() - start < 50000) {
+        test_client_drain(&other, 200);
+        tc_send_low_ack(&other, 0);
+    }
+    /* As the original says it: thrown out, not gone */
+    CHECK(other.thrown_out[2] == BC_BOOT_TIMED_OUT && other.goodbyes[2] == 0);
+    CHECK(other.boot_reason == 0);
+    CHECK(bc_ms_now() - start >= 45000);
+done:
+    test_client_disconnect(&other);
+    bc_socket_close(&quiet.sock);
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
+#ifndef _WIN32
+/* Until the program ends or the time is over: -1, else the milliseconds it took. */
+static int wait_for_end(bc_test_server_t *srv, int limit_ms)
+{
+    u32 start = bc_ms_now();
+    while ((int)(bc_ms_now() - start) < limit_ms) {
+        if (waitpid(srv->pid, NULL, WNOHANG) == srv->pid) {
+            test_server_registry_remove(srv->pid);
+            srv->running = false;
+            return (int)(bc_ms_now() - start);
+        }
+        usleep(1000);
+    }
+    return -1;
+}
+
+TEST(stopping_server_waits_only_for_its_players)
+{
+    static bc_test_client_t c;
+    bc_test_server_t srv;
+    bool open = false;
+    int took;
+    ASSERT(bc_net_init());
+
+    /* Nobody there */
+    ASSERT(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
+    kill(srv.pid, SIGTERM);
+    took = wait_for_end(&srv, 3000);
+    CHECK(took >= 0 && took < 900);
+
+    /* One who does not answer yet, then does */
+    CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    open = true;
+    test_client_drain(&c, 300);
+    kill(srv.pid, SIGTERM);
+    CHECK(wait_for_end(&srv, 1500) < 0);
+    test_client_drain(&c, 300);    /* acknowledges what has come */
+    took = wait_for_end(&srv, 3000);
+    CHECK(took >= 0);
+    bc_socket_close(&c.sock);
+    open = false;
+
+    /* One who never does: a second signal ends it */
+    CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    open = true;
+    kill(srv.pid, SIGTERM);
+    CHECK(wait_for_end(&srv, 2500) < 0);
+    kill(srv.pid, SIGTERM);
+    took = wait_for_end(&srv, 2000);
+    CHECK(took >= 0 && took < 900);
+done:
+    if (open) bc_socket_close(&c.sock);
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+#endif
+
+TEST_MAIN_BEGIN()
+    RUN(full_server_says_so);
+    RUN(refused_player_can_try_again);
+    RUN(between_rounds_a_player_waits);
+    RUN(between_rounds_refused_after_45_seconds);
+    RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(long_message_reaches_a_player);
+    RUN(silent_player_costs_the_others_nothing);
+    RUN(goodbye_is_repeated_until_answered);
+    RUN(silent_player_is_dropped_after_45_seconds);
+#ifndef _WIN32
+    RUN(stopping_server_waits_only_for_its_players);
+#endif
+TEST_MAIN_END()

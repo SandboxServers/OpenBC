@@ -37,6 +37,14 @@
     "arc_height": [
       -1.221731,
       -0.017453
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.47,
+    "width": 1.04,
+    "damage_point": [
+      0.5423,
+      2.2927,
+      -0.0608
     ]
   },
   {
@@ -77,6 +85,14 @@
     "arc_height": [
       -0.05236,
       1.221731
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.04,
+    "width": 0.7,
+    "damage_point": [
+      -0.4171,
+      2.2218,
+      0.1298
     ]
   },
   {
@@ -117,6 +133,14 @@
     "arc_height": [
       -0.05236,
       1.221731
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.7,
+    "width": 1.04,
+    "damage_point": [
+      0.5997,
+      1.3707,
+      0.1199
     ]
   },
   {
@@ -157,6 +181,14 @@
     "arc_height": [
       -0.05236,
       1.221731
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 0.7,
+    "width": 1.04,
+    "damage_point": [
+      -0.5997,
+      1.3707,
+      0.1199
     ]
   },
   {
@@ -197,6 +229,14 @@
     "arc_height": [
       -0.05236,
       1.221731
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.04,
+    "width": 0.7,
+    "damage_point": [
+      0.4171,
+      2.2218,
+      0.1298
     ]
   },
   {
@@ -237,6 +277,14 @@
     "arc_height": [
       -1.221731,
       -0.017453
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.04,
+    "width": 1.47,
+    "damage_point": [
+      -0.7017,
+      1.1471,
+      -0.0506
     ]
   },
   {
@@ -277,6 +325,14 @@
     "arc_height": [
       -1.221731,
       -0.017453
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.04,
+    "width": 1.47,
+    "damage_point": [
+      0.7017,
+      1.1471,
+      -0.0506
     ]
   },
   {
@@ -317,6 +373,14 @@
     "arc_height": [
       -1.221731,
       -0.017453
+    ],
+    "damage_radius_factor": 0.15,
+    "length": 1.47,
+    "width": 1.04,
+    "damage_point": [
+      -0.5423,
+      2.2927,
+      -0.0608
     ]
   },
   {
@@ -332,7 +396,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      -0.2,
+      -0.25
+    ]
   },
   {
     "name": "Shield Generator",
@@ -347,7 +416,12 @@
     "disabled_pct": 0.75,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      0.5,
+      0.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -362,7 +436,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": true,
-    "repair_complexity": 1.0
+    "repair_complexity": 1.0,
+    "damage_point": [
+      0.0,
+      2.35,
+      0.07
+    ]
   },
   {
     "name": "Warp Core",
@@ -377,7 +456,12 @@
     "disabled_pct": 0.5,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 2.0
+    "repair_complexity": 2.0,
+    "damage_point": [
+      0.0,
+      -0.4,
+      -0.2
+    ]
   },
   {
     "name": "Impulse Engines",
@@ -392,7 +476,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.4922,
+      0.9338,
+      0.1
+    ]
   },
   {
     "name": "Forward Torpedo 1",
@@ -417,6 +506,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.076,
+      0.7,
+      -0.375
     ]
   },
   {
@@ -442,6 +536,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.0312,
+      0.7,
+      -0.375
     ]
   },
   {
@@ -467,6 +566,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.0312,
+      0.7,
+      -0.375
     ]
   },
   {
@@ -492,6 +596,11 @@
       0.0,
       1.0,
       0.0
+    ],
+    "damage_point": [
+      0.083,
+      0.7,
+      -0.375
     ]
   },
   {
@@ -517,6 +626,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      -0.13,
+      -0.65,
+      -0.35
     ]
   },
   {
@@ -542,6 +656,11 @@
       0.0,
       -1.0,
       0.0
+    ],
+    "damage_point": [
+      0.13,
+      -0.65,
+      -0.35
     ]
   },
   {
@@ -559,7 +678,12 @@
     "is_targetable": false,
     "repair_complexity": 1.0,
     "max_repair_points": 50.0,
-    "num_repair_teams": 3
+    "num_repair_teams": 3,
+    "damage_point": [
+      0.0,
+      -0.2,
+      -0.2
+    ]
   },
   {
     "name": "Warp Engines",
@@ -574,7 +698,12 @@
     "disabled_pct": 0.5,
     "is_critical": false,
     "is_targetable": false,
-    "repair_complexity": 3.0
+    "repair_complexity": 3.0,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   {
     "name": "Bridge",
@@ -589,7 +718,12 @@
     "disabled_pct": 0.0,
     "is_critical": true,
     "is_targetable": true,
-    "repair_complexity": 4.0
+    "repair_complexity": 4.0,
+    "damage_point": [
+      0.0,
+      1.8,
+      0.16
+    ]
   },
   {
     "name": "Aft Tractor 1",
@@ -630,7 +764,12 @@
       -0.261799,
       1.047198
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -0.016,
+      -0.0055
+    ]
   },
   {
     "name": "Aft Tractor 2",
@@ -671,7 +810,12 @@
       -1.047198,
       0.349066
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      -1.6764,
+      -0.1425
+    ]
   },
   {
     "name": "Forward Tractor 1",
@@ -712,7 +856,12 @@
       -0.087266,
       1.308997
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      3.0062,
+      0.0679
+    ]
   },
   {
     "name": "Forward Tractor 2",
@@ -753,6 +902,11 @@
       -1.308997,
       0.0
     ],
-    "normal_power": 0.0
+    "normal_power": 0.0,
+    "damage_point": [
+      0.0,
+      2.741,
+      -0.0731
+    ]
   }
 ]

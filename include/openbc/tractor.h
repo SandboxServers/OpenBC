@@ -1,0 +1,46 @@
+#ifndef OPENBC_TRACTOR_H
+#define OPENBC_TRACTOR_H
+
+#include "openbc/types.h"
+#include "openbc/ship_data.h"
+#include "openbc/ship_state.h"
+
+/* Tractor beams. A player can only tow: slow the target down, then draw it to a point
+ * just off the projector. Every game in a match does that to its own copy of the target,
+ * the target's own game included, and so does the host. The beam does no damage and,
+ * unlike what the scripts suggest, does not slow the ship it comes from.
+ *
+ * A ship holds one target, with one projector at a time. ship->tractor_target_id is who
+ * its player holds; ship->tractor_beam is the projector whose beam is on, if any does
+ * reach. The beam comes back by itself when it can, for as long as the target is held. */
+
+#define BC_TRACTOR_REACH      500.0f  /* no beam is longer, whatever its data says */
+#define BC_TRACTOR_START      0.05f   /* of the main battery, to put a beam on */
+#define BC_TRACTOR_KEEP       0.01f   /* of the main battery, to keep it on */
+#define BC_TRACTOR_TOW_SPEED  3.0f    /* most a target is drawn in, units a second */
+#define BC_TRACTOR_TOW_POINT  10.0f   /* where to: this far out from the projector */
+
+/* The object ID of the ship's tractor beam system, or -1 if it has none. */
+i32 bc_tractor_system_id(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* Hold a ship. aim is the point aimed at, in the target's own frame. Returns false,
+ * and changes nothing, if the system does not work. */
+bool bc_tractor_hold(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                     i32 target_id, bc_vec3_t aim);
+
+/* Let go. */
+void bc_tractor_release(bc_ship_state_t *ship);
+
+/* Is the system there, on, and not too damaged? One that is not lets go for good. */
+bool bc_tractor_works(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* Does a line from one point to another meet some other ship than the target? */
+typedef bool (*bc_tractor_blocked_fn)(bc_vec3_t from, bc_vec3_t to, void *user_data);
+
+/* Choose the projector that holds the target now, the last one first, and pull with it
+ * for dt seconds. blocked may be NULL. Returns whether a beam is on. */
+bool bc_tractor_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                     bc_ship_state_t *target, const bc_ship_class_t *target_cls,
+                     f32 dt, bc_tractor_blocked_fn blocked, void *user_data);
+
+#endif /* OPENBC_TRACTOR_H */
