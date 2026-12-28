@@ -807,7 +807,19 @@ def without(run, i, side, rule):
     return {**step, side: {**s, "scores": " ".join(words)}}
 
 
-def grade(rules, tolerance, runs, players, names):
+def grouped(amounts, room):
+    """The original's numbers in groups: two belong together if no further apart than
+    room, and so does what lies between."""
+    groups = []
+    for x in sorted(amounts):
+        if groups and x - groups[-1][-1] <= room:
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    return groups
+
+
+def grade(rules, tolerance, runs, players, names, seen_in_groups):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there."""
@@ -858,9 +870,17 @@ def grade(rules, tolerance, runs, players, names):
                 known, room = [v[key][1:] for v in values[:-1]], tolerance.get(kind, 0)
                 amounts = [x for x, _ in known]
                 line = f"{side} sees {key}: {either(amounts)} | {ours}"
+                # Where the scene says the original's points fall in groups, being like a
+                # run of any of them will do, once every group was seen twice.
+                groups = grouped(amounts, room) if kind in rule.get("groups", ()) else []
+                settled = bool(groups) and all(len(g) >= 2 for g in groups)
+                if len(groups) > 1:
+                    seen_in_groups[key] = f"{key} in groups: " + ", ".join(
+                        f"{g[0]} to {g[-1]} (original {len(g)}, ours "
+                        f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
                 if not any(near(ours, x, untouched, room) for x, untouched in known):
                     numbers[0].append(line)
-                elif max(amounts) - min(amounts) > room:
+                elif not settled and max(amounts) - min(amounts) > room:
                     # Like one of them, and which one it is, is by chance.
                     numbers[1].append("the original's own runs are too far apart: " + line)
         yield events, numbers, path, evidence
@@ -940,7 +960,9 @@ def compare(one, two, more=(), name=None, calibrate=False):
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names)):
+    in_groups = {}
+    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names,
+                                        in_groups)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -963,7 +985,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
-    notes = []
+    notes = list(in_groups.values())
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
         notes.append(f"assisted: the original's host stepped over {helped} script errors")
