@@ -370,6 +370,22 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "ramhits": [{
+    "version": 1,
+    "about": "The scene ram with every copy of the game writing down the collisions it raises or is told of: why the rammer sometimes takes no damage.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "power Shield_Generator 125", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]},
+      {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
   "arcs": [{
     "version": 1,
     "about": "A Sovereign holds its phasers on a Galaxy while it turns, then while the Galaxy flies round it: which banks fire, and when. Both players write it down at every tick.",

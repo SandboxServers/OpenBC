@@ -1,7 +1,8 @@
 # What the original's multiplayer menus offer (LAB-06)
 
 Read from the original's scripts (`MultiplayerMenus.py`, `MissionMenusShared.py` and each
-mission's `...Menus.py`), not yet clicked through on a running game.
+mission's `...Menus.py`). On a running game only the way in from a cold start has been
+clicked through (`tools/stock_join.py`).
 
 ## Host
 
