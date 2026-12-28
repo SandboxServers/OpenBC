@@ -2631,5 +2631,563 @@
       {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "hurt", "events": []},
       {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}
     ]
-  }]
+  }],
+  "wreckmoves": [{
+    "version": 1,
+    "about": "A ship destroys itself at full speed while turning: where each screen takes the wreck until it is gone (END-12). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "often": 1}, "Beta": {"ship": 5, "at": "0 -60 0", "often": 1}, "limits": {"often": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "fly 100", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "turn 0 0 60", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 22, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "assist": [{
+    "version": 1,
+    "about": "Beta damages a third ship, then Alpha finishes it: kill, assist and points (END-04). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 30 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "crowd 1 150 galaxy 300,0,0", "watch": 6, "answer": "started", "look": "", "events": []},
+      {"do": "do hold", "watch": 3, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta beside Gamma 0 40 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Gamma", "watch": 10, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "beside Gamma 0 -40 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Gamma", "watch": 90, "answer": "lost", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "tie": [{
+    "version": 1,
+    "about": "Two ships ram each other and both die, then the time runs out on a tie (END-08). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 15 0"}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "fly 50", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "fly 50", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "wait until the round is over", "watch": 90, "answer": "over", "look": "", "events": []}
+    ]
+  }],
+  "uvn": [{
+    "version": 1,
+    "about": "Mission3, one side each: both join, see each other and one dies (MODE-01). Not graded.",
+    "setup": {"mission": "Mission3", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 6, "at": "0 40 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat here", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "teamchat our side", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "rejoinscores": [{
+    "version": 1,
+    "about": "Beta dies, leaves, comes back under the same name, leaves, and somebody else takes the seat: the scoreboard each time (MODE-11). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 60 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, waiting 16 s after each leave, and with a ship for the one who takes the seat.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 60 0"}, "Gamma": {"ship": 3, "at": "0 -40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "ffa3": [{
+    "version": 1,
+    "about": "Three players, free for all: one kill wins, then the next round (MODE-02). Needs --third. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "60 0 0"}, "Gamma": {"ship": 3, "at": "0 30 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Gamma", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Gamma", "watch": 60, "answer": "lost", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with Alpha destroying Beta while Gamma looks on: version 1 aimed at the wrong ship.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "0 30 0"}, "Gamma": {"ship": 3, "at": "-60 0 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 60, "answer": "lost", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "As 2, with three minutes for the kill and the kill expected: 60 s was too short.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "0 30 0"}, "Gamma": {"ship": 3, "at": "-60 0 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 180, "answer": "lost", "look": "scores lost messages", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 4,
+    "about": "As 3, with the ships, places and fire steps of teams, which ends in a kill; in version 3 the autopilot never finished Beta.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0"}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0"}, "Gamma": {"ship": 3, "at": "-60 0 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 5, "answer": "done", "look": "hurt scores", "events": ["Beta shield 1 falls"]},
+      {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 60, "answer": "lost", "look": "scores lost messages", "events": ["Alpha kills +1", "Beta deaths +1"]},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+ "torpedoleave": [
+  {
+   "version": 1,
+   "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -300 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "helm": [
+  {
+   "version": 1,
+   "about": "MOTION-01: Alpha goes from stop to half, full, stop, reverse, and from full ahead straight into reverse; Beta watches from the side. Not graded: compare the speed curves.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "60 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "fly 25",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly -25",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly -25",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "turns": [
+  {
+   "version": 1,
+   "about": "MOTION-02: Alpha pitches, yaws and rolls each way and all at once, standing and at full ahead; Beta watches. Not graded: compare the turn.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "60 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "turn 100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn -100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 -100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 -100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 60 60 60",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn -100 0 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 -100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 -100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 60 60 60",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
