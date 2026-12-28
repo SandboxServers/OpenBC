@@ -64,8 +64,27 @@ Windows' timer (15.6 ms).
 Without drawing: 64.0 pictures and about 80 turns a second, about 1 % of a core or
 less a game instead of 4 to 13 %, and 69 MB instead of about 105.
 
-**Not yet shown:** that fights come out the same. Until it is, runs without drawing
-are not evidence. `tools/compare_drawn.py FOLDER` grades them against drawn runs.
+**Do fights come out the same?** Flown 2026-12-27 on both servers, undrawn runs graded
+against drawn ones of the same scene (`tools/compare_drawn.py FOLDER`), games in up to
+ten at once:
+
+| Scene | Drawn / undrawn runs per server | Result |
+|---|---|---|
+| `controls`, `deaths`, `ram` | 3 / 3 | Every undrawn run matched |
+| `arcs` | 3 / 3 | Numbers, paths and evidence agree; drawn and undrawn alike leave one step unclear |
+| `shields` | 9 / 9 | Agree when grouped by what the original's client did (below) |
+| `match` | 8 / 8 | Not settled: two groups of scores on the original's host (below) |
+
+- The original's client reports its shields switch in some runs and not others, because
+  the flag that decides it is never given a first value. Switch announced: 7 of 18 drawn
+  runs, 15 of 18 undrawn (both servers together). Grade like against like.
+- In `match` the original's host scores one kill at about 1,230 or about 1,490 points,
+  drawn and undrawn, with the same damage to shields and hull in the files. The low
+  score came in 1 of 8 drawn runs and 5 of 8 undrawn. That the difference is the
+  self-destruct blast earlier in the fight being credited or not is inferred, not shown.
+
+The drawn original host turns 64 to more than 700 times a second, the undrawn one a
+steady 64. No graded number of the scenes that matched depends on it.
 
 Anything on the screen itself (menus, the scoreboard as it looks, effects) still
 needs a game that draws. What the pilot reads out of the game does not.
