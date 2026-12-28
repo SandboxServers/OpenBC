@@ -146,3 +146,34 @@ each other, which does not find what all of them lack; the output says so. Regra
 2026-12-28: none of the 44 runs of ours behind a Matched row changes.
 - **Turning is shown late (both).** A turning ship's facing on another screen trails the
   owner's by several seconds, up to 100 degrees and more, for up to about 15 s.
+
+## A number given again while its wreck is on a screen crashes the watcher
+
+A ship that takes the number of a wreck still on a viewer's screen is ignored by that
+viewer, and its parts then have the old wreck's numbers. A torpedo launch names the tube
+by number, and the client takes whatever has it for a tube without looking
+(MultiplayerGame::ReceiveCreateTorpMessage): an access violation in
+TorpedoTube::CreateNetTorpedo (0x57D218) or Torpedo::Create (0x5781BF). Seen first in a
+long run with stock watcher and bots (B:/openbc/fights-headless/long/w2).
+
+Forced with tools/wreck_rejoin.py (work/headless-lab): two seats, a captain who leaves and
+is back 1 to 8 s later as another class and fires at once, a stock client watching.
+
+| Server | Watcher's game ended |
+|---|---|
+| original | 0 of 34 |
+| ours, --keep-wrecks | 2 of 4; 6 of 10 (B:/openbc/fights-world/rj2-keep) |
+| ours, newcomer waits | 0 of 10, the server made a captain wait 12 times (rj2-clear) |
+
+Why the original is spared is not known; all its captains had the same number too. Its
+watcher shows the left ship dying with hull 0 at once, ours with most of its hull.
+
+The cure (on unless --keep-wrecks; wanted difference, decided 2026-12-28): a seat whose
+wreck still burns is given only when no other is free, and whoever gets it passes the
+file checks and is sent the settings once the wreck is gone, at most about 18 s. Early
+removal stays for a viewer whose game lags. With stock clients on a full server (scene takeoverfull, fights-world/w11-w14, 4 runs) the
+held newcomer got in 4 of 4 after waiting 1.7 to 5.4 s, and the watcher saw the new ship.
+A wait near the 18 s maximum has not been flown with a stock client.
+
+Not cured: a viewer stalled so long that the
+removal, the new ship and its first torpedo reach it in one batch (not reproduced).
