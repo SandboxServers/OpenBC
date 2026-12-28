@@ -72,10 +72,18 @@ run of either had a hull, shield, system or missing-ship disagreement.
   10%: 42 of 42 and 45 of 45).
 - At 10% a new ship was thrown on another player's screen after 5 of 219 respawns on ours
   and 1 of 218 on the original (56 `deaths` runs each). The gap is too small to call.
+  The slow link used one seed in all of these, so the runs are less independent than
+  their number says.
 - What reaches the viewer was recorded for one thrown run of each server
   (`wire.tsv.delivered`): the creation, then a whole position, in the same order on both;
   no update of the new ship before it and none of the old one after it. The ship is placed
   right and then pushed: the original's wreck defect. No server difference was found.
+
+## A client that goes silent
+
+Scene `silentflight`, three runs on each, 2026-12-28: Beta's game is ended while its ship
+flies at 3.7. On both, the others see the ship fly on at that speed and it stays listed on
+Alpha's screen for 51 to 56 s more (ours 51.7, 52.5, 56.0; original 50.9, 54.1, 56.0).
 
 ## The grader
 
