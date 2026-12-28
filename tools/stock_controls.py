@@ -1064,7 +1064,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if any(x.get("speed") and x.get("kept up") is not True for x in about if x):
+    if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
+           for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
     for run, x in zip(names, about):
         if x and x.get("not judged"):

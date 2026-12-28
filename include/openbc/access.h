@@ -23,6 +23,9 @@
  * On Windows the network has to be up (bc_net_init).
  */
 
+/* Where the original looks for its list; most servers have none. */
+#define BC_BANLIST_DEFAULT "banlist.txt"
+
 /* Read the file again. may_look_up: nobody would be held up by a lookup now. */
 void bc_ban_refresh(const char *path, bool may_look_up);
 
