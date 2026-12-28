@@ -860,10 +860,10 @@ TEST(held_phasers_hurt_until_released)
     CHECK(send_stop_firing(0, PART_TRACTORS));
 
     CHECK(send_start_firing(0, PART_PHASERS, bc_make_ship_id(1), AIM_HULL));
-    EVENTUALLY(stern_loss(0) > 10 && stern_loss(2) > 10);
+    EVENTUALLY_IN(WC_PHASER_MS, stern_loss(0) > 10 && stern_loss(2) > 10);
     {
         int early = stern_loss(2);
-        EVENTUALLY(stern_loss(2) > early + 10);
+        EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
     CHECK(send_stop_firing(0, PART_PHASERS));
     lab_pump(WC_HEALTH_CYCLE_MS);
