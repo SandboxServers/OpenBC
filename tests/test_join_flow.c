@@ -604,6 +604,55 @@ static void record_news(void *ctx, const u8 *p, int len)
         w->joins[p[17]]++;
 }
 
+/* A second player of one name: told as it came and then as it is now, as by the
+ * original, to the newcomer and to those in the game. */
+TEST(a_taken_name_is_told_as_it_came_and_then_numbered)
+{
+    static bc_test_client_t c[2];
+    bc_test_server_t srv;
+    bool net_ok = false, srv_ok = false;
+    int joined = 0, fail = 0;
+
+    memset(&srv, 0, sizeof(srv));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup_twin; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 9, MANIFEST_PATH));
+    srv_ok = true;
+
+    for (int i = 0; i < 2; i++) {
+        CHECK(test_client_connect(&c[i], JF_PORT + 9, "Twin", (u8)i, GAME_DIR));
+        joined++;
+        for (int j = 0; j <= i; j++) test_client_drain(&c[j], 300);
+    }
+
+    CHECK(c[0].introductions[2] == 1 && strcmp(c[0].known[2], "Twin") == 0);
+    /* The newcomer also hears its own name once a second from then on. */
+    CHECK(c[0].introductions[3] == 2 && c[1].introductions[3] >= 2);
+    for (int i = 0; i < 2; i++) {
+        CHECK(strcmp(c[i].first_known[3], "Twin") == 0);
+        CHECK(strcmp(c[i].known[3], "Twin1") == 0);
+    }
+    CHECK(strcmp(c[1].known[2], "Twin") == 0);
+
+cleanup_twin:
+    for (int i = 0; i < joined; i++) test_client_disconnect(&c[i]);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 /* The real game crashed, or fell silent, when it was told that a player it had
  * never been introduced to was joining. */
 TEST(players_are_introduced_before_they_are_named)
@@ -727,5 +776,6 @@ TEST_MAIN_BEGIN()
     RUN(who_leaves_loses_the_ship_and_the_number);
     RUN(existing_ships_come_after_the_mission);
     RUN(players_are_introduced_before_they_are_named);
+    RUN(a_taken_name_is_told_as_it_came_and_then_numbered);
     RUN(introductions_and_game_messages_are_acknowledged_separately);
 TEST_MAIN_END()
