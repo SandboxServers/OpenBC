@@ -480,7 +480,8 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
     if (m->type == BC_TRANSPORT_ACK) { on_ack(c, m); return; }
 
     if (m->type == BC_TRANSPORT_RELIABLE) {
-        if (!(m->flags & 0x80)) {
+        c->came_reliably = (m->flags & 0x80) != 0;
+        if (!c->came_reliably) {
             on_game_message(c, m->payload, m->payload_len, now);
             return;
         }
@@ -494,6 +495,8 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
             on_game_message(c, whole, len, now);
         return;
     }
+
+    c->came_reliably = false;
 
     /* Below 0x32: payload is [flags][counter:u16][body...] */
     if (m->payload_len >= 3 && (m->payload[0] & 0x80))

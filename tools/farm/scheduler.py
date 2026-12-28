@@ -76,8 +76,14 @@ class Farm:
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
 
+    def names(self, name):
+        """The key files of this name, however it is spelled: a file system that does not
+        tell KITCHEN from kitchen must not make two machines of one."""
+        return [x for x in os.listdir(self.path("keys"))
+                if x.lower() == name.lower() + ".key"]
+
     def key(self, worker):
-        if not wire.NAME.fullmatch(worker):
+        if not wire.NAME.fullmatch(worker) or worker + ".key" not in self.names(worker):
             return None
         try:
             with open(self.path("keys", worker + ".key"), encoding="ascii") as f:
@@ -111,6 +117,9 @@ class Farm:
                 return None
             once = bytes.fromhex(record["once"])
             if not wire.hmac.compare_digest(proof, wire.pair_hello(once, name, kit, nonce)):
+                return None
+            if any(x != name + ".key" for x in self.names(name)):
+                self.log(f"not paired: {name} is another spelling of a machine there is")
                 return None
             ours = secrets.token_hex(32)
             with open(self.path("keys", name + ".key"), "w", encoding="ascii") as f:
@@ -148,6 +157,15 @@ class Farm:
     def add(self, record):
         """Queue one job. One that is refused is kept as failed, so that whoever handed
         it in is told."""
+        def text(key, or_none=False):
+            value = record.get(key)
+            return isinstance(value, str) or (or_none and value is None)
+
+        if not (isinstance(record, dict) and isinstance(record.get("job"), dict)
+                and text("name") and text("out") and text("pin", True)
+                and text("owner", True) and text("group", True)
+                and type(record.get("priority", 0)) is int):
+            raise ValueError("not a job's record")
         job = record["job"] = wire.filled(record["job"])
         ident = str(job.get("id", ""))
         if not wire.NAME.fullmatch(ident):
@@ -282,7 +300,8 @@ class Farm:
             record = self.may_send(worker, ident)
             if not record or not 1 <= attempt <= 9:
                 return None
-            record["heard"] = time.time()
+            if record["worker"] == worker:      # not another's lease
+                record["heard"] = time.time()
             # trust is for a machine at a speed; farm.py qualify gives it
             kind = "drawn" if record["job"]["draw"] else str(record["job"]["speed"])
             trusted = kind in self.trusted(worker)
@@ -329,6 +348,10 @@ class Farm:
             if not record:
                 return None
             rc = said.get("rc")
+            if rc != 0 and record["state"] == "leased" and record["worker"] != worker:
+                # Its lease ran out and another flies the job now: that run decides.
+                self.log(f"{ident}: {worker}, late, rc={rc}; {record['worker']} flies it")
+                return {}
             record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
             self.save_queue()
@@ -550,7 +573,7 @@ def serve(folder, address, port):
             while not os.path.exists(stop):
                 try:
                     farm.tick()
-                except OSError as error:    # a file in the way is no reason to stop
+                except Exception as error:  # nothing handed in is a reason to stop
                     log(f"will try again: {error!r}")
                 time.sleep(2)
         except KeyboardInterrupt:
