@@ -8,6 +8,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
@@ -1171,8 +1172,52 @@ TEST(who_has_left_can_reach_the_score_limit)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* The starbase fires at what its sensors show, and remembers nothing: an attacker
+ * out of range is passed over, and dropped again once it is out. */
+TEST(starbase_picks_only_targets_its_sensors_show)
+{
+    static bc_gunnery_t guns;
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&guns, 0, sizeof(guns));
+    memset(&g_world, 0, sizeof(g_world));
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int base = bc_registry_find_ship_index(&g_registry, 30);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base);
+    ASSERT(cls && cls->sensor_range == 12000.0f);
+
+    bc_peer_t *me = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&me->ship, cls, base, 0x3FFFFFFF, 0, 1);
+    bc_ship_assign_subsystem_ids(&me->ship, cls);
+    me->class_index = base;
+    me->has_ship = true;
+    int akira = bc_registry_find_ship_index(&g_registry, 1);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *t = &g_peers.peers[i];
+        bc_ship_init(&t->ship, bc_registry_get_ship(&g_registry, akira), akira,
+                     0x3FFFFFFF + i * 0x40000, (u8)i, 0);
+        t->class_index = akira;
+        t->has_ship = true;
+    }
+    g_peers.peers[1].ship.pos.y = 12001.0f;     /* just out */
+    g_peers.peers[2].ship.pos.y = 12000.0f;     /* just in */
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[1].ship.object_id);
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[2].ship.object_id);
+
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[2].ship.object_id);
+
+    g_peers.peers[2].ship.pos.y = 12001.0f;     /* fired at, but not kept in sight */
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, -1);
+
+    g_peers.peers[1].ship.pos.y = 100.0f;
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
+    RUN(starbase_picks_only_targets_its_sensors_show);
     RUN(a_lost_ship_is_not_marked);
     RUN(a_new_ship_has_no_holes);
     RUN(a_new_round_has_no_holes);
