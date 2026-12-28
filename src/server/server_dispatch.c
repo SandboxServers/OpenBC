@@ -818,7 +818,6 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_shot_t shot = {
             from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
             damage_radius, kind == WEAPON_TORPEDO,
-            kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */

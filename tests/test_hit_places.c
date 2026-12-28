@@ -330,7 +330,7 @@ TEST(pods_and_nacelles_are_hit_at_their_place)
 
     /* From above onto the port nacelle */
     bc_shot_t shot = { { -0.88f, -2.3f, 10.0f }, { -0.88f, -2.3f, -10.0f },
-                       1000.0f, 0.15f, false, false };
+                       1000.0f, 0.15f, false };
     bc_hits_t hits;
     bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
     memset(ship.shield_hp, 0, sizeof(ship.shield_hp));
@@ -485,7 +485,7 @@ static outcome_t fight(void)
             bc_shot_t beam = { bc_combat_bank_position(&shooter, vorcha, bank),
                                bc_combat_ship_to_world(&target, shooter.phaser_aim),
                                hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
-                               false, false };
+                               false };
             bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(beam.to, beam.from));
             beam.to = bc_vec3_add(beam.to, bc_vec3_scale(way, 10.0f));
             hit(&target, cls, &beam);
@@ -502,7 +502,7 @@ static outcome_t fight(void)
                 bc_shot_t shot = { gun->damage_point,
                                    bc_vec3_add(target.pos, bc_vec3_scale(way, 10.0f)),
                                    kind->damage * BC_PULSE_DAMAGE,
-                                   kind->damage_radius_factor, true, false };
+                                   kind->damage_radius_factor, true };
                 hit(&target, cls, &shot);
             }
         }
@@ -511,7 +511,7 @@ static outcome_t fight(void)
             bc_vec3_t from = vorcha->subsystems[slot_named(vorcha, "Fwd Torpedo 1")]
                                  .damage_point;
             bc_shot_t shot = { from, { 0.0f, 25.0f, 0.0f }, torpedo->damage,
-                               torpedo->damage_radius_factor, true, false };
+                               torpedo->damage_radius_factor, true };
             hit(&target, cls, &shot);
         }
         bc_combat_shield_tick(&target, cls, 1.0f, dt);
@@ -587,7 +587,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
                 bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
                 bc_shot_t shot = { from, bc_vec3_add(aim, bc_vec3_scale(way, 10.0f)),
                                    hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
-                                   false, false };
+                                   false };
                 bc_hits_t done;
                 bc_combat_apply_shot(&target, cls, &shot, &done);
             }
