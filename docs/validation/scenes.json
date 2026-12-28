@@ -2305,5 +2305,40 @@
       {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "ffa3": [{
+    "version": 1,
+    "about": "Three players, free for all: one kill wins, then the next round (MODE-02). Needs --third. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "60 0 0"}, "Gamma": {"ship": 3, "at": "0 30 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Gamma", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Gamma", "watch": 60, "answer": "lost", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, with Alpha destroying Beta while Gamma looks on: version 1 aimed at the wrong ship.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 7, "at": "0 30 0"}, "Gamma": {"ship": 3, "at": "-60 0 0"}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "chat three of us", "watch": 3, "answer": "sent", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 60, "answer": "lost", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
