@@ -30,6 +30,7 @@ class Game:
     def __init__(self, folder, log, role):
         self.role, self.lines, self.window, self.process = role, [], Window(), Process()
         self.frames = os.path.splitext(log)[0] + ".frames"
+        self.began, self.ended = 0.0, 3.0       # real seconds in the run
 
     def doing(self, *a):
         pass
@@ -83,7 +84,7 @@ def play(scene, speed):
         lambda a, data: {"speed": speed, "no_draw": "64" if speed else None,
                          "server": a.server})
     put(stock_controls, "rates", lambda folder: {
-        n: 64.0 for n in ("alpha", "beta", "gamma", "server")})
+        n: {"middle": 64.0, "slowest": 64.0, "halt": 16, "covered": 6.0, "still": 0} for n in ("alpha", "beta", "gamma", "server")})
     try:
         with tempfile.TemporaryDirectory() as folder:
             out = os.path.join(folder, "run")

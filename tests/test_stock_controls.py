@@ -390,6 +390,7 @@ class Game:
 
     def __init__(self, role, **orders):
         self.role, self.orders, self.window, self.lines = role, orders, self, []
+        self.began, self.ended = 0.0, 3.0        # real seconds in the run
         error = "TypeError: not a number (line 7 of RebuildPlayerList)"
         self.say("error", error) if role == "dedi" else self.say("scores", "2:0 2:0 ")
 
@@ -569,12 +570,30 @@ def main():
           [(o.get("name"), o.get("ship"), o.get("at")) for o in orders],
           [(None, None, None), ("Alpha", 7, "0 0 0"), ("Beta", 5, "0 15 0")])
     # A fight at speed counts only if every game is known to have kept up
-    slow = stock_controls.slow_games
-    check("all games kept up", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 63.0}, 64), {})
-    check("one was slow", slow({"alpha", "beta"}, {"alpha": 64.0, "beta": 30.0}, 64),
-          {"beta": 30.0})
-    check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
-          {"beta": None})
+    with tempfile.TemporaryDirectory() as folder:
+        def game(name, lines, real=True):
+            with open(os.path.join(folder, name + ".frames"), "w", encoding="ascii") as f:
+                f.write("".join("%d\t%d\t0\t80\t1\t1\t%d\n" % x for x in lines))
+        loading, good = [(4000, 36, 900), (4000, 160, 500)], (4000, 256, 16)
+        game("alpha", loading + [good] * 8)
+        game("slow", loading + [(4000, 120, 40)] * 8)
+        game("cut", loading)                    # froze as soon as it had loaded
+        game("middle", loading + [good] * 3)    # stopped in the middle
+        game("still", loading + [good] * 4 + [(4000, 0, 0)] * 4)  # turns, shows nothing
+        game("moment", loading)                 # was there no longer than that
+        found = stock_controls.rates(folder)
+        slow, unjudged, halts = stock_controls.pace(
+            {"alpha": 10.5, "slow": 10.0, "cut": 10.0, "middle": 10.0, "still": 10.0,
+             "moment": 2.5, "silent": 10.0}, found, 64, 4)
+        check("loading is left out; the slowest second and the longest halt are told",
+              (found["alpha"]["middle"], found["alpha"]["slowest"], found["alpha"]["halt"]),
+              (64.0, 64.0, 16))
+        check("too few pictures, or none counted, is not keeping up",
+              sorted(slow), ["cut", "middle", "silent", "slow", "still"])
+        check("only a game there for a moment goes unjudged", unjudged, ["moment"])
+        check("a halt to the end is told, though no picture follows it",
+              (halts["cut"], halts["middle"], halts["still"], halts["alpha"]),
+              (32000, 20000, 16000, 16))
     # and such a run is recorded to its end
     for late, kept_up in ((None, True), ("beta", False)):
         done, about, _ = recorded(4, late)

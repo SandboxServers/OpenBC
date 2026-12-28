@@ -34,6 +34,7 @@ static BOOL     g_stand_in;
 static LONG     g_speed = 1;          /* see clock_dll.c */
 static HANDLE   g_timer;              /* for waits shorter than Sleep can make */
 static LONGLONG g_waited;             /* counts spent waiting for the next picture */
+static LONGLONG g_shown, g_halt;      /* the last picture, and the longest wait for one */
 
 static LONGLONG counter(void)
 {
@@ -66,13 +67,16 @@ static void log_line(void)
     DWORD now = (DWORD)GetTickCount64();
     if (g_log == INVALID_HANDLE_VALUE || now - g_logged_at < 1000) return;
     /* milliseconds of game time, pictures, locks, turns, then what it cost: real
-     * milliseconds of processor time, and of waiting for the next picture */
+     * milliseconds of processor time, and of waiting for the next picture, and
+     * the longest time between two pictures, in the game's milliseconds */
     char line[128];
     unsigned long cpu = used_ms();
     long wait = g_per_second ? (long)((g_waited - waited) * 1000 / g_per_second) : 0;
-    int len = snprintf(line, sizeof(line), "%lu\t%ld\t%ld\t%ld\t%lu\t%ld\n",
+    int len = snprintf(line, sizeof(line), "%lu\t%ld\t%ld\t%ld\t%lu\t%ld\t%ld\n",
                        (unsigned long)(now - g_logged_at) * (unsigned long)g_speed,
-                       g_pictures - pictures, g_locks - locks, g_turns - turns, cpu - used, wait);
+                       g_pictures - pictures, g_locks - locks, g_turns - turns, cpu - used, wait,
+                       g_per_second ? (long)(g_halt * 1000 * g_speed / g_per_second) : 0);
+    g_halt = 0;
     used = cpu;
     waited = g_waited;
     DWORD written;
@@ -99,6 +103,9 @@ static BOOL WINAPI counted_peek(MSG *msg, HWND window, UINT first, UINT last, UI
 void no_draw_picture(void)
 {
     g_pictures++;
+    LONGLONG shown = counter();
+    if (g_shown && shown - g_shown > g_halt) g_halt = shown - g_shown;
+    g_shown = shown;
     log_line();
     if (!g_stand_in || !g_period) return;
     LONGLONG now = counter();
