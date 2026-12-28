@@ -11,12 +11,14 @@ ifeq ($(PLATFORM),Windows)
     EXE      := .exe
     NET_LIBS := -lws2_32
     DL_LIBS  :=
+    TIMER_LIBS := -lwinmm
     POSIX_DEFS :=
 else
     CC       := cc
     CXX      := c++
     EXE      :=
     NET_LIBS :=
+    TIMER_LIBS :=
     # macOS: dlopen lives in libSystem (always linked); Linux needs -ldl
     ifeq ($(PLATFORM),Darwin)
         DL_LIBS :=
@@ -143,7 +145,7 @@ server: $(BUILD)/openbc-server$(EXE)
 
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(TIMER_LIBS) $(DL_LIBS)
 
 # --- Headless bot client ---
 bot: $(BUILD)/openbc-bot$(EXE)
