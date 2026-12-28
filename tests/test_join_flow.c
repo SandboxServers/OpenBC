@@ -634,8 +634,8 @@ TEST(a_taken_name_is_told_as_it_came_and_then_numbered)
         for (int j = 0; j <= i; j++) test_client_drain(&c[j], 300);
     }
 
-    CHECK(c[0].introductions[2] == 1 && strcmp(c[0].known[2], "Twin") == 0);
-    /* The newcomer also hears its own name once a second from then on. */
+    /* Everybody also hears their own name once a second from then on. */
+    CHECK(c[0].introductions[2] >= 1 && strcmp(c[0].known[2], "Twin") == 0);
     CHECK(c[0].introductions[3] == 2 && c[1].introductions[3] >= 2);
     for (int i = 0; i < 2; i++) {
         CHECK(strcmp(c[i].first_known[3], "Twin") == 0);
