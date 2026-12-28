@@ -23,6 +23,7 @@
 #   survey=5      when hosting: write down every hit, and who draws how much power
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
 #   survey=7      when hosting: write down what each phaser bank can hit
+#   survey=8      as a player: write down every collision, and where the two ships were
 #   sound=1       let the game be heard; without it, it is silent
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
@@ -391,7 +392,36 @@ def Pilot():
         State("dead")
         return
     State("flying")
+    if Order("survey", "0") == "8":
+        Touches(pGame)
     Fly(pShip)
+
+
+g_bTouches = 0
+
+
+def Touches(pGame):
+    global g_bTouches
+    if not g_bTouches:
+        g_bTouches = 1
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_OBJECT_COLLISION, pGame,
+                                                          __name__ + ".Touch")
+
+
+def Touch(pObject, pEvent):
+    try:
+        lLine = []
+        for pEnd in (pEvent.GetDestination(), pEvent.GetSource()):
+            pShip = App.ShipClass_Cast(pEnd)
+            if pShip is None or App.IsNull(pShip):
+                lLine.append("-")
+            else:
+                vAt = pShip.GetWorldLocation()
+                lLine.append("%s %.4f %.4f %.4f" % (pShip.GetName(), vAt.x, vAt.y, vAt.z))
+        apply(Log, tuple(["touch"] + lLine))
+    except:
+        Error()
+    pObject.CallNextHandler(pEvent)
 
 
 # Every hit the host counts: on whom, by what, where on the ship, how much and how far
@@ -659,6 +689,9 @@ def Shapes():
             CELLS[:] = map(string.atoi, string.split(Order("cells", "")))
         global RAYS                 # more find parts too thin for the usual spacing
         RAYS = string.atoi(Order("rays", "40"))
+        if RAYS < 1:                # none would never finish a side
+            Log("shapes", "no rays", RAYS)
+            RAYS = 40
     iParts = CELLS[0] * CELLS[1] / 4 / DIGITS
     fEnd = time.time() + SLICE
     while time.time() < fEnd:
@@ -986,6 +1019,7 @@ def Named(pShip, sName):
 #   chat TEXT          teamchat TEXT          selfdestruct
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
+#   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
     if sWhat in ("chat", "teamchat"):
@@ -1036,6 +1070,16 @@ def Act(pShip, sWhat, lArgs):
         pShip.SetTranslateXYZ(string.atof(lArgs[0]), string.atof(lArgs[1]),
                               string.atof(lArgs[2]))
         pShip.UpdateNodeOnly()
+    elif sWhat == "beside":             # the same, from where another ship is
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                vAt = pOther.GetWorldLocation()
+                pShip.SetTranslateXYZ(vAt.x + string.atof(lArgs[1]),
+                                      vAt.y + string.atof(lArgs[2]),
+                                      vAt.z + string.atof(lArgs[3]))
+                pShip.UpdateNodeOnly()
+                return "done"
+        return "no such ship"
     elif sWhat == "fly":
         g_fSpeed = string.atof(lArgs[0]) / 100.0
     elif sWhat == "turn":

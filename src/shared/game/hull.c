@@ -1,6 +1,7 @@
 #include "openbc/hull.h"
 #include "openbc/movement.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 /* The bubble reaches the corners of a box, had it that shape: sqrt(3) times half. */
@@ -282,6 +283,15 @@ void bc_hull_place_systems(bc_ship_class_t *cls)
         place_system(&cls->hull, &cls->engines[i]);
 }
 
+bool bc_hull_box_ok(bc_vec3_t low, bc_vec3_t high)
+{
+    for (int i = 0; i < 3; i++) {
+        f32 size = axis(high, i) - axis(low, i);
+        if (!isfinite(size) || !(size > 0.0f)) return false;
+    }
+    return true;
+}
+
 static bc_vec3_t bubble_low(const bc_hull_shape_t *h)
 {
     return h->has_shield_box ? h->shield_low : h->low;
@@ -355,7 +365,7 @@ static int solid_at(const bc_hull_shape_t *h, bc_vec3_t p)
 {
     int cell[3];
     for (int i = 0; i < 3; i++) {
-        f32 at = (axis(p, i) - axis(h->solid_low, i)) / SOLID_CELL;
+        f32 at = (axis(p, i) - axis(h->solid_low, i)) / h->solid_cube;
         if (!(at >= 0.0f) || at >= (f32)h->solid_cells[i]) return -1;
         cell[i] = (int)at;
     }
@@ -393,12 +403,27 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
     if (!h->known) return;
 
     bc_vec3_t low = bubble_low(h), high = bubble_high(h);
+    if (!bc_hull_box_ok(low, high)) return;
+
+    /* A ship too large for the grid, as a mod's may be, gets larger cubes. */
+    f32 cube = SOLID_CELL;
+    for (;;) {
+        f32 want = 1.0f;
+        for (int i = 0; i < 3; i++)
+            want *= floorf((axis(high, i) - axis(low, i)) / cube) + 1.0f;
+        if (want <= (f32)BC_SOLID_MAX_CELLS) break;
+        cube *= 1.25f;
+    }
+    if (cube > SOLID_CELL)
+        fprintf(stderr, "hull: a ship too large for the collision grid: its cubes are "
+                "%.2f, not %.2f\n", (double)cube, (double)SOLID_CELL);
+    h->solid_cube = cube;
+
     int cells[3], total = 1;
     f32 corner[3];
     for (int i = 0; i < 3; i++) {
-        cells[i] = (int)((axis(high, i) - axis(low, i)) / SOLID_CELL + 1.0f);
-        corner[i] = (axis(high, i) + axis(low, i) - (f32)cells[i] * SOLID_CELL) * 0.5f;
-        if (cells[i] < 1 || cells[i] > BC_SOLID_MAX_CELLS / total) return;
+        cells[i] = (int)((axis(high, i) - axis(low, i)) / cube) + 1;
+        corner[i] = (axis(high, i) + axis(low, i) - (f32)cells[i] * cube) * 0.5f;
         total *= cells[i];
     }
     memcpy(h->solid_cells, cells, sizeof(cells));
@@ -476,7 +501,8 @@ bool bc_hulls_touch(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t 
     if (!a->cls->hull.known || !b->cls->hull.known) return false;
     /* A solid reaches up to a cube past the box it is centred on. */
     if (bc_vec3_dist(a->pos, b->pos) > farthest_corner(&a->cls->hull) +
-        farthest_corner(&b->cls->hull) + 2.0f * SOLID_CELL) return false;
+        farthest_corner(&b->cls->hull) + a->cls->hull.solid_cube +
+        b->cls->hull.solid_cube) return false;
 
     /* The smaller ship's corners in the larger one; either way for two of a size, so
      * that it does not matter which of them is given first. */
