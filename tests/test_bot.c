@@ -920,8 +920,15 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2000);
     before = health(bot_ship2);
     CHECK(before == 255);
-    CHECK(ann_rams(ann_ship2, bot_ship2, 3.5f, 400.0f));
-    WITHIN(2500, health(bot_ship2) < before);
+    /* Its copy of Ann's ship glides to where she says she is, and may come to rest just as
+     * the two touch, which hurts nobody: so she comes again, as above. */
+    for (int run = 0; run < 6 && health(bot_ship2) >= before; run++) {
+        CHECK(ann_flies(ann_ship2, bot_ship2, -15.0f, 0.0f, 0.0f));
+        for (int wait = 0; wait < 100; wait++) pump(20);
+        CHECK(ann_flies(ann_ship2, bot_ship2, -9.0f, 0.0f, 6.3f));
+        for (int wait = 0; wait < 100 && health(bot_ship2) >= before; wait++) pump(20);
+    }
+    CHECK(health(bot_ship2) < before);
 
     /* Leaves without being timed out. */
     WITHIN(45000, g_ann.goodbyes[3] == 1);

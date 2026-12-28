@@ -407,14 +407,16 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
 
     /* A ship too large for the grid, as a mod's may be, gets larger cubes. */
     f32 cube = SOLID_CELL;
+    bool enlarged = false;
     for (;;) {
         f32 want = 1.0f;
         for (int i = 0; i < 3; i++)
             want *= floorf((axis(high, i) - axis(low, i)) / cube) + 1.0f;
         if (want <= (f32)BC_SOLID_MAX_CELLS) break;
         cube *= 1.25f;
+        enlarged = true;
     }
-    if (cube > SOLID_CELL)
+    if (enlarged)
         fprintf(stderr, "hull: a ship too large for the collision grid: its cubes are "
                 "%.2f, not %.2f\n", (double)cube, (double)SOLID_CELL);
     h->solid_cube = cube;
