@@ -653,6 +653,45 @@ cleanup_twin:
 #undef CHECK
 }
 
+/* A player is told its own name once. After five quiet seconds it gets the one byte
+ * the original sends then, and no name again. */
+TEST(a_quiet_line_gets_nothing_and_no_name_again)
+{
+    static bc_test_client_t c;
+    bc_test_server_t srv;
+    bool net_ok = false, srv_ok = false, in = false;
+    int fail = 0;
+
+    memset(&srv, 0, sizeof(srv));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup_quiet; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 10, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&c, JF_PORT + 10, "Quiet", 0, GAME_DIR));
+    in = true;
+    test_client_drain(&c, 7000);
+    CHECK(c.nothings >= 1);
+    CHECK(c.introductions[2] == 1);
+
+cleanup_quiet:
+    if (in) test_client_disconnect(&c);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 /* The real game crashed, or fell silent, when it was told that a player it had
  * never been introduced to was joining. */
 TEST(players_are_introduced_before_they_are_named)
@@ -777,5 +816,6 @@ TEST_MAIN_BEGIN()
     RUN(existing_ships_come_after_the_mission);
     RUN(players_are_introduced_before_they_are_named);
     RUN(a_taken_name_is_told_as_it_came_and_then_numbered);
+    RUN(a_quiet_line_gets_nothing_and_no_name_again);
     RUN(introductions_and_game_messages_are_acknowledged_separately);
 TEST_MAIN_END()

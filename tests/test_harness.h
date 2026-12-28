@@ -300,6 +300,7 @@ typedef struct {
     char         known[16][32];
     char         first_known[16][32];    /* the name it was first told */
     int          introductions[16];
+    int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
     int          thrown_out[16];   /* other players sent away: the reason */
     u8           number;           /* ours, from the server */
@@ -310,6 +311,7 @@ typedef struct {
     u8           recv_buf[2048];
     int          recv_len;
     bool         connected;
+    u32          sent_at;      /* when it last sent anything */
     /* Cached parsed packet for multi-message iteration */
     bc_packet_t  cached_pkt;
     int          cached_idx;   /* Next message index to check */
@@ -323,6 +325,16 @@ static void tc_send_raw(bc_test_client_t *c, u8 *pkt, int len)
 {
     alby_cipher_encrypt(pkt, (size_t)len);
     bc_socket_send(&c->sock, &c->server_addr, pkt, len);
+    c->sent_at = bc_ms_now();
+}
+
+/* Internal: a game that has sent nothing for five seconds says that it is there. Without
+ * it the server takes a client that only watches for gone. */
+static void tc_keep_line_alive(bc_test_client_t *c)
+{
+    if (!c->connected || bc_ms_now() - c->sent_at < 5000) return;
+    u8 pkt[3] = { (u8)(BC_DIR_CLIENT + c->slot), 1, BC_TRANSPORT_NOTHING };
+    tc_send_raw(c, pkt, (int)sizeof(pkt));
 }
 
 /* Internal: receive and decrypt a packet. Returns length, 0 if none. */
@@ -331,6 +343,7 @@ static int tc_recv_raw(bc_test_client_t *c, int timeout_ms)
     u32 start = bc_ms_now();
     bc_addr_t from;
 
+    tc_keep_line_alive(c);
     while ((int)(bc_ms_now() - start) < timeout_ms) {
         int got = bc_socket_recv(&c->sock, &from, c->recv_buf, sizeof(c->recv_buf));
         if (got > 0) {
@@ -400,6 +413,10 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
     if (msg->type == BC_TRANSPORT_RELIABLE && (msg->flags & 0x80)) {
         if (!c->skip_game_acks) tc_send_ack(c, msg->seq);
         if (!tc_note_reliable(c, msg->seq)) return false;
+    }
+    if (msg->type == BC_TRANSPORT_NOTHING) {
+        c->nothings++;
+        return false;
     }
     if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len > 2) {
         if (!c->skip_identity_acks) tc_send_low_ack(c, (u16)(msg->payload[1] |

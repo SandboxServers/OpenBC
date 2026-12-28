@@ -63,6 +63,21 @@ inventory by an `audit`. Such a check is `Proven` and has its way and proof in
 closures.csv; a wanted difference is a decision, `Deviation`. That a message occurs, that it
 reaches the right players and that it does the same there are three claims; say which is shown.
 
+### What has to be the same in the runs
+
+`stock_controls.py --compare` judges from each `run.json`:
+
+| Field | |
+|---|---|
+| `scene`, `pilot`, `helper`, `client_scripts`, `reference_build`, `client_build` | the same in every run, and there: two runs that lack it do not agree |
+| `other`, `link`, `speed` | the same in every run |
+| `locale`, `minimized` | may differ, and is named with the verdict |
+| the original's random seed | not known and not judged; chance is what the repeats are for |
+
+A recording from before the scripts' digest was kept (`records` 2 and less) is still graded,
+and the verdict says that nothing shows the scripts were the same. It cannot be spread with
+(`--scatter`) a newer one.
+
 ## Differences
 
 A difference is told of as what it is now. The column `finding` of checks.csv, with the

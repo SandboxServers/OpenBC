@@ -164,19 +164,75 @@ static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
     return true;
 }
 
+static int base64_digit(char c)
+{
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    return c == '+' ? 62 : c == '/' ? 63 : -1;
+}
+
+static void fill(bc_hull_shape_t *h, int cell)
+{
+    h->filled[cell / 8] |= (u8)(1 << (cell % 8));
+}
+
+/* A layer as base64 of the lengths of its runs, empty and filled in turn from an empty
+ * one, seven bits to a byte with the low ones first and the top bit for more to come.
+ * The runs make up the layer exactly. */
+static bool load_runs(bc_hull_shape_t *h, int first, int layer, const char *text)
+{
+    u32 bits = 0, run = 0;
+    int held = 0, shift = 0, at = 0;
+    bool set = false;
+    for (; *text; text++) {
+        int digit = base64_digit(*text);
+        if (digit < 0) return false;
+        bits = ((bits << 6) | (u32)digit) & 0x3FFF;
+        held += 6;
+        if (held < 8) continue;
+        held -= 8;
+        u32 byte = (bits >> held) & 0xFF;
+        if (shift > 21) return false;
+        run |= (byte & 0x7F) << shift;
+        shift += 7;
+        if (byte & 0x80) continue;
+        if (run > (u32)(layer - at)) return false;
+        for (u32 i = 0; set && i < run; i++) fill(h, first + at + (int)i);
+        at += (int)run;
+        set = !set;
+        run = 0;
+        shift = 0;
+    }
+    return at == layer && shift == 0;
+}
+
+/* A layer as a hex digit for each four cells. */
+static bool load_digits(bc_hull_shape_t *h, int first, int layer, const char *text)
+{
+    if (strlen(text) * 4 != (size_t)layer) return false;
+    for (int i = 0; i < layer; i++) {
+        int digit = hex_digit(text[i / 4]);
+        if (digit < 0) return false;
+        if (digit & (8 >> (i % 4))) fill(h, first + i);
+    }
+    return true;
+}
+
 /* hull.json, written by tools/hull_shapes.py. Without it a ship is hit as a ball. */
 static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
 {
-    const json_value_t *cells = json_get(obj, "cells"), *rows = json_get(obj, "filled");
+    const json_value_t *cells = json_get(obj, "cells"), *rows = json_get(obj, "runs");
+    bool packed = rows != NULL;
+    if (!packed) rows = json_get(obj, "filled");
     if (!load_vec3(json_get(obj, "low"), &h->low) ||
         !load_vec3(json_get(obj, "high"), &h->high) || json_array_len(cells) != 3)
         return false;
     int total = 1;
     for (int i = 0; i < 3; i++) {
         h->cells[i] = json_int(json_array_get(cells, (size_t)i));
-        if (h->cells[i] < 1 || h->cells[i] > BC_HULL_MAX_CELLS) return false;
+        if (h->cells[i] < 1 || h->cells[i] > BC_HULL_MAX_CELLS / total) return false;
         total *= h->cells[i];
-        if (total > BC_HULL_MAX_CELLS) return false;
     }
     if (!bc_hull_box_ok(h->low, h->high) ||
         json_array_len(rows) != (size_t)h->cells[2])
@@ -184,12 +240,8 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
     int layer = h->cells[0] * h->cells[1];
     for (int z = 0; z < h->cells[2]; z++) {
         const char *text = json_string(json_array_get(rows, (size_t)z));
-        if (!text || strlen(text) * 4 != (size_t)layer) return false;
-        for (int i = 0; i < layer; i++) {
-            int digit = hex_digit(text[i / 4]), n = z * layer + i;
-            if (digit < 0) return false;
-            if (digit & (8 >> (i % 4))) h->filled[n / 8] |= (u8)(1 << (n % 8));
-        }
+        if (!text || !(packed ? load_runs : load_digits)(h, z * layer, layer, text))
+            return false;
     }
     h->has_shield_box = load_vec3(json_get(obj, "shield_low"), &h->shield_low) &&
                         load_vec3(json_get(obj, "shield_high"), &h->shield_high);

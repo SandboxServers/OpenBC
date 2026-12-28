@@ -244,7 +244,7 @@ TEST(objcreate_owner_spoof_is_rejected)
         CHECK(msg != NULL);
     }
 
-    /* Team reassignment attempt while ship is active should be ignored. */
+    /* The third byte is the sender's number: the host's (1) is replaced. */
     {
         u8 spawn[128];
         int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 1,
@@ -269,8 +269,8 @@ cleanup:
                    __FILE__, __LINE__, log_path);
             fail++;
         }
-        if (!file_contains_text(log_path, "ObjCreateTeam team=1 ignored (already has ship)")) {
-            printf("FAIL\n    %s:%d: missing team reassignment warning in %s\n",
+        if (!file_contains_text(log_path, "ship created for player 1, sent on as its own")) {
+            printf("FAIL\n    %s:%d: missing warning for another player's number in %s\n",
                    __FILE__, __LINE__, log_path);
             fail++;
         }

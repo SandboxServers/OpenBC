@@ -26,6 +26,8 @@ static ban_t *g_bans;
 static int    g_ban_count, g_ban_room;
 static u32   g_looked;                  /* the file whose names were last looked up */
 static bool  g_unread;                  /* said once that the file cannot be read */
+static u32   g_retry_ms = BC_BAN_RETRY_MS;
+static u32   g_missed_at;               /* when a name was last not found */
 
 static bool look_up(const char *name, u8 part[4])
 {
@@ -48,6 +50,11 @@ void bc_ban_set_lookup(bc_ban_lookup_fn fn)
     g_look_up = fn ? fn : look_up;
     g_looked = 0;
     g_ban_count = 0;
+}
+
+void bc_ban_set_retry(u32 ms)
+{
+    g_retry_ms = ms;
 }
 
 static bool dotted(const char *line, u8 part[4])
@@ -85,6 +92,8 @@ static void unread(const char *path)
     if (g_ban_count > 0 && !g_unread)
         LOG_WARN("net", "Ban list: cannot read %s, the %d entries of before stay", path,
                  g_ban_count);
+    else if (!g_unread && strcmp(path, BC_BANLIST_DEFAULT) != 0)
+        LOG_WARN("net", "Ban list: cannot read %s, nobody is banned", path);
     g_unread = true;
 }
 
@@ -113,6 +122,7 @@ void bc_ban_refresh(const char *path, bool may_look_up)
             if (!*c) break;
         }
     bool look = may_look_up && mark != g_looked;
+    bool again = bc_ms_now() - g_missed_at >= g_retry_ms;   /* names not found so far */
 
     rewind(f);
     while ((line = next_line(f, buf, sizeof(buf))) != NULL) {
@@ -136,10 +146,16 @@ void bc_ban_refresh(const char *path, bool may_look_up)
             const ban_t *old = NULL;
             for (int i = 0; i < had && !old; i++)
                 if (strcmp(before[i].name, ban->name) == 0) old = &before[i];
-            if (look || (may_look_up && !old)) {
+            if (look || (may_look_up && (!old || (again && !old->known)))) {
                 ban->known = g_look_up(ban->name, ban->part);
-                if (!ban->known)
+                if (!ban->known) g_missed_at = bc_ms_now();
+                if (!ban->known && old && old->known) {
+                    LOG_WARN("net", "Ban list: no address found for %s, the one of before "
+                             "stays", ban->name);
+                    *ban = *old;
+                } else if (!ban->known) {
                     LOG_WARN("net", "Ban list: no address found for %s", ban->name);
+                }
             } else if (old) {
                 *ban = *old;
             } else {
@@ -152,7 +168,7 @@ void bc_ban_refresh(const char *path, bool may_look_up)
     }
     if (ferror(f)) whole = false;
     fclose(f);
-    if (!whole && had > 0) {
+    if (!whole) {
         free(g_bans);
         g_bans = before;
         g_ban_count = had;

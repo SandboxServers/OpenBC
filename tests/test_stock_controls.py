@@ -384,11 +384,35 @@ RECORDS = [     # name, run.json, verdict
      MATCHED),
     ("at speed, one too slow",
      lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+    ("too slow, whatever is said of the speed", record(**{"kept up": False}), NO_COMPARISON),
     ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
      NO_COMPARISON),
     ("another reference build and a host error",
      record(reference_build="other", host_errors=["boom"]), NO_COMPARISON),
 ]
+
+
+def full(taken=(), **changes):
+    """run.json of a recording of today, with what is taken away gone from every run."""
+    everything = {"records": 3, "client_scripts": "s", "reference_build": "r",
+                  "client_build": "c"}
+
+    def about(i):
+        said = {**record()(i), **everything, **(changes if i == 1 else {})}
+        return {k: v for k, v in said.items() if k not in taken}
+    return about
+
+
+RECORDS += [("another scripts digest", full(client_scripts="t"), NO_COMPARISON),
+            ("a recording of today that says it all", full(), MATCHED),
+            ("another locale and a window not minimized",
+             full(locale="x", minimized=False), MATCHED)]
+# What both sides lack agrees perfectly: it has to be there.
+RECORDS += [(f"no {key} in any run", full(taken=(key,)), NO_COMPARISON)
+            for key in ("scene", "pilot", "helper", "client_scripts", "reference_build",
+                        "client_build")]
+RECORDS += [("scripts that could not be read in any run",
+             lambda i: {**full()(i), "client_scripts": "None"}, NO_COMPARISON)]
 
 
 def undone(steps, i):
@@ -509,6 +533,13 @@ def main():
           compare("deaths", points(1440), points(1685), low[1], *high), INCONCLUSIVE)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    said = []
+    compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
+    check("what may differ is named", "not the same locale" in said[-1], True)
+    said = []
+    compare("shields", SHIELDS, SHIELDS, about=record(), said=said)
+    check("an older recording without scripts says so",
+          "clients' scripts" in said[-1], True)
     for changes, noted in (({"no_draw": "64"}, True), ({}, False)):
         said = []
         compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
