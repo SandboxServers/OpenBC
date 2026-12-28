@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**21 of 344 checks are closed.** 295 runs are on record.
+**21 of 344 checks are closed.** 301 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 18 | 12 | 3 |  | 1 |  |  | 1 |
+| M1 Host compatibility | 35 | 16 | 14 | 3 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 21 | 12 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 32 | 4 |  |  |  |  |  |  |
-| **All** | **344** | **170** | **150** | **6** | **12** | **2** | **1** |  | **3** |
+| **All** | **344** | **168** | **152** | **6** | **12** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -101,6 +101,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| JOIN-16 | Quit, kill and boot one of three clients. Save transport messages 5 and 4 to the two others | Three pairs: after a quit the two others get message 5 for the one who left; after a killed program the host's client gets the boot (reason 1) for it; names, numbers and receivers are the same. Not done: a boot by the host (ours has no operator), and reading the names off the clients' lists. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
+| JOIN-17 | Join three players, one with a name already taken. List every transport message 0: sender, player ID, address, name, receivers | Three pairs: who is told which name under which number, and in which order, is the same, a taken name too (as it came and then numbered; the original's behaviour, ours since this branch), the browser's answers are the same. The one difference: ours sends each player its own name again once a second, the original sent it once while the game was busy; whether it repeats it on a quiet line is not measured. What the clients' lists show is not read. fights-m1-roster: r3 to r5 the original, o1 to o3 ours (tools/stock_roster.py: three clients, the third under the first's name, the second quits, the third's program is ended, the second comes again) |  |
 | MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. |  |
@@ -235,12 +237,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| lab11-4 | LAB-11 | 2026-12-28 | none, original only | Inconclusive | Vor'cha torpedo tubes 30.01 to 30.04 s in six runs but for first intervals up to 31 s (v1 to v3, a1 to a3), Sovereign tubes 40.2 to 40.9 s in three at 27 (l1 to l3); cannon volleys at the same seconds after the first in all six, within 0.3 s until the torpedoes begin |
-| lab05-c1-c3 | LAB-05 | 2026-12-28 | 31c0e1b | Different | Valentine battle cut at 39.5 s (compare_battles.py --cut) and flown from a fresh server three times on each, all 597 messages sent with no waiting: the shield facings that part from the recording at 32.0 and 34.4 s part the same way when the original replays it, so they are the replay's; ours destroys the Dauntless's Aft Tractor 1 at 36.2 s (31 percent left in the recording and in all three original replays), and at 34.5 s has 43 percent hull in all three where the original's replays have 26 to 36 and the recording 25, level again by 36.5 s. A replay is to be held against the original's replay, not against the recording alone |
-| world-s1-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s2-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s3-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| world-s4-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
 | world-s5-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | ours: one new ship thrown on one screen for 71 s; original: none |
 | world-s6-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
 | world-s7-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
@@ -255,3 +251,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | db-cloaked-attacker | MODE-05 | 2026-12-28 | 41edf90+cloak 47f7c53d9706 | Inconclusive | While the attacker is cloaked, start firing again every 3 s and never stop firing, on both; its shields only recharge on both screens of both servers |
 | dc-cloaked-attacker | MODE-05 | 2026-12-28 | 41edf90+cloak 47f7c53d9706 | Inconclusive | While the attacker is cloaked, start firing again every 3 s and never stop firing, on both; its shields only recharge on both screens of both servers |
 | lab11-alone | LAB-11 | 2026-12-28 | 31c0e1b | Matched | Then three runs with no other fight or build on the PC (alone-0424 r2 and r3, alone-0429 r1; one game left open by another session, not flying): 18 Vor'cha tube intervals, 30.02 to 30.36 s, and the cannon pulses in the same place in the three within 0.10 s. The loaded runs have the same shortest and middle time, and a longer longest one |
+| roster-o1 | JOIN-16 | 2026-12-28 | work/m1-host name fix | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
+| roster-o2 | JOIN-16 | 2026-12-28 | work/m1-host name fix | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
+| roster-o3 | JOIN-16 | 2026-12-28 | work/m1-host name fix | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
+| roster-o1 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
+| roster-o2 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |
+| roster-o3 | JOIN-17 | 2026-12-28 | work/m1-host name fix | Different | same names, numbers and order; ours repeats the own name once a second |

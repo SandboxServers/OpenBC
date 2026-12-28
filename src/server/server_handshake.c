@@ -239,13 +239,23 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         peer->keepalive_len = 8 + 2 * n + 2;
     }
 
-    /* In the original's order: the newcomer hears of those in the game, then of
-     * itself; a name that was taken goes out as it came and then as it is now. */
+    /* In the original's order: the newcomer hears of those in the game, the highest
+     * number first, then of itself; a name that was taken goes out as it came and
+     * then as it is now. */
     bool there[BC_MAX_PLAYERS] = { false };
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
         there[i] = i != slot && g_peers.peers[i].state >= PEER_WAITING &&
                    g_peers.peers[i].keepalive_len != 0;
-        if (there[i]) introduce(slot, i);
+    for (i32 below = INT32_MAX;;) {
+        int next = -1;
+        i32 id = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            i32 its = bc_player_id_of(&g_player_ids, i);
+            if (there[i] && its < below && (next < 0 || its > id)) { next = i; id = its; }
+        }
+        if (next < 0) break;
+        introduce(slot, next);
+        below = id;
     }
     there[slot] = true;
     if (peer->renamed)
