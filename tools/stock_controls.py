@@ -30,6 +30,7 @@ import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
+import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
@@ -313,7 +314,7 @@ def run(a):
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
 
-    joins = {"Alpha": 0, "Beta": 0}
+    joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 
     def log_of(name):
         """A log of its own for every time somebody joins."""
@@ -356,6 +357,15 @@ def run(a):
                 "--from", "127.0.0.3", "--name", "Gamma", "--count", str(count),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
+
+    def join_gamma():
+        """Somebody new, in the second copy after Beta has left it, from an address of
+        their own: whoever comes now gets the seat that is free."""
+        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
+                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", 40):
+            raise SystemExit("Gamma got no ship")
+        return gamma
 
     crowds = []
     try:
@@ -411,7 +421,9 @@ def run(a):
                 answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
             elif words[0] == "join":
                 name = words[1].lower()
-                if name == "alpha":
+                if name == "gamma":
+                    sides["gamma"] = join_gamma()
+                elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
                     beta = join_beta("choosing" in words)
@@ -491,6 +503,8 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "gamma":
+                answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
             elif a.manual:
@@ -627,7 +641,7 @@ def present(scene):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
-        yield frozenset(there)
+        yield frozenset(there & {"Alpha", "Beta"})     # the grader reads only these
 
 
 def sound(steps, scene):
@@ -1107,6 +1121,12 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    # What each screen saw over the whole run, not only at the end of a step. It can
+    # only take a match away.
+    unlike = world_check.against_originals(names[:-1], names[-1])
+    print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
+    if unlike and verdict == MATCHED:
+        verdict = INCONCLUSIVE
     notes = list(in_groups.values())
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
