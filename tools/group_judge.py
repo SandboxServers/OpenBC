@@ -25,12 +25,16 @@ seed). A scene has hundreds of values, most of them bound up with each other, so
 smallest p-value over all of them is judged against how small the smallest comes out in
 the same splits (Westfall and Young). DIFFERENT when that is ALPHA or less.
 
-LEAST runs judged and LEAST_REFERENCE reference runs, or TOO FEW. With fewer in the
-reference a run that does what none of it did says little: one in ten is never seen in
-nine runs more often than not.
+LEAST runs judged, and LEAST_REFERENCE reference runs from SITTINGS sittings, or TOO
+FEW. A sitting is what was flown within an hour of its first flight: one afternoon's
+runs hang together and do not show how far the original's runs lie apart. A reference
+run in which a game halted longer than the scene's limit for speed allows is left out,
+at any speed. MATCHED never says the two are the same: it says from how many odd runs on
+a difference would have shown.
 """
 import bisect
 import itertools
+import json
 import math
 import os
 import random
@@ -40,8 +44,9 @@ import scenes
 import stock_controls as grader
 
 ALPHA = 0.01        # for one scene on one server
-LEAST = 6           # runs judged
-LEAST_REFERENCE = 20
+LEAST = 12          # runs judged
+LEAST_REFERENCE = 30
+SITTINGS, APART = 3, 3600
 EXACT = 20000       # splits counted one by one up to here, drawn beyond
 
 MATCHED, DIFFERENT, TOO_FEW, NO_COMPARISON = "MATCHED", "DIFFERENT", "TOO FEW", "NO COMPARISON"
@@ -220,18 +225,46 @@ def compare_groups(reference, judged, tolerance):
     return family, sorted(found, key=lambda f: f[0])
 
 
+def sittings(abouts):
+    """In how many sittings these runs were flown, by their run.json's "began"."""
+    count, start = 0, None
+    for began in sorted(a["began"] for a in abouts if a.get("began")):
+        if start is None or began - start >= APART:
+            count, start = count + 1, began
+    return count
+
+
+def halted(about):
+    """Why a reference run is left out for a halt, None if it stays."""
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(grader.LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene)
+    halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    if limit and halts and max(halts) > limit["halt_ms"]:
+        return f"a game halted {max(halts)} ms, and '{scene}' allows {limit['halt_ms']}"
+    return None
+
+
+def shows(judged, reference):
+    """The least number of judged runs with something the reference never did that is
+    enough for DIFFERENT."""
+    return next((k for k in range(1, judged + 1)
+                 if math.comb(judged, k) / math.comb(judged + reference, k) <= ALPHA), None)
+
+
 def judge(reference, runs):
     """(verdict, lines) of run folders held against reference folders, one scene on one
     server each."""
     lines = []
     groups = []
-    for folders in (reference, runs):
+    for number, folders in enumerate((reference, runs)):
         group = []
         for folder in folders:
             try:
                 steps, about = grader.load(folder)
                 why = (grader.outside_limit(about) if about else "no run.json") \
-                    or (None if steps else "no record")
+                    or (None if steps else "no record") \
+                    or (halted(about) if number == 0 else None)
             except ValueError as error:
                 steps, about, why = None, None, f"a record cannot be read: {error}"
             if why:
@@ -255,9 +288,10 @@ def judge(reference, runs):
     scene = scenes.find(every[0][2]["scene"])
     reference, judged = ([values_of(s, a, scene) for _, s, a in g] for g in groups)
     counts = f"{len(judged)} runs against {len(reference)}"
-    if len(judged) < LEAST or len(reference) < LEAST_REFERENCE:
-        return TOO_FEW, lines + [f"TOO FEW: {counts}, the least are {LEAST} against "
-                                 f"{LEAST_REFERENCE}"]
+    flown = sittings([a for _, _, a in groups[0]])
+    if len(judged) < LEAST or len(reference) < LEAST_REFERENCE or flown < SITTINGS:
+        return TOO_FEW, lines + [f"TOO FEW: {counts} from {flown} sittings, the least are "
+                                 f"{LEAST} against {LEAST_REFERENCE} from {SITTINGS}"]
     family, found = compare_groups(reference, judged, scene.get("tolerance", {}))
     verdict = DIFFERENT if family <= ALPHA else MATCHED
     for p, name, column in found[:8]:
@@ -265,8 +299,11 @@ def judge(reference, runs):
             break
         lines.append(f"  {name}: p {p:.4f}: {shown(column[:len(reference)])} | "
                      f"{shown(column[len(reference):])}")
-    lines.append(f"{verdict}: {counts}, {len(found)} values that are not the same in every "
-                 f"run, family p {family:.4f}")
+    said = (f"no difference found that {len(judged)} runs would show from "
+            f"{shows(len(judged), len(reference))} of {len(judged)} on; "
+            if verdict == MATCHED else "")
+    lines.append(f"{verdict}: {said}{counts} from {flown} sittings, {len(found)} values "
+                 f"that are not the same in every run, family p {family:.4f}")
     return verdict, lines
 
 
