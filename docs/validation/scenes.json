@@ -1223,6 +1223,31 @@
    ]
   }
  ],
+  "beam": [{
+    "version": 1,
+    "about": "A Warbird using all it has on a Galaxy close ahead, to record what its client sends. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 8, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "target Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tractor 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire tertiary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire tertiary 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Impulse_Engines 50", "watch": 3, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "roundwait": [{
     "version": 1,
     "about": "A round that ends by the clock, and a long wait at its end before the host restarts: whether every player stays connected, also faster than real time. Not graded.",
@@ -3091,6 +3116,74 @@
      "do": "wait",
      "watch": 15,
      "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "SPAWN-07: Beta leaves while its torpedoes fly at Alpha, who has it targeted, and a newcomer takes over at once. Who is hit, who is credited, what is Alpha's target then? Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -300 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
      "look": "",
      "events": []
     }
