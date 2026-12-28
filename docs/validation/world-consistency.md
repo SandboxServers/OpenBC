@@ -112,6 +112,12 @@ At 10 % loss without forcing (h*, 18 flights each, the same link seeds) a new sh
 thrown in 1 of 143 respawns without the removal, 0 of 128 with it and 2 of 145 on the
 original, and stayed wrong for 69 to 75 s: too rare to show the difference by itself.
 
+As shipped, against --keep-wrecks (bin11; fights-world, 4 each): on a full server the
+newcomer was seen 4 of 4 with the removal and 1 of 4 without (uon*, uoff*); with the
+viewer frozen over a death the new ship was in place 4 of 4 with it, and 73 to 120 units
+off after 30 s in 4 of 4 without (von2-4 and won1; voff2-4 and woff1. von1 and voff1
+started unfrozen and are left out).
+
 One case is left. A viewer so far behind that the removal cannot be queued (4,096
 messages or 512 KB unacknowledged) when the newcomer's ship comes under the wreck's
 number never sees that ship: the owed removal is dropped, since sent later it would
