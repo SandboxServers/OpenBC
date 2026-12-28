@@ -41,6 +41,9 @@ bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
  *
  * Not for refusing what a player's own game has decided: that also goes on showing
  * whatever it has once identified, at any distance. Probes are not looked at. */
+/* How far the sensors reach now; 0 if they do not work. */
+f32 bc_ship_sensor_range(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
                          const bc_ship_state_t *target, bool in_nebula);
 
