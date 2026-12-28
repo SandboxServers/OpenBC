@@ -412,6 +412,13 @@ static void broadcast_team_scores(void)
     }
 }
 
+bool bc_mission_limit_rules(void)
+{
+    if (!strstr(g_map_name, "Mission5") || !g_use_score_limit) return false;
+    g_use_score_limit = false;
+    return true;
+}
+
 static void check_limit_after_kill(void)
 {
     if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;

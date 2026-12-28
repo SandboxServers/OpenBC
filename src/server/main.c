@@ -286,6 +286,7 @@ int main(int argc, char **argv)
         log_file_path = g_server_cfg.log_file;
 
     /* Parse args */
+    bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             port = (u16)atoi(argv[++i]);
@@ -326,6 +327,7 @@ int main(int argc, char **argv)
             g_frag_limit = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
+            score_limit_asked = true;
         } else if (strcmp(argv[i], "--kill-limit") == 0) {
             g_use_score_limit = false;
         } else if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
@@ -393,6 +395,8 @@ int main(int argc, char **argv)
 
     /* Apply parsed settings to globals */
     g_map_name = map;
+    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
+        LOG_WARN("init", "Mission5 has no score limit: a limit counts the defenders' kills");
     g_max_players = max_players;
     g_team_mode = mode_is_team(g_map_name);
     g_accept_new_players = true;
