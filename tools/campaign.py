@@ -168,17 +168,20 @@ def summary(table):
         for server in SERVERS:
             g = groups.setdefault((r["code"], r["speed"], server), {
                 k: 0 for k in ("runs", "left out", "player_s", "joins", "failed", "ships",
-                               "crashes", "dropped", "world_s", "unchecked")})
+                               "crashes", "dropped", "world_s", "rated_s", "unchecked")})
             if not counts(r, server):
                 g["left out"] += 1
                 continue
             g["runs"] += 1
             for k in ("player_s", "joins", "failed", "ships", "crashes", "dropped"):
                 g[k] += int(r.get(f"{server}_{k}") or 0)
-            # A run not looked at all through says nothing about the rate.
+            # What was seen to differ counts; a run not looked at all through says
+            # nothing about the rate.
+            seen = float(r.get(f"{server}_world_s") or 0)
+            g["world_s"] += seen
             looked = "blind:" not in r.get(f"{server}_quantities", "")
             if r.get(f"{server}_world_s") and looked:
-                g["world_s"] += float(r[f"{server}_world_s"])
+                g["rated_s"] += seen
             else:
                 g["unchecked"] += int(r.get(f"{server}_player_s") or 0)
     out = ["code\tspeed\tserver\truns\tleft out\tplayer hours\tjoins\tfailed\tcrashes\t"
@@ -188,7 +191,7 @@ def summary(table):
         out.append("\t".join([code, speed, server, str(g["runs"]), str(g["left out"]),
                               f"{g['player_s'] / 3600:.2f}", str(g["joins"]), str(g["failed"]),
                               str(g["crashes"]), str(g["dropped"]), f"{g['world_s']:.0f}",
-                              f"{g['world_s'] / checked:.0f}" if checked else "-"]))
+                              f"{g['rated_s'] / checked:.0f}" if checked else "-"]))
     return out
 
 

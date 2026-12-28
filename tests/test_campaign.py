@@ -46,6 +46,13 @@ def not_looked_at():
                for line in summary([row]))
 
 
+def seen_but_not_all_looked_at():
+    row = {"code": "c", "speed": "1", "stock_rc": "1", "ours_rc": "0", "ours_player_s": "3600",
+           "ours_world_s": "14.0", "ours_quantities": "place:14.0 blind:systems"}
+    return any(line.startswith("c\t1\tours") and line.endswith("\t14\t-")
+               for line in summary([row]))
+
+
 def midnight():
     with tempfile.TemporaryDirectory() as folder:
         c = Campaign.__new__(Campaign)
@@ -99,6 +106,7 @@ def main():
     table = added_up()
     print("ok  " if table else "FAIL", "the table is added up, and its runs of the original found")
     more = [("unchecked quantities are no agreement", not_looked_at()),
+            ("what differed counts, whatever was not looked at", seen_but_not_all_looked_at()),
             ("midnight does not stand it still", midnight()),
             ("an empty scene list yields nothing", empty_list()),
             ("a broken record is no comparison", broken_record())]
