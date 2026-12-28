@@ -1058,6 +1058,16 @@ def test_qualify():
             farm.grade = real
 
 
+def test_show():
+    """Only drawn fights, and only where asked for, have their windows up."""
+    with tempfile.TemporaryDirectory() as tmp:
+        w = worker.Worker(tmp)
+        for show, draw, small in ((0, True, True), (1, True, False), (1, False, True)):
+            w.config["show"] = show
+            argv = w.command({**JOB, "draw": draw}, "t", "p", "lab", 60, "out")
+            assert ("--minimize" in argv) is small, (show, draw)
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     passed = 0

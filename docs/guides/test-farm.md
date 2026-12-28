@@ -94,6 +94,10 @@ then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop
     .\desktop.ps1 -Kit join-NAME-drawn.cmd -User SOMEBODY      # joins and makes the task
     .\desktop.ps1 -Remove
 
+With `--show 1` the windows are up, side by side, for somebody to watch, and the screen
+saver stays away while drawn fights go on and ten minutes after. With `--idle-minutes 0` a
+fight starts whether or not somebody uses the machine.
+
 It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
 workers do not know of each other's fights: give the headless one fewer slots. Not yet
 tried on a machine.

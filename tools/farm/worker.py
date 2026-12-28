@@ -166,6 +166,13 @@ def can_draw_now():
     return not nobody_can_sit_here() and not screen_locked()
 
 
+def keep_screen_on(on):
+    """No screen saver and no dark screen while this thread asks for it; Windows forgets
+    it with the thread, and no setting is changed."""
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000003 if on else 0x80000000)
+
+
 def on_battery():
     if os.name != "nt":
         return False
@@ -293,7 +300,8 @@ class Scheduler:
 
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
-DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+# "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
+DEFAULTS = {"slots": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -306,6 +314,7 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.last_drawn = time.monotonic()
         self.unfit = []         # set by work(): no job is taken while anything is here
         self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
@@ -485,7 +494,9 @@ class Worker:
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
-        argv += ["--other", job["other"], "--minimize", "--build", job["build"],
+        if not (job["draw"] and self.config["show"]):
+            argv.append("--minimize")
+        argv += ["--other", job["other"], "--build", job["build"],
                  "--link-seed", str(job["seed"])]
         link = job["link"]
         if "delay" in link:
@@ -674,6 +685,10 @@ class Worker:
             self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
+        if self.config["show"]:     # and a while after: a locked screen takes no more fights
+            if drawn:
+                self.last_drawn = time.monotonic()
+            keep_screen_on(time.monotonic() - self.last_drawn < 600)
         free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
