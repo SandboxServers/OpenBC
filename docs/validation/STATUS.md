@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 108 runs are on record.
+**3 of 340 checks are closed.** 109 runs are on record.
 
 ## By milestone
 
@@ -74,7 +74,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | Pairs add up only if alike in variant, builds, original server and client, mission, map, ships, players, network, scene, data, pilot, helper and records, and none like them differs. END-16 is closed by three such pairs and opens again when one is swapped for an older pair or one of another client, server, build or map (tests/test_validation.py) |  |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | make test-lab runs the five scripts and the record check, and fails when a script runs nothing. The script behind it ran on Windows; make itself on Linux and macOS still to do |  |
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
-| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, quiet PC, clock helper, normal and minimized (fights-20261227-lab11 and -lab11b). Alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 94.1 to 94.9 alone and 93.7 to 94.9 at six. Twelve at once: the same rates while firing, but pauses of up to 28 s while loading and, in each batch of twelve, one ram of twelve in which Alpha lost no hull. So at most six at once, as pool.py holds. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
+| LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
@@ -117,7 +117,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| c1-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
 | c1-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
 | b2-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
 | c2-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
@@ -137,3 +136,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | m0-h3-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 | m0-hneg3-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
 | m0-neg2-shields | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
+| lab11-3 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | 10 reports a second, pauses 2.5 s at most; 2 of 24 rams with no hull lost |
