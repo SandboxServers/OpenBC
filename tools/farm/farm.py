@@ -600,6 +600,11 @@ def campaign(args):
         if not args.bin or not args.build or not (args.out or config.get("out")):
             raise ValueError("campaign build takes --bin, --build and, the first time, --out")
         marks = register(args.state, args)
+        if args.tools:
+            files = tools_files(args.tools)
+            if "tools/campaign_session.py" not in files:
+                raise ValueError(f"{args.tools} has no tools/campaign_session.py")
+            marks["tools"] = wire.Store(os.path.join(args.state, "store")).add(files)
         files = {**programs_files(args.bin),
                  **under(ROOT, "data/vanilla-1.1/**", "manifests/*.json",
                          "manifests/vanilla-1.1-answers.txt")}
@@ -746,7 +751,8 @@ def main(argv=None):
     command("campaign", arg("what", choices=("build", "start", "stop", "status")),
             arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
             arg("--out", help="where the sessions' records go"),
-            arg("--now", action="store_true", help="end the sessions that run"))
+            arg("--now", action="store_true", help="end the sessions that run"),
+            arg("--tools", help="build: the worktree whose tools/ fly it, if not this one"))
     command("report", state, arg("--since", default="24h", help="as 90m, 24h, 7d"),
             arg("--out", help="default: report/ in the scheduler's folder"))
     command("stop", arg("--state"), arg("--dir"))
