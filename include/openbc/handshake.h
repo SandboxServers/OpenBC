@@ -155,6 +155,14 @@ typedef struct {
 bool bc_checksum_response_parse(bc_checksum_resp_t *resp,
                                 const u8 *payload, int payload_len);
 
+/* Judge the last check's answer (0x21 0xFF, the multiplayer scripts) as it came, its
+ * folders inside folders with it, which the parser above does not keep. A file or folder
+ * the client has besides is let be; one it lacks or has otherwise fails, and `wrong` gets
+ * its path. */
+bc_checksum_result_t bc_checksum_final_validate(const u8 *payload, int len,
+                                                const bc_manifest_dir_t *dir,
+                                                char *wrong, int wrong_size);
+
 /* Validate a parsed checksum response against a manifest directory.
  * Returns CHECKSUM_OK if all hashes match, otherwise the first error. */
 bc_checksum_result_t bc_checksum_response_validate(

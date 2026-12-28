@@ -748,6 +748,21 @@ void bc_handle_checksum_response(int peer_slot,
             reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, "Scripts/Multiplayer");
             return;
         }
+        if (!g_no_checksum && g_manifest_loaded &&
+            g_manifest.dir_count > BC_MANIFEST_MULTIPLAYER) {
+            /* The original sends the player its own copy of a file that differs. We
+             * have no game files to send, so it is refused like any other. */
+            char path[3 * BC_MANIFEST_MAX_NAME];
+            bc_checksum_result_t result = bc_checksum_final_validate(
+                msg->payload, msg->payload_len,
+                &g_manifest.dirs[BC_MANIFEST_MULTIPLAYER], path, sizeof(path));
+            if (result != CHECKSUM_OK) {
+                LOG_WARN("handshake", "slot=%d round 0xFF FAILED: %s", peer_slot,
+                         bc_checksum_result_name(result));
+                reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, path);
+                return;
+            }
+        }
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
                   "(%d files, %d subdirs, dir=0x%08X)",
                   peer_slot, resp.file_count, resp.subdir_count, resp.dir_hash);
