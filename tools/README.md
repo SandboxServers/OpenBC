@@ -100,6 +100,21 @@ holding runs made normal, minimized or many at once against each other (LAB-11).
 `stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
 and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
 
+## Every kind of message at once
+
+```bash
+python tools/message_audit.py FOLDER... --cache DIR --original messages.tsv --out report.md
+```
+
+Takes every run made with `--tap` below the folders and says, for each kind of message
+and for the original and OpenBC: who was passed a client's message and whether it came
+back to the sender, what the server sent of its own and to whom, reliably or not, how
+long, which bytes differ, the order to a player joining, and whether one sender's
+messages arrive in the order sent. Recipients that are not who was in the game are
+counted with the runs they are in. `--since` leaves out recordings of ours older than a
+fix, `--skip` a scene by name. A recording can lack a packet its reader got, so a few
+misses on both sides are the tap's.
+
 ## Replaying a recorded battle
 
 A packet trace of a battle on an original server can be played into OpenBC, and what
