@@ -399,8 +399,11 @@ def run(a):
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
-        gamma = start(stock_lab.client(a.lab, log_of("Gamma"), a.launcher,
-                                       copy="client2", **pilot("Gamma")), "127.0.0.3")
+        # with --third, another lab's copy, so that Beta can stay
+        third = getattr(a, "third", None)
+        lab, copy = (third, "client") if third else (a.lab, "client2")
+        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
+                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
         if not gamma.state("flying", 40):
             raise SystemExit("Gamma got no ship")
         return gamma
@@ -1280,6 +1283,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lab", nargs="?")
+    ap.add_argument("--third", metavar="LAB",
+                    help="another lab, whose client copy plays Gamma while Beta is still there")
     ap.add_argument("--launcher")
     ap.add_argument("--minimize", action="store_true",
                     help="keep the players' windows out of the way too")
