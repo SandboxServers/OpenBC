@@ -336,7 +336,9 @@ class Worker:
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
                 self.send(ident, attempt, out, began)
-                if rc != 3:     # 3: at speed, counts neither way: flown again
+                # 1: it did not fly, as when a player got no ship; 3: at speed, it
+                # counts neither way. Flown again by that alone, each try kept.
+                if rc not in (1, 3):
                     break
         except Exception as error:      # one job lost is no reason to end the rest
             note = f"{type(error).__name__}: {error}"

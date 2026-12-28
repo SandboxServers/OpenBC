@@ -166,7 +166,7 @@ with open(os.path.join(out, "run.json"), "w") as f:
 print("flown")
 if get("--scene") == "deaths":
     time.sleep(60)
-sys.exit(3 if get("--scene") == "ram" else 0)
+sys.exit({"ram": 3, "arcs": 1}.get(get("--scene"), 0))
 '''
 
 
@@ -272,8 +272,8 @@ def test_round():
         folder, _ = r.join()
         w = worker.Worker(folder)
         out = r.submit({"speed": 2}, {"scene": "ram", "server": "ours"},
-                       {"scene": "arcs", "version": 2})
-        assert r.until(w, lambda q: len(q) == 3 and
+                       {"scene": "arcs", "version": 2}, {"scene": "arcs"})
+        assert r.until(w, lambda q: len(q) == 4 and
                        all(x["state"] in ("done", "failed") for x in q.values()))
         q = r.queue()
         assert q["t-0"]["state"] == "done", q["t-0"]
@@ -285,7 +285,10 @@ def test_round():
         assert os.path.exists(os.path.join(out, "t0", "console.txt"))
         # Exit 3: at speed and counts neither way; flown three times, each kept.
         assert q["t-1"]["state"] == "failed" and q["t-1"]["rc"] == 3
-        assert sorted(os.listdir(out)) == ["t0", "t1", "t1-again1", "t1-again2"]
+        # Exit 1: it did not fly; the same.
+        assert q["t-3"]["state"] == "failed" and q["t-3"]["rc"] == 1
+        assert sorted(os.listdir(out)) == ["t0", "t1", "t1-again1", "t1-again2",
+                                           "t3", "t3-again1", "t3-again2"]
         assert q["t-2"]["state"] == "failed" and "version" in q["t-2"]["note"]
         lab = os.path.join(folder, "labs", "stock-lab33")
         with open(os.path.join(lab, "dedi", "masterserver.txt"), "rb") as f:

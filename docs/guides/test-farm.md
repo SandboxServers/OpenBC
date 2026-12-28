@@ -60,6 +60,11 @@ undrawn (`undrawn-scenes`) and their speeds (`speed-scenes`). `--machine NAME` g
 jobs to one machine. The programs in `BIN` and the runner of this worktree are sent along
 by hash, so every machine flies the same. Only `stock_controls.py` scenes go to the farm.
 
+A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
+up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
+any scene and a speed up to 4 may be submitted, for proving one. Qualifying is at speed 1
+only: a machine's results at speed are not proven by it.
+
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
 
