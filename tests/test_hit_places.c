@@ -18,6 +18,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#   include <direct.h>
+#else
+#   include <sys/stat.h>
+#endif
+
 static bc_game_registry_t g_reg;
 
 static const bc_ship_class_t *ship_named(const char *name)
@@ -119,7 +125,7 @@ static void egg(bc_ship_class_t *cls, bc_vec3_t half)
     h->cells[0] = 48;
     h->cells[1] = 80;
     h->cells[2] = 96;
-    for (int n = 0; n < BC_HULL_MAX_CELLS; n++) {
+    for (int n = 0; n < 48 * 80 * 96; n++) {
         int at[3] = { n % 48, n / 48 % 80, n / 48 / 80 };
         f32 nearest = 0.0f, farthest = 0.0f;
         for (int i = 0; i < 3; i++) {
@@ -197,9 +203,9 @@ TEST(lines_meet_the_hulls_where_the_original_says)
     printf("    %d lines: %d met by one only, %d of %d over 0.2 off, %.0f%% within 0.05\n",
            lines, wrong, far, met, 100.0f * near_hull / (f32)met);
     ASSERT(lines > 800);
-    ASSERT(wrong * 100 < lines * 3);
-    ASSERT(far * 100 < met * 6);
-    ASSERT(near_hull * 100.0f > (f32)met * 75.0f);
+    ASSERT(wrong * 100 < lines * 1);
+    ASSERT(far * 100 < met * 2);
+    ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
 /* === Systems outside the hull === */
@@ -224,7 +230,7 @@ TEST(a_system_outside_the_hull_is_hurt_on_it)
     ASSERT(bc_vec3_dist(cls.subsystems[1].damage_point, PLACES[1]) == 0.0f);
 
     /* Holes in the survey let nothing out: one cell in fifty is missing. */
-    for (int n = 0; n < BC_HULL_MAX_CELLS; n += 50)
+    for (int n = 0; n < 48 * 80 * 96; n += 50)
         cls.hull.filled[n / 8] &= (u8)~(1 << (n % 8));
     bc_hull_place_systems(&cls);
     ASSERT(bc_vec3_dist(cls.subsystems[1].damage_point, PLACES[1]) == 0.0f);
@@ -602,6 +608,70 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
     }
 }
 
+/* === The data's two forms of a hull === */
+
+static void put(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fputs(text, f);
+    fclose(f);
+}
+
+static void folder(const char *path)
+{
+#ifdef _WIN32
+    _mkdir(path);
+#else
+    mkdir(path, 0755);
+#endif
+}
+
+/* A grid of 8 by 4 by 2, so 32 cells a layer */
+TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
+{
+    static const struct { const char *cells, *key, *layers; bool loads; } HULLS[] = {
+        { "8,4,2", "filled", "\"0f000001\",\"00000000\"", true },
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"IA\"",         true },
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"IQ\"",         false },  /* a run too long */
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"Hw\"",         false },  /* short of a layer */
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"gA\"",         false },  /* a length cut off */
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"!!\"",         false },
+        { "8,4,2", "runs",   "\"BAQXAQ\",\"/////////w\"", false },  /* past a number */
+        { "2000000,2000000,2", "runs", "\"IA\",\"IA\"",   false },
+    };
+    enum { HULL_COUNT = (int)(sizeof(HULLS) / sizeof(HULLS[0])) };
+    folder("build");
+    folder("build/hulls");
+    folder("build/hulls/ships");
+    char path[128], text[512], names[256] = "";
+    for (int i = 0; i < HULL_COUNT; i++) {
+        snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s\"h%d\"",
+                 i ? "," : "", i);
+        snprintf(path, sizeof(path), "build/hulls/ships/h%d", i);
+        folder(path);
+        snprintf(path, sizeof(path), "build/hulls/ships/h%d/ship.json", i);
+        snprintf(text, sizeof(text), "{\"name\":\"h%d\",\"species_id\":%d}", i, i + 1);
+        put(path, text);
+        snprintf(path, sizeof(path), "build/hulls/ships/h%d/hull.json", i);
+        snprintf(text, sizeof(text), "{\"low\":[-1,-2,-1],\"high\":[1,2,1],"
+                 "\"cells\":[%s],\"%s\":[%s]}", HULLS[i].cells, HULLS[i].key,
+                 HULLS[i].layers);
+        put(path, text);
+    }
+    snprintf(text, sizeof(text), "{\"ships\":[%s]}", names);
+    put("build/hulls/manifest.json", text);
+
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "build/hulls"));
+    ASSERT_EQ_INT(reg.ship_count, HULL_COUNT);
+    for (int i = 0; i < HULL_COUNT; i++)
+        ASSERT_EQ_INT(reg.ships[i].hull.known, HULLS[i].loads);
+    ASSERT(memcmp(reg.ships[0].hull.filled, reg.ships[1].hull.filled, 8) == 0);
+    ASSERT_EQ_INT(reg.ships[1].hull.filled[0], 0xF0);
+    ASSERT_EQ_INT(reg.ships[1].hull.filled[3], 0x80);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(every_bank_has_its_ships_beam_size);
@@ -615,4 +685,5 @@ TEST_MAIN_BEGIN()
     RUN(a_hurt_nacelle_is_repaired_and_told);
     RUN(a_sovereign_loses_what_it_lost_on_a_stock_server);
     RUN(a_beam_from_astern_hurts_both_nacelles);
+    RUN(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused);
 TEST_MAIN_END()
