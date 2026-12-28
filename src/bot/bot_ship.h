@@ -79,6 +79,9 @@ int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
  * otherwise the offset from the last absolute one. */
 int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size);
 
+/* The share of the class's speed, acceleration and turning the engines give. */
+f32 bot_ship_engines(const bot_ship_t *s);
+
 /* Fly for dt seconds. target may be NULL. */
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
 
