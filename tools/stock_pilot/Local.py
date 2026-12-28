@@ -1130,6 +1130,7 @@ def Named(pShip, sName):
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
+#   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
     if sWhat in ("chat", "teamchat"):
@@ -1168,6 +1169,12 @@ def Act(pShip, sWhat, lArgs):
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"
+    if sWhat == "hull":                 # for a test that is to see a starbase die
+        for pOther in Ships(None):
+            if pOther.GetName() == lArgs[0]:
+                pOther.GetHull().SetCondition(string.atof(lArgs[1]))
+                return "done"
+        return "no ship"
     if pShip is None or App.IsNull(pShip):
         return "no ship"
     if sWhat == "fire":

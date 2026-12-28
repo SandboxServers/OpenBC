@@ -17,6 +17,12 @@
 #define STARBASE_SPECIES 30
 #define STARBASE_TEAM    1      /* the defenders */
 
+/* How often the starbase has been made again: each time it has a new id, as on the
+ * original, where its host takes the next of its own. These stay clear of what the first
+ * player's ships and torpedoes use up in a round. */
+#define NEW_STARBASE_STEP 0x1000
+static int g_made;
+
 static f32 between(f32 low, f32 high)
 {
     return low + (high - low) * ((f32)rand() / (f32)RAND_MAX);
@@ -41,7 +47,8 @@ void bc_server_ships_start(void)
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
 
     /* The original's host gives it the first id of all, and player number 0. */
-    bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(0), 0, STARBASE_TEAM);
+    i32 id = bc_make_ship_id(0) + (g_made++ % 32) * NEW_STARBASE_STEP;
+    bc_ship_init(&p->ship, cls, idx, id, 0, STARBASE_TEAM);
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_shuffle_clocks(&p->ship);
     /* Mission5.CreateStarbase looks for a free place while the new starbase still sits in

@@ -107,7 +107,7 @@ TEST(a_joiner_is_told_of_the_starbase)
     ASSERT(mission5());
     const bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
     ASSERT(base->has_ship);
-    ASSERT_EQ(base->ship.object_id, 0x3fffffff);
+    ASSERT_EQ(base->ship.object_id, 0x3fffffff);    /* the first of all */
     f32 off = bc_vec3_len(base->ship.pos);
     ASSERT(off > 380.0f && off < 393.0f);
     ASSERT_EQ(bc_server_ship_slot(0x3fffffff), BC_BASE_SLOT);
@@ -133,11 +133,14 @@ TEST(a_new_round_makes_the_starbase_again)
 {
     ASSERT(mission5());
     g_peers.peers[BC_BASE_SLOT].ship.hull_hp = 1.0f;
+    i32 before = g_peers.peers[BC_BASE_SLOT].ship.object_id;
     g_game_ended = true;
     bc_keep_empty_server_open();        /* starts a round */
     const bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
     ASSERT(base->has_ship);
     ASSERT(base->ship.hull_hp > 200000.0f);
+    ASSERT(base->ship.object_id != before);
+    ASSERT_EQ(bc_server_ship_slot(before), -1);
     mission1();
 }
 
