@@ -7,6 +7,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
@@ -177,6 +178,32 @@ TEST(sovereign_shields)
     f32 total = 0;
     for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) total += s->shield_hp[i];
     ASSERT(fabsf(total - 49500.0f) < 1.0f);
+}
+
+/* The original's own message for Mission5's starbase (fights-life/k1, 2026-12-27). */
+TEST(starbase_is_told_as_the_original_tells_it)
+{
+    static const char hex[] =
+        "020008800000ffffff3f1e6150bec3468d15c2fd2858c29da3363f662ca8318b62333f0107ac33"
+        "00000000000000085374617262617365064d756c746933ffff64000000000000ff64ffffffffff"
+        "ffffffffffffff642001ff64";
+    u8 stock[256], ours[256];
+    int len = (int)strlen(hex) / 2;
+    for (int i = 0; i < len; i++) {
+        char two[3] = { hex[2 * i], hex[2 * i + 1], '\0' };
+        stock[i] = (u8)strtoul(two, NULL, 16);
+    }
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 30);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, bc_registry_find_ship_index(&g_reg, 30), 0x3FFFFFFF, 0, 0);
+    memcpy(&ship.pos.x, stock + 11, 4);
+    memcpy(&ship.pos.y, stock + 15, 4);
+    memcpy(&ship.pos.z, stock + 19, 4);
+
+    ASSERT_EQ(bc_ship_build_create(&ship, cls, &ship, false, "Starbase", "Multi3",
+                                   ours, sizeof(ours)), len);
+    ASSERT(memcmp(ours, stock, 23) == 0);                       /* up to the rotation */
+    ASSERT(memcmp(ours + 39, stock + 39, (size_t)(len - 39)) == 0);
 }
 
 TEST(all_ships_present)
@@ -1186,6 +1213,7 @@ TEST(repair_no_duplicates)
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
+    RUN(starbase_is_told_as_the_original_tells_it);
     RUN(load_registry_power);
     RUN(load_registry_power_modes);
     RUN(galaxy_stats);

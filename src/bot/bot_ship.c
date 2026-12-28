@@ -13,7 +13,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SHIP_CLASS_ID    0x00008008
 #define COLLISION_CLASS_ID 0x00008124
 #define COLLISION_EVENT  0x00800050
 #define CONTACT_DISTANCE 180     /* of 255; stock head-on reports: 172-218 */
@@ -70,33 +69,7 @@ int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
 int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
                     u8 *buf, int size)
 {
-    bc_buffer_t b;
-    f32 q[4];
-    size_t name_len = strlen(name), system_len = strlen(system);
-    if (name_len > 255 || system_len > 255) return -1;
-
-    bc_axes_to_quat(s->st.fwd, s->st.up, q);
-    bc_buf_init(&b, buf, (size_t)size);
-    bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE_TEAM) &&
-              bc_buf_write_u8(&b, s->st.owner_slot) &&
-              bc_buf_write_u8(&b, s->st.team_id) &&
-              bc_buf_write_i32(&b, SHIP_CLASS_ID) &&
-              bc_buf_write_i32(&b, s->st.object_id) &&
-              bc_buf_write_u8(&b, (u8)s->cls->species_id) &&
-              bc_buf_write_f32(&b, s->st.pos.x) &&
-              bc_buf_write_f32(&b, s->st.pos.y) &&
-              bc_buf_write_f32(&b, s->st.pos.z);
-    for (int i = 0; i < 4; i++) ok = ok && bc_buf_write_f32(&b, q[i]);
-    for (int i = 0; i < 3; i++) ok = ok && bc_buf_write_u8(&b, 0);   /* heading */
-    ok = ok && bc_buf_write_f32(&b, 0.0f);                      /* speed */
-    ok = ok && bc_buf_write_u8(&b, (u8)name_len) &&
-         bc_buf_write_bytes(&b, (const u8 *)name, name_len) &&
-         bc_buf_write_u8(&b, (u8)system_len) &&
-         bc_buf_write_bytes(&b, (const u8 *)system, system_len);
-    if (!ok) return -1;
-
-    int tail = bc_ship_build_spawn_health(NULL, s->cls, buf + b.pos, size - (int)b.pos);
-    return tail < 0 ? -1 : (int)b.pos + tail;
+    return bc_ship_build_create(&s->st, s->cls, NULL, true, name, system, buf, size);
 }
 
 /* --- Movement message --- */

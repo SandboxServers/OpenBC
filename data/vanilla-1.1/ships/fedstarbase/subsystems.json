@@ -73,24 +73,6 @@
     "part": 4
   },
   {
-    "name": "Phasers",
-    "type": "weapon_system",
-    "position": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "radius": 0.5,
-    "max_condition": 80000.0,
-    "disabled_pct": 0.75,
-    "is_critical": false,
-    "is_targetable": false,
-    "repair_complexity": 7.0,
-    "normal_power": 800.0,
-    "wst_type": "WST_PHASER",
-    "part": 5
-  },
-  {
     "name": "Dorsal Phaser 1",
     "type": "phaser",
     "position": [

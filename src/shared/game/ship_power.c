@@ -3,6 +3,7 @@
 #include <math.h>
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
+#include "openbc/movement.h"
 #include "openbc/opcodes.h"
 
 /* --- Hierarchical health serializer (flag 0x20) --- */
@@ -522,4 +523,39 @@ int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
         return i;
     }
     return -1;
+}
+
+#define SHIP_CLASS_ID 0x00008008    /* the original's own number for a ship object */
+
+int bc_ship_build_create(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         const bc_ship_state_t *health, bool player, const char *name,
+                         const char *system, u8 *buf, int size)
+{
+    bc_buffer_t b;
+    f32 q[4];
+    size_t name_len = strlen(name), system_len = strlen(system);
+    if (name_len > 255 || system_len > 255 || size <= 0) return -1;
+
+    bc_axes_to_quat(ship->fwd, ship->up, q);
+    bc_buf_init(&b, buf, (size_t)size);
+    bool ok = bc_buf_write_u8(&b, player ? BC_OP_OBJ_CREATE_TEAM : BC_OP_OBJ_CREATE) &&
+              bc_buf_write_u8(&b, ship->owner_slot) &&
+              (!player || bc_buf_write_u8(&b, ship->team_id)) &&
+              bc_buf_write_i32(&b, SHIP_CLASS_ID) &&
+              bc_buf_write_i32(&b, ship->object_id) &&
+              bc_buf_write_u8(&b, (u8)cls->species_id) &&
+              bc_buf_write_f32(&b, ship->pos.x) &&
+              bc_buf_write_f32(&b, ship->pos.y) &&
+              bc_buf_write_f32(&b, ship->pos.z);
+    for (int i = 0; i < 4; i++) ok = ok && bc_buf_write_f32(&b, q[i]);
+    for (int i = 0; i < 3; i++) ok = ok && bc_buf_write_u8(&b, 0);   /* heading */
+    ok = ok && bc_buf_write_f32(&b, 0.0f) &&                        /* speed */
+         bc_buf_write_u8(&b, (u8)name_len) &&
+         bc_buf_write_bytes(&b, (const u8 *)name, name_len) &&
+         bc_buf_write_u8(&b, (u8)system_len) &&
+         bc_buf_write_bytes(&b, (const u8 *)system, system_len);
+    if (!ok) return -1;
+
+    int tail = bc_ship_build_spawn_health(health, cls, buf + b.pos, size - (int)b.pos);
+    return tail < 0 ? -1 : (int)b.pos + tail;
 }
