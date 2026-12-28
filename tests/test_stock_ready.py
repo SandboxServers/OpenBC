@@ -34,7 +34,7 @@ check("by client and stage, without the state updates",
                        "ready": ["r 35"], "ready again": ["r 36"]}
       and got["Second"] == {"another comes": ["r 03"]})
 
-run = {"First": got["First"], "Second": got["Second"], "browser": [{"numplayers": "1"}],
+run = {"First": got["First"], "Second": got["Second"], "browser": [{"numplayers": "1"}] * 3,
        "replay": 0, "delivery recorded": True}
 check("a run is like itself", not differences(run, run))
 for key in ("First", "Second", "browser", "replay"):
@@ -42,6 +42,15 @@ for key in ("First", "Second", "browser", "replay"):
     check(f"missing on both is not the same: {key}", differences(short, short))
 less = {**run, "First": {**got["First"], "ready again": []}}
 check("a message less is seen", differences(run, less))
+
+for who, stage in (("First", "ready"), ("First", "set up"), ("Second", "another comes")):
+    cut = {**run, who: {k: v for k, v in run[who].items() if k != stage}}
+    check(f"nothing heard on both is not the same: {who}, {stage}", differences(cut, cut))
+for answers in ([{"numplayers": None}] * 3, [{"numplayers": "1"}] * 2):
+    mute = {**run, "browser": answers}
+    check(f"a server list that did not answer is not the same: {len(answers)}",
+          differences(mute, mute))
+
 
 def said(message, kind="r"):
     return {**run, "First": {**got["First"], "ready": [f"{kind} {message}"]}}
