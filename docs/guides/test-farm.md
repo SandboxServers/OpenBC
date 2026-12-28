@@ -184,7 +184,8 @@ A recording that cannot be handed over stays in the worker's `results` folder an
 later, also after either side was started again.
 
 A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
-for it; its window says by how much. The worker keeps the programs and tools of the last
+for it; its window says by how much. A scheduler just started answers nothing for its first
+few seconds, so that a request seen before cannot be played to it again. The worker keeps the programs and tools of the last
 three submissions and drops older ones.
 
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
