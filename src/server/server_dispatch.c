@@ -2532,6 +2532,11 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
+        /* The original tells a player who has not said "ready" too, and tells again
+         * when they do. */
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY)
+                bc_queue_reliable(i, payload, payload_len);
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
