@@ -147,17 +147,22 @@ def main():
     path = lambda name: os.path.join(a.out, name)
     exe = lambda name: os.path.abspath(os.path.join(
         a.bin, name + (".exe" if os.name == "nt" else "")))
-    data = os.path.join(ROOT, "data", "vanilla-1.1")
+    # Programs that bring data and manifests of their own are run from their folder, so a
+    # server can be kept off a slow disk altogether.
+    root = os.path.abspath(a.bin)
+    if not os.path.isdir(os.path.join(root, "manifests")):
+        root = ROOT
+    data = os.path.join(root, "data", "vanilla-1.1")
     chance = random.Random(a.seed)
 
     def program(name, out, *options):
         with open(path(out), "w", encoding="utf-8") as f:
-            return subprocess.Popen([exe(name), *options], cwd=ROOT, stdout=f,
+            return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
     server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
-                     "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
+                     "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     seats = [None] * SEATS          # (process, output, when its line is cut, stay)
@@ -225,7 +230,7 @@ def main():
                     proc = program(
                         "openbc-bot", tag + ".out", "--join", f"127.0.0.1:{a.port}",
                         "--data", data, "--answers",
-                        os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                        os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
                         "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
                         "--rate", str(a.rate), "--deck", "--respawn", "5",
