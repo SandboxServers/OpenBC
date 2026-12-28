@@ -351,28 +351,40 @@ def owners(views):
     return out
 
 
+def stretches_of(times):
+    """[(first, last)] of the stretches without a break in these times."""
+    out = []
+    for t in sorted(times):
+        if out and t - out[-1][1] <= GAP:
+            out[-1][1] = t
+        else:
+            out.append([t, t])
+    return out
+
+
 def clashes(views, found):
-    """One number for two ships: a game shows only one of them under it, and what is
-    sent about the number cannot say which is meant."""
-    said = collections.defaultdict(dict)    # number -> {name: (first, last, seer)}
+    """One number for two ships at the same time: a game shows only one of them under it,
+    and what is sent about the number cannot say which is meant. One after the other is
+    how numbers are used again, and is not this."""
+    live = collections.defaultdict(lambda: collections.defaultdict(set))  # number, name
+    seen_by = {}
     for view in views.values():
         for (number, name), samples in view.ships.items():
-            live = [s.t for s in samples if not s.dead]
-            if not live:
-                continue
-            first, last, seer = said[number].get(name, (live[0], live[-1], view.name))
-            said[number][name] = (min(first, live[0]), max(last, live[-1]), seer)
-    for number, names in said.items():
-        spans = sorted((first, last, name, seer) for name, (first, last, seer)
-                       in names.items())
-        for one, two in zip(spans, spans[1:]):
-            start, end = two[0], min(one[1], two[1])
-            if end >= start:
-                episode = Episode("clash", number, f"{one[2]} and {two[2]}", two[3],
-                                  one[3], start)
-                episode.add(start, 1.0)
-                episode.add(end, 1.0)
-                found.append(episode)
+            for s in samples:
+                if not s.dead:
+                    live[number][name].add(s.t)
+                    seen_by.setdefault((number, name), view.name)
+    for number, names in live.items():
+        spans = sorted((first, last, name) for name, times in names.items()
+                       for first, last in stretches_of(times))
+        for i, (first, last, name) in enumerate(spans):
+            for later, until, other in spans[i + 1:]:
+                if other != name and later <= last:
+                    episode = Episode("clash", number, f"{name} and {other}",
+                                      seen_by[number, other], seen_by[number, name], later)
+                    episode.add(later, 1.0)
+                    episode.add(min(last, until), 1.0)
+                    found.append(episode)
 
 
 def check(views):
