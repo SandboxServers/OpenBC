@@ -664,6 +664,8 @@ static struct {
     i32 repair_obj;             /* its Repair System */
     i32 late[2];                /* what goes on the list */
     int late_count;             /* 0: free */
+    bool ended;                 /* burned out, being told */
+    u32 owed[2];                /* of each of them: bit per seat still to get it */
 } g_late[WRECKS_OWED];
 static int g_late_next;         /* the one given up when all are taken */
 
@@ -719,7 +721,11 @@ void bc_wrecks_tick(void)
 void bc_forget_seat_wrecks(int slot)
 {
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
-    for (int w = 0; w < WRECKS_OWED; w++) g_owed[w].told &= ~(1u << slot);
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        g_owed[w].told &= ~(1u << slot);
+        g_late[w].owed[0] &= ~(1u << slot);
+        g_late[w].owed[1] &= ~(1u << slot);
+    }
     g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
 }
 
@@ -769,6 +775,7 @@ static void note_late_repairs(int slot, const bc_ship_class_t *cls, f32 burns)
     if (l == WRECKS_OWED) l = g_late_next++ % WRECKS_OWED;
     g_late[l].object_id = ship->object_id;
     g_late[l].burns = burns;
+    g_late[l].ended = false;
     g_late[l].repair_obj = ship->repair_subsys_obj_id;
     g_late[l].late_count = 0;
     for (int t = 0; t < 2; t++)
@@ -780,20 +787,43 @@ static void note_late_repairs(int slot, const bc_ship_class_t *cls, f32 burns)
         }
 }
 
+/* Who has no room for one is sent it on a later tick, the others only once. */
+static void send_late_repairs(int l)
+{
+    u32 still = 0;
+    for (int i = 0; i < g_late[l].late_count; i++) {
+        u8 evt[17];
+        int len = bc_build_python_subsystem_event(
+            evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
+            g_late[l].late[i], g_late[l].repair_obj);
+        for (int v = 1; v < BC_MAX_PLAYERS; v++) {
+            const bc_peer_t *p = &g_peers.peers[v];
+            if (!(g_late[l].owed[i] >> v & 1u)) continue;
+            if (len <= 0 || p->state < PEER_IN_GAME ||
+                (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                 p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                 bc_queue_reliable(v, evt, len)))
+                g_late[l].owed[i] &= ~(1u << v);
+        }
+        still |= g_late[l].owed[i];
+    }
+    if (!still) g_late[l].late_count = 0;
+}
+
 void bc_wrecks_burn_out(f32 dt)
 {
     for (int l = 0; l < WRECKS_OWED; l++) {
         if (!g_late[l].late_count) continue;
-        g_late[l].burns -= dt;
-        if (g_late[l].burns > 0.0f) continue;
-        for (int i = 0; i < g_late[l].late_count; i++) {
-            u8 evt[17];
-            int len = bc_build_python_subsystem_event(
-                evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
-                g_late[l].late[i], g_late[l].repair_obj);
-            if (len > 0) bc_send_to_all(evt, len, true);
+        if (!g_late[l].ended) {
+            g_late[l].burns -= dt;
+            if (g_late[l].burns > 0.0f) continue;
+            g_late[l].ended = true;
+            u32 in_game = 0;
+            for (int v = 1; v < BC_MAX_PLAYERS; v++)
+                if (g_peers.peers[v].state >= PEER_IN_GAME) in_game |= 1u << v;
+            g_late[l].owed[0] = g_late[l].owed[1] = in_game;
         }
-        g_late[l].late_count = 0;
+        send_late_repairs(l);
     }
 }
 
