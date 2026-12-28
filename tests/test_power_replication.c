@@ -318,7 +318,7 @@ static f32 drawn_cloaked(const bc_ship_class_t *cls, bool said_off)
 
 TEST(a_cloaked_ship_does_not_pay_for_its_shields)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
     const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
     ASSERT(vorcha != NULL);
@@ -349,7 +349,7 @@ static bool hull_hurt(bc_ship_state_t *ship, const bc_ship_class_t *cls)
  * a word about it. */
 TEST(shields_are_down_while_cloaked_and_back_after)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
     const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
     ASSERT(vorcha != NULL);
