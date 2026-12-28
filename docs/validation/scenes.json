@@ -3018,5 +3018,90 @@
     }
    ]
   }
+ ],
+ "farflight": [
+  {
+   "version": 1,
+   "about": "VIEW-04: Alpha holds still, turns one axis, then flies far from Beta at full ahead, turns back half and stops. Not graded: hold Beta's picture of Alpha against Alpha's own.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "60 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 30",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 70,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 100 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
