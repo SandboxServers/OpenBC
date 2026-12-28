@@ -258,10 +258,15 @@ def audit(side, run, messages, bots):
             side.seen(key, run)
             side.lengths["own", key][len(body)] += 1
             side.fields(key, body)
-            g = last.get(body)
-            if g is None or when - g[0] > SAME_SENDING or player in g[1]:
-                g = last[body] = [when, {}, key]
+            # one sending's copies: the same message may be sent twice in a burst, so a
+            # copy belongs to the oldest recent sending its player has none of
+            recent = [g for g in last.get(body, ()) if when - g[0] <= SAME_SENDING]
+            g = next((g for g in recent if player not in g[1]), None)
+            if g is None:
+                g = [when, {}, key]
+                recent.append(g)
                 groups.append(g)
+            last[body] = recent
             g[1][player] = reliable
         if player in previous and when - previous[player][0] <= SAME_SENDING:
             side.before[key][previous[player][1]] += 1

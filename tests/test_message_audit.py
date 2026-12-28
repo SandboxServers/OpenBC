@@ -54,6 +54,14 @@ def test_missing_on_both_sides():
     assert "original: in none" in text and "ours: in none" in text, text
 
 
+def test_the_same_message_twice_in_a_burst():
+    sends = [(9.0, "S>C", p, True, b"\x06same") for p in (A, A, B, B)]
+    both = game() + sends
+    both.sort(key=lambda m: m[0])
+    text = report(both, both)
+    assert "own, to: everybody, reliable 2; bytes 5" in text, text
+
+
 if __name__ == "__main__":
     tests = [test for name, test in list(globals().items()) if name.startswith("test_")]
     for test in tests:
