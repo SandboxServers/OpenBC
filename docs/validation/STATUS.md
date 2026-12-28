@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**24 of 344 checks are closed.** 363 runs are on record.
+**24 of 344 checks are closed.** 366 runs are on record.
 
 ## By milestone
 
@@ -120,7 +120,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
 | POWER-05 | Switch off at 75 percent, change allocation while off, then restore and join | Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports |  |
-| REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
+| REPAIR-03 | Promote waiting job, demote active one, repeat during completion | A Vor'cha with two crews and its hull, aft torpedo tube and aft tractor hurt is given four orders (scene repairs 3, en21 to en26, tools/repair_rates.py, build 5ce8f37): in all six runs each order does what the original's rule says, a part being healed goes to the end of the list and a waiting one to its front, and the next gains are those of the two now first, in three pairs. Which part waits before any order follows from which shot reached which first: the hull in all three runs of the original here and one of ours, in two of three and two of three in the earlier rh runs; three against three says nothing about a difference. Gains read on the damaged player's screen. To do: an order while a repair completes, the list as another player sees it |  |
 | SHIELD-03 | Drain one then all faces, vary generator condition, power and continued fire | One facing drained, watched filling at 100, 0 and 75 percent generator power: facing values the same while it fills, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: all faces, a damaged generator, continued fire, the rate of each facing |  |
 | SHIELD-06 | Late join with one face breached and another charging | Somebody joins while a drained facing is charging, shields lowered: the newcomer sees the same facing values and switch state, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: a breached face, the quantization read off the wire |  |
 | SHIELD-08 | Join while a ship has its shields lowered, then raise them with no power given to them | Somebody joins while the shields are lowered, then they are raised: the newcomer sees the same facing before and after, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: raising them with no power given (50 percent was set) |  |
@@ -247,9 +247,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| seats-r2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| seats-r3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| seats-h1 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
 | seats-h2 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
 | seats-h3 | JOIN-02 | 2026-12-28 | work/m1-host, quiet line | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
 | oa-eight-seats | MODE-05 | 2026-12-28 | 0aaced3 starbase-cloak c73f692363da | Inconclusive | All eight seats, bots on both teams, one player leaving, a restart, joining again: everybody stayed and answered on both; no freeze |
@@ -267,3 +264,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | rh1-repairs | REPAIR-02 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
 | rh2-repairs | REPAIR-02 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
 | rh3-repairs | REPAIR-02 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
+| en21-repairs | REPAIR-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
+| en23-repairs | REPAIR-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
+| en25-repairs | REPAIR-03 | 2026-12-28 | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
