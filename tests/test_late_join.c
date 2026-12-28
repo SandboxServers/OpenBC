@@ -1242,8 +1242,11 @@ TEST(a_restart_removes_what_each_was_given)
     u8 restart = BC_MSG_RESTART;
     g_peers.peers[2].state = PEER_IN_GAME;
     bc_reliable_clear(q);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
     bc_handle_payload(1, &restart, 1);
     const int given = removals_queued(q);
+    /* the captain too: their own old ship can stay on their own screen */
+    const int own = removals_queued(&g_peers.peers[1].reliable_out);
     int before = 0;                                     /* deletes ahead of the restart */
     for (const bc_reliable_entry_t *e = q->first; e && e->data[5] != BC_MSG_RESTART; e = e->next)
         before += e->data[5] == BC_OP_DESTROY_OBJ;
@@ -1264,6 +1267,7 @@ TEST(a_restart_removes_what_each_was_given)
     const int loading = removals_queued(q);
     wreck_done(q);
     ASSERT_EQ_INT(given, 2);
+    ASSERT_EQ_INT(own, 2);
     ASSERT_EQ_INT(before, 0);
     ASSERT_EQ_INT(again, 0);
     ASSERT_EQ_INT(newcomer, 0);
