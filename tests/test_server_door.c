@@ -579,11 +579,11 @@ TEST(banned_by_either_address)
 {
     static got_t got;
     guest_t a = NO_GUEST, b = NO_GUEST;
+    ASSERT(open_server(3));
     FILE *f = fopen("test_door_banlist.tmp", "w");
-    ASSERT(f != NULL);
+    CHECK(f != NULL);
     fputs("10.0.0.7\n", f);
     fclose(f);
-    ASSERT(open_server(3));
     CHECK(open_guest(&a) && open_guest(&b));
     g_banlist_path = "test_door_banlist.tmp";
     ask_in_saying(&a, 1, 7);        /* the address it says, as the original */
