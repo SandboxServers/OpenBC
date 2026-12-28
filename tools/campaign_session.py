@@ -34,7 +34,6 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import long_run                                           # noqa: E402
 
-HOSTS = ("this-pc", "laptop", "barn", "porch", "node2", "node3", "node5")
 LENGTHS = (1, 2, 3)
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
@@ -42,7 +41,7 @@ ROUND = 10          # minutes, on ours; the original takes nobody new after a re
 
 def plan(host, session):
     """(hours, server) of a host's session, counted from 0."""
-    first = HOSTS.index(host) if host in HOSTS else zlib.crc32(host.encode())
+    first = zlib.crc32(f"lane {host}".encode()) % 3
     return (LENGTHS[(session + first) % 3], SERVERS[(session // 3 + first) % 3])
 
 
