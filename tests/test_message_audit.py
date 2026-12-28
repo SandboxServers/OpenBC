@@ -126,6 +126,14 @@ def test_a_bots_relays_are_no_part_of_the_order():
     assert not side.order["passed"] or side.order["passed"] == 0, side.order
 
 
+def test_copies_read_late_are_still_one_sending_each():
+    # A's two were written out before either of B's.
+    late = [(when, "S>C", p, True, b"\x06same") for p in (A, B) for when in (5.0, 10.0)]
+    both = game()[:2] + late + game()[2:]
+    text = report(both, both)
+    assert "own, to: everybody, reliable 2; bytes 5" in text, text
+
+
 def test_who_did_not_get_it_is_said_even_if_nobody_did():
     text = report(game(delivered=False), game())
     assert "not to one in" in text.split("\n## 07\n")[1].split("\n## ")[0], text
