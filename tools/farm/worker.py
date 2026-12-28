@@ -202,15 +202,21 @@ def links_work(folder):
                 os.remove(path)
 
 
-def preflight(folder, config, game_mb=700):
-    """(what keeps this machine from flying, what to know about it)."""
-    wrong, notes = [], []
+def unfit(folder):
+    """What keeps this machine from ever flying, as it is."""
+    wrong = []
     if os.name != "nt":
         wrong.append("the game runs on Windows only")
     elif sys.getwindowsversion().major < 10:
         wrong.append("Windows 10 or 11 is needed")
     if not links_work(folder):
         wrong.append("this disk has no hard links: every seat would be a full copy")
+    return wrong
+
+
+def preflight(folder, config, game_mb=700):
+    """(what keeps this machine from flying, what to know about it)."""
+    wrong, notes = unfit(folder), []
     free = shutil.disk_usage(folder).free / 1e9
     need = config["min_free_disk_gb"] + game_mb / 1000
     if free < need:
@@ -300,6 +306,7 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.unfit = []         # set by work(): no job is taken while anything is here
         self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
@@ -630,6 +637,8 @@ class Worker:
 
     def paused(self):
         """Why no new job is taken now, None if one may be. Running fights finish."""
+        if self.unfit:
+            return "cannot fly: " + "; ".join(self.unfit)
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
@@ -700,6 +709,8 @@ class Worker:
         if os.path.exists(stop):
             os.remove(stop)
         wrong, notes = preflight(self.folder, self.config)
+        # What does not pass by itself: it asks on, and offers nothing.
+        self.unfit = unfit(self.folder)
         for text in notes:
             self.log("note: " + text)
         if wrong:
