@@ -718,6 +718,75 @@ TEST(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach)
     ASSERT(cannon_fires(&bare, 32.0f, 100.0f, 0.0f, 0.0f, 4.0f));
 }
 
+/* Does a resting Warbird's forward tube fire at a point so placed from it? */
+static bool tube_fires(const bc_ship_class_t *bare, f32 x, f32 y, f32 z)
+{
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    int fwd = 0;
+    while (fwd < s->cls->subsystem_count &&
+           strcmp(s->cls->subsystems[fwd].type, "torpedo_tube") != 0) fwd++;
+    bc_vec3_t from = s->cls->subsystems[fwd].damage_point;
+    bot_target_t t = still_at(bare, (bc_vec3_t){ from.x + x, from.y + y, from.z + z });
+    shoot(s, &t, 0.01f);
+    return g_shots.count == 1 && g_shots.weapon[0] == s->st.subsys_obj_id[fwd];
+}
+
+/* 30 degrees to each side and 30 up or down, each by itself, from the tube, about
+ * the place the target is at, however fast it moves. */
+TEST(a_tube_bears_on_where_the_target_is_within_a_square_arc)
+{
+    ASSERT(load_ships());
+    static bc_ship_class_t bare;
+    bare = *ship_named("Warbird");
+    bare.subsystem_count = 0;
+    bare.ser_list.count = 0;
+
+    f32 in = tanf(0.5235984f - 0.005f), out = tanf(0.5235984f + 0.005f);
+    ASSERT(tube_fires(&bare, 50.0f * in, 50.0f, 0.0f));
+    ASSERT(!tube_fires(&bare, 50.0f * out, 50.0f, 0.0f));
+    ASSERT(tube_fires(&bare, -50.0f * in, 50.0f, 0.0f));
+    ASSERT(!tube_fires(&bare, -50.0f * out, 50.0f, 0.0f));
+    ASSERT(tube_fires(&bare, 0.0f, 50.0f, 50.0f * in));
+    ASSERT(!tube_fires(&bare, 0.0f, 50.0f, 50.0f * out));
+    ASSERT(tube_fires(&bare, 50.0f * in, 50.0f, 50.0f * in));   /* a corner: 39 off */
+    ASSERT(!tube_fires(&bare, 0.0f, -50.0f, 0.0f));             /* the aft tube's */
+
+    /* Crossing fast: it would be out of the arc where it is going. */
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    bot_target_t t = still_at(&bare, (bc_vec3_t){ 0, 60, 0 });
+    t.vel.x = 40.0f;
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+}
+
+/* The message carries the way the torpedo flies off: along the tube at the launch
+ * speed plus the ship's velocity, wherever in the arc the target is. */
+TEST(a_torpedo_leaves_along_its_tube_not_at_the_target)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 20, 60, 10 });
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0]) < 0.01f && g_shots.dir[0][1] > 0.999f &&
+           fabsf(g_shots.dir[0][2]) < 0.01f);
+
+    /* Pushed sideways at 7.5: 7.5 across to the launch speed's 10 along. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    s->push = (bc_vec3_t){ 7.5f, 0, 0 };
+    ASSERT(s->torpedo->launch_speed == 10.0f);
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0] - 0.6f) < 0.01f);
+    ASSERT(fabsf(g_shots.dir[0][1] - 0.8f) < 0.01f);
+
+    s = armed("Warbird", BOT_TORPEDOES);                /* and aft, along -Y */
+    t = still_at(s->cls, (bc_vec3_t){ -10, -60, 0 });
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(g_shots.dir[0][1] < -0.999f);
+}
+
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
 TEST(collision_reports_match_a_stock_client)
 {
@@ -1318,6 +1387,8 @@ TEST_MAIN_BEGIN()
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
     RUN(a_single_fire_group_fires_one_cannon_a_weapon_update);
     RUN(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach);
+    RUN(a_tube_bears_on_where_the_target_is_within_a_square_arc);
+    RUN(a_torpedo_leaves_along_its_tube_not_at_the_target);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);

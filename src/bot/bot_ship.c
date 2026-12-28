@@ -28,7 +28,7 @@
 #define DODGE_CLEAR      6.0f    /* that much farther off it goes on */
 #define DODGE_LOOK_SEC   1.5f    /* two ships that close in are seen as nearer */
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
-#define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
+#define TUBE_ARC         0.5235984f /* 30 degrees to each side, and up or down */
 #define TORPEDO_RANGE    100.0f
 #define PULSE_LIFETIME   8.0f    /* of a bolt whose script names none */
 /* A stock ship looks at what its cannons and tubes can do this often. */
@@ -441,70 +441,6 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     }
 }
 
-/* Is a world direction within the arc of a tube? */
-static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
-                       bc_vec3_t dir)
-{
-    bc_vec3_t out = { 0.0f, 1.0f, 0.0f };
-    if (bc_vec3_len(tube->direction) > 0.5f) out = tube->direction;
-    bc_vec3_t from = bc_combat_ship_to_world(&s->st, out);
-    from = bc_vec3_normalize(bc_vec3_sub(from, s->st.pos));
-    return bc_vec3_dot(from, dir) > cosf(TUBE_ARC);
-}
-
-bool bot_ship_volley_ready(const bot_ship_t *s)
-{
-    int tubes = 0, ready = 0;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
-        if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
-        ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
-    }
-    /* Half of them bear at most, ahead or astern. */
-    int need = tubes > 2 ? tubes / 2 : tubes;
-    return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
-}
-
-static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
-                         bot_emit_fn emit, void *ctx)
-{
-    if (!s->torpedo || s->tube_wait > 0.0f ||
-        bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
-        return;
-    int tube = -1;
-    /* Wait until enough can go at once. */
-    if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
-        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
-        if (strcmp(ss->type, "torpedo_tube") != 0) continue;
-        tube++;
-        if (!bc_combat_can_fire_torpedo(&s->st, s->cls, tube)) continue;
-
-        bc_vec3_t pos;
-        f32 speed;
-        bc_combat_torpedo_launch(&s->st, s->cls, s->st.subsys_obj_id[i],
-                                 s->torpedo->launch_speed, &pos, &speed);
-        f32 time = speed > 0.0f ? bc_vec3_dist(target->pos, pos) / speed : 0.0f;
-        bc_vec3_t to = bc_vec3_add(target->pos, bc_vec3_scale(target->vel, time));
-        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, pos));
-        if (!tube_bears(s, ss, dir)) continue;
-
-        u8 msg[32];
-        i32 tube_id = s->st.subsys_obj_id[i];
-        s->st.torpedo_cooldown[tube] = ss->reload_delay;
-        int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
-                                        (u8)(s->st.owner_slot + 2),
-                                        dir.x, dir.y, dir.z, true,
-                                        target->object_id,
-                                        hull_aim(target->cls, s->aim_sub));
-        if (len > 0) emit(ctx, msg, len);
-        s->tube_wait = TUBE_GAP_SEC;
-        s->in_volley = true;
-        s->torpedoes_fired++;
-        return;
-    }
-    s->in_volley = false;
-}
-
 /* A world direction in the ship's own frame: right, forward, up. */
 static bc_vec3_t in_ship(const bc_ship_state_t *st, bc_vec3_t v)
 {
@@ -542,6 +478,85 @@ static bool in_arc(bc_vec3_t off, bc_vec3_t forward, bc_vec3_t right, bc_vec3_t 
     f32 above = atan2f(bc_vec3_dot(off, up), ahead);
     return side >= width[0] && side <= width[1] &&
            above >= height[0] && above <= height[1];
+}
+
+/* The way a tube faces, in the ship's frame. */
+static bc_vec3_t tube_out(const bc_subsystem_def_t *tube)
+{
+    bc_vec3_t out = { 0.0f, 1.0f, 0.0f };
+    if (bc_vec3_len(tube->direction) > 0.5f) out = bc_vec3_normalize(tube->direction);
+    return out;
+}
+
+/* Is the point aimed at, where it is now, ahead of the tube and within its arc,
+ * sideways and up or down each by itself? A tube does not ask where the target
+ * will be: the torpedo steers there. */
+static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
+                       bc_vec3_t point)
+{
+    static const f32 arc[2] = { -TUBE_ARC, TUBE_ARC };
+    bc_vec3_t forward = tube_out(tube), right = tube->right;
+    if (bc_vec3_len(right) < 0.5f) {
+        right = bc_vec3_cross(forward, (bc_vec3_t){ 0.0f, 0.0f, 1.0f });
+        if (bc_vec3_len(right) < 0.5f) right = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        right = bc_vec3_normalize(right);
+    }
+    bc_vec3_t from = bc_combat_ship_to_world(&s->st, tube->damage_point);
+    return in_arc(in_ship(&s->st, bc_vec3_sub(point, from)), forward, right,
+                  bc_vec3_cross(right, forward), arc, arc);
+}
+
+bool bot_ship_volley_ready(const bot_ship_t *s)
+{
+    int tubes = 0, ready = 0;
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
+        ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
+    }
+    /* Half of them bear at most, ahead or astern. */
+    int need = tubes > 2 ? tubes / 2 : tubes;
+    return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
+}
+
+static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
+                         bot_emit_fn emit, void *ctx)
+{
+    if (!s->torpedo || s->tube_wait > 0.0f ||
+        bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+        return;
+    int tube = -1;
+    /* Wait until enough can go at once. */
+    if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
+    for (int i = 0; i < s->cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        if (strcmp(ss->type, "torpedo_tube") != 0) continue;
+        tube++;
+        if (!bc_combat_can_fire_torpedo(&s->st, s->cls, tube)) continue;
+
+        if (!tube_bears(s, ss, aim_point(target, s->aim_sub))) continue;
+
+        /* It leaves along the tube at the ship's velocity plus its launch speed,
+         * and the message says which way that is. */
+        bc_vec3_t out = bc_vec3_sub(bc_combat_ship_to_world(&s->st, tube_out(ss)),
+                                    s->st.pos);
+        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_add(
+            bc_vec3_scale(out, s->torpedo->launch_speed), own_velocity(s)));
+
+        u8 msg[32];
+        i32 tube_id = s->st.subsys_obj_id[i];
+        s->st.torpedo_cooldown[tube] = ss->reload_delay;
+        int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
+                                        (u8)(s->st.owner_slot + 2),
+                                        dir.x, dir.y, dir.z, true,
+                                        target->object_id,
+                                        hull_aim(target->cls, s->aim_sub));
+        if (len > 0) emit(ctx, msg, len);
+        s->tube_wait = TUBE_GAP_SEC;
+        s->in_volley = true;
+        s->torpedoes_fired++;
+        return;
+    }
+    s->in_volley = false;
 }
 
 /* Can a bolt of this cannon still arrive, and which way is it to be sent? It

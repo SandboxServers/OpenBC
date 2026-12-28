@@ -62,6 +62,7 @@ typedef struct {
     i32     max_ready;
     f32     immediate_delay;
     bc_vec3_t direction;
+    bc_vec3_t right;        /* its arc's sideways axis; zero = the data names none */
 
     /* Tractor beam */
     f32     normal_power;
