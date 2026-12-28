@@ -1204,6 +1204,17 @@
    ]
   }
  ],
+  "roundwait": [{
+    "version": 1,
+    "about": "A round that ends by the clock, and a long wait at its end before the host restarts: whether every player stays connected, also faster than real time. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "steps": [
+      {"do": "until the round is over", "watch": 60, "answer": "over", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "restartwreck": [{
     "version": 1,
     "about": "The host restarts a second after the kill that ends the round: Alpha and a bot in flight, Beta a burning wreck. For what stays on the screens and in the ship lists (END-11, END-12). Not graded.",

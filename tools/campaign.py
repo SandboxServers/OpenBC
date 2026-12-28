@@ -11,7 +11,7 @@ SHARED/speed-scenes, with a limit in docs/validation/speed-limits.json, is flown
 speed; a run that breaks its limit is flown again, up to 3 tries, decided by the runner's
 exit code before anybody sees a result.
 
-It stops when C: has less than 100 GB free or SHARED/campaign.stop exists. It deletes
+It stops when the disk of --out has less than 100 GB free or SHARED/campaign.stop exists. It deletes
 nothing. It starts a flight only while SPARE undrawn slots are free, so as to leave the
 others theirs.
 
@@ -362,6 +362,8 @@ def main():
     ap.add_argument("labs", nargs="?", help="as 21,22,23")
     ap.add_argument("--bin")
     ap.add_argument("--out")
+    ap.add_argument("--labs", dest="labs_root", help="where the stock-labN folders are "
+                    "(default: beside SHARED)")
     ap.add_argument("--shared", required=True)
     ap.add_argument("--sum", action="store_true", help="add up campaign.tsv and leave")
     a = ap.parse_args()
@@ -371,7 +373,7 @@ def main():
     if not (a.labs and a.bin and a.out):
         ap.error("LABS, --bin and --out are needed")
     a.bin, a.out, a.shared = map(os.path.abspath, (a.bin, a.out, a.shared))
-    a.labs_root = os.path.dirname(a.shared)
+    a.labs_root = os.path.abspath(a.labs_root or os.path.dirname(a.shared))
     os.makedirs(a.out, exist_ok=True)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True, check=False).stdout.strip()
