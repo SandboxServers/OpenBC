@@ -369,6 +369,12 @@ RECORDS = [     # name, run.json, verdict
     ("another reference build", record(reference_build="other"), NO_COMPARISON),
     ("another client build", record(client_build="other"), NO_COMPARISON),
     ("another slow link", record(link=[50, 90]), NO_COMPARISON),
+    ("both at speed and in time", lambda i: {**record()(i), "speed": 4, "kept up": True},
+     MATCHED),
+    ("at speed, one too slow",
+     lambda i: {**record()(i), "speed": 4, "kept up": i != 1}, NO_COMPARISON),
+    ("at speed, and nothing says whether in time", lambda i: {**record()(i), "speed": 4},
+     NO_COMPARISON),
     ("another reference build and a host error",
      record(reference_build="other", host_errors=["boom"]), NO_COMPARISON),
 ]
