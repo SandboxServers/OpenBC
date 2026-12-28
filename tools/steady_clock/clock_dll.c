@@ -9,7 +9,8 @@
  * the program itself is read or changed.
  *
  * For tests, OPENBC_GAME_ADDRESS names the one address of this PC the game uses, so
- * that Windows does not ask whether others may reach it. OPENBC_GAME_PORT names
+ * that Windows does not ask whether others may reach it. The search for games on the
+ * local network then asks that address only and stays on this PC. OPENBC_GAME_PORT names
  * another port than 22101, which the game always uses, so that several servers can
  * run on one PC; the game goes on thinking it is 22101. These two do change the
  * program's table of Windows functions, in memory. */
@@ -129,6 +130,8 @@ static int WINAPI sendto_there(SOCKET s, const char *data, int size, int flags,
         g_bind(s, (const struct sockaddr *)&own, sizeof(own));
     }
     struct sockaddr_in in = other_port(addr, len, g_theirs, g_ours);
+    if (g_own && in.sin_family == AF_INET && in.sin_addr.s_addr == INADDR_BROADCAST)
+        in.sin_addr.s_addr = g_own;
     return g_sendto(s, data, size, flags, (const struct sockaddr *)&in, sizeof(in));
 }
 
