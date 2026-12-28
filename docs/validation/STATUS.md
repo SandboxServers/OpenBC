@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**15 of 341 checks are closed.** 264 runs are on record.
+**18 of 344 checks are closed.** 264 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M0 Trust the laboratory | 14 |  | 8 |  | 6 |  |  |  |  |
+| M0 Trust the laboratory | 14 |  | 5 |  | 9 |  |  |  |  |
 | M1 Host compatibility | 35 | 18 | 12 | 3 |  | 1 |  |  | 1 |
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 33 | 29 | 4 |  |  |  |  |  |  |
-| **All** | **341** | **169** | **154** | **6** | **6** | **2** | **1** |  | **3** |
+| M6 Release qualification | 36 | 32 | 4 |  |  |  |  |  |  |
+| **All** | **344** | **172** | **151** | **6** | **9** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -78,6 +78,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-08 | Tie every verdict to one pair of runs: check, variant, builds, data, pilot and clock helper, with inputs, expected result and tolerance from a scene file | test | tests/test_validation.py: mixed variants, builds, data, pilot, helper, maps or missions never add up, one row never stands for three pairs, and a row without its digests or ages closes nothing |
 | LAB-09 | Run every Python test and the record check with one command, make test-lab | test | tests/test_lab_runner.py: a script that fails, crashes, runs nothing or has no cases fails the command; every .py file in tests is run, so there is no list to be left off. make test-lab ran 11 of 11 on Linux, the same script on Windows. Limits: not run on macOS, and no make on the Windows of the lab |
 | LAB-01 | Run identical stock hosts twice then change only the host to OpenBC | test | Each run records the builds and data by digest, the game's own scripts, the locale, map, pilot, helper and the time of every step, and the seed as unknown (the original draws its own); tests/test_stock_controls.py holds the run to it. Stock variance: stock-scatter.md, and scenes.json says where each tolerance is from. Runs before 2026-12-28 lack scripts, locale and seed |
+| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | audit | source-index.csv: all 1,598 functions of the reference have a disposition and a proof, and each of the 33 gaps names a check that exists. By function, not by every branch: that is AUDIT-05 |
+| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | audit | 61 messages and 24 forwarded events held against our server, the checks and the documents (audits.md). The corrections are AUDIT-06 |
+| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | audit | 63 marked defects read, those that touch a match in original-defects.md. The open ones and the disputed functions are AUDIT-07 |
 
 ## Could not be settled yet
 
@@ -134,9 +137,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
-| AUDIT-01 | Review the source index and follow callees, event registration, role guards and timers for each relevant path | All 1,598 functions read and given a disposition, 33 of them in gaps that are now checks. To do: the paths they left open |  |
-| AUDIT-02 | Diff every observed message and script event against wire rows and engine dispatch, including generic event subtypes | 61 messages and 24 forwarded events compared with our server, the checks and the documents. To do: correct the documents and names it found wrong |  |
-| AUDIT-03 | Review reconstructed functions marked incomplete or disputed and stock bugs affecting online play | 63 marked defects read, those that touch a match in original-defects.md. To do: the open ones, and the disputed functions |  |
 | HULL-sovereign | sovereign — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Takes damage, dies, respawns: deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: firing each group, maneuvering, repair, joining late |  |
 | HULL-vorcha | vorcha — Establish availability and team. Spawn, maneuver, fire every group, take damage, repair, die, respawn and join late | Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late |  |
 | RX-SELF_DESTRUCT_REQUEST | self destruct request — trigger through a legitimate stock action and identify the matching wire row | 129 recordings, 0x13. Original: 33 from clients (reliable, 7 runs), never passed unchanged to others, never sent back to the sender. Ours: 25 from clients (reliable, 6 runs), never passed unchanged to others, never sent back to the sender. Routing and delivery only: decoded values and local effect are not compared. |  |
