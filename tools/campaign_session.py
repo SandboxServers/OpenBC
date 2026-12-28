@@ -34,7 +34,7 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import long_run                                           # noqa: E402
 
-HOSTS = ("this-pc", "laptop", "mars", "node1", "node2", "node3", "node5")
+HOSTS = ("this-pc", "laptop", "barn", "porch", "node2", "node3", "node5")
 LENGTHS = (1, 2, 3)
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
