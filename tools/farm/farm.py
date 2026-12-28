@@ -171,7 +171,7 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab")      # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -181,6 +181,11 @@ def make_kit(state, name, address, port, hours, out, python=None, server=False,
     if not wire.NAME.fullmatch(name):
         raise ValueError("a machine's name: letters, digits, - and _, at most 32")
     wire.parse_address(f"{address}:{port}")
+    keys = os.path.join(state, "keys")
+    for other in os.listdir(keys) if os.path.isdir(keys) else []:
+        if other.lower() == name.lower() + ".key" and other != name + ".key":
+            raise ValueError(f"there is a machine {other[:-4]}: names differ in more "
+                             "than capital letters")
     boot = os.path.join(state, "boot")
     os.makedirs(boot, exist_ok=True)
     python_path = os.path.join(boot, "python.zip")
@@ -600,7 +605,8 @@ def main(argv=None):
             arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
             arg("--slots", type=int), arg("--drawn", type=int),
             arg("--idle-minutes", type=int),
-            arg("--first-lab", type=int, help="for a second worker on one machine"))
+            arg("--first-lab", type=int, help="for a second worker on one machine"),
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)

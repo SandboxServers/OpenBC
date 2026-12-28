@@ -100,6 +100,47 @@ def test_state_updates_are_left_out_not_absent():
     assert "left out on purpose" in part and "in none of" not in part, part
 
 
+def test_whole_messages_behind_a_gap_are_read_with_their_own_times():
+    stream = audit.GapStream()
+    got = list(stream.put(1.0, 0, 0, 1, b"a"))
+    for n in (2, 3):                            # 1 never comes
+        got += stream.put(float(n), n, 0, 1, b"%d" % n)
+    got += stream.flush()
+    assert got == [(1.0, b"a"), (2.0, b"2"), (3.0, b"3")], got
+
+
+def test_the_same_bytes_from_two_players_are_no_echo():
+    messages = [(1.0, "C>S", A, True, b"\x2a\x20"), (1.0, "C>S", B, True, b"\x2a\x20"),
+                (5.0, "C>S", A, True, FIRE), (5.1, "S>C", B, True, FIRE),
+                (5.2, "C>S", B, True, FIRE), (5.3, "S>C", A, True, FIRE),
+                (20.0, "C>S", A, True, b"\x0d"), (20.0, "C>S", B, True, b"\x0d")]
+    side = audit.Side()
+    audit.audit(side, "a", messages)
+    assert dict(side.passed[0x07, ""]) == {"all others reliable": 2}, side.passed
+    assert not side.own[0x07, ""], side.own
+
+
+def test_a_bots_relays_are_no_part_of_the_order():
+    side = audit.Side()
+    audit.audit(side, "a", game(), {A})
+    assert not side.order["passed"] or side.order["passed"] == 0, side.order
+
+
+def test_who_did_not_get_it_is_said_even_if_nobody_did():
+    text = report(game(delivered=False), game())
+    assert "not to one in" in text.split("\n## 07\n")[1].split("\n## ")[0], text
+
+
+def test_a_copy_written_down_before_the_send_is_not_its_delivery():
+    messages = [(1.0, "C>S", A, True, b"\x2a\x20"), (1.0, "C>S", B, True, b"\x2a\x20"),
+                (4.98, "S>C", B, True, FIRE), (5.0, "C>S", A, True, FIRE),
+                (20.0, "C>S", A, True, b"\x0d"), (20.0, "C>S", B, True, b"\x0d")]
+    side = audit.Side()
+    audit.audit(side, "a", messages)
+    assert dict(side.passed[0x07, ""]) == {"no other": 1}, side.passed
+    assert side.own[0x07, ""], side.own
+
+
 if __name__ == "__main__":
     tests = [test for name, test in list(globals().items()) if name.startswith("test_")]
     for test in tests:

@@ -27,14 +27,15 @@ from stock_world import Table                               # noqa: E402
 # When each thing is said, in seconds from the first client's arrival.
 SECOND_JOINS, SECOND_READY, SECOND_SHIP = 10, 16, 18
 FIRST_READY, FIRST_AGAIN, OVER = 30, 45, 60
-BROWSED = 3
 STAGES = (("set up", 0), ("another comes", SECOND_JOINS), ("ready", FIRST_READY),
           ("ready again", FIRST_AGAIN))
 READY = "2a20"
 # Not compared: state updates, which go by the frame.
 NOISE = (0x1C,)
-# What must be there on both sides before two runs can be called the same.
-NEEDED = ("First", "Second", "browser")
+# What must be there on both sides before two runs can be called the same: each was sent
+# something when it should have been, and the server list answered all three times.
+NEEDED = (("First", "set up"), ("First", "ready"), ("Second", "another comes"))
+ASKED = 3
 
 
 def updates(record, seconds):
@@ -147,21 +148,19 @@ def scene(table, a):
 
 
 def differences(stock, ours):
-    lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
-             for what in NEEDED if not run.get(what)]
+    lines = [f"{side}: {who} was sent nothing at \"{stage}\""
+             for side, run in (("original", stock), ("ours", ours))
+             for who, stage in NEEDED if not run.get(who, {}).get(stage)]
+    for side, run in (("original", stock), ("ours", ours)):
+        answers = run.get("browser") or []
+        if len(answers) != ASKED or any(x.get("numplayers") is None for x in answers):
+            lines.append(f"{side}: the server list did not answer {ASKED} times")
     lines += [f"{who}: the replay failed" for who, run in (("original", stock), ("ours", ours))
               if run.get("replay") != 0]
     # A replay from before it wrote this down says "-" for every message.
     lines += [f"{who}: how the messages came was not recorded"
               for who, run in (("original", stock), ("ours", ours))
               if not run.get("delivery recorded")]
-    # Without these the scene did not happen, however alike the two runs are.
-    for who, run in (("original", stock), ("ours", ours)):
-        if not run.get("First", {}).get("ready"):
-            lines.append(f"{who}: First was sent nothing at its ready")
-        counted = [s for s in run.get("browser", []) if s.get("numplayers") is not None]
-        if len(counted) != BROWSED:
-            lines.append(f"{who}: the server browser was not answered {BROWSED} times")
     for who in ("First", "Second"):
         for stage, _ in STAGES:
             a, b = stock.get(who, {}).get(stage, []), ours.get(who, {}).get(stage, [])
