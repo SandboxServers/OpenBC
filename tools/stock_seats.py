@@ -32,7 +32,7 @@ def answered(lines, host):
         if len(fields) != 4 or fields[1] != "S>C" or fields[2].rsplit(":", 1)[0] != host:
             continue
         data = bytes.fromhex(fields[3])
-        if data[0] != 0x5C and any(p[0] == 3 for p in read_trace.parts(decrypt(data))):
+        if data and data[0] != 0x5C and any(p[0] == 3 for p in read_trace.parts(decrypt(data))):
             return True
     return False
 
@@ -76,8 +76,8 @@ def scene(table, a):
             if time.time() > deadline:
                 raise SystemExit("Beta's connect was never answered")
             time.sleep(0.1)
+        gone(beta)                  # which also takes what it last reported
         found["Beta had said"] = news(beta, time.time() - 60)
-        gone(beta)
         found["browser after Beta went"] = browser(a.port)
         table.watch(5)
         for what in ("Gamma 5 s later", "Gamma a minute later"):

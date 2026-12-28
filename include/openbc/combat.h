@@ -205,7 +205,6 @@ typedef struct {
     f32       damage;
     f32       damage_radius;
     bool      shrinks;        /* a torpedo's blast shrinks with the damage it has left */
-    bool      spare_hull;     /* phasers at low power, when they hit a system */
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
@@ -294,6 +293,13 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * but HP preserved. Weapons disabled.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* Whether the cloaking device is destroyed or too damaged to cloak. */
+bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* Cloaks a ship whose owner asked while the device was disabled, once it no longer
+ * is. True when the cloak starts now. */
+bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 /* Begin decloaking. Ship becomes visible but shields/weapons stay offline
  * until transition completes (vulnerability window).

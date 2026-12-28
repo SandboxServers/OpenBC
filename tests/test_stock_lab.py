@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_lab import StockGame                              # noqa: E402
+from stock_lab import StockGame, hold                        # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
                   "-", "0"])
@@ -54,6 +54,38 @@ def closes(folder):
     return ended and g.log.closed and g.track.closed
 
 
+def one_game_to_a_folder(folder):
+    """A second game in a folder is refused, until the first one's lock is let go; a
+    process that dies lets go by itself."""
+    first = hold(folder)
+    try:
+        hold(folder).close()
+        return False
+    except RuntimeError:
+        pass
+    first.close()
+    hold(folder).close()
+    code = ("import sys, time; sys.path.insert(0, sys.argv[2]); import stock_lab; "
+            "l = stock_lab.hold(sys.argv[1]); print('held', flush=True); time.sleep(60)")
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
+    other = subprocess.Popen([sys.executable, "-c", code, folder, tools],
+                             stdout=subprocess.PIPE, text=True)
+    try:
+        if other.stdout.readline().strip() != "held":
+            return False
+        try:
+            hold(folder).close()
+            return False
+        except RuntimeError:
+            pass
+    finally:
+        other.kill()
+        other.wait()
+        other.stdout.close()
+    hold(folder).close()
+    return True
+
+
 def keeps_device(folder):
     """A game not drawn leaves the copy's display setting as it found it."""
     g = game(folder)
@@ -84,7 +116,8 @@ def state_now(folder):
 
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
-             ("the display setting", keeps_device), ("the state at once", state_now)]
+             ("the display setting", keeps_device), ("the state at once", state_now),
+             ("one game to a folder", one_game_to_a_folder)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

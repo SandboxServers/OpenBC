@@ -311,7 +311,8 @@ TEST(smoke_no_start_without_the_ban_list_asked_for)
 
     smoke_proc_t proc;
     ASSERT_EQ_INT(0, smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6));
-    ASSERT_EQ_INT(1, smoke_wait(&proc, 5000));
+    int code = smoke_wait(&proc, 5000);
+    ASSERT_EQ_INT(1, code);
     ASSERT(smoke_log_contains(log, "Cannot read the ban list"));
 
     smoke_cleanup(toml);

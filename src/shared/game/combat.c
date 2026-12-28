@@ -647,28 +647,25 @@ static f32 absorb_shields(bc_ship_state_t *target, const bc_ship_class_t *cls,
 
 /* Hurt the hull and every working system in reach, each by the full damage: a
  * system does not shield the hull. Returns the damage they had no health left
- * for, added up. spare_hull: only hurt the hull if nothing else is hit. */
+ * for, added up.
+ *
+ * The original can spare the hull for phasers at low power, but only where the
+ * banks were set so by their own game: its host stores a remote player's level
+ * and leaves the banks as they were (PhaserSystem::SetPhaserLevelHandler), so a
+ * dedicated server never does. */
 static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
                      f32 damage, f32 damage_radius, bc_vec3_t local_impact,
-                     f32 search_radius, bool spare_hull)
+                     f32 search_radius)
 {
     if (damage <= 0.0f) return 0.0f;
 
     int hull = bc_ship_hull_index(cls);
     f32 radius = damage_radius * cls->damage_radius_multiplier;
     f32 left = 0.0f;
-    bool hit_system = false;
     for (int i = 0; radius > 0.0f && i < BC_MAX_SUBSYSTEMS; i++) {
         if (i == hull || target->subsystem_hp[i] <= 0.0f) continue;
         if (in_reach(cls, i, local_impact, radius, search_radius))
             left += lose_health(&target->subsystem_hp[i], damage);
-        else
-            continue;
-        hit_system = true;
-    }
-    if (spare_hull && hit_system) {
-        check_lost(target, cls);
-        return left;
     }
 
     f32 hull_hp = target->hull_hp;
@@ -716,7 +713,7 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
 
     f32 through = absorb_shields(target, cls, damage,
                                  bc_shield_side(local_impact), area_effect);
-    hurt_ship(target, cls, through, damage_radius, local_impact, search_radius, false);
+    hurt_ship(target, cls, through, damage_radius, local_impact, search_radius);
 }
 
 void bc_combat_apply_weapon(bc_ship_state_t *target,
@@ -728,7 +725,7 @@ void bc_combat_apply_weapon(bc_ship_state_t *target,
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
-    hurt_ship(target, cls, through, damage_radius, local_hit, 1.0f, false);
+    hurt_ship(target, cls, through, damage_radius, local_hit, 1.0f);
 }
 
 void bc_combat_apply_torpedo(bc_ship_state_t *target,
@@ -741,7 +738,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
     hurt_ship(target, cls, through, damage_radius * through / damage, local_hit,
-              1.0f, false);
+              1.0f);
 }
 
 /* Does this facing stop shots at all? */
@@ -793,7 +790,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     }
     hits->hull = damage;
     hits->radius = radius;
-    f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f, shot->spare_hull);
+    f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f);
 
     /* What lost systems had no health for hits once more, and counts for the points,
      * even if the ship is lost by then. A beam has two hits, and one that got through
@@ -802,7 +799,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     if ((strike == BC_STRIKE_HULL || shot->shrinks) && left > 0.0f) {
         hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
-        hurt_ship(target, cls, left, radius, at, 1.0f, shot->spare_hull);
+        hurt_ship(target, cls, left, radius, at, 1.0f);
     }
     return true;
 }
@@ -865,7 +862,7 @@ f32 bc_combat_apply_collision(bc_ship_state_t *target,
     f32 damage = strength;
     for (int p = 0; p < point_count; p++) {
         damage = hurt_ship(target, cls, damage, BC_COLLISION_CONTACT_RADIUS,
-                           local_points[p], 1.0f, false);
+                           local_points[p], 1.0f);
     }
     return strength;
 }
@@ -963,6 +960,21 @@ static int find_cloak_subsys(const bc_ship_class_t *cls)
     return find_subsys_by_type(cls, "cloak");
 }
 
+bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int ss = find_cloak_subsys(cls);
+    if (ss < 0) return false;
+    f32 health = condition(ship, cls, ss);
+    return health <= 0.0f || health < cls->subsystems[ss].disabled_pct;
+}
+
+bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    if (!ship->cloak_waiting || !bc_cloak_start(ship, cls)) return false;
+    ship->cloak_waiting = false;
+    return true;
+}
+
 /* Bug 9: cloak preserves shield HP (does NOT zero them) */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
@@ -971,9 +983,8 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     if (ship->cloak_state != BC_CLOAK_DECLOAKED &&
         ship->cloak_state != BC_CLOAK_DECLOAKING) return false;
 
-    /* Cloaking device subsystem must be alive */
-    int ss = find_cloak_subsys(cls);
-    if (ss >= 0 && ship->subsystem_hp[ss] <= 0.0f) return false;
+    /* A destroyed or disabled device does not cloak (CloakingSubsystem::StartTransition) */
+    if (bc_cloak_disabled(ship, cls)) return false;
 
     /* One that is still coming down goes up again from where it got to. */
     ship->cloak_timer = ship->cloak_state == BC_CLOAK_DECLOAKING
