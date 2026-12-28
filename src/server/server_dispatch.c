@@ -2119,9 +2119,15 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_queue_reliable(peer_slot, mi, mi_len);
         }
 
+        /* Scores and existing ships.  Once per join: a repeated 0x2A must not
+         * create the same ships twice on the client. */
+        if (first_join) bc_send_late_join_state(peer_slot);
+
         /* DeletePlayerUI (0x17) with new-player event code.
          * Adds the player to the engine's internal player list, which
-         * the scoreboard UI reads from.  Must come after MissionInit.
+         * the scoreboard UI reads from.  Must come after MissionInit, and as on
+         * the original after what is already there: its host only queues this
+         * event, so the scores and ships are sent first.
          *
          * It carries the player's number, as the scores do. */
         {
@@ -2145,10 +2151,6 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             /* Nothing about players already here: stock sends one 0x17 per
              * join, to everyone.  The joiner knows them by introduction. */
         }
-
-        /* Scores and existing ships.  Once per join: a repeated 0x2A must not
-         * create the same ships twice on the client. */
-        if (first_join) bc_send_late_join_state(peer_slot);
 
         bc_flush_peer(peer_slot);
         break;
