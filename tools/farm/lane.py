@@ -7,6 +7,7 @@ The scheduler keeps, in its folder:
     campaign-next.json  each host's next session number
 """
 
+import contextlib
 import json
 import os
 import shutil
@@ -40,6 +41,15 @@ def told(said):
     if isinstance(said.get("last"), list):
         out["last"] = [str(x)[:200] for x in said["last"][-5:]]
     return out
+
+
+def glimpse(path, default):
+    """A file a running session keeps replacing: default if it cannot be read just now.
+    Windows refuses to open one in the moment it is replaced."""
+    try:
+        return wire.read_json(path, default)
+    except (OSError, ValueError):
+        return default
 
 
 class SchedulerLane:
@@ -217,7 +227,7 @@ class WorkerLane:
             over, why, asked, state = time.monotonic() + seconds, "", None, {}
             try:
                 while process.poll() is None:
-                    state = wire.read_json(os.path.join(out, "state.json"), state)
+                    state = glimpse(os.path.join(out, "state.json"), state)
                     self.live[ident] = {**self.live.get(ident, {}), **told(state)}
                     if asked is None and (stop.is_set() or end.is_set()
                                           or time.monotonic() > over):
@@ -226,11 +236,12 @@ class WorkerLane:
                         asked = time.monotonic()
                     if asked is not None:
                         if os.path.isdir(out):
-                            open(os.path.join(out, "stop"), "w").close()
+                            with contextlib.suppress(OSError):
+                                open(os.path.join(out, "stop"), "w").close()
                         if time.monotonic() - asked > GRACE:
                             return 1, why + ", and did not end by itself"
                     time.sleep(1)
-                said = wire.read_json(os.path.join(out, "session.json"), {})
+                said = glimpse(os.path.join(out, "session.json"), {})
                 why = why or str((said or {}).get("why") or (said or {}).get("ended")
                                  or state.get("ended") or "")
                 return process.returncode, why[:300]

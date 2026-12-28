@@ -1311,6 +1311,22 @@ def test_campaign_worker():
         assert who.campaign_free(None) == 0, "not before the last one is handed over"
         shutil.rmtree(results)
 
+        # Its state is being replaced just as it is read: the session goes on.
+        real = wire.read_json
+
+        def busy(path, default=None):
+            if path.endswith("state.json"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, default)
+
+        wire.read_json = busy
+        try:
+            who.fly_campaign(job, threading.Event(), threading.Event())
+        finally:
+            wire.read_json = real
+        assert pending()["rc"] == 0, (pending(), said)
+        shutil.rmtree(results)
+
         end = threading.Event()
         end.set()
         os.environ["SECONDS_TO_FLY"] = "60"
