@@ -3048,6 +3048,77 @@
      "events": []
     }
    ]
+  },
+  {
+   "version": 2,
+   "about": "As 1, where the ram alone never took both: the original's host leaves each ship next to no hull first. For the original only (ours has no such host).",
+   "setup": {
+    "mission": "Mission5",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {
+     "frags": 1
+    }
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host hull Beta 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 9,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
   }
   ]
 }
