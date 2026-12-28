@@ -155,12 +155,17 @@ TEST(folder_hash_covers_the_whole_path)
 static const char *const g_folders[] = {
     "", "scripts", "scripts/Multiplayer", "scripts/Multiplayer/Episode",
     "scripts/Multiplayer/Episode/Mission1", "scripts/Multiplayer/Episode/Mission2",
+    "scripts/Multiplayer/Episode/Mission2/A", "scripts/Multiplayer/Episode/Mission2/A/B",
+    "scripts/Multiplayer/Episode/Mission2/A/B/C",
 };
-static const char *const g_files[] = {   /* folders "", "", Episode, Mission1, Mission2 */
+static const char *const g_files[] = {   /* "", "", then one in each folder further down */
     "scripts/Multiplayer/Species.pyc", "scripts/Multiplayer/Menus.pyc",
     "scripts/Multiplayer/Episode/Episode.pyc",
     "scripts/Multiplayer/Episode/Mission1/Mission1.pyc",
     "scripts/Multiplayer/Episode/Mission2/Mission2.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/A.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/B/B.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/B/C/C.pyc",     /* five folders down */
 };
 
 static bool write_tree_file(const char *name, int content)
@@ -199,11 +204,11 @@ TEST(our_client_answers_for_folders_inside_folders)
     char path[256], wrong[256];
     u8 answer[1024];
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 9; i++) {
         snprintf(path, sizeof(path), "%s%s", TREE, g_folders[i]);
         MAKE_DIR(path);
     }
-    for (int i = 0; i < 5; i++) ASSERT(write_tree_file(g_files[i], 0));
+    for (int i = 0; i < 8; i++) ASSERT(write_tree_file(g_files[i], 0));
 
     memset(&dir, 0, sizeof(dir));
     snprintf(dir.path, sizeof(dir.path), "scripts/Multiplayer");
@@ -211,32 +216,51 @@ TEST(our_client_answers_for_folders_inside_folders)
     ASSERT(expect_file(&dir.files[0], g_files[0]));
     ASSERT(expect_file(&dir.files[1], g_files[1]));
     dir.file_count = 2;
-    static const char *const names[] = { "Episode", "Episode/Mission1", "Episode/Mission2" };
-    static const char *const last[] = { "Episode", "Mission1", "Mission2" };
-    for (int s = 0; s < 3; s++) {
+    static const char *const names[] = {
+        "Episode", "Episode/Mission1", "Episode/Mission2", "Episode/Mission2/A",
+        "Episode/Mission2/A/B", "Episode/Mission2/A/B/C" };
+    static const char *const last[] = { "Episode", "Mission1", "Mission2", "A", "B", "C" };
+    for (int s = 0; s < 6; s++) {
         snprintf(dir.subdirs[s].name, sizeof(dir.subdirs[s].name), "%s", names[s]);
         dir.subdirs[s].name_hash = string_hash(last[s]);
         ASSERT(expect_file(&dir.subdirs[s].files[0], g_files[2 + s]));
         dir.subdirs[s].file_count = 1;
     }
-    dir.subdir_count = 3;
+    dir.subdir_count = 6;
 
     int len = answer_tree(answer, sizeof(answer));
     ASSERT(len > 0);
     ASSERT_EQ_INT(bc_checksum_final_validate(answer, len, &dir, wrong, sizeof(wrong)),
                   CHECKSUM_OK);
 
-    ASSERT(write_tree_file(g_files[4], 1));
+    ASSERT(write_tree_file(g_files[7], 1));
     len = answer_tree(answer, sizeof(answer));
     ASSERT_EQ_INT(bc_checksum_final_validate(answer, len, &dir, wrong, sizeof(wrong)),
                   CHECKSUM_FILE_MISMATCH);
-    ASSERT(strcmp(wrong, "scripts/Multiplayer/Episode/Mission2/Mission2.pyc") == 0);
+    ASSERT(strcmp(wrong, "scripts/Multiplayer/Episode/Mission2/A/B/C/C.pyc") == 0);
 
-    for (int i = 0; i < 5; i++) {
+    /* More folders than an answer holds: no answer at all, not a short one */
+    for (int i = 0; i < BC_CLIENT_MAX_FOLDERS + 1; i++) {
+        char name[64];
+        snprintf(name, sizeof(name), "scripts/Multiplayer/x%d", i);
+        snprintf(path, sizeof(path), "%s%s", TREE, name);
+        MAKE_DIR(path);
+        snprintf(path, sizeof(path), "%s/x.pyc", name);
+        ASSERT(write_tree_file(path, i));
+    }
+    ASSERT_EQ_INT(answer_tree(answer, sizeof(answer)), -1);
+    for (int i = 0; i < BC_CLIENT_MAX_FOLDERS + 1; i++) {
+        snprintf(path, sizeof(path), "%sscripts/Multiplayer/x%d/x.pyc", TREE, i);
+        remove(path);
+        snprintf(path, sizeof(path), "%sscripts/Multiplayer/x%d", TREE, i);
+        REMOVE_DIR(path);
+    }
+
+    for (int i = 0; i < 8; i++) {
         snprintf(path, sizeof(path), "%s%s", TREE, g_files[i]);
         remove(path);
     }
-    for (int i = 5; i >= 0; i--) {
+    for (int i = 8; i >= 0; i--) {
         snprintf(path, sizeof(path), "%s%s", TREE, g_folders[i]);
         REMOVE_DIR(path);
     }
