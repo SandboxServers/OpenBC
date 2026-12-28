@@ -444,9 +444,15 @@ static void check_limit_after_kill(void)
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
+/* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
+static bool g_losing_a_leaver;
+
 static void process_ship_kill(int killer_slot, int victim_slot)
 {
-    if (g_game_ended) return;
+    /* The original's dedicated host is not sent its own end of the round, so it goes on
+     * counting: who leaves with a ship after it still has one death more, and everybody
+     * is told (measured, three pairs). Other losses after the end are not measured. */
+    if (g_game_ended && !g_losing_a_leaver) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -582,19 +588,23 @@ static void delete_wreck(int slot, const char *why)
     int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
     if (len <= 0) return;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if ((g_wrecks[slot].told >> i & 1u) && g_peers.peers[i].state >= PEER_IN_GAME)
-            bc_queue_reliable(i, msg, len);
+        if ((g_wrecks[slot].told >> i & 1u) &&
+            (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
+            g_wrecks[slot].told &= ~(1u << i);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
-    g_wrecks[slot].object_id = 0;
+    /* Whoever could not be told is tried again at the next occasion. */
+    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+}
+
+void bc_forget_seat_wrecks(int slot)
+{
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
 }
 
 void bc_clear_seat_wreck(int slot)
 {
-    /* Who gets this seat now has not been told of any wreck. */
-    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
-
     if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
         g_wrecks[slot].gone > g_game_time)
         delete_wreck(slot, "seat given out");
@@ -1338,7 +1348,9 @@ void bc_lose_leaving_ship(int slot)
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
         if (g_torpedoes.torpedoes[i].shooter_slot == slot)
             g_torpedoes.torpedoes[i].shooter_slot = 0;
+    g_losing_a_leaver = true;
     scuttle(slot);
+    g_losing_a_leaver = false;
 }
 
 /* --- Planets, suns and nebulae --- */

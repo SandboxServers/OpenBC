@@ -28,9 +28,17 @@ SEEDS = [1, (101, 201), (102, 202), (103, 203), (104, 204), (105, 205), (106, 20
          (107, 207), (108, 208), (109, 209)]
 
 
+def possible(lose, burst):
+    """Whether so much can be lost in runs of that length: a run would have to start more
+    often than there are packets between two of them."""
+    return burst <= 1 or lose >= 1 or lose <= burst * (1 - lose) + 1e-9
+
+
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
                  lose=0.0, record=None, dup=0.0, burst=1.0, cut=None):
+        if not possible(lose, burst):
+            raise ValueError(f"{lose:.0%} lost cannot come in runs of {burst:g} packets")
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
         self.front = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.front.bind((address, listen))
@@ -75,12 +83,19 @@ class Link:
             into.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
                        f"{data.hex()}\n")
 
+    def cutting(self):
+        """Whether the break is on."""
+        return bool(self.cut) and \
+            0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]
+
     def drops(self, way):
         """Whether the next packet that way is lost."""
-        if self.cut and 0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]:
+        if self.cutting():
             return True
         if not self.lose:
             return False
+        if self.lose >= 1:
+            return True
         if self.burst == 1:
             return self.random[way].random() < self.lose
         # A run of losses ends with 1/burst, and starts so often that lose stays the part
@@ -121,11 +136,18 @@ class Link:
                     self.owners[own] = came_from
                 self.note("C>S", came_from, data)
                 self.later(self.players[came_from], data, self.server, "C>S", came_from)
-            while self.late and self.late[0][0] <= time.perf_counter():
-                _, _, sock, data, to, way, player = heapq.heappop(self.late)
-                if self.delivered:
-                    self.note(way, player, data, self.delivered)
-                try:
-                    sock.sendto(data, to)
-                except OSError:
-                    pass
+            self.deliver()
+
+    def deliver(self):
+        """Send on what is due. What is still on its way when the break is on is lost."""
+        while self.late and self.late[0][0] <= time.perf_counter():
+            _, _, sock, data, to, way, player = heapq.heappop(self.late)
+            if self.cutting():
+                self.lost += 1
+                continue
+            if self.delivered:
+                self.note(way, player, data, self.delivered)
+            try:
+                sock.sendto(data, to)
+            except OSError:
+                pass

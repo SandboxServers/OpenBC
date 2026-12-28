@@ -551,7 +551,10 @@ void bot_client_update(bot_client_t *c, u32 now)
         alby_cipher_decrypt(buf, (size_t)got);
         capture_line(c, CAPTURE_PACKET_RECEIVED, buf, got);
         if (!bc_transport_parse(buf, got, &pkt)) {
-            LOG_WARN("bot", "%s: unreadable packet, %d bytes", c->name, got);
+            char hex[3 * 48 + 1] = "";
+            for (int i = 0; i < got && i < 48; i++)
+                snprintf(hex + 3 * i, 4, "%02X ", buf[i]);
+            LOG_WARN("bot", "%s: unreadable packet, %d bytes: %s", c->name, got, hex);
             continue;
         }
         c->heard_ms = now;

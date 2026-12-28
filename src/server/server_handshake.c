@@ -463,6 +463,7 @@ static void send_settings_and_gameinit(int peer_slot)
 
     peer->state = PEER_LOBBY;
     LOG_INFO("handshake", "slot=%d reached LOBBY state", peer_slot);
+    bc_clear_seat_wreck(peer_slot);
 
     /* Scores, the player list and existing ships are NOT sent here.  Stock
      * sends them after MissionInit (0x35), in reply to NewPlayerInGame (0x2A);
@@ -654,7 +655,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
-    bc_clear_seat_wreck(slot);
+    bc_forget_seat_wrecks(slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */

@@ -6,7 +6,10 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from campaign import originals, rows, stats, summary  # noqa: E402
+import threading  # noqa: E402
+
+import compare_drawn  # noqa: E402
+from campaign import Campaign, originals, rotation, rows, stats, summary  # noqa: E402
 
 
 def line(t, *fields):
@@ -34,6 +37,47 @@ def added_up():
             and "c\t4\tours\t0\t1\t0.00\t0\t0\t0\t0\t0\t-" in said)
 
 
+def not_looked_at():
+    row = {"code": "c", "speed": "1"}
+    for server in ("stock", "ours"):
+        row.update({f"{server}_rc": "0", f"{server}_player_s": "3600",
+                    f"{server}_world_s": "0", f"{server}_quantities": "blind:shields"})
+    return any(line.startswith("c\t1\tours") and line.endswith("\t-")
+               for line in summary([row]))
+
+
+def seen_but_not_all_looked_at():
+    row = {"code": "c", "speed": "1", "stock_rc": "1", "ours_rc": "0", "ours_player_s": "3600",
+           "ours_world_s": "14.0", "ours_quantities": "place:14.0 blind:systems"}
+    return any(line.startswith("c\t1\tours") and line.endswith("\t14\t-")
+               for line in summary([row]))
+
+
+def midnight():
+    with tempfile.TemporaryDirectory() as folder:
+        c = Campaign.__new__(Campaign)
+        c.lock, c.table = threading.Lock(), os.path.join(folder, "campaign.tsv")
+        c.day, c.day_bytes = "2000-01-01", 5
+        t = threading.Thread(target=c.used, args=(7,), daemon=True)
+        t.start()
+        t.join(5)
+        return not t.is_alive() and c.day_bytes == 7
+
+
+def empty_list():
+    with tempfile.TemporaryDirectory() as folder:
+        return next(rotation(folder)) is None
+
+
+def broken_record():
+    with tempfile.TemporaryDirectory() as folder:
+        for name in ("steps.json", "run.json"):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write("{")
+        verdict, said = compare_drawn.grade([folder], folder + os.sep + ".")
+        return verdict == compare_drawn.stock_controls.NO_COMPARISON and "cannot" in said
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -49,15 +93,28 @@ def main():
         write("server.log", line(0, "ship", "Gamma", "1"))  # not a player
         write("steps.json", json.dumps([{"what": "leave Beta"}, {"what": "hold"}]))
         got = stats(folder)
-        write("steps.json", json.dumps([{"what": "leave Beta"}, {"what": "crowd 1 120 x"}]))
+        # Beta goes twice and is told to once: a crowd of others excuses nothing
+        write("steps.json", json.dumps([{"what": "leave Beta"}, {"what": "crowd 2 120"}]))
+        others = stats(folder)["dropped"]
+        write("steps.json", json.dumps(
+            [{"what": "leave Beta"},
+             {"what": "crowd 1 120 galaxy 0,0,0 0 Beta 127.0.0.3"}]))
         crowded = stats(folder)["dropped"]
     want = {"player_s": 90, "joins": 3, "failed": 1, "ships": 2, "dropped": 1}
-    assert crowded == 0, crowded    # the second was a bot that was to leave
+    assert others == 1 and crowded == 0, (others, crowded)
     print("ok  " if got == want else f"FAIL {got}", "players, joins, ships and drops")
     table = added_up()
     print("ok  " if table else "FAIL", "the table is added up, and its runs of the original found")
-    print(f"{(got == want) + table}/2 passed")
-    return 0 if got == want and table else 1
+    more = [("unchecked quantities are no agreement", not_looked_at()),
+            ("what differed counts, whatever was not looked at", seen_but_not_all_looked_at()),
+            ("midnight does not stand it still", midnight()),
+            ("an empty scene list yields nothing", empty_list()),
+            ("a broken record is no comparison", broken_record())]
+    for name, ok in more:
+        print("ok  " if ok else "FAIL", name)
+    passed = (got == want) + table + sum(ok for _, ok in more)
+    print(f"{passed}/{2 + len(more)} passed")
+    return 0 if passed == 2 + len(more) else 1
 
 
 if __name__ == "__main__":
