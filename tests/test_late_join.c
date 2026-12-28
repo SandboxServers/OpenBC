@@ -1656,6 +1656,53 @@ TEST(a_limit_of_kills_is_announced_as_the_score_limit)
     g_registry_loaded = false;
 }
 
+/* The others go on being told of a leaver's ship while it burns, and no longer. */
+static int updates_for(int viewer)
+{
+    bc_outbox_init(&g_peers.peers[viewer].outbox);
+    g_game_time += 1.0f;
+    bc_updates_tick();
+    return g_peers.peers[viewer].outbox.msg_count;
+}
+
+static void a_watcher_and_a_leaver(void)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_updates_drop_wreck(-1);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(i - 1), (u8)i, 0);
+        bc_ship_assign_subsystem_ids(&p->ship, cls);
+        p->class_index = idx;
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        p->spawn_len = 0;
+        bc_updates_player_ready(i, false);
+    }
+    bc_handle_peer_disconnect(1, false);
+}
+
+TEST(a_leavers_wreck_is_told_of_until_it_has_burned_out)
+{
+    a_watcher_and_a_leaver();
+    const int with_wreck = updates_for(2);
+    bc_updates_wrecks_tick(1000.0f);
+    const int without = updates_for(2);
+    ASSERT_EQ(with_wreck, without + 1);
+}
+
+TEST(a_leavers_wreck_that_is_dropped_is_not_told_of)
+{
+    a_watcher_and_a_leaver();
+    bc_updates_drop_wreck(bc_make_ship_id(0));
+    const int dropped = updates_for(2);
+    bc_updates_wrecks_tick(1000.0f);
+    ASSERT_EQ(updates_for(2), dropped);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -1709,4 +1756,6 @@ TEST_MAIN_BEGIN()
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);
     RUN(mission5_has_no_score_limit);
     RUN(mission5_time_and_restart_with_the_limit_almost_reached);
+    RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
+    RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
 TEST_MAIN_END()
