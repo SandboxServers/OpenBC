@@ -763,6 +763,15 @@ def test_pack_failed_is_not_done():
         assert said["rc"] is None and not said["tries"] and "disk full" in said["note"], said
 
 
+def test_this_pc_is_no_newcomer():
+    with tempfile.TemporaryDirectory() as tmp:
+        state = os.path.join(tmp, "s")
+        wire.write_json(os.path.join(state, "machines.json"), {"this-pc": {"paired": 1}})
+        farm.local(state, os.path.join(tmp, "w"), "127.0.0.1", 22190)
+        f = scheduler.Farm(state, log=lambda _: None)
+        assert f.may_take("this-pc", {"job": {**JOB, "draw": True}, "pin": None})
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

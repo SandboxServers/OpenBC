@@ -450,6 +450,8 @@ def local(state, folder, address, port, gate=None, slots=None, drawn=0, name="th
         os.makedirs(where, exist_ok=True)
         with open(os.path.join(where, file), "w", encoding="ascii") as f:
             f.write(key)
+    # This PC is what others are judged against: never a newcomer, whatever it did before.
+    open(os.path.join(state, "keys", name + ".local"), "w").close()
     wire.write_json(os.path.join(folder, "worker.json"),
                     {"name": name, "scheduler": f"{address}:{port}", "slots": slots,
                      "drawn": drawn,
