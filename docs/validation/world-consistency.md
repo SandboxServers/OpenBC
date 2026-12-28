@@ -183,7 +183,9 @@ creation at 17:35 was ignored). The original's watcher carries such leftovers to
 same ghost, gone at the next round restart); where they come from is not known. So when a
 seat is given out, the others are told to delete every ship number it has used (0x14; an
 unknown number does nothing). Not yet proven with a stock client in a forced scene, and
-whether the original crashes the same way is not known.
+whether the original crashes the same way is not known. On the build with the deletes
+(004b8b7) the two earlier scenes still hold: rejoin 0 crashes of 10 with 11 waits
+(rj3-clear), takeoverfull with stock clients 4 of 4 (w21-w24).
 
 Not cured: a viewer stalled so long that the
 removal, the new ship and its first torpedo reach it in one batch (not reproduced).
