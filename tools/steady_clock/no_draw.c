@@ -276,9 +276,11 @@ BOOL use_no_draw(void)
     if (g_speed != 1)
         g_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                          TIMER_ALL_ACCESS);
-    if (log_len && log_len < MAX_PATH) {
+    if (log_len) {
+        if (log_len >= MAX_PATH) return FALSE;
         g_log = CreateFileW(g_log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                             FILE_ATTRIBUTE_NORMAL, NULL);
+        if (g_log == INVALID_HANDLE_VALUE) return FALSE;
         g_logged_at = (DWORD)GetTickCount64();
     }
 
