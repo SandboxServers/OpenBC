@@ -1,0 +1,56 @@
+# Does everybody see the same world, all the time?
+
+The grader judges the end of each step. A run can end with the right score, damage and
+places while one player saw a ship somewhere else for minutes. `tools/world_check.py`
+holds what every game and the host said against each other for the whole run.
+
+    python tools/world_check.py RUN... [--all] [--jobs N] [--json FILE] [--tsv FILE]
+
+## What it judges
+
+| Quantity | Held against | Allowed | Told of from |
+|---|---|---|---|
+| place | the game that flies the ship | 10 units | 2 s, or at once over 40 units |
+| speed | the game that flies the ship | 3 units/s | 3 s |
+| facing | the game that flies the ship | 30 degrees | 3 s |
+| hull, shields, systems | the host | 3, 12, 12 points | 3 to 4 s |
+| missing: a live ship a game never lists | the game that flies it | | 3 s |
+| leftover: a ship listed live 5 s after it ended | the game that flies it | | 3 s |
+| twice: two live ships of one player on one screen | | | 3 s |
+| clash: one object number, two live ships | | | at once |
+
+A sample is held against everything the other said from 2.0 s before to 0.7 s after it,
+so delay and different sampling times are not differences. Wrecks are left out: every
+machine burns and drifts them by itself. The report names what was never looked at; two
+games that lack the same thing agree perfectly.
+
+Its limits: the games write about once a second; a ship the game that flies it stops
+listing (at the end of a round) cannot be judged in that time; our server's track has no
+facing; bots are judged by their own track.
+
+## What the original does (2,107 recorded runs, 2026-12-28)
+
+1,082 runs on the original server and 976 on ours, of every build and scene recorded by
+then. Old builds are among ours, so the counts are not a comparison of the current server.
+
+| | Original | OpenBC |
+|---|---|---|
+| Runs with a ship more than 40 units wrong on a player's screen for 20 s or more | 8 | 8 |
+| Longest such stretch | 220 s | 299 s |
+
+- **A new ship thrown off (both).** Each of these starts with the new ship's first
+  sample, most with the same player's wreck still on that screen at that place. It is the
+  [defect of the original](original-defects.md) about a ship that appears on a wreck: the
+  others' games throw their copy while the owner's ship stands still, and it stays
+  thrown for the rest of its life. `u1-match-ours-client` (our server, 299 s and 270 s)
+  is one of them; a fixture of it is in `tests/fixtures/world/`.
+- **One number, two ships: starbase restart (original only).** In 5 of the original's 14
+  starbase runs, after a restart the new starbase and the first player's new ship both
+  have number 0x4000003F. The host lists only the starbase under it, the player's own
+  game only its ship, so for the rest of the run nobody else sees that player and the
+  player does not see the starbase. None of our 17 starbase runs.
+- **One number, two ships: a seat taken over (both).** When Gamma takes Beta's seat, it
+  gets Beta's numbers while Alpha's game still lists Beta's ship under one of them
+  (scene `evening`, 3 runs of 3 on the original, 5 of 5 on ours).
+- **Turning is shown late (both).** A turning ship's facing on another screen trails the
+  owner's by several seconds, up to 100 degrees and more, for up to about 15 s.
