@@ -587,7 +587,10 @@ class Worker:
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
+            took = time.time()
             lab = self.lab(number, job["game"])
+            if time.time() - took > 1:
+                self.log(f"{ident}: lab {number} made ready in {time.time() - took:.0f} s")
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
@@ -595,6 +598,8 @@ class Worker:
                 began = time.time()
                 unpacked = (attempt, out, began)
                 self.takes_off(ident, True)
+                self.log(f"{ident}: try {attempt} starts in lab {number}, "
+                         f"{len(self.aloft) - 1} beside")
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
                                        self.environment(job), tools, out + ".console", stop,
