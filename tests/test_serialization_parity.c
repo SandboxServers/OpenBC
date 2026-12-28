@@ -269,7 +269,7 @@ static int authored_parent_count(const char *ship_folder, const bc_ss_list_t *sl
 static const char *const SHIP_FOLDERS[] = {
     "akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey",
     "vorcha", "warbird", "marauder", "galor", "keldon", "cardhybrid",
-    "kessokheavy", "kessoklight", "shuttle", "cardfreighter",
+    "kessokheavy", "kessoklight", "shuttle", "cardfreighter", "fedstarbase",
 };
 #define SHIP_FOLDER_COUNT (int)(sizeof(SHIP_FOLDERS) / sizeof(SHIP_FOLDERS[0]))
 

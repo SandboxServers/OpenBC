@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -116,6 +117,25 @@ def count_down(what, ready, pause):
     for left in range(ready, 0, -1):
         print(f" {left}", end="", flush=True)
         pause(1)
+
+
+def lowered_starbase(data, copy, hull):
+    """A copy of the data in which the starbase has only this much hull, so that a test
+    can see it die. The original's host is told to lower its starbase instead."""
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(data, copy)
+    base = os.path.join(copy, "ships", "fedstarbase")
+    for name in ("ship.json", "subsystems.json", "serialization.json"):
+        with open(os.path.join(base, name), encoding="utf-8") as f:
+            value = json.load(f)
+        if name == "ship.json":
+            value["hull_hp"] = hull
+        for entry in value if isinstance(value, list) else []:
+            if entry["name"] == "Hull":
+                entry["max_condition"] = hull
+        with open(os.path.join(base, name), "w", encoding="utf-8") as f:
+            json.dump(value, f, indent=2)
+    return copy
 
 
 def facts(a, data):
@@ -237,6 +257,8 @@ def run(a):
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
+    if a.server == "ours" and "starbase_hull" in setup:
+        data = lowered_starbase(data, path("data"), setup["starbase_hull"])
 
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
@@ -335,6 +357,8 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif words[0] == "host":        # for the host's pilot; ours has none
+                answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
             elif words[0] == "join":
                 name = words[1].lower()
                 if name == "alpha":

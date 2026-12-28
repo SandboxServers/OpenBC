@@ -508,7 +508,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     }
 
     /* Parse the batched Connect+ChecksumReq packet */
-    bc_packet_t first_pkt;
+    bc_packet_t first_pkt, parsed;      /* the messages looked at point into these */
     if (!bc_transport_parse(c->recv_buf, c->recv_len, &first_pkt)) {
         fprintf(stderr, "  CLIENT %s: failed to parse ConnectAck packet\n", name);
         return false;
@@ -547,7 +547,6 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                 if (got <= 0) continue;
                 dbg_pkts++;
 
-                bc_packet_t parsed;
                 if (!bc_transport_parse(c->recv_buf, c->recv_len, &parsed)) {
                     dbg_parse_fail++;
                     fprintf(stderr, "  CLIENT %s: round %d recv'd %d bytes, parse FAILED, hex: ",

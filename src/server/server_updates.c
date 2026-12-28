@@ -7,17 +7,18 @@
 
 #include <string.h>
 
-static bc_viewer_record_t g_told[BC_MAX_PLAYERS][BC_MAX_PLAYERS];  /* [viewer][ship] */
+static bc_viewer_record_t g_told[BC_MAX_PLAYERS][BC_SHIP_SLOTS];   /* [viewer][ship] */
 static bool g_on_modem[BC_MAX_PLAYERS];
 static bool g_touching[BC_MAX_PLAYERS][BC_MAX_PLAYERS];            /* lower slot first */
 
 void bc_updates_new_ship(int slot)
 {
-    if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
+    if (slot < 0 || slot >= BC_SHIP_SLOTS) return;
     g_holes[slot] = (bc_holes_t){0};
-    memset(g_told[slot], 0, sizeof(g_told[slot]));
     for (int i = 0; i < BC_MAX_PLAYERS; i++)
         memset(&g_told[i][slot], 0, sizeof(g_told[i][slot]));
+    if (slot >= BC_MAX_PLAYERS) return;     /* the server's ship: it watches nothing */
+    memset(g_told[slot], 0, sizeof(g_told[slot]));
     for (int i = 0; i < BC_MAX_PLAYERS; i++)
         g_touching[i][slot] = g_touching[slot][i] = false;
 }
@@ -39,7 +40,8 @@ static bool in_space(const bc_peer_t *p)
 /* The star system the player's client put its ship in, NULL if it did not say. */
 const u8 *bc_star_system_of(const bc_peer_t *p, int *len)
 {
-    enum { NAME = 47 };     /* see bc_send_ship_as_it_is */
+    /* see bc_send_ship_as_it_is */
+    const int NAME = p->spawn_payload[0] == BC_OP_OBJ_CREATE ? 46 : 47;
     if (p->spawn_len <= NAME) return NULL;
     int at = NAME + 1 + p->spawn_payload[NAME];
     if (at >= p->spawn_len) return NULL;
@@ -107,7 +109,7 @@ void bc_updates_tick(void)
         /* Somebody without a ship is nowhere, and is told nothing. */
         if (!in_space(&g_peers.peers[viewer])) continue;
         f32 base = bc_viewer_base_interval(players, g_on_modem[viewer]);
-        for (int owner = 1; owner < BC_MAX_PLAYERS; owner++)
+        for (int owner = 1; owner < BC_SHIP_SLOTS; owner++)
             send_if_due(viewer, owner, base);
     }
 }

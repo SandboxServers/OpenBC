@@ -638,7 +638,7 @@ TEST(full_join_flow_multi_client)
 
         /* Step 3: Receive ConnectAck + ChecksumReq round 0 (batched) */
         CHECK(tc_recv_raw(cl, 2000) > 0);
-        bc_packet_t parsed;
+        bc_packet_t parsed, rp;
         CHECK(bc_transport_parse(cl->recv_buf, cl->recv_len, &parsed));
         CHECK(parsed.msg_count >= 1);
         CHECK_EQ(parsed.msgs[0].type, BC_TRANSPORT_CONNECT);
@@ -666,7 +666,6 @@ TEST(full_join_flow_multi_client)
                 u32 round_start = GetTickCount();
                 while ((int)(GetTickCount() - round_start) < 2000) {
                     if (tc_recv_raw(cl, 200) <= 0) continue;
-                    bc_packet_t rp;
                     if (!bc_transport_parse(cl->recv_buf, cl->recv_len, &rp))
                         continue;
                     rmsg = tc_find_reliable_payload(cl, &rp);
@@ -705,7 +704,6 @@ TEST(full_join_flow_multi_client)
             u32 ff_start = GetTickCount();
             while ((int)(GetTickCount() - ff_start) < 2000) {
                 if (tc_recv_raw(cl, 200) <= 0) continue;
-                bc_packet_t rp;
                 if (!bc_transport_parse(cl->recv_buf, cl->recv_len, &rp))
                     continue;
                 rmsg = tc_find_reliable_payload(cl, &rp);

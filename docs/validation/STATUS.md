@@ -2,26 +2,25 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**5 of 340 checks are closed.** 218 runs are on record.
+**7 of 340 checks are closed.** 234 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
-| M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
+| M1 Host compatibility | 35 | 27 | 5 | 2 |  |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **262** | **70** | **3** | **2** | **1** |  | **2** |
+| **All** | **340** | **258** | **73** | **5** | **1** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
-| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 78a3b6d | Hull falls as on the original. In the match, 29 s into the second attack, the warp core is at 30 to 34 percent on both (u1 to u6 of ours, m1 to m3) and the first kill takes 33 s on ours, 33 to 83 s on the original; it was 79 to 82 s on 1b76482 (hull shapes resurveyed with a point of the hull in every cell, 78a3b6d). Still different in ram then attack, 13 pairs (t1 to t13 against q1 to q10 and r1 to r3): 30 s after the ram the core is at 10 to 18 percent on ours and 2 to 12 on the original, and the kill is slow (60 to 77 s against 31 to 34) 6 times of 13 against 2 of 13, which may be chance. One pulse of the pair catches a thin part aft every time on ours, only sometimes on the original | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
 
@@ -43,9 +42,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
-| JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
+| JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet. Losing the host: in three pairs (d2 to d4, tools/stock_door.py) both clients end the same way on both servers within a second (status 4, boot reason 0, round over) | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
+| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | ab43789 | Mission5 is a team mode with a starbase. Ours had none; it has one now, made, told, fired on and firing as the original's, held against it in pairs (starbase, starbasefalls, starbaseshared, starbasefires). To do: a whole match to its end without a script's help, and Mission4, whose data is gone | #215 |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | 32e87e7 | A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client). OpenBC charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed, then four runs like the original's three (q1-drain, q2-drain, q3-drain, q4-drain): same order, same rates, cloak dropped after 166 s. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
@@ -77,8 +77,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | LAB-10 | Run all test programs, then look for servers still running and ports still taken | On the lab PC every game and server is gone and its port free after runs that succeed and after runs made to fail halfway, on either server (fights-20261227-m0b, x1). One game that does not close no longer keeps the others open. On Linux the smoke test stopped the shell and not the server it had started; that is fixed. To do: the test programs' own check on Windows and macOS |  |
 | LAB-11 | Run one scene windowed and minimized, and alone and beside five others, on the same server | Original server only, clock helper, windows normal and minimized (fights-20261227-lab11, -lab11b, -nine). On a quiet PC, alone and six at once: 10 reports a second while firing, the same phaser drain and fill, 6 bank starts, Alpha's hull after the ram 93.7 to 94.9. Twelve at once: the same rates while firing but pauses of up to 28 s while loading. With starts 15 s apart and up to 9 drawn and 7 undrawn fights: 10 a second, pauses 2.5 s at most, hull 93.7 to 94.5. A ram in which Alpha loses no hull happened 2 times in 24 at twelve, 2 in 24 in the last mix, 1 in 10 on 26 December and 0 in 18 on the quiet PC: too few to lay it to the load. Not measured: the time from one shot to the next of the same weapon, and torpedoes |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
-| JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
+| JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
+| MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
@@ -120,6 +122,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08 |  |
+| JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19 |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 
@@ -134,11 +138,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| a2-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| a3-deaths | HULL-vorcha | 2026-12-27 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| a1-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
-| a2-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
-| a3-deaths | HULL-sovereign | 2026-12-27 | d751882 (bin26) | Matched | Deaths and new ships the same |
+| w2-starbaseshared | MODE-07 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 500+301 against 500+263 |
+| h1-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| h2-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| h3-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| r1-evening | SPAWN-04 | 2026-12-27 | 03af467 (lifecycle) af6c3800aa27 | Inconclusive | Join during torpedo fire: original 1 to 2 torpedoes and 25 to 26 holes to the joiner, ours 1 and 23 |
 | cn1-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
 | cn2-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
 | cn3-cloaks | CLOAK-01 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |

@@ -84,7 +84,7 @@ TEST(join_sends_delete_player_ui_to_self)
 
         /* 2. Receive ConnectAck + ChecksumReq round 0 */
         CHECK(tc_recv_raw(&cli, 2000) > 0);
-        bc_packet_t first_pkt;
+        bc_packet_t first_pkt, parsed;
         CHECK(bc_transport_parse(cli.recv_buf, cli.recv_len, &first_pkt));
         bc_transport_msg_t *round0_msg = tc_find_reliable_payload(&cli, &first_pkt);
         CHECK(round0_msg != NULL);
@@ -104,7 +104,6 @@ TEST(join_sends_delete_player_ui_to_self)
                 u32 round_start = bc_ms_now();
                 while ((int)(bc_ms_now() - round_start) < 2000) {
                     if (tc_recv_raw(&cli, 200) <= 0) continue;
-                    bc_packet_t parsed;
                     if (!bc_transport_parse(cli.recv_buf, cli.recv_len, &parsed))
                         continue;
                     msg = tc_find_reliable_payload(&cli, &parsed);
@@ -494,9 +493,9 @@ static void record_join(void *ctx, const u8 *payload, int len)
     if (o->mission < 0) o->early++;
 }
 
-/* Stock order: MissionInit, player list, scores, existing ships, and only then
+/* Stock order: MissionInit, scores, existing ships, the player list, and only then
  * updates for those ships (docs/network-flows/join-flow.md, section 5).
- * A real client crashed on joining when ships came first. */
+ * A real client crashed on joining when ships came before the mission. */
 TEST(existing_ships_come_after_the_mission)
 {
     static bc_test_client_t first, joiner;
@@ -549,9 +548,9 @@ TEST(existing_ships_come_after_the_mission)
            got.early);
     CHECK(got.mission >= 0);
     CHECK(got.early == 0);
-    CHECK(got.player_list > got.mission);
-    CHECK(got.score > got.player_list);
+    CHECK(got.score > got.mission);
     CHECK(got.ship > got.score);
+    CHECK(got.player_list > got.ship);  /* the original queues its 0x17 */
     CHECK(got.update > got.ship);
     CHECK(got.scores == 1); /* the player who was there, not the new one */
     CHECK(got.ships == 1);

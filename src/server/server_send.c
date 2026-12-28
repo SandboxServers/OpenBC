@@ -165,8 +165,11 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
 {
     /* [03][slot][team][class:4][id:4][species][pos:3f][turn:4f][heading:3 bytes]
      * [speed:f][name][star system][systems...], each text with its length first */
-    enum { POS = 12, TURN = 24, HEADING = 40, SPEED = 43, NAME = 47 };
+    /* Create object (0x02), for a ship of the server's, has no team byte. */
     const bc_peer_t *owner = &g_peers.peers[owner_slot];
+    const int less = owner->spawn_payload[0] == BC_OP_OBJ_CREATE;
+    const int POS = 12 - less, TURN = 24 - less, HEADING = 40 - less,
+              SPEED = 43 - less, NAME = 47 - less;
     const bc_ship_class_t *cls = g_registry_loaded
         ? bc_registry_get_ship(&g_registry, owner->class_index) : NULL;
     u8 msg[sizeof(owner->spawn_payload)];

@@ -754,7 +754,9 @@ static bool team_self_destruct(u16 port, const char *mission)
         NEED(test_client_expect_bytes(&cli[i], BC_MSG_TEAM_MESSAGE, msg, len, 2000));
 
         memcpy(ship, TEST_SHIP_DATA, sizeof(ship));
-        write_i32_le(ship + 4, bc_make_ship_id(i));
+        /* In Mission5 the first numbers are the starbase's and its parts': a client is
+         * told of it and starts after them, as on the original (0x4000000E). */
+        write_i32_le(ship + 4, bc_make_ship_id(i) + 15);
         write_f32_le(ship + 9, 200.0f * (f32)i);
         len = bc_build_object_create_team(msg, sizeof(msg), (u8)i, (u8)(i + 2), ship,
                                           (int)sizeof(ship));

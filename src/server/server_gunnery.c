@@ -1,0 +1,85 @@
+#include "server_gunnery.h"
+
+#include "openbc/game_builders.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_send.h"
+#include "openbc/server_state.h"
+#include "openbc/ship_state.h"
+
+#include <string.h>
+
+/* A bank looks for its target every third of a second: two looks, then the next one. */
+#define GIVE_UP_SEC 0.67f
+
+/* The object id of the group the ship's phasers belong to, or -1. */
+static i32 phaser_system(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (int i = 0; cls && i < cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        if (strcmp(ss->type, "phaser") == 0 && ss->parent_idx >= 0 &&
+            ss->parent_idx < BC_MAX_SUBSYSTEMS)
+            return p->ship.subsys_obj_id[ss->parent_idx];
+    }
+    return -1;
+}
+
+static bool can_be_aimed_at(i32 target_id)
+{
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->has_ship && p->ship.object_id == target_id)
+            return p->ship.alive && bc_cloak_can_fire(&p->ship);
+    }
+    return false;
+}
+
+void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
+{
+    for (int i = 0; i < g->count; i++)
+        if (g->targets[i] == target_id) return;
+    i32 system = phaser_system(slot);
+    if (system < 0 || g->count >= BC_MAX_PLAYERS) return;
+    g->targets[g->count++] = target_id;
+
+    u8 msg[32];
+    int len = bc_build_start_firing(msg, sizeof(msg), system, target_id);
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+void bc_gunnery_stop(bc_gunnery_t *g, int slot)
+{
+    if (g->count == 0) return;
+    memset(g, 0, sizeof(*g));
+    bc_phaser_aim_at(slot, -1);
+
+    u8 msg[24];
+    i32 system = phaser_system(slot);
+    int len = system < 0 ? 0 : bc_build_stop_firing(msg, sizeof(msg), system);
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
+{
+    int kept = 0;
+    for (int i = 0; i < g->count; i++)
+        if (can_be_aimed_at(g->targets[i])) g->targets[kept++] = g->targets[i];
+    g->count = kept;
+    if (kept == 0) {
+        bc_phaser_aim_at(slot, -1);
+        return;
+    }
+    if (g->at >= kept) g->at = 0;
+
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    bool reaches = false;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
+        reaches = reaches || ship->phaser_firing[bank];
+    g->idle = reaches ? 0.0f : g->idle + dt;
+    if (g->idle >= GIVE_UP_SEC) {
+        g->idle = 0.0f;
+        g->at = (g->at + 1) % kept;
+    }
+    bc_phaser_aim_at(slot, g->targets[g->at]);
+}
