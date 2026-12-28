@@ -13,6 +13,8 @@ CASES = [       # name, slot, free area, where
     ("the next row", 6, WIDE, (0, 629)),
     ("a full screen", 2, SMALL, (40, 40)),
     ("a taskbar on the left", 0, (60, 0, 1700, 900), (60, 0)),
+    ("most of a second row", 2, (0, 0, 1920, 1040), (0, 411)),
+    ("and then a little lower", 4, (0, 0, 1920, 1040), (40, 40)),
     ("a screen smaller than the game", 1, (0, 0, 640, 480), (40, 40)),
 ]
 

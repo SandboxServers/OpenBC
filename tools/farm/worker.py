@@ -149,21 +149,32 @@ def busy_screen():
 
 
 def screen_locked():
-    """The input desktop is not ours to open while the screen is locked."""
+    """The input desktop is not ours to open while the screen is locked. Behind a screen
+    saver it is, but it is another one, and no game can start its 3D graphics then."""
     if os.name != "nt":
         return False
     user32 = ctypes.windll.user32
     user32.OpenInputDesktop.restype = ctypes.c_void_p
-    desktop = user32.OpenInputDesktop(0, False, 0x100)      # to switch desktops
+    desktop = user32.OpenInputDesktop(0, False, 0x101)      # to read, to switch
     if not desktop:
         return True
+    name = ctypes.create_unicode_buffer(64)
+    known = user32.GetUserObjectInformationW(ctypes.c_void_p(desktop), 2, name,
+                                             ctypes.sizeof(name), None)
     user32.CloseDesktop(ctypes.c_void_p(desktop))
-    return False
+    return bool(known) and name.value != "Default"
 
 
 def can_draw_now():
     """Drawn fights need somebody's desktop, there and not locked."""
     return not nobody_can_sit_here() and not screen_locked()
+
+
+def keep_screen_on(on):
+    """No screen saver and no dark screen while this thread asks for it; Windows forgets
+    it with the thread, and no setting is changed."""
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000003 if on else 0x80000000)
 
 
 def on_battery():
@@ -293,7 +304,8 @@ class Scheduler:
 
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
-DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+# "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
+DEFAULTS = {"slots": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -343,10 +355,14 @@ class Worker:
         """A bundle's files, all of them here and checked."""
         with self.fetching:
             known = self.store.bundle_path(mark)
+            data = None
             if os.path.exists(known):
                 with open(known, "rb") as f:
                     data = f.read()
-            else:
+                if wire.sha(data) != mark:      # damaged here: asked for again
+                    wire.remove(known)
+                    data = None
+            if data is None:
                 data = self.scheduler.ask("GET", f"/v1/bundle/{mark}")
             files = wire.manifest(data, mark)
             missing = {one: size for one, size in files.values()
@@ -354,16 +370,12 @@ class Worker:
             if missing:
                 # The list first, marked unfinished: what has come stays when the line
                 # breaks, and only the rest is asked for next time.
-                os.makedirs(os.path.dirname(known), exist_ok=True)
-                with open(known, "wb") as f:
-                    f.write(data)
+                wire.write_bytes(known, data)
                 open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
                 self.download(wire.batches(missing))
-            os.makedirs(os.path.dirname(known), exist_ok=True)
-            with open(known, "wb") as f:
-                f.write(data)
+            wire.write_bytes(known, data)
             if os.path.exists(known + ".partial"):
                 os.remove(known + ".partial")
         return files
@@ -443,9 +455,12 @@ class Worker:
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:
-                used.update(one for one, _ in wire.read_json(known)["files"].values())
-            else:
-                os.remove(known)
+                try:
+                    used.update(one for one, _ in wire.read_json(known)["files"].values())
+                    continue
+                except (ValueError, KeyError, TypeError):
+                    pass        # damaged: asked for again when it is wanted
+            os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
                 wire.remove(blob)
@@ -485,7 +500,9 @@ class Worker:
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
-        argv += ["--other", job["other"], "--minimize", "--build", job["build"],
+        if not (job["draw"] and self.config["show"]):
+            argv.append("--minimize")
+        argv += ["--other", job["other"], "--build", job["build"],
                  "--link-seed", str(job["seed"])]
         link = job["link"]
         if "delay" in link:
@@ -674,13 +691,16 @@ class Worker:
             self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
-        free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
+        if self.config["show"]:     # between fights too: a locked screen takes no more
+            keep_screen_on(not on_battery())
+        room = MOST - len(self.running)     # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
-            free_drawn = min(self.config["drawn"] - drawn, MOST - len(self.running))
-        said = {"fields": wire.FIELDS,
-                "free": max(0, min(free, MOST - len(self.running))),
-                "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
+            free_drawn = max(0, min(self.config["drawn"] - drawn, room))
+        free = 0 if why else max(0, min(self.config["slots"] - (len(self.running) - drawn),
+                                        room - free_drawn))
+        said = {"fields": wire.FIELDS, "free": free,
+                "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
