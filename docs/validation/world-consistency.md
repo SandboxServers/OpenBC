@@ -57,6 +57,13 @@ then. Most of ours are of old builds: the counts are not a comparison of today's
   newcomer's ship, also after the wreck is gone: see
   [original-defects.md](original-defects.md) and the scenes `takeover` and `takeoverlate`.
 
+## Today's server (35068fb)
+
+Scenes `deaths` (8 runs) and `match` (6) on each server, 2026-12-28, speed 2, not drawn.
+A new ship was thrown after 1 of 170 respawns on ours and 0 of 168 on the original: the
+original's defect, at the rarity seen before. Turning was shown late on both alike. No
+run of either had a hull, shield, system or missing-ship disagreement.
+
 ## The grader
 
 `stock_controls.py --compare` runs this check on every run it is given. It can only take a

@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**19 of 344 checks are closed.** 275 runs are on record.
+**19 of 344 checks are closed.** 289 runs are on record.
 
 ## By milestone
 
@@ -107,7 +107,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | SPAWN-08 | Join while a ship enters, dies or exits between snapshot and ordinary forwarding | A newcomer who takes the seat of a player who just left, while that wreck is still on a screen, gets the same object number; that screen never lists the new ship, not even after the wreck is gone. Scene takeover: on the original 5 of 5 runs where the two overlapped (the original host does not list it either, and the newcomer's self-destruct then gives no new ship) and 4 of 4 visible where the wreck was gone first; ours 3 of 3 invisible with an overlap, and self-destruct gives a visible ship (differs, in the player's favour). takeoverlate (20 s later): visible 3 of 3 on both. The wreck stayed 5 to 16 s. Not tried: whether the unseen ship can hit others; a third watcher; a join while somebody dies or enters. Not changed: a remedy would be a wanted difference, for Steve to decide |  |
-| SPAWN-09 | Respawn same and different hulls immediately and after delay | A new ship that appears on a wreck a screen still holds is thrown off on that screen for the rest of its life, on both (8 runs each of the recordings with more than 40 units for 20 s or more); per respawn in scenes flown on both, a client's copy flew off 3 times in 2,448 on the original and 10 in 2,714 on ours (old builds among them), too few to call a difference. Identity: after a restart in scene starbase the original gives the new starbase and the first player's new ship one number (5 of 14 runs; ours 0 of 17; original-defects.md). To do: repeated respawns with today's server, different hulls, delays |  |
+| SPAWN-09 | Respawn same and different hulls immediately and after delay | A new ship that appears on a wreck a screen still holds is thrown off on that screen for the rest of its life, on both (8 runs each of the recordings with more than 40 units for 20 s or more); per respawn in scenes flown on both, a client's copy flew off 3 times in 2,448 on the original and 10 in 2,714 on ours (old builds among them), too few to call a difference. Identity: after a restart in scene starbase the original gives the new starbase and the first player's new ship one number (5 of 14 runs; ours 0 of 17; original-defects.md). With today's server (35068fb; scenes deaths x8 and match x6 on each, speed 2): a new ship thrown after 1 of 170 respawns on ours and 0 of 168 on the original, and no hull, shield, system or missing-ship disagreement on either. To do: different hulls, delays |  |
 | MOTION-04 | Fly circles, sharp turns and abrupt stops, then stop sending input | tools/world_check.py holds owner, host and observer against each other over 2,113 recorded runs: see docs/validation/world-consistency.md. Both servers show another ship's turning seconds late. Not yet paired on flights made for it, with today's server, or for hit location |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
@@ -235,23 +235,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| t2-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
-| t3-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
-| t4-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
-| world-t1-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
-| world-t1-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| world-t2-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: wreck still there when the newcomer's ship came, and it was never listed |
-| world-t2-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| world-t3-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
-| world-t3-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| zb-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
-| zc-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
-| zd-restart-wreck | END-11 | 2026-12-28 | f37154e m2m5 1255162bc8ca | Inconclusive | Restart 1.7 s after the killing shot with a bot in flight: on both servers no old ship stayed on either screen and both players had the same new numbers |
-| ca-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
-| ca-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase |
 | cb-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
 | cb-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase; in the original run the new starbase and Alpha got one number (0x40000030) |
 | cc-restart-burning | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart while the starbase burns: 0x39 then 0x14 for it on both, gone from both screens at once, one new starbase |
 | cc-restart-living | MODE-05 | 2026-12-28 | 49478e9 m2m5 e5e9d26cbb11 | Inconclusive | Restart with the starbase unharmed: 0x39 then 0x14 for it on both, one new starbase |
 | la-newcomer-mission5 | MODE-08 | 2026-12-28 | cea821e next a0cc9877c952 | Inconclusive | A newcomer 26 s after the restart, torpedoes and pulses flying: every number told once, torpedoes in the unused seat's range, all received, the starbase's hull the same on both screens and still falling. One run, ours only |
 | la-newcomer-mission1 | MODE-08 | 2026-12-28 | cea821e next a0cc9877c952 | Inconclusive | As newcomer-mission5 in Mission1: every number told once, all torpedoes received. One run, ours only |
+| world-s1-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s2-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s3-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s4-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s5-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | ours: one new ship thrown on one screen for 71 s; original: none |
+| world-s6-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s7-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s8-deaths | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s1-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s2-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s3-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s4-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s5-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| world-s6-match | SPAWN-09 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
