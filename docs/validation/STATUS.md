@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**59 of 344 checks are closed.** 459 runs are on record.
+**59 of 344 checks are closed.** 486 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 11 | 57 |  | 24 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 14 | 20 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 59 | 23 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 2 | 31 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 1 | 32 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **130** | **152** | **9** | **36** | **2** | **1** | **10** | **4** |
+| **All** | **344** | **129** | **153** | **9** | **36** | **2** | **1** | **10** | **4** |
 
 ## Seen on a build, not fixed
 
@@ -181,6 +181,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-04 | Two attackers contribute unequal and fractional damage, victim repairs, third lands final hit | Three pairs (assist 1, read from the wire): two damagers, unequal shares, the victim an idle program that dies or leaves: the same credit on both servers (362-371 and 300-305), a death and no kill, also when the damaged ship only leaves. Not tried: repairs between the hits, a kill by the last hitter, the credit cap, teams. |  |
 | END-05 | Same-team direct hit, interception, ram, accidental splash and team kill | A teammate's direct hits and the team kill are as on the original (mates 3), and so is a ram between teammates (matesram 1, three pairs, read from the logs; the team totals go out in the other order, no effect). Not tried: interception, splash. |  |
+| END-06 | Contributor leaves, switches team, changes ship or dies before victim | Version 2 of contribdies and contribleaves, nine pairs each (three drawn, three undrawn, three at 4x; read from the wire). Damager dies first: same credit. Damager leaves first: the original credits them when the victim dies, ours did not; fixed on fix/leaver-credit and flown again, nine of nine. The version 1 pairs stay withdrawn. Not tried: changing team or ship first, team scores of one who left, a damager who returns before the death. |  |
 | END-07 | Reach finite score just below, exactly and just above threshold, repeat by kills | Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) |  |
 | END-08 | Force tie, reciprocal kills, score plus time expiry and empty team | Three pairs (tie 1, read from the wire): time runs out with nothing between the two: same end message (time), no winner from either. Whether both or one die in the ram is by chance on both. Not tried: two kills at once with a frag limit, score and time in one tick, an empty team. |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
@@ -282,23 +283,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| leave-rq2 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
-| leave-rq3 | JOIN-11 | 2026-12-28 | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
-| mf1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
-| mf2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
-| mf3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
-| mf4 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 15 steps, the first that differs is 'fire primary 1', 6 runs of the original |
-| mf5 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
-| mf6 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 15 steps, 6 runs of the original |
-| mg1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 18 steps, 3 runs of the original |
-| mg2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 18 steps, the first that differs is 'fire primary 1', 3 runs of the original |
-| mg3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 18 steps, the first that differs is 'fire primary 1', 3 runs of the original |
-| mh1 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
-| mh2 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 19 steps, the first that differs is 'fire primary 1', 3 runs of the original |
-| mh3 | FIRE-01 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
-| mi1 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
-| mi2 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire primary 1', 3 runs of the original |
-| mi3 | FIRE-02 | 2026-12-28 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 0', 3 runs of the original |
-| mj1 | FIRE-04 | 2026-12-28 | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire tertiary 1', 3 runs of the original |
-| mj2 | FIRE-04 | 2026-12-28 | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
-| mj3 | FIRE-04 | 2026-12-28 | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
+| drawn3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | drawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| drawn3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | drawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| undrawn1-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| undrawn1-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| undrawn1-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| undrawn2-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| undrawn2-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| undrawn2-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| undrawn3-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| undrawn3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | undrawn: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| undrawn3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | undrawn: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| fast1-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| fast1-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| fast1-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | fast: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| fast2-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| fast2-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| fast2-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | fast: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
+| fast3-damager-dies | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: the damager dies first, then the victim: the damager is credited the same on both (about 112) |
+| fast3-damager-leaves-before-fix | END-06 | 2026-12-28 | d2df0ab next2 6a8d48da74b1 | Inconclusive | fast: DIFFERENT: the damager leaves, then the victim dies: the original credits them (80-115), ours nobody |
+| fast3-damager-leaves-fixed | END-06 | 2026-12-28 | e0e4c86 leaver-credit 707011c15474 | Inconclusive | fast: with the fix (branch fix/leaver-credit) ours credits the one who left too (111-116) |
