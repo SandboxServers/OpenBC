@@ -16,6 +16,14 @@ static bc_log_level_t g_log_level = LOG_INFO;
 static FILE          *g_log_file  = NULL;
 static u32            g_start_time = 0;
 static u64            g_log_us = 0;
+static bc_log_hook_t  g_hook = NULL;
+static bc_log_level_t g_hook_level = LOG_QUIET;
+
+void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level)
+{
+    g_hook = hook;
+    g_hook_level = level;
+}
 
 u32 bc_ms_now(void)
 {
@@ -96,7 +104,14 @@ void bc_log_shutdown(void)
 
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
 {
-    if (level > g_log_level || level == LOG_QUIET) return;
+    if (level == LOG_QUIET) return;
+    if (g_hook && level <= g_hook_level) {
+        va_list told;
+        va_start(told, fmt);
+        g_hook(level, tag, fmt, told);
+        va_end(told);
+    }
+    if (level > g_log_level) return;
 
     u32 elapsed = bc_ms_now() - g_start_time;
     u32 ms  = elapsed % 1000;

@@ -1,5 +1,6 @@
 #include "openbc/torpedo_tracker.h"
 #include "openbc/movement.h"
+#include "openbc/telemetry.h"
 #include <string.h>
 #include <math.h>
 
@@ -69,6 +70,22 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
         t->guidance_left = t->guidance;
         t->max_turn = kind->max_angular_accel * BC_TORPEDO_TURN_FACTOR;
         mgr->count++;
+        t->trace = 0;
+        if (bc_tel_on) {
+            u64 cause;
+            u32 conn;
+            bc_tel_cause_get(&cause, &conn);
+            t->trace = cause ? cause : bc_tel_new_trace();
+            bc_tel_cause(t->trace, conn);
+            TEL("shot.launch", shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
+                TEL_N("net_type", t->net_type), TEL_S("kind", kind->name),
+                TEL_N("x", pos.x), TEL_N("y", pos.y), TEL_N("z", pos.z),
+                TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
+                TEL_N("speed", speed), TEL_N("damage", t->damage),
+                TEL_N("radius", t->damage_radius), TEL_N("lifetime", t->lifetime),
+                TEL_N("guidance", t->guidance));
+            bc_tel_cause(cause, conn);
+        }
         return i;
     }
     return -1; /* full */
@@ -114,10 +131,22 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
         bc_vec3_t point = t->pos;
         bool hit = meet && meet(t->shooter_slot, from, t->pos, &ship_id, &point,
                                 user_data);
+        if (bc_tel_on) {
+            bc_tel_cause(t->trace, 0);
+            TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
+                TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
+                TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
+                TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
+            if (hit || t->lifetime <= 0.0f)
+                TEL("shot.end", t->shooter_slot, TEL_N("id", i), TEL_N("hit", hit),
+                    TEL_N("ship", hit ? ship_id : -1), TEL_N("x", point.x),
+                    TEL_N("y", point.y), TEL_N("z", point.z));
+        }
         if (hit || t->lifetime <= 0.0f) {
             t->active = false;
             mgr->count--;
         }
         if (hit && on_hit) on_hit(t, ship_id, point, user_data);
+        if (bc_tel_on) bc_tel_cause(0, 0);
     }
 }
