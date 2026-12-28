@@ -34,12 +34,16 @@ check("by client and stage, without the state updates",
                        "ready": ["r 35"], "ready again": ["r 36"]}
       and got["Second"] == {"another comes": ["r 03"]})
 
-run = {"First": got["First"], "Second": got["Second"], "browser": [{"numplayers": "1"}],
+run = {"First": got["First"], "Second": got["Second"], "browser": [{"numplayers": "1"}] * 3,
        "replay": 0, "delivery recorded": True}
 check("a run is like itself", not differences(run, run))
 for key in ("First", "Second", "browser", "replay"):
     short = {k: v for k, v in run.items() if k != key}
     check(f"missing on both is not the same: {key}", differences(short, short))
+unready = {**run, "First": {"set up": got["First"]["set up"]}}
+check("no answer to ready on both is not the same", differences(unready, unready))
+silent = {**run, "browser": [{"numplayers": None}] * 3}
+check("nor an unanswered browser", differences(silent, silent))
 less = {**run, "First": {**got["First"], "ready again": []}}
 check("a message less is seen", differences(run, less))
 

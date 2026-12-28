@@ -27,6 +27,7 @@ from stock_world import Table                               # noqa: E402
 # When each thing is said, in seconds from the first client's arrival.
 SECOND_JOINS, SECOND_READY, SECOND_SHIP = 10, 16, 18
 FIRST_READY, FIRST_AGAIN, OVER = 30, 45, 60
+BROWSED = 3
 STAGES = (("set up", 0), ("another comes", SECOND_JOINS), ("ready", FIRST_READY),
           ("ready again", FIRST_AGAIN))
 READY = "2a20"
@@ -34,6 +35,22 @@ READY = "2a20"
 NOISE = (0x1C,)
 # What must be there on both sides before two runs can be called the same.
 NEEDED = ("First", "Second", "browser")
+
+
+def updates(record, seconds):
+    """The state updates Second's ship sent in its first seconds: (seconds after the ship,
+    message)."""
+    made, out = None, []
+    for when, way, host, _, data in wire_view.messages(os.path.join(record, "wire.tsv")):
+        if way != "C>S" or host != "127.0.0.2" or not data:
+            continue
+        if data[0] == 0x03 and made is None:
+            made = when
+        elif data[0] == 0x1C and made is not None and 0 < when - made <= seconds:
+            out.append((when - made, data.hex()))
+    if not out:
+        raise ValueError(f"{record} has no state updates of the second's ship")
+    return out
 
 
 def said(record):
@@ -52,13 +69,16 @@ def said(record):
     return answers["127.0.0.1"], answers["127.0.0.2"], ship
 
 
-def script(first, second, ship):
+def script(first, second, ship, speaks=()):
     """openbc-replay's input. A client arrives when its first line is due."""
     lines = [(0.0, 0, m) for m in first]
     lines += [(SECOND_JOINS, 1, m) for m in second]
     lines += [(SECOND_READY, 1, READY), (SECOND_SHIP, 1, ship),
               (FIRST_READY, 0, READY), (FIRST_AGAIN, 0, READY), (OVER, 0, "00")]
-    return "".join(f"{when:.3f}\tC>S\t{who}\tr\t{m}\n" for when, who, m in lines)
+    lines = [(when, who, "r", m) for when, who, m in lines]
+    lines += [(SECOND_SHIP + after, 1, "u", m) for after, m in speaks]
+    lines.sort(key=lambda line: line[0])
+    return "".join(f"{when:.3f}\tC>S\t{who}\t{how}\t{m}\n" for when, who, how, m in lines)
 
 
 def evened(data):
@@ -97,7 +117,10 @@ def heard(out):
 def scene(table, a):
     found = table.found
     with open(table.path("said.tsv"), "w", encoding="ascii", newline="\n") as f:
-        f.write(script(*said(a.record)))
+        speaks = (updates(a.record, OVER - SECOND_SHIP)
+                  if a.owner_speaks == "yes" else ())
+        found["owner speaks"] = len(speaks)
+        f.write(script(*said(a.record), speaks=speaks))
     replay = subprocess.Popen(
         [os.path.abspath(os.path.join(a.bin, "openbc-replay.exe")),
          "--join", f"127.0.0.1:{a.port}", "--in", table.path("said.tsv"),
@@ -132,6 +155,13 @@ def differences(stock, ours):
     lines += [f"{who}: how the messages came was not recorded"
               for who, run in (("original", stock), ("ours", ours))
               if not run.get("delivery recorded")]
+    # Without these the scene did not happen, however alike the two runs are.
+    for who, run in (("original", stock), ("ours", ours)):
+        if not run.get("First", {}).get("ready"):
+            lines.append(f"{who}: First was sent nothing at its ready")
+        counted = [s for s in run.get("browser", []) if s.get("numplayers") is not None]
+        if len(counted) != BROWSED:
+            lines.append(f"{who}: the server browser was not answered {BROWSED} times")
     for who in ("First", "Second"):
         for stage, _ in STAGES:
             a, b = stock.get(who, {}).get(stage, []), ours.get(who, {}).get(stage, [])
@@ -157,6 +187,8 @@ def main():
     ap.add_argument("--bin", default="build-win")
     ap.add_argument("--server", choices=("ours", "stock"))
     ap.add_argument("--record")
+    ap.add_argument("--owner-speaks", choices=("yes", "no"), default="no",
+                    help="the second's ship also sends its recorded state updates")
     ap.add_argument("--port", type=int, default=22101)
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--out")
