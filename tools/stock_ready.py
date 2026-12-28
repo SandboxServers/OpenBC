@@ -32,8 +32,10 @@ STAGES = (("set up", 0), ("another comes", SECOND_JOINS), ("ready", FIRST_READY)
 READY = "2a20"
 # Not compared: state updates, which go by the frame.
 NOISE = (0x1C,)
-# What must be there on both sides before two runs can be called the same.
-NEEDED = ("First", "Second", "browser")
+# What must be there on both sides before two runs can be called the same: each was sent
+# something when it should have been, and the server list answered all three times.
+NEEDED = (("First", "set up"), ("First", "ready"), ("Second", "another comes"))
+ASKED = 3
 
 
 def said(record):
@@ -124,8 +126,13 @@ def scene(table, a):
 
 
 def differences(stock, ours):
-    lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
-             for what in NEEDED if not run.get(what)]
+    lines = [f"{side}: {who} was sent nothing at \"{stage}\""
+             for side, run in (("original", stock), ("ours", ours))
+             for who, stage in NEEDED if not run.get(who, {}).get(stage)]
+    for side, run in (("original", stock), ("ours", ours)):
+        answers = run.get("browser") or []
+        if len(answers) != ASKED or any(x.get("numplayers") is None for x in answers):
+            lines.append(f"{side}: the server list did not answer {ASKED} times")
     lines += [f"{who}: the replay failed" for who, run in (("original", stock), ("ours", ours))
               if run.get("replay") != 0]
     # A replay from before it wrote this down says "-" for every message.
