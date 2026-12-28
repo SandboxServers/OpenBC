@@ -63,6 +63,30 @@ something has the whole screen or a presentation runs, or on battery; running fi
 finish (0 minutes: always work). The games run at below-normal priority (`priority`),
 silent and with their windows minimized; the windows are still there to be seen.
 
+## A server reached over ssh
+
+No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC
+opens a tunnel, so that a worker on the server asks its own 127.0.0.1.
+
+    python tools/farm/farm.py kit NAME --server --address 127.0.0.1 --out DIR --state S
+    python tools/farm/farm.py tunnel SERVER [SERVER ...] --state S     # keeps them open
+
+The games draw nothing and need no card. Without a logged-on user they run in a window
+station nobody sees; on this PC eight fights at once in such a station all flew. A server
+without a sound device or with less desktop memory has not been tried.
+
+A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) until
+`qualify` has trusted it for that speed, or drawn.
+
+## One copy of the game
+
+A worker keeps the game once, in its cache; each fight's lab links the files the game never
+writes and copies the rest (measured here: 18 labs, 28.9 GB as listed, 510 MB not linked,
+about 28 MB a seat). Cached files are unwritable, and are read again against their hashes
+at start and every `check_hours` while nothing flies; one that changed is fetched again. A
+disk without hard links is refused. Recordings are removed once the scheduler has them; a
+worker takes no more jobs while more than `max_results_gb` wait.
+
 ## This PC as a worker
 
     python tools/farm/farm.py local --state S --dir W --gate <shared folder>

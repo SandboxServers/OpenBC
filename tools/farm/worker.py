@@ -5,6 +5,7 @@ back. It opens no port. Everything it has is in one folder; deleting the folder 
 It runs what its scheduler sends, so whoever holds worker.key and can answer at the
 scheduler's address can run programs as this user.
 """
+import concurrent.futures
 import ctypes
 import glob
 import io
@@ -23,6 +24,7 @@ import zipfile
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
+AT_ONCE = 3             # requests for the game at the same time
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -125,6 +127,17 @@ def uptime_hours():
     return round(ctypes.windll.kernel32.GetTickCount64() / 3.6e6, 1)
 
 
+def nobody_can_sit_here():
+    """Session 0: services and ssh. Nobody's desktop is there to be in the way of, and
+    what Windows says about the screen there means nothing."""
+    if os.name != "nt":
+        return False
+    session = ctypes.c_uint32()
+    kernel32 = ctypes.windll.kernel32
+    return bool(kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))) \
+        and session.value == 0
+
+
 def busy_screen():
     """Somebody watches a full screen or presents, without touching anything."""
     if os.name != "nt":
@@ -155,6 +168,22 @@ def machine_info(folder):
             "uptime h": uptime_hours()}
 
 
+def links_work(folder):
+    one, two = os.path.join(folder, "link.a"), os.path.join(folder, "link.b")
+    try:
+        open(one, "w").close()
+        if os.path.exists(two):
+            os.remove(two)
+        os.link(one, two)
+        return True
+    except OSError:
+        return False
+    finally:
+        for path in (one, two):
+            if os.path.exists(path):
+                os.remove(path)
+
+
 def preflight(folder, config, game_mb=700):
     """(what keeps this machine from flying, what to know about it)."""
     wrong, notes = [], []
@@ -162,6 +191,8 @@ def preflight(folder, config, game_mb=700):
         wrong.append("the game runs on Windows only")
     elif sys.getwindowsversion().major < 10:
         wrong.append("Windows 10 or 11 is needed")
+    if not links_work(folder):
+        wrong.append("this disk has no hard links: every seat would be a full copy")
     free = shutil.disk_usage(folder).free / 1e9
     need = config["min_free_disk_gb"] + game_mb / 1000
     if free < need:
@@ -228,7 +259,8 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 DEFAULTS = {"slots": None, "drawn": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
-            "idle_minutes": 5, "gate": None, "priority": "below"}
+            "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
+            "check_hours": 6}
 
 
 class Worker:
@@ -239,6 +271,7 @@ class Worker:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
         self.delivering = None
+        self.checked, self.bad = 0, 0       # when the cache was last read; files found bad
         with open(self.path("worker.key"), encoding="ascii") as f:
             key = bytes.fromhex(f.read().strip())
         self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
@@ -283,19 +316,41 @@ class Worker:
             missing = {one: size for one, size in files.values()
                        if not self.store.has(one, size)}
             if missing:
+                # The list first, marked unfinished: what has come stays when the line
+                # breaks, and only the rest is asked for next time.
+                os.makedirs(os.path.dirname(known), exist_ok=True)
+                with open(known, "wb") as f:
+                    f.write(data)
+                open(known + ".partial", "w").close()
                 self.log(f"fetching {len(missing)} files, "
                          f"{sum(missing.values()) / 1e6:.0f} MB")
-            for batch in wire.batches(missing):
-                got = list(wire.unpack(self.scheduler.ask(
-                    "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
-                if [wire.sha(one) for one in got] != batch:
-                    raise Refused("the files are not the ones asked for")
-                for one in got:
-                    self.store.put(one)
+                self.download(wire.batches(missing))
             os.makedirs(os.path.dirname(known), exist_ok=True)
             with open(known, "wb") as f:
                 f.write(data)
+            if os.path.exists(known + ".partial"):
+                os.remove(known + ".partial")
         return files
+
+    def download(self, batches):
+        """A few requests at once; each batch is kept as soon as it has come."""
+        def one(batch):
+            got = list(wire.unpack(self.scheduler.ask(
+                "POST", "/v1/blobs", wire.canonical({"want": batch}), timeout=600)))
+            if [wire.sha(x) for x in got] != batch:
+                raise Refused("the files are not the ones asked for")
+            for x in got:
+                self.store.put(x)
+
+        with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+            waiting = [pool.submit(one, batch) for batch in batches]
+            try:
+                for done in concurrent.futures.as_completed(waiting):
+                    done.result()
+            except BaseException:
+                for left in waiting:
+                    left.cancel()
+                raise
 
     def unpack(self, kind, mark):
         """The folder with a bundle of programs or tools, made once."""
@@ -309,6 +364,29 @@ class Worker:
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
 
+    def check(self):
+        """Read every cached file again. The seats share the game's files, so one that was
+        written to is wrong for all of them: it and the labs go, and are fetched and made
+        anew. Call it only while nothing flies."""
+        bad = []
+        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            if wire.sha_file(blob) == os.path.basename(blob):
+                os.chmod(blob, 0o444)
+            else:
+                bad.append(blob)
+        if bad:
+            self.log(f"{len(bad)} cached files are not what they were: fetched again")
+            for lab in glob.glob(self.path("labs", "*")):
+                wire.remove_tree(lab)
+            for blob in bad:
+                wire.remove(blob)
+        self.checked, self.bad = time.time(), self.bad + len(bad)
+        return len(bad)
+
+    def waiting_mb(self):
+        return sum(os.path.getsize(x) for x in
+                   glob.glob(self.path("results", "*", "*.zip"))) / 1e6
+
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
@@ -318,9 +396,14 @@ class Worker:
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
             for old in made[keep:]:
-                shutil.rmtree(old, ignore_errors=True)
+                wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
+        for note in glob.glob(self.path("cache", "bundles", "*.partial")):
+            if time.time() - os.path.getmtime(note) < 7 * 86400:    # still being got
+                marks.add(os.path.basename(note)[:16])
+            else:
+                os.remove(note)
         used = set()
         for known in glob.glob(self.path("cache", "bundles", "*.json")):
             if os.path.basename(known)[:16] in marks:
@@ -329,7 +412,7 @@ class Worker:
                 os.remove(known)
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
             if os.path.basename(blob) not in used:
-                os.remove(blob)
+                wire.remove(blob)
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
@@ -338,7 +421,7 @@ class Worker:
         note = os.path.join(folder, "game.id")
         have = wire.read_json(note)
         if have != mark:
-            shutil.rmtree(folder, ignore_errors=True)     # our own copy, of another game
+            wire.remove_tree(folder)        # our own copy, of another game
 
         def shared(rel):        # what the game never writes, as tools/make_lab.py has it
             parts = rel.lower().split("/")
@@ -514,7 +597,7 @@ class Worker:
 
     def paused(self):
         """Why no new job is taken now, None if one may be. Running fights finish."""
-        if self.config["idle_minutes"]:
+        if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
                 return "somebody uses this machine"
@@ -527,6 +610,8 @@ class Worker:
             return "memory is short"
         if shutil.disk_usage(self.folder).free < self.config["min_free_disk_gb"] * 1e9:
             return "the disk is too full"
+        if self.waiting_mb() > 1000 * self.config["max_results_gb"]:
+            return "too many recordings wait to be handed over"
         return None
 
     def once(self):
@@ -543,6 +628,8 @@ class Worker:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
+        if not self.running and time.time() - self.checked > 3600 * self.config["check_hours"]:
+            self.check()
         why = self.paused()
         drawn = sum(r["draw"] for r in self.running.values())
         free = 0 if why else self.config["slots"] - (len(self.running) - drawn)
@@ -551,7 +638,7 @@ class Worker:
                 "free": max(0, min(free, MOST - len(self.running))),
                 "free drawn": max(0, free_drawn), "running": [*self.running, *waiting],
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
-                         "paused": why}}
+                         "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
             if ident in self.running:

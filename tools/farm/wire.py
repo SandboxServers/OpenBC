@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import time
 
 # The house's own networks and this PC. Nothing else is talked to or listened to.
@@ -271,9 +272,33 @@ def manifest(data, mark):
     return files
 
 
+def remove(path):
+    """Delete a file, also one that was made unwritable."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, 0o644)
+        os.remove(path)
+
+
+def remove_tree(folder):
+    """Delete a folder of ours with whatever is unwritable in it. Gone or partly left."""
+    def again(function, path, _):
+        try:
+            os.chmod(path, 0o755)
+            function(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(folder, onexc=again)
+    else:
+        shutil.rmtree(folder, onerror=again)
+
+
 def place(store, files, folder, shared=lambda rel: False):
-    """Put a bundle's files into a folder. A shared one is linked to the store, for those
-    that are never written to; every other is copied anew."""
+    """Put a bundle's files into a folder. A shared one is linked to the store and made
+    unwritable, for those that are never written to; every other is copied anew. A file
+    system without links is an error, not a reason to fill the disk with copies."""
     for rel, (mark, size) in files.items():
         target = inside(folder, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -282,12 +307,10 @@ def place(store, files, folder, shared=lambda rel: False):
             if os.path.exists(target):
                 if os.path.samefile(source, target):
                     continue
-                os.remove(target)
-            try:
-                os.link(source, target)
-                continue
-            except OSError:         # a file system without links
-                pass
+                remove(target)
+            os.chmod(source, 0o444)
+            os.link(source, target)
+            continue
         shutil.copyfile(source, target)
 
 

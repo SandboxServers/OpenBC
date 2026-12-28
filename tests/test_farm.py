@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
 with a stand-in for the fight runner."""
+import glob
 import json
 import os
 import shutil
@@ -219,7 +220,7 @@ class Round:
         self.server.server_close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def join(self, name="kitchen"):
+    def join(self, name="kitchen", newcomer=False):
         kit = farm.make_kit(self.state, name, "127.0.0.1", self.port, 1, self.tmp)
         folder = os.path.join(self.tmp, name)
         os.makedirs(folder)
@@ -229,6 +230,7 @@ class Round:
                                            "min_free_disk_gb": 0, "slots": 2}) == 0
         finally:
             worker.preflight = look
+        self.farm.machines[name]["newcomer"] = newcomer
         return folder, kit
 
     def submit(self, *jobs, pin=None, tag="t"):
@@ -507,6 +509,148 @@ def test_tools_have_what_runners_read():
     files = farm.tools_files(ROOT)
     for name in ("tools/stock_world.py", "manifests/vanilla-1.1.json"):
         assert name in files, name
+
+
+def test_shared_files():
+    """One copy on disk, unwritable, and read again: what was changed is fetched anew."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 0, "running": []}))
+        game = r.marks["game"]
+        one, two = w.lab(40, game), w.lab(41, game)
+        files = [os.path.relpath(os.path.join(p, n), one)
+                 for p, _, names in os.walk(one) for n in names]
+        linked = [f for f in files if os.stat(os.path.join(one, f)).st_nlink > 1]
+        assert linked and all(os.path.samefile(os.path.join(one, f), os.path.join(two, f))
+                              for f in linked)
+        target = os.path.join(one, linked[0])
+        assert not os.stat(target).st_mode & 0o222
+        assert w.check() == 0
+        os.chmod(target, 0o644)
+        with open(target, "ab") as out:
+            out.write(b"changed")
+        assert w.check() == 1 and w.bad == 1 and not os.path.exists(one)
+        again = w.lab(40, game)
+        assert os.path.getsize(os.path.join(again, linked[0])) > 0 and w.check() == 0
+        wire.remove_tree(again)
+        assert not os.path.exists(again)
+        w.tidy(keep=0)
+        assert worker.links_work(folder)
+
+
+def test_tunnel():
+    line = farm.tunnel_command("a-server", 22190)
+    assert line[-2:] == ["127.0.0.1:22190:127.0.0.1:22190", "a-server"]
+    for host in ("-oProxyCommand=calc", "a b", "", "a;b"):
+        assert raises(farm.tunnel_command, host, 1), host
+    with tempfile.TemporaryDirectory() as tmp:
+        began = []
+
+        def command(host, port):
+            began.append(host)
+            return [sys.executable, "-c", "import time; time.sleep(60)"]
+
+        t = threading.Thread(target=farm.tunnel, args=(tmp, ["one"], 1, command))
+        t.start()
+        time.sleep(2)
+        open(os.path.join(tmp, "tunnel.stop"), "w").close()
+        t.join(20)
+        assert not t.is_alive() and began == ["one"]
+
+
+def raises_os(call, *args):
+    try:
+        call(*args)
+    except OSError:
+        return True
+    return False
+
+
+def test_newcomer():
+    with Round() as r:
+        folder, _ = r.join(newcomer=True)
+        r.submit({})
+
+        def given():
+            return [j["id"] for j in r.farm.poll("kitchen", {"free": 2, "running": [],
+                                                             "fields": wire.FIELDS})["jobs"]]
+
+        assert given() == [], "not qualified, not addressed to it"
+        r.submit({}, pin="kitchen", tag="mine")
+        assert given() == ["mine-0"]
+        wire.write_json(os.path.join(r.state, "machines.json"),
+                        {"kitchen": {"qualified": {"1": {"when": 1}}}})
+        assert given() == ["t-0"]
+
+
+def test_newcomer_late_result_and_older_machine():
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "machines.json"), {"old": {"paired": 1}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        assert f.machines["old"]["newcomer"]
+        f.add({"job": dict(JOB), "name": "a", "pin": None})
+        f.queue["j1-0"]["had"] = ["old"]        # given to it before this was asked
+        assert f.may_send("old", "j1-0") is None
+
+
+def test_restart_keeps_leases():
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "queue.json"), {"j1-0": {
+            "job": dict(JOB), "name": "a", "state": "leased", "worker": "w", "heard": 0,
+            "lost": 0, "had": ["w"], "note": "", "pin": None}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        f.expire()
+        assert f.queue["j1-0"]["state"] == "leased"
+
+
+def test_cut_line():
+    """Half a download, then the line breaks and the cache is tidied: only the rest is
+    fetched the next time."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        game = wire.Store(os.path.join(r.state, "store")).add(
+            {f"dedi/data/{i}": b"file %d" % i for i in range(5)})
+        asked, real = [], w.scheduler.ask
+        cut = [True]
+
+        def ask(method, path, body=b"", **more):
+            if path == "/v1/blobs":
+                want = json.loads(body)["want"]
+                if cut[0] and asked:
+                    raise ConnectionResetError("cut")
+                asked.append(want)
+            return real(method, path, body, **more)
+
+        w.scheduler.ask = ask
+        keep, wire.BATCH_FILES = wire.BATCH_FILES, 1
+        once, worker.AT_ONCE = worker.AT_ONCE, 1
+        try:
+            assert raises_os(w.fetch, game)
+            came = len(asked)
+            assert came == 1
+            w.tidy()
+            cut[0] = False
+            files = w.fetch(game)
+        finally:
+            wire.BATCH_FILES, worker.AT_ONCE = keep, once
+        wanted = [one for batch in asked for one in batch]
+        assert len(wanted) == len(set(wanted)) == len({one for one, _ in files.values()})
+        assert not glob.glob(w.path("cache", "bundles", "*.partial"))
+
+
+def test_server_kit():
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "boot"))
+        with open(os.path.join(tmp, "boot", "python.zip"), "wb") as f:
+            f.write(b"x")
+        for server in (True, False):
+            path = farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp, server=server)
+            assert farm.read_kit(path).get("server") == ("1" if server else None)
+        kit = farm.read_kit(farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp,
+                                          settings={"slots": 5, "drawn": None}))
+        assert kit["slots"] == "5" and "drawn" not in kit
 
 
 def test_pool_needs_an_owner():
