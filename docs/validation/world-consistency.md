@@ -52,9 +52,16 @@ then. Most of ours are of old builds: the counts are not a comparison of today's
   new ship both have number 0x4000003F. The host lists only the starbase under it, the
   player's own game only its ship, so for the rest of the run nobody else sees that
   player and the player does not see the starbase. None of our 17.
-- **A newcomer nobody sees (seen on ours; not yet tried on the original).** A player who
-  takes a seat gets that seat's numbers. While a game still has the last ship's wreck
-  under a number, it never lists the newcomer's ship, also after the wreck is gone
-  (`la1-torpedolate-ours-client`, 38 s, until the restart; the newcomer was a bot).
+- **A newcomer nobody sees (both).** A player who takes a seat gets that seat's numbers.
+  While a game still has the last ship's wreck under a number, it never lists the
+  newcomer's ship, also after the wreck is gone: see
+  [original-defects.md](original-defects.md) and the scenes `takeover` and `takeoverlate`.
+
+## The grader
+
+`stock_controls.py --compare` runs this check on every run it is given. It can only take a
+match away (INCONCLUSIVE): when a run has no records, when something judged on the
+original was never looked at on ours (facing aside, our track has none), or when ours
+disagreed for longer than 1.5 times the original's longest plus 3 s.
 - **Turning is shown late (both).** A turning ship's facing on another screen trails the
   owner's by several seconds, up to 100 degrees and more, for up to about 15 s.
