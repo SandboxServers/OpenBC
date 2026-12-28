@@ -403,6 +403,32 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "drain": [{
+    "version": 1,
+    "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "draws": 1}, "limits": {"survey": 5}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded here: the figures are held against each other by tools/power_rates.py.",
+    "steps": [
+      {"do": "power Impulse_Engines 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Torpedoes 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Disruptor_Cannons 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Disruptor_Beams 125", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "do hold", "watch": 300, "answer": "ordered", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Impulse_Engines 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Sensor_Array 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Shield_Generator 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Torpedoes 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Disruptor_Cannons 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "power Disruptor_Beams 25", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "do hold", "watch": 90, "answer": "ordered", "look": "gear", "events": []}
+    ]
+  }],
   "arcs": [{
     "version": 1,
     "about": "A Sovereign holds its phasers on a Galaxy while it turns, then while the Galaxy flies round it: which banks fire, and when. Both players write it down at every tick.",
