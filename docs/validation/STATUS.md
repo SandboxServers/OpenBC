@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**7 of 340 checks are closed.** 249 runs are on record.
+**7 of 340 checks are closed.** 264 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 22 | 9 | 2 | 1 |  |  | 1 |
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
-| M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |
+| M3 Ship simulation | 37 | 18 | 17 | 2 |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **253** | **77** | **5** | **2** | **1** |  | **2** |
+| **All** | **340** | **249** | **81** | **5** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
@@ -35,7 +35,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | 6b8203d | Before 6b8203d ours treated every viewer alike. Now the own ship is at the full rate and a viewer without a ship is told nothing until the next spawn. A player's target is left out on purpose: the original's host never learns it. To do: paired runs with a third player, a shipless one and a target chosen but not shot at | #210 |
 | REPAIR-04 | Disable, damage, depower and restore repair facilities during work | bd6f8d6 | Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring | #222 |
 | REPAIR-07 | Hurt a hull a little, stop firing and watch it for a minute, with and without other damaged systems | bd6f8d6 | Before bd6f8d6 the hull came before most systems in the list of repairs; nacelles could not be hurt before 6e85cbf. To do: repeat the shield scene's last minute, where ours recovered from 92.2 to 93.3 percent and the original ended at 91.4 to 92.2 |  |
-| SHIELD-07 | Drain two facings, then lower shields for 20 s, and repeat with a 20 s cloak, reading both batteries | bd6f8d6 | Before bd6f8d6 lowered shields filled from the backup battery only and cloaked ones not at all. Now as in the reference. To do: paired runs reading both batteries | #223 |
+| SHIELD-07 | Drain two facings, then lower shields for 20 s, and repeat with a 20 s cloak, reading both batteries | bd6f8d6 | Before bd6f8d6 lowered shields filled from the backup battery only and cloaked ones not at all. Now as in the reference. To do: paired runs reading both batteries. A drained facing with the shields lowered for 20 s and more: it fills as with the shields raised and comes up at the same level, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: two facings, the same under a cloak, both batteries read, which battery pays | #223 |
 | BEAM-07 | Hold the beam of each ship on a Sovereign from behind and from the side | 6e85cbf | Before 6e85cbf every beam hit had a radius of 0.25 and the Sovereign's aft tubes fell to 17 to 24 percent, where the original keeps them whole (k runs). Each bank now has its script's radius. To do: paired runs that look at the systems, which no scene's verdict does yet | #219 |
 | DAMAGE-08 | Hit the hull next to a system that lies outside the model, such as the Sovereign's Aft Tractor 1 | 6e85cbf | Before 6e85cbf a system outside the hull was tested where it is listed; the original moves the point to the hull, and so loses the Sovereign's Aft Tractor 1. To do: paired runs that look at the systems | #219 |
 
@@ -94,7 +94,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
+| POWER-05 | Switch off at 75 percent, change allocation while off, then restore and join | Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports |  |
 | REPAIR-03 | Promote waiting job, demote active one, repeat during completion | test_registry: a waiting job goes first, one being worked on last. Not compared with the original |  |
+| SHIELD-03 | Drain one then all faces, vary generator condition, power and continued fire | One facing drained, watched filling at 100, 0 and 75 percent generator power: facing values the same while it fills, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: all faces, a damaged generator, continued fire, the rate of each facing |  |
+| SHIELD-06 | Late join with one face breached and another charging | Somebody joins while a drained facing is charging, shields lowered: the newcomer sees the same facing values and switch state, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: a breached face, the quantization read off the wire |  |
+| SHIELD-08 | Join while a ship has its shields lowered, then raise them with no power given to them | Somebody joins while the shields are lowered, then they are raised: the newcomer sees the same facing before and after, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: raising them with no power given (50 percent was set) |  |
 | CLOAK-01 | Engage from raised and lowered shields, attempt on incapable ship | Engage and disengage with shields up: cloak state the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: from lowered shields, on a ship that cannot cloak. Engaged with shields lowered and raised, asked of a ship without a device: cloak state and power settings the same on both screens; the Sovereign has no cloak on either, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The other ship's lock on it goes when it cloaks and is back after the decloak, the same in those runs. To do: the shields going down themselves |  |
 | CLOAK-02 | Toggle during both transitions and repeat rapidly when cooldown ends | Reversed while engaging and again straight after: every reversal taken and the final state the same on both screens, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: toggling during the decloak, and repeats at the moment the cooldown ends |  |
 | CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after. Primary fire from the decloak on: the phasers take the same from the other ship's shield, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: the other weapon groups, the earliest legal shot, raising shields after |  |
@@ -143,23 +147,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| cn2-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn3-cloaks | CLOAK-06 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The newcomer sees the same cloak state, gear and health, also after the decloak |
-| cn1-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn2-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| cn3-cloaks | CLOAK-08 | 2026-12-28 | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Shield power is 100 percent afterwards on the owner's screen and the observer's |
-| q8-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q9-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| q10-status | HOST-05 | 2026-12-28 | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| s1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| s2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| s3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| k1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| k2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| k3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| u1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | u2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | u3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | q8-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q9-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
 | q10-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
+| rf1-recharge | SHIELD-03 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Facing values the same while it fills |
+| rf2-recharge | SHIELD-03 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Facing values the same while it fills |
+| rf3-recharge | SHIELD-03 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
+| rf1-recharge | SHIELD-06 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing values and switch state |
+| rf2-recharge | SHIELD-06 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing values and switch state |
+| rf3-recharge | SHIELD-06 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
+| rf1-recharge | SHIELD-07 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | It fills as with the shields raised and comes up at the same level |
+| rf2-recharge | SHIELD-07 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | It fills as with the shields raised and comes up at the same level |
+| rf3-recharge | SHIELD-07 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
+| rf1-recharge | SHIELD-08 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing before and after |
+| rf2-recharge | SHIELD-08 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing before and after |
+| rf3-recharge | SHIELD-08 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
+| rf1-recharge | POWER-05 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Switch state and settings the same on both screens, the newcomer's too; raising sets 100 |
+| rf2-recharge | POWER-05 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Switch state and settings the same on both screens, the newcomer's too; raising sets 100 |
+| rf3-recharge | POWER-05 | 2026-12-28 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Switch state and settings the same on both screens, the newcomer's too; raising sets 100 |
