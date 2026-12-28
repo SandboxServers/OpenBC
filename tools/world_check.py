@@ -35,7 +35,7 @@ EDGE = 3.0                  # seconds at a ship's beginning and end in which it 
 SAME_CYCLE = 0.05           # seconds; lines this close were written in one go
 # How many systems the pilot lists for a ship of each type flown in the scenes, measured
 # from the recordings (every one of some 300,000 samples), and the shield faces.
-WHOLE = {3: 34, 5: 33, 7: 24}
+WHOLE = {3: 34, 5: 33, 6: 16, 7: 24}
 FACES = 6
 PART_LINES_LOST = 0.02      # of a record's samples may lack them: a log cut mid-write
 FRESH_ROW = 3.0             # seconds; older, a game is no longer listing ships
