@@ -520,6 +520,9 @@ def run(a):
             elif words[0] == "ship":        # ship NAME N: what to take at the next menu
                 sides[words[1].lower()].order(ship=int(words[2]))
                 answer = "ordered"
+            elif words[0] == "team":        # team NAME N: whose side at the next menu
+                sides[words[1].lower()].order(team=int(words[2]))
+                answer = "ordered"
             elif words[0] == "knock":       # knock NAME: try to come in, and go again
                 name = words[1]
                 game = start(stock_lab.client(
