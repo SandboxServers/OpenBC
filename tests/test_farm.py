@@ -1512,16 +1512,20 @@ def test_leftovers():
         finally:
             child.kill()
             child.wait()
-        # Ports: the seat's own, a spare when somebody has it, and no spare given twice.
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.bind(("127.0.0.1", 22640 + 100))
-            first, second = who.take_port(140), who.take_port(141)
-            assert first in worker.SPARE_PORTS and first != 22740, first
-            assert second != first
-            assert who.take_port(140) != second
+        # Ports: the seat's own, a spare when somebody has it, and no spare given twice. Who
+        # holds what is made up: another test run beside this one has real ports too.
+        busy = {22740}
+        worker.port_free = lambda port: port not in busy
+        first, second = who.take_port(140), who.take_port(141)
+        assert first == worker.SPARE_PORTS[0] and second == 22741, (first, second)
+        assert who.take_port(140) == first
         assert sum("port 22740 is held" in x for x in said) == 1, said
         worker.port_free = lambda port: False
         assert who.take_port(142) is None
+        # And the real check sees a port somebody has.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 0))
+            assert not PORT_FREE(s.getsockname()[1])
         worker.port_free = others
 
 
