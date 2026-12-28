@@ -154,6 +154,18 @@ def lowered_starbase(data, copy, hull):
     return copy
 
 
+def link_faults(a):
+    """What --dup, --burst and --cut ask of the link, as slow_link.Link takes it."""
+    faults = {}
+    if getattr(a, "dup", 0.0):
+        faults["dup"] = a.dup / 100
+    if getattr(a, "burst", 1.0) > 1:
+        faults["burst"] = a.burst
+    if getattr(a, "cut", None):
+        faults["cut"] = a.cut
+    return faults
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -166,7 +178,11 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
-            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0)] if getattr(a, "lose", 0.0) else a.link, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
+            "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
+                     *([link_faults(a)] if link_faults(a) else [])]
+            if getattr(a, "lose", 0.0) or link_faults(a) else a.link,
+            "link seed": slow_link.SEEDS[getattr(a, "link_seed", 0)]
+            if a.link or getattr(a, "lose", 0.0) or link_faults(a) else None, "tap": a.tap, "minimized": a.minimize, "manual": a.manual,
             "client_scripts": " ".join(sorted(
                 {str(scripts_digest(os.path.join(a.lab, x, "scripts"))) for x in copies})),
             "locale": " ".join(str(x) for x in (*locale.getlocale(),
@@ -407,10 +423,13 @@ def run(a):
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
-        if a.link or a.tap or lose:             # the players go through it, the server not
+        faults = link_faults(a)
+        if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
-            links.append(slow_link.Link(link, a.port, *(a.link or (0, 0)), lose=lose / 100, record=path(
-                "wire.tsv") if a.tap else None).__enter__())
+            links.append(slow_link.Link(
+                link, a.port, *(a.link or (0, 0)), lose=lose / 100,
+                seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
+                record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
@@ -1263,6 +1282,14 @@ def main():
                     help="packets are this many ms late, not all equally, as on a network")
     ap.add_argument("--lose", type=float, default=0.0, metavar="PERCENT",
                     help="that many of the packets are lost, each way")
+    ap.add_argument("--dup", type=float, default=0.0, metavar="PERCENT",
+                    help="that many of the packets arrive twice")
+    ap.add_argument("--burst", type=float, default=1.0, metavar="PACKETS",
+                    help="with --lose: lost in runs of that many on average")
+    ap.add_argument("--cut", type=float, nargs=2, metavar=("AT", "SECONDS"),
+                    help="nothing gets through for so long, so long after the start")
+    ap.add_argument("--link-seed", type=int, default=0, choices=range(len(slow_link.SEEDS)),
+                    help="which recorded chances of the link; 0 is the control")
     ap.add_argument("--tap", action="store_true",
                     help="write down every packet, to wire.tsv, for wire_view.py")
     ap.add_argument("--port", type=int, default=PORT,
@@ -1294,8 +1321,8 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
-    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or a.manual or
-                                  a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.lose or link_faults(a) or
+                                  a.manual or a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
         ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
                  "without --link, --own-clock and --manual")
     if game_clock.SPEED != 1:       # an older helper would leave the games at 1
