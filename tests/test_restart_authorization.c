@@ -3,6 +3,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_state.h"
+#include "ship_systems.h"
 
 #include <string.h>
 
@@ -102,13 +103,14 @@ cleanup:
 static bool spawn_and_ask(bc_test_client_t *owner, bc_test_client_t *other,
                           i32 own_id, i32 asked_id, bool *answered)
 {
-    u8 blob[46], msg[64];       /* two empty names at the end */
+    u8 blob[256], msg[320];
     i32 cls = 0x00008008;
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
     memcpy(blob + 4, &own_id, 4);
     blob[8] = 3;
-    int len = bc_build_object_create_team(msg, sizeof(msg), 0, 0, blob, sizeof(blob));
+    int len = bc_build_object_create_team(msg, sizeof(msg), 0, 0, blob,
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     if (len <= 0 || !test_client_send_reliable(owner, msg, len)) return false;
     if (!saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 2000)) return false;
     test_client_drain(other, 300);

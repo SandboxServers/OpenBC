@@ -31,6 +31,10 @@ bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
 
 /* The part of a spawn message about the ship's systems: health, power, what is on.
  * ship is NULL for a new ship, with everything whole. Returns its length or -1. */
+/* Whether the state of a ship's systems, as a create carries it after the names, is
+ * all there for this class and every setting in it is one the game has. */
+bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len);
+
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls, u8 *buf, int size);
 

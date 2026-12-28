@@ -1880,6 +1880,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (names_anothers(peer_slot, payload, payload_len)) return;
+    /* A shot names its firer's player, who is scored for it: the sender, as every
+     * stock client says. */
+    if ((opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE) && payload_len > 5)
+        msg->payload[5] = (u8)bc_player_id_of(&g_player_ids, peer_slot);
 
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
@@ -2270,13 +2274,32 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                      "rejecting", peer_slot);
             break;
         }
-        if (have_ship_blob && g_registry_loaded) {
-            const bc_ship_class_t *asked =
-                bc_registry_find_ship(&g_registry, bhdr.species_id);
+        if (have_ship_blob) {
+            const bc_ship_class_t *asked = g_registry_loaded
+                ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+            /* Only a ship the game has: with no data, one of the game's own numbers.
+             * A mod's ship is in the server's data. */
+            if (g_registry_loaded ? !asked
+                                  : bhdr.species_id < 1 || bhdr.species_id > 45) {
+                LOG_WARN("cheat", "slot=%d chose species %d, which the game lacks, "
+                         "rejecting", peer_slot, bhdr.species_id);
+                break;
+            }
             if (asked && asked->server_only) {
                 LOG_WARN("cheat", "slot=%d chose a %s, which no player flies, rejecting",
                          peer_slot, asked->name);
                 break;
+            }
+            if (asked) {
+                /* The two names, found whole above, and then the systems */
+                int at = 3 + 44;
+                at += 1 + payload[at];
+                at += 1 + payload[at];
+                if (!bc_ship_spawn_state_is_sound(asked, payload + at, payload_len - at)) {
+                    LOG_WARN("cheat", "slot=%d ship created with systems a %s has not, "
+                             "rejecting", peer_slot, asked->name);
+                    break;
+                }
             }
         }
         if (header_ok) {
