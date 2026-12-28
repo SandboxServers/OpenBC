@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**3 of 340 checks are closed.** 109 runs are on record.
+**3 of 340 checks are closed.** 133 runs are on record.
 
 ## By milestone
 
@@ -10,20 +10,18 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 15 | 1 | 14 |  |  |  |  |  |
 | M1 Host compatibility | 35 | 29 | 5 |  |  |  |  | 1 |
-| M2 World consistency | 102 | 94 | 6 |  | 2 |  |  |  |
+| M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 6 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **279** | **53** | **1** | **4** | **1** |  | **2** |
+| **All** | **340** | **278** | **56** | **1** | **2** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
 | MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
-| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | 1b76482 | Ours does not tell a late joiner of torpedoes in flight; the reference sends them. From our code and the reference, not seen in a game | #211 |
-| SPAWN-05 | Join after repeated hull hits and during death | 1b76482 | Ours does not tell a late joiner of holes in a hull. From our code and the reference, not seen in a game | #212 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 1b76482 | Hull falls as on the original but the inside does not: in the full match d1 to d3, 29 s after the first attack the Sovereign's warp core is at 4 to 6 percent on the original and 20 to 25 on ours, and the first kill takes 31 to 32 s there and 79 to 82 s on ours (measured by Astra). Coarse hull shapes, which kept shots from the systems inside, were fixed before that build | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
 
@@ -31,6 +29,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| SPAWN-04 | Join during held beam, tractor, torpedo and pulse flight | 4d49f99 | Ours did not tell a late joiner of torpedoes in flight; it does now. In a game, join during torpedo fire: the original sends the joiner 1 to 2 torpedoes (three runs), ours 1 (one run); test torpedo_object_as_the_original. To do: repeated pairs, and held beam, tractor and pulse flight (fights-life) | #211 |
+| SPAWN-05 | Join after repeated hull hits and during death | 4d49f99 | Ours did not tell a late joiner of holes in a hull; it does now. In a game the original tells 36 holes in three runs of the scene holes, ours 32 to 35 in four counting runs; the difference is in how many shots landed before the join, not in what is kept. Not compared hole by hole. To do: that, a third smaller radius the original sent once, and a join during death (fights-life) | #212 |
 | VIEW-01 | Cross 170, 228 and 343 in both directions at just below, equal and above | 6b8203d | Before 6b8203d ours sent ten updates a second at every distance. Now a ship is told of less often from 170, 228 and 343 units on, as the original does (Astra counted 100, 50, 20 and 10 in 10 s on 1b76482). To do: paired runs against the original at and around the three distances | #210 |
 | VIEW-02 | Compare self, target, uninvolved distant third party, shipless and separate system | 6b8203d | Before 6b8203d ours treated every viewer alike. Now the own ship is at the full rate and a viewer without a ship is told nothing until the next spawn. A player's target is left out on purpose: the original's host never learns it. To do: paired runs with a third player, a shipless one and a target chosen but not shot at | #210 |
 | REPAIR-04 | Disable, damage, depower and restore repair facilities during work | bd6f8d6 | Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring | #222 |
@@ -78,6 +78,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
@@ -117,23 +118,23 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| c1-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| b2-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
-| c2-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
-| c2-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| b3-match | RUN-01 | 2026-12-27 | 884d789 (bin27) | Different | 26 steps, the first that differs is 'do attack until Beta'. All events as on the original. The ram is about 10 % harder, so Beta spins further and dies some 45 s later, with more points for the kill |
-| c3-ram | MOTION-07 | 2026-12-27 | 884d789 (bin27) | Matched | 6 steps. Within the limit, but about 2.4 points of hull harder in every pair: the host of the original brakes its copy of the rammer before the players notice the contact |
-| c3-late | JOIN-12 | 2026-12-27 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| m0-q1-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-q2-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-q3-time | END-16 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| lab11-1 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
-| lab11-2 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
-| m0-h1-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg1-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-h2-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg2-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-h3-hull | LAB-07 | 2026-12-27 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| m0-hneg3-hull | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| m0-neg2-shields | LAB-07 | 2026-12-27 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
-| lab11-3 | LAB-11 | 2026-12-27 | not applicable | Inconclusive | 10 reports a second, pauses 2.5 s at most; 2 of 24 rams with no hull lost |
+| d2-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Matched | 6 steps. |
+| d3-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Matched | 6 steps. |
+| n1-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Different | 6 steps, the first that differs is 'fly 0'. The ships' numbers after the rammer stops are not those of the original |
+| n3-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 6 steps. The original's own runs are too far apart in one step |
+| n4-ram | MOTION-07 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 6 steps. One original run lost no hull on the rammer, so the step is unclear |
+| e1-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| e2-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| e3-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| f1-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| f2-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| f3-arcs | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| m1-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
+| n1-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
+| n2-arcsbot | BEAM-02 | 2026-12-27 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
+| a1-deaths | END-13 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a1-frags | END-13 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
+| a2-deaths | END-13 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a2-frags | END-13 | 2026-12-27 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
+| a3-deaths | END-13 | 2026-12-27 | d751882 (bin26) | Matched | 7 steps. |
+| a3-frags | END-13 | 2026-12-27 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
