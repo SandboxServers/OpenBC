@@ -651,6 +651,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
+    bc_clear_seat_wreck(slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
