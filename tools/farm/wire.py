@@ -3,6 +3,8 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import glob
+import tempfile
 import hashlib
 import hmac
 import ipaddress
@@ -11,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import time
 
 # The house's own networks and this PC. Nothing else is talked to or listened to.
@@ -185,12 +188,15 @@ def canonical(value):
 
 
 def write_json(path, value):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path + ".new", "w", encoding="utf-8") as f:
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    # A staging file of this write's own: another writer of the same file has another.
+    handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
+    with open(handle, "w", encoding="utf-8") as f:
         json.dump(value, f, indent=1)
     for attempt in range(50):
         try:
-            os.replace(path + ".new", path)
+            os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
@@ -204,6 +210,23 @@ def read_json(path, default=None):
             return json.load(f)
     except FileNotFoundError:
         return default
+
+
+def trust_path(state, name, kind):
+    """One file for a machine and a kind of fight ("1", "4", "drawn"): farm.py qualify
+    writes it while the scheduler runs, and neither overwrites what the other wrote."""
+    return os.path.join(state, "trust", f"{name}.{kind}.json")
+
+
+def trusted(state, name, paired):
+    """{kind: what was said} for what this machine has qualified for since it was last
+    paired (paired: when; None for one that never was, this PC)."""
+    out = {}
+    for path in glob.glob(trust_path(state, glob.escape(name), "*")):
+        said = read_json(path)
+        if said and said.get("good") and said.get("paired") == paired:
+            out[os.path.basename(path).split(".")[1]] = said
+    return out
 
 
 class Store:
@@ -271,9 +294,33 @@ def manifest(data, mark):
     return files
 
 
+def remove(path):
+    """Delete a file, also one that was made unwritable."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, 0o644)
+        os.remove(path)
+
+
+def remove_tree(folder):
+    """Delete a folder of ours with whatever is unwritable in it. Gone or partly left."""
+    def again(function, path, _):
+        try:
+            os.chmod(path, 0o755)
+            function(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(folder, onexc=again)
+    else:
+        shutil.rmtree(folder, onerror=again)
+
+
 def place(store, files, folder, shared=lambda rel: False):
-    """Put a bundle's files into a folder. A shared one is linked to the store, for those
-    that are never written to; every other is copied anew."""
+    """Put a bundle's files into a folder. A shared one is linked to the store and made
+    unwritable, for those that are never written to; every other is copied anew. A file
+    system without links is an error, not a reason to fill the disk with copies."""
     for rel, (mark, size) in files.items():
         target = inside(folder, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -282,12 +329,10 @@ def place(store, files, folder, shared=lambda rel: False):
             if os.path.exists(target):
                 if os.path.samefile(source, target):
                     continue
-                os.remove(target)
-            try:
-                os.link(source, target)
-                continue
-            except OSError:         # a file system without links
-                pass
+                remove(target)
+            os.chmod(source, 0o444)
+            os.link(source, target)
+            continue
         shutil.copyfile(source, target)
 
 
