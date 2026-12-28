@@ -828,6 +828,37 @@ TEST(a_number_given_again_has_no_old_entry)
     ASSERT(!g_gone_scores[BC_FIRST_PLAYER_ID].listed);
 }
 
+/* Damage done by a player who has left counts when the ship dies, as the original's
+ * script has it. */
+TEST(who_has_left_is_still_credited)
+{
+    one_ship();
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
+    memset(g_player_scores, 0, sizeof(g_player_scores));
+    g_game_ended = false;
+    g_team_mode = false;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    const i32 number = bc_player_id_take(&g_player_ids, 2, 0);
+    ASSERT(number > 0);
+    bc_player_id_take(&g_player_ids, 3, 0);
+    g_peers.peers[3].state = PEER_IN_GAME;
+    g_damage_ledger[1][2].hull_damage = 1000.0f;
+
+    bc_handle_peer_disconnect(2, false);
+    ASSERT_EQ(g_gone_scores[number].score, 0);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_gone_scores[number].score, 100);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE_CHANGE), 1);
+
+    /* Once only: the ship's account is closed with its death. */
+    ASSERT(g_gone_damage[1][number] == 0.0f);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -854,4 +885,5 @@ TEST_MAIN_BEGIN()
     RUN(leaving_after_the_round_is_over_is_still_a_death);
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
+    RUN(who_has_left_is_still_credited);
 TEST_MAIN_END()
