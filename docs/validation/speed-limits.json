@@ -43,5 +43,41 @@
  "leaving": {
   "speed": 4,
   "halt_ms": 1000
+ },
+ "cloakfire": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "alertburst": {
+  "speed": 4,
+  "halt_ms": 1250
+ },
+ "birdburst": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "repairs": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "drain": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "lowphasers": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "blindbeam": {
+  "speed": 4,
+  "halt_ms": 750
+ },
+ "cloakdamage": {
+  "speed": 4,
+  "halt_ms": 2500
+ },
+ "silentflight": {
+  "speed": 4,
+  "halt_ms": 750
  }
 }
