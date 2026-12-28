@@ -20,6 +20,7 @@ PROTON_URL=https://github.com/GloriousEggroll/proton-ge-custom/releases/download
 IMAGES="registry.gitlab.steamos.cloud/steamrt/steamrt4/platform:latest
 registry.gitlab.steamos.cloud/steamrt/4/platform:latest"
 DIR=${OPENBC_FARM_DIR:-$HOME/openbc-farm}
+DIR=${DIR%/}
 NAME=${OPENBC_CONTAINER:-openbc-farm-worker}
 W=$DIR/data/w
 
@@ -60,6 +61,21 @@ check() {
         command -v "$tool" >/dev/null || die "$tool is needed"
     done
     docker info >/dev/null 2>&1 || die "this user may not use docker"
+}
+
+# Ours to write into and to take away: marked so, or a worker was set up in it.
+marked() { [ -f "$DIR/.openbc-farm" ] || [ -f "$W/worker.json" ]; }
+
+# A container of our name that does not have our folder is somebody else's.
+own_container() {
+    local mounts
+    mounts=$(docker inspect --type container \
+        --format '{{range .Mounts}}{{.Source}}:{{.Destination}};{{end}}' "$NAME" 2>/dev/null) ||
+        return 0        # there is none
+    case ";$mounts" in
+        *";$DIR/data:/farm;"*) ;;
+        *) die "the container $NAME does not use $DIR: left alone" ;;
+    esac
 }
 
 # One of the join file's "rem key=value" lines.
@@ -144,6 +160,7 @@ join() {
 
 start() {
     [ -f "$W/worker.key" ] || die "not installed: linux.sh install join-NAME.cmd"
+    own_container
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     rm -f "$W/stop"
     worker "-d --init --restart unless-stopped --name $NAME" work --dir 'Z:\farm\w' >/dev/null
@@ -151,6 +168,9 @@ start() {
 }
 
 stop() {
+    own_container
+    # First: Docker would start a worker again as soon as it has stopped by itself.
+    docker update --restart no "$NAME" >/dev/null 2>&1 || true
     [ -d "$W" ] || return 0
     : > "$W/stop"       # the worker ends its fights; then nothing starts it again
     local i
@@ -170,14 +190,18 @@ status() {
 install() {
     [ $# -eq 1 ] && [ -f "$1" ] || die "linux.sh install join-NAME.cmd"
     check
+    [ ! -e "$DIR" ] || marked || [ -z "$(ls -A "$DIR" 2>&1)" ] ||
+        die "$DIR is there already and is not the farm's folder: left alone"
+    own_container
     # The fights' ports (see wire and worker): the container shares the host's network.
     if [ ! -f "$W/worker.key" ] && command -v ss >/dev/null &&
             ss -Hlunt 2>/dev/null | grep -qE ':22[67][0-9][0-9] '; then
         die "ports 22600-22799, which the games use, are in use here"
     fi
-    mkdir -p "$DIR/proton" "$DIR/data/pfx" "$DIR/data/steam" "$DIR/data/home" "$W"
-    chmod 700 "$DIR"
+    mkdir -p "$DIR"
     : > "$DIR/.openbc-farm"     # remove takes away only a folder with this
+    chmod 700 "$DIR"
+    mkdir -p "$DIR/proton" "$DIR/data/pfx" "$DIR/data/steam" "$DIR/data/home" "$W"
     : > "$W/link.a"
     ln -f "$W/link.a" "$W/link.b" 2>/dev/null || die "$DIR: a disk without hard links"
     rm -f "$W/link.a" "$W/link.b"
@@ -194,7 +218,7 @@ install() {
 
 remove() {
     check
-    [ ! -e "$DIR" ] || [ -f "$DIR/.openbc-farm" ] || [ -f "$W/worker.json" ] ||
+    [ ! -e "$DIR" ] || marked ||
         die "$DIR does not look like the farm's folder: left alone"
     local image=""
     [ ! -s "$DIR/image.name" ] || image=$(cat "$DIR/image.name")

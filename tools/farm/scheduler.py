@@ -128,6 +128,7 @@ class Farm:
             # What the machine of this name had qualified for is not this one's.
             for old in glob.glob(wire.trust_path(self.folder, name, "*")):
                 os.remove(old)
+            discard(self.path("keys", name + ".local"))     # nor is it this PC's worker
             # Until it has qualified for a kind of fight it gets only jobs for it by name.
             self.machines[name] = {"paired": int(time.time()), "newcomer": True}
             self.save_machines()
