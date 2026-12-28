@@ -598,12 +598,17 @@ def run(a):
         if about["speed"]:
             about["not judged"] = unjudged
             about["kept up"] = not slow and len(timed) > len(unjudged)
+            why = outside_limit(about)
+            about["within limit"] = why is None
+            if why:
+                print(f"OUTSIDE ITS LIMIT: {why}")
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
             raise stopped
+    return about
 
 
 # Grading. Three things have to be right, and each is judged by itself: the run is valid,
@@ -1039,6 +1044,31 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
         yield events, numbers, path, evidence
 
 
+LIMITS = os.path.join(ROOT, "docs", "validation", "speed-limits.json")
+
+
+def outside_limit(about):
+    """Why a run faster than real time counts neither way, None if it counts (and for a
+    run at speed 1). Worked out from what was recorded and LIMITS, so a changed limit
+    holds for older runs too; the run's own "within limit" is not asked."""
+    speed = about.get("speed")
+    if not speed or str(speed) == "1":
+        return None
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene)
+    if not limit:
+        return f"scene '{scene}' has no limit for runs at speed"
+    if int(speed) > limit["speed"]:
+        return f"speed {speed}, and '{scene}' is shown to hold only up to {limit['speed']}"
+    halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    if not halts:
+        return "no halt was recorded, so none can be ruled out"
+    if max(halts) > limit["halt_ms"]:
+        return f"a game halted {max(halts)} ms, and '{scene}' allows {limit['halt_ms']}"
+    return None
+
+
 def compare(one, two, more=(), name=None, calibrate=False):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
@@ -1067,6 +1097,10 @@ def compare(one, two, more=(), name=None, calibrate=False):
               f"{len(drawn) - 1} runs of the original were drawn")
     if any(x.get("speed") and x.get("kept up") is not True for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
+    outside = [f"{run}: {why}" for run, x in zip(names, about)
+               if x and (why := outside_limit(x))]
+    if outside:
+        return refuse("outside its limit for speed, counts neither way: " + "; ".join(outside))
     for run, x in zip(names, about):
         if x and x.get("not judged"):
             print(f"note: {run}: in it too short a time to tell whether it kept up: "
@@ -1226,7 +1260,10 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
-    run(a)
+    about = run(a)
+    # 3: a run at speed that does not count, for whoever flies it to fly it again
+    if about["speed"] and not (about["kept up"] and about["within limit"]):
+        return 3
     return 0
 
 
