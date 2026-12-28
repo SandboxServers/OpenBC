@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**15 of 341 checks are closed.** 258 runs are on record.
+**15 of 341 checks are closed.** 264 runs are on record.
 
 ## By milestone
 
@@ -10,12 +10,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 8 |  | 6 |  |  |  |  |
 | M1 Host compatibility | 35 | 18 | 12 | 3 |  | 1 |  |  | 1 |
-| M2 World consistency | 102 | 16 | 86 |  |  |  |  |  |  |
+| M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 22 | 13 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 | 23 | 10 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 33 | 29 | 4 |  |  |  |  |  |  |
-| **All** | **341** | **172** | **151** | **6** | **6** | **2** | **1** |  | **3** |
+| **All** | **341** | **169** | **154** | **6** | **6** | **2** | **1** |  | **3** |
 
 ## Seen on a build, not fixed
 
@@ -102,6 +102,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
+| SPAWN-08 | Join while a ship enters, dies or exits between snapshot and ordinary forwarding | A newcomer who takes the seat of a player who just left, while that wreck is still on a screen, gets the same object number; that screen never lists the new ship, not even after the wreck is gone. Scene takeover: on the original 5 of 5 runs where the two overlapped (the original host does not list it either, and the newcomer's self-destruct then gives no new ship) and 4 of 4 visible where the wreck was gone first; ours 3 of 3 invisible with an overlap, and self-destruct gives a visible ship (differs, in the player's favour). takeoverlate (20 s later): visible 3 of 3 on both. The wreck stayed 5 to 16 s. Not tried: whether the unseen ship can hit others; a third watcher; a join while somebody dies or enters. Not changed: a remedy would be a wanted difference, for Steve to decide |  |
+| SPAWN-09 | Respawn same and different hulls immediately and after delay | A new ship that appears on a wreck a screen still holds is thrown off on that screen for the rest of its life, on both (8 runs each of the recordings with more than 40 units for 20 s or more); per respawn in scenes flown on both, a client's copy flew off 3 times in 2,448 on the original and 10 in 2,714 on ours (old builds among them), too few to call a difference. Identity: after a restart in scene starbase the original gives the new starbase and the first player's new ship one number (5 of 14 runs; ours 0 of 17; original-defects.md). To do: repeated respawns with today's server, different hulls, delays |  |
+| MOTION-04 | Fly circles, sharp turns and abrupt stops, then stop sending input | tools/world_check.py holds owner, host and observer against each other over 2,113 recorded runs: see docs/validation/world-consistency.md. Both servers show another ship's turning seconds late. Not yet paired on flights made for it, with today's server, or for hit location |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
@@ -230,12 +233,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| s2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| s3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| k1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| k2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| k3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| u1-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | u2-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | u3-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
 | q8-rules | HOST-08 | 2026-12-28 | 2b93227 | Matched | fraglimit -2 from both |
@@ -250,3 +247,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | t2-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
 | t3-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
 | t4-takeover | JOIN-03 | 2026-12-28 | 31c0e1b | Matched | count 1 then 0 on both |
+| world-t1-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
+| world-t1-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
+| world-t2-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: wreck still there when the newcomer's ship came, and it was never listed |
+| world-t2-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
+| world-t3-takeover | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
+| world-t3-takeoverlate | SPAWN-08 | 2026-12-28 | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |

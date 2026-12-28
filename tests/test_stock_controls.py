@@ -10,6 +10,7 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import scenes  # noqa: E402
 import stock_controls  # noqa: E402
+import test_world_check  # noqa: E402
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
@@ -27,7 +28,7 @@ def play(name):
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
-        if words[0] == "join":
+        if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.remove(words[1])
@@ -84,7 +85,8 @@ def play(name):
     return steps
 
 
-def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1):
+def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
+            world=None):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -92,6 +94,9 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
         paths = [os.path.join(folder, str(i)) for i in range(len(runs))]
         for i, (path, steps) in enumerate(zip(paths, runs)):
             os.mkdir(path)
+            seen = world(i) if world else {}            # what every screen listed
+            if seen is not None:
+                test_world_check.run(path, **seen)
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
@@ -402,8 +407,9 @@ class Game:
         return "done"
 
 
-def recorded():
-    """run.json of a run with such games instead of the real ones, and what it did."""
+def recorded(speed=1, slow=None):
+    """run.json of a run with such games instead of the real ones, and what it did. At a
+    speed the games write how many pictures they handed over, slow half of what they should."""
     class Clock:
         time = staticmethod(lambda: Game.clock)
 
@@ -413,15 +419,27 @@ def recorded():
     lab, real, games = stock_controls.stock_lab, stock_controls.time, []
     clock = stock_controls.game_clock
     ticks = clock.now, clock.sleep
+    environment = dict(os.environ)
 
     def make(role, **orders):
         games.append(Game(role, **orders))
+        name = orders.get("name", role).lower()
+        games[-1].frames = os.path.join(out, name + ".frames")
+        with open(games[-1].frames, "w", encoding="ascii") as f:
+            f.write("1000\t%d\n" % (32 if name == slow else 64) * 9)
         return games[-1]
     kept = lab.dedi, lab.client
     with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "out")
         sys.argv = ["", folder, "--server", "stock", "--scene", "shields", "--out", out]
+        if speed != 1:
+            helper = os.path.join(folder, "openbc-clock.dll")
+            with open(helper, "wb") as f:
+                f.write(b"OPENBC_GAME_SPEED OPENBC_NO_DRAW")
+            sys.argv += ["--launcher", os.path.join(folder, "openbc-play.exe")]
+            os.environ["OPENBC_NO_DRAW"] = "64"
         try:
+            clock.SPEED = speed
             stock_controls.time = Clock
             clock.now, clock.sleep = Clock.time, Clock.sleep
             lab.dedi = lambda *_, **orders: make("dedi", **orders)
@@ -431,6 +449,9 @@ def recorded():
         finally:
             stock_controls.time = real
             clock.now, clock.sleep = ticks
+            clock.SPEED = 1
+            os.environ.clear()
+            os.environ.update(environment)
             lab.dedi, lab.client = kept
         steps, about = stock_controls.load(out)
     return [s["what"] for s in steps], about, [g.orders for g in games]
@@ -473,6 +494,22 @@ def main():
         said = []
         compare("shields", SHIELDS, SHIELDS, about=record(**changes), said=said, line=0)
         check("drawn against undrawn is said", said[0].startswith("note: drawn and"), noted)
+    lost = test_world_check.spoil("alpha", test_world_check.BETA, 10, 30,
+                                  at=(900.0, 15.0, 0.0))
+    for name, world, want in (
+            ("ours alone saw a ship elsewhere", {1: {"change": lost}}, INCONCLUSIVE),
+            ("and so did the original, as long",
+             {0: {"change": lost}, 1: {"change": lost}}, MATCHED),
+            ("ours has no host to hold hull against",
+             {1: {"views": ("alpha", "beta")}}, INCONCLUSIVE),
+            ("a run of ours without records of what was seen", {1: None}, INCONCLUSIVE),
+            ("nor one of the original", {2: None}, INCONCLUSIVE),
+            ("nobody has them", {0: None, 1: None, 2: None, 3: None}, INCONCLUSIVE)):
+        check(name, compare("shields", SHIELDS, SHIELDS,
+                            world=lambda i, w=world: w.get(i, {})), want)
+    check("what was seen takes no difference away",
+          compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
+                  world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
     for name, versions in scenes.SCENES.items():
         run = play(name)
         check(f"{name}: all that has to happen does", compare(name, run, run), MATCHED)
@@ -538,6 +575,11 @@ def main():
           {"beta": 30.0})
     check("of one nothing is known", slow({"alpha", "beta"}, {"alpha": 64.0}, 64),
           {"beta": None})
+    # and such a run is recorded to its end
+    for late, kept_up in ((None, True), ("beta", False)):
+        done, about, _ = recorded(4, late)
+        check("a run at speed is recorded, " + ("one game slow" if late else "all in time"),
+              (len(done), about.get("speed"), about.get("kept up")), (len(SHIELDS), 4, kept_up))
     # A game or server that does not close must not keep the others open (LAB-10)
     closed = []
 

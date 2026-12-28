@@ -986,5 +986,222 @@
       {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}
     ]
-  }]
+  }],
+ "takeover": [
+  {
+   "version": 1,
+   "about": "Somebody new comes as soon as a player has left, while the wreck still burns: can those already there see them, and does it end with their next ship (SPAWN-08, SPAWN-09).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -30 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 8,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack Gamma",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma selfdestruct",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack Gamma",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "takeoverlate": [
+  {
+   "version": 1,
+   "about": "The same as takeover, the newcomer 20 s later, when the wreck is gone: the control.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -30 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 8,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack Gamma",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma selfdestruct",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack Gamma",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
