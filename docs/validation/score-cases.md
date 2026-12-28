@@ -39,7 +39,7 @@ scripts only, not flown. A flown case names its check in `checks.csv`.
 |---------|----------|------|
 | 1 (deathmatch) | Any player's score (limit × 10,000) or kills; reason "score limit" for both | The same |
 | 2 and 3 (teams) | A team's score or kills; reason "score limit" for both | The same |
-| 5 (starbase) | The defenders' kills only, no score limit; reason "frag limit" | The same |
+| 5 (starbase) | The defenders' kills only, no score limit; reason "frag limit" | The same (flown at a limit of 1, four pairs) |
 
 A player who left and came back twice can have their points split over the two old
 numbers when both are credited while they are away. The round does not end on the sum
