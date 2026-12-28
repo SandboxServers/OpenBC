@@ -196,7 +196,7 @@ TEST(checksum_final_roundtrip)
 TEST(scan_directory_round0)
 {
     /* Scan test fixtures for round 0: scripts/, App.pyc, non-recursive */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/",
                                      "App.pyc", false, &scan));
     ASSERT_EQ(scan.file_count, 1);
@@ -207,7 +207,7 @@ TEST(scan_directory_round0)
 TEST(scan_directory_round2_recursive)
 {
     /* Scan test fixtures for round 2: scripts/ships/, *.pyc, recursive */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/ships/",
                                      "*.pyc", true, &scan));
     ASSERT_EQ(scan.dir_hash, 0xC017D1C4);  /* a stock client's value */
@@ -221,7 +221,7 @@ TEST(scan_directory_round2_recursive)
 TEST(scan_and_build_roundtrip)
 {
     /* Full roundtrip: scan directory -> build response -> parse -> validate */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/",
                                      "App.pyc", false, &scan));
     ASSERT_EQ(scan.file_count, 1);

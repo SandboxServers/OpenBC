@@ -97,7 +97,7 @@ int bc_client_build_checksum_final(u8 *buf, int buf_size, u32 dir_hash);
 
 /* --- Directory scanning for checksum computation --- */
 
-#define BC_CLIENT_MAX_FOLDERS 32
+#define BC_CLIENT_MAX_FOLDERS 255
 
 /* Result of scanning a directory for checksum files */
 typedef struct {
