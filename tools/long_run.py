@@ -2,7 +2,7 @@
 """Hours of fighting on our server: eight captains who keep coming and going.
 
     python tools/long_run.py --bin PROGRAMS --out FOLDER [--hours 1] [--seed 1]
-                             [--round 10] [--stay 120 900] [--rate 1] [--port 22614]
+                             [--round 10] [--stay 120 900] [--rate 1] [--port 22608]
 
 Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
 leaves after a while and comes back under the same name; now and then its line is cut
@@ -140,7 +140,7 @@ def main():
     ap.add_argument("--stay", type=int, nargs=2, default=(120, 900),
                     metavar=("LEAST", "MOST"), help="seconds, before leaving")
     ap.add_argument("--rate", type=float, default=1.0)
-    ap.add_argument("--port", type=int, default=22614)
+    ap.add_argument("--port", type=int, default=22608)
     a = ap.parse_args()
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out)
