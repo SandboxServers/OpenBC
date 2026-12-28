@@ -1099,6 +1099,78 @@ TEST(who_has_left_is_still_credited)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* A player who has left and one who stays to hear, the victim in seat 1. */
+static i32 damage_and_leave(const char *name)
+{
+    one_ship();
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
+    memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
+    memset(g_player_scores, 0, sizeof(g_player_scores));
+    g_game_ended = false;
+    g_team_mode = false;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    const i32 number = bc_player_id_take(&g_player_ids, 2, 0);
+    bc_player_id_take(&g_player_ids, 3, 0);
+    g_peers.peers[3].state = PEER_IN_GAME;
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "%s", name);
+    g_damage_ledger[1][2].hull_damage = 1000.0f;
+    bc_handle_peer_disconnect(2, false);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    return number;
+}
+
+TEST(who_comes_back_has_what_was_earned_meanwhile)
+{
+    /* before they are back: kept with what their name gets on return */
+    i32 number = damage_and_leave("Gone");
+    bc_lose_leaving_ship(1);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    g_player_scores[2] = 0;
+    bc_try_restore_reconnect_score(2, "Gone");
+    ASSERT_EQ(g_player_scores[2], 100);
+
+    /* back before the ship dies: on the number they have now */
+    number = damage_and_leave("Gone");
+    g_peers.peers[2].state = PEER_IN_GAME;
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Gone");
+    bc_player_id_take(&g_player_ids, 2, 0);
+    bc_try_restore_reconnect_score(2, "Gone");
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_player_scores[2], 100);
+    ASSERT_EQ(g_gone_scores[number].score, 0);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE_CHANGE), 1);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
+TEST(more_contributors_than_one_message_takes_are_all_told)
+{
+    damage_and_leave("Gone");
+    for (i32 id = 10; id < 50; id++) g_gone_damage[1][id] = 100.0f;
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE_CHANGE), 1);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE), 41 - 29);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
+TEST(who_has_left_can_reach_the_score_limit)
+{
+    damage_and_leave("Gone");
+    g_damage_ledger[1][3].hull_damage = 0.0f;
+    g_frag_limit = 1;
+    g_use_score_limit = true;
+    g_gone_damage[1][bc_player_id_of(&g_player_ids, 3) + 20] = 100000.0f;
+    g_gone_scores[bc_player_id_of(&g_player_ids, 3) + 20].listed = true;
+    bc_lose_leaving_ship(1);
+    ASSERT(g_game_ended);
+    g_game_ended = false;
+    g_frag_limit = -1;
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(a_lost_ship_is_not_marked);
@@ -1133,4 +1205,7 @@ TEST_MAIN_BEGIN()
     RUN(an_owed_removal_is_dropped_when_its_number_is_used_again);
     RUN(a_wreck_without_room_is_not_removed_under_its_successor);
     RUN(who_has_left_is_still_credited);
+    RUN(who_comes_back_has_what_was_earned_meanwhile);
+    RUN(more_contributors_than_one_message_takes_are_all_told);
+    RUN(who_has_left_can_reach_the_score_limit);
 TEST_MAIN_END()
