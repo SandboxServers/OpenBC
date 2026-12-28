@@ -99,12 +99,10 @@ TEST(what_does_not_fit_is_dropped_and_counted)
     remove(FILE_OUT);
 }
 
-int main(void)
-{
+TEST_MAIN_BEGIN()
     bc_log_init(LOG_QUIET, NULL);
     RUN(off_until_started);
     RUN(events_are_written_as_rows);
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
-    TEST_REPORT();
-}
+TEST_MAIN_END()
