@@ -963,6 +963,16 @@ def test_unfit_offers_nothing():
         assert r.queue()["t-0"]["state"] == "queued" and not w.running
 
 
+def test_forgotten_is_not_listed():
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.write_json(os.path.join(tmp, "machines.json"),
+                        {"gone": {"paired": 1}, "here": {"paired": 1}})
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        open(f.path("keys", "here.key"), "w").close()
+        f.tick()
+        assert list(wire.read_json(f.path("machines.json"))) == ["here"]
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

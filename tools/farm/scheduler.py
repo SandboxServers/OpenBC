@@ -340,6 +340,11 @@ class Farm:
         with self.lock:
             self.take_in()
             self.expire()
+            # farm.py forget takes a machine's key away: then it is not listed either.
+            for name, machine in list(self.machines.items()):
+                if "paired" in machine and not os.path.exists(self.path("keys", name + ".key")):
+                    del self.machines[name]
+                    self.save_machines()
             wire.write_json(self.path("status.json"), self.status())
         self.pending()
 
