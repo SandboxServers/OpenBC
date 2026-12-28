@@ -4,7 +4,7 @@
 #include "openbc/types.h"
 
 /* Maximum limits */
-#define BC_MAX_SHIPS          16
+#define BC_MAX_SHIPS          24
 #define BC_MAX_PROJECTILES    16
 #define BC_MAX_SUBSYSTEMS     64
 #define BC_MAX_SHIELD_FACINGS  6
@@ -112,11 +112,18 @@ typedef struct {
  * passes through, one bit each, going right, then forward, then up. */
 #define BC_HULL_MAX_CELLS (48 * 80 * 96)
 #define BC_SOLID_MAX_CELLS (1 << 18)
+#define BC_HULL_MAX_POINTS (1 << 15)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
     int       cells[3];
     u8        filled[BC_HULL_MAX_CELLS / 8];
+    /* A point of the hull in each filled cell, in their order: how far along the cell
+     * it is, four bits each across, forward and up. points_before counts those in the
+     * cells before each 64. None if points is 0. */
+    int       points;
+    u16       point[BC_HULL_MAX_POINTS];
+    u16       points_before[BC_HULL_MAX_CELLS / 64 + 1];
     /* The box the shield bubble is made from, the collision model's on the original:
      * measured apart, as parts too thin for the survey of the hull reach past it */
     bool      has_shield_box;
@@ -132,6 +139,7 @@ typedef struct {
 typedef struct {
     char    name[32];
     u16     species_id;
+    bool    server_only;       /* no player may choose it: the server flies it */
     char    faction[32];
     f32     hull_hp;
     f32     mass;

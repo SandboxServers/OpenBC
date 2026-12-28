@@ -65,7 +65,7 @@ static int build_single_entry_power_update(const bc_ship_state_t *ship,
 
 TEST(remote_power_state_updates_percentage)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -117,7 +117,7 @@ TEST(a_system_that_is_off_keeps_its_percentage_in_updates)
 
 TEST(remote_power_state_ignores_non_subsystem_updates)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -167,7 +167,7 @@ TEST(power_bits_share_one_byte)
      * is written. Later powered systems add their bit to it, even with other
      * bytes or unpowered systems in between. The captured owner window in
      * test_stock_vectors.c shows this from stock. */
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -202,7 +202,7 @@ TEST(whole_cycle_round_trips)
     /* Build a real remote health window spanning several entries (so it
      * crosses powered/base boundaries), apply it
      * on a fresh ship, and confirm the powered entries decode correctly. */
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
 
@@ -299,6 +299,79 @@ TEST(power_sliders_of_a_stock_client)
     ASSERT(fabsf(boosted.torpedo_cooldown[0] - 28.75f) < 0.001f);
 }
 
+/* A cloaked ship's shields are off and take no power, whether or not its client has
+ * said that it switched them off (the original's host switches them off itself, and the
+ * original's client does not always say). */
+static f32 drawn_cloaked(const bc_ship_class_t *cls, bool said_off)
+{
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 1, 0);
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD && said_off)
+            ship.subsys_enabled[i] = false;
+    if (!bc_cloak_start(&ship, cls)) return -1.0f;
+    for (int i = 0; i < 160; i++) bc_cloak_tick(&ship, 1.0f, 1.0f / 32.0f);
+    f32 before = ship.main_battery + ship.backup_battery;
+    for (int i = 0; i < 320; i++) bc_ship_power_tick(&ship, cls, 1.0f / 32.0f);
+    return before - ship.main_battery - ship.backup_battery;
+}
+
+TEST(a_cloaked_ship_does_not_pay_for_its_shields)
+{
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    f32 kept = drawn_cloaked(vorcha, false), off = drawn_cloaked(vorcha, true);
+    ASSERT(kept > 0.0f);
+    ASSERT(fabsf(kept - off) < 1.0f);
+}
+
+static void pass(bc_ship_state_t *ship, const bc_ship_class_t *cls, int seconds)
+{
+    for (int i = 0; i < seconds * 32; i++) {
+        bc_cloak_tick(ship, 1.0f, 1.0f / 32.0f);
+        bc_ship_power_tick(ship, cls, 1.0f / 32.0f);
+    }
+}
+
+/* A torpedo from ahead: whether the hull was hurt. */
+static bool hull_hurt(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    f32 before = ship->hull_hp;
+    bc_vec3_t ahead = { 0.0f, 1.0f, 0.0f };
+    bc_combat_apply_torpedo(ship, cls, 500.0f, 0.2f, ahead, ahead);
+    return ship->hull_hp < before;
+}
+
+/* Hits go through while a ship is cloaked and are stopped again after it has decloaked,
+ * for a client that switches the generator off and on itself and for one that never says
+ * a word about it. */
+TEST(shields_are_down_while_cloaked_and_back_after)
+{
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    for (int says = 0; says < 2; says++) {
+        static bc_ship_state_t ship;
+        bc_ship_init(&ship, vorcha, 0, bc_make_ship_id(0), 1, 0);
+        ASSERT(!hull_hurt(&ship, vorcha));
+        ASSERT(bc_cloak_start(&ship, vorcha));
+        for (int i = 0; i < vorcha->ser_list.count; i++)
+            if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD && says)
+                ship.subsys_enabled[i] = false;
+        pass(&ship, vorcha, 10);
+        ASSERT(hull_hurt(&ship, vorcha));
+        ASSERT(bc_cloak_stop(&ship));
+        pass(&ship, vorcha, 10);
+        for (int i = 0; i < vorcha->ser_list.count; i++)
+            if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
+                ship.subsys_enabled[i] = true;
+        ASSERT(!hull_hurt(&ship, vorcha));
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(remote_power_state_updates_percentage);
     RUN(a_system_that_is_off_keeps_its_percentage_in_updates);
@@ -306,4 +379,6 @@ TEST_MAIN_BEGIN()
     RUN(power_bits_share_one_byte);
     RUN(whole_cycle_round_trips);
     RUN(power_sliders_of_a_stock_client);
+    RUN(a_cloaked_ship_does_not_pay_for_its_shields);
+    RUN(shields_are_down_while_cloaked_and_back_after);
 TEST_MAIN_END()

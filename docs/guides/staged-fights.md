@@ -24,6 +24,9 @@ This flies the original client against bots, on our server and on the original
 one, and then the bots against each other on the original server. The fights run
 one after another, because the original client only joins port 22101.
 
+`python tools/make_lab.py LAB NEW` makes another such folder for fights side by side.
+It shares the data and sounds with the first, so it takes about 30 MB, not 550.
+
 How it works:
 
 - The game hosts with `-Dedicated -Mission Mission1` and joins with
@@ -37,6 +40,78 @@ How it works:
 - The original server takes one player from each IP address. Bots on the same PC
   use `--from 127.0.0.2`, and count up from there. macOS has only 127.0.0.1 unless
   more are added.
+
+## Without a graphics card (Windows)
+
+With `OPENBC_NO_DRAW=64` in the environment every game the lab starts through the
+launcher draws nothing: the clock DLL stands in for DirectDraw and Direct3D 7,
+accepts every call and draws none. No graphics driver is loaded. The scripts need no
+other change, and `run.json` records it as `no_draw`.
+
+The number is how many pictures a second the game may hand over. It matters because
+the game has no clock of its own for this: it takes a step on every turn of its
+loop, and handing over the picture is what holds a turn up. Measured with drawing on
+the PC the lab runs on, 2026-12-27, three games on one map for 20 to 40 s, five times:
+
+| | Pictures a second | Turns a second |
+|---|---|---|
+| Original client | 64.3 to 64.7 | about 80 |
+| Original server | 64.4 to 64.6 in four runs, about 4900 in the first | about 80 in the runs that counted turns |
+
+The one fast run of the server is not explained. 64 is one picture every tick of
+Windows' timer (15.6 ms).
+
+Without drawing: 64.0 pictures and about 80 turns a second, about 1 % of a core or
+less a game instead of 4 to 13 %, and 69 MB instead of about 105.
+
+**Do fights come out the same?** Flown 2026-12-27 on both servers, undrawn runs graded
+against drawn ones of the same scene (`tools/compare_drawn.py FOLDER`), games in up to
+ten at once:
+
+| Scene | Drawn / undrawn runs per server | Result |
+|---|---|---|
+| `controls`, `deaths`, `ram` | 3 / 3 | Every undrawn run matched |
+| `arcs` | 3 / 3 | Numbers, paths and evidence agree; drawn and undrawn alike leave one step unclear |
+| `shields` | 9 / 9 | Agree when grouped by what the original's client did (below) |
+| `match` | 8 / 8 | Not settled: two groups of scores on the original's host (below) |
+
+- The original's client reports its shields switch in some runs and not others, because
+  the flag that decides it is never given a first value. Switch announced: 7 of 18 drawn
+  runs, 15 of 18 undrawn (both servers together). Grade like against like.
+- In `match` the original's host scores one kill at about 1,230 or about 1,490 points,
+  drawn and undrawn, with the same damage to shields and hull in the files. The low
+  score came in 1 of 8 drawn runs and 5 of 8 undrawn. That the difference is the
+  self-destruct blast earlier in the fight being credited or not is inferred, not shown.
+
+The drawn original host turns 64 to more than 700 times a second, the undrawn one a
+steady 64. No graded number of the scenes that matched depends on it.
+
+### Faster than real time
+
+With nothing drawn, `OPENBC_GAME_SPEED=N` (with `OPENBC_NO_DRAW=64` and `--launcher`)
+makes a second last N seconds for the games, our server, the bots and the runner, and
+the games hand over N times as many pictures, so each still covers the same game time.
+Every clock the game reads is scaled by the launcher's helper, the network's own
+timeouts among them; Windows' own waits with a time limit and the network itself are
+not, so `--link` and `--tap` are refused. A run in which a game handed over fewer than
+95 % of its pictures says `TOO SLOW` and is not compared, and runs of different speeds
+are not held against each other.
+
+Measured 2026-12-27 on a 32-thread PC with ten fights at once, against speed 1:
+
+| Speed | `controls` | `deaths` | `ram` |
+|---|---|---|---|
+| 2 | same | same | same |
+| 4 | same | same | same on the original; on our server Beta's hull ends about 1 point lower |
+| 8 | not flown | not flown | games fall to 56-58 pictures: the game's own thread is the limit |
+
+Other scenes are not tested at any speed but 1. Loading takes about 5 s a fight at any
+speed. In 1 of 27 fast `deaths` runs on the original (none of 32 at speed 1) the other
+two machines saw a respawned ship and its old wreck fly apart. A collision on spawning
+in the same place is the likely cause (inferred from the positions).
+
+Anything on the screen itself (menus, the scoreboard as it looks, effects) still
+needs a game that draws. What the pilot reads out of the game does not.
 
 ## Two original clients: everything a player can do
 

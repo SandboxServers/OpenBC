@@ -138,6 +138,32 @@ static int hex_digit(char c)
     return -1;
 }
 
+/* The points of the hull, a layer's in the order of its filled cells. */
+static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
+{
+    if (json_array_len(rows) != (size_t)h->cells[2]) return false;
+    int layer = h->cells[0] * h->cells[1], n = 0;
+    for (int z = 0; z < h->cells[2]; z++) {
+        const char *text = json_string(json_array_get(rows, (size_t)z));
+        if (!text) return false;
+        size_t at = 0, len = strlen(text);
+        for (int i = 0; i < layer; i++) {
+            int cell = z * layer + i;
+            if (cell % 64 == 0) h->points_before[cell / 64] = (u16)n;
+            if (!((h->filled[cell / 8] >> (cell % 8)) & 1)) continue;
+            if (at + 3 > len || n >= BC_HULL_MAX_POINTS) return false;
+            int across = hex_digit(text[at]), forward = hex_digit(text[at + 1]);
+            int up = hex_digit(text[at + 2]);
+            if (across < 0 || forward < 0 || up < 0) return false;
+            h->point[n++] = (u16)((across << 8) | (forward << 4) | up);
+            at += 3;
+        }
+        if (at != len) return false;
+    }
+    h->points = n;
+    return true;
+}
+
 /* hull.json, written by tools/hull_shapes.py. Without it a ship is hit as a ball. */
 static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
 {
@@ -170,6 +196,11 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
     if (h->has_shield_box && !bc_hull_box_ok(h->shield_low, h->shield_high)) {
         fprintf(stderr, "ship_data: a shield box of no size: the hull's is used\n");
         h->has_shield_box = false;
+    }
+    const json_value_t *surface = json_get(obj, "surface");
+    if (surface && !load_points(h, surface)) {
+        fprintf(stderr, "ship_data: the points of a hull do not match its cells\n");
+        h->points = 0;
     }
     h->known = true;
     return true;
@@ -396,6 +427,8 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    const json_value_t *flyable = json_get(obj, "flyable");
+    ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
@@ -535,6 +568,8 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    const json_value_t *flyable = json_get(obj, "flyable");
+    ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));

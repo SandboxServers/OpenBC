@@ -1,0 +1,88 @@
+[
+  {
+    "format": "base",
+    "name": "Hull",
+    "max_condition": 220000.0,
+    "part": 1
+  },
+  {
+    "format": "base",
+    "name": "Shield Generator",
+    "max_condition": 30000.0,
+    "part": 2,
+    "normal_power": 1.0
+  },
+  {
+    "format": "powered",
+    "name": "Sensor Array",
+    "max_condition": 40000.0,
+    "normal_power": 400.0,
+    "part": 3,
+    "power_mode": 0
+  },
+  {
+    "format": "power",
+    "name": "Power Plant",
+    "max_condition": 60000.0,
+    "normal_power": 0.0,
+    "part": 4
+  },
+  {
+    "format": "powered",
+    "name": "Phasers",
+    "max_condition": 80000.0,
+    "normal_power": 800.0,
+    "children": [
+      {
+        "name": "Dorsal Phaser 1",
+        "max_condition": 20000.0,
+        "part": 6
+      },
+      {
+        "name": "Dorsal Phaser 2",
+        "max_condition": 20000.0,
+        "part": 7
+      },
+      {
+        "name": "Dorsal Phaser 3",
+        "max_condition": 20000.0,
+        "part": 8
+      },
+      {
+        "name": "Dorsal Phaser 4",
+        "max_condition": 20000.0,
+        "part": 9
+      },
+      {
+        "name": "Ventral Phaser 1",
+        "max_condition": 20000.0,
+        "part": 10
+      },
+      {
+        "name": "Ventral Phaser 2",
+        "max_condition": 20000.0,
+        "part": 11
+      },
+      {
+        "name": "Ventral Phaser 3",
+        "max_condition": 20000.0,
+        "part": 12
+      },
+      {
+        "name": "Ventral Phaser 4",
+        "max_condition": 20000.0,
+        "part": 13
+      }
+    ],
+    "part": 5,
+    "power_mode": 0
+  },
+  {
+    "format": "powered",
+    "name": "Engineering",
+    "max_condition": 20000.0,
+    "normal_power": 1.0,
+    "part": 14,
+    "power_mode": 0
+  }
+]

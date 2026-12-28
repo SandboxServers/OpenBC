@@ -28,6 +28,9 @@
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
 #   collisions=1  write down every collision this copy raises, or is told of
+#   apart=10      every second ship of this player is put that far to the side of "at",
+#                 so that no new ship appears on the wreck of the last one
+#   draws=1       on a flying client: what each system of its ship draws, once a second
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -44,8 +47,8 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "sound", "often", "banks", "act",
-         "join", "collisions")
+WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
+         "join", "collisions", "draws", "apart")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -54,6 +57,7 @@ g_bNews = 0
 g_iTicks = 0
 g_sState = ""
 g_bPlaced = 0
+g_iPlaced = 0
 g_pNewShip = None
 g_kFindLocation = None
 g_kCreateShip = None
@@ -491,6 +495,8 @@ def Pilot():
         State("dead")
         return
     State("flying")
+    if Order("draws", "") == "1" and g_iTicks % 10 == 0:
+        Draws(pShip)
     Fly(pShip)
 
 
@@ -548,9 +554,15 @@ def Account(pGame):
     if g_iTicks % 10:
         return
     for pShip in Ships(None):
+        Draws(pShip)
+
+
+# draws: game time, ship, main and backup battery, output, taken from them, and what
+# each system wants, is set to, gets, and whether it is on
+def Draws(pShip):
         pPower = pShip.GetPowerSubsystem()
         if pPower is None or App.IsNull(pPower):
-            continue
+            return
         lLine = []
         for pSystem in pShip.GetSubsystems():
             pDraws = App.PoweredSubsystem_Cast(pSystem)
@@ -758,8 +770,30 @@ def MoveIn(pShip, fRadius, iAxis, iSide, iRow, fBest):
     return fBest
 
 
-# Part of a layer of the grid, four cells to a digit.
-def Cells(pShip, lLow, lHigh, iZ, iPart):
+# A point of the hull on a line that meets it, as three digits: how far along the
+# cell it is, across, forward and up, in sixteenths.
+def Surface(pShip, lFrom, lTo, lLow, lSize):
+    fNear, fFar = 0.0, 1.0
+    for i in range(6):
+        fHalf = (fNear + fFar) / 2
+        lMid = []
+        for j in range(3):
+            lMid.append(lFrom[j] + (lTo[j] - lFrom[j]) * fHalf)
+        if Hits(pShip, lFrom, lMid):
+            fFar = fHalf
+        else:
+            fNear = fHalf
+    sOut = ""
+    for j in range(3):
+        f = lFrom[j] + (lTo[j] - lFrom[j]) * fFar
+        iAt = int((f - lLow[j]) / lSize[j] * 16)
+        sOut = sOut + "%x" % max(0, min(15, iAt))
+    return sOut
+
+
+# Part of a layer of the grid, four cells to a digit. Into lFound, if it is not None,
+# go the points of the cells that are filled, in the same order.
+def Cells(pShip, lLow, lHigh, iZ, iPart, lFound):
     lSize = []
     for i in range(3):
         lSize.append((lHigh[i] - lLow[i]) / CELLS[i])
@@ -779,9 +813,17 @@ def Cells(pShip, lLow, lHigh, iZ, iPart):
                 lA = (fX - l[0], fY - l[1], fZ - l[2])
                 lB = (fX + l[0], fY + l[1], fZ + l[2])
                 # The game sees the hull from its outside only
-                if Hits(pShip, lA, lB) or Hits(pShip, lB, lA):
-                    iBits = iBits + 1
-                    break
+                if Hits(pShip, lA, lB):
+                    pass
+                elif Hits(pShip, lB, lA):
+                    lA, lB = lB, lA
+                else:
+                    continue
+                iBits = iBits + 1
+                if lFound is not None:
+                    lCell = (fX - x, fY - y, fZ - z)
+                    lFound.append(Surface(pShip, lA, lB, lCell, lSize))
+                break
             iCount = iCount + 1
             if iCount == 4:
                 lOut.append("%x" % iBits)
@@ -808,10 +850,10 @@ def Shapes():
         iShip, pShip, iStep, iPlace, lBox = g_lShape
         if pShip is None:
             iShip = iShip + 1
-            if iShip > 15:
-                if iShip == 16:
+            if (iShip > 15 and iShip != 30) or iShip > 30:    # 30 is the starbase
+                if iShip == 16 or iShip == 31:
                     Log("shapes", "done")
-                    g_lShape[0] = 16
+                    g_lShape[0] = 31
                 return
             pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
             pShip.SetTranslateXYZ(0.0, 0.0, 0.0)
@@ -829,8 +871,15 @@ def Shapes():
                 "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
             g_lShape[2:4] = [7, 0]
         else:
+            lFound = None
+            if Order("points", "") == "1":
+                lFound = []
             Log("cells", iShip, iPlace, Cells(pShip, (-lBox[1], -lBox[3], -lBox[5]),
-                (lBox[0], lBox[2], lBox[4]), iPlace / iParts, iPlace % iParts))
+                (lBox[0], lBox[2], lBox[4]), iPlace / iParts, iPlace % iParts, lFound))
+            if lFound is not None:
+                sFound = string.join(lFound, "")
+                for i in range(0, len(sFound), 180):
+                    Log("points", iShip, iPlace, i / 180, sFound[i:i + 180])
             g_lShape[3] = iPlace + 1
             if g_lShape[3] == CELLS[2] * iParts:
                 pShip.SetDeleteMe(1)
@@ -928,10 +977,13 @@ def PlaceShip(pSet, fRadius):
     lAt = string.split(Order("at", ""))
     if len(lAt) != 3:
         return apply(g_kFindLocation, (pSet, fRadius))
+    global g_iPlaced
+    fSide = string.atof(Order("apart", "0")) * (g_iPlaced % 2)
+    g_iPlaced = g_iPlaced + 1
     kPos = App.TGPoint3()
     fBack = 0.0
     while fBack < 200.0:                # further off if somebody is there
-        kPos.SetXYZ(string.atof(lAt[0]) - fBack, string.atof(lAt[1]),
+        kPos.SetXYZ(string.atof(lAt[0]) + fSide - fBack, string.atof(lAt[1]),
                     string.atof(lAt[2]))
         if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
             break
@@ -1130,6 +1182,7 @@ def Named(pShip, sName):
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
+#   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
     if sWhat in ("chat", "teamchat"):
@@ -1168,6 +1221,12 @@ def Act(pShip, sWhat, lArgs):
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"
+    if sWhat == "hull":                 # for a test that is to see a starbase die
+        for pOther in Ships(None):
+            if pOther.GetName() == lArgs[0]:
+                pOther.GetHull().SetCondition(string.atof(lArgs[1]))
+                return "done"
+        return "no ship"
     if pShip is None or App.IsNull(pShip):
         return "no ship"
     if sWhat == "fire":

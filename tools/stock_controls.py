@@ -20,11 +20,13 @@ import hashlib
 import json
 import os
 import socket
+import shutil
 import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
@@ -49,8 +51,8 @@ KINDS = {"shields": {
 def fight(alpha, ended, until):
     """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
     end up close by with its torpedoes spent, and take minutes to a kill."""
-    while time.time() < until:
-        after = time.time()
+    while game_clock.now() < until:
+        after = game_clock.now()
         alpha.order(do="attack", target="Beta")
         event = alpha.wait(lambda f: ended(f) or
                            f[2] == "ship" and f[3] == "Beta" and f[14] == "1" and
@@ -117,6 +119,25 @@ def count_down(what, ready, pause):
         pause(1)
 
 
+def lowered_starbase(data, copy, hull):
+    """A copy of the data in which the starbase has only this much hull, so that a test
+    can see it die. The original's host is told to lower its starbase instead."""
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(data, copy)
+    base = os.path.join(copy, "ships", "fedstarbase")
+    for name in ("ship.json", "subsystems.json", "serialization.json"):
+        with open(os.path.join(base, name), encoding="utf-8") as f:
+            value = json.load(f)
+        if name == "ship.json":
+            value["hull_hp"] = hull
+        for entry in value if isinstance(value, list) else []:
+            if entry["name"] == "Hull":
+                entry["max_condition"] = hull
+        with open(os.path.join(base, name), "w", encoding="utf-8") as f:
+            json.dump(value, f, indent=2)
+    return copy
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -135,10 +156,31 @@ def facts(a, data):
             "openbc_build": f"{a.build} {build}".strip() if ours else None,
             "reference_build": digest(os.path.join(a.lab, "dedi", "stbc.exe")),
             "data": digest(data) if ours else None,
-            "pilot": digest(stock_lab.PILOT), "helper": helper}
+            "pilot": digest(stock_lab.PILOT), "helper": helper,
+            # pictures a second the games "drew" into nothing, see steady_clock/no_draw.c
+            "no_draw": os.environ.get("OPENBC_NO_DRAW") if a.launcher else None,
+            # game seconds to a real one, see tools/game_clock.py
+            "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
+
+
+def rates(folder):
+    """Pictures a second of game time each game of a run handed over, as a rule: the
+    middle one of its seconds, so that loading does not count."""
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".frames"):
+            with open(os.path.join(folder, name), encoding="ascii") as f:
+                lines = [x.split("\t") for x in f.read().split("\n")[:-1]]
+            each = sorted(1000 * int(x[1]) / int(x[0]) for x in lines if int(x[0]) > 0)
+            if each:
+                found[name[:-len(".frames")]] = round(each[len(each) // 2], 1)
+    return found
 
 
 def end(program):
+    if game_clock.SPEED != 1:       # behind the launcher: end what it started too
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
+                       capture_output=True, check=False)
     program.terminate()
     try:
         program.wait(20)
@@ -147,10 +189,12 @@ def end(program):
         program.wait()
 
 
-def close_all(closers):
+def close_all(closers, every=False):
     """Run each of these, whatever the others do: a game or a server left behind holds
-    its port. Gives back an interrupt that came meanwhile, for the caller to raise."""
-    stopped = None
+    its port. Gives back an interrupt that came meanwhile, for the caller to raise; with
+    `every`, also the first failure of another kind. A fight's logs are whole by then, so
+    it is not lost to one."""
+    stopped = failed = None
     for close in closers:
         try:
             close()
@@ -158,10 +202,18 @@ def close_all(closers):
             print(f"closing failed: {error!r}")
             if not isinstance(error, Exception):
                 stopped = stopped or error
-    return stopped
+            failed = failed or error
+    return stopped or (failed if every else None)
+
+
+def slow_games(expected, pictures, asked):
+    """The games that handed over too few pictures for the speed, or none that is known."""
+    return {name: pictures.get(name) for name in sorted(expected)
+            if pictures.get(name, 0) < 0.95 * asked}
 
 
 def run(a):
+    a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
@@ -174,6 +226,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
+    timed = set()       # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
         # Inside this PC only, or Windows asks about every new copy. An original
@@ -183,21 +236,29 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
+        if game_clock.SPEED != 1:
+            timed.add(os.path.splitext(os.path.basename(game.frames))[0])
         return game
 
     def program(name, *options):
         exe = os.path.abspath(os.path.join(a.bin, name))
         out = open(path(name + ".out"), "w", encoding="utf-8")
-        programs.append(subprocess.Popen([exe, *options], cwd=ROOT, env=env, stdout=out,
+        start, own = [], env
+        if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
+            start = [os.path.abspath(a.launcher)]
+            own = {k: v for k, v in os.environ.items() if k not in
+                   ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
+                    "OPENBC_FRAME_LOG")}
+        programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
 
     def watch(seconds):
-        end = time.time() + seconds
-        while time.time() < end:
+        end = game_clock.now() + seconds
+        while game_clock.now() < end:
             for game in games:
                 game.poll()
-            time.sleep(0.1)
+            game_clock.sleep(0.1)
 
     data = os.path.join(a.bin, "data", "vanilla-1.1")       # a build kept with its data
     if not os.path.isdir(data):
@@ -209,6 +270,8 @@ def run(a):
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
+    if a.server == "ours" and "starbase_hull" in setup:
+        data = lowered_starbase(data, path("data"), setup["starbase_hull"])
 
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
@@ -292,12 +355,12 @@ def run(a):
                 g.doing(f"{a.scene}: {what}", server)
                 g.window.update()
             words = what.split()
-            step = {"what": what, "began": time.time()}
+            step = {"what": what, "began": game_clock.now()}
             if words[0] == "restart":
                 # Only the host has a button for it; to ours the first player is that.
                 answer = (alpha if a.server == "ours" else dedi).act("restart")
             elif "until the round is over" in what:
-                began = time.time()
+                began = game_clock.now()
                 ended = lambda f, after=began: (f[2] == "state" and
                                                 f[3] == "round over" and
                                                 float(f[1]) > after)
@@ -305,8 +368,10 @@ def run(a):
                     over = fight(alpha, ended, began + 1200)
                 else:
                     over = alpha.wait(ended, 90)
-                print(f"after {time.time() - began:.1f} s")
+                print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif words[0] == "host":        # for the host's pilot; ours has none
+                answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
             elif words[0] == "join":
                 name = words[1].lower()
                 if name == "alpha":
@@ -331,7 +396,7 @@ def run(a):
             elif words[0] in ("drop", "close"):
                 # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())
-                since = time.time()
+                since = game_clock.now()
                 if words[0] == "close":
                     gone.window.close()
                     try:
@@ -364,7 +429,7 @@ def run(a):
                 game = start(stock_lab.client(
                     a.lab, log_of(name), a.launcher, copy="client2", **pilot(name)),
                     "127.0.0.2")
-                since = time.time()
+                since = game_clock.now()
                 step["got in"] = bool(game.state("flying", 30))
                 step["heard"] = [f[2:4] for f in game.lines
                                  if f[2] in ("told", "network", "state")]
@@ -384,7 +449,7 @@ def run(a):
                 alpha.order(do=words[1], target=words[2] if len(words) == 3 else "Beta")
                 answer = "ordered"
                 if len(words) > 3:
-                    lost = lambda f, n=words[3], after=time.time(): (
+                    lost = lambda f, n=words[3], after=game_clock.now(): (
                         f[2] == "ship" and f[3] == n and f[14] == "1" and
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
@@ -398,7 +463,7 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
-            step["watched"] = time.time()
+            step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
             later = scene["steps"][at + 1]["do"] if at + 1 < len(scene["steps"]) else None
@@ -409,7 +474,7 @@ def run(a):
                 count_down(later, ready, watch)
             else:
                 watch(seconds)
-            step["answer"], step["ended"] = answer, time.time()
+            step["answer"], step["ended"] = answer, game_clock.now()
             for n, g in sides.items():
                 new = g.lines[marks[n]:]
                 ships = {}
@@ -425,11 +490,11 @@ def run(a):
                                    "at": [float(x) for x in ship[6:9]] if ship else None,
                                    "id": ship[4] if ship else None,
                                    "player": ship[5] if ship else None,
-                                   "age": time.time() - float(ship[1]) if ship else None,
+                                   "age": game_clock.now() - float(ship[1]) if ship else None,
                                    "dead": ship[14] if ship else None}
                 scores, place = g.last("scores"), g.last("map")
                 state, players = g.last("state"), g.last("players")
-                step[n] = {"silent": time.time() - float(g.lines[-1][1]) if g.lines else None,
+                step[n] = {"silent": game_clock.now() - float(g.lines[-1][1]) if g.lines else None,
                            "ships": ships, "scores": scores[3] if scores else None,
                            "state": state[3] if state else None,
                            "map": place[3] if place else None,
@@ -449,6 +514,12 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
+        if about["speed"]:
+            about["pictures"] = rates(a.out)
+            slow = slow_games(timed, about["pictures"], float(about["no_draw"]))
+            about["kept up"] = bool(timed) and not slow
+            if not about["kept up"]:
+                print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game counted'}")
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
@@ -807,7 +878,19 @@ def without(run, i, side, rule):
     return {**step, side: {**s, "scores": " ".join(words)}}
 
 
-def grade(rules, tolerance, runs, players, names):
+def grouped(amounts, room):
+    """The original's numbers in groups: two belong together if no further apart than
+    room, and so does what lies between."""
+    groups = []
+    for x in sorted(amounts):
+        if groups and x - groups[-1][-1] <= room:
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    return groups
+
+
+def grade(rules, tolerance, runs, players, names, seen_in_groups):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there."""
@@ -858,9 +941,17 @@ def grade(rules, tolerance, runs, players, names):
                 known, room = [v[key][1:] for v in values[:-1]], tolerance.get(kind, 0)
                 amounts = [x for x, _ in known]
                 line = f"{side} sees {key}: {either(amounts)} | {ours}"
+                # Where the scene says the original's points fall in groups, being like a
+                # run of any of them will do, once every group was seen twice.
+                groups = grouped(amounts, room) if kind in rule.get("groups", ()) else []
+                settled = bool(groups) and all(len(g) >= 2 for g in groups)
+                if len(groups) > 1:
+                    seen_in_groups[key] = f"{key} in groups: " + ", ".join(
+                        f"{g[0]} to {g[-1]} (original {len(g)}, ours "
+                        f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
                 if not any(near(ours, x, untouched, room) for x, untouched in known):
                     numbers[0].append(line)
-                elif max(amounts) - min(amounts) > room:
+                elif not settled and max(amounts) - min(amounts) > room:
                     # Like one of them, and which one it is, is by chance.
                     numbers[1].append("the original's own runs are too far apart: " + line)
         yield events, numbers, path, evidence
@@ -883,10 +974,17 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if len(set(map(os.path.abspath, names))) < len(names):
         return refuse("a run is given twice")
     for key in ("scene", "pilot", "helper", "other", "reference_build", "client_build",
-                "link"):
+                "link", "speed"):
         values = {str(x.get(key)) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    drawn = [x.get("no_draw") is None for x in about if x]
+    if len(set(drawn)) > 1:    # no ground to refuse: see docs/guides/staged-fights.md
+        print(f"note: drawn and undrawn runs are held against each other: ours was "
+              f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
+              f"{len(drawn) - 1} runs of the original were drawn")
+    if any(x.get("kept up") is False for x in about if x):
+        return refuse("a run could not keep up with its speed")
     if any(about):
         unfinished = [n for n, x, steps in zip(names, about, runs) if not x or not steps]
         if unfinished:
@@ -940,7 +1038,9 @@ def compare(one, two, more=(), name=None, calibrate=False):
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names)):
+    in_groups = {}
+    for rule, parts in zip(rules, grade(rules, scene["tolerance"], runs, there, names,
+                                        in_groups)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -963,7 +1063,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
-    notes = []
+    notes = list(in_groups.values())
     helped = sum(len(x.get("host_errors") or []) for x in about[:-1])
     if helped:
         notes.append(f"assisted: the original's host stepped over {helped} script errors")
@@ -1018,6 +1118,15 @@ def main():
         if other or a.minimize:
             ap.error(f"a person cannot be asked to: {other}" if other else
                      "a person needs the window: leave --minimize out")
+    if game_clock.SPEED != 1 and (not a.launcher or a.link or a.manual or
+                                  a.own_clock or not os.environ.get("OPENBC_NO_DRAW")):
+        ap.error("a speed other than 1 needs --launcher and OPENBC_NO_DRAW, and goes "
+                 "without --link, --own-clock and --manual")
+    if game_clock.SPEED != 1:       # an older helper would leave the games at 1
+        helper = os.path.join(os.path.dirname(os.path.abspath(a.launcher)), "openbc-clock.dll")
+        with open(helper, "rb") as f:
+            if b"OPENBC_GAME_SPEED" not in f.read():
+                ap.error(f"{helper} is too old to run games faster")
     run(a)
     return 0
 

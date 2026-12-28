@@ -250,6 +250,22 @@ int bc_build_python_subsystem_event(u8 *buf, int buf_size,
     return (int)b.pos;
 }
 
+int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id)
+{
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+
+    if (!bc_buf_write_u8(&b, BC_OP_START_FIRING)) return -1;
+    if (!bc_buf_write_i32(&b, BC_FACTORY_START_FIRING_EVENT)) return -1;
+    if (!bc_buf_write_i32(&b, BC_EVENT_START_FIRING_NOTIFY)) return -1;
+    if (!bc_buf_write_i32(&b, 0)) return -1;
+    if (!bc_buf_write_i32(&b, weapon_id)) return -1;
+    if (!bc_buf_write_i32(&b, target_id)) return -1;
+    if (!bc_buf_write_i32(&b, 0)) return -1;     /* no offset from the middle */
+
+    return (int)b.pos;
+}
+
 int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id)
 {
     bc_buffer_t b;
@@ -335,11 +351,12 @@ static f32 length_of(bc_vec3_t v)
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
 {
     enum { TORPEDO_CLASS = 0x8009 };
+    const u8 seat = (u8)((u32)(t->id - 0x3FFFFFFF) / 0x40000);  /* whose range the id is in */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
     bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
-           && bc_buf_write_u8(&b, 0)                /* no player's object */
+           && bc_buf_write_u8(&b, seat)
            && bc_buf_write_i32(&b, TORPEDO_CLASS)
            && bc_buf_write_i32(&b, t->id)
            && bc_buf_write_u8(&b, t->kind)

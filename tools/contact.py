@@ -92,7 +92,7 @@ def measure(a):
             found[" ".join(map(str, side))] = round(near, 3) if near > 0.0 else None
             print(name, side, found[" ".join(map(str, side))], flush=True)
     finally:
-        stopped = close_all([g.__exit__ for g in reversed(games)])
+        stopped = close_all([g.__exit__ for g in reversed(games)], every=True)
         if stopped:
             raise stopped
     with open(os.path.join(a.out, f"{name}.json"), "w", encoding="utf-8") as f:

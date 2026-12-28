@@ -19,6 +19,7 @@
 #include "test_harness.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/ship_power.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -790,12 +791,23 @@ static int run_networked_battle(void)
     g_num_players = nb_rng_range(3, NB_MAX_PLAYERS);
     printf("    Players: %d\n", g_num_players);
 
+    int flyable = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) flyable += !g_reg.ships[i].server_only;
+    if (flyable == 0) {
+        fprintf(stderr, "  no ship a player may fly\n");
+        packet_log_close(&g_trace);
+        return 1;
+    }
+
     /* Select ships and assign teams */
     for (int i = 0; i < g_num_players; i++) {
-        int ship_idx = nb_rng_range(0, g_reg.ship_count - 1);
+        int ship_idx;
+        do ship_idx = nb_rng_range(0, g_reg.ship_count - 1);
+        while (g_reg.ships[ship_idx].server_only);      /* no player may fly those */
         g_bp[i].cls = &g_reg.ships[ship_idx];
         bc_ship_init(&g_bp[i].ship, g_bp[i].cls, ship_idx,
                      bc_make_ship_id(i), (u8)i, (u8)(i % 2));
+        bc_ship_assign_subsystem_ids(&g_bp[i].ship, g_bp[i].cls);
 
         g_bp[i].ship.pos = (bc_vec3_t){
             nb_rng_float(-100.0f, 100.0f),
@@ -845,6 +857,7 @@ static int run_networked_battle(void)
         snprintf(name, sizeof(name), "Bot%d", i);
         if (!test_client_connect(&g_bp[i].client, NB_PORT, name, (u8)i, NB_GAME_DIR)) {
             fprintf(stderr, "  client %d connect failed\n", i);
+            assert_fail++;
             goto cleanup;
         }
     }
@@ -858,10 +871,13 @@ static int run_networked_battle(void)
     printf("    Spawning ships...\n");
     for (int i = 0; i < g_num_players; i++) {
         u8 pkt[512];
-        int n = bc_ship_build_create_packet(&g_bp[i].ship, g_bp[i].cls,
-                                              pkt, sizeof(pkt));
+        char name[32];
+        snprintf(name, sizeof(name), "Bot%d", i);
+        int n = bc_ship_build_create(&g_bp[i].ship, g_bp[i].cls, NULL, true,
+                                     name, "Multi1", pkt, sizeof(pkt));
         if (n <= 0) {
             fprintf(stderr, "  ship create packet build failed for %d\n", i);
+            assert_fail++;
             goto cleanup;
         }
 
@@ -884,6 +900,7 @@ static int run_networked_battle(void)
                                                         &msg_len, NB_TIMEOUT);
             if (!msg) {
                 fprintf(stderr, "  client %d: missing ObjectCreateTeam %d\n", i, j);
+                assert_fail++;
                 goto cleanup;
             }
             nb_log_recv(g_bp[i].ship.owner_slot, msg, msg_len);

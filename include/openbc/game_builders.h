@@ -24,6 +24,13 @@
 i32 bc_make_object_id(int player_slot, int sub_index);
 i32 bc_make_ship_id(int player_slot);
 
+/* The numbers of the torpedoes a newcomer is given: those of the last of a client's 16
+ * seats, which nobody ever sits in here. In a player's own range they could meet that
+ * player's ships, or the starbase, and a client numbers its next object after the last
+ * one it was given for its seat. */
+#define BC_CLIENT_SEATS       16
+#define BC_LATE_TORPEDO_IDS   (0x3FFFFFFF + (BC_CLIENT_SEATS - 1) * 0x40000)
+
 /* --- Tier 1: Proper builders --- */
 
 /* ObjectCreateTeam: [0x03][owner:u8][team:u8][ship_blob...]
@@ -142,6 +149,7 @@ int bc_build_team_message(u8 *buf, int buf_size, i32 player_id, u8 team_id);
 #define BC_END_REASON_TIME_UP       1
 #define BC_END_REASON_FRAG_LIMIT    2
 #define BC_END_REASON_SCORE_LIMIT   3
+#define BC_END_REASON_STARBASE_DEAD 4
 int bc_build_end_game(u8 *buf, int buf_size, i32 reason);
 
 /* RestartGame: [0x39]
@@ -179,6 +187,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_SUBSYS_STATUS      0x0080006C  /* SubsysStatus (0x0A) receiver override */
 #define BC_EVENT_START_FIRING       0x008000D7  /* StartFiring (0x07) receiver override */
 #define BC_EVENT_STOP_FIRING        0x008000D9  /* StopFiring (0x08) receiver override */
+#define BC_EVENT_START_FIRING_NOTIFY 0x008000D8 /* what StartFiring (0x07) carries */
 #define BC_EVENT_STOP_FIRING_NOTIFY 0x008000DA /* what StopFiring (0x08) carries on the wire */
 #define BC_EVENT_SET_PHASER_LEVEL   0x008000E0  /* SetPhaserLevel (0x12) pass-through */
 #define BC_EVENT_START_WARP         0x008000ED  /* StartWarp (0x10) receiver override */
@@ -226,6 +235,9 @@ int bc_build_state_update(u8 *buf, int buf_size,
 /* StopFiring: [0x08][factory=0x101:i32][event_type:i32][source:i32=0][weapon_id:i32]
  * 17 bytes total. weapon_id is the system that lets go: phasers or tractor beams. */
 int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
+
+/* StartFiring (0x07) of a weapon system at a ship, aimed at its middle. */
+int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id);
 
 /* Generic event: [opcode][extra_data...]
  * Covers 0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0E,0x0F,0x10,0x11,0x12,0x15,0x1B */

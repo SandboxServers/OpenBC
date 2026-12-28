@@ -54,7 +54,7 @@ static void clear_slot_score_state(int slot)
     g_player_deaths[slot] = 0;
     g_player_teams[slot] = BC_TEAM_NONE;
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
-    for (int t = 0; t < BC_MAX_PLAYERS; t++) {
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -241,10 +241,6 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     }
 }
 
-/* Ids for the torpedoes a newcomer is given. Low in the first player's range, above the
- * numbers ships give their systems. */
-#define LATE_TORPEDO_ID 0x40001000
-
 void bc_torpedo_launched(int index, int shooter_slot)
 {
     if (index < 0 || index >= BC_MAX_TORPEDOES) return;
@@ -269,12 +265,12 @@ static void send_torpedoes(int peer_slot)
         if (!t->active || t->system_len == 0) continue;
 
         bc_torpedo_object_t object = {
-            .id = LATE_TORPEDO_ID + i, .kind = t->net_type,
+            .id = BC_LATE_TORPEDO_IDS + i, .kind = t->net_type,
             .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
             .system = t->system, .system_len = t->system_len,
             .shooter_ship = t->shooter_ship, .target = t->target_id,
             .shooter_number = t->shooter_number, .aim = t->aim };
-        for (int s = 1; s < BC_MAX_PLAYERS; s++) {
+        for (int s = 1; s < BC_SHIP_SLOTS; s++) {
             const bc_peer_t *p = &g_peers.peers[s];
             const bc_ship_class_t *cls =
                 bc_registry_get_ship(&g_registry, p->class_index);
@@ -293,7 +289,7 @@ static void send_torpedoes(int peer_slot)
 
 static void send_holes(int peer_slot)
 {
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
             continue;
@@ -388,7 +384,7 @@ void bc_send_late_join_state(int peer_slot)
     }
 
     /* Forward cached ObjCreateTeam for every already-spawned ship */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
@@ -558,7 +554,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
 
     /* Clear any pending damage ledger entries tied to this slot. */
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
-    for (int t = 0; t < BC_MAX_PLAYERS; t++) {
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }

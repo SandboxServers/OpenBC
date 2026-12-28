@@ -322,19 +322,23 @@ TEST(hulls_can_be_traced)
         known++;
         const bc_hull_shape_t *h = &cls->hull;
         bc_vec3_t mid = bc_vec3_scale(bc_vec3_add(h->low, h->high), 0.5f), at;
-        bc_vec3_t above = { mid.x, mid.y, 50.0f }, below = { mid.x, mid.y, -50.0f };
+        /* Lines from well outside the ship: the starbase is some 300 units tall. */
+        bc_vec3_t above = { mid.x, mid.y, h->high.z + 50.0f };
+        bc_vec3_t below = { mid.x, mid.y, h->low.z - 50.0f };
+        f32 wide = h->high.y - h->low.y + 50.0f;
         ASSERT(bc_hull_trace(cls, above, below, &at));
         ASSERT(at.z >= h->low.z && at.z <= h->high.z);
         f32 top = at.z;
         ASSERT(bc_hull_trace(cls, below, above, &at));
         ASSERT(at.z <= top + 0.001f);
         /* Past the ship, and short of it */
-        ASSERT(!bc_hull_trace(cls, (bc_vec3_t){ h->high.x + 0.1f, 50.0f, 0.0f },
-                              (bc_vec3_t){ h->high.x + 0.1f, -50.0f, 0.0f }, &at));
-        ASSERT(!bc_hull_trace(cls, above, (bc_vec3_t){ mid.x, mid.y, 40.0f }, &at));
+        ASSERT(!bc_hull_trace(cls, (bc_vec3_t){ h->high.x + 0.1f, wide, 0.0f },
+                              (bc_vec3_t){ h->high.x + 0.1f, -wide, 0.0f }, &at));
+        ASSERT(!bc_hull_trace(cls, above, (bc_vec3_t){ mid.x, mid.y, h->high.z + 40.0f },
+                              &at));
         ASSERT(!bc_hull_trace(cls, above, above, &at));
     }
-    ASSERT_EQ_INT(known, 15);
+    ASSERT_EQ_INT(known, 16);
 }
 
 /* Every pulse weapon fires something we know. */
@@ -599,6 +603,27 @@ TEST(a_coarse_shape_has_no_gaps)
     int solid = 0, all = h->solid_cells[0] * h->solid_cells[1] * h->solid_cells[2];
     for (int n = 0; n < all; n++) solid += h->solid[n / 8] >> (n % 8) & 1;
     ASSERT(solid >= 20 * 20 * 20);
+
+    /* So a sliver wholly inside meets it wherever it is, whichever is asked first. */
+    static bc_ship_class_t thin;
+    memset(&thin, 0, sizeof(thin));
+    thin.hull.known = true;
+    thin.hull.low = (bc_vec3_t){ -0.01f, -0.01f, -0.01f };
+    thin.hull.high = (bc_vec3_t){ 0.01f, 0.01f, 0.01f };
+    thin.hull.cells[0] = thin.hull.cells[1] = thin.hull.cells[2] = 1;
+    thin.hull.filled[0] = 1;
+    bc_hull_build_solid(&thin.hull);
+    b = a;
+    b.cls = &thin;
+    for (int side = 0; side < 3; side++) {
+        for (int i = -28; i <= 28; i++) {       /* 0.75 among them, the gap once found */
+            f32 at = (f32)i * 0.05f;
+            b.pos = (bc_vec3_t){ side == 0 ? at : 0.0f, side == 1 ? at : 0.0f,
+                                 side == 2 ? at : 0.0f };
+            ASSERT(bc_hulls_touch(&a, &b, NULL));
+            ASSERT(bc_hulls_touch(&b, &a, NULL));
+        }
+    }
 }
 
 /* A box of no size, or none that ends, is not one to make the shields of. */

@@ -158,10 +158,13 @@ TEST(pulse_fire_weapons_destroyed_skips_damage)
 
     /* Spawn Akira */
     {
-        u8 buf[256];
+        /* A client numbers its ship from its own seat: here the second one's. */
+        u8 buf[256], ship[sizeof(AKIRA_DATA)];
+        memcpy(ship, AKIRA_DATA, sizeof(ship));
+        for (int i = 0; i < 4; i++)
+            ship[4 + i] = (u8)((u32)bc_make_ship_id(1) >> (8 * i));
         int len = bc_build_object_create_team(buf, sizeof(buf), 1, 3,
-                                               AKIRA_DATA,
-                                               (int)sizeof(AKIRA_DATA));
+                                               ship, (int)sizeof(ship));
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&akira, buf, len));
     }
@@ -226,7 +229,7 @@ cleanup:
 
 TEST(subsystem_hp_zero_gates_weapon_fire)
 {
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;      /* too large for the stack on Windows */
     memset(&reg, 0, sizeof(reg));
     ASSERT(bc_registry_load_dir(&reg, AC_REGISTRY_DIR));
 
