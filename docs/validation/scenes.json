@@ -103,6 +103,22 @@
       {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]},
       {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]}
     ]
+  }, {
+    "version": 2,
+    "about": "Ways to lose a ship, and coming back. Who rams dies long before the other does.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"points": 35},
+    "tolerance_from": "Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+    "steps": [
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Alpha kills +0"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]},
+      {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]},
+      {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]}
+    ]
   }],
   "frags": [{
     "version": 1,
@@ -140,11 +156,41 @@
       {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores lost messages round", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise"]},
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
     ]
+  }, {
+    "version": 3,
+    "about": "A round that ends by itself, and the next. The limit is in ten thousands of points: some six ships. A wreck burns for 5 to 15 s; version 1 looked after 8 s, when Beta was back only by chance.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"points": 35},
+    "tolerance_from": "Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+    "steps": [
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fight until the round is over", "watch": 3, "answer": "over", "look": "scores round messages", "events": ["round over", "Alpha points rise"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "scores lost messages round", "events": ["round on"]},
+      {"do": "chat in the next round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores lost messages round", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]
   }],
   "time": [{
     "version": 1,
     "about": "A round that ends by the clock, and the next.",
     "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "until the round is over", "watch": 3, "answer": "over", "look": "round messages", "events": ["round over"]},
+      {"do": "restart", "watch": 10, "answer": "sent", "look": "scores lost round", "events": ["round on", "Alpha new ship", "Beta new ship"]},
+      {"do": "until the round is over", "watch": 3, "answer": "over", "look": "round messages", "events": ["round over"]}
+    ]
+  }, {
+    "version": 2,
+    "about": "A round that ends by the clock, and the next.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
     "players": ["Alpha", "Beta"],
     "tolerance": {},
     "tolerance_from": "Nothing is measured.",
@@ -174,6 +220,22 @@
     "version": 2,
     "about": "A team game against an enemy.",
     "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+    "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+    "steps": [
+      {"do": "teamchat for our side", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 45", "Beta misses 45"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 5, "answer": "done", "look": "hurt scores", "events": ["Beta shield 1 falls"]},
+      {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "groups": ["points"], "watch": 20, "answer": "lost", "look": "scores lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "groups": ["points"], "watch": 20, "answer": "done", "look": "scores lost messages", "events": ["Alpha deaths +1", "Beta kills +0", "Alpha new ship"]}
+    ]
+  }, {
+    "version": 3,
+    "about": "A team game against an enemy.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
     "players": ["Alpha", "Beta"],
     "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
     "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
@@ -236,6 +298,22 @@
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
       {"do": "selfdestruct", "groups": ["points"], "watch": 20, "answer": "done", "look": "scores lost messages", "events": ["Alpha deaths +1", "Beta kills +0", "Alpha new ship"]}
     ]
+  }, {
+    "version": 3,
+    "about": "A team game, shooting one's own side.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+    "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+    "steps": [
+      {"do": "teamchat for our side", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 45", "Beta hears 45"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire primary 1", "watch": 5, "answer": "done", "look": "hurt scores", "events": ["Beta shield 1 falls"]},
+      {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Beta", "groups": ["points"], "watch": 20, "answer": "lost", "look": "scores lost messages", "events": ["Alpha kills +0", "Beta deaths +1", "Alpha points fall", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "groups": ["points"], "watch": 20, "answer": "done", "look": "scores lost messages", "events": ["Alpha deaths +1", "Beta kills +0", "Alpha new ship"]}
+    ]
   }],
   "late": [{
     "version": 1,
@@ -263,6 +341,28 @@
     "version": 2,
     "about": "Beta comes when much has happened, leaves, and comes again. Beta comes back later than in version 1: for about 15 seconds after somebody leaves, the original takes nobody from the same address.",
     "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured: nobody is shot at.",
+    "steps": [
+      {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]},
+      {"do": "phasers 2", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha phasers=2/0"]},
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores", "events": ["Alpha deaths +1", "Alpha new ship"]},
+      {"do": "power Torpedoes 50", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha power[5]=50"]},
+      {"do": "ammo 1", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha ammo=1"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "leave Beta", "watch": 14, "answer": "left", "look": "lost messages players", "events": ["Beta gone"]},
+      {"do": "chat to nobody", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]}
+    ]
+  }, {
+    "version": 3,
+    "about": "Beta comes when much has happened, leaves, and comes again. Beta comes back later than in version 1: for about 15 seconds after somebody leaves, the original takes nobody from the same address.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
     "players": ["Alpha"],
     "tolerance": {},
     "tolerance_from": "Nothing is measured: nobody is shot at.",
@@ -371,6 +471,41 @@
     "version": 1,
     "about": "An ordinary match from an empty server to the second round. Nobody leaves: that is the scene late, where a returning player keeps the score on ours on purpose.",
     "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"points": 35},
+    "tolerance_from": "As in the scene frags.",
+    "steps": [
+      {"do": "chat is anybody here", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "chat hello from alpha", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]},
+      {"do": "teamchat for our side", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 45", "Beta hears 45"]},
+      {"do": "power Shield_Generator 125", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]},
+      {"do": "phasers 2", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha phasers=2/0"]},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]},
+      {"do": "fly 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Alpha kills +0", "Alpha new ship"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram until Alpha", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Beta deaths +1", "Alpha new ship", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fight until the round is over", "watch": 3, "answer": "over", "look": "scores round messages", "events": ["round over", "Alpha points rise"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "chat after the round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "scores lost messages round", "events": ["round on"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "An ordinary match from an empty server to the second round. Nobody leaves: that is the scene late, where a returning player keeps the score on ours on purpose.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}},
     "players": ["Alpha"],
     "tolerance": {"points": 35},
     "tolerance_from": "As in the scene frags.",
