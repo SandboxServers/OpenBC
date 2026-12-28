@@ -36,6 +36,10 @@ bool bc_ban_listed(u32 ip);
 typedef bool (*bc_ban_lookup_fn)(const char *name, u8 part[4]);
 void bc_ban_set_lookup(bc_ban_lookup_fn fn);
 
+/* How long a name that was not found is left before it is looked up again. */
+#define BC_BAN_RETRY_MS 60000
+void bc_ban_set_retry(u32 ms);          /* for tests */
+
 /* Is the password of a connect request the server's? given is the UTF-16 text the
  * request ends with, len its bytes. The case of letters does not matter. A server
  * without a password takes anything. */
