@@ -70,6 +70,14 @@ def test_guard():
     assert ask(fresh(), key=bytes(32)) is None
     assert ask(fresh(t=2000 - wire.SKEW - 1)) == "clock"
     assert ask(fresh(t=999), now=1000) == "clock", "from before the scheduler started"
+    assert ask(fresh(t=2000 + wire.AHEAD + 1)) == "clock"
+    # Stamped ahead, let in, and played again to a scheduler started the same second.
+    early = fresh(t=2000 + wire.AHEAD)
+    assert ask(early) == "ok"
+    for started in (2000, 2001):
+        guard = wire.Guard(started=started)
+        assert ask(early, now=started + 1) == "clock", "let in a second time"
+    assert ask(fresh(t=2002 + wire.AHEAD), now=2002 + wire.AHEAD) == "ok"
     assert ask({}) is None
     other = dict(fresh(), **{"X-Farm-Worker": "attic"})
     assert ask(other) is None, "the name is signed too"
@@ -202,6 +210,7 @@ class Round:
         self.tmp = tempfile.mkdtemp()
         self.state = os.path.join(self.tmp, "state")
         self.farm = scheduler.Farm(self.state, log=lambda _: None)
+        self.farm.guard = wire.Guard(time.time() - 60)     # as one that has run a while
         self.server = scheduler.Server(self.farm, "127.0.0.1", 0)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -400,6 +409,9 @@ def test_clock():
         assert w.once() is None
         assert abs(w.scheduler.offset) < 5
         assert abs(wire.read_json(os.path.join(folder, "worker.json"))["clock_offset"]) < 5
+        w.scheduler.offset = 3600           # and one an hour ahead
+        assert w.once() is None
+        assert abs(w.scheduler.offset) < 5
 
 
 def test_nothing_read_before_the_door():
@@ -437,6 +449,7 @@ def test_scheduler_lost():
         assert w.pending() == ["t-0"] and not os.path.exists(out)
         # It comes back, having lost the lease, with its queue from disk.
         r.farm = scheduler.Farm(r.state, log=lambda _: None)
+        r.farm.guard = wire.Guard(time.time() - 60)
         r.farm.queue["t-0"].update(state="queued", worker=None)
         r.server = scheduler.Server(r.farm, "127.0.0.1", r.port)
         threading.Thread(target=r.server.serve_forever, daemon=True).start()
