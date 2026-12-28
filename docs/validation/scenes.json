@@ -2268,5 +2268,42 @@
       {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
       {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "rejoinscores": [{
+    "version": 1,
+    "about": "Beta dies, leaves, comes back under the same name, leaves, and somebody else takes the seat: the scoreboard each time (MODE-11). Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 60 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "As 1, waiting 16 s after each leave, and with a ship for the one who takes the seat.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 60 0"}, "Gamma": {"ship": 3, "at": "0 -40 0"}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 18, "answer": "done", "look": "", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 12, "answer": "joined", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }

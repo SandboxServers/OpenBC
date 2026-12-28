@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**25 of 344 checks are closed.** 420 runs are on record.
+**25 of 344 checks are closed.** 423 runs are on record.
 
 ## By milestone
 
@@ -13,9 +13,9 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 13 | 89 |  |  |  |  |  |  |
 | M3 Ship simulation | 37 | 17 | 17 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 64 | 18 |  |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 37 | 3 | 30 | 1 |  |  | 1 |  | 2 |
+| M5 Multiplayer completeness | 37 | 2 | 31 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **141** | **175** | **9** | **12** | **2** | **1** |  | **4** |
+| **All** | **344** | **140** | **176** | **9** | **12** | **2** | **1** |  | **4** |
 
 ## Seen on a build, not fixed
 
@@ -110,6 +110,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MODE-08 | Join each mode before spawn and midway through a scored round | A newcomer after a restart with shots in flight, Mission5 and Mission1: one run each, ours only (starbaselate 1, torpedolate 1), read from the logs. The original admits nobody once a round has ended, also after a restart (reopen, three runs), so these scenes cannot be flown on it; our letting them in is a wanted difference. |  |
 | MODE-09 | Send global chat from lobby, alive, dead and debrief with non-ASCII and maximum UI length | Global chat with a long line (150 letters) and accented text, alive, dead and after a round: same bytes to the same players (chatfoes, chatmates 1, three pairs each). Not tried: from the lobby, the UI's own length limit. |  |
 | MODE-10 | Team chat with allies, opponents, unassigned, dead, FFA and newly switched players | Allies and opponents, dead and after a round, Mission2: same recipients on three pairs each, except after a round where the original strays (original-defects.md). Not tried: unassigned, free for all, newly switched. |  |
+| MODE-11 | Leave after scoring, return with same or changed name and reuse seat with another name | Three pairs (rejoinscores 2, read from the wire): scoreboards as on the original except that ours keeps a returning player's score (JOIN-22); nothing passes to another name in the same seat. Seen on the way (rejoinscores 1, three times): about 13 s after a leave the original refused the same player again, ours let them in. Not tried: a changed name from the same machine, kills and points (only deaths scored), shots still flying at the leave. |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | SPAWN-08 | Join while a ship enters, dies or exits between snapshot and ordinary forwarding | A newcomer who takes the seat of a player who just left, while that wreck is still on a screen, gets the same object number; that screen never lists the new ship, not even after the wreck is gone. Scene takeover: on the original 5 of 5 runs where the two overlapped (the original host does not list it either, and the newcomer's self-destruct then gives no new ship) and 4 of 4 visible where the wreck was gone first; ours 3 of 3 invisible with an overlap, and self-destruct gives a visible ship (differs, in the player's favour). takeoverlate (20 s later): visible 3 of 3 on both. The wreck stayed 5 to 16 s. Not tried: whether the unseen ship can hit others; a third watcher; a join while somebody dies or enters. Not changed: a remedy would be a wanted difference, for Steve to decide Can the unlisted ship hurt (scene takeoverfire, 8 runs each, it attacks Alpha): on ours yes, Alpha lost shields and hull in all 6 runs in which it was not listed; on the original no, Alpha was untouched in all 7 (fights-world/f*). Our server keeps the ship the original's host never takes. Not tried: whether it can kill and score, or a restart cures it |  |
@@ -264,9 +265,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ua-map2 | MAP-Multi2 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 2: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
-| ua-map3 | MAP-Multi3 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 3: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
-| ua-map4 | MAP-Multi4 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 4: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map5 | MAP-Multi5 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 5: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map6 | MAP-Multi6 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 6: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
 | ua-map7 | MAP-Multi7 | 2026-12-28 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 7: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
@@ -284,3 +282,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | ya-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
 | yb-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
 | yc-mission3-entry | MODE-01 | 2026-12-28 | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
+| zd1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
+| ze1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
+| zf1-leave-return | MODE-11 | 2026-12-28 | a70dfdd next2 db897f169853 | Inconclusive | Dies, leaves, returns under the same name, leaves, another takes the seat: ours gives the returning player the old two deaths back (the known deviation, JOIN-22), the original starts at zero; the newcomer gets nothing from them on either |
