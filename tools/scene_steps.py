@@ -34,6 +34,8 @@ STALL = 5000    # game ms: a longer halt while flying is a fault of the PC, not 
 # Why a scene stays where it is, whatever is flown.
 NEVER = {"manual": "a person plays it at the screen",
          "cloakorder": "it orders the host to damage a part, which only the original takes"}
+# Scenes whose outcome goes one of several ways by itself: run against run says nothing.
+BYTOOL = {"repairs": "judge with repair_rates.py, not run against run: passes all classes"}
 # Why a scene stays at speed 1.
 SLOW = {"restartwreck": "the restart halts every game about 2.7 game s at 4x",
         "match": "halts break its limit under load even at 2x"}
@@ -175,6 +177,8 @@ def main():
             listed.append(f"x{fast[name]}")
         if name in NEVER:
             need = f"never: {NEVER[name]}"
+        elif top == 3 and name in BYTOOL:
+            need = BYTOOL[name]
         elif top == 3:
             need = "at the top"
         elif top == 2 and name in SLOW:
