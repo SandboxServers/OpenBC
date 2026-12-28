@@ -2319,5 +2319,146 @@
       {"do": "selfdestruct", "watch": 14, "answer": "done", "look": "", "events": []},
       {"do": "do hold", "watch": 6, "answer": "ordered", "look": "", "events": []}
     ]
-  }]
+  }],
+ "takeoverback": [
+  {
+   "version": 1,
+   "about": "As takeover, but Alpha then attacks the newcomer: can it target and hurt a ship that came on a wreck's number? Not graded: read the logs.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -30 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 8,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack Gamma",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "takeoverfull": [
+  {
+   "version": 1,
+   "about": "As takeoverback, on a server of ours with two player seats, so the newcomer has to take the seat just left. Ours only.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "Gamma": {
+     "ship": 3,
+     "at": "0 -30 0",
+     "team": 0,
+     "apart": 10
+    },
+    "limits": {},
+    "seats": 2
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 0,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 8,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack Gamma",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
