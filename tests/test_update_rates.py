@@ -37,6 +37,8 @@ def measured(distance, every, player="127.0.0.1"):
 def main():
     cases = [(f"at {d} units", measured(d, every), {("own", 0): every, ("other", b): every})
              for d, every, b in ((100, 0.1, 0), (200, 0.2, 1), (300, 0.5, 2), (500, 1.0, 3))]
+    cases.append(("another ship in the player's own place is still another's",
+                  measured(0, 0.2), {("own", 0): 0.2, ("other", 0): 0.2}))
     cases.append(("on an edge it is not filed", measured(171, 0.2), {("own", 0): 0.2}))
     cases.append(("a player of whom nothing is known", measured(200, 0.2, "10.0.0.9"), {}))
     good = 0

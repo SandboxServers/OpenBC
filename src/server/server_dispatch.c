@@ -588,19 +588,23 @@ static void delete_wreck(int slot, const char *why)
     int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
     if (len <= 0) return;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if ((g_wrecks[slot].told >> i & 1u) && g_peers.peers[i].state >= PEER_IN_GAME)
-            bc_queue_reliable(i, msg, len);
+        if ((g_wrecks[slot].told >> i & 1u) &&
+            (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
+            g_wrecks[slot].told &= ~(1u << i);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
-    g_wrecks[slot].object_id = 0;
+    /* Whoever could not be told is tried again at the next occasion. */
+    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+}
+
+void bc_forget_seat_wrecks(int slot)
+{
+    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
 }
 
 void bc_clear_seat_wreck(int slot)
 {
-    /* Who gets this seat now has not been told of any wreck. */
-    for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
-
     if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
         g_wrecks[slot].gone > g_game_time)
         delete_wreck(slot, "seat given out");
@@ -824,7 +828,6 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_shot_t shot = {
             from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
             damage_radius, kind == WEAPON_TORPEDO,
-            kind == WEAPON_PHASERS && shooter->ship.phaser_level == 0,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
@@ -1166,8 +1169,10 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     }
 
     bc_vec3_t aim = bc_combat_ship_to_world(target, shooter->ship.phaser_aim);
+    /* A bank is also held back while the own sensors show nothing. */
+    bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
-        shooter->ship.phaser_hidden[bank] = bc_world_hides(
+        shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     f32 hits[BC_MAX_PHASER_BANKS];

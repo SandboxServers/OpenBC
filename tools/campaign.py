@@ -11,7 +11,7 @@ SHARED/speed-scenes, with a limit in docs/validation/speed-limits.json, is flown
 speed; a run that breaks its limit is flown again, up to 3 tries, decided by the runner's
 exit code before anybody sees a result.
 
-It stops when C: has less than 100 GB free or SHARED/campaign.stop exists. It deletes
+It stops when the disk of --out has less than 100 GB free or SHARED/campaign.stop exists. It deletes
 nothing. It starts a flight only while SPARE undrawn slots are free, so as to leave the
 others theirs.
 
@@ -29,6 +29,7 @@ earlier ones at the same speed and code, ours is held against all of them as wel
 adds the lines up, per code, speed and server; a run that broke its limit, or did not
 finish, is counted as left out and adds nothing else."""
 import argparse
+import collections
 import glob
 import itertools
 import json
@@ -64,7 +65,7 @@ def stats(folder):
     """What one run's logs say, for the rates."""
     logs = [p for p in glob.glob(os.path.join(folder, "*.log"))
             if re.fullmatch(r"(alpha|beta|gamma|delta)\d*\.log", os.path.basename(p))]
-    player_s, failed, ships, seen, removed = 0.0, 0, set(), None, 0
+    player_s, failed, ships, seen, removed = 0.0, 0, set(), None, collections.Counter()
     for path in sorted(logs):
         first = last = None
         flew = False
@@ -81,25 +82,28 @@ def stats(folder):
             elif p[2] == "players" and os.path.basename(path) == "alpha.log":
                 names = {x.split(":", 1)[-1] for x in p[3].strip().split(",") if x}
                 if seen is not None:
-                    removed += len(seen - names)
+                    removed.update(seen - names)
                 seen = names
         player_s += last - first if first is not None else 0
         failed += not flew
-    ordered = 0
+    ordered = collections.Counter()     # by name: whom the scene sends away
     steps = os.path.join(folder, "steps.json")
     if os.path.exists(steps):
         with open(steps, encoding="utf-8") as f:
             for words in (s["what"].split(" ") for s in json.load(f)):
                 if words[0] in ("leave", "drop", "close", "knock"):
-                    ordered += 1
+                    ordered[words[1]] += 1
                 elif words[0] == "crowd":   # its bots leave by themselves
-                    ordered += int(words[1])
+                    name = words[6] if len(words) > 6 else "Gamma"
+                    ordered.update(name + (str(i + 1) if i else "")
+                                   for i in range(int(words[1])))
     return {"player_s": round(player_s), "joins": len(logs), "failed": failed,
-            "ships": len(ships), "dropped": max(0, removed - ordered)}
+            "ships": len(ships), "dropped": sum((removed - ordered).values())}
 
 
 def world(folders, scratch):
-    """{folder: (episodes, seconds, "quantity:seconds ...")}."""
+    """{folder: (episodes, seconds, "quantity:seconds ...")}. A quantity that was never
+    held against anything is named after "blind:"."""
     subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "world_check.py"), *folders,
                     "--json", scratch], capture_output=True, check=False)
     with open(scratch, encoding="utf-8") as f:
@@ -108,15 +112,18 @@ def world(folders, scratch):
     out = {}
     for folder in folders:
         by = {}
-        episodes = next((v["episodes"] for k, v in found.items()
-                         if os.path.abspath(k) == os.path.abspath(folder)), None)
-        if episodes is None:
+        seen = next((v for k, v in found.items()
+                     if os.path.abspath(k) == os.path.abspath(folder)), None)
+        if seen is None:
             out[folder] = ("", "", "not checked")
             continue
+        episodes = seen["episodes"]
         for e in episodes:
             by[e["quantity"]] = by.get(e["quantity"], 0) + e["seconds"]
-        out[folder] = (len(episodes), round(sum(by.values()), 1),
-                       " ".join(f"{k}:{round(v, 1)}" for k, v in sorted(by.items())))
+        said = [f"{k}:{round(v, 1)}" for k, v in sorted(by.items())]
+        if seen.get("blind"):
+            said.append("blind:" + ",".join(seen["blind"]))
+        out[folder] = (len(episodes), round(sum(by.values()), 1), " ".join(said))
     return out
 
 
@@ -161,15 +168,20 @@ def summary(table):
         for server in SERVERS:
             g = groups.setdefault((r["code"], r["speed"], server), {
                 k: 0 for k in ("runs", "left out", "player_s", "joins", "failed", "ships",
-                               "crashes", "dropped", "world_s", "unchecked")})
+                               "crashes", "dropped", "world_s", "rated_s", "unchecked")})
             if not counts(r, server):
                 g["left out"] += 1
                 continue
             g["runs"] += 1
             for k in ("player_s", "joins", "failed", "ships", "crashes", "dropped"):
                 g[k] += int(r.get(f"{server}_{k}") or 0)
-            if r.get(f"{server}_world_s"):
-                g["world_s"] += float(r[f"{server}_world_s"])
+            # What was seen to differ counts; a run not looked at all through says
+            # nothing about the rate.
+            seen = float(r.get(f"{server}_world_s") or 0)
+            g["world_s"] += seen
+            looked = "blind:" not in r.get(f"{server}_quantities", "")
+            if r.get(f"{server}_world_s") and looked:
+                g["rated_s"] += seen
             else:
                 g["unchecked"] += int(r.get(f"{server}_player_s") or 0)
     out = ["code\tspeed\tserver\truns\tleft out\tplayer hours\tjoins\tfailed\tcrashes\t"
@@ -179,7 +191,7 @@ def summary(table):
         out.append("\t".join([code, speed, server, str(g["runs"]), str(g["left out"]),
                               f"{g['player_s'] / 3600:.2f}", str(g["joins"]), str(g["failed"]),
                               str(g["crashes"]), str(g["dropped"]), f"{g['world_s']:.0f}",
-                              f"{g['world_s'] / checked:.0f}" if checked else "-"]))
+                              f"{g['rated_s'] / checked:.0f}" if checked else "-"]))
     return out
 
 
@@ -227,12 +239,15 @@ class Campaign:
             f.write(text + "\n")
 
     def used(self, more):
-        day = time.strftime("%Y-%m-%d")
-        if self.day and day != self.day:
-            self.write(f"# {self.day}: {self.day_bytes / 1e6:.0f} MB of recordings")
-            self.day_bytes = 0
-        self.day = day
-        self.day_bytes += more
+        day, past = time.strftime("%Y-%m-%d"), None
+        with self.lock:
+            if self.day and day != self.day:
+                past = f"# {self.day}: {self.day_bytes / 1e6:.0f} MB of recordings"
+                self.day_bytes = 0
+            self.day = day
+            self.day_bytes += more
+        if past:                # write() takes the lock itself
+            self.write(past)
 
     def fly(self, lab, scene, speed, server, name):
         env = dict(os.environ, OPENBC_NO_DRAW="64")
@@ -297,7 +312,7 @@ class Campaign:
             episodes, seconds, quantities = seen[folder]
             row.update({f"{server}_episodes": episodes, f"{server}_world_s": seconds,
                         f"{server}_quantities": quantities})
-            if episodes or quantities == "not checked":
+            if episodes or quantities == "not checked" or "blind:" in quantities:
                 odd.append(f"{server} world")
         r = subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "stock_controls.py"),
                             "--compare", folders["stock"], folders["ours"]],
@@ -313,8 +328,7 @@ class Campaign:
         row.update(self.against_all(scene, speed, folders))
         if row["verdict_all"] == "DIFFERENT":
             odd.append("DIFFERENT from all the original's runs")
-        with self.lock:
-            self.used(bytes_)
+        self.used(bytes_)
         row.update({"start": start, "pair": name, "scene": scene, "speed": speed, "seed": "-",
                     "code": self.a.code, "verdict": verdict, "unusual": "; ".join(odd),
                     "mb": round(bytes_ / 1e6, 1)})
@@ -342,6 +356,9 @@ class Campaign:
                 continue
             with self.lock:
                 scene = next(scenes)
+            if scene is None:       # no scene listed: wait without the lock
+                time.sleep(10)
+                continue
             try:
                 self.pair(lab, scene)
             except Exception as error:      # one pair lost is no reason to end the rest
@@ -350,11 +367,12 @@ class Campaign:
 
 
 def rotation(shared):
-    """The listed scenes, one after another for ever, the list read again each round."""
+    """The listed scenes, one after another for ever, the list read again each round.
+    None while nothing is listed."""
     while True:
         names = [p[0].strip() for p in lines(os.path.join(shared, "undrawn-scenes"))
                  if p[0].strip()]
-        yield from names
+        yield from names or [None]
 
 
 def main():
@@ -362,6 +380,8 @@ def main():
     ap.add_argument("labs", nargs="?", help="as 21,22,23")
     ap.add_argument("--bin")
     ap.add_argument("--out")
+    ap.add_argument("--labs", dest="labs_root", help="where the stock-labN folders are "
+                    "(default: beside SHARED)")
     ap.add_argument("--shared", required=True)
     ap.add_argument("--sum", action="store_true", help="add up campaign.tsv and leave")
     a = ap.parse_args()
@@ -371,7 +391,7 @@ def main():
     if not (a.labs and a.bin and a.out):
         ap.error("LABS, --bin and --out are needed")
     a.bin, a.out, a.shared = map(os.path.abspath, (a.bin, a.out, a.shared))
-    a.labs_root = os.path.dirname(a.shared)
+    a.labs_root = os.path.abspath(a.labs_root or os.path.dirname(a.shared))
     os.makedirs(a.out, exist_ok=True)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True, check=False).stdout.strip()

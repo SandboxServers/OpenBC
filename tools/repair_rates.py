@@ -6,7 +6,8 @@
 
 Reads the flying client's "parts" rows about its own ship (Alpha, a Vor'cha) and says for
 every step after the firing which damaged parts were healed and how many hit points a
-second each got. With --pair, a run of the original and one of ours are judged: the same
+second each got. A step is cut where a part becomes whole, since the crews change over
+there, and every stretch is judged by itself. With --pair, a run of the original and one of ours are judged: the same
 parts hurt, the same steps, and each run by the original's rules: the first two of the
 repair list are healed; an order sends a part that is being healed to the end of the list
 and any other to its front; each gets 32 points a second, shared by two crews, over the
@@ -77,8 +78,9 @@ def samples(path, parts):
 
 
 def work(folder):
-    """(hurt parts, [(step, {part: rate})]) of one run. Steps under 5 s are left out: a
-    change of the queue falls into them."""
+    """(hurt parts, [(step, [stretch], orders)]) of one run. A stretch is (parts not whole,
+    {part: (gain, seconds, a 255th of it)}): the reports during which the same parts were
+    damaged. Steps under 5 s are left out: a change of the queue falls into them."""
     parts = ship()
     seen = samples(os.path.join(folder, "alpha.log"), parts)
     with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
@@ -95,18 +97,15 @@ def work(folder):
         inside = [(t, v) for t, v in seen if step["began"] + 1 <= t <= step["ended"]]
         if len(inside) < 3:
             raise Incomplete(f"step {step['what']!r} has {len(inside)} reports")
-        healed = {}
-        for i, (name, full, _) in enumerate(parts):
-            if inside[0][1][i] >= full - 0.5:
-                continue
-            hurt.add(name)
-            # up to where it is whole again: after that nothing is added
-            rising = [(t, v[i]) for t, v in inside if v[i] < full - 0.5]
-            gain = rising[-1][1] - rising[0][1]
-            if gain > 0.6 * full / 255:
-                healed[name] = gain, rising[-1][0] - rising[0][0], full / 255
-        out.append((step["what"], healed, {name for n, (name, full, _) in enumerate(parts)
-                                           if inside[-1][1][n] < full - 0.5}, orders))
+        stretches = []
+        for left, group in itertools.groupby(inside, lambda s: frozenset(
+                name for i, (name, full, _) in enumerate(parts) if s[1][i] < full - 0.5)):
+            group = list(group)
+            hurt |= left
+            stretches.append((left, {
+                name: (group[-1][1][i] - group[0][1][i], group[-1][0] - group[0][0], full / 255)
+                for i, (name, full, _) in enumerate(parts) if name in left}))
+        out.append((step["what"], stretches, orders))
         orders = []
     if not out:
         raise Incomplete("no step to judge")
@@ -118,13 +117,23 @@ def rule(name, listed):
     return POINTS / min(listed, CREWS) / complexity
 
 
+def amiss(queue, left, gains):
+    """[(part, gain, seconds, what the rule says)] that do not fit this order of the list."""
+    worked = [n for n in queue if n in left][:CREWS]
+    out = []
+    for name, (gain, span, step) in sorted(gains.items()):
+        want = rule(name, len(left)) * span if name in worked else 0.0
+        if abs(gain - want) > ROOM[0] * want + ROOM[1] * step:
+            out.append((name, gain, span, want))
+    return out
+
+
 def judge(run):
     """Where a run is not as the rules say, as lines."""
     hurt, steps = run
-    wrong = []
+    wrong, judged = [], False
     queues = [list(q) for q in itertools.permutations(sorted(hurt))]    # what it may be
-    for number, (what, healed, left, orders) in enumerate(steps, 1):
-        where = f"step {number} ({what})"
+    for number, (what, stretches, orders) in enumerate(steps, 1):
         for queue in queues:
             for name in orders:
                 if name not in queue:
@@ -132,25 +141,22 @@ def judge(run):
                 busy = queue.index(name) < CREWS
                 queue.remove(name)
                 queue.insert(len(queue) if busy else 0, name)
-        # A part that is whole by the end of the step has left the list during it
-        fits = []
-        for queue in queues:
-            worked = [n for n in queue if n in left][:CREWS]
-            if set(worked) <= set(healed) and set(healed) <= set(worked) | (set(queue) - left):
-                fits.append([n for n in queue if n in left])
-        if not fits:
-            wrong.append(f"{where}: healed {sorted(healed)}, which no order of the list gives "
-                         f"after the orders {orders}")
-            break
-        queues = fits
-        listed = len(left)
-        for name, (gain, span, step) in healed.items():
-            if name not in left:
-                continue
-            want = rule(name, listed) * span
-            if abs(gain - want) > ROOM[0] * want + ROOM[1] * step:
-                wrong.append(f"{where}: {name} gained {gain:.0f} in {span:.0f} s, "
-                             f"the rule says {want:.0f}")
+        for left, gains in stretches:
+            fits = [q for q in queues if not amiss(q, left, gains)]
+            if not fits:
+                best = min((amiss(q, left, gains) for q in queues), key=len)
+                return [f"step {number} ({what}): {name} gained {gain:.0f} in {span:.0f} s, "
+                        f"the rule says {want:.0f} after the orders {orders}"
+                        for name, gain, span, want in best]
+            # a rate is only judged where half or double of it is more than amiss() allows
+            judged = judged or any(
+                (0.5 - ROOM[0]) * rule(n, len(left)) * span > ROOM[1] * step
+                for q in fits for n, (_, span, step) in gains.items()
+                if n in [x for x in q if x in left][:CREWS])
+            # what is whole has left the list
+            queues = [list(q) for q in {tuple(n for n in q if n in left) for q in fits}]
+    if not judged:
+        wrong.append("no stretch was long enough to judge a rate")
     return wrong
 
 
@@ -161,7 +167,7 @@ def compare(stock, ours):
         wrong.append(f"only {len(stock[0])} parts were hurt: nothing had to wait")
     if stock[0] != ours[0]:
         wrong.append(f"hurt: original {sorted(stock[0])}, ours {sorted(ours[0])}")
-    if [(s[0], s[3]) for s in stock[1]] != [(s[0], s[3]) for s in ours[1]]:
+    if [(s[0], s[2]) for s in stock[1]] != [(s[0], s[2]) for s in ours[1]]:
         wrong.append("the two runs did not do the same steps")
     return wrong
 
@@ -182,9 +188,10 @@ def main():
             print(f"{name}: refused, {why}")
             return 1
         print(name + "  hurt: " + ", ".join(sorted(runs[-1][0])))
-        for what, healed, _, orders in runs[-1][1]:
-            print(f"    {what:8} {', '.join(orders):14} " + ", ".join(
-                f"{n} {g / t:.2f}" for n, (g, t, _) in sorted(healed.items())))
+        for what, stretches, orders in runs[-1][1]:
+            print(f"    {what:8} {', '.join(orders):14} " + " | ".join(", ".join(
+                f"{n} {g / t:.2f}" for n, (g, t, _) in sorted(gains.items()) if t and g > 0)
+                for _, gains in stretches))
     if not paired:
         return 0
     for i in range(0, len(runs), 2):

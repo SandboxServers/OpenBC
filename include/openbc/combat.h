@@ -205,7 +205,6 @@ typedef struct {
     f32       damage;
     f32       damage_radius;
     bool      shrinks;        /* a torpedo's blast shrinks with the damage it has left */
-    bool      spare_hull;     /* phasers at low power, when they hit a system */
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
