@@ -597,5 +597,22 @@
       {"do": "leave Beta", "watch": 16, "answer": "left", "look": "", "events": []},
       {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}
     ]
+  }],
+  "starbase": [{
+    "version": 1,
+    "about": "Mission5 on the original: an attacker goes at the starbase, which fires back; a defender joins during that; the host restarts. For wire.tsv with --tap: how the starbase is made, updated, hurt and made again. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 25, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
