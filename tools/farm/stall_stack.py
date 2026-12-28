@@ -173,8 +173,26 @@ class Windows:
         return [at, *values]
 
 
-def sample(seconds, pids, system, every=0.5):
-    """{pid: Counter of stacks}, a stack as a tuple of names."""
+def file_of(system, process, values):
+    """The file an open that is under way asks for: the third argument of NtCreateFile and
+    NtOpenFile is an OBJECT_ATTRIBUTES, whose third word points to the name."""
+    def words(address, count):
+        data = system.read(process, address, 4 * count)
+        return struct.unpack(f"<{count}I", data) if len(data) == 4 * count else None
+
+    if len(values) < 5:
+        return None
+    attributes = words(values[4], 3)        # [at, return, argument 1, 2, 3]
+    name = attributes and words(attributes[2], 2)
+    if not name:
+        return None
+    text = system.read(process, name[1], min(name[0] & 0xFFFF, 1024))
+    return text.decode("utf-16-le", "replace") or None
+
+
+def sample(seconds, pids, system, every=0.5, opens=None):
+    """{pid: Counter of stacks}, a stack as a tuple of names. opens: a dict to fill with
+    {pid: {file: [samples it was being opened in, most of them in a row]}}."""
     found, watched, cache = {}, [], {}
     for pid in pids:
         process = system.k.OpenProcess(0x0410, False, pid)     # read, and ask about
@@ -184,7 +202,7 @@ def sample(seconds, pids, system, every=0.5):
             found[pid] = collections.Counter()
         else:
             print(f"{pid}: may not be looked into (error {ctypes.get_last_error()})")
-    end = time.monotonic() + seconds
+    end, last = time.monotonic() + seconds, {}
     while watched and time.monotonic() < end:
         for pid, process, thread, modules in watched:
             values = system.stack(process, thread)
@@ -198,6 +216,17 @@ def sample(seconds, pids, system, every=0.5):
                     if len(frames) == SHOWN:
                         break
             found[pid][tuple(frames)] += 1
+            if opens is None:
+                continue
+            opening = frames[0].split("!")[-1].startswith(("ZwCreateFile", "NtCreateFile",
+                                                           "ZwOpenFile", "NtOpenFile"))
+            name = file_of(system, process, values) if opening else None
+            row = last.get(pid)
+            last[pid] = [name, row[1] + 1 if row and row[0] == name else 1]
+            if name:
+                one = opens.setdefault(pid, {}).setdefault(name, [0, 0])
+                one[0] += 1
+                one[1] = max(one[1], last[pid][1])
         time.sleep(every)
     return found
 
@@ -208,6 +237,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--name", default="stbc.exe")
     ap.add_argument("--pid", type=int, action="append")
+    ap.add_argument("--every", type=float, default=0.1, help="seconds between samples")
     args = ap.parse_args()
     if os.name != "nt" or sys.maxsize > 2 ** 32:
         sys.exit("needs Windows and a 32-bit Python")
@@ -215,11 +245,15 @@ def main():
     pids = args.pid or system.processes(args.name)
     if not pids:
         sys.exit(f"no {args.name} is running")
-    for pid, stacks in sample(args.seconds, pids, system).items():
+    opens = {}
+    for pid, stacks in sample(args.seconds, pids, system, args.every, opens).items():
         total = sum(stacks.values())
         print(f"== {pid}: {total} samples")
         for frames, n in stacks.most_common(3):
             print(f" {n} of {total}:", *frames, sep="\n    ")
+        for name, (n, row) in sorted(opens.get(pid, {}).items(), key=lambda x: -x[1][0])[:8]:
+            print(f" being opened in {n} of {total}, {row * args.every:.1f} s or more at "
+                  f"a stretch: {name}")
 
 
 if __name__ == "__main__":
