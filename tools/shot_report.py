@@ -46,6 +46,10 @@ def summary(run):
             first = rows[0][0]
             # A projectile belongs to the step that was running when it was first seen.
             at = max((i for i, s in enumerate(steps) if s["began"] <= first), default=0)
+            # One that left as the trigger was let go belongs to that pull: a launch and
+            # the release can fall on the same tick.
+            while at and re.match(r"(do|order .*) hold\b", steps[at]["what"]):
+                at -= 1
             groups[(at, rows[0][2])].append(rows)
         for (at, kind), flights in groups.items():
             speeds, seen = [], []
