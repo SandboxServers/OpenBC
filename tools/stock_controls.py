@@ -106,14 +106,15 @@ ASK = {"target Beta": "make Beta your target",
        "fly 0": "set your impulse to zero"}
 
 
-def ask(what, seconds, ready=5):
-    """Tell the person at Alpha's window what to do, and when."""
+READY = 5       # seconds of notice a person gets
+
+
+def count_down(what, ready, pause):
+    """Tell the person at Alpha's window what comes next, and count to it."""
     print(f"\nNEXT: {ASK[what]}", end="", flush=True)
     for left in range(ready, 0, -1):
         print(f" {left}", end="", flush=True)
-        time.sleep(1)
-    print(f"  NOW\a  ({seconds} s)", flush=True)
-    return "done"
+        pause(1)
 
 
 def facts(a, data):
@@ -236,7 +237,8 @@ def run(a):
             if not beta.state("choosing" if choosing else "flying", 40):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             return beta
-        program("openbc-bot.exe", "--join", f"127.0.0.1:{a.port}", "--data", data,
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", "127.0.0.2", "--name", "Beta",
                 "--ship", BOT_SHIPS[setup["Beta"]["ship"]],
@@ -282,7 +284,8 @@ def run(a):
         watch(5)
         sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
 
-        for rule in scene["steps"]:
+        counted = False
+        for at, rule in enumerate(scene["steps"]):
             what, seconds = rule["do"], rule["watch"]
             marks = {n: len(g.lines) for n, g in sides.items()}
             for g in games:
@@ -389,11 +392,23 @@ def run(a):
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
             elif a.manual:
-                answer = ask(what, seconds)
+                if not counted:
+                    count_down(what, READY, watch)
+                print(f"  NOW\a  ({seconds} s)", flush=True)
+                answer = "done"
             else:
                 answer = alpha.act(what)
             step["watched"] = time.time()
-            watch(seconds)
+            # The count to the next action is part of this one's time, so that each
+            # action lasts as long as it does when nobody has to be asked.
+            later = scene["steps"][at + 1]["do"] if at + 1 < len(scene["steps"]) else None
+            counted = bool(a.manual) and later in ASK
+            if counted:
+                ready = int(min(READY, seconds))
+                watch(seconds - ready)
+                count_down(later, ready, watch)
+            else:
+                watch(seconds)
             step["answer"], step["ended"] = answer, time.time()
             for n, g in sides.items():
                 new = g.lines[marks[n]:]
@@ -774,13 +789,16 @@ def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
 
-def without(step, side, rule):
+def without(run, i, side, rule):
     """A screen without the scores of those the rule sets apart: ours keeps the score of
     a player who comes back, on purpose (JOIN-22)."""
-    s, numbers = step[side], []
+    step = run[i]
+    s, numbers = step[side], set()
     for name in rule.get("apart", ()):
-        numbers.append(number(s, name))
-    if not any(numbers):
+        # Every number the player has had: the entry stays when its owner has gone.
+        had = {number(earlier[side], name) for earlier in run[:i + 1] if earlier.get(side)}
+        numbers |= had - {None}
+    if not numbers:
         return step
     words = []
     for part in (s["scores"] or "").split(" "):
@@ -815,7 +833,7 @@ def grade(rules, tolerance, runs, players, names):
                     events[1].append(f"{side}: '{event}' did not happen on the original")
                 elif not there[-1]:
                     events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [known_of(seen(without(step, side, rule), side, rule["look"],
+            values = [known_of(seen(without(run, i, side, rule), side, rule["look"],
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
@@ -827,8 +845,8 @@ def grade(rules, tolerance, runs, players, names):
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
                     numbers[0].append(line)
-            values = [known_of(measured(without(step, side, rule), side, rule["look"]),
-                               side, lacking) for step in steps]
+            values = [known_of(measured(without(run, i, side, rule), side, rule["look"]),
+                               side, lacking) for run in runs]
             for key in dict.fromkeys(k for v in values for k in v):
                 have = [key in v for v in values]
                 if not all(have):

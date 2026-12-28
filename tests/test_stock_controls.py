@@ -461,6 +461,11 @@ def main():
         check(f"calibrating against a run of {server}",
               compare("shields", SHIELDS, SHIELDS, about=record(server=server), calibrate=True),
               want)
+    left = [{"alpha": {"players": "2:Alpha,3:Beta", "scores": "2:1,3:1"}},
+            {"alpha": {"players": "2:Alpha", "scores": "2:1,3:1"}}]
+    check("a score set apart stays apart when its player has gone",
+          stock_controls.without(left, 1, "alpha", {"apart": ["Beta"]})["alpha"]["scores"],
+          "2:1")
     check("a person can be asked every step of the manual scene",
           [r["do"] for r in scenes.SCENES["manual"][-1]["steps"]
            if r["do"] not in stock_controls.ASK], [])
