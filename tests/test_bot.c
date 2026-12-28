@@ -716,6 +716,7 @@ static bool bot_start(const char *behavior, int seconds)
               "--track", track, (char *)NULL);
         _exit(1);
     }
+    bc_test_watch_child(pid);
     g_bot.pid = pid;
     test_server_registry_add(pid);
 #endif

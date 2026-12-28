@@ -5,10 +5,14 @@
  */
 #include "test_util.h"
 #include "test_harness.h"
+#ifndef _WIN32
+#  include <errno.h>
+#endif
 
 #define PORT 22391
 #define MANIFEST "manifests/vanilla-1.1.json"
 #define EXIT_OF_FAILURE 3                        /* the exit code of a test that failed */
+#define PID_FILE "test_leftovers.pid"           /* the server of the one that ends badly */
 
 /* Does a server answer on the port, within the milliseconds? */
 static bool answers(int ms)
@@ -29,19 +33,97 @@ static bool answers(int ms)
     return got;
 }
 
-/* Gone within five seconds? */
-static bool gone(void)
+/* A process that can be asked after when it has ended. */
+#ifdef _WIN32
+typedef HANDLE process_t;
+#define NO_PROCESS NULL
+static process_t watch(long pid)
 {
-    for (int i = 0; i < 10; i++)
-        if (!answers(500)) return true;
-    return false;
+    return OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
+}
+
+static bool ended_within(process_t p, int ms)
+{
+    return WaitForSingleObject(p, (DWORD)ms) == WAIT_OBJECT_0;
+}
+#else
+typedef long process_t;
+#define NO_PROCESS 0
+static process_t watch(long pid)
+{
+    return kill((pid_t)pid, 0) == 0 ? pid : NO_PROCESS;
+}
+
+static bool over(process_t p)
+{
+#ifdef __linux__
+    char path[64], line[512];
+    snprintf(path, sizeof(path), "/proc/%ld/stat", p);
+    FILE *f = fopen(path, "r");
+    if (!f) return true;
+    const char *state = fgets(line, sizeof(line), f) ? strrchr(line, ')') : NULL;
+    bool dead = state && (state[2] == 'Z' || state[2] == 'X');
+    fclose(f);
+    return dead;                        /* ended and not yet collected */
+#else
+    return kill((pid_t)p, 0) != 0 && errno == ESRCH;
+#endif
+}
+
+static bool ended_within(process_t p, int ms)
+{
+    for (int waited = 0; waited < ms; waited += 100) {
+        if (over(p)) return true;
+        Sleep(100);
+    }
+    return over(p);
+}
+#endif
+
+/* The server the one that ends badly has started, once it says which. */
+static process_t its_server(void)
+{
+    for (int i = 0; i < 80; i++) {
+        long pid = 0;
+        FILE *f = fopen(PID_FILE, "r");
+        if (f) {
+            bool read = fscanf(f, "%ld;", &pid) == 1;
+            fclose(f);
+            if (read && pid > 0) return watch(pid);
+        }
+        Sleep(100);
+    }
+    return NO_PROCESS;
+}
+
+/* Ended within five seconds, and its port free of it? Silence alone proves nothing: a
+ * server that hangs is silent too. */
+static bool gone(process_t server)
+{
+    bool over_now = ended_within(server, 5000);
+#ifdef _WIN32
+    CloseHandle(server);
+#endif
+    return over_now && !answers(500);
 }
 
 /* The one that ends badly: with a server up, wait to be killed, or fail. */
 static int ends_badly(const char *how)
 {
     bc_test_server_t srv;
+    if (strcmp(how, "sleep") == 0) {    /* no server: only there, and silent */
+        Sleep(60000);
+        return 1;
+    }
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
+    FILE *f = fopen(PID_FILE, "w");
+    if (!f) return 1;
+#ifdef _WIN32
+    fprintf(f, "%ld;", (long)srv.pi.dwProcessId);
+#else
+    fprintf(f, "%ld;", (long)srv.pid);
+#endif
+    fclose(f);
     if (strcmp(how, "fail") == 0) {
         Sleep(1000);                    /* for the other to see the server */
         return EXIT_OF_FAILURE;
@@ -108,27 +190,48 @@ static int ended(void)
 
 TEST(a_failing_test_says_so_and_takes_its_server)
 {
+    remove(PID_FILE);
     ASSERT(start("fail"));
     bool up = answers(8000);
+    process_t server = its_server();
     int code = ended();
     ASSERT(up);
+    ASSERT(server != NO_PROCESS);
     ASSERT_EQ_INT(code, EXIT_OF_FAILURE);
-    ASSERT(gone());
+    ASSERT(gone(server));
 }
 
 static void ended_from_outside(bool gently)
 {
-#ifdef __APPLE__
-    (void)gently;
-    printf("(not on macOS: a killed test can leave its server there) ");
-#else
+    remove(PID_FILE);
     ASSERT(start("wait"));
     bool up = answers(8000);
+    process_t server = its_server();
     kill_it(gently);
     ended();
     ASSERT(up);
-    ASSERT(gone());
+    ASSERT(server != NO_PROCESS);
+    ASSERT(gone(server));
+}
+
+TEST(a_silent_process_is_not_taken_for_gone)
+{
+    ASSERT(start("sleep"));
+#ifdef _WIN32
+    process_t it = watch((long)g_child.dwProcessId);
+#else
+    process_t it = watch((long)g_child);
 #endif
+    bool taken = it != NO_PROCESS && ended_within(it, 500);
+    bool silent = !answers(500);
+#ifdef _WIN32
+    if (it != NO_PROCESS) CloseHandle(it);
+#endif
+    kill_it(false);
+    ended();
+    ASSERT(it != NO_PROCESS);
+    ASSERT(silent);
+    ASSERT(!taken);
 }
 
 TEST(a_killed_test_takes_its_server)
@@ -149,6 +252,7 @@ int main(int argc, char **argv)
     g_self = argv[0];
 #endif
     printf("Running %s\n", __FILE__);
+    RUN(a_silent_process_is_not_taken_for_gone);
     RUN(a_failing_test_says_so_and_takes_its_server);
     RUN(a_killed_test_takes_its_server);
     RUN(a_test_ended_by_timeout_takes_its_server);

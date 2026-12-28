@@ -17,12 +17,13 @@
  * name up can take seconds, the server has one thread, and anybody can send a connect:
  * so ours looks names up only when told it may, at the start and after the file has
  * changed while nobody was in. Addresses are read again each time. A name added while
- * players are in waits until the server is empty. On Windows the network has to be up
+ * players are in waits until the server is empty. A file that cannot be read leaves the
+ * list of before in force, a deleted one included: the original bans nobody then, and
+ * ours does not open the door because a file was being written. An empty file does. On Windows the network has to be up
  * (bc_net_init).
  */
 
-/* Read the file again. may_look_up: nobody would be held up by a lookup now. A file that
- * is not there bans nobody. */
+/* Read the file again. may_look_up: nobody would be held up by a lookup now. */
 void bc_ban_refresh(const char *path, bool may_look_up);
 
 /* Is the address (network order) on the list as last read? Never waits. */
