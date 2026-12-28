@@ -37,6 +37,17 @@
 
 /* --- GameSpy query handler --- */
 
+typedef struct {
+    bc_socket_t     *sock;
+    const bc_addr_t *to;
+} gs_to_t;
+
+static void send_answer(void *ctx, const u8 *data, int len)
+{
+    const gs_to_t *to = ctx;
+    bc_socket_send(to->sock, to->to, data, len);
+}
+
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                        const u8 *data, int len)
 {
@@ -48,60 +59,45 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
-    /* Rebuild player list: player_0 = "Dedicated Server" (always),
-     * then one entry per connected human player. */
-    g_info.player_count = 1;  /* slot 0 = dedi, already set at init */
-    for (int i = 1; i < BC_MAX_PLAYERS && g_info.player_count < BC_MAX_PLAYERS; i++) {
-        if (g_peers.peers[i].state != PEER_EMPTY) {
-            snprintf(g_info.player_names[g_info.player_count],
-                     sizeof(g_info.player_names[0]),
-                     "%s", g_peers.peers[i].name);
-            g_info.player_count++;
+    /* The players by number, which is the order they came in. The server's own
+     * entry is listed only until the first of them has got in, as by the original. */
+    g_info.player_count = 0;
+    if (g_dedi_listed) {
+        snprintf(g_info.player_names[g_info.player_count++],
+                 sizeof(g_info.player_names[0]), "Dedicated Server");
+    }
+    for (i32 above = 0;;) {
+        int next = -1;
+        i32 id = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            i32 its = bc_player_id_of(&g_player_ids, i);
+            if (g_peers.peers[i].state == PEER_EMPTY || its <= above) continue;
+            if (next < 0 || its < id) { next = i; id = its; }
         }
+        if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
+        above = id;
+        snprintf(g_info.player_names[g_info.player_count++],
+                 sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
 
-    /* Handle \secure\ challenge from master server */
+    gs_to_t to = { sock, from };
+    g_stats.gamespy_queries++;
+    bc_gamespy_answer(&g_info, data, len, send_answer, &to);
+
     if (bc_gamespy_is_secure(data, len)) {
-        char challenge[64];
-        int clen = bc_gamespy_extract_secure(data, len,
-                                              challenge, sizeof(challenge));
-        if (clen > 0) {
-            u8 response[512];
-            int resp_len = bc_gamespy_build_validate(
-                response, sizeof(response), challenge);
-            if (resp_len > 0) {
-                bc_socket_send(sock, from, response, resp_len);
-                const char *master = bc_master_mark_verified(&g_masters, from);
-                if (master)
-                    LOG_INFO("master", "Registered with %s", master);
-                else
-                    LOG_DEBUG("gamespy", "Sent validate to %s (challenge: %s)",
-                              addr_str, challenge);
-            }
-        }
+        const char *master = bc_master_mark_verified(&g_masters, from);
+        if (master)
+            LOG_INFO("master", "Registered with %s", master);
+        else
+            LOG_DEBUG("gamespy", "Sent validate to %s", addr_str);
         return;
     }
-
-    /* Regular GameSpy query -- respond with server info */
-    u8 response[1024];
-    int resp_len = bc_gamespy_build_response(response, sizeof(response),
-                                             &g_info, data, len);
-    if (resp_len > 0) {
-        g_stats.gamespy_queries++;
-        int sent = bc_socket_send(sock, from, response, resp_len);
-
-        /* Check if this is a master server status-checking us */
-        const char *listed = bc_master_record_status_check(&g_masters, from);
-        if (listed) {
-            LOG_INFO("master", "Listed on %s (status check)", listed);
-        } else if (bc_master_is_from_master(&g_masters, from)) {
-            LOG_DEBUG("master", "Status check from known master %s", addr_str);
-        } else {
-            LOG_DEBUG("gamespy", "Response to %s (%d bytes, sent=%d)",
-                      addr_str, resp_len, sent);
-        }
-        (void)sent;
-    }
+    /* Check if this is a master server status-checking us */
+    const char *listed = bc_master_record_status_check(&g_masters, from);
+    if (listed)
+        LOG_INFO("master", "Listed on %s (status check)", listed);
+    else if (bc_master_is_from_master(&g_masters, from))
+        LOG_DEBUG("master", "Status check from known master %s", addr_str);
 }
 
 /* --- Static combat/utility helpers --- */
@@ -2100,6 +2096,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->state = PEER_IN_GAME;
+        g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);

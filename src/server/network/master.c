@@ -176,6 +176,17 @@ int bc_master_init_defaults(bc_master_list_t *ml, u16 game_port)
     return ml->count;
 }
 
+typedef struct {
+    bc_socket_t     *sock;
+    const bc_addr_t *to;
+} probe_to_t;
+
+static void probe_send(void *ctx, const u8 *data, int len)
+{
+    const probe_to_t *to = ctx;
+    bc_socket_send(to->sock, to->to, data, len);
+}
+
 void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
                      const bc_server_info_t *info)
 {
@@ -226,44 +237,29 @@ void bc_master_probe(bc_master_list_t *ml, bc_socket_t *sock,
                  * a master responding from a different port. Respond to
                  * GameSpy queries regardless. */
                 if (info && bc_gamespy_is_query(recv_buf, received)) {
-                    u8 resp[1024];
-                    int resp_len = bc_gamespy_build_response(
-                        resp, sizeof(resp), info, recv_buf, received);
-                    if (resp_len > 0)
-                        bc_socket_send(sock, &from, resp, resp_len);
+                    probe_to_t to = { sock, &from };
+                    bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
                 }
                 continue;
             }
 
             /* Handle \secure\ challenge from master */
             if (info && bc_gamespy_is_secure(recv_buf, received)) {
-                char challenge[64];
-                int clen = bc_gamespy_extract_secure(
-                    recv_buf, received, challenge, sizeof(challenge));
-                if (clen > 0) {
-                    u8 resp[512];
-                    int resp_len = bc_gamespy_build_validate(
-                        resp, sizeof(resp), challenge);
-                    if (resp_len > 0) {
-                        bc_socket_send(sock, &from, resp, resp_len);
-                        if (!ml->entries[master_idx].verified) {
-                            ml->entries[master_idx].verified = true;
-                            registered++;
-                            LOG_INFO("master", "Registered with %s",
-                                     ml->entries[master_idx].hostname);
-                        }
-                    }
+                probe_to_t to = { sock, &from };
+                bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
+                if (!ml->entries[master_idx].verified) {
+                    ml->entries[master_idx].verified = true;
+                    registered++;
+                    LOG_INFO("master", "Registered with %s",
+                             ml->entries[master_idx].hostname);
                 }
                 continue;
             }
 
             /* Handle regular GameSpy queries (\basic\, \status\) */
             if (info && bc_gamespy_is_query(recv_buf, received)) {
-                u8 resp[1024];
-                int resp_len = bc_gamespy_build_response(
-                    resp, sizeof(resp), info, recv_buf, received);
-                if (resp_len > 0)
-                    bc_socket_send(sock, &from, resp, resp_len);
+                probe_to_t to = { sock, &from };
+                bc_gamespy_answer(info, recv_buf, received, probe_send, &to);
 
                 ml->entries[master_idx].status_checks++;
                 if (!ml->entries[master_idx].verified) {
