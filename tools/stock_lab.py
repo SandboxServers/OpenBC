@@ -114,8 +114,11 @@ class StockGame:
 
     def end(self):
         # The launcher waits for the game: end it with everything it started.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
-                       capture_output=True, check=False)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                           capture_output=True, check=False)
+        else:               # only the tests run here, and have no launcher in between
+            self.process.kill()
         self.process.wait()
         self.keep_device()
         self.log.close()
@@ -240,15 +243,19 @@ class StockGame:
                          clock=time.time)
 
 
-def dedi(lab, log, launcher=None, system=3, mission="Mission1", **orders):
-    return StockGame(os.path.join(lab, "dedi"), ["-Dedicated", "-Mission", mission],
+def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):
+    return StockGame(os.path.join(lab, "dedi"),
+                     ["-Dedicated", "-Mission", mission]
+                     + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
-           **orders):
+           password=None, **orders):
     return StockGame(os.path.join(lab, copy),
-                     ["-Client", "-IP", address, "-Name", name], log, launcher, **orders)
+                     ["-Client", "-IP", address, "-Name", name]
+                     + (["-Password", password] if password else []), log, launcher,
+                     **orders)
 
 
 def main():

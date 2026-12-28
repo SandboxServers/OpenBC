@@ -105,6 +105,12 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
         free(value.u.s);
     }
 
+    value = toml_table_string(server, "password");
+    if (value.ok) {
+        str_copy(cfg->password, sizeof(cfg->password), value.u.s);
+        free(value.u.s);
+    }
+
     value = toml_table_string(server, "log_level");
     if (value.ok) {
         str_copy(cfg->log_level, sizeof(cfg->log_level), value.u.s);

@@ -41,6 +41,7 @@ typedef struct {
     char system[64];           /* System key (e.g. "Multi1") -- shown in Game Info */
     int  numplayers;
     int  maxplayers;
+    bool password;             /* the browser marks the name and says so */
     int  timelimit;            /* Minutes, 0 = no limit */
     int  fraglimit;            /* Kills, 0 = no limit */
     /* Player list for GameSpy \player_N\ entries.

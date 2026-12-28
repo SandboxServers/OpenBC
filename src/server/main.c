@@ -98,6 +98,9 @@ static void usage(const char *prog)
         "  -p <port>          Listen port (default: 22101)\n"
         "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
+        "  --password <text>  Ask players for this password (default: none)\n"
+        "  --banlist <path>   Addresses that may not join, one to a line, 255 for any\n"
+        "                     value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9 (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
@@ -245,6 +248,7 @@ int main(int argc, char **argv)
     if (max_players < 1)             max_players = 1;
     if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
+    g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
@@ -290,6 +294,10 @@ int main(int argc, char **argv)
             name = argv[++i];
         } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
             map = argv[++i];
+        } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
+            g_password = argv[++i];
+        } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
+            g_banlist_path = argv[++i];
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             max_players = atoi(argv[++i]);
             if (max_players < 1) max_players = 1;
@@ -675,6 +683,7 @@ int main(int argc, char **argv)
      * system = display name (e.g. "Asteroids"), maxplayers excludes dedi slot. */
     memset(&g_info, 0, sizeof(g_info));
     snprintf(g_info.hostname, sizeof(g_info.hostname), "%s", name);
+    g_info.password = g_password[0] != '\0';
     snprintf(g_info.missionscript, sizeof(g_info.missionscript), "%s", map);
     /* mapname = game mode display (e.g. "DM"), system = system key (e.g. "Multi1").
      * Verified from stock trace + live client: Type column shows mapname,
