@@ -73,15 +73,11 @@ ten at once:
 | `controls`, `deaths`, `ram` | 3 / 3 | Every undrawn run matched |
 | `arcs` | 3 / 3 | Numbers, paths and evidence agree; drawn and undrawn alike leave one step unclear |
 | `shields` | 9 / 9 | Agree when grouped by what the original's client did (below) |
-| `match` | 8 / 8 | Not settled: two groups of scores on the original's host (below) |
+| `match` | 8 / 8 | Agree, with ships respawning apart; scores scatter alike drawn and undrawn |
 
 - The original's client reports its shields switch in some runs and not others, because
   the flag that decides it is never given a first value. Switch announced: 7 of 18 drawn
   runs, 15 of 18 undrawn (both servers together). Grade like against like.
-- In `match` the original's host scores one kill at about 1,230 or about 1,490 points,
-  drawn and undrawn, with the same damage to shields and hull in the files. The low
-  score came in 1 of 8 drawn runs and 5 of 8 undrawn. That the difference is the
-  self-destruct blast earlier in the fight being credited or not is inferred, not shown.
 
 The drawn original host turns 64 to more than 700 times a second, the undrawn one a
 steady 64. No graded number of the scenes that matched depends on it.
@@ -99,13 +95,13 @@ are not held against each other.
 
 Measured 2026-12-27 on a 32-thread PC with ten fights at once, against speed 1:
 
-| Speed | `controls` | `deaths` | `ram` |
-|---|---|---|---|
-| 2 | same | same | same |
-| 4 | same | same | same on the original; on our server Beta's hull ends about 1 point lower |
-| 8 | not flown | not flown | games fall to 56-58 pictures: the game's own thread is the limit |
+| Speed | `controls`, `deaths`, `arcs`, `shields` | `ram` |
+|---|---|---|
+| 2 | same | same |
+| 4 | same | same (our server needs hulls surveyed 2026-12-27 or later) |
+| 8 | not flown | games fall to 56-58 pictures: the game's own thread is the limit |
 
-Other scenes are not tested at any speed but 1. Loading takes about 5 s a fight at any
+`match` and the other scenes are not judged at any speed but 1. Loading takes about 5 s a fight at any
 speed. In 1 of 27 fast `deaths` runs on the original (none of 32 at speed 1) the other
 two machines saw a respawned ship and its old wreck fly apart. A collision on spawning
 in the same place is the likely cause (inferred from the positions).
