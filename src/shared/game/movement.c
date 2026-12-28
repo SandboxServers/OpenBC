@@ -139,8 +139,10 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (size > most) accel = bc_vec3_scale(accel, most / size);
     ship->accel = accel;
 
-    /* The pull: a second's worth closes the gap */
-    ship->pos = bc_vec3_add(ship->pos, bc_vec3_scale(ship->vel, dt));
+    /* The pull: a second's worth closes the gap. The step itself is exact for an
+     * acceleration that holds through it, as the original's. */
+    ship->pos = bc_vec3_add(ship->pos, bc_vec3_add(bc_vec3_scale(ship->vel, dt),
+                                                   bc_vec3_scale(accel, 0.5f * dt * dt)));
     ship->vel = bc_vec3_add(ship->vel, bc_vec3_scale(accel, dt));
     bc_vec3_t gap = bc_vec3_sub(ship->told.pos, ship->pos);
     if (bc_vec3_len(gap) >= FOLLOW_CLOSE || told_speed == 0.0f)
@@ -152,13 +154,15 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_vec3_t fwd = bc_vec3_normalize(
         bc_vec3_sub(bc_vec3_add(ship->told.pos, ahead), ship->pos));
     bc_vec3_t right = bc_vec3_normalize(bc_vec3_cross(fwd, ship->told.up));
+    bc_vec3_t spin_accel = { 0.0f, 0.0f, 0.0f };
     if (bc_vec3_len(right) > 0.5f) {
         bc_vec3_t turn = turn_between(ship->fwd, ship->up, fwd,
                                       bc_vec3_cross(right, fwd));
-        ship->spin = bc_vec3_add(ship->spin, bc_vec3_scale(
-            turn_accel(turn, ship->spin, cls->max_angular_accel * engine_power), dt));
+        spin_accel = turn_accel(turn, ship->spin, cls->max_angular_accel * engine_power);
     }
-    bc_vec3_t by = bc_vec3_scale(ship->spin, dt);
+    bc_vec3_t by = bc_vec3_add(bc_vec3_scale(ship->spin, dt),
+                               bc_vec3_scale(spin_accel, 0.5f * dt * dt));
+    ship->spin = bc_vec3_add(ship->spin, bc_vec3_scale(spin_accel, dt));
     ship->fwd = bc_vec3_normalize(turned(ship->fwd, by));
     ship->up = turned(ship->up, by);
     ship->up = bc_vec3_normalize(bc_vec3_sub(

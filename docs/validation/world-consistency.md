@@ -132,3 +132,20 @@ each other, which does not find what all of them lack; the output says so. Regra
 2026-12-28: none of the 44 runs of ours behind a Matched row changes.
 - **Turning is shown late (both).** A turning ship's facing on another screen trails the
   owner's by several seconds, up to 100 degrees and more, for up to about 15 s.
+
+## When updates are sent, and how the server's copy moves (read in the source, 2026-12-28)
+
+Grade: Source. No flight was made for this.
+
+- **Who is told what, and how often** is the original's: every update interval by distance
+  (170, 228, 343), a slower base rate only for a modem client with more than four players,
+  nothing to a player without a ship, the dedicated host taking no player's place in the
+  count. The original has further rates for a host that is itself on a modem; ours has no
+  such setting.
+- **The copy between a client's updates** (`bc_ship_follow_tick`) does what the original's
+  `NetworkAI` does: the reported position carried along, the engines toward the reported
+  speed, a pull that closes the gap in a second, the helm toward a point five seconds
+  ahead. One difference was in the steps: the original advances way and heading exactly for
+  an acceleration that holds through the step. Ours does so now
+  (`a_follow_step_is_exact_for_a_held_acceleration`). The effect is below 0.2 units a
+  second and no player would see it.
