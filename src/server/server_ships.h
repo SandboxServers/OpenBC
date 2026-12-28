@@ -25,6 +25,10 @@ bool bc_server_ships_spoken_for(const u8 *payload, int len);
 /* The number of the starbase while its object is there, burning too; 0 without. */
 i32 bc_server_ships_object(void);
 
+/* The starbase is burning. The original's script counts the round as over from then on:
+ * no kill is scored, and neither the clock nor a limit can end it. */
+bool bc_server_ships_dying(void);
+
 /* Whether a number is one of the server's ships' or of a part of one. */
 bool bc_server_ships_owns(i32 id);
 

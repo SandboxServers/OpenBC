@@ -1622,5 +1622,84 @@
       {"do": "do attack Starbase", "watch": 20, "answer": "ordered", "look": "", "events": []},
       {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []}
     ]
+  }],
+  "starbasedyingkill": [{
+    "version": 1,
+    "about": "The starbase is made to die by the original host, then an attacker destroys itself while it burns: whether that death is told as a score (MODE-05, END). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "sent", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "The starbase is shot down from a lowered hull, then the attacker destroys itself while it burns: whether that death is told as a score (MODE-05, END). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 100", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "sent", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "The starbase is shot down from a lowered hull, then the attacker destroys itself while it burns: whether that death is told as a score (MODE-05, END). Not graded. The hull is also lowered in the data, for ours.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}, "starbase_hull": 100},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 100", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "sent", "look": "", "events": []}
+    ]
+  }],
+  "starbasetimeup": [{
+    "version": 1,
+    "about": "The starbase is made to die by the original host about 3 s before the time runs out: which reason ends the round (MODE-05, END). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 37, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 0", "watch": 30, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "The starbase is shot down so that it still burns when the time runs out: which reason ends the round (MODE-05, END). Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 100", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
+  }, {
+    "version": 3,
+    "about": "The starbase is shot down so that it still burns when the time runs out: which reason ends the round (MODE-05, END). Not graded. The hull is also lowered in the data, for ours.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}, "starbase_hull": 100},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 100", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 30, "answer": "ordered", "look": "", "events": []}
+    ]
   }]
 }
