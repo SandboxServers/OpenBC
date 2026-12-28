@@ -16,10 +16,14 @@
 #include <math.h>
 #include <stdlib.h>
 
+#ifndef TB_PORT        /* set apart to run several copies at once */
 #define TB_PORT      29980
+#endif
+#define TB_TEXT_(n)  #n
+#define TB_TEXT(n)   TB_TEXT_(n)
 #define TB_MANIFEST  "tests/fixtures/manifest.json"
 #define TB_GAME_DIR  "tests/fixtures/"
-#define TB_HOST_PORT 29981
+#define TB_HOST_PORT (TB_PORT + 1)
 #define TB_ANSWERS   "manifests/vanilla-1.1-answers.txt"
 #define TB_STOCK_MANIFEST "manifests/vanilla-1.1.json"
 
@@ -643,7 +647,8 @@ TEST(joins_word_for_word_like_a_stock_client)
     ASSERT(bc_socket_open_at(&h.sock, htonl(0x7F000001), TB_HOST_PORT));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    ASSERT(bot_resolve("127.0.0.1:29981", &addr));
+    ASSERT(bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr));
+    addr.port = htons(TB_HOST_PORT);
     ASSERT(bot_client_open(&bot, &addr));
 
     for (u32 start = bc_ms_now(); bc_ms_now() - start < 3500; Sleep(5)) {
@@ -817,6 +822,24 @@ static int health(i32 id)
     return n > 0 ? sum / n : -1;
 }
 
+/* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
+ * where she says she is, and may come to rest just as the two touch, which hurts nobody:
+ * then she comes again. */
+static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
+{
+    const int before = health(other_id);
+    if (!ann_rams(own_id, other_id, speed, force)) return false;
+    for (int wait = 0; wait < 125 && health(other_id) >= before; wait++) pump(20);
+    for (int run = 0; run < 6 && health(other_id) >= before; run++) {
+        if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
+        for (int wait = 0; wait < 100; wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
+        for (int wait = 0; wait < 100 && health(other_id) >= before; wait++) pump(20);
+        if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
+    }
+    return health(other_id) < before;
+}
+
 /* The bot's own record says the hull of a ship was damaged. */
 static bool track_shows_hull_loss(const char *ship_name)
 {
@@ -866,7 +889,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(health(bot_ship) == 255);
 
     /* Rammed once: hurt, still there. */
-    CHECK(ann_rams(ann_ship, bot_ship, 3.5f, 400.0f));
+    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
     pump(2500);
     CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
     CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
@@ -920,15 +943,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2000);
     before = health(bot_ship2);
     CHECK(before == 255);
-    /* Its copy of Ann's ship glides to where she says she is, and may come to rest just as
-     * the two touch, which hurts nobody: so she comes again, as above. */
-    for (int run = 0; run < 6 && health(bot_ship2) >= before; run++) {
-        CHECK(ann_flies(ann_ship2, bot_ship2, -15.0f, 0.0f, 0.0f));
-        for (int wait = 0; wait < 100; wait++) pump(20);
-        CHECK(ann_flies(ann_ship2, bot_ship2, -9.0f, 0.0f, 6.3f));
-        for (int wait = 0; wait < 100 && health(bot_ship2) >= before; wait++) pump(20);
-    }
-    CHECK(health(bot_ship2) < before);
+    CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
     /* Leaves without being timed out. */
     WITHIN(45000, g_ann.goodbyes[3] == 1);
@@ -958,7 +973,7 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     memset(&bot, 0, sizeof(bot));
     snprintf(bot.name, sizeof(bot.name), "Ace");
     bot.answers = &answers;
-    bool opened = bot_resolve("127.0.0.1:29980", &addr) &&
+    bool opened = bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr) &&
                   bot_client_open(&bot, &addr);
     for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
          bot.state != BOT_CLOSED && bc_ms_now() - start < 5000; Sleep(5))
