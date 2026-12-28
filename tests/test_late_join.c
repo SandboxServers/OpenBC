@@ -1245,6 +1245,48 @@ TEST(mission5_ends_on_the_defenders_kills_only)
     mission1();
 }
 
+/* Mission5 turns a score limit into one of kills, and so it is checked and advertised. */
+TEST(mission5_has_no_score_limit)
+{
+    one_ship();
+    mission1();
+    g_use_score_limit = true;
+    ASSERT(!bc_mission_limit_rules());
+    ASSERT(g_use_score_limit);
+    g_map_name = "Multiplayer.Episode.Mission5.Mission5";
+    ASSERT(bc_mission_limit_rules());
+    ASSERT(!g_use_score_limit);
+    g_use_score_limit = true;
+    mission1();
+}
+
+/* Time runs out one kill short: the end is the time's. A new round starts from nothing. */
+TEST(mission5_time_and_restart_with_the_limit_almost_reached)
+{
+    one_ship();
+    ASSERT(mission5());
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    g_team_kills[1] = 1;
+    g_game_ended = false;
+    g_frag_limit = 2;
+    g_round_end_time = g_game_time;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_check_time_limit();
+    ASSERT_EQ_INT(end_reason_told(2), BC_END_REASON_TIME_UP);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    const int after = g_restart_after;
+    g_restart_after = 1;                /* the round is over: the next comes by itself */
+    bc_next_round_tick(2.0f);
+    g_restart_after = after;
+    ASSERT_EQ_INT(g_team_kills[1], 0);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    g_game_ended = false;
+    g_frag_limit = -1;
+    g_round_end_time = -1.0f;
+    mission1();
+}
+
 TEST(a_limit_of_kills_is_announced_as_the_score_limit)
 {
     one_ship();
@@ -1299,4 +1341,6 @@ TEST_MAIN_BEGIN()
     RUN(who_has_left_can_reach_the_score_limit);
     RUN(mission5_ends_on_the_defenders_kills_only);
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);
+    RUN(mission5_has_no_score_limit);
+    RUN(mission5_time_and_restart_with_the_limit_almost_reached);
 TEST_MAIN_END()
