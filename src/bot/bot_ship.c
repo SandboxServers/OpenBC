@@ -126,6 +126,30 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     s->torpedo_range = TORPEDO_RANGE;
 }
 
+int bot_ship_next_kind(const bot_ship_t *s)
+{
+    for (int step = 1; step < BC_MAX_AMMO_TYPES; step++) {
+        int kind = (s->st.torpedo_type + step) % BC_MAX_AMMO_TYPES;
+        if (s->cls->torpedo_types[kind] && s->store[kind] != 0) return kind;
+    }
+    return -1;
+}
+
+void bot_ship_load_kind(bot_ship_t *s, int kind)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    if (kind < 0 || kind >= BC_MAX_AMMO_TYPES || kind == s->st.torpedo_type) return;
+    s->st.torpedo_type = (u8)kind;
+    for (int k = 0; k < n; k++) {
+        s->tube[k].ready = 0;
+        for (int i = 0; i < tube_holds(&s->cls->subsystems[at[k]]); i++)
+            s->tube[k].reload[i] = 0.0f;
+    }
+    /* What flies, and at what speed, is the new kind's from here on. */
+    if (s->kinds[kind]) s->torpedo = s->kinds[kind];
+}
+
 /* --- Spawn message --- */
 
 /* A top-level system's kind: its own type, or its first child's when it is

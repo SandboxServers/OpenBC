@@ -73,6 +73,7 @@ typedef struct {
     f32 pulse_fired[BC_MAX_SUBSYSTEMS];  /* when each cannon fired last */
     int pulse_last;               /* the cannon that did, counting cannons; -1 */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
+    const bc_projectile_def_t *kinds[BC_MAX_AMMO_TYPES];  /* by ammunition slot */
     bool holding;                 /* phasers are being held on their target */
     bot_tube_t tube[BC_MAX_TORPEDO_TUBES];
     int store[BC_MAX_AMMO_TYPES]; /* left of each kind, in tubes too; -1: no end */
@@ -134,6 +135,13 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
  * torpedo. */
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx);
+
+/* The next kind of torpedo after the loaded one that the ship has any of, as the
+ * player's button picks it; -1 if there is no other. */
+int bot_ship_next_kind(const bot_ship_t *s);
+
+/* Loads another kind: every tube is emptied and each place reloads anew. */
+void bot_ship_load_kind(bot_ship_t *s, int kind);
 
 /* Are enough tubes loaded to start a volley? */
 bool bot_ship_volley_ready(const bot_ship_t *s);

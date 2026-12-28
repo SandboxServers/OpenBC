@@ -571,7 +571,9 @@ static bot_ship_t *armed(const char *name, int weapons)
             s.pulse_lifetime = bolt->lifetime;
         }
     }
-    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    for (u8 kind = 0; kind < BC_MAX_AMMO_TYPES; kind++)
+        s.kinds[kind] = bc_registry_get_torpedo(&g_reg, cls, kind);
+    s.torpedo = s.kinds[0];
     return &s;
 }
 
@@ -860,6 +862,44 @@ TEST(a_ship_carries_only_so_many_torpedoes_of_a_kind)
     bot_ship_init(&s, &few, 0, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
     ASSERT_EQ_INT(s.tube[0].ready, 1);
     ASSERT_EQ_INT(s.tube[1].ready, 0);
+}
+
+/* A change of kind empties the tubes, and they reload over their own delay: a
+ * Sovereign's 40 s is 122 updates, 40.26 s. It goes round the kinds it has. */
+TEST(another_kind_of_torpedo_empties_the_tubes_and_leaves_at_its_own_speed)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Sovereign", BOT_TORPEDOES);
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 1);
+    bot_ship_load_kind(s, 1);
+    ASSERT_EQ_INT(s->st.torpedo_type, 1);
+    for (int k = 0; k < 6; k++) ASSERT_EQ_INT(s->tube[k].ready, 0);
+    ASSERT(s->torpedo == s->kinds[1] && s->torpedo->launch_speed == 22.0f);
+    ASSERT_EQ_INT(s->store[0], 200);            /* nothing was shot */
+
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 0, 60, 0 });
+    shoot(s, &t, 40.2f);
+    ASSERT_EQ_INT(g_shots.count, 0);
+    shoot(s, &t, 0.2f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT_EQ_INT(s->store[1], 59);
+
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 0);    /* the third kind: none carried */
+    s->store[0] = 0;
+    ASSERT_EQ_INT(bot_ship_next_kind(s), -1);
+    s->store[2] = 1;
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 2);
+    ASSERT_EQ_INT(bot_ship_next_kind(armed("Galaxy", BOT_TORPEDOES)), -1);
+
+    /* Pushed sideways at 22, a quantum torpedo leaves at 45 degrees. */
+    s = armed("Sovereign", BOT_TORPEDOES);
+    bot_ship_load_kind(s, 1);
+    shoot(s, &t, 40.2f);
+    s->push = (bc_vec3_t){ 22.0f, 0, 0 };
+    s->st.pos = (bc_vec3_t){ 0, 0, 0 };
+    shoot(s, &t, 0.2f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0] - g_shots.dir[0][1]) < 0.01f);
 }
 
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
@@ -1466,6 +1506,7 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_leaves_along_its_tube_not_at_the_target);
     RUN(a_tube_holds_its_ready_torpedoes_and_reloads_each_place);
     RUN(a_ship_carries_only_so_many_torpedoes_of_a_kind);
+    RUN(another_kind_of_torpedo_empties_the_tubes_and_leaves_at_its_own_speed);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);

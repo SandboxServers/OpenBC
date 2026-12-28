@@ -193,9 +193,10 @@ static void choose(bot_mind_t *m, bot_ship_t *s, const bot_contact_t *target,
     }
     case 4: {                               /* the other torpedoes */
         i32 id = group_id(s, "torpedo_tube");
-        if (id > 0 && s->cls->torpedo_types[1]) {
-            u8 slot = (u8)(s->st.torpedo_type == 0 ? 1 : 0);
-            bc_combat_switch_torpedo_type(&s->st, s->cls, slot);
+        int kind = bot_ship_next_kind(s);
+        if (id > 0 && kind >= 0) {
+            u8 slot = (u8)kind;
+            bot_ship_load_kind(s, kind);
             emit_event(BC_OP_TORP_TYPE_CHANGE, 0x105, 0x008000FE, id, id, slot, true,
                        emit, ctx);
         }
