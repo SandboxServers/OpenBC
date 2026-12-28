@@ -114,7 +114,9 @@ TEST(every_ship_spawns_as_from_a_stock_client)
         }
         checked++;
     }
-    ASSERT_EQ_INT(g_reg.ship_count - 1, checked);   /* the freighter is not offered */
+    int offered = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) offered += !g_reg.ships[i].server_only;
+    ASSERT_EQ_INT(offered - 1, checked);            /* the freighter is not offered */
 }
 
 /* A stock server's full update of a ship that can cloak: the cloak bit comes before

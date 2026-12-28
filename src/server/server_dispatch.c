@@ -1984,6 +1984,15 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_WARN("cheat", "slot=%d ship created nowhere, rejecting", peer_slot);
             break;
         }
+        if (have_ship_blob && g_registry_loaded) {
+            const bc_ship_class_t *asked =
+                bc_registry_find_ship(&g_registry, bhdr.species_id);
+            if (asked && asked->server_only) {
+                LOG_WARN("cheat", "slot=%d chose a %s, which no player flies, rejecting",
+                         peer_slot, asked->name);
+                break;
+            }
+        }
         if (header_ok) {
             if (hdr.owner_slot != auth_owner_slot) {
                 LOG_WARN("cheat",

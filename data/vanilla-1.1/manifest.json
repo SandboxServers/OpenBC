@@ -16,7 +16,8 @@
     "kessokheavy",
     "kessoklight",
     "shuttle",
-    "cardfreighter"
+    "cardfreighter",
+    "fedstarbase"
   ],
   "projectiles": [
     "disruptor",

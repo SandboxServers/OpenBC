@@ -4,7 +4,7 @@
 #include "openbc/types.h"
 
 /* Maximum limits */
-#define BC_MAX_SHIPS          16
+#define BC_MAX_SHIPS          24
 #define BC_MAX_PROJECTILES    16
 #define BC_MAX_SUBSYSTEMS     64
 #define BC_MAX_SHIELD_FACINGS  6
@@ -131,6 +131,7 @@ typedef struct {
 typedef struct {
     char    name[32];
     u16     species_id;
+    bool    server_only;       /* no player may choose it: the server flies it */
     char    faction[32];
     f32     hull_hp;
     f32     mass;

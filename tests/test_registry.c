@@ -76,8 +76,19 @@ TEST(load_registry)
 {
     ASSERT(bc_registry_load_dir(&g_reg, REGISTRY_DIR));
     ASSERT(g_reg.loaded);
-    ASSERT_EQ(g_reg.ship_count, 16);
+    ASSERT_EQ(g_reg.ship_count, 17);
     ASSERT_EQ(g_reg.projectile_count, 15);
+}
+
+TEST(starbase_is_the_servers_own)
+{
+    const bc_ship_class_t *base = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(base != NULL);
+    ASSERT(base->server_only);
+    ASSERT(!bc_registry_find_ship(&g_reg, 1)->server_only);
+    ASSERT_EQ(base->phaser_banks, 8);
+    ASSERT_EQ(base->torpedo_tubes, 0);
+    ASSERT(fabsf(base->hull_hp - 220000.0f) < 1.0f);
 }
 
 TEST(load_registry_power)
@@ -173,7 +184,7 @@ TEST(all_ships_present)
     for (int i = 0; i < g_reg.ship_count; i++) {
         const bc_ship_class_t *s = bc_registry_get_ship(&g_reg, i);
         ASSERT(s != NULL);
-        ASSERT(s->species_id >= 1 && s->species_id <= 16);
+        ASSERT(s->server_only || (s->species_id >= 1 && s->species_id <= 16));
         ASSERT(s->hull_hp > 0);
         ASSERT(s->mass > 0);
         ASSERT(s->subsystem_count > 0);
@@ -1174,6 +1185,7 @@ TEST(repair_no_duplicates)
 
 TEST_MAIN_BEGIN()
     RUN(load_registry);
+    RUN(starbase_is_the_servers_own);
     RUN(load_registry_power);
     RUN(load_registry_power_modes);
     RUN(galaxy_stats);
