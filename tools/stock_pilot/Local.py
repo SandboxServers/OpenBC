@@ -27,6 +27,7 @@
 #   sound=1       let the game be heard; without it, it is silent
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
+#   collisions=1  write down every collision this copy raises, or is told of
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -44,7 +45,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "sound", "often", "banks", "act",
-         "join")
+         "join", "collisions")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -425,6 +426,8 @@ def Pilot():
     if pMenus is None:
         State("joining")
         return
+    if Order("collisions", "") == "1":
+        Collisions(pGame)
     import Multiplayer.MissionMenusShared
     import Multiplayer.MissionShared
     pShared = Multiplayer.MissionMenusShared
@@ -489,6 +492,46 @@ def Pilot():
         return
     State("flying")
     Fly(pShip)
+
+
+# Every collision this copy raises between two objects, and on the host those a player
+# reported for their own ship: on whom, with what, the force and the points of contact.
+g_bCollisions = 0
+
+
+def Collisions(pGame):
+    global g_bCollisions
+    if not g_bCollisions:
+        g_bCollisions = 1
+        for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
+                             (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
+            App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
+
+
+def Collided(pObject, pEvent):
+    Collision("raised", pEvent)
+    pObject.CallNextHandler(pEvent)
+
+
+def Reported(pObject, pEvent):
+    Collision("reported", pEvent)
+    pObject.CallNextHandler(pEvent)
+
+
+def Collision(sHow, pEvent):
+    try:
+        lNames = []
+        for pSide in (pEvent.GetDestination(), pEvent.GetSource()):
+            pShip = App.ShipClass_Cast(pSide)
+            if pShip is None or App.IsNull(pShip):
+                lNames.append("-")
+            else:
+                lNames.append(pShip.GetName())
+        pCollision = App.CollisionEvent(pEvent.this)
+        Log("collision", "%.2f" % App.g_kUtopiaModule.GetGameTime(), sHow, lNames[0],
+            lNames[1], "%.1f" % pCollision.GetCollisionForce(), pCollision.GetNumPoints())
+    except:
+        Error()
 
 
 # Every hit the host counts: on whom, by what, where on the ship, how much and how far
