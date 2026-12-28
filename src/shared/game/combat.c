@@ -578,6 +578,11 @@ static bool generator_on(const bc_ship_state_t *ship, const bc_ship_class_t *cls
     return entry < 0 || entry >= BC_SS_MAX_ENTRIES || ship->subsys_enabled[entry];
 }
 
+bool bc_shields_switched_on(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    return generator_on(ship, cls);
+}
+
 static bool shields_up(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     return bc_cloak_shields_active(ship) && generator_on(ship, cls) &&
@@ -976,14 +981,11 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
                       : BC_CLOAK_TRANSITION_TIME;
     ship->cloak_state = BC_CLOAK_CLOAKING;
 
-    /* Issue #192: defer the shield-disable by ShieldDelay (1.0s). Shields stay
-     * active for the first ~1.0s of cloak-up (vulnerability window). The
-     * effective shield-active state stays frozen at shield_active_now until the
-     * timer expires; the pending state (off) then takes effect.
-     * Shield HP is preserved — shields are only functionally disabled, never
-     * zeroed (bc_cloak_shields_active() drives apply_damage/shield_tick). */
-    ship->shield_delay_timer = BC_CLOAK_SHIELD_DELAY;
-    ship->shield_delay_pending = 0;  /* shields go OFF after the delay */
+    /* The shields stop at once: the original switches them off as the cloak starts, and
+     * its ShieldDelay holds back the cloaking itself. They keep their charge. */
+    ship->shield_delay_timer = 0.0f;
+    ship->shield_delay_pending = 0;
+    ship->shield_active_now = 0;
 
     return true;
 }

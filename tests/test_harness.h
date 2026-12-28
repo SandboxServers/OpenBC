@@ -208,6 +208,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
         _exit(1);
     }
 
+    bc_test_watch_child(pid);
     srv->pid = pid;
     srv->running = true;
     test_server_registry_add(srv->pid);
@@ -297,6 +298,7 @@ typedef struct {
     int          dup_count;  /* Retransmitted reliables ignored */
     /* Players the server has introduced, by wire slot (type 0x00 messages) */
     char         known[16][32];
+    char         first_known[16][32];    /* the name it was first told */
     int          introductions[16];
     int          goodbyes[16];     /* of other players, by number */
     int          thrown_out[16];   /* other players sent away: the reason */
@@ -371,6 +373,7 @@ static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
     for (int i = 8; i + 1 < len && p[i] != 0 && n < 31; i += 2)
         c->known[p[3]][n++] = (char)p[i];
     c->known[p[3]][n] = '\0';
+    if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 32);
 }
 
 /* Internal: record an incoming reliable seq. Returns false if already seen. */

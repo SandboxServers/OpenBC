@@ -10,7 +10,8 @@
 The questions are asked of the empty lobby, with original clients as they come and go
 (one client, two of one name, the first one gone, one of a long name), and after all have
 left. Meanwhile "status" is asked every half second and each new answer noted. A listener
-on the master server's port of this PC notes what the server tells it. Everything goes to
+on the master server's port of this PC notes what the original tells it (ours is run with
+--no-master). Everything goes to
 queries.json. --compare holds two such files against each other, without the query
 numbers. Loopback only.
 """
@@ -152,7 +153,9 @@ class Lobby(Table):
 def scene(lobby, a):
     found = lobby.found
     began = time.time()
-    heard = Listener(master(a.port, began))
+    # Ours runs with --no-master on this PC, and so tells no master anything.
+    heard = Listener(master(a.port, began) if a.server == "stock" else
+                     lambda me: me.seen.append("not listened for: ours tells no master"))
     heard.start()
     polled = Listener(poll(a.port, began))
     answers = found["answers"] = {}
@@ -167,6 +170,8 @@ def scene(lobby, a):
             a.lab, lobby.path(file), a.launcher, "127.0.0.1", name, copy,
             ship=ship, at=at, do="hold", team=0), own)
         found[f"{file} got in"] = bool(game.state("flying", 60))
+        if not found[f"{file} got in"]:
+            raise SystemExit(f"{name} did not get in: the run shows nothing from here on")
         lobby.watch(2)
         return game
 
@@ -204,12 +209,18 @@ def scene(lobby, a):
 
 
 def compare(stock, ours):
-    """Lines that say what differs, and how many questions were held against each other."""
+    """Lines that say what differs or is missing on either side, and how many questions
+    were held against each other."""
     lines, held = [], 0
-    for state, asked in stock["answers"].items():
-        for name, want in asked.items():
-            got = ours["answers"].get(state, {}).get(name)
-            held += 1
+    for side, capture in (("original", stock), ("ours", ours)):
+        lines += [f"{side}: {what}: no" for what, came in capture.items()
+                  if what.endswith(" got in") and not came]
+    a, b = stock["answers"], ours["answers"]
+    for state in [*a, *(s for s in b if s not in a)]:
+        x, y = a.get(state, {}), b.get(state, {})
+        for name in [*x, *(n for n in y if n not in x)]:
+            want, got = x.get(name), y.get(name)
+            held += name in x and name in y
             if got != want:
                 lines.append(f"{state} | {name}\n  original {want}\n  ours     {got}")
     return lines, held
@@ -241,7 +252,7 @@ def main(argv=None):
         lines, held = compare(*(read(folder) for folder in a.compare))
         print("\n".join(lines))
         print(f"{len(lines)} of {held} answers differ")
-        return 1 if lines else 0
+        return 1 if lines or not held else 0
     if not (a.lab and a.launcher and a.server and a.out):
         ap.error("LAB, --launcher, --server and --out are needed to ask")
     scene(Lobby(a, a.system), a)

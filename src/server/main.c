@@ -945,8 +945,12 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
+                    bool shielded = bc_cloak_shields_active(&p->ship);
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
+                    /* Not under a ship whose owner still says it is cloaked. */
+                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
+                        bc_cloak_switches_shields(&p->ship, cls, true);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -988,17 +992,7 @@ int main(int argc, char **argv)
             if (g_registry_loaded) bc_updates_tick();
 
             /* Win condition: time limit */
-            if (g_registry_loaded && !g_game_ended && g_round_end_time >= 0.0f) {
-                if (g_game_time >= g_round_end_time) {
-                    u8 eg[8];
-                    int eglen = bc_build_end_game(eg, sizeof(eg),
-                                                   BC_END_REASON_TIME_UP);
-                    if (eglen > 0) bc_send_to_all(eg, eglen, true);
-                    g_game_ended = true;
-                    g_accept_new_players = false;
-                    LOG_INFO("game", "Time limit reached (%.0f sec)", g_game_time);
-                }
-            }
+            if (g_registry_loaded) bc_check_time_limit();
 
             /* Respawn: countdown dead players, re-create ships */
             if (g_registry_loaded && !g_game_ended) {

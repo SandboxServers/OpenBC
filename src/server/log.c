@@ -175,10 +175,15 @@ void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label)
             tname_display = tname_buf;
         }
 
-        const char *hex = hex_dump(msg->payload, msg->payload_len);
+        /* A connect request ends with the password, which a log must not hold. */
+        int shown = msg->payload_len;
+        if (msg->type == BC_TRANSPORT_CONNECT && shown > BC_CONNECT_PASSWORD_AT)
+            shown = BC_CONNECT_PASSWORD_AT;
+        const char *hex = hex_dump(msg->payload, shown);
         if (msg->payload_len > 0) {
-            LOG_TRACE("pkt", "  [%d] %s len=%d [%s]",
-                      i, tname_display, msg->payload_len, hex);
+            LOG_TRACE("pkt", "  [%d] %s len=%d [%s%s]",
+                      i, tname_display, msg->payload_len, hex,
+                      shown < msg->payload_len ? " password" : "");
         } else {
             LOG_TRACE("pkt", "  [%d] %s len=%d",
                       i, tname_display, msg->payload_len);
