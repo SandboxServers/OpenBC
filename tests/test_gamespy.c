@@ -9,6 +9,7 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/gamespy.h"
+#include "openbc/master.h"
 #include <string.h>
 
 /* --- Helper: initialize a test bc_server_info_t --- */
@@ -586,6 +587,7 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
         _exit(1);
     }
 
+    bc_test_watch_child(pid);
     srv->pid = pid;
     srv->running = true;
     test_server_registry_add(srv->pid);
@@ -876,7 +878,33 @@ TEST(sanitize_hostname_spoof_attempt)
  * Test runner
  * ====================================================================== */
 
+/* A master whose challenge gets no validation reply has not registered us. */
+TEST(an_unanswered_challenge_leaves_the_master_unverified)
+{
+    static bc_master_list_t ml;
+    bc_addr_t from = { 0 };
+    char query[100] = "\\secure\\";
+    memset(query + 8, 'a', BC_GAMESPY_CHALLENGE_MAX);
+    from.ip = 1;
+    memset(&ml, 0, sizeof(ml));
+    ml.count = 1;
+    ml.entries[0].enabled = true;
+    ml.entries[0].addr = from;
+    snprintf(ml.entries[0].hostname, sizeof(ml.entries[0].hostname), "master");
+
+    bool answered = bc_gamespy_validates((const u8 *)query, (int)strlen(query));
+    ASSERT(!answered);
+    ASSERT(bc_master_mark_verified(&ml, &from, answered) == NULL);
+    ASSERT(!ml.entries[0].verified);
+
+    answered = bc_gamespy_validates((const u8 *)"\\secure\\abcdef", 14);
+    ASSERT(answered);
+    ASSERT(bc_master_mark_verified(&ml, &from, answered) != NULL);
+    ASSERT(ml.entries[0].verified);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(an_unanswered_challenge_leaves_the_master_unverified);
 
     /* Unit tests: response building */
     RUN(answer_holds_only_what_was_asked);

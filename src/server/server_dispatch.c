@@ -42,12 +42,13 @@
 typedef struct {
     bc_socket_t     *sock;
     const bc_addr_t *to;
+    bool             failed;     /* a datagram did not go out */
 } gs_to_t;
 
 static void send_answer(void *ctx, const u8 *data, int len)
 {
-    const gs_to_t *to = ctx;
-    bc_socket_send(to->sock, to->to, data, len);
+    gs_to_t *to = ctx;
+    if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
@@ -82,14 +83,17 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
 
-    gs_to_t to = { sock, from };
+    gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
     bc_gamespy_answer(&g_info, data, len, send_answer, &to);
 
     if (bc_gamespy_is_secure(data, len)) {
-        const char *master = bc_master_mark_verified(&g_masters, from);
+        bool answered = !to.failed && bc_gamespy_validates(data, len);
+        const char *master = bc_master_mark_verified(&g_masters, from, answered);
         if (master)
             LOG_INFO("master", "Registered with %s", master);
+        else if (!answered)
+            LOG_DEBUG("gamespy", "No validate for %s", addr_str);
         else
             LOG_DEBUG("gamespy", "Sent validate to %s", addr_str);
         return;
@@ -336,6 +340,14 @@ static void end_game_locked(i32 reason, const char *why)
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
 }
 
+void bc_check_time_limit(void)
+{
+    if (g_game_ended || g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
+    if (bc_server_ships_dying()) return;
+    end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
+    LOG_INFO("game", "Time limit reached (%.0f sec)", g_game_time);
+}
+
 void bc_end_round(i32 reason, const char *why)
 {
     end_game_locked(reason, why);
@@ -397,7 +409,7 @@ static void broadcast_team_scores(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_game_ended || g_frag_limit <= 0) return;
+    if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;
 
     i32 threshold = g_use_score_limit
                   ? (i32)(g_frag_limit * 10000)
@@ -440,6 +452,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
     bool base = victim_slot == BC_BASE_SLOT;
+    if (!base && bc_server_ships_dying()) return;
     i32 victim_player_id = base ? 0 : bc_player_id_of(&g_player_ids, victim_slot);
     if (!base && !bc_is_valid_player_id(victim_player_id)) return;
 
@@ -1415,9 +1428,6 @@ static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
     }
 }
 
-/* The original's host switches its own copy of the cloaking device as the owner does,
- * and tells everybody at once. Without that the others learn of a cloak with the next
- * update of the ship, and their beams go on hitting it until then. */
 static i32 system_of_type(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           const char *type)
 {
@@ -1426,6 +1436,9 @@ static i32 system_of_type(const bc_ship_state_t *ship, const bc_ship_class_t *cl
     return 0;
 }
 
+/* The original's host switches its own copy of the cloaking device as the owner does,
+ * and tells everybody at once. Without that the others learn of a cloak with the next
+ * update of the ship, and their beams go on hitting it until then. */
 static void announce_switch(i32 system_id, bool on)
 {
     u8 msg[32];

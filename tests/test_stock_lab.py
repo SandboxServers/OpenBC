@@ -69,9 +69,22 @@ def keeps_device(folder):
                             b"Display Depth|32\r\n")
 
 
+def state_now(folder):
+    """The state it is in is told without waiting: the last one it reported."""
+    g = game(folder)
+    before = g.in_state("flying")
+    says(g, WHOLE)
+    flying = g.in_state("flying")
+    says(g, WHOLE + "L2=2\tstate\tno game\n".replace("L2=2\t", "L2=2\t2.0\t"))
+    gone = g.in_state("flying")
+    g.log.close()
+    g.track.close()
+    return not before and flying and not gone
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
-             ("the display setting", keeps_device)]
+             ("the display setting", keeps_device), ("the state at once", state_now)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

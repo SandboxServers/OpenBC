@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "test_harness.h"
+#include "openbc/access.h"
 #include "openbc/handshake.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
@@ -27,6 +28,9 @@ typedef struct {
     struct { u8 type, flags; u16 seq; int len; u8 body[BC_MAX_PACKET_SIZE]; } m[32];
     int packets;
 } got_t;
+
+/* A guest that is not open yet: closing it does nothing. */
+#define NO_GUEST { { -1 }, 0 }
 
 static void take_packets(void)
 {
@@ -549,9 +553,9 @@ static bool turned_away(const got_t *got, u8 reason)
 TEST(wrong_password_is_told_nothing_but_to_go)
 {
     static got_t got;
-    guest_t a;
+    guest_t a = NO_GUEST;
     ASSERT(open_server(2));
-    ASSERT(open_guest(&a));
+    CHECK(open_guest(&a));
     g_password = "Secret";
     ask_in(&a, 1);
     hear(&a, &got);
@@ -574,13 +578,13 @@ static void ask_in_saying(guest_t *g, u8 key, u8 last)
 TEST(banned_by_either_address)
 {
     static got_t got;
-    guest_t a, b;
+    guest_t a = NO_GUEST, b = NO_GUEST;
     FILE *f = fopen("test_door_banlist.tmp", "w");
     ASSERT(f != NULL);
     fputs("10.0.0.7\n", f);
     fclose(f);
     ASSERT(open_server(3));
-    ASSERT(open_guest(&a) && open_guest(&b));
+    CHECK(open_guest(&a) && open_guest(&b));
     g_banlist_path = "test_door_banlist.tmp";
     ask_in_saying(&a, 1, 7);        /* the address it says, as the original */
     hear(&a, &got);
@@ -594,6 +598,7 @@ TEST(banned_by_either_address)
     CHECK(turned_away(&got, BC_BOOT_BANNED));
 done:
     g_banlist_path = "banlist.txt";
+    bc_ban_set_lookup(NULL);            /* the list outlives its file: forget it */
     remove("test_door_banlist.tmp");
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);

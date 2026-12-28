@@ -546,9 +546,9 @@ bool bc_parse_chat_message(const u8 *payload, int len, bc_chat_event_t *out)
  * DeletePlayerAnim (opcode 0x18)
  *
  * Wire format:
- *   [0x18][name_len:u16 LE][name:bytes]
+ *   [0x18][name_len:i32 LE][name:bytes]
  *
- * Minimum: 3 bytes (empty name, though builder rejects empty names)
+ * Minimum: 5 bytes (empty name, though builder rejects empty names)
  */
 bool bc_parse_delete_player_anim(const u8 *payload, int len,
                                   bc_delete_player_anim_event_t *out)

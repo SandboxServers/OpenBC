@@ -64,6 +64,9 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data);
 
+/* End the round as time up, once, when its time has run out. */
+void bc_check_time_limit(void);
+
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);
 
