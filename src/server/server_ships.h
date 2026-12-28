@@ -14,9 +14,9 @@ void bc_server_ships_start(void);
 /* Tell everybody in game of them, as after a restart. */
 void bc_server_ships_tell_all(void);
 
-/* End the round once a destroyed starbase has burned out, as the original's script does.
- * Call each tick. */
-void bc_server_ships_tick(void);
+/* The starbase's own rules: it fires on the attackers, and once destroyed and burned out
+ * the round ends, as the original's script does. Call each tick. */
+void bc_server_ships_tick(f32 dt);
 
 /* The slot of the server's ship with this object id, or -1. */
 int bc_server_ship_slot(i32 object_id);

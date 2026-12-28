@@ -34,6 +34,10 @@ void bc_queue_repairs(int slot);
  * Called from the main loop's simulation tick: beams advance every frame. */
 void bc_phaser_hold_step(int shooter_slot, f32 dt);
 
+/* Turn a ship's held phasers on another target, -1 for none; the damage still due on the
+ * old one is done. For the ships the server flies. */
+void bc_phaser_aim_at(int slot, i32 target_id);
+
 /* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);

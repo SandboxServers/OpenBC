@@ -897,6 +897,15 @@ static void release_phasers(int shooter_slot)
     if (target) apply_phaser_hits(shooter_slot, target_slot, hits);
 }
 
+void bc_phaser_aim_at(int slot, i32 target_id)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (ship->phaser_target_id == target_id) return;
+    release_phasers(slot);
+    ship->phaser_target_id = target_id;
+    ship->phaser_aim = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+}
+
 /* --- Tractor beams held on a target --- */
 
 static void note_tractor_start(int peer_slot, const bc_ship_class_t *cls,

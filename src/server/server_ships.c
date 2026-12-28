@@ -1,4 +1,5 @@
 #include "server_ships.h"
+#include "server_gunnery.h"
 #include "server_updates.h"
 
 #include "openbc/game_builders.h"
@@ -23,6 +24,13 @@
  * player's ships and torpedoes use up in a round. */
 #define NEW_STARBASE_STEP 0x1000
 static int g_made;
+
+/* The starbase's AI (Mission5's StarbaseAI and AI.Compound.StarbaseAttack): it waits,
+ * then looks every few seconds for attackers and fires on each; blind, it does nothing. */
+#define STARBASE_WAITS_SEC  7.0f
+#define STARBASE_LOOKS_SEC  3.0f
+static bc_gunnery_t g_guns;
+static f32 g_wait;          /* until it looks again */
 
 static f32 between(f32 low, f32 high)
 {
@@ -70,6 +78,8 @@ void bc_server_ships_start(void)
     p->state = PEER_IN_GAME;
     snprintf(p->name, sizeof(p->name), "Starbase");
     bc_updates_new_ship(BC_BASE_SLOT);
+    memset(&g_guns, 0, sizeof(g_guns));
+    g_wait = STARBASE_WAITS_SEC;
     int len = bc_ship_build_create(&p->ship, cls, &p->ship, false, p->name,
                                    g_system_table[g_system_index].key,
                                    p->spawn_payload, (int)sizeof(p->spawn_payload));
@@ -86,12 +96,48 @@ void bc_server_ships_tell_all(void)
             bc_send_ship_as_it_is(i, BC_BASE_SLOT);
 }
 
-void bc_server_ships_tick(void)
+static bool blind(const bc_peer_t *p)
 {
-    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
-    if (g_game_ended || p->state != PEER_IN_GAME || p->has_ship ||
-        p->ship.dying_time > 0.0f) return;
-    bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (int i = 0; cls && i < cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        if (strcmp(ss->type, "sensor") == 0)
+            return p->ship.subsystem_hp[i] <= ss->max_condition * ss->disabled_pct;
+    }
+    return false;
+}
+
+/* The attackers are team 0's ships. */
+static void defend(bc_peer_t *p, f32 dt)
+{
+    if (blind(p)) {
+        bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+        return;
+    }
+    g_wait -= dt;
+    if (g_wait <= 0.0f) {
+        g_wait += STARBASE_LOOKS_SEC;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            const bc_peer_t *t = &g_peers.peers[i];
+            if (t->state >= PEER_IN_GAME && t->has_ship && t->ship.alive &&
+                g_player_teams[i] == 0 && bc_cloak_can_fire(&t->ship))
+                bc_gunnery_add(&g_guns, BC_BASE_SLOT, t->ship.object_id);
+        }
+    }
+    bc_gunnery_tick(&g_guns, BC_BASE_SLOT, dt);
+}
+
+void bc_server_ships_tick(f32 dt)
+{
+    bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    if (p->state != PEER_IN_GAME) return;
+    if (p->has_ship) {
+        if (!g_game_ended) defend(p, dt);
+        return;
+    }
+    bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+    if (!g_game_ended && p->ship.dying_time <= 0.0f)
+        bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
 }
 
 int bc_server_ship_slot(i32 object_id)

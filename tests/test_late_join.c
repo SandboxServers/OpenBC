@@ -150,14 +150,14 @@ TEST(the_round_ends_with_the_starbase)
     ASSERT(mission5());
     g_game_ended = false;
     bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
-    bc_server_ships_tick();
+    bc_server_ships_tick(0.1f);
     ASSERT(!g_game_ended);
     base->has_ship = false;
     base->ship.dying_time = 1.0f;
-    bc_server_ships_tick();
+    bc_server_ships_tick(0.1f);
     ASSERT(!g_game_ended);
     base->ship.dying_time = 0.0f;
-    bc_server_ships_tick();
+    bc_server_ships_tick(0.1f);
     ASSERT(g_game_ended);
     g_game_ended = false;
     mission1();
@@ -201,6 +201,72 @@ TEST(killing_the_starbase_scores)
     }
     ASSERT(scored);
     bc_reliable_clear(told);
+    g_team_mode = false;
+    g_player_teams[1] = BC_TEAM_NONE;
+    mission1();
+}
+
+/* How many messages with this opcode wait for a player. */
+static int told_of(int slot, u8 opcode)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e;
+         e = e->next)
+        n += e->data[5] == opcode;
+    return n;
+}
+
+/* The server's part of a few seconds: the starbase's rules, its weapons and theirs. */
+static void seconds_of_defence(f32 seconds)
+{
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base->class_index);
+    for (f32 t = 0.0f; t < seconds; t += 0.1f) {
+        bc_server_ships_tick(0.1f);
+        bc_combat_charge_tick(&base->ship, cls, 1.0f, 0.1f);
+        bc_phaser_hold_step(BC_BASE_SLOT, 0.1f);
+    }
+}
+
+/* It leaves the defenders alone, waits seven seconds, tells of each new target once and
+ * hurts it; with its sensors gone it ceases fire. */
+TEST(the_starbase_fires_on_attackers)
+{
+    ASSERT(mission5());
+    g_game_ended = false;
+    g_team_mode = true;
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_ship_init(&p->ship, cls, p->class_index, 0x4000000e, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    bc_ship_place(&p->ship, base->ship.pos.x, base->ship.pos.y + 250.0f, base->ship.pos.z);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+
+    g_player_teams[1] = 1;
+    seconds_of_defence(8.0f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 0);
+    g_player_teams[1] = 0;
+    seconds_of_defence(10.0f);
+    ASSERT_EQ(told_of(2, BC_OP_START_FIRING), 1);
+    f32 shields = 0.0f, full = 0.0f;
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        shields += p->ship.shield_hp[i];
+        full += cls->shield_hp[i];
+    }
+    ASSERT(shields < full);
+
+    for (int i = 0; i < bc_registry_get_ship(&g_registry, base->class_index)
+                            ->subsystem_count; i++)
+        base->ship.subsystem_hp[i] = 0.0f;
+    seconds_of_defence(1.0f);
+    ASSERT_EQ(told_of(2, BC_OP_STOP_FIRING), 1);
+    ASSERT_EQ(base->ship.phaser_target_id, -1);
+
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    p->has_ship = false;
     g_team_mode = false;
     g_player_teams[1] = BC_TEAM_NONE;
     mission1();
@@ -265,4 +331,5 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_makes_the_starbase_again);
     RUN(the_round_ends_with_the_starbase);
     RUN(killing_the_starbase_scores);
+    RUN(the_starbase_fires_on_attackers);
 TEST_MAIN_END()
