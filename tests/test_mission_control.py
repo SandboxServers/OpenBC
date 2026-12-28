@@ -387,4 +387,7 @@ class Reading(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    done = unittest.main(exit=False).result
+    good = done.testsRun - len(done.failures) - len(done.errors) - len(done.skipped)
+    print(f'{good}/{done.testsRun} passed')
+    sys.exit(good != done.testsRun)
