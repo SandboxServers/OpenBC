@@ -79,6 +79,20 @@ run of either had a hull, shield, system or missing-ship disagreement.
   no update of the new ship before it and none of the old one after it. The ship is placed
   right and then pushed: the original's wreck defect. No server difference was found.
 
+## Why a thrown ship stays wrong
+
+Updates do arrive: the owner reports the whole position every second.
+`NetworkAI::PullTowardPosition` moves the ship toward it each frame by the gap times the
+time passed, and leaves alone the velocity the collision gave it. The engine takes that
+off at only 1.3 to 1.6 a second (x1: 725 to 650 in 58 s; x9: 1049 to 893 in 98 s). So the
+ship rests where the pull balances the speed, distance about equal to speed, for minutes.
+More or faster updates would not change that; a server cannot see that it happened.
+
+It can only be prevented. Possible, not tried: before passing on the new ship's creation
+to the others, send them DeleteObject (0x14) for their player's old wreck, which the
+client removes from the set. The original does not, so it would be a wanted difference:
+a wreck would vanish early when its player is back before it has burned out.
+
 ## A client that goes silent
 
 Scene `silentflight`, three runs on each, 2026-12-28: Beta's game is ended while its ship
