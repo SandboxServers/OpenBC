@@ -18,7 +18,16 @@ others theirs.
 For rates over many lines: player_s (game seconds players were in, all clients),
 world_s (seconds of disagreement the world check found, all quantities added), joins,
 failed (a game that never flew), ships (ship numbers the first player saw), dropped
-(players who left the first player's list and were not ordered to)."""
+(players who left the first player's list and were not ordered to).
+
+One run of the original is too little for the grader to tell much: once a scene has two
+earlier ones at the same speed and code, ours is held against all of them as well
+("verdict_all", "originals").
+
+    python tools/campaign.py --sum --shared FOLDER
+
+adds the lines up, per code, speed and server; a run that broke its limit, or did not
+finish, is counted as left out and adds nothing else."""
 import argparse
 import glob
 import itertools
@@ -40,7 +49,8 @@ SERVERS = ("stock", "ours")
 EACH = ("tries", "rc", "within", "player_s", "joins", "failed", "ships", "dropped",
         "crashes", "episodes", "world_s", "quantities", "folder")
 HEAD = ["start", "pair", "scene", "speed", "seed", "code", "verdict", "unusual", "mb"] + [
-    f"{server}_{what}" for server in SERVERS for what in EACH]
+    f"{server}_{what}" for server in SERVERS for what in EACH] + ["verdict_all", "originals"]
+MOST = 8        # runs of the original that ours is held against
 
 
 def lines(path):
@@ -114,6 +124,65 @@ def size(folder):
     return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(folder) for f in fs)
 
 
+def verdict_of(text):
+    return next((w for line in reversed(text.splitlines()) for w in
+                 ("NO COMPARISON", "DIFFERENT", "INCONCLUSIVE", "MATCHED")
+                 if line.startswith(w)), "no verdict")
+
+
+def rows(table):
+    """The pairs of campaign.tsv, each by the column names above it."""
+    head, out = HEAD, []
+    for p in lines(table):
+        if p[0] == "start":
+            head = p
+        elif len(p) > 1 and not p[0].startswith("#"):
+            out.append(dict(zip(head, p)))
+    return out
+
+
+def counts(row, server):
+    """Whether a run of a line of the table finished and counts."""
+    return row.get(f"{server}_rc") == "0" and row.get(f"{server}_within") != "False"
+
+
+def originals(table, scene, speed, code, folder):
+    """Earlier runs of the original that may stand beside this pair's."""
+    found = [os.path.join(folder, r["stock_folder"]) for r in table
+             if (r["scene"], r["speed"], r["code"]) == (scene, str(speed), code)
+             and counts(r, "stock")]
+    return [f for f in found if os.path.isdir(f)][-(MOST - 1):]
+
+
+def summary(table):
+    """Lines of text: per code, speed and server, what came of all their pairs."""
+    groups = {}
+    for r in table:
+        for server in SERVERS:
+            g = groups.setdefault((r["code"], r["speed"], server), {
+                k: 0 for k in ("runs", "left out", "player_s", "joins", "failed", "ships",
+                               "crashes", "dropped", "world_s", "unchecked")})
+            if not counts(r, server):
+                g["left out"] += 1
+                continue
+            g["runs"] += 1
+            for k in ("player_s", "joins", "failed", "ships", "crashes", "dropped"):
+                g[k] += int(r.get(f"{server}_{k}") or 0)
+            if r.get(f"{server}_world_s"):
+                g["world_s"] += float(r[f"{server}_world_s"])
+            else:
+                g["unchecked"] += int(r.get(f"{server}_player_s") or 0)
+    out = ["code\tspeed\tserver\truns\tleft out\tplayer hours\tjoins\tfailed\tcrashes\t"
+           "dropped\tworld s\tworld s per player hour"]
+    for (code, speed, server), g in sorted(groups.items()):
+        checked = (g["player_s"] - g["unchecked"]) / 3600
+        out.append("\t".join([code, speed, server, str(g["runs"]), str(g["left out"]),
+                              f"{g['player_s'] / 3600:.2f}", str(g["joins"]), str(g["failed"]),
+                              str(g["crashes"]), str(g["dropped"]), f"{g['world_s']:.0f}",
+                              f"{g['world_s'] / checked:.0f}" if checked else "-"]))
+    return out
+
+
 def speed_of(scene, shared):
     with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
               encoding="utf-8") as f:
@@ -135,6 +204,9 @@ class Campaign:
         self.count = itertools.count()
         self.started = time.strftime("%m%d%H%M")
         self.table = os.path.join(a.shared, "campaign.tsv")
+        heads = [p for p in lines(self.table) if p[0] == "start"]
+        if heads and heads[-1] != HEAD:
+            self.write("\t".join(HEAD))
         self.day, self.day_bytes = None, 0
 
     def stopping(self):
@@ -233,13 +305,14 @@ class Campaign:
                            check=False)
         with open(os.path.join(folders["ours"], "compared.txt"), "w", encoding="utf-8") as f:
             f.write(r.stdout + r.stderr)
-        verdict = next((w for line in reversed(r.stdout.splitlines()) for w in
-                        ("NO COMPARISON", "DIFFERENT", "INCONCLUSIVE", "MATCHED")
-                        if line.startswith(w)), "no verdict")
+        verdict = verdict_of(r.stdout)
         if verdict not in ("MATCHED", "INCONCLUSIVE"):
             why = next((line for line in r.stdout.splitlines()
                         if line.startswith("NO COMPARISON")), verdict)
-            odd.append(why.split(" (", 1)[0][:140])
+            odd.append(why.replace(self.a.out + os.sep, "").split(" (", 1)[0][:140])
+        row.update(self.against_all(scene, speed, folders))
+        if row["verdict_all"] == "DIFFERENT":
+            odd.append("DIFFERENT from all the original's runs")
         with self.lock:
             self.used(bytes_)
         row.update({"start": start, "pair": name, "scene": scene, "speed": speed, "seed": "-",
@@ -247,6 +320,20 @@ class Campaign:
                     "mb": round(bytes_ / 1e6, 1)})
         self.write("\t".join(str(row.get(k, "")) for k in HEAD))
         print(f"{name} speed {speed}: {verdict} {'; '.join(odd)}", flush=True)
+
+    def against_all(self, scene, speed, folders):
+        more = originals(rows(self.table), scene, speed, self.a.code, self.a.out)
+        if len(more) < 2:       # with this pair's own, three are the least
+            return {"verdict_all": "", "originals": len(more) + 1}
+        r = subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "stock_controls.py"),
+                            "--compare", folders["stock"], folders["ours"],
+                            "--scatter", *more],
+                           cwd=ROOT, capture_output=True, text=True, errors="replace",
+                           check=False)
+        with open(os.path.join(folders["ours"], "compared-all.txt"), "w",
+                  encoding="utf-8") as f:
+            f.write(r.stdout + r.stderr)
+        return {"verdict_all": verdict_of(r.stdout), "originals": len(more) + 1}
 
     def work(self, lab, scenes):
         while not self.stopping():
@@ -272,11 +359,17 @@ def rotation(shared):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("labs", help="as 21,22,23")
-    ap.add_argument("--bin", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("labs", nargs="?", help="as 21,22,23")
+    ap.add_argument("--bin")
+    ap.add_argument("--out")
     ap.add_argument("--shared", required=True)
+    ap.add_argument("--sum", action="store_true", help="add up campaign.tsv and leave")
     a = ap.parse_args()
+    if a.sum:
+        print("\n".join(summary(rows(os.path.join(a.shared, "campaign.tsv")))))
+        return 0
+    if not (a.labs and a.bin and a.out):
+        ap.error("LABS, --bin and --out are needed")
     a.bin, a.out, a.shared = map(os.path.abspath, (a.bin, a.out, a.shared))
     a.labs_root = os.path.dirname(a.shared)
     os.makedirs(a.out, exist_ok=True)
