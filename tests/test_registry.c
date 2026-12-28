@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "openbc/ship_data.h"
+#include "openbc/torpedo_tracker.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/movement.h"
@@ -279,6 +280,36 @@ TEST(photon_torpedo)
     ASSERT(fabsf(p->damage - 500.0f) < 1.0f);
     ASSERT(fabsf(p->launch_speed - 19.0f) < 0.1f);
     ASSERT(fabsf(p->guidance_lifetime - 6.0f) < 0.1f);
+}
+
+/* Three scripts name themselves a kind another has: a host sends that one with a
+ * projectile on its way, and the game keys their numbers apart. */
+TEST(projectiles_on_their_way_are_told_by_their_scripts_kind)
+{
+    static const u8 shared[3][2] = { { 13, 7 }, { 14, 2 }, { 15, 1 } };
+    for (u8 key = 1; key <= 15; key++) {
+        const bc_projectile_def_t *p = bc_registry_get_projectile(&g_reg, key);
+        ASSERT(p != NULL);
+        u8 sent = key;
+        for (int i = 0; i < 3; i++)
+            if (shared[i][0] == key) sent = shared[i][1];
+        ASSERT_EQ_INT(sent, p->wire_kind);
+
+        static bc_torpedo_mgr_t mgr;
+        bc_torpedo_mgr_init(&mgr);
+        bc_vec3_t origin = { 0.0f, 0.0f, 0.0f }, ahead = { 0.0f, 1.0f, 0.0f };
+        int at = bc_torpedo_spawn(&mgr, p, 1, -1, origin, NULL, origin, ahead,
+                                  p->launch_speed);
+        ASSERT(at >= 0);
+        ASSERT_EQ_INT(sent, mgr.torpedoes[at].net_type);
+
+        bc_projectile_def_t mods = *p;      /* a mod's data without the field */
+        mods.wire_kind = 0;
+        bc_torpedo_mgr_init(&mgr);
+        at = bc_torpedo_spawn(&mgr, &mods, 1, -1, origin, NULL, origin, ahead,
+                              mods.launch_speed);
+        ASSERT_EQ_INT(key, mgr.torpedoes[at].net_type);
+    }
 }
 
 TEST(disruptor_unguided)
@@ -1302,6 +1333,7 @@ TEST_MAIN_BEGIN()
     RUN(a_drained_ship_is_spawned_with_full_batteries);
     RUN(all_ships_present);
     RUN(photon_torpedo);
+    RUN(projectiles_on_their_way_are_told_by_their_scripts_kind);
     RUN(disruptor_unguided);
     RUN(kessok_disruptor_massive);
     RUN(all_projectiles_present);
