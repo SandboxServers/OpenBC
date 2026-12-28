@@ -12,7 +12,7 @@ typedef enum {
     BOT_CIRCLE,    /* fly a circle around where it was told to */
     BOT_RAM,       /* chase a target and hit it */
     BOT_COME,      /* fly up to a target and stop beside it */
-    BOT_ATTACK     /* keep a target ahead at firing range */
+    BOT_ATTACK     /* keep a target ahead at firing range, and clear of all ships */
 } bot_behavior_t;
 
 /* What piloting and collisions need to know about another ship. */
@@ -45,6 +45,8 @@ typedef struct {
     bc_ship_state_t st;           /* object id, position, direction, speed */
     bc_vec3_t push;               /* extra velocity from being hit */
     bc_vec3_t home;               /* centre of the circle */
+    bool dodging, dodge_ahead;    /* too near a ship; it is in front */
+    bc_vec3_t dodge;              /* the way clear of it */
     bc_vec3_t sent_abs;           /* last absolute position sent */
     bot_behavior_t behavior;
     int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES */
@@ -71,6 +73,16 @@ int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
 
 /* Fly for dt seconds. target may be NULL. */
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
+
+/* Before that: is a ship too near for one that attacks, and where to turn. */
+void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);
+
+/* What a player says in the chat: "ram", or "Bot2 ram" for one bot only, or
+ * "Bot2 attack Ann". False if it is no order for the bot of this name. */
+bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
+                     char whom[32]);
+bool bot_parse_behavior(const char *word, bot_behavior_t *out);
+bool bot_same_word(const char *a, const char *b);      /* but for upper and lower case */
 
 /* A collision as the ship that reports it sees it. */
 typedef struct {
