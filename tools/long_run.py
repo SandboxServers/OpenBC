@@ -150,9 +150,9 @@ class Tally:
         return "\n".join(rows) + "\n"
 
 
-def state(out, flown, total, news, joins, ended=None):
+def state(out, flown, total, news, ended=None):
     """FOLDER/state.json: how a run stands, for who watches it from elsewhere."""
-    said = {"flown": round(flown), "joins": joins, "deaths": total["deaths"],
+    said = {"flown": round(flown), "joins": total["stays"] - total["join failed"], "deaths": total["deaths"],
             "findings": total["watcher lost"] + total["dropped unasked"] + total["errors"],
             "last": list(news), "ended": ended}
     with open(os.path.join(out, "state.tmp"), "w", encoding="utf-8") as f:
@@ -320,7 +320,7 @@ def run(a):
     with open(path("hours.tsv"), "w", encoding="utf-8") as f:
         f.write("\t".join(HOUR) + "\n")
 
-    failed, joins, said = 0, 0, 0.0
+    failed, said = 0, 0.0
     news = collections.deque(maxlen=5)          # "when ship what"
 
     def tell(ship, what):
@@ -328,11 +328,10 @@ def run(a):
 
     def finished(i, cut):
         """Count how the stay in seat i went."""
-        nonlocal failed, joins
+        nonlocal failed
         with open(seats[i][1], encoding="utf-8", errors="replace") as f:
             said = f.read()
         failed = 0 if ": in game" in said else failed + 1
-        joins += ": in game" in said
         if ": in game" not in said:
             tally.hour["join failed"] += 1
             tell(f"Cap{i + 1}", "could not join")
@@ -425,7 +424,7 @@ def run(a):
                 tally.log(line)
             take_lives()
             if now - said >= 30:
-                state(a.out, now - start, tally.total + tally.hour, news, joins)
+                state(a.out, now - start, tally.total + tally.hour, news)
                 said = now
             if now - hour_start >= 3600:
                 sum_up(now)

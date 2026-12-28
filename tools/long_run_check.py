@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 
 
 def alias(seat, stay):
@@ -69,6 +70,11 @@ def main():
     ap.add_argument("--jobs", type=int, default=1)
     a = ap.parse_args()
     os.makedirs(a.to)
+    packed = os.path.join(a.run, "records.zip")     # a campaign session's folder
+    if os.path.exists(packed):
+        with zipfile.ZipFile(packed) as z:
+            a.run = os.path.abspath(a.to) + ".records"   # not where world_check looks
+            z.extractall(a.run, [n for n in z.namelist() if os.path.basename(n) == n])
     stays, begun = [], {}
     for seat in range(1, 9):
         for path in sorted(glob.glob(os.path.join(a.run, f"seat{seat}-*.tsv"))):
