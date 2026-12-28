@@ -1060,8 +1060,9 @@ def test_qualify():
 
 def test_show():
     """Only drawn fights, and only where asked for, have their windows up."""
-    with tempfile.TemporaryDirectory() as tmp:
-        w = worker.Worker(tmp)
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
         for show, draw, small in ((0, True, True), (1, True, False), (1, False, True)):
             w.config["show"] = show
             argv = w.command({**JOB, "draw": draw}, "t", "p", "lab", 60, "out")
