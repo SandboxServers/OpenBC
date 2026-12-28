@@ -63,8 +63,8 @@ ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "client
          "system", "ships", "peers", "network", "scene", "data", "pilot", "helper",
          "records") + SETUP
 # What run.json has to hold for a pair with a scene to close a check, see
-# stock_controls.RECORDS.
-RECORDS = 2
+# stock_controls.RECORDS: 2 has the age of what was seen, 3 the clients' scripts as well.
+RECORDS = ("2", "3")
 FINDINGS = {"seen": "Seen on a build, not fixed",
             "fixed": "Fix in place, not yet checked against the original",
             "checked": "Fixed, and checked against the original"}
@@ -92,7 +92,7 @@ def lacking(run):
         return f"has no evidence from {pair}"
     if not field(run, "scene") and not all(field(run, x) for x in SETUP):
         return "has no scene, nor inputs, expected result and tolerance of its own"
-    if field(run, "scene") and field(run, "records") != str(RECORDS):
+    if field(run, "scene") and field(run, "records") not in RECORDS:
         return "was recorded without the age of what was seen"
     if field(run, "scene") and not all(re.search(DIGEST, field(run, x))
                                        for x in ("reference_build", "client_build")):

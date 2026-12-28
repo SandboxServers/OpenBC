@@ -1075,22 +1075,11 @@ int main(int argc, char **argv)
                 }
             }
 
-            /* Every 30 ticks (~1 second): send keepalive to all active peers.
-             * Stock dedi echoes the client's identity data (22 bytes) back
-             * once it is known. */
-            if (tick_counter % 30 == 0) {
-                for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-                    bc_peer_t *peer = &g_peers.peers[i];
-                    if (peer->state < PEER_LOBBY) continue;
-                    if (peer->keepalive_len > 0) {
-                        bc_outbox_add_keepalive_data(&peer->outbox,
-                                                      peer->keepalive_data,
-                                                      peer->keepalive_len);
-                    } else {
-                        bc_outbox_add_keepalive(&peer->outbox);
-                    }
-                }
-            }
+            /* A line that has been quiet gets the original's "nothing"; a busy one
+             * gets nothing extra. A player's identity is told once, when it is learnt. */
+            for (int i = 1; i < BC_MAX_PLAYERS; i++)
+                if (g_peers.peers[i].state >= PEER_LOBBY)
+                    bc_keep_line_alive(i, bc_ms_now());
 
             /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
              * acknowledged in time */
