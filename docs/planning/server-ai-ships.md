@@ -35,7 +35,12 @@ and from the scripts. One run: the timings are not yet a measure.
   clients, which run the beams themselves. No torpedo was seen.
 - **Restart**: destroy object (0x14), then a new one with an ordinary object id of the host's
   (`0x4000003F` in this run) at a new place.
-- **Not seen yet**: its death, its repair, and the end of the round it brings.
+- **Death** (its hull first lowered by script): the exploding event names the killer; then
+  the score change (the killer's kill and points, victim player 0, the other players' points)
+  and both team scores. It is player 0 on no team to the script, so a defender who hurts or
+  kills it scores too. End game with reason 4 when it has burned out, 6 to 13 s later.
+- **Not seen yet**: its repair, and whether points count damage beyond the hull left: with
+  600 hull the original gave 105 for one kill where ours gave 65 and 92.
 
 ## Steps
 
