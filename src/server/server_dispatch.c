@@ -570,6 +570,7 @@ static void reset_round_for_restart(void)
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
         g_gone_scores[i].kills = g_gone_scores[i].deaths = 0;
         g_gone_scores[i].score = 0;
+        g_gone_scores[i].team_id = 0;       /* as the original's RestartGame does */
     }
     bc_ff_reset_round();  /* Issue #203: clear FF accumulator on round restart */
     for (int i = 0; i < BC_MAX_PLAYERS; i++) g_player_teams[i] = BC_TEAM_NONE;
@@ -802,10 +803,12 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                                 ship->vel);
     bc_projectile_def_t pulse = *kind;
     pulse.damage *= BC_PULSE_DAMAGE;
-    bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot, aimed ? ev->target_id : -1,
-                     centre, aimed ? &target : NULL,
-                     bc_combat_ship_to_world(ship, weapon->damage_point),
-                     bc_vec3_normalize(vel), bc_vec3_len(vel));
+    bc_torpedo_launched(
+        bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
+                         aimed ? ev->target_id : -1, centre, aimed ? &target : NULL,
+                         bc_combat_ship_to_world(ship, weapon->damage_point),
+                         bc_vec3_normalize(vel), bc_vec3_len(vel)),
+        shooter_slot);
     return true;
 }
 
@@ -1903,9 +1906,11 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 f32 speed;
                 bc_combat_torpedo_launch(&peer->ship, cls, ev.shooter_id,
                                          proj->launch_speed, &pos, &speed);
-                bc_torpedo_spawn(&g_torpedoes, proj, peer_slot,
-                                 aimed ? ev.target_id : -1, aim,
-                                 aimed ? &target : NULL, pos, dir, speed);
+                bc_torpedo_launched(
+                    bc_torpedo_spawn(&g_torpedoes, proj, peer_slot,
+                                     aimed ? ev.target_id : -1, aim,
+                                     aimed ? &target : NULL, pos, dir, speed),
+                    peer_slot);
             }
         }
         break;
