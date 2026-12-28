@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**4 of 340 checks are closed.** 164 runs are on record.
+**4 of 340 checks are closed.** 174 runs are on record.
 
 ## By milestone
 
@@ -13,15 +13,14 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M2 World consistency | 102 | 93 | 9 |  |  |  |  |  |
 | M3 Ship simulation | 37 | 31 | 5 | 1 |  |  |  |  |
 | M4 Combat simulation | 83 | 71 | 11 |  | 1 |  |  |  |
-| M5 Multiplayer completeness | 36 | 25 | 7 | 1 | 1 | 1 |  | 1 |
+| M5 Multiplayer completeness | 36 | 23 | 10 | 1 |  | 1 |  | 1 |
 | M6 Release qualification | 32 | 28 | 4 |  |  |  |  |  |
-| **All** | **340** | **278** | **55** | **2** | **2** | **1** |  | **2** |
+| **All** | **340** | **276** | **58** | **2** | **1** | **1** |  | **2** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
-| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | 1b76482 | Mission5 is a team mode with its own rule for lost attackers; ours has no starbase for it. The data for Mission4, which the game does not have, is gone | #215 |
 | DAMAGE-01 | Shoot center, limb, gaps and nacelles on rotated hulls before and after local damage | 1b76482 | Hull falls as on the original but the inside does not: in the full match d1 to d3, 29 s after the first attack the Sovereign's warp core is at 4 to 6 percent on the original and 20 to 25 on ours, and the first kill takes 31 to 32 s there and 79 to 82 s on ours (measured by Astra). Coarse hull shapes, which kept shots from the systems inside, were fixed before that build | #214 |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build |  |
 
@@ -46,6 +45,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-12 | Lose host or one client during combat and reconnect after timeout | 884d789 | Leaving is as on the original in three pairs of late (c-): explosion, death and the number free again. Only the old score, given back on purpose, differs (JOIN-22). The original leaves a player from the same address waiting about 15 s after they left, OpenBC takes them at once. Losing the host is not tried yet | #216 |
 | JOIN-15 | Fill the server, end a round and fail the file check, then join with a stock client. Save the refusal on the wire. Then trigger every other reason 0 to 5 | 91d3d1c | A full server is refused as on the original in three pairs: same text, same time. The other reasons for a refusal are still to do | #220 |
 | MODE-03 | Mission2 team deathmatch with two allies and one enemy | 3b2e4b5 | The kill given for a self-destruct and the team choice not sent back are fixed: two players, one on each side and both on one, in three pairs each (z-teams and z-mates), the same but for the points of a kill, on which the original itself gives 1429 to 1698. Three players, changing sides and the winner are to do. Three pairs each of teams and mates on build 96867fb: all events as on the original, the points of the kill within the original's own range, which is wider than the limit (END-13) | #200 |
+| MODE-05 | Confirm Mission4, Mission5 and any other shipped selections by menu and launch | ab43789 | Mission5 is a team mode with a starbase. Ours had none; it has one now, made, told, fired on and firing as the original's, held against it in pairs (starbase, starbasefalls, starbaseshared, starbasefires). To do: a whole match to its end without a script's help, and Mission4, whose data is gone | #215 |
 | POWER-02 | Run sustained overload to main depletion, backup depletion, then remove load | 32e87e7 | A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client). OpenBC charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed, then four runs like the original's three (q1-drain, q2-drain, q3-drain, q4-drain): same order, same rates, cloak dropped after 166 s. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this |  |
 | SHIELD-05 | Lower and raise manually during attack, alerts and generator loss | cb6be0f | Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. To do: generator disabled and repaired, and the switch used apart from the alert level | #217 |
 | TRACT-02 | Hold stationary and moving targets of unequal mass | 3b2e4b5 | Marauder on a Galaxy at rest and flying off (z-tow): same pull and same top speed under the beam. The client tells of the beam only by chance, on both servers. To do: other pairs of ships | #213 |
@@ -79,6 +79,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | Ours answers 20000, -2 and 2; unlimited kills not queried. Labels not seen on an original client |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) |  |
 | JOIN-04 | Join three identical names, preoccupied suffix and mixed case | test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Not seen on original clients |  |
+| MODE-06 | For each objective mode test absent players, defenses, AI acquisition, attack and repair | Mission5: the starbase stands where the original's does, a late joiner is told of it, a restart makes a new one, it fires on attackers only (three pairs of starbasefires, the pace varies on the original), its death scores and ends the round. To do: repair, ceasing when blind in a game, no players, several attackers at once |  |
+| MODE-07 | Defend to timeout, destroy just before expiry and destroy simultaneously with last player | Mission5, the starbase destroyed: end reason 4 after it has burned out and both sharers scored, on both (three pairs of starbaseshared, its hull first lowered). To do: time up, a death just before it, the last player dying with it, and the objectives after a reset |  |
 | SPAWN-03 | Join after movement, damage, repairs, cloak, score and changed settings | A late joiner is sent the score entry of every number of the round, also of players who left, on the original (three runs) and now on ours (tests in test_join_flow). To do: the first frame and first update cycle against a continuous watcher |  |
 | SPAWN-06 | Miss a spawn, verify, request current object twice, then request a retired ID after respawn | test_restart_authorization: the number of a lost ship brings no other. Not compared with the original |  |
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
@@ -118,16 +120,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| h3-late | JOIN-12 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| g1-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g2-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g3-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g4-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g5-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g6-mates | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
-| g1-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g2-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
-| g3-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | g4-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | g5-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | g6-teams | MODE-03 | 2026-12-27 | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
@@ -138,3 +130,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | q2-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
 | q3-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
 | q4-drain | POWER-02 | 2026-12-27 | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+| v1-starbasefires | MODE-06 | 2026-12-27 | 3a0f51b (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 90 against 91. The defender lost none on both |
+| w1-starbasefires | MODE-06 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 89 against 96. The defender lost none on both |
+| w2-starbasefires | MODE-06 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 44 against 88. The defender lost none on both |
+| u1-starbaseshared | MODE-07 | 2026-12-27 | 96cd0e3 (mission5) 790a10b5ca13 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 448+280 against 497+268 |
+| w1-starbaseshared | MODE-07 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 608+274 against 502+263 |
+| w2-starbaseshared | MODE-07 | 2026-12-27 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 500+301 against 500+263 |
+| h1-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| h2-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| h3-holes | SPAWN-05 | 2026-12-27 | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| r1-evening | SPAWN-04 | 2026-12-27 | 03af467 (lifecycle) af6c3800aa27 | Inconclusive | Join during torpedo fire: original 1 to 2 torpedoes and 25 to 26 holes to the joiner, ours 1 and 23 |
