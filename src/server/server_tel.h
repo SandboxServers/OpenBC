@@ -17,7 +17,7 @@ void bc_stel_packet_in(int slot, const bc_addr_t *from, const bc_packet_t *pkt, 
 void bc_stel_done(void);
 
 /* A packet on its way out, before encryption; sent is what the socket took. */
-void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent);
+void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent, u32 send_us);
 
 /* A message put in a player's queue, or put on the line again. */
 void bc_stel_queued(const char *event, int slot, const u8 *payload, int len, int seq);

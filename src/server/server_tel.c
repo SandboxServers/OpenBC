@@ -130,7 +130,7 @@ void bc_stel_done(void)
     bc_tel_cause(0, 0);
 }
 
-void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent)
+void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent, u32 send_us)
 {
     static bc_packet_t parsed;
     if (!bc_tel_on) return;
@@ -140,7 +140,7 @@ void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent)
     bc_tel_cause(trace, bc_stel_conn(slot));
     bool ok = bc_transport_parse(pkt, len, &parsed);
     TEL("net.packet.out", slot, TEL_N("len", len), TEL_N("sent", sent),
-        TEL_N("msgs", ok ? parsed.msg_count : -1));
+        TEL_N("msgs", ok ? parsed.msg_count : -1), TEL_N("send_us", send_us));
     if (ok)
         for (int i = 0; i < parsed.msg_count; i++)
             bc_tel_message("msg.out", slot, &parsed.msgs[i]);

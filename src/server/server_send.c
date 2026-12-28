@@ -149,10 +149,12 @@ void bc_flush_peer(int slot)
         static u8 plain[BC_MAX_PACKET_SIZE];
         if (bc_tel_on) memcpy(plain, pkt, (size_t)len);
         alby_cipher_encrypt(pkt, (size_t)len);
+        u64 send_began = bc_tel_on ? bc_us_now() : 0;
         int sent = bc_socket_send(&g_socket, &peer->addr, pkt, len);
+        u32 send_us = bc_tel_on ? (u32)(bc_us_now() - send_began) : 0;
         g_sent_at[slot] = bc_ms_now();
         LOG_TRACE("flush", "slot=%d sent %d/%d bytes", slot, sent, len);
-        bc_stel_packet_out(slot, plain, len, sent);
+        bc_stel_packet_out(slot, plain, len, sent, send_us);
     }
 }
 

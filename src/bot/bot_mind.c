@@ -298,10 +298,11 @@ static void roll_toward(bot_ship_t *s, bc_vec3_t want, f32 dt)
 
 static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
 {
+    const bool changed = m->move != move;
     m->move = move;
     m->move_sec = sec;
     m->move_count++;
-    TEL("bot.move", -1, TEL_N("move", move), TEL_S("name", bot_move_name(move)),
+    if (changed) TEL("bot.move", -1, TEL_N("move", move), TEL_S("name", bot_move_name(move)),
         TEL_N("seconds", sec), TEL_N("count", m->move_count), TEL_N("mind", (size_t)m & 0xffff));
 }
 

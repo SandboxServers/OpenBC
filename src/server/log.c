@@ -1,5 +1,6 @@
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
+#include "openbc/telemetry.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -102,6 +103,11 @@ void bc_log_shutdown(void)
     }
 }
 
+static void log_slow(const char *tag, u64 took)
+{
+    TEL("log.slow", -1, TEL_S("tag", tag), TEL_N("took_us", took));
+}
+
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
 {
     if (level == LOG_QUIET) return;
@@ -143,7 +149,10 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
         fflush(g_log_file);
         va_end(args);
     }
-    g_log_us += bc_us_now() - began;
+    u64 took = bc_us_now() - began;
+    g_log_us += took;
+    /* A line that held the program up. Told through the hook, which writes nothing. */
+    if (took > 5000 && g_hook) log_slow(tag, took);
 }
 
 /* Whole payload as hex. Never cut it short: these logs are how we get captures

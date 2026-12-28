@@ -24,6 +24,7 @@ ends at `ts`. tests/test_telemetry_coverage.py holds this list to the code.
 | `hit` | server | weapon damage was done | who, whom, where, shields and hull before and after |
 | `kill` | server | a ship was lost and scored | scores, deaths, teams |
 | `log` | server | any log line down to debug | level, tag, format, text |
+| `log.slow` | server, bot | writing a log line took over 5 ms | tag, took_us |
 | `master.heartbeat` | server | a heartbeat left for a master | master |
 | `msg.ack` | server | a player acknowledged a message | seq, rtt_ms, resent, waiting |
 | `msg.dropped` | server | a message could not be queued | why |

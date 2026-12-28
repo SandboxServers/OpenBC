@@ -74,6 +74,7 @@ typedef struct {
     int  dealt;               /* of them */
     bool cloak_told;          /* the cloak as the last full update had it */
     int  shown_move;
+    u32  told_view[RC_MAX_SHIPS];   /* telemetry: the view of each as last told */
 } bot_t;
 
 static bc_game_registry_t g_reg;
@@ -612,7 +613,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
     }
 }
 
-static void tell_view(const bot_t *b);
+static void tell_view(bot_t *b);
 
 static void bot_tick(bot_t *b, u32 now, f32 dt)
 {
@@ -631,7 +632,7 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
 }
 
 /* What this bot is and what it believes of every ship, each tick. */
-static void tell_view(const bot_t *b)
+static void tell_view(bot_t *b)
 {
     if (!bc_tel_on) return;
     const int slot = b->net.slot;
@@ -647,7 +648,17 @@ static void tell_view(const bot_t *b)
     }
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present) continue;
+        /* A view changes only when the host says something: told then, and whole. */
+        const u32 now_is = (u32)s->present | (u32)s->exploding << 1 | (u32)s->cloak_bit << 2 |
+                           (u32)(s->transform_updates + s->health_updates) << 3 ^
+                           (u32)s->made << 20;
+        if (b->told_view[i] == now_is) continue;
+        b->told_view[i] = now_is;
+        if (!s->present) {
+            TEL("bot.view", slot, TEL_WHO("bot", b->net.name), TEL_OTHER(s->owner),
+                TEL_N("object", s->id), TEL_N("gone", 1));
+            continue;
+        }
         TEL("bot.view", slot, TEL_WHO("bot", b->net.name), TEL_OTHER(s->owner),
             TEL_N("object", s->id), TEL_N("species", s->species),
             TEL_N("x", s->pos[0]), TEL_N("y", s->pos[1]), TEL_N("z", s->pos[2]),
