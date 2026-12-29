@@ -1364,6 +1364,35 @@
       {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "ramcircle": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramcirclebot": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes, Beta a bot: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "drain": [{
     "version": 1,
     "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",
