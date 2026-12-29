@@ -840,6 +840,44 @@ TEST(a_captain_flies_at_the_speed_it_drew)
     }
 }
 
+/* A captain nearer than the range it drew opens out, and is told its ranges by
+ * its own banks and tubes. */
+TEST(a_captain_keeps_its_distance)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 5, 0.0f);
+    said_t said = { 0, 0, 0 };
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    static bot_contact_t c[3];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 3; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    c[0].ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 5.0f));
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT(s->phaser_range > 100.0f);             /* banks rated 60: 120 and more */
+    ASSERT(s->torpedo_range > 140.0f);            /* a photon steers that far */
+    mind.move = MOVE_SWEEP;
+    mind.move_sec = 0.0f;
+    mind.threat_sec = 0.0f;
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT_EQ_INT(mind.move, MOVE_OPEN);
+    ASSERT(mind.range > 5.0f / 0.6f);
+    /* With ships crowding one side it leaves by the other. */
+    c[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 20.0f, 0.0f, 0.0f });
+    c[2].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 25.0f, 0.0f, 0.0f });
+    bot_mind_tick(&mind, s, &self, c, 3, 0.05f, hear, &said);
+    ASSERT(mind.away.x < 0.0f);
+}
+
 TEST(torpedoes_leave_one_tube_at_a_time)
 {
     ASSERT(load_ships());
@@ -2153,7 +2191,7 @@ TEST(a_captain_finishes_a_target_before_the_next)
             if (!finishes) continue;
             ASSERT(left == 0);
             /* Long out of reach, nobody else near, then back: it is still the one. */
-            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            for (int t = 0; t < 200; t++) TICK(400.0f, -400.0f, 400.0f);
             ASSERT(mind.target_id == first);
             TICK(50.0f, -50.0f, 60.0f);
             ASSERT(mind.target_id == first);
@@ -2653,6 +2691,7 @@ TEST_MAIN_BEGIN()
     RUN(every_manoeuvre_begun_is_told_once);
     RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
+    RUN(a_captain_keeps_its_distance);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);

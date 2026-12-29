@@ -34,7 +34,8 @@ typedef enum {
     MOVE_BREAK_OFF,               /* badly hurt: away, repair, come back */
     MOVE_AMBUSH,                  /* cloaked, to behind the target */
     MOVE_RAM,                     /* nothing left to lose: into it */
-    MOVE_HOLD                     /* all stop, nose on the target */
+    MOVE_HOLD,                    /* all stop, nose on the target */
+    MOVE_OPEN                     /* away to the range wanted, to come back */
 } bot_move_t;
 
 typedef struct {
@@ -42,6 +43,8 @@ typedef struct {
     f32 rate;                     /* how often it does something of choice; 1 = usual */
     int style;                    /* 0 and 1, after the two fighters of a recorded battle */
     f32 range;                    /* the distance this move fights at */
+    f32 close;                    /* 0-1: this ship's taste for a dogfight */
+    bc_vec3_t away;               /* out of a crowd; zero with none about */
     f32 pace;                     /* 0-1: how fast, among people, see share_of_speed() */
     bool powered;                 /* this ship's sliders have been set */
     f32 shields_were;             /* their sum at the last look, to notice a hit */
