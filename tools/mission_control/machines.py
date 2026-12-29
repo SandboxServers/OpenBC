@@ -7,7 +7,7 @@ import re
 import shutil
 import time
 
-from .flights import ended_jobs, next_up, read_json, read_text
+from .flights import drawn, ended_jobs, next_up, read_json, read_text
 
 
 def counted(live):
@@ -45,6 +45,7 @@ def farm(config):
     campaign = read_json(os.path.join(config.farm, 'campaign.json'), {}) or {}
     hosts = campaign.get('hosts') or {}
     jobs = d.get('jobs', [])
+    draws = drawn(config.farm, jobs)
     machines = []
     for name, m in sorted(d.get('machines', {}).items()):
         info = m.get('info') or {}
@@ -54,7 +55,7 @@ def farm(config):
         sessions = [j for j in mine if j.get('runner') == 'campaign']
         live = next((j for j in sessions if j['state'] == 'leased'), None)
         ended = sorted((j for j in sessions if j.get('ended')), key=lambda j: j['ended'])
-        waiting = next_up(mine, info.get('slots'))
+        waiting = next_up(mine, info.get('slots'), draws)
         machines.append({
             'name': name, 'heard': m.get('heard', 0), 'cpus': info.get('cpus'),
             'memory_mb': info.get('memory free mb'), 'disk_gb': info.get('disk free gb'),
