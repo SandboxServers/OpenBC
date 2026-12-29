@@ -1239,7 +1239,28 @@ def grouped(amounts, room):
 SPREAD = 2
 
 
-def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
+KNOWN_DIFFERENCES = os.path.join(ROOT, "docs", "validation", "known-differences.json")
+
+
+def known_differences(scene):
+    """The differences of this scene that are open and recorded: each is one reading at one
+    step, with the value of ours and the original's it was found as."""
+    with open(KNOWN_DIFFERENCES, encoding="utf-8") as f:
+        return [d for d in json.load(f) if d["scene"] == scene]
+
+
+def recorded(differences, step, do, key, ours, amounts):
+    """Which recorded difference this reading is, None if it is another: nothing but that
+    step, that reading and those values count."""
+    for d in differences:
+        if (d["step"], d["do"], d["reading"], d["ours"]) == (step, do, key, ours) \
+                and all(min(d["original"]) <= x <= max(d["original"]) for x in amounts):
+            return d
+    return None
+
+
+def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differences=(),
+          found_known=None):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
@@ -1308,7 +1329,11 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                         f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
                 alike = sum(near(ours, x, untouched, room) for x, untouched in known)
                 if not alike:
-                    numbers[0].append(line)
+                    d = recorded(differences, i, rule["do"], key, ours, amounts)
+                    if d:
+                        found_known.append(f"{d['check']}: {line}")
+                    else:
+                        numbers[0].append(line)
                 elif not settled and max(amounts) - min(amounts) > room:
                     if alike >= SPREAD:
                         within[key] += 1
@@ -1468,9 +1493,10 @@ def compare(one, two, more=(), name=None, calibrate=False):
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    in_groups, within = {}, collections.Counter()
+    in_groups, within, open_ones = {}, collections.Counter(), []
+    differences = known_differences((name or about[0]["scene"]).split()[0])
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups, within)):
+                                        in_groups, within, differences, open_ones)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -1503,6 +1529,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if open_ones:
+        notes.append("known differences, still open: " + "; ".join(open_ones))
     if within:
         notes.append(f"{sum(within.values())} readings within the original's own spread")
     if any(world_check.untimed(n) for n in names):
