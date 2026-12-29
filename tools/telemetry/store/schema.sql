@@ -281,3 +281,24 @@ SELECT
     rows_last_day * bytes_per_row AS bytes_per_day,
     -- until the ceiling; from then on the oldest goes
     if(bytes_per_day = 0, NULL, greatest(0, cap_bytes - ours_bytes) / bytes_per_day) AS days_of_room;
+
+-- What measuring costs the server (tools/telemetry/cost.py): one row per run.
+CREATE TABLE IF NOT EXISTS openbc.cost
+(
+    ts       DateTime('UTC') DEFAULT now(),
+    build    String,
+    machine  LowCardinality(String),
+    state    LowCardinality(String),    -- off, file, shipping, gone, saturated
+    ticks    UInt32,
+    mean_us  Float32,
+    p50_us   Float32,
+    p95_us   Float32,
+    p99_us   Float32,
+    longest_us Float32,
+    late     UInt32,                    -- ticks over their 33 ms
+    cpu_s    Float32,
+    peak_mb  Float32,
+    kills    UInt32
+)
+ENGINE = MergeTree
+ORDER BY (ts, state);

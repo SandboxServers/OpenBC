@@ -206,6 +206,16 @@ static const char *told_as(const char *arg, const char *env, const char *file)
     return v && v[0] ? v : file;
 }
 
+/* For the tick report: how long each tick of the last minute took (some 1800). */
+#define TICKS_KEPT 4096
+static u32 tick_took[TICKS_KEPT];
+
+static int by_size(const void *a, const void *b)
+{
+    u32 x = *(const u32 *)a, y = *(const u32 *)b;
+    return (x > y) - (x < y);
+}
+
 static bool mode_is_team(const char *map_name)
 {
     static const char *gamemode_files[] = {
@@ -1226,6 +1236,7 @@ int main(int argc, char **argv)
                 LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);
             }
             if (tick_report) {
+                if (minute.ticks < TICKS_KEPT) tick_took[minute.ticks] = (u32)took;
                 minute.ticks++;
                 minute.sum += took;
                 if (took > minute.longest) minute.longest = took;
@@ -1234,11 +1245,16 @@ int main(int argc, char **argv)
                     minute.gap = began - minute.began;
                 minute.began = began;
                 if (now - minute.since >= 60000u) {
+                    u32 kept = minute.ticks < TICKS_KEPT ? minute.ticks : TICKS_KEPT;
+                    qsort(tick_took, kept, sizeof(tick_took[0]), by_size);
                     LOG_INFO("tick", "Last minute: %u ticks, longest %u us, mean %u us, "
-                             "%u over %u ms, longest gap %u us",
+                             "%u over %u ms, longest gap %u us; half under %u us, "
+                             "95%% under %u, 99%% under %u",
                              (unsigned)minute.ticks, (unsigned)minute.longest,
                              (unsigned)(minute.sum / minute.ticks), (unsigned)minute.late,
-                             (unsigned)BC_TICK_MS, (unsigned)minute.gap);
+                             (unsigned)BC_TICK_MS, (unsigned)minute.gap,
+                             (unsigned)tick_took[kept / 2], (unsigned)tick_took[kept * 95 / 100],
+                             (unsigned)tick_took[kept * 99 / 100]);
                     minute.ticks = minute.late = 0;
                     minute.longest = minute.sum = minute.gap = 0;
                     minute.since = now;
