@@ -107,7 +107,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
         client = ipaddress.ip_address(self.client_address[0])
         return host == here and any(client in n for n in self.server.app.networks)
 
+    def parse_request(self):
+        good = super().parse_request()
+        size = self.headers.get('Content-Length', '') if good else ''
+        self.unread = int(size) if size.isascii() and size.isdigit() and len(size) < 16 else 0
+        return good
+
+    def drain(self):
+        """Reads and throws away what is left of the request's body. To close with something unread
+        resets the connection, and the answer is lost on its way. Not for ever, and not without end."""
+        left, until = min(getattr(self, 'unread', 0), 1 << 20), time.monotonic() + 2
+        self.unread = 0
+        try:
+            while left > 0 and time.monotonic() < until:
+                self.connection.settimeout(max(.05, until - time.monotonic()))
+                got = self.rfile.read1(min(left, 65536))
+                if not got:
+                    break
+                left -= len(got)
+        except OSError:                             # it never came, or whoever asked has gone
+            pass
+        finally:
+            self.connection.settimeout(self.timeout)
+
+    def send_error(self, *args, **more):
+        self.drain()
+        super().send_error(*args, **more)
+
     def send(self, code, body, kind='application/json', extra=()):
+        self.drain()
         if len(body) > 1400 and 'gzip' in self.headers.get('Accept-Encoding', ''):
             body = gzip.compress(body, 5)
             extra = (*extra, ('Content-Encoding', 'gzip'))
@@ -215,7 +243,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.say(403, {'error': 'not our own page'})
         try:
             size = int(self.headers.get('Content-Length', ''))
-            body = json.loads(self.rfile.read(size)) if 0 < size <= 4000 else None
+            body = None
+            if 0 < size <= 4000:
+                data = self.rfile.read(size)
+                self.unread = 0
+                body = json.loads(data)
         except (ValueError, OSError):
             body = None
         if not isinstance(body, dict):
