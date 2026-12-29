@@ -70,6 +70,8 @@ class Board:
         if config.telemetry:
             self.sources.append(Source('telemetry', 'the telemetry store', 60,
                                        lambda: telemetry.look(config.telemetry), 300))
+            self.sources.append(Source('sending', 'what the flights send', 60,
+                                       lambda: telemetry.health(config.telemetry), 300))
         self.by_name = {s.name: s for s in self.sources}
 
     def read_processes(self):

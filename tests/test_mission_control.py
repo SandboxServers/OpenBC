@@ -441,6 +441,23 @@ class Telemetry(unittest.TestCase):
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
 
+    def test_what_arrived_is_told_by_run(self):
+        def sender(run, **more):
+            return dict({'run': run, 'source': 'bot', 'server': 'ours', 'machine': 'm', 'build': 'b', 'scene': 's', 'first': 0,
+                         'last': 90, 'ended': 1, 'connected': 0, 'told': '100', 'missing': '0', 'lost': 0, 'buffer_worst': 0,
+                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0}, **more)
+        answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
+                                       sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
+                   telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
+        got = telemetry.health(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': answers[request.data.decode()]}).encode()))
+        runs = {r['run']: r for r in got['runs']}
+        self.assertEqual({k: r['state'] for k, r in runs.items()}, {'good': 'whole', 'torn': 'gaps', 'flying': 'sending', 'gone': 'silent'})
+        self.assertAlmostEqual(runs['torn']['arrived'], 0.87)
+        self.assertIsNone(got['growth']['days_of_room'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:buffer'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:buffer'])
+        self.assertEqual(list(alarms.of_sending({}, 0)), [])
+
     def test_a_failure_names_neither_address_nor_password(self):
         def down(request, timeout):
             raise OSError('cannot reach store.invalid with hidden-word')

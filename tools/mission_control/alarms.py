@@ -149,6 +149,22 @@ def of_telemetry(snap, now):
                     'at the ceiling it stops taking rows', 0, 'fleet')
 
 
+def of_sending(snap, now):
+    t = snap.get('sending') or {}
+    if t.get('damaged'):
+        yield alarm('broken', 'sending:kept', f'{t["damaged"]} of {t["kept"]} kept flights have lost rows in the store',
+                    'they were kept as evidence', 0, 'telemetry')
+    senders = [p for r in t.get('runs', []) for p in r['senders']]
+    silent = [p for p in senders if p['state'] == 'silent' and now - p['last'] < 3600]
+    if silent:
+        yield alarm('watch', 'sending:silent', f'{len(silent)} programs stopped sending without an end',
+                    ', '.join(sorted({p['run'] for p in silent})[:3]), min(p['last'] for p in silent), 'telemetry')
+    full = [p for p in senders if p['state'] == 'sending' and p['buffer'] > 0.8]
+    if full:
+        yield alarm('watch', 'sending:buffer', f'{len(full)} programs are about to lose telemetry',
+                    'their buffers are over 80 % full', 0, 'telemetry')
+
+
 def of_code(snap, now):
     for p in (snap.get('pulls') or {}).get('pulls', []):
         if p['state'] == 'open' and p['failed'] and not p['draft']:
@@ -173,7 +189,7 @@ def of_code(snap, now):
 def look(snap, now=None):
     now = now or time.time()
     out = []
-    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_code):
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_sending, of_code):
         try:
             out.extend(part(snap, now))
         except Exception as e:          # one part wrong must not silence the others

@@ -104,6 +104,13 @@ Addresses to link to, each part percent-encoded:
 | a machine | `#fleet/<name>` |
 | a flight, step, ship or shot | `#forensics/<flight>/<step>/<ship or shot>` |
 
+## Telemetry health
+
+`#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
+numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
+before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
+`producer_health`, `producers`, `growth` and `kept_check` once a minute.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only

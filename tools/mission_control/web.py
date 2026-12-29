@@ -22,7 +22,7 @@ FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascrip
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/app.css': ('app.css', 'text/css')}
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "

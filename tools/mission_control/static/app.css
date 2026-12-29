@@ -103,6 +103,7 @@ svg.spark line { stroke: var(--line); }
 .sess .g { grid-area: g; font-size: 12px; text-align: center; color: var(--blue); }
 .sess.idle .g, .sess.ended .g { color: var(--ink2); }
 .sess.waiting .g { color: var(--warn); }
+.sess .g.warn { color: var(--warn); }
 .sess .name { grid-area: name; font-weight: 650; }
 .sess .strip { display: none; grid-area: strip; }
 .sess .now { grid-area: now; }
