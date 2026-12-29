@@ -88,6 +88,7 @@ typedef struct {
     f32        shield_delay_timer;     /* seconds remaining; 0 = no pending change */
     u8         shield_delay_pending;   /* shield-active state to apply when timer expires */
     u8         shield_active_now;      /* current (effective) shield-active state */
+    u8         shields_seen;           /* whether weapons meet them: as of the last charge */
 
     /* Weapons */
     f32        phaser_charge[BC_MAX_PHASER_BANKS];

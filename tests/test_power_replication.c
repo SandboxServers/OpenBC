@@ -327,11 +327,19 @@ TEST(a_cloaked_ship_does_not_pay_for_its_shields)
     ASSERT(fabsf(kept - off) < 1.0f);
 }
 
+static void shields_switched(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool on)
+{
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
+            ship->subsys_enabled[i] = on;
+}
+
 static void pass(bc_ship_state_t *ship, const bc_ship_class_t *cls, int seconds)
 {
     for (int i = 0; i < seconds * 32; i++) {
         bc_cloak_tick(ship, 1.0f, 1.0f / 32.0f);
         bc_ship_power_tick(ship, cls, 1.0f / 32.0f);
+        bc_combat_shield_tick(ship, cls, 1.0f, 1.0f / 32.0f);
     }
 }
 
@@ -368,8 +376,31 @@ TEST(shields_are_down_while_cloaked_and_back_after)
         for (int i = 0; i < vorcha->ser_list.count; i++)
             if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
                 ship.subsys_enabled[i] = true;
+        pass(&ship, vorcha, 1);                 /* to the next charge */
         ASSERT(!hull_hurt(&ship, vorcha));
     }
+}
+
+/* Weapons meet the shields as of their last charge: just switched off, by a cloak, they
+ * still take a hit, and just back on they stop nothing until the next charge. */
+TEST(shields_hold_until_their_next_charge)
+{
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, vorcha, 0, bc_make_ship_id(0), 1, 0);
+    pass(&ship, vorcha, 1);
+    ASSERT(bc_cloak_start(&ship, vorcha));
+    shields_switched(&ship, vorcha, false);
+    ASSERT(!hull_hurt(&ship, vorcha));
+    pass(&ship, vorcha, 1);
+    ASSERT(hull_hurt(&ship, vorcha));
+    ASSERT(bc_cloak_stop(&ship));
+    pass(&ship, vorcha, 10);
+    shields_switched(&ship, vorcha, true);
+    ASSERT(hull_hurt(&ship, vorcha));
 }
 
 TEST_MAIN_BEGIN()
@@ -381,4 +412,5 @@ TEST_MAIN_BEGIN()
     RUN(power_sliders_of_a_stock_client);
     RUN(a_cloaked_ship_does_not_pay_for_its_shields);
     RUN(shields_are_down_while_cloaked_and_back_after);
+    RUN(shields_hold_until_their_next_charge);
 TEST_MAIN_END()
