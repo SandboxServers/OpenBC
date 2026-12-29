@@ -18,12 +18,16 @@
 /* Tick phaser/pulse weapon charge (recharge toward max_charge).
  * power_level: 0.0-1.0, affects recharge rate, as does the bank's health. A bank
  * whose group is disabled does not charge.
- * Stock charges the ships of others a quarter faster than the player's own, and
- * to a dedicated server every ship is another's. */
+ * Stock charges the phaser banks of others a quarter faster than the player's own,
+ * and to a dedicated server every ship is another's. Cannons get no such quarter. */
 #define BC_RECHARGE_FACTOR 1.25f
 void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
+/* The same for the ship a client flies itself, as the bot does: no quarter. */
+void bc_combat_charge_own_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               f32 power_level, f32 dt);
 
 /* Tick torpedo tube cooldowns (count down toward 0). */
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
