@@ -15903,5 +15903,23 @@
       {"do": "beta beside Alpha 0 2700 0", "watch": 10, "answer": "done", "look": "", "events": []},
       {"do": "beta beside Alpha 0 1300 0", "watch": 10, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "nebula5": [{
+    "version": 1,
+    "about": "Map 5, the watcher inside the nebula, the target in open space. The watcher's lists only follow when the watcher moves, so here the watcher moves, inside the nebula. Half range predicts: not seen at 1250, seen at 1150; full range: seen at both. At 2550 it must not be seen under either (the control).",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 -1250 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1150 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1250 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1150 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2450 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2550 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2450 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
