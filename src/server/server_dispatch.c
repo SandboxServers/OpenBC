@@ -1146,7 +1146,7 @@ typedef enum { WEAPON_PHASERS, WEAPON_TORPEDO } weapon_kind_t;
 static void apply_weapon_damage(int shooter_slot, int target_slot,
                                 f32 damage, f32 damage_radius,
                                 bc_vec3_t from, bc_vec3_t local_hit,
-                                weapon_kind_t kind)
+                                weapon_kind_t kind, bool past_shields)
 {
     const char *weapon = kind == WEAPON_TORPEDO ? "torpedo" : "phasers";
     bool steady = kind == WEAPON_PHASERS;
@@ -1173,7 +1173,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
         bc_shot_t shot = {
             from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
-            damage_radius, kind == WEAPON_TORPEDO,
+            damage_radius, kind == WEAPON_TORPEDO, past_shields,
         };
         if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
@@ -1297,7 +1297,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
 
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
-                              const f32 hits[BC_MAX_PHASER_BANKS])
+                              const f32 hits[BC_MAX_PHASER_BANKS], u32 past_shields)
 {
     const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
     const bc_ship_class_t *cls =
@@ -1310,7 +1310,8 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
-                            bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS);
+                            bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
+                            (past_shields >> bank) & 1u);
     }
 }
 
@@ -1325,10 +1326,11 @@ static void release_phasers(int shooter_slot)
     if (target && target->object_id != target_id) target = NULL;
 
     f32 hits[BC_MAX_PHASER_BANKS];
+    u32 past = bc_combat_release_past_shields(&shooter->ship);
     bc_combat_phaser_release(&shooter->ship,
                              bc_registry_get_ship(&g_registry, shooter->class_index),
                              target, hits);
-    if (target) apply_phaser_hits(shooter_slot, target_slot, hits);
+    if (target) apply_phaser_hits(shooter_slot, target_slot, hits, past);
 }
 
 void bc_phaser_aim_at(int slot, i32 target_id)
@@ -1524,7 +1526,7 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
-        apply_phaser_hits(shooter_slot, target_slot, hits);
+        apply_phaser_hits(shooter_slot, target_slot, hits, 0);
 }
 
 /* --- Torpedo callbacks, called from bc_torpedo_tick() --- */
@@ -1547,7 +1549,7 @@ void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
     if (traced || ship_id != torpedo->target_id) local = seen_from_ship(ship, point);
     if (traced) point = bc_vec3_sub(point, bc_vec3_scale(torpedo->dir, 0.05f));
     apply_weapon_damage(torpedo->shooter_slot, slot, torpedo->damage,
-                        torpedo->damage_radius, point, local, WEAPON_TORPEDO);
+                        torpedo->damage_radius, point, local, WEAPON_TORPEDO, false);
 }
 
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,

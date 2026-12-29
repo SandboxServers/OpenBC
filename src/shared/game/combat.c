@@ -342,6 +342,18 @@ static bc_vec3_t aim_from(const bc_ship_state_t *ship, const bc_ship_state_t *ta
     return world_to_ship(ship, bc_vec3_sub(at, ship->pos));
 }
 
+u32 bc_combat_release_past_shields(const bc_ship_state_t *ship)
+{
+    u32 past = 0;
+    bool taken = false;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+        if (!ship->phaser_firing[bank]) continue;
+        if (taken) past |= 1u << bank;
+        taken = true;
+    }
+    return past;
+}
+
 f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                              const bc_ship_state_t *target, f32 *hits)
 {
@@ -798,7 +810,14 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 damage = shot->damage, radius = shot->damage_radius;
     if (!target->alive || damage <= 0.0f) return false;
 
-    bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    bc_strike_t strike;
+    if (shot->past_shields) {
+        strike = bc_hull_trace(cls, world_to_ship(target, bc_vec3_sub(shot->from, target->pos)),
+                               world_to_ship(target, bc_vec3_sub(shot->to, target->pos)), &at)
+               ? BC_STRIKE_HULL : BC_STRIKE_NONE;
+    } else {
+        strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    }
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;
