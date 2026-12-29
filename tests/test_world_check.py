@@ -209,6 +209,27 @@ class WorldCheck(unittest.TestCase):
         # Who was never in is not asked for.
         self.assertEqual(self.missed(views=("alpha", "server"), there=[{"Alpha"}] * 4), [])
 
+    def test_a_gap_does_not_hide_a_ship_missing_later(self):
+        steps = [{"began": T0 + a, "ended": T0 + a + 10, "alpha": {"ships": {
+                  "Alpha": {"at": [0, 0, 0], "age": 0.5},
+                  "Beta": {"at": [0, 15, 0], "age": 0.5}}}} for a in (0, 10, 20, 30)]
+
+        def change(view, number, t, s):
+            if view != "beta":
+                return s
+            # nothing at all in the second step, then Alpha's ship alone is not there
+            return None if 3 <= t < 27 or (number == ALPHA and t >= 3) else s
+        with tempfile.TemporaryDirectory() as folder:
+            run(folder, change)
+            with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
+                json.dump(steps, f)
+            why = world_check.unseen(folder, world_check.views_of(folder),
+                                     [{"Alpha", "Beta"}] * 4)
+        ships = [x for x in why if "ship is not in the record" in x]
+        self.assertTrue(any(", nor any ship" in x for x in ships), why)
+        self.assertTrue(any(", nor any ship" not in x for x in ships), why)
+        self.assertFalse(all(map(world_check.gap, why)), why)
+
     def test_a_record_has_to_cover_the_time(self):
         for cut in (("beta",), ("server",), ("alpha", "beta", "server")):
             with self.subTest(cut=cut):
