@@ -1705,6 +1705,38 @@ def test_report_per_try():
         assert about["rc"] == 3 and about["ended"] >= about["began"]
 
 
+def test_fight_gives_port_back():
+    """However a fight ends, its port is no longer taken; a try whose runner writes no
+    run.json gets one that says how it ended."""
+    for ends in (0, OSError("broke")):
+        with tempfile.TemporaryDirectory() as tmp:
+            who = worker.Worker.__new__(worker.Worker)
+            who.folder, who.counting, who.gate = tmp, threading.Lock(), None
+            who.ports, who.held, who.aloft = {}, set(), {}
+            who.log = lambda _: None
+            who.turn = lambda draw: None
+            who.unpack = lambda *_: tmp
+            who.check_mark = who.clear = lambda *_: None
+            who.lab = lambda *_: tmp
+            who.command = lambda job, tools, programs, lab, number, out: out
+            who.environment = lambda job: {}
+
+            def run_once(out, env, tools, console, stop, seconds, ends=ends):
+                assert who.ports == {40: 22640}, who.ports
+                open(console, "w").close()
+                if ends != 0:
+                    raise ends
+                return ends
+
+            who.run_once = run_once
+            who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+            assert who.ports == {}, who.ports
+            about = wire.read_json(os.path.join(tmp, "results", "j", "try1", "run.json"))
+            assert about["began"], about
+            assert (about.get("rc"), "ended" in about) == \
+                ((0, True) if ends == 0 else (None, False)), about
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
