@@ -35,6 +35,10 @@ original's runs at another speed, undrawn or drawn, with a bot, on another machi
 not see a shift inside the original's spread, mixes nothing across pilots, and gives no
 verdict: that is `group_judge.py`.
 
+The machine of a run is what its `run.json` says; for older runs it is read from the path,
+against the names in `machines.txt` in the state folder (one a line, kept out of the
+repository). Otherwise it is "not recorded" and no machine is compared.
+
 ## What was tried, and what the flying brought
 
     python tools/evidence tried [--target REF] [--json FILE]

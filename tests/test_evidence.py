@@ -318,6 +318,19 @@ def case_telemetry_off():
         assert bodies(new.replace("lost(n);", real + " lost(n);"))["hit"] != was["hit"], real
 
 
+def case_machine_of_a_run():
+    """From the run's record, else a listed name in its path, else not recorded."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, scatter.NAMES), "w", encoding="utf-8") as f:
+            f.write("# mine\nanvil\nanvil-2\n")
+        names = scatter.machine_names(folder)
+    assert scatter.machine_of("x/anvil-x4/run", {"machine": "bellows"}, names) == "bellows"
+    assert scatter.machine_of("x/anvil-x4/run", {}, names) == "anvil"
+    assert scatter.machine_of("x/anvil-2-x4/run", {}, names) == "anvil-2"
+    assert scatter.machine_of("x/anvils/run", {}, names) == "not recorded"
+    assert scatter.machine_of("x/run", {}, []) == "not recorded"
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -342,7 +355,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
