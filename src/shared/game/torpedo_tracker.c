@@ -143,6 +143,7 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
                 TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
             if (hit || t->lifetime <= 0.0f)
                 TEL("shot.end", t->shooter_slot, TEL_N("id", i), TEL_N("hit", hit),
+                    TEL_S("why", hit ? "hit" : "lifetime over"),
                     TEL_N("ship", hit ? ship_id : -1), TEL_N("x", point.x),
                     TEL_N("y", point.y), TEL_N("z", point.z));
         }

@@ -980,7 +980,7 @@ void bc_wrecks_burn_out(f32 dt)
  * explosion, and the next ship replaces this one. Its client brings that (no server
  * respawn). Until it has burned down, clients keep getting its health. */
 static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before,
-                      int killer_slot)
+                      int killer_slot, const char *why)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
 
@@ -1002,7 +1002,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
-    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name),
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name), TEL_S("why", why),
         TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
         TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
@@ -1229,7 +1229,10 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
             TEL_N("shields_before", shield_before),
             TEL_N("shields_after", total_shields(&target->ship)),
             TEL_N("hull_before", hull_before), TEL_N("hull_after", target->ship.hull_hp),
-            TEL_N("hull_shape", target_cls->hull.known), TEL_N("killed", !target->ship.alive));
+            TEL_N("hull_shape", target_cls->hull.known), TEL_N("killed", !target->ship.alive),
+            TEL_N("past_shields", past_shields),
+            TEL_S("surface", !target_cls->hull.known ? "no hull shape"
+                             : hits.facing >= 0 ? "shield" : "hull"));
         for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
             if (hp_snap[i] == target->ship.subsystem_hp[i]) continue;
             const bc_subsystem_def_t *part = bc_ship_own_part(target_cls, i);
@@ -1268,7 +1271,7 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
     LOG_INFO("combat", "%s destroyed by %s from %s",
              peer_name(target_slot), weapon, peer_name(shooter_slot));
 
-    lose_ship(target_slot, target_cls, hp_snap, shooter_slot);
+    lose_ship(target_slot, target_cls, hp_snap, shooter_slot, weapon);
 }
 
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
@@ -1322,6 +1325,9 @@ static bc_vec3_t seen_from_ship(const bc_ship_state_t *ship, bc_vec3_t point)
  * A stock client sends StartFiring when it opens fire and StopFiring when it
  * lets go, and nothing in between, so the server works out the damage. */
 
+/* Telemetry: what the last beam_meets() came to. */
+static const char *g_beam_missed;
+
 /* A beam hurts whatever it meets first: the target, another ship or, with -1, a rock.
  * aim becomes the point on that ship. */
 static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3_t *aim)
@@ -1332,8 +1338,15 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     int slot = target_slot;
     if (nearest_ship(shooter_slot, from, to, &id, &point))
         slot = find_peer_by_object(id);
-    if (bc_world_stops(&g_world, from, point, true, &rock)) return -1;
-    if (!bc_combat_beam_reaches(from, point)) return -1;
+    g_beam_missed = "reached";
+    if (bc_world_stops(&g_world, from, point, true, &rock)) {
+        g_beam_missed = "a body is in the way";
+        return -1;
+    }
+    if (!bc_combat_beam_reaches(from, point)) {
+        g_beam_missed = "out of reach";
+        return -1;
+    }
     if (slot >= 0 && slot != target_slot)
         *aim = seen_from_ship(&g_peers.peers[slot].ship, point);
     return slot;
@@ -1356,7 +1369,11 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
             TEL_N("wanted", target_slot), TEL_N("damage", hits[bank]),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("aim_x", aim.x), TEL_N("aim_y", aim.y), TEL_N("aim_z", aim.z),
-            TEL_N("missed", slot < 0));
+            TEL_N("missed", slot < 0), TEL_S("why", g_beam_missed),
+            TEL_N("range", bc_vec3_dist(from, bc_combat_ship_to_world(
+                &g_peers.peers[slot < 0 ? target_slot : slot].ship, aim))),
+            TEL_N("max_range", BC_PHASER_MAX_RANGE),
+            TEL_N("charge", shooter->phaser_charge[bank]), TEL_N("level", shooter->phaser_level));
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
                             bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
@@ -1725,7 +1742,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
 
     if (victim->ship.alive) return true;
 
-    lose_ship(victim_slot, cls, hp_snap, -1);
+    lose_ship(victim_slot, cls, hp_snap, -1, "collision");
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
     return true;
 }
@@ -1742,7 +1759,7 @@ static void scuttle(int slot)
     memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
     bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
     peer->ship.alive = false;
-    lose_ship(slot, cls, hp_snap, -1);
+    lose_ship(slot, cls, hp_snap, -1, g_losing_a_leaver ? "player left" : "self-destruct");
 }
 
 /* The torpedoes of who leaves fly on and hurt, but earn nobody anything: the seat may
@@ -1775,7 +1792,7 @@ bool bc_world_step(int slot, f32 dt)
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
-        lose_ship(slot, cls, hp_snap, -1);
+        lose_ship(slot, cls, hp_snap, -1, "flew into a body");
         return false;
     }
 
@@ -1790,7 +1807,7 @@ bool bc_world_step(int slot, f32 dt)
         return true;
     }
     LOG_INFO("combat", "%s burned up", peer_name(slot));
-    lose_ship(slot, cls, hp_snap, -1);
+    lose_ship(slot, cls, hp_snap, -1, "burned up");
     return false;
 }
 

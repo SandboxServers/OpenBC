@@ -42,6 +42,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `collision.damage` | server | a collision hurt a ship | force, contacts, damage |
 | `collision.report` | server | a client reported a collision | force, contacts, objects |
 | `damage.system` | server | a hit changed a system's health | system, before, after |
+| `fire.decision` | server, bot | a phaser bank's 'may I fire' changes its answer | why, target in the ship's frame, range and arc with their limits, charge, level, cloak |
 | `game.handled` | server | a game message has been dealt with | opcode, took_us |
 | `game.in` | server, bot | a whole game message arrived | opcode, name, len, bytes |
 | `hit` | server | weapon damage was done | who, whom, where, shields and hull before and after |
