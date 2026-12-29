@@ -34,6 +34,8 @@ function panel(cls, title, source, body) {
   }
   return `<section class="${cls}"><h2><span>${title}</span>${a}</h2>${body}</section>`;
 }
+// How old a source is, for a line that comes from another than its panel's.
+const oldOf = source => { const s = S.sources[source], old = s && now() - s.at; return !s || !s.at ? '' : `<span class="num ${s.error || old > s.stale ? 'warn' : 'faint'}">${s.error ? 'cannot read · ' : old > s.stale ? 'stale · ' : ''}${ago(s.at)} old</span>`; };
 const det = (key, cls, summary, body) => `<details class="${esc(cls)}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
 const HERE = () => me.public ? 'the main computer' : 'this PC';
 // What only stays at home is left out of the public page, not announced there.
@@ -391,11 +393,11 @@ function telemetryView() {
     `<div class="scroll"><table><thead><tr><th>program</th><th>arrived</th><th>rows missing</th><th>last word</th><th>rows a second</th><th>delay</th><th>buffer, fullest</th></tr></thead><tbody>${r.senders.map(p => `<tr><td>${esc(p.source)}<div class="faint">${esc([p.machine, p.build].filter(Boolean).join(', '))}</div></td><td class="num">${percent(p.told ? 1 - p.missing / p.told : null)}</td><td class="num">${Math.round(p.missing).toLocaleString()}</td><td class="num">${age(p.last)}</td>${p.rate ? `<td class="num">${Math.round(p.rate).toLocaleString()}</td><td class="num">${Math.round(p.delay_ms)} ms</td><td class="num">${(100 * p.buffer_worst).toFixed(1)} %</td>` : '<td class="faint" colspan="3">not told</td>'}</tr>`).join('')}</tbody></table></div>`)).join('');
   const left = S.telemetry?.hours_left, room = left == null ? 'Not known how long the room lasts' : `Room for ${left > 8760 ? 'more than a year' : left < 72 ? Math.floor(left) + ' hours' : Math.floor(left / 24) + ' days'}, at the pace of the last six hours`;
   const whole = x => Math.round(x).toLocaleString(), sum = k => t.lost.reduce((a, x) => a + x[k], 0), of = k => new Set(t.lost.filter(x => x[k]).map(x => x.run)).size;
-  const said = [of('lost') && `${plural(of('lost'), 'flight')} lost ${whole(sum('lost'))} rows for good.`, of('away') && `${whole(sum('away'))} rows of ${plural(of('away'), 'flight')} are waiting or lost: most should lie in files on the machines that flew, until those are loaded.`].filter(Boolean).join(' ');
+  const said = [of('lost') && `${plural(of('lost'), 'flight')} lost ${whole(sum('lost'))} rows for good.`, of('away') && `${whole(sum('away'))} rows of ${plural(of('away'), 'flight')} have not arrived: waiting in files on the machines that flew, where a build keeps such files, or lost.`].filter(Boolean).join(' ');
   const lost = table(['flight', 'lost', 'waiting or lost', 'of all it sent', 'last loss reported'], t.lost.map(x => [`${esc(x.run)}<div class="faint">${esc(x.source)}</div>`, whole(x.lost), whole(x.away) + (x.filed == null ? '' : `<div class="faint">${whole(x.filed)} written to a file</div>`), x.share == null ? 'not known' : (100 * x.share).toFixed(x.share < .1 ? 1 : 0) + ' %', x.last ? age(x.last) + ' ago' : '–']));
   return `<div class="stack">${panel('', 'Rows lost or waiting', 'sending', said ? `<p>${said}</p>${lost}` : '<p>No row is known to be lost, and none is missing from the last day.</p>')}${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
       ${quiet.length ? `<p class="dim">Nothing yet from ${esc(quiet.join(', '))}.</p>` : ''}`)}
-    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">${room}</span></div>
+    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">${room}</span>${oldOf('telemetry')}</div>
       <div class="row"><span class="grow">${t.kept ? `${t.kept - t.damaged} of ${t.kept} flights kept as evidence are still whole` : 'No flight is kept as evidence yet'}</span></div>
       <div class="row dim"><span class="grow">${(g.ours_bytes / 1e9).toFixed(2)} of ${(g.cap_bytes / 1e9).toFixed(0)} GB used${g.bytes_per_flight_hour ? ` · one hour of flight takes ${(g.bytes_per_flight_hour / 1e6).toFixed(0)} MB` : ''}</span></div>`)}</div>`;
 }

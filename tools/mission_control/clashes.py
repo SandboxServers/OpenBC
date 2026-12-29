@@ -33,7 +33,7 @@ def class_at(lines, n):
     """The classes that line n of a Python file stands in, outermost first, each with a dot."""
     out, depth = '', None
     for line in reversed(lines[:n]):
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith('#'):        # neither ends a function, wherever it stands
             continue
         here = len(line) - len(line.lstrip())
         if depth is None:

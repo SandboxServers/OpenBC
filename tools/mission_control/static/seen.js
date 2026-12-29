@@ -18,8 +18,8 @@ async function seenLoad() {
   try {
     const d = await api('api/seen?run=' + encodeURIComponent(run) + (by == null ? '' : '&by=' + by));
     if (E.run !== run) return;
-    E.list = d.players; E.error = ''; if (by != null && E.by === by) { E.d = d; d.ships.forEach(s => { s.at = s.rows.map(r => r[0]); }); }
-  } catch (e) { if (E.run === run) { E.error = e.message; E.again = Date.now() + 10000; } }
+    E.list = d.players; E.error = ''; if (by != null && E.by === by) { if (!d.ships) throw new Error(d.clocks === false ? 'this player flew on another machine than the server, so the times cannot be set side by side' : 'nothing is on record of this player now'); d.ships.forEach(s => { s.at = s.rows.map(r => r[0]); }); E.d = d; }
+  } catch (e) { if (E.run === run && E.by === by) { E.error = e.message; E.again = Date.now() + 10000; } }
   finally { E.busy = false; seenPick(); seenFill(); }
 }
 function seenPick() {

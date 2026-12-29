@@ -25,6 +25,7 @@ pub struct Machine {
     pub lost: bool,
 }
 pub struct State {
+    pub late: Option<f64>, // seconds since the board last spoke, when that is too long
     pub alarms: Vec<(String, String)>, // kind, title
     pub sessions: Vec<Session>,
     pub flights: Vec<Flight>,
@@ -35,8 +36,15 @@ pub struct State {
 }
 
 fn get(address: &str, path: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let to = address.to_socket_addrs()?.next().ok_or("no such address")?;
-    let mut s = TcpStream::connect_timeout(&to, Duration::from_secs(4))?;
+    // "localhost" can be two addresses, and the server answers at one of them.
+    let mut s = Err("no such address".into());
+    for to in address.to_socket_addrs()? {
+        s = TcpStream::connect_timeout(&to, Duration::from_secs(4)).map_err(Box::<dyn std::error::Error>::from);
+        if s.is_ok() {
+            break;
+        }
+    }
+    let mut s = s?;
     s.set_read_timeout(Some(Duration::from_secs(10)))?;
     write!(s, "GET {path} HTTP/1.0\r\nHost: {address}\r\n\r\n")?;
     let mut all = Vec::new();
@@ -57,8 +65,16 @@ fn text(v: &Value) -> String {
 fn list(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or(&[])
 }
+/// As sessions.py shortens it: the word in front goes, however it is written.
 fn short(name: String) -> String {
-    name.trim_start_matches("OpenBC ").to_string()
+    match name.get(..7) {
+        Some(front) if front.eq_ignore_ascii_case("OpenBC ") => name[7..].to_string(),
+        _ => name,
+    }
+}
+/// The page for everybody says when the board last spoke; the board itself speaks now.
+fn late(now: f64, heard: &Value) -> Option<f64> {
+    heard.as_f64().map(|at| now - at).filter(|old| *old > 90.0)
 }
 
 pub fn state(address: &str) -> Result<State, Box<dyn std::error::Error>> {
@@ -102,6 +118,7 @@ pub fn state(address: &str) -> Result<State, Box<dyn std::error::Error>> {
         .collect();
     let known = v["flights"]["on_record"].as_u64().unwrap_or(0) > 0;
     Ok(State {
+        late: late(now, &v["heard"]),
         alarms: list(&v["alarms"]).iter().map(|a| (text(&a["kind"]), text(&a["title"]))).collect(),
         sessions,
         flights,
@@ -110,4 +127,34 @@ pub fn state(address: &str) -> Result<State, Box<dyn std::error::Error>> {
         hours: if known { list(&v["flights"]["per_hour"]).iter().map(|h| (h[0].as_u64().unwrap_or(0), h[1].as_u64().unwrap_or(0))).collect() } else { vec![] },
         closed: v["records"]["closed"].as_u64().zip(v["records"]["checks"].as_u64()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_shortened_as_the_server_does() {
+        for (long, name) in [("OpenBC Alpha", "Alpha"), ("openbc Alpha", "Alpha"), ("Alpha", "Alpha"), ("OpenBC", "OpenBC"), ("ééééé", "ééééé")] {
+            assert_eq!(short(long.into()), name);
+        }
+    }
+    #[test]
+    fn a_board_that_fell_silent_is_told() {
+        assert_eq!(late(1000.0, &Value::Null), None);
+        assert_eq!(late(1000.0, &serde_json::json!(950.0)), None);
+        assert_eq!(late(1000.0, &serde_json::json!(800.0)), Some(200.0));
+    }
+    #[test]
+    fn the_second_address_is_tried() {
+        // "localhost" is often ::1 first, and this one listens on 127.0.0.1 only.
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("localhost:{}", l.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let _ = s.read(&mut [0; 512]);
+            let _ = s.write_all(b"HTTP/1.0 200 OK\r\n\r\nhere");
+        });
+        assert_eq!(get(&at, "/").unwrap(), b"here");
+    }
 }

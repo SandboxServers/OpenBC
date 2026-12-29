@@ -74,23 +74,24 @@ def may(rows, query):
 
 
 def losses(senders, told, filed=()):
-    """By run and source: rows lost for good, and rows that have not arrived: a sender that
-    gets no answer writes them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
+    """By run and source: rows lost for good, and rows that have not arrived: some
+    builds write them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
     out = {}
 
     def of(run, source):
-        return out.setdefault((run, source), {'run': run, 'source': source, 'lost': 0, 'missing': 0, 'told': 0, 'last': None})
+        return out.setdefault((run, source), {'run': run, 'source': source, 'lost': 0, 'away': 0, 'told': 0, 'last': None})
     for p in senders:
         x = of(p['run'], p['source'])
-        for k in ('lost', 'missing', 'told'):
+        for k in ('lost', 'told'):
             x[k] += p[k]
+        x['away'] += max(p['missing'] - p['lost'], 0)       # by program: what one lost explains no hole of another
     for r in told:
         x = of(r['run'], r['source'])
-        x['lost'], x['last'] = max(x['lost'], float(r['lost'])), float(r['last'])
+        more = max(float(r['lost']) - x['lost'], 0)
+        x['lost'], x['away'], x['last'] = x['lost'] + more, max(x['away'] - more, 0), float(r['last'])
     files = {(r['run'], r['source']): float(r['filed']) for r in filed}
     for x in out.values():
         x['filed'] = files.get((x['run'], x['source']))
-        x['away'] = max(x.pop('missing') - x['lost'], 0)
         x['share'] = min((x['lost'] + x['away']) / x['told'], 1) if x['told'] else None
     return sorted((x for x in out.values() if x['lost'] or x['away']), key=lambda x: -x['lost'] - x['away'])
 

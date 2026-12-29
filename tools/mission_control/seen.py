@@ -3,8 +3,8 @@ whether the server or that player's line was slow just then.
 
 What a player saw is only told by our own bots: where each ship was by the last word they
 had of it. Their rows and the server's are set beside each other by the machine's clock, so
-both must have run on one machine. Rows can be missing from the store (a sender that gets no
-answer keeps them in a file for later): where either side has a hole, nothing is compared.
+both must have run on one machine. Rows can be missing from the store (dropped, or kept in a
+file for later, where the sender's build does that): where either side has a hole, nothing is compared.
 """
 import bisect
 import collections
@@ -123,7 +123,8 @@ def between(rounds, end):
 def compare(view, true, heard, ms, pauses=(), first_word=None):
     """Both sides at the end of every stretch, by ship: [time, x, y, z, fx, fy, fz, distance, speed, cloaked].
     The distance is None where one side is not on record. With first_word, the moment in seconds the
-    flight began, the time is the wall clock's since then, as battle.py has it for the original."""
+    flight began, the time is the wall clock's since then, as battle.py has it for the original.
+    Where the server told of no ship at all there is no clock, and None in its place."""
     by_b = collections.defaultdict(dict)
     for o, b, gone, exploding, *v in view:
         by_b[int(b)][int(o)] = None if float(gone) else (bool(float(exploding)), [float(x) for x in v])
@@ -138,7 +139,7 @@ def compare(view, true, heard, ms, pauses=(), first_word=None):
         c = clock[max(0, bisect.bisect_right(ats, at) - 1)]
         return round(c[1] + (at - c[0]) / 1000, 2)
     if not clock or not heard:
-        return {}, [], game
+        return {}, [], game if clock else None
     holes = []
     first, end = min(heard), max(heard)
 
@@ -157,7 +158,10 @@ def compare(view, true, heard, ms, pauses=(), first_word=None):
         for o, seen in list(now.items()):
             t = truth[o].get(b)
             if t:
-                last[o] = t[1]
+                before, last[o] = last.get(o, t[1]), t[1]
+                if before != t[1] and o not in by_b.get(b, {}):       # the number is another ship's now, and nobody saw that one yet
+                    del now[o]
+                    continue
             if seen is None or o not in last:
                 continue
             exploding, v = seen
@@ -272,6 +276,9 @@ class Seen:
             line = pool.submit(ask, LINE, 'msg.ack', conns=conn, **span)
             seen, holes, game = compare([r for v in view for r in v.result()], true.result(), [r for h in heard for r in h.result()], ms, pauses,
                                         float(head['first']) if battle.by_wall(head) else None)
+            if not game:                                    # the server's rows of this stretch are missing: nothing to set beside it
+                return dict(out, by=by, clocks=True, step=ms / 1000, ships=[], holes=[], between=[], server=[], line=[],
+                            fire={'pilot': firing([], [], None), 'server': firing([], [], None)}, own=summary({}, [], []), others=summary({}, [], []))
             quiet = [[b * ms, b * ms + ms] for b in sorted(set(range(a // ms + 1, b // ms)) - {int(r[0]) for h in heard for r in h.result()})]
             fire = {'pilot': firing(sorted((r for f in fire for r in f.result()), key=lambda r: int(r[0])), quiet + pauses, game),
                     'server': firing(fired.result(), silences([int(r[0]) for r in ticks.result()], a, b) + pauses, game)}

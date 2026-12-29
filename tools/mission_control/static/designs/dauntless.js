@@ -140,7 +140,7 @@ function tactical() {
 }
 function closeness() {
   const r = S.records; if (!r) return panel('lc-close', 'Progress · Original game', 'records', '<p>The records have not arrived yet.</p>');
-  const t = outline(), n = s => t.cells.filter(c => s.includes(c[2])).length, same = t && t.cells.length === r.checks && n(CLOSED) === r.closed;       // told apart only when both are of one version
+  const t = outline(), n = s => t.cells.filter(c => s.includes(c[2])).length, same = t && t.commit === (r.commit || '').slice(0, 7) && t.cells.length === r.checks && n(CLOSED) === r.closed;       // told apart only when both are of one version
   const parts = same ? [[n(['Matched', 'Proven']), 'proven or matched'], [n(['Excluded']), 'outside the project’s scope'], [n(['Deviation']), 'different on purpose']] : [];
   return panel('lc-close', 'Progress · Original game', 'records', `<p class="lc-big"><b class="num">${r.closed}</b> of ${r.checks} questions answered</p>
     <div class="lc-strip" aria-hidden="true">${(same ? parts.map(p => p[0]) : [r.closed]).map(x => `<i style="width:${100 * x / r.checks}%"></i>`).join('')}</div>
@@ -198,7 +198,7 @@ function sync() {
 }
 
 /* ---------- guide and tour ---------- */
-const fold_ = (q, a) => `<details class="fold"><summary><span>${q}</span></summary><div class="body"><p>${a}</p></div></details>`;
+const fold_ = (q, a) => `<details class="fold" data-k="guide:${q}"><summary><span>${q}</span></summary><div class="body"><p>${a}</p></div></details>`;
 const shut = '<button type="button" class="lc-act calm" data-shut>Close</button>';
 function guide() {
   const d = $('#guide'), repo = repoUrl();

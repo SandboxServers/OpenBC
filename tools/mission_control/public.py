@@ -31,11 +31,21 @@ SIGN_IN = 'sign in to read it'
 
 
 def clean(value):
-    """A net under the rest: no address of a network or a mailbox, wherever it stands."""
+    """A net under the rest: no address of a network or a mailbox and no path of a PC, wherever it
+    stands, in the names of a map's entries too. Two names that become one get numbers."""
     if isinstance(value, str):
         return 'not shown here' if value == SIGN_IN else MAIL.sub('(an address)', ADDRESS.sub('(an address)', value))
     if isinstance(value, dict):
-        return {k: clean(v) for k, v in value.items()}
+        out, told = {}, [(k, clean(web.PATHS.sub('(a path)', k)) if isinstance(k, str) else k, v) for k, v in value.items()]
+        taken = {name for k, name, _ in told if name == k}          # who keeps its name keeps it, whatever comes first
+        for k, name, v in told:
+            n, free = 1, name
+            while name != k and free in taken:
+                n += 1
+                free = f'{name} {n}'
+            taken.add(free)
+            out[free] = clean(v)
+        return out
     if isinstance(value, (list, tuple)):
         return [clean(v) for v in value]
     return value
@@ -47,6 +57,7 @@ def outside(snap, events):
     out = web.public(snap)
     for m in (out.get('farm') or {}).get('machines', []):
         m['system'] = ''
+    (out.get('farm') or {}).pop('queued_by', None)          # by whoever handed work in, under any name; no page shows it
     for s in out.get('sessions') or []:
         s['id'] = s.get('stream') or s.get('short')
     for p in (out.get('flights') or {}).get('loose', []):

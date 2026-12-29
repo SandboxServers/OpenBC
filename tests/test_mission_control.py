@@ -713,6 +713,7 @@ class Pulls(unittest.TestCase):
     def test_two_methods_of_one_name(self):
         lines = ['class A:', '    def go(self):', '        return 1', '', 'class B:', '    def go(self):', '        return 2', 'def go():', '    pass']
         self.assertEqual([clashes.class_at(lines, n) for n in (1, 3, 7, 9)], ['', 'A.', 'B.', ''])
+        self.assertEqual(clashes.class_at(lines[:2] + ['# at the edge', ''] + lines[2:], 5), 'A.')
         patch = ('commit ' + 'a' * 40 + '\ndiff --git a/x.py b/x.py\n@@ -3 +3 @@ def go(self):\n-        return 0\n+        return 1\n'
                  '@@ -7 +7 @@ def go(self):\n-        return 0\n+        return 2\n@@ -9 +9 @@ def go():\n-    x\n+    pass\n')
         got = clashes.changes(patch, lambda commit, path: lines if (commit, path) == ('a' * 40, 'x.py') else [])
@@ -874,6 +875,9 @@ class Telemetry(unittest.TestCase):
         told = [{'run': 'told', 'source': 'bot', 'lost': '10', 'last': 80}, {'run': 'old', 'source': 'server', 'lost': '7', 'last': 5}]
         got = {x['run']: (x['lost'], x['away'], x['share']) for x in telemetry.losses(senders, told)}
         self.assertEqual(got, {'quiet': (0, 25, .125), 'told': (12, 18, .3), 'old': (7, 0, None)})
+        two = [sender('two', lost=20), sender('two', missing=20)]           # one lost its last rows, the other has a hole
+        self.assertEqual([(x['lost'], x['away']) for x in telemetry.losses(two, [])], [(20, 20)])
+        self.assertEqual([(x['lost'], x['away']) for x in telemetry.losses(two, [{'run': 'two', 'source': 'bot', 'lost': '25', 'last': 1}])], [(25, 15)])
 
         filed = telemetry.losses(senders, told, [{'run': 'quiet', 'source': 'bot', 'filed': '20'}])
         self.assertEqual({x['run']: x['filed'] for x in filed}, {'quiet': 20, 'told': None, 'old': None})       # not told is not nought
@@ -1134,6 +1138,35 @@ class SeenBy(unittest.TestCase):
         self.assertEqual([w[:2] for w in seen.waits(rows)], [[9000, 12000], [13000, 15000]])
         self.assertEqual([w[:2] for w in seen.waits(rows, [[4000, 5000]])], [[13000, 15000]])       # what the first one said since is not known
 
+    def test_a_number_that_is_another_ships_now_brings_no_old_place_along(self):
+        view, true, heard = self.rows()
+        view = [r for r in view if not 50 <= r[1] < 60]            # nobody saw the new ship for two seconds
+        for r in true[50:]:
+            r[2] = 71
+            r[9] += 500
+        for r in view[50:]:
+            r[4] += 500
+        ships, _, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual((len(ships[70]), len(ships[71])), (50, 40))
+        self.assertLess(max(r[7] for l in ships.values() for r in l if r[7] is not None), 6)
+
+    def test_without_the_servers_rows_there_is_an_empty_answer(self):
+        self.assertEqual(seen.compare(self.rows()[0], [], self.rows()[2], 200), ({}, [], None))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'reader.json')
+            with open(path, 'w') as f:
+                json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'p'}, f)
+
+            def ask(request, timeout):
+                q = request.data.decode()
+                rows = ([{'server': 'ours', 'game': 9, 'first': 0}] if 'AS game' in q else
+                        [['9', 1, 7, 1000, 9000, 'm']] if "event = 'bot.ship'" in q and 'any(machine)' in q else
+                        [[70, 7, 1000, 9000, 11, 1, 'm']] if 'any(conn)' in q else
+                        [[2]] if "'bot.view')" in q else [['3', 9, 9, 9] + [1] * 20] if 'took_us' in q else [])
+                return io.BytesIO(json.dumps({'data': rows}).encode())
+            got = seen.Seen(path, ask).get('run-1', 70)
+            self.assertEqual((got['ships'], got['others']['n'], got['fire']['pilot']['waits']), ([], 0, []))
+
     def test_the_original_goes_by_the_wall_clock(self):
         """Its watcher tells no game time that could be used; the battle beside it goes by the wall clock too."""
         view, true, heard = self.rows()
@@ -1320,6 +1353,10 @@ class Designs(unittest.TestCase):
         self.assertIn('&lt;b&gt;x', said)
         self.assertNotIn('<b>', said)
 
+    def test_no_added_view_can_take_a_place_of_the_page(self):
+        text = flights.read_text(web.__file__)
+        self.assertLessEqual(set(re.findall(r"'/api/(\w+)", text)), web.OWN)
+
     def test_nothing_is_fetched_from_outside(self):
         for name in os.listdir(self.HERE):
             if not name.endswith(('.js', '.css')):
@@ -1445,6 +1482,16 @@ class Public(unittest.TestCase):
             self.assertNotIn(word, text)
         self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
         self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
+
+    def test_the_names_in_a_map_are_words_too(self):
+        """Whoever hands work in is a key in some maps, and may have used an address as a name."""
+        snap = copy.deepcopy(self.SNAP)
+        snap['farm']['queued_by'] = {'a.b@c.org': {'x': 1}}
+        snap['builds'] = {'machines': {'a.b@c.org': {'now': []}, 'd.e@f.org': {'now': ['C:\\Users\\x']}, '(an address)': {'now': [7]}, 3: 4, 'C:\\Users\\x\\y': 1}}
+        got = public.outside(snap, [])
+        self.assertNotIn('queued_by', got['farm'])
+        self.assertEqual(got['builds']['machines'], {'(an address) 2': {'now': []}, '(an address) 3': {'now': ['(a path)']}, '(an address)': {'now': [7]}, 3: 4, '(a path)': 1})
+        self.assertNotRegex(json.dumps(got), r'@|Users')
 
     def test_what_the_board_sent_is_shown_with_its_age(self):
         self.assertEqual(json.loads(self.ask('/api/state')[1])['heard'], 0)
