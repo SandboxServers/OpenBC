@@ -18,7 +18,9 @@ pictures handed over, surfaces locked (only when drawn), turns of its loop.
 LAB holds the folders "dedi" and "client".
 """
 import argparse
+import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -130,6 +132,31 @@ def capturing(launcher):
         or bool(os.environ.get("OPENBC_PACKET_LOG"))
 
 
+STARTS = {}     # game -> where its clock began, each time it was started (clock_start)
+
+
+def clock_start(launcher, game):
+    """The milliseconds at which this game's clock is to begin, None for the helper's
+    own 60000. OPENBC_GAME_START names them for every game. Else a file data/start.draw
+    among the programs, which a farm sends on with them, has them drawn, each game its
+    own; a run is repeated by writing into it what its run.json says under
+    "game start ms". The helper takes 60000 to 600000 (steady_clock/game_start.h)."""
+    given = os.environ.get("OPENBC_GAME_START")
+    if not given:
+        asked = launcher and os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                          "data", "start.draw")
+        if not asked or not os.path.exists(asked):
+            return None
+        with open(asked, encoding="utf-8") as f:
+            text = f.read().strip()
+        again = json.loads(text).get(game, []) if text else []
+        turn = len(STARTS.get(game, []))
+        given = again[turn] if turn < len(again) else \
+            random.SystemRandom().randint(60000, 600000)
+    STARTS.setdefault(game, []).append(int(given))
+    return int(given)
+
+
 class StockGame:
     """One running copy of the game."""
 
@@ -221,6 +248,9 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
+            at = clock_start(self.launcher, self.what)
+            if at is not None:
+                environment["OPENBC_GAME_START"] = str(at)
             if capturing(self.launcher):
                 environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
