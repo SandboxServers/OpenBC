@@ -122,6 +122,13 @@ def case_missing_from_target(repo, base):
     assert found["state"] == "old" and found["own"][0]["missing"], found
 
 
+def case_fineness():
+    """Few runs see little."""
+    assert abs(verdicts.fineness(3) - 0.415) < 0.001, verdicts.fineness(3)
+    assert verdicts.fineness(12) < 0.25 < verdicts.fineness(3)
+    assert verdicts.fineness(0) is None
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -145,7 +152,7 @@ def main():
         git(repo, "init", "-q")
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
-                 (case_missing_from_target, (repo, base)), (case_every_function_has_an_area, ()),
+                 (case_missing_from_target, (repo, base)), (case_fineness, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

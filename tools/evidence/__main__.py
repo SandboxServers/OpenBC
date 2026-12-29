@@ -73,6 +73,11 @@ def main(argv=None):
             what = v['own'] or v['ground']
             said = '; '.join(f"{c['commit']} {'(missing) ' if c['missing'] else ''}{','.join(c['changes'][:3])}" for c in what[:3])
             print(f"  {v['state']:8}{v['id']:26}{v['status']:12}{said or ' '.join(v['why'])}"[:220])
+    fine = [v for v in found if v.get('fineness')]
+    for pairs in sorted({v['pairs'] for v in fine}):
+        which = [v['id'] for v in fine if v['pairs'] == pairs]
+        print(f'matched on {pairs} pairs, a difference in under {verdicts.fineness(pairs):.0%} of games may well '
+              f"have been missed: {', '.join(which)}")
     print(f'{len(renew)} flights or tools would renew them:')
     for e in renew[:25]:
         print(f"  {e['scene'] or e['variant'] or 'its own procedure'}: {len(e['checks'])} checks ({', '.join(e['checks'][:6])})"

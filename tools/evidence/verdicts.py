@@ -50,6 +50,16 @@ class Records:
         return out.decode().strip() or None
 
 
+SURE = 0.8      # how often a difference has to be noticed to count as one that would be
+
+
+def fineness(pairs):
+    """The smallest share of games a difference has to show in for so many pairs of runs
+    to include one of them SURE of the time: each pair is one draw. It says nothing of
+    what the grader does not read, nor of a difference smaller than its tolerances."""
+    return 1 - (1 - SURE) ** (1 / pairs) if pairs else None
+
+
 def judged_areas(check):
     return areas.GROUPS.get(check['group'], ['*'])
 
@@ -156,6 +166,10 @@ class Judge:
                 result['renew'].append({'scene': scene, 'variant': variant, 'ships': ships,
                                         'originals too': self.version_changed(scene)})
         result.update(state=max(states, key=ORDER.index), own=own_all, ground=ground_all)
+        if result['by'] == 'pairs' and check['status'] == 'Matched':
+            # the weakest variant speaks for the check; one line of the table is one pair
+            result['pairs'] = min(len({r.get('pair') or r['run_id'] for r in group}) for group in variants.values())
+            result['fineness'] = fineness(result['pairs'])
         return self.told(result)
 
     def told(self, result):

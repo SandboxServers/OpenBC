@@ -22,13 +22,21 @@ function holdsNeed(e) {
 const holdsMark = s => `<span class="${HOLDS[s][0]}">${HOLDS[s][1]}</span>`;
 const holdsChange = c => `<li><code>${esc(c.commit)}</code> ${esc(c.subject)}${c.missing ? ' <span class="warn">(in the proven build, not in this one)</span>' : ''} <span class="faint">${esc(c.changes.join(', '))}${c.count > c.changes.length ? ` and ${c.count - c.changes.length} more` : ''}</span></li>`;
 
+// How fine a match can see: coarse ones look weaker.
+const holdsCoarse = v => v.fineness > 0.25;
+function holdsFine(v) {
+  if (!v.fineness) return '';
+  return `<span class="${holdsCoarse(v) ? 'warn' : 'dim'}">${holdsCoarse(v) ? '◔ coarse: ' : ''}${v.pairs} pairs of runs; a difference that shows in fewer than ${Math.round(100 * v.fineness)}% of games could easily have been missed.</span>`;
+}
+
 function holdsCheck(v, name) {
   const changes = v.own.length ? v.own : v.ground;
   const builds = [...new Set(v.variants.flatMap(x => x.builds))];
   const how = {pairs: 'compared against the original', test: 'by a test of our own', audit: 'by going through everything',
     source: 'from the original’s source', packets: 'from recorded messages', statistics: 'from many runs', hand: 'looked at by a person'}[v.by] || v.by;
-  return `<details data-k="holds:${name}:${esc(v.id)}"><summary>${holdsMark(v.state)} <b>${esc(v.id)}</b> <span class="dim">${esc(v.action)}</span></summary>
+  return `<details data-k="holds:${name}:${esc(v.id)}"><summary>${holdsMark(v.state)}${holdsCoarse(v) ? '<span class="warn" title="coarse match">◔</span>' : ''} <b>${esc(v.id)}</b> <span class="dim">${esc(v.action)}</span></summary>
     <div style="margin:2px 0 8px 18px"><p class="dim">Recorded as ${esc(v.status)}${v.finding ? ', finding ' + esc(v.finding) : ''}, ${how}${builds.length ? `, on build ${esc(builds.join(', '))}` : ''}. ${esc(v.why.join(' '))} <a href="${toCheck(v.id)}">The check</a></p>
+    <p>${holdsFine(v)}</p>
     ${changes.length ? `<ul style="margin-left:16px">${changes.slice(0, 12).map(holdsChange).join('')}</ul>${changes.length > 12 ? `<p class="faint">and ${changes.length - 12} more commits</p>` : ''}` : ''}</div></details>`;
 }
 
@@ -45,6 +53,7 @@ function holdsPage() {
   const top = `<p style="font-size:17px">On ${esc(label(t))}, <b class="good">${n('holds') + n('ground')}</b> of ${t.checks.length} results we rely on still stand; <b class="bad">${n('old')}</b> were measured before code they rest on changed.</p>
     <p class="dim">That does not make them wrong: nobody has confirmed them on this build.</p>
     <p style="margin-top:6px">${Object.keys(HOLDS).map(s => `${holdsMark(s)} <span class="num">${n(s)}</span> <span class="dim">${HOLDS[s][2]}</span>`).join(' &nbsp; ')}</p>
+    <p class="dim">${t.checks.filter(holdsCoarse).length} of the ${t.checks.filter(v => v.fineness).length} matches rest on so few runs that they would only notice a frequent difference (<span class="warn">◔</span> below).</p>
     <p class="faint">${own} of those that hold renew themselves (a test, an audit, or read from the source). Worked out ${age(r.made)} ago from ${esc(r.records)}${d.making ? '; being worked out again' : ''}.</p>`;
 
   const scenes = t.renew.filter(e => e.scene), rest = t.renew.filter(e => !e.scene);
