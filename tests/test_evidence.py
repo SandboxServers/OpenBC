@@ -1,4 +1,5 @@
 """Which evidence holds for which build: python tests/test_evidence.py"""
+import json
 import os
 import subprocess
 import sys
@@ -8,7 +9,6 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
 import areas        # noqa: E402
 import atlas        # noqa: E402
-import csource      # noqa: E402
 import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
@@ -194,15 +194,31 @@ def case_judging(repo, base):
             records = Records([], [])
         more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
         assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
-        lines = renew.judge_runs(jobs, folder, table, str, compared)
+        lines = renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
-        assert renew.judge_runs(jobs, folder, table, str, compared) == []
+        assert renew.judge_runs(jobs, folder, table, str, compared, lambda run: True) == []
         assert renew.read_table(table)[0]["build"] == "abc"
         with open(table, encoding="utf-8") as f:
             text = f.read().replace("MATCHED", "INCONCLUSIVE")
         with open(table, "w", encoding="utf-8") as f:
             f.write(text)
-        assert len(renew.judge_runs(jobs, folder, table, str, compared)) == 1
+        assert len(renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)) == 1
+        os.remove(table)
+        refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
+        assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+
+
+def case_references_the_grader_takes():
+    """A run at speed that did not keep up is no reference."""
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        assert renew.gradable(run("a", speed=1))
+        assert not renew.gradable(run("b", speed=4, scene="ram 1", **{"kept up": False}))
+        assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
 
 
 def case_variation():
@@ -317,7 +333,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

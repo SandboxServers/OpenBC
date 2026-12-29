@@ -13,7 +13,9 @@ import subprocess
 import sys
 import time
 
+import history
 import scenes
+import stock_controls
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, '..')
@@ -42,13 +44,22 @@ def how_to_fly(name, shared):
     return speed, drawn
 
 
-def references(recorded, current, speed):
+def gradable(folder):
+    """Whether the grader will take this run: at speed it has to have kept up and stayed
+    inside its scene's limit, as that limit stands today."""
+    about = history.recording(folder) if folder else None
+    if not about or str(about.get('speed') or 1) == '1':
+        return about is not None and not stock_controls.spoiled(about)
+    return about.get('kept up') is not False and stock_controls.outside_limit(about) is None
+
+
+def references(recorded, current, speed, takes=gradable):
     """The runs of the original of this scene at this speed that are alike among
     themselves, the largest such set, and what they share."""
     groups = collections.defaultdict(list)
     for name, run in sorted(recorded.runs.items(), key=lambda x: -x[1]['mtime']):
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
-                and run['within limit'] is not False:
+                and takes(recorded.path(name)):
             groups[tuple(str(run[k]) for k in ALIKE)].append(name)
     if not groups:
         return [], {}
@@ -128,7 +139,7 @@ def compare(stock, ours, scatter):
     return verdict_of(done.stdout)
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare):
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
@@ -152,9 +163,12 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare):
         stock = sorted(flown.get(job['version'], []))
         if len(stock) < PAIRS:
             stock += [lab_of(name) for name in job['references']]
+        usable = [s for s in stock if takes(s)]     # an original outside its limit judges nothing
+        none = 'REFERENCE INVALID' if stock else 'NO COMPARISON'
+        stock = usable
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
             first = stock[i % len(stock)] if stock else None
-            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1]) if first else 'NO COMPARISON'
+            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1]) if first else none
             lines.append({'time': int(time.time()), 'build': plan_['target'], 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
     if lines:
