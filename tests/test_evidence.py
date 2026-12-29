@@ -7,6 +7,7 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
 import areas        # noqa: E402
+import atlas        # noqa: E402
 import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
@@ -14,6 +15,7 @@ import renew        # noqa: E402
 import scatter      # noqa: E402
 import scenes       # noqa: E402
 import verdicts     # noqa: E402
+import work         # noqa: E402
 
 COMBAT = """#include <math.h>
 #define SHIELD_STEP 2
@@ -206,6 +208,33 @@ def case_variation():
     assert {r[0] for r in scatter.nearest({"far": 9, "near": 1}.get, runs)} == {"near"}
 
 
+def case_tried_and_work():
+    """Who fired what; and what does not count as work done."""
+    scene = {"setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7}, "Beta": {"ship": 5}},
+             "steps": [{"do": "fire primary 1"}, {"do": "order Beta torpedoes Alpha"}, {"do": "fire primary 0"}]}
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign"})
+    assert tried["weapon fired"] == {"Vorcha: phasers", "Sovereign: torpedoes"}, tried
+    assert tried["players"] == {"2"} and tried["map"] == {"3"}, tried
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "compared.txt"), "w", encoding="utf-8") as f:
+            f.write("DIFFERENT: one pair")
+        assert work.compared(folder) is None
+        jobs = {"a": {"ended": 10, "state": "done", "rc": 0, "folders": [folder, folder], "worker": "m"},
+                "b": {"ended": 11, "state": "failed", "rc": 1, "folders": [], "worker": "m"},
+                "c": {"ended": 1, "state": "done", "rc": 0, "folders": [folder], "worker": "m"}}
+        found = work.per_machine(jobs, set(), 5)[0]
+        assert (found["flights"], found["failed"], found["needed another try"], found["pairs settled"]) == (2, 1, 1, 0)
+
+
+def case_orphans():
+    """A run of ours without a like original is counted, with what differs."""
+    def run(server, pilot="p"):
+        return {"server": server, "scene": "s 1 x", "pilot": pilot, "helper": "h"}
+    found = work.orphans([run("stock"), run("ours"), run("ours", "q")])
+    assert (found["runs"], found["orphans"], found["why"]) == (2, 1, {"pilot": 1}), found
+    assert work.orphans([run("ours")])["orphans"] == 1
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -230,7 +259,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
