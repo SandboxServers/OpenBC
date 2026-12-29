@@ -29,6 +29,13 @@ def commands(bins, out, port, seed, count, ships, seconds):
     bots = [os.path.join(bins, "openbc-bot" + exe), "--join", f"127.0.0.1:{port}",
             "--count", str(count), "--mind", str(seed), "--ship", ships,
             "--duration", str(seconds), "-v"]
+    # A file data/telemetry.on among the programs has them tell telemetry into the fight's
+    # folder, as stock_controls.py has it: the programs are the same either way, for pairs.
+    if os.path.exists(os.path.join(bins, "data", "telemetry.on")):
+        for who, argv in (("server", server), ("bot", bots)):
+            argv += ["--telemetry", "file:" + os.path.join(out, f"telemetry-{who}.jsonl"),
+                     "--telemetry-run", os.path.basename(out), "--telemetry-scene", "bots",
+                     "--telemetry-build", "cost"]
     return server, bots
 
 
