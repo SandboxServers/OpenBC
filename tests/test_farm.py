@@ -23,6 +23,7 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "farm"), os.path.join(ROOT, "tools")]
 import bot_fight                # noqa: E402
+import dryrun
 import farm         # noqa: E402
 import renew                    # noqa: E402
 import report       # noqa: E402
@@ -1185,6 +1186,49 @@ def test_one_port_check_beside_an_ordinary_fight():
         assert r.farm.room("kitchen", check)[0]
         r.farm.queue["b"] = {"state": "leased", "worker": "kitchen", "job": check}
         assert not r.farm.room("kitchen", check)[0]
+
+
+def test_a_job_a_rule_fails_on_is_passed_over():
+    """It waits and is said once, with an alarm; the others are handed out."""
+    said = []
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.farm.log = said.append
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        bad = next(iter(r.farm.queue))
+        holds = r.farm.holds
+        r.farm.holds = lambda w, job: [][0] if job["id"] == bad else holds(w, job)
+        for _ in range(2):
+            assert r.farm.next_for("kitchen")["job"]["id"] != bad
+        assert len([x for x in said if "passed over" in x]) == 1
+        r.farm.watch()
+        assert os.path.exists(r.farm.path("ALARM.txt")) and "passed over" in r.farm.alarm
+        r.farm.never = lambda *_: [][0]
+        assert r.farm.status()["jobs"]
+
+
+def test_dry_run():
+    """The dry run hands out the copy's work, leaves the state alone and names failures."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        r.farm.save_queue()
+        r.farm.save_machines()
+        before = wire.read_json(r.farm.path("queue.json"))
+        store = os.path.join(r.state, "store")
+        found = dryrun.look(r.state, store, scheduler)
+        assert not found["errors"] and len(found["picks"]["kitchen"]) == 2, found
+        assert wire.read_json(r.farm.path("queue.json")) == before
+        room = scheduler.Farm.room
+        scheduler.Farm.room = lambda *_: [][0]
+        try:
+            assert dryrun.look(r.state, store, scheduler)["errors"]
+        finally:
+            scheduler.Farm.room = room
 
 
 def test_modded_hand_in():
