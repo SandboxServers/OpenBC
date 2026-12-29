@@ -40,6 +40,10 @@ void bc_log_shutdown(void);
 /* Core log function. Filtered by level threshold set in bc_log_init(). */
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...);
 
+/* An answer to the owner: shown at every level, queued like any line. Control
+ * characters are taken out of every line, so that no name can steer a terminal. */
+void bc_log_say(const char *tag, const char *fmt, ...);
+
 /* Told of every line of `level` and worse, whatever the console shows. */
 typedef void (*bc_log_hook_t)(bc_log_level_t level, const char *tag, const char *fmt,
                               va_list args);

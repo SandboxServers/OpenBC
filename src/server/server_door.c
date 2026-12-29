@@ -208,7 +208,8 @@ bool bc_boot_by_name(const char *name)
         const bc_peer_t *peer = &g_peers.peers[i];
         if (peer->state < PEER_WAITING || peer->state == PEER_REFUSED) continue;
         const char *a = peer->name, *b = name;
-        while (*a && (*a == *b || (*a == ' ' && *b == '_'))) { a++; b++; }
+        while (*a && (*a == *b || (*a == ' ' && *b == '_') ||
+                      (*b == '?' && ((u8)*a < 0x20 || (u8)*a > 0x7e)))) { a++; b++; }
         if (*a || *b) continue;
         LOG_INFO("net", "slot=%d %s thrown out by the owner", i, peer->name);
         bc_throw_out(i);
