@@ -332,6 +332,9 @@ def case_alerts_compare_one_kind_of_machine():
     assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
     system, some = renew.one_kind(Recorded(), names)
     assert system == "Windows-10-" and {n[:-1] for n in some} == {"Windows-10-a"} and len(some) >= 3
+    server = Recorded()
+    server.runs = {f"s{i}": {"machine info": {"system": "Windows-2022Server-10.0"}} for i in range(3)}
+    assert renew.one_kind(server, list(server.runs))[0] == "Windows-2022Server-"
     system, some = renew.one_kind(Recorded(), [n for n in names if "-11-" in n] + names[:2])
     assert system == "Windows-11-" and {n[:-1] for n in some} == {"Windows-11-a"} and len(some) >= 3
     with tempfile.TemporaryDirectory() as tmp:
@@ -365,20 +368,43 @@ def case_where_ours_lie_among_many_originals():
 
 def case_the_set_is_of_like_runs():
     with tempfile.TemporaryDirectory() as tmp:
-        for name, server, pilot, build in (("a", "ours", "p", "good"), ("b", "ours", "q", "good"),
-                                           ("c", "ours", "p", "old"), ("d", "stock", "p", "good")):
+        def run(name, server, helper, build="good"):
             os.mkdir(os.path.join(tmp, name))
             with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
-                json.dump({"server": server, "scene": "s v", "pilot": pilot, "openbc_build": build}, f)
-        job = {"version": "s v", "fly with": {"pilot": "p"}, "references": ["r"]}
-        folders = [os.path.join(tmp, n) for n in "abcda"]
-        originals, ours = renew.set_of(job, "x", folders, lambda label, build: label == "good", str,
-                                       takes=lambda f: True)
-        assert originals == ["r"] and [os.path.basename(f) for f in ours] == ["a"], ours
-        # a round with originals of its own: those, not the ones on disk
-        originals, ours = renew.set_of(dict(job, originals=12), "x", folders, lambda label, build: label == "good",
-                                       str, takes=lambda f: True)
-        assert [os.path.basename(f) for f in originals] == ["d"], originals
+                json.dump({"server": server, "scene": "s v", "helper": helper, "openbc_build": build}, f)
+            return os.path.join(tmp, name)
+        like, job = lambda label, build: label == "good", {"version": "s v", "fly with": {"helper": "p"}, "references": ["r"]}
+        a, b, c, d = run("a", "ours", "p"), run("b", "ours", "q"), run("c", "ours", "p", "old"), run("d", "stock", "p")
+
+        def of(round_, others):
+            originals, ours = renew.set_of(job, "x", round_, others, like, str, takes=lambda f: True)
+            return [os.path.basename(f) for f in originals], [os.path.basename(f) for f in ours]
+        assert of([], [a, b, c, d, a]) == (["r"], ["a"]), of([], [a, b, c, d, a])
+        # the round's own originals count beside those on disk, also where few runs of ours were asked
+        assert of([d], [a]) == (["d", "r"], ["a"]), of([d], [a])
+        # a round that flew another helper than planned: its marks, and no reference of the planned
+        e, g = run("e", "ours", "new"), run("g", "stock", "new")
+        assert of([e, g], [a]) == (["g"], ["e"]), of([e, g], [a])
+
+
+def case_a_note_is_of_one_kind_of_run():
+    """Runs of ours with other marks were held against other originals: a note of their own."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, helper in (("a", "stock", "p"), ("b", "ours", "p"), ("c", "stock", "q"), ("d", "ours", "q")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "helper": helper, "openbc_build": "b"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        asked = []
+        lines = renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), str, lambda *a: "MATCHED",
+                                 lambda run: True, lambda label: "",
+                                 placed=lambda theirs, ours, version: asked.append(
+                                     ([os.path.basename(f) for f in theirs], [os.path.basename(f) for f in ours]))
+                                 or os.path.basename(ours[0]))
+        assert sorted(asked) == [(["a"], ["b"]), (["c"], ["d"])], asked
+        assert sorted(x["note"] for x in lines) == ["b", "d"], lines
 
 
 def case_a_round_that_flies_a_set_is_judged_alone():
@@ -406,7 +432,7 @@ def case_a_round_that_flies_a_set_is_judged_alone():
         asked = []
         judge, set_of = command.verdicts.Judge, command.rounds.set_of
         command.verdicts.Judge = lambda *a: None
-        command.rounds.set_of = lambda job, build, folders, like, lab_of: asked.append(folders) or ([], [])
+        command.rounds.set_of = lambda job, build, round_, others, like, lab_of: asked.append(round_ + others) or ([], [])
         try:
             rows = [{"scene": "s v", "ours": os.path.join(round_, "a")}, {"scene": "s v", "ours": os.path.join(tmp, "b")}]
 
@@ -649,7 +675,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)

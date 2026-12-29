@@ -56,15 +56,14 @@ def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
         def like(label, build):
             commit = judge.builds.resolve(label)[0]
             return bool(commit and areas_) and judge.against(commit, areas_, job.get('ships'))[0] != 'old'
-        folders = [recorded.path(n) for n, r in recorded.runs.items()
-                   if r['server'] == 'ours' and r['scene'] == job['version']]
-        folders += [r['ours'] for r in rows if r['scene'] == job['version'] and r.get('ours')]
+        fresh = [top for top, _, files in os.walk(folder) if 'run.json' in files]
+        older = [recorded.path(n) for n, r in recorded.runs.items()
+                 if r['server'] == 'ours' and r['scene'] == job['version']]
+        older += [r['ours'] for r in rows if r['scene'] == job['version'] and r.get('ours')]
         # a round that asked for a set of its own is judged by its own runs alone: older ones
         # are not pooled with it, or they would be tested a second time
         alone = job.get('ours', 0) >= rounds.MANY
-        if alone:
-            folders = [top for top, _, files in os.walk(folder) if 'run.json' in files]
-        originals, ours = rounds.set_of(job, built[-1], [f for f in folders if f], like, lab_of)
+        originals, ours = rounds.set_of(job, built[-1], fresh, [] if alone else [f for f in older if f], like, lab_of)
         if alone and len(ours) < rounds.MANY:
             yield (f"set {job['version']}: not asked, {len(ours)} runs of this round count "
                    f"and {rounds.MANY} are needed")
