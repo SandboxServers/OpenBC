@@ -215,6 +215,21 @@ def test_what_stops():
         == NO_COMPARISON
 
 
+def test_capture():
+    """A file among the programs switches the capture on, and a run with it is not held
+    against one without."""
+    with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, clear=False):
+        os.environ.pop("OPENBC_PILOT_TRACE", None)
+        os.environ.pop("OPENBC_PACKET_LOG", None)
+        launcher = os.path.join(folder, "openbc-play.exe")
+        assert not stock_controls.stock_lab.capturing(launcher)
+        os.makedirs(os.path.join(folder, "data"))
+        open(os.path.join(folder, "data", "capture.on"), "w", encoding="utf-8").close()
+        assert stock_controls.stock_lab.capturing(launcher)
+    said = lambda i: {**record()(i), **({"capture": True} if i == 1 else {})}
+    assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -1038,6 +1053,7 @@ def main():
 
     test_confirm()
     test_what_stops()
+    test_capture()
     test_confirm_readings()
     results.append(True)
 

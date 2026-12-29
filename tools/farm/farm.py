@@ -549,6 +549,8 @@ def would_be(state, game, programs, scenes_flown):
                                     for x in ("client", "client2")}))
 
         return {
+            **({"capture": True} if stock_controls.stock_lab.capturing(
+                os.path.join(programs, "openbc-play.exe")) else {}),
             "scene": {x: scenes.name_of(x, scenes.SCENES[x][-1]) for x in scenes_flown},
             "records": stock_controls.RECORDS,
             "pilot": stock_controls.digest(stock_controls.stock_lab.PILOT),

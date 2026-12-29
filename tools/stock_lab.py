@@ -105,6 +105,17 @@ def start_with_us(command, **how):
     return process, lambda: kernel.CloseHandle(job)
 
 
+def capturing(launcher):
+    """Whether the games are to keep the step trace and the packet log: a file
+    data/capture.on among the programs, which a farm sends on with them, or the
+    two variables."""
+    if launcher and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                                "data", "capture.on")):
+        return True
+    return os.environ.get("OPENBC_PILOT_TRACE") == "1" \
+        or bool(os.environ.get("OPENBC_PACKET_LOG"))
+
+
 class StockGame:
     """One running copy of the game."""
 
@@ -180,7 +191,7 @@ class StockGame:
         if self.settings:
             self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
-        if os.environ.get("OPENBC_PILOT_TRACE") == "1":
+        if capturing(self.launcher):
             self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
@@ -188,7 +199,7 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
-            if environment.get("OPENBC_PACKET_LOG"):
+            if capturing(self.launcher):
                 environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
                                                   cwd=self.folder, env=environment)

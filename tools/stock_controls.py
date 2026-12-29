@@ -242,7 +242,8 @@ def facts(a, data):
     if getattr(a, "third", None):               # Gamma's, from another lab
         games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
-    return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+    return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
+            "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
                      *([link_faults(a)] if link_faults(a) else [])]
@@ -819,7 +820,7 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus")
+              "client_build", "link", "speed", "menus", "capture")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
