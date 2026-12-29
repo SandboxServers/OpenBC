@@ -1,3 +1,4 @@
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/access.h"
@@ -15,8 +16,8 @@
  * need not pass. The last two cases need the real program.
  */
 
-#define SD_SERVER_PORT 29985
-#define SD_PORT        29986
+#define SD_SERVER_PORT test_part_port(29985)
+#define SD_PORT        ((u16)test_part_port(29986))
 #define SD_MANIFEST    "tests/fixtures/manifest.json"
 #define SD_GAME_DIR    "tests/fixtures/"
 

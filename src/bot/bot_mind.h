@@ -14,7 +14,10 @@ typedef struct {
     f32  radius;
     f32  hull, shields;           /* as far as seen, 0-1; 1 if not */
     bool enemy;
+    bool in_nebula;               /* it or we are in one */
 } bot_contact_t;
+
+#define BOT_KNOWN 32              /* ships a captain's sensors remember */
 
 /* What the ship knows of its own state. A part not known is negative. */
 typedef struct {
@@ -55,6 +58,11 @@ typedef struct {
     bc_vec3_t side;               /* which way this move goes round */
     i32 target_id;                /* 0 = none */
     int move_count;               /* moves begun, for the log */
+    struct {
+        i32 id;
+        f32 sec;                  /* since its identification began */
+    } known[BOT_KNOWN];
+    int known_next;
 } bot_mind_t;
 
 void bot_mind_init(bot_mind_t *m, u32 seed, f32 rate);

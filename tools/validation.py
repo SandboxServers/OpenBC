@@ -380,7 +380,9 @@ def source_digest(reference, source):
         if not some:
             return None
         texts += some
-    squeezed = " ".join(" ".join(texts).split())
+    # White space counts only inside quotes.
+    squeezed = "".join(part if i % 2 else re.sub(r"\s+", " ", part)
+                       for i, part in enumerate(re.split(f"({LITERAL})", " ".join(texts)))).strip()
     return hashlib.sha256(squeezed.encode("latin-1")).hexdigest()[:12]
 
 

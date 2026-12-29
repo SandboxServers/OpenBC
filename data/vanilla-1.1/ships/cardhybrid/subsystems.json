@@ -499,6 +499,7 @@
     "max_damage_distance": 150.0,
     "weapon_id": 1,
     "projectile": "KessokDisruptor",
+    "cooldown_time": 10.0,
     "forward": [
       0.0,
       1.0,
@@ -547,6 +548,11 @@
       1.0,
       0.0
     ],
+    "right": [
+      -1.0,
+      0.0,
+      0.0
+    ],
     "damage_point": [
       -2.4,
       0.3,
@@ -577,6 +583,11 @@
       1.0,
       0.0
     ],
+    "right": [
+      1.0,
+      0.0,
+      0.0
+    ],
     "damage_point": [
       2.4,
       0.3,
@@ -605,6 +616,11 @@
     "direction": [
       0.0,
       -1.0,
+      0.0
+    ],
+    "right": [
+      1.0,
+      0.0,
       0.0
     ],
     "damage_point": [

@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
+import long_run  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -130,6 +131,28 @@ def refused_left_out():
         return [r["pair"] for r in rows(path)] == ["b"]
 
 
+def a_stop_ends_the_wait_without_flying():
+    """Stopped while a lab is taken: nothing is flown over the games there."""
+    import campaign as module
+
+    class Args:
+        farm, labs_root = None, "nowhere"
+
+    who = Campaign.__new__(Campaign)
+    who.a, who.stopping = Args(), lambda: "campaign.stop is there"
+    flew = []
+    real = module.free, module.subprocess.run
+    module.free = lambda lab: False
+    module.subprocess.run = lambda *a, **k: flew.append(a)
+    try:
+        who.fly(3, "ram", 1, "ours", "c1-ram")
+        return False
+    except RuntimeError as refusal:
+        return "not flown" in str(refusal) and not flew
+    finally:
+        module.free, module.subprocess.run = real
+
+
 def farm_needs_no_labs():
     """With --farm a flight's lab is its worker's: no lab of this PC is looked at."""
     import campaign as module
@@ -150,6 +173,44 @@ def farm_needs_no_labs():
     finally:
         module.free, module.time.sleep = real
     return flown == [(3, "ram")]
+
+
+def breaking_off_is_at_full_speed():
+    """An order to hold sends the full speed, whatever else might have been done."""
+    class Chance:
+        def __init__(self, what):
+            self.what = what
+
+        def choices(self, *_):
+            return ["hold"]
+
+        def random(self):
+            return self.what
+
+        def choice(self, of):
+            return of[0]
+
+        def randrange(self, start, stop=None, step=1):
+            return start
+
+        def randint(self, start, stop):
+            return start
+
+    class Game:
+        acts = 0
+
+        def order(self, **orders):
+            self.given = orders
+
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game = Game()
+    sent = []
+    for cloaked, towing in ((False, False), (True, True)):
+        for what in (0.05, 0.15, 0.3, 0.47, 0.9):
+            watcher.cloaked, watcher.towing = cloaked, towing
+            watcher.command(Chance(what), [])
+            sent.append(watcher.game.given["act"].split(" ", 1)[1])
+    return set(sent) == {"fly 100"}
 
 
 def main():
@@ -188,7 +249,9 @@ def main():
             ("a lab with a game running is waited for", a_taken_lab_waits()),
             ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
             ("refused pairs are left out", refused_left_out()),
-            ("with --farm no lab of this PC is looked at", farm_needs_no_labs())]
+            ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
+            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
+            ("breaking off is at full speed", breaking_off_is_at_full_speed())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
