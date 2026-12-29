@@ -568,6 +568,7 @@ def run(a):
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                    *server_rounds(scene),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
@@ -1286,12 +1287,34 @@ def with_systems(steps, folder):
     return steps
 
 
+def moved_over(folder, name, when):
+    """How far the pilot set this player's new ship back of its place, when it appeared:
+    it does that where the place is taken, as by the ghost of the ship before."""
+    path = os.path.join(folder, name.lower() + ".log")
+    if not os.path.exists(path):
+        return 0.0
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for x in (line.rstrip("\r\n").split("\t") for line in f):
+            if len(x) > 3 and x[2] == "moved over" and abs(float(x[1]) - when) < 2.0:
+                return float(x[3])
+    return 0.0
+
+
+def server_rounds(scene):
+    """How our server is to start the next round: not by itself where the scene's pilot
+    restarts it, as the original's host does not. A second restart put every ship back
+    on the pilot's other place."""
+    return ["--restart-after", "0"] if any(rule["do"] == "restart"
+                                           for rule in scene["steps"]) else []
+
+
 def past_ghosts(steps, scene, about, folder):
     """The known difference "restart ghost". At a round's restart an original's game
     passes over ships while it removes them (original-defects.md), so a player's old ship
     can stay on a screen under the player's name, with the new one beside it as NAME1.
     Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
-    ship is read as the player's. Nothing is changed in a run on ours: a ghost there is
+    ship is read as the player's, and at the place it would have had with the ghost's
+    free: the pilot sets it back from a taken one. Nothing is changed in a run on ours: a ghost there is
     a difference. Gives the steps, changed in place, and what was read otherwise."""
     at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
     found = []
@@ -1315,9 +1338,12 @@ def past_ghosts(steps, scene, about, folder):
                 if not new or step["ended"] - float(new[-1][1]) > FRESH:
                     continue
                 row = new[-1]
+                born = next(float(x[1]) for x in new if x[4] == row[4])
+                place = [float(x) for x in row[6:9]]
+                place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],
-                             "at": [float(x) for x in row[6:9]], "player": row[5],
+                             "at": place, "player": row[5],
                              "dead": row[14], "age": step["ended"] - float(row[1]),
                              "as": row[3]})
                 note = f"{side} reads {name}'s new ship {row[3]}, the old one left as a ghost"

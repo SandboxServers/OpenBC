@@ -66,6 +66,26 @@ def test_past_ghosts():
     assert "systems" not in ships[1]
 
 
+def test_ghost_place():
+    """The pilot sets a new ship back where the ghost stands: read at its own place."""
+    scene = {"steps": [{"do": "do hold"}, {"do": "restart"}]}
+    steps = [{"ended": 100.0 + i, "alpha": {"ships": {"Beta": {"id": "31", "at": [0.0, 15.0, 0.0]}}}}
+             for i in range(2)]
+    row = ["1", "100.5", "ship", "Beta1", "65", "3", "-10.0", "15.0", "0.0", "0", "0", "0", "*",
+           "100.00", "0", "0 1 0"]
+    with tempfile.TemporaryDirectory() as folder:
+        for name, line in (("alpha.log", row), ("beta.log", ["1", "100.4", "moved over", "10.0"])):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write("\t".join(line) + "\n")
+        theirs, _ = stock_controls.past_ghosts(steps, scene, {"server": "stock"}, folder)
+    assert theirs[1]["alpha"]["ships"]["Beta"]["at"] == [0.0, 15.0, 0.0]
+
+
+def test_server_rounds():
+    assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
+    assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == []
+
+
 def test_past_returns():
     """A returner's old row is read past; nothing else about a score is."""
     def step(scores, players):
@@ -1005,6 +1025,8 @@ def main():
 
     test_past_ghosts()
     test_past_returns()
+    test_ghost_place()
+    test_server_rounds()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
