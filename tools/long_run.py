@@ -16,6 +16,10 @@ FOLDER/stop exists, and can be read while it runs.
 
 With --watch a client of the original game, drawing nothing, takes one seat and sits
 there, and the captains take the other seven. What it saw is in FOLDER/watcher.log.
+A watcher whose game hangs can be kept for somebody to look at: a file hold-frozen
+beside the labs keeps the next one that stops dead for up to HOLD seconds (the run
+waits that long at its end), once; the file becomes hold-frozen.held, which names
+the process. No new watcher comes meanwhile, its lab being taken.
 A watcher whose game ends is counted, said with the time, and started again
 (watcher2.log and so on); the lab's crash reports so far are kept as watcher.rpt,
 watcher2.rpt and so on.
@@ -57,6 +61,7 @@ ENOUGH = 100e9
 HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
 DEAF = 90               # seconds without a message: the server has dropped a game
+HOLD = 1800             # how long a hung game is kept when hold-frozen asks for one
 SILENT = 60     # seconds the server may take to give such a player up
 
 TICKS = re.compile(r"Last minute: \d+ ticks, longest (\d+) us, mean \d+ us, "
@@ -331,7 +336,7 @@ class Watcher:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         os.environ["OPENBC_GAME_ADDRESS"] = address
         stock_lab.MINIMIZE = True
-        log = path(f"{name.lower()}{number if number > 1 else ''}.log")
+        log = self.log = path(f"{name.lower()}{number if number > 1 else ''}.log")
         launcher = os.path.join(a.bin, "openbc-play.exe")
         # In a team game whoever comes and goes is on the other side each time it is back.
         team = {}
@@ -365,6 +370,11 @@ class Watcher:
         if message and message[1] != self.heard:
             self.heard, self.since = message[1], time.time()
         return self.since is not None and time.time() - self.since > DEAF
+
+    def frozen(self):
+        """Its process runs on and has written nothing for a while: it hangs."""
+        return self.game.process.poll() is None \
+            and time.time() - os.path.getmtime(self.log) > 45
 
     def look(self):
         """Take what it reported; False once it is gone."""
@@ -543,6 +553,7 @@ def run(a):
     stays = [0] * captains
     lives = {}                      # seat -> the tracks of its stays, on the original
     watcher, watchers = None, 1
+    held, held_until = None, 0.0        # a hung watcher kept to be looked at
     watcher_due = quiet_due = 0.0       # when a lost one comes back
     soon = 0 if a.quick_returns else RETURN
     second, seconds = None, 0
@@ -772,8 +783,17 @@ def run(a):
                     report = os.path.join(a.watch, "client", "stbc.RPT")
                     if os.path.exists(report):
                         shutil.copy(report, path(f"watcher{watchers}.rpt"))
-                    watcher.leave()
-                    watcher, watcher_due = None, now + soon
+                    ask = a.watch and os.path.join(os.path.dirname(a.watch), "hold-frozen")
+                    if not held and os.path.exists(ask) and watcher.frozen():
+                        held, held_until = watcher, time.time() + HOLD
+                        os.replace(ask, ask + ".held")
+                        with open(ask + ".held", "w", encoding="utf-8") as f:
+                            f.write(f"launcher pid {held.game.process.pid} (the game is its child) until {held_until:.0f} "
+                                    f"log {held.log}\n")
+                        print(f"frozen watcher held: launcher pid {held.game.process.pid}", flush=True)
+                    else:
+                        watcher.leave()
+                    watcher, watcher_due = None, max(now + soon, held_until)
                     if a.original:
                         server.watcher = None
                     watchers += 1
@@ -781,6 +801,9 @@ def run(a):
                     tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
+                if held and time.time() >= held_until:
+                    held.leave()
+                    held = None
                 if a.watch and not watcher and time.time() >= watcher_due:
                     watcher = Watcher(a, path, watchers)
                     if a.original:
@@ -789,7 +812,10 @@ def run(a):
         sum_up(time.time())
     finally:
         procs = [s[0] for s in seats if s] + ([quiet[0]] if quiet else []) + [server]
-        stopped = close_all(([second.leave] if second else []) +
+        while held and time.time() < held_until and not os.path.exists(path("stop")):
+            time.sleep(5)
+        stopped = close_all(([held.leave] if held else []) +
+                            ([second.leave] if second else []) +
                             ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
                             [lambda p=p: p.wait(30) for p in procs], every=True)
         if stopped:
