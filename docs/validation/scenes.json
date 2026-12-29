@@ -10761,5 +10761,47 @@
       {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []},
       {"do": "target Beta", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "alerts": [{
+    "version": 1,
+    "about": "SENSE-06: a Warbird goes through the alert levels idle, firing and cloaked. Reading: what each of the two clients has of its gear, shields and cloak, and whether the Sovereign's shields fall.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 8, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 30 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Gear, power and alert are compared exactly.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "target Beta", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 1", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "alert 1", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 1", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
