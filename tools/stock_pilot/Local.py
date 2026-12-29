@@ -34,6 +34,8 @@
 #                 so that no new ship appears on the wreck of the last one
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
+#   senses=1      on a flying client: how far its sensors reach and what they see of
+#                 every other ship, once a second
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -52,7 +54,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots")
+         "shots", "senses")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -559,6 +561,8 @@ def Pilot():
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
+    if Order("senses", "") == "1" and g_iTicks % 10 == 0:
+        Senses(pShip)
     if Order("shots", "") == "1":
         Shots(pShip)
     Fly(pShip)
@@ -1157,6 +1161,24 @@ def Ships(pShip):
         if pOther is not None and not App.IsNull(pOther):
             lShips.append(pOther)
     return lShips
+
+
+# With the order "senses": the sensors' range, then for each other ship in the set its
+# name, how far it is, and whether it is visible, near, far and known to them.
+def Senses(pShip):
+    pSensors = pShip.GetSensorSubsystem()
+    if pSensors is None or App.IsNull(pSensors):
+        return
+    Log("senses", pShip.GetName(), "%.1f" % pSensors.GetSensorRange())
+    vAt = pShip.GetWorldLocation()
+    for pOther in Ships(pShip):
+        if pOther.GetObjID() == pShip.GetObjID():
+            continue
+        v = pOther.GetWorldLocation()
+        x, y, z = v.x - vAt.x, v.y - vAt.y, v.z - vAt.z
+        Log("sensed", pOther.GetName(), "%.1f" % ((x * x + y * y + z * z) ** 0.5),
+            pSensors.IsObjectVisible(pOther), pSensors.IsObjectNear(pOther),
+            pSensors.IsObjectFar(pOther), pSensors.IsObjectKnown(pOther))
 
 
 # With the order "banks", what each phaser bank of a ship is doing: its charge,
