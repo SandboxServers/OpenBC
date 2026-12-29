@@ -23,7 +23,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -885,6 +885,77 @@ class Views(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertIn('extra', views.find(c, web.OWN))
             self.assertNotIn('state', views.find(c, web.OWN))
+
+
+class Battle(unittest.TestCase):
+    """A store that answers each kind of question with what is written here."""
+
+    def setUp(self):
+        self.asked, self.last = [], 1000.0
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.path = os.path.join(self.dir, 'reader.json')
+        with open(self.path, 'w') as f:
+            json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'p'}, f)
+
+    def ask(self, request, timeout):
+        q = request.data.decode()
+        self.asked.append(q)
+        ship = [1, 0, 1, 'Galaxy', '', 2] + [0.0] * 9
+        akira = [2, 'Akira', '', 3] + [0.0] * 9 + [80.0] * 8
+        found = (
+            ('max(game_time) AS game', [{'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b',
+                                         'first': 900.0, 'last': self.last, 'game': 100.0}]),
+            ("argMin(n['x'], ts) AS x", [ship + [500.0] + [100.0] * 6 + [50.0],
+                                         [1, 5] + ship[2:] + [250.0, 0.0] + [100.0] * 5 + [50.0],
+                                         [2, 0] + akira, [3, 5] + akira]),
+            ("s['weapon']", [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
+                             [2.0, 1, 3, 'torpedo', 70.0, 20.0, 50.0, 0, 0, 0, 0, 9]]),
+            ("event = 'shot.end'", [[2.0, 9, 1.0, 0, 0, 0], [3.0, 10, 0.0, 0, 0, 0]]),
+            ("'player.leave', 'round.start'", [[50.0, 'ship.lost', 2, 1, '', 0, 'Akira'],
+                                               [99.0, 'player.leave', 1, -1, '', 0, ''],
+                                               [99.0, 'ship.lost', 1, -1, '', 0, 'Galaxy']]),
+            ('AS health', [[1, 0, {'object': 7, 'Hull': 500.0}, 'Galaxy'], [1, 0, {'Bridge': 40.0}, 'Galaxy'],
+                           [1, 2, {'Bridge': 10.0, 'Hull': 500.0}, 'Galaxy']]),
+            ('quantile(0.99)', [[3000, 170.0, 700.0, 40000.0, 12.0]]))
+        rows = next((r for key, r in found if key in q), [])
+        return io.BytesIO(json.dumps({'data': rows}).encode())
+
+    def test_a_flight_is_put_together(self):
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['key'] for p in d['players']], [1, 2])          # the third ship is the second player's next
+        self.assertEqual(d['ships'][0]['rows'][1][10:12], [50.0, 0.0])      # per cent of the most it had
+        self.assertEqual(d['systems'][1], [[0.0, {'Hull': 100.0, 'Bridge': 100.0}], [2.0, {'Bridge': 25.0}]])
+        self.assertEqual(d['tally']['pairs'], [[1, 2, 2, 100, 50, 50]])
+        self.assertEqual(d['tally']['torpedoes'], [2, 1])
+        self.assertEqual([m[1] for m in d['marks']], ['ship.lost', 'player.leave', 'ship.left'])
+        said = ' '.join(f[0] for f in d['findings'])
+        for part in ('Galaxy 1 did the most damage: 100, 100 %', '1 ship lost, the first after 50 s (Akira 2)',
+                     '1 of 2 torpedoes', 'worst took 40 ms'):
+            self.assertIn(part, said)
+
+    def test_one_that_is_over_is_asked_for_once_and_a_live_one_again(self):
+        b = battle.Battles(self.path, self.ask)
+        b.get('run-1')
+        n = len(self.asked)
+        b.get('run-1')
+        self.assertEqual(len(self.asked), n)
+        self.last = time.time()
+        self.assertTrue(b.get('run-2')['live'])
+        n = len(self.asked)
+        self.assertNotIn('tally', b.get('run-2', 40.0))
+        self.assertTrue(any('game_time > 40.0' in q for q in self.asked[n:]))
+
+    def test_no_name_from_a_page_gets_into_a_question(self):
+        b = battle.Battles(self.path, self.ask)
+        for bad in ("x' OR 1=1", '', None, 'a b', 'a;b', "a'"):
+            self.assertIsNone(b.get(bad))
+        self.assertEqual(self.asked, [])
+        self.assertEqual(battle.quoted(['good-1', "b'ad"]), "'good-1'")
+
+    def test_names_of_players_need_a_sign_in(self):
+        d = battle.public({'ships': [{'name': 'Someone', 'class': 'Akira'}], 'players': [{'name': 'Someone'}]})
+        self.assertNotIn('Someone', json.dumps(d))
 
 
 class Designs(unittest.TestCase):

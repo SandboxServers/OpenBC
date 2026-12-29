@@ -40,7 +40,7 @@ dialog { background: var(--card); border: 1px solid; }
 .courier h4 { font: italic 400 17px/1 var(--head); margin: 11px 0 3px; }
 .courier .ship { display: flex; gap: 5px; align-items: baseline; font-size: 14px; } .courier .ship .dots { flex: 1; border-bottom: 1.5px dotted #1d191380; } .courier .ship.late { font-weight: 700; } .courier .foot { font-size: 13px; font-style: italic; margin-top: 10px; }
 .courier .lane { display: grid; grid-template-columns: 1fr auto; font-size: 14px; margin-bottom: 7px; } .courier .track { grid-column: 1 / -1; height: 9px; border: 1px solid; } .courier .track i { display: block; height: 100%; background: repeating-linear-gradient(45deg, #1d1913 0 1.4px, #0000 1.4px 3px); border-right: 1px solid; }
-.courier .unions p, .courier .solved p, .courier .wanted p { font-size: 14px; line-height: 1.32; padding: 5px 0; border-top: 1px solid #1d191333; } .courier .under + p { border-top: 0 !important; } .courier .wanted b { font-size: .84em; }
+.courier .unions p, .courier .battle p, .courier .solved p, .courier .wanted p { font-size: 14px; line-height: 1.32; padding: 5px 0; border-top: 1px solid #1d191333; } .courier .under + p { border-top: 0 !important; } .courier .wanted b { font-size: .84em; }
 .courier [data-open]:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 @container (max-width: 860px) {
   .courier .front, .courier .below { grid-template-columns: minmax(0, 1fr); } .courier .front aside, .courier .below > * + * { border-left: 0; padding-left: 0; border-top: 1px solid; padding-top: 16px; }

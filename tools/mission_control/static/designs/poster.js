@@ -34,6 +34,7 @@
       root.innerHTML = `<div class="sheet one1"><h1 aria-live="polite"></h1><div class="causes"></div></div>
         <div class="sheet s-air" ${opens('air', 'flights in the air')}><div class="marks" aria-hidden="true"></div><div class="big" data-n="fly"></div><div class="cap2" data-n="flysay"></div></div>
         <div class="sheet s-who"><div class="cap2" data-n="who"></div><div class="crowd"></div></div>
+        <div class="sheet s-war" ${opens('battle', 'the last battle')} hidden><div class="big" data-n="hits"></div><div class="cap2" data-n="war"></div></div>
         <div class="sheet s-far" ${opens('prog', 'progress toward parity')}><div class="cap2" data-n="far"></div><div class="bars"></div></div>`;
       watch = () => said && setHead(root);
       addEventListener('resize', watch);
@@ -67,6 +68,8 @@
       keyed(root.querySelector('.crowd'), [...d.sessions].sort((a, b) => b.recent - a.recent), s => node(`<span ${opens(s.key)}>${esc(s.name)}</span>`), (e, s) => {
         e.className = s.state; e.style.setProperty('--z', `calc(${(1.2 + 11.5 * s.recent / most).toFixed(1)}cqw + 13px)`);
       });
+      const w = d.battle; root.querySelector('.s-war').hidden = !w || w.hits == null;
+      if (w) { put('hits', w.hits ?? ''); put('war', `hits in ${w.live ? 'the battle that is on' : 'the last battle'}.<small>${esc(w.findings.slice(0, 3).join(' ') || `${plural(w.ships || 0, 'ship')} in it, ${w.lost} lost.`)}</small>`); }
       put('far', d.checks == null ? 'Progress is not read yet.' : `${d.closed} of ${d.checks} checks closed.<small>Each block is a stage of the plan, as wide as it has checks and as full as they are done.</small>`);
       keyed(root.querySelector('.bars'), d.milestones.map(m => ({...m, key: m.id})), () => node('<div><span></span><b></b><i></i></div>'), (e, m) => {
         e.style.setProperty('--n', m.checks); e.style.setProperty('--h', 100 * m.closed / m.checks + '%');

@@ -129,7 +129,7 @@ function tell(d) {
     for (const s of d.milestones) for (let k = 0; k < s.checks; k++, i++) { const a = i / d.checks * 6.283; m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.lookAt(0, 0, 0); m.updateMatrix(); ring.setMatrixAt(i, m.matrix); ring.setColorAt(i, new T.Color(k < s.closed ? '#ffd890' : '#22303a')); }
     scene.add(ring);
   }
-  box.querySelector('.say').innerHTML = `<h2>${esc(gist(d))}</h2><p><button type="button" ${opens('sess')}>${d.working} of ${d.sessions.length} sessions at work</button><button type="button" ${opens('air')}>${d.fly.length} flights up, ${d.waiting.length} waiting</button><button type="button" ${opens('prog')}>${d.closed ?? '–'} of ${d.checks ?? '–'} checks closed</button></p>`;
+  box.querySelector('.say').innerHTML = `<h2>${esc(gist(d))}</h2><p><button type="button" ${opens('sess')}>${d.working} of ${d.sessions.length} sessions at work</button><button type="button" ${opens('air')}>${d.fly.length} flights up, ${d.waiting.length} waiting</button><button type="button" ${opens('prog')}>${d.closed ?? '–'} of ${d.checks ?? '–'} checks closed</button>${d.battle ? `<button type="button" ${opens('battle')}>${esc(battleWord(d.battle))}</button>` : ''}</p>`;
   const key = box.querySelector('.key'); if (!key.children.length) key.innerHTML = '<li><i class="w"></i>a world is a session, larger the more it did in half an hour; grey ones rest</li><li>a spark is a flight, by its world if a session sent it: <i class="o"></i>on the original server, <i class="u"></i>on ours</li><li><i class="r"></i>a comet is trouble</li><li><i class="k"></i>the rim has a light for every check, lit when closed</li>';
   run?.once();
 }

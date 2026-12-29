@@ -79,9 +79,16 @@ function digest() {
     closed: r?.closed ?? null, checks: r?.checks ?? null, milestones: r?.milestones || [], history: r?.history || [],
     differences: Object.fromEntries(STAGES.map(([k]) => [k, r ? staged(k).length : null])),
     pulls: live.filter(p => p.state === 'open'), merged: live.filter(p => p.merged).sort((a, b) => b.merged.localeCompare(a.merged)),
-    events: events.filter(e => e.kind !== 'report'), away, host: S.host || {}, campaign: (S.scoreboard?.sessions || []), causes,
+    events: events.filter(e => e.kind !== 'report'), away, host: S.host || {}, campaign: (S.scoreboard?.sessions || []), causes, battle: lastBattle(),
   };
 }
+// The battle to speak of: one that is on, or the last that was. Null when none is known.
+function lastBattle() {
+  const b = S.battles, live = b?.runs.find(r => r.live), r = live || b?.runs.find(x => x.run === b.report?.run);
+  return r ? {run: r.run, live: !!live, original: r.server !== 'ours', hits: r.hits, lost: r.lost, shots: r.shots, ships: r.ships, last: r.last,
+    findings: r.run === b.report?.run ? b.report.findings.map(f => f[0]) : [], classes: r.run === b.report?.run ? b.report.classes : []} : null;
+}
+const battleWord = b => !b ? '' : `${b.live ? 'a battle is on' : 'last battle'}: ${b.hits == null ? `${b.ships ?? 'some'} ships` : `${plural(b.hits, 'hit')}, ${b.lost ? plural(b.lost, 'ship') + ' lost' : 'no ship lost'}`}`;
 // One sentence for how things stand.
 function gist(d) {
   if (d.starting.length) return 'Still waking up.';
@@ -94,6 +101,7 @@ function gist(d) {
 let sheetKey = null, sheetHtml = '';
 const SHEETS = {
   need: ['', () => needPanel(true)], since: ['', () => sincePanel() + wrongPanel()], air: ['tests', () => airPanel()], cap: ['fleet', () => capPanel()],
+  battle: ['battle', () => pulsePanel(true)],
   sess: ['sessions', () => sessionPanel()], prog: ['progress', () => progressPanel()], code: ['code', () => codePanel()], log: ['log', () => logPanel(30)],
 };
 const opened = html => html.replace('<details ', '<details open ');

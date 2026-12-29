@@ -57,6 +57,9 @@ export const art = {
       ${many(24, i => line(`M${pt(100, 146, 80, a(i))}L${pt(100, 146, 86, a(i))}`, 1))}<circle cx="100" cy="146" r="19" fill="var(--ground)" stroke="currentColor" stroke-width="1.5"/>${lit(star(100, 146, 13, 4.500, 8))}
       ${[[18, 32], [182, 32], [18, 262], [182, 262]].map(([x, y]) => svg`${rays(x, y, 7, 13, 12, .9)}<circle cx=${x} cy=${y} r="4.500" fill="var(--lit)"/>`)}`;
   },
+  // Strength: two ships' blades crossed, sparks for the hits, one for every twenty.
+  strength: ({battle}) => svg`${rays(100, 128, 26, 74, 40, .9)}${[1, -1].map(s => svg`<g transform=${`translate(100 128) scale(${s} 1) rotate(38)`}><path d="M-5,70V-92L0,-108L5,-92V70Z" fill="var(--ground)" stroke="currentColor" stroke-width="1.4"/>${line('M0,66V-96', .8)}${ink('M-24,70H24V78H-24Z')}${ink('M-5,78H5V108H-5Z')}<circle cx="0" cy="114" r="6.500" fill="var(--lit)"/></g>`)}
+    ${lit(star(100, 128, 21, 7, 8))}${many(Math.min(60, Math.round((battle?.hits || 0) / 20)), i => lit(star(100 + (28 + 66 * hash(i, 71)) * C(i * 2.4), 118 + (24 + 72 * hash(i, 72)) * S(i * 2.4), 3.400, 1.200, 4)))}${many(Math.min(8, battle?.lost || 0), i => line(`M${100 - 6 + (i - (battle.lost - 1) / 2) * 20},258l12,12m0,-12l-12,12`, 2.6))}`,
   // The Star: a ray a machine, its lights the seats in use.
   star: ({machines}) => {
     const n = Math.max(5, machines.length), a = i => -P / 2 + i * 2 * P / n;

@@ -132,7 +132,7 @@ function tell(d) {
   grow(d);
   // A flight that has just come home sends up bubbles.
   const keys = new Set(d.recent.map(r => r.key)); if (seen) for (const r of d.recent) if (!seen.has(r.key)) { const c = corals[Math.floor(hash(r.key) * corals.length)]; if (c) for (let i = 0; i < 16; i++) bubbles.push({x: c.x + 30 * (Math.random() - .5), y: sand(c.x) - 30 - 60 * Math.random(), r: 2 + 6 * Math.random(), a: Math.random() * 6}); } seen = keys;
-  box.querySelector('.say').innerHTML = `<h2>${esc(gist(d))}</h2><p><button type="button" ${opens('sess')}>${d.working} of ${d.sessions.length} sessions swim</button><button type="button" ${opens('air')}>${d.fly.length} flights out, ${d.waiting.length} waiting</button><button type="button" ${opens('prog')}>${d.closed ?? '–'} of ${d.checks ?? '–'} checks closed</button><button type="button" ${opens('cap')}>the corals</button></p>`;
+  box.querySelector('.say').innerHTML = `<h2>${esc(gist(d))}</h2><p><button type="button" ${opens('sess')}>${d.working} of ${d.sessions.length} sessions swim</button><button type="button" ${opens('air')}>${d.fly.length} flights out, ${d.waiting.length} waiting</button><button type="button" ${opens('prog')}>${d.closed ?? '–'} of ${d.checks ?? '–'} checks closed</button>${d.battle ? `<button type="button" ${opens('battle')}>${esc(battleWord(d.battle))}</button>` : ''}<button type="button" ${opens('cap')}>the corals</button></p>`;
   if (!told) { told = true; fit(); for (let i = 0; i < 240; i++) sea.step(i / 30, 1 / 30); }   // they have found their places before anybody looks
   run?.once();
 }

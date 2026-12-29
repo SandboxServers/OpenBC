@@ -2,7 +2,7 @@
 // Every value from the server goes through esc(); sessions write free text.
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
+const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
   ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet']];     // a third word: no tab of its own, opened from that one
 let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
@@ -198,7 +198,7 @@ function handoverPanel() {
   const back = a.withdrawn.length + a.again.length;
   return panel('p-since', a.known ? `Since you last looked, ${ago(a.since)} ago` : 'Last six hours', null, `<div class="sum">${stat(flown, `flights ended${hours === 24 ? ', last 24 h' : ''}`)}${stat(a.closed.length, 'checks closed')}${stat(a.merged.length, 'merged into main')}</div>
     ${shut('merged', 'What entered main', a.merged.length, list(a.merged))}
-    ${shut('closed', `The ${a.closed.length} checks closed`, a.closed.length, checks(a.closed))}
+    ${shut('closed', `${plural(a.closed.length, 'check')} closed`, a.closed.length, checks(a.closed))}
     ${shut('found', `${a.found.length} new finding${a.found.length === 1 ? '' : 's'}`, a.found.length, a.found.map(findingRow).join(''))}
     ${shut('back', `<span class="warn">${back} taken back or corrected</span>`, back, a.withdrawn.map(findingRow).join('') + checks(a.again))}
     ${shut('over', `${a.over.length} problem${a.over.length === 1 ? '' : 's'} solved`, a.over.length, list(a.over))}`);
@@ -395,7 +395,7 @@ const VIEW = {
   builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
@@ -442,6 +442,7 @@ const VIEW = {
     return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
   },
+  battle: battleView,
   campaign: campaignView,
   telemetry: telemetryView,
   code: () => {
@@ -524,6 +525,7 @@ function draw() {
   if (anew) { $('#view').innerHTML = html; shown = bare; }
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
   if (anew && AFTER[view()]) AFTER[view()]();
+  if (view() === 'battle') battleMount();
   if (anew) openNamed();
   tabs();
   after(focus);
@@ -618,6 +620,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
   if (view() === 'progress' && dollKey(e.key)) { e.preventDefault(); return; }
+  if (view() === 'battle' && battleKey(e)) { e.preventDefault(); return; }
   const i = +e.key - 1;
   if (VIEWS[i]) location.hash = VIEWS[i][0];
 });

@@ -52,6 +52,7 @@ button { border-radius: 0; border-width: 2px; }
 .poster .crowd [data-key]:hover { color: #1a3fd6; }
 .poster .crowd .idle { color: transparent; -webkit-text-stroke: 1.5px #16130f; }
 .poster .crowd .stuck { background: #f2311b; } .poster .crowd .waiting { background: #ffc800; }
+.poster .s-war { --sheet: #4a1fa8; --type: #f3efe6; align-content: space-between; gap: 30px; cursor: pointer; } .poster .s-war[hidden] { display: none; } .poster .s-war .cap2 { justify-self: end; }
 .poster .s-far { --sheet: #0b7a43; --type: #f3efe6; grid-template-rows: auto 1fr; gap: 26px; cursor: pointer; }
 .poster .bars { display: flex; gap: clamp(6px, 1cqw, 16px); align-items: stretch; min-height: 48svh; }
 .poster .bars > div { flex: var(--n) 1 84px; min-width: 0; display: grid; grid-template-rows: 3.6em auto 1fr; }

@@ -137,6 +137,19 @@ numbered has arrived. Gaps are judged only once a program is done, since a batch
 before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
 `producer_health`, `producers`, `growth` and `kept_check` once a minute.
 
+## Battles
+
+`#battle`, or `#battle/RUN` for one flight: a flight drawn again from what the server told the store.
+Ships with their shields, beams, torpedoes, who hurt whom, which shield was hit, the server's time for
+a tick, and each player's line. One that is still being flown is followed as it goes, every two seconds.
+
+- The list is asked for every 10 seconds; a flight only when somebody opens it, and one that is over once.
+- "What stands out" is counted from the rows, with its source beside it. Nothing in it is a guess.
+- A ship its player took along on leaving is not counted as lost.
+- The original server's flights show ships, hull and shields. Hits and losses are "not known" there,
+  because its recordings do not tell them yet.
+- Player names need a sign-in. The other designs show the last battle too, from the same source.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only

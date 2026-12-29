@@ -8,7 +8,7 @@ interface Session { key: string; name: string; state: string; long: boolean; say
 interface Flight { key: string; scene: string; original: boolean; who: string; machine: string; part: number; over: boolean; elapsed: number; typical: number; }
 interface Machine { key: string; name: string; seats: number; flying: number; lost: boolean; paused: boolean; }
 interface Alarm { key: string; kind: string; title: string; detail: string; sheet: string; since: number; }
-interface Digest { now: number; sessions: Session[]; fly: Flight[]; waiting: {key: string}[]; machines: Machine[]; alarms: Alarm[]; you: Alarm[]; broken: Alarm[]; hours: [number, number][]; hour: number | null; day: number | null; broke: number | null; closed: number | null; checks: number | null; working: number; milestones: {id: string; title: string; checks: number; closed: number}[]; }
+interface Digest { now: number; sessions: Session[]; fly: Flight[]; waiting: {key: string}[]; machines: Machine[]; alarms: Alarm[]; you: Alarm[]; broken: Alarm[]; hours: [number, number][]; hour: number | null; day: number | null; broke: number | null; closed: number | null; checks: number | null; working: number; battle: {hits: number | null; live: boolean} | null; milestones: {id: string; title: string; checks: number; closed: number}[]; }
 declare const Design: {add(id: string, scene: object): void};
 declare function dur(s: number): string; declare function gist(d: Digest): string; declare function hash(s: string, n?: number): number; declare const me: {signed_in: boolean};
 
@@ -59,6 +59,7 @@ function App(): JSX.Element {
     <div class="transport">
       <div class="lcd"><Clock/><span>{d().working} of {d().sessions.length} playing</span><span>{d().hour ?? '–'} flights home in the last hour</span></div>
       <div class="lights"><For each={clipping()} fallback={<span class="ok">Clean signal: nothing broken, nothing waits for you</span>}>{a => <button type="button" class={a.kind} {...open(a.sheet)}><i/>{a.title}</button>}</For></div>
+      <Show when={d().battle?.hits != null}><button type="button" class="take" {...open('battle')}><b>{d().battle!.hits}</b><span>hits, {d().battle!.live ? 'on air' : 'last battle'}</span></button></Show>
       <button type="button" class="take" {...open('prog')}><b>{d().closed ?? '–'}</b><span>of {d().checks ?? '–'} takes kept</span></button>
     </div>
     <div class="arrange">

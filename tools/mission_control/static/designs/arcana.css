@@ -22,10 +22,10 @@ main:not(.scene) section { border-color: #e8bf6a55; }
 .arcana .kind { font-style: italic; color: #c9b49a; font-size: 20px; } .arcana .says { font-size: clamp(20px, 1.75vw, 27px); line-height: 1.32; margin: 18px 0 22px; overflow-wrap: anywhere; }
 .arcana .acts { display: flex; flex-wrap: wrap; gap: 10px; } .arcana .acts button { background: #e8bf6a; color: #2a1030; border: 0; padding: 8px 18px; font-size: 18px; font-weight: 600; } .arcana .acts button + button { background: none; color: #e8bf6a; border: 1px solid #e8bf6a; }
 .arcana .spread { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 22px 12px; }
-.arcana .seat { grid-column: span 2; } .arcana .seat:nth-child(6) { grid-column: 2 / span 2; }
+.arcana .seat { grid-column: span 2; }
 .arcana .seat { background: none; border: 0; padding: 0; color: #dcc9ad; font-size: 15px; line-height: 1.15; transition: transform .25s; } .arcana .seat span { display: block; margin-top: 8px; }
 .arcana .seat:hover { transform: translateY(-8px); color: #f4e8d0; } .arcana .seat.up { transform: translateY(-8px); color: #e8bf6a; } .arcana .seat.up .face { box-shadow: 0 0 0 2px #e8bf6a, 0 18px 34px #000c; } .arcana .seat.ill span { color: #ff9b7f; }
 @media (max-width: 1080px) { .arcana .table { grid-template-columns: minmax(0, 1fr); gap: 30px; } }
-@media (max-width: 760px) { .arcana .drawn { grid-template-columns: minmax(0, 1fr); } .arcana .drawn arcana-card { width: min(66vw, 300px); margin: 0 auto; } .arcana .reading { text-align: center; } .arcana .acts { justify-content: center; } .arcana .spread { grid-template-columns: repeat(3, minmax(0, 1fr)); } .arcana .seat, .arcana .seat:nth-child(6) { grid-column: auto; } }
+@media (max-width: 760px) { .arcana .drawn { grid-template-columns: minmax(0, 1fr); } .arcana .drawn arcana-card { width: min(66vw, 300px); margin: 0 auto; } .arcana .reading { text-align: center; } .arcana .acts { justify-content: center; } .arcana .spread { grid-template-columns: repeat(3, minmax(0, 1fr)); } .arcana .seat { grid-column: auto; } }
 @media (prefers-reduced-motion: reduce) { .arcana .flip { animation: none; } .arcana .seat, .arcana .face svg { transition: none; } }
 @media (min-width: 2200px) { .arcana .table { zoom: 1.4; min-height: calc(71svh - 66px); } }

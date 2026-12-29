@@ -82,6 +82,7 @@
   {#each d.machines as m (m.key)}
     <button type="button" class="gate" class:lost={m.lost} {...go(m.key)}><b>{m.name}</b><span class="seats">{#each Array(Math.max(m.seats, m.flying)) as _, i}<i class:on={i < m.flying}></i>{/each}</span><small>{m.lost ? 'closed: not heard from' : m.paused ? 'paused' : m.flying ? `${m.flying} of ${m.seats} taken` : m.seats ? 'free' : 'no seats'}</small></button>
   {/each}
+  {#if d.battle && d.battle.hits != null}<button type="button" class="gate far" {...go('battle')}><b>{d.battle.hits}</b><small>hits in {d.battle.live ? 'the battle that is on' : 'the last battle'}, {d.battle.lost || 'no'} ship{d.battle.lost === 1 ? '' : 's'} lost</small></button>{/if}
   <button type="button" class="gate far" {...go('prog')}><b>{d.closed ?? '–'}<em>/{d.checks ?? '–'}</em></b><span class="track"><i style="width:{d.checks ? 100 * d.closed / d.checks : 0}%"></i></span><small>checks closed toward parity</small></button>
 </div>
 {/if}

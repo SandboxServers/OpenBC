@@ -57,6 +57,7 @@ type alias Paper =
     , cpu : Maybe Float
     , signed : Bool
     , solved : List String
+    , war : List String
     }
 
 
@@ -85,6 +86,7 @@ paper =
         |> and (D.maybe (D.at [ "host", "cpu" ] D.float))
         |> and (D.field "signed" D.bool)
         |> and (D.oneOf [ D.at [ "away", "over" ] (D.list D.string), D.succeed [] ])
+        |> and (D.field "war" (D.list D.string))
 
 
 main : Program () (Maybe Paper) (Maybe Paper)
@@ -291,6 +293,13 @@ view d =
             , part "ships" "Shipping News" "Flights in the air, by who sent them" (shipping d)
             , div [ class "mixed" ]
                 [ part "race" "The Road to Parity" "Checks closed, stage by stage" (race d)
+                , part "battle" "War Report" "The last battle, by the server's own count"
+                    (if List.isEmpty d.war then
+                        [ p [] [ text "No battle is on record." ] ]
+
+                     else
+                        List.map (\t -> p [] [ text t ]) (List.take 5 d.war)
+                    )
                 , part "unions" "Unions" "Lately joined to main" (List.take 5 d.merged |> List.map (\t -> p [] [ text t ]))
                 ]
             ]
