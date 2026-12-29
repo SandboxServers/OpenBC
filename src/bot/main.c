@@ -240,7 +240,9 @@ static void on_message(void *ctx, const u8 *payload, int len)
         b->flying = false;
         b->round_over = false;
         b->spawn_due = true;
-        b->spawn_at_ms = now + RESTART_SPAWN_MS;
+        /* A seat's stock client has its ship at once, and the game goes by who
+         * was there first. */
+        b->spawn_at_ms = now + (g_orders ? 0u : RESTART_SPAWN_MS);
         return;
     }
     if (payload[0] == BC_MSG_END_GAME) {
