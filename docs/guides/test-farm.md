@@ -79,7 +79,8 @@ scheduler a job a rule fails on is passed over, said once, and raises the alarm.
 
 A drawn job marked as evidence (`"evidence"` in its record; renewals mark theirs) starts
 with at most two beside it and takes no more while it flies. An unpinned undrawn job stays
-within the number its machine was judged with at its speed.
+within the number its machine was judged with at its speed. Drawn evidence that has waited
+15 minutes goes first whatever its priority, so the machine drains for it.
 
 `beside.json` in the scheduler's folder, `{"NAME": {"games": 9}}`, holds a machine to so
 many drawn games at once, counted game by game (a flight draws up to four).
