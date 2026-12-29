@@ -353,6 +353,9 @@ static void tc_keep_line_alive(bc_test_client_t *c)
  * processors to run it. */
 #define TC_HANDSHAKE_MS 10000
 
+/* The bits a client's NewPlayerInGame says; 0x21 is a player on a modem. */
+static u8 tc_new_player_bits = 0x20;
+
 /* Internal: receive and decrypt a packet from the server. Returns length, 0 if none.
  * What others send to this port is not for this client. */
 static int tc_recv_raw(bc_test_client_t *c, int timeout_ms)
@@ -701,7 +704,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     }
 
     /* 6. Send NewPlayerInGame (client -> server) */
-    u8 npig[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    u8 npig[2] = { BC_OP_NEW_PLAYER_IN_GAME, tc_new_player_bits };
     u8 npig_pkt[64];
     int npig_len = bc_client_build_reliable(npig_pkt, sizeof(npig_pkt), slot,
                                               npig, 2, c->seq_out++);
