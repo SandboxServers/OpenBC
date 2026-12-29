@@ -109,15 +109,34 @@ static int in_a_process(const char *way, const char *out)
     return system(command);
 }
 
+/* The packet of a heard_t's bytes that holds byte `at`, said in full. */
+static void say_packet(const char *name, const u8 *d, long n, long at)
+{
+    long i = 0;
+    for (int number = 0; i + 3 <= n; number++) {
+        const long len = d[i + 1] | (long)d[i + 2] << 8;
+        if (at < i + 3 + len) {
+            printf("    %s: packet %d, guest %d, %ld bytes, the difference %ld bytes in:",
+                   name, number, d[i], len, at - i - 3);
+            for (long k = i + 3; k < i + 3 + len && k < n; k++) printf(" %02X", d[k]);
+            printf("\n");
+            return;
+        }
+        i += 3 + len;
+    }
+}
+
 /* The two files, byte for byte: true if the same, the first difference said if not. */
 static bool same_bytes(const u8 *off, long n_off, const u8 *on, long n_on)
 {
     for (long i = 0; i < n_off && i < n_on; i++)
         if (off[i] != on[i]) {
-            printf("    first difference at byte %ld: off %02X, on %02X\n", i, off[i], on[i]);
+            printf("    first difference at byte %ld: %02X against %02X\n", i, off[i], on[i]);
+            say_packet("first", off, n_off, i);
+            say_packet("second", on, n_on, i);
             return false;
         }
-    if (n_off != n_on) printf("    off %ld bytes, on %ld\n", n_off, n_on);
+    if (n_off != n_on) printf("    %ld bytes against %ld\n", n_off, n_on);
     return n_off == n_on;
 }
 
