@@ -29,6 +29,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     /* Spawn decloaked with shields active. shield_delay_timer = 0 (no pending
      * change), so bc_cloak_shields_active() returns shield_active_now. */
     ship->shield_active_now = 1;
+    ship->shields_seen = 1;
     ship->shield_delay_pending = 1;
     ship->shield_delay_timer = 0.0f;
 
