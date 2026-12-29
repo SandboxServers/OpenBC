@@ -25,7 +25,7 @@
 #include <string.h>
 
 /* --- Configuration --- */
-#define OC_PORT         29950
+#define OC_PORT         29840
 #define OC_MANIFEST     "tests/fixtures/manifest.json"
 #define OC_GAME_DIR     "tests/fixtures/"
 #define OC_TIMEOUT      2000
@@ -288,15 +288,15 @@ static void graceful_disconnect_removes_peer(void)
     bc_test_server_t srv2;
     bc_test_client_t cA, cB;
 
-    CHECK(test_server_start(&srv2, OC_PORT + 10, OC_MANIFEST));
+    CHECK(test_server_start(&srv2, OC_PORT + 1, OC_MANIFEST));
 
-    if (!test_client_connect(&cA, OC_PORT + 10, "DiscoA", 0, OC_GAME_DIR)) {
+    if (!test_client_connect(&cA, OC_PORT + 1, "DiscoA", 0, OC_GAME_DIR)) {
         test_server_stop(&srv2);
         CHECK(false);
         return;
     }
 
-    if (!test_client_connect(&cB, OC_PORT + 10, "DiscoB", 0, OC_GAME_DIR)) {
+    if (!test_client_connect(&cB, OC_PORT + 1, "DiscoB", 0, OC_GAME_DIR)) {
         test_client_disconnect(&cA);
         test_server_stop(&srv2);
         CHECK(false);

@@ -25,6 +25,7 @@ import long_run                                                             # no
 
 
 FROZEN = 30     # seconds without a frame: the server's game stands still
+TICKS = 90      # and of our server, which logs its ticks every 60
 
 
 def ours(a, path):
@@ -35,7 +36,7 @@ def ours(a, path):
              "--bind", "127.0.0.1", "--max", str(long_run.SEATS + 1),
              "--data", os.path.join(a.bin, "data", "vanilla-1.1"),
              "--manifest", os.path.join(long_run.ROOT, "manifests", "vanilla-1.1.json"),
-             "--log-file", path("server.log"), "--track", path("server.tsv")],
+             "--log-file", path("server.log"), "--track", path("server.tsv"), "--tick-report"],
             cwd=long_run.ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
 
@@ -50,6 +51,12 @@ def shut_in(route="/proc/net/route", route6="/proc/net/ipv6_route"):
     except (OSError, UnicodeError):
         return False
     return all(name == "lo" for name in four + six)
+
+
+def stalled(watched, now, moved, limit=FROZEN):
+    """A watched server that has written nothing for FROZEN seconds stands still.  Without
+    the launcher nobody writes its frames, so there is nothing to watch it by."""
+    return watched and now - moved > limit
 
 
 def main():
@@ -114,6 +121,7 @@ def main():
                        "server": "ours" if a.ours else "original", "apart": a.apart,
                        "menus": a.menus,
                        "launcher": not a.no_launcher,
+                       "freeze watched": not a.no_launcher,
                        "joins": sum(joins), "clients lost": sum(lost)}, f)
         os.replace(path("summary.json.new"), path("summary.json"))
 
@@ -127,12 +135,13 @@ def main():
             if server.poll() is not None:
                 why = f"the server ended with {server.returncode}"
                 break
-            # A game that runs writes its frames a second at a time; ours writes its track.
-            seen = path("server.tsv" if a.ours else "server.frames")
+            # A game that runs writes its frames a second at a time.  Ours logs its ticks
+            # once a minute, ships or none; its track stands still while nobody flies.
+            seen = path("server.log" if a.ours else "server.frames")
             size = os.path.getsize(seen) if os.path.exists(seen) else 0
             if size != frames:
                 frames, moved = size, now
-            elif now - moved > FROZEN:
+            elif stalled(not a.no_launcher, now, moved, TICKS if a.ours else FROZEN):
                 why = "the server froze"
                 break
             if os.path.exists(path("stop")):

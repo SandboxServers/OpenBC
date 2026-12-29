@@ -6,6 +6,7 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include "openbc/ship_power.h"
+#include "openbc/telemetry.h"
 #include "openbc/tractor.h"
 
 #include <math.h>
@@ -82,6 +83,13 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from)
     if (m->threat_sec > 0.0f || some(m, 0.0f, 1.0f) > 0.5f * (1.0f - m->daring)) return;
     m->threat_sec = THREAT_SEC;
     m->threat = from;
+}
+
+void bot_mind_tell(const bot_mind_t *m, int slot, const char *who, int before)
+{
+    if (m->move_count > before)
+        TEL("bot.move", slot, TEL_WHO("bot", who), TEL_N("move", m->move),
+            TEL_S("name", bot_move_name(m->move)), TEL_N("seconds", m->move_sec));
 }
 
 const char *bot_move_name(bot_move_t move)

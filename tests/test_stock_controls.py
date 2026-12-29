@@ -32,6 +32,90 @@ def test_spoiled():
     assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
 
 
+def test_past_ghosts():
+    """The original's ghost at a restart is read past, on a run on the original alone."""
+    scene = {"steps": [{"do": "do hold"}, {"do": "restart"}, {"do": "do hold"}]}
+    old = {"id": "31", "at": [10.0, 15.0, 0.0], "systems": "of the old ship"}
+    steps = [{"ended": 100.0 + i, "alpha": {"ships": {"Beta": dict(old)}}} for i in range(3)]
+    row = ["1", "100.5", "ship", "Beta1", "65", "3", "0.0", "15.0", "0.0", "0", "0", "0", "*",
+           "100.00", "0", "0 1 0"]
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", encoding="utf-8") as f:
+            f.write("\t".join(row) + "\n")
+        ours, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
+                                                {"server": "ours"}, folder)
+        assert ours == steps and not said
+        theirs, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
+                                                  {"server": "stock"}, folder)
+    ships = [step["alpha"]["ships"]["Beta"] for step in theirs]
+    assert said and ships[0] == old
+    assert [(s["id"], s["at"], s["as"]) for s in ships[1:]] == [("65", [0.0, 15.0, 0.0], "Beta1")] * 2
+    assert "systems" not in ships[1]
+
+
+def test_past_returns():
+    """A returner's old row is read past; nothing else about a score is."""
+    def step(scores, players):
+        return {"alpha": {"scores": scores, "players": players}}
+
+    was = step("2:0,3:0 2:1,3:1 ", "2:Alpha,3:Beta")
+    gone = step("2:0,3:0 2:1,3:1 ", "2:Alpha")
+
+    def run(back, later=None):
+        return [copy.deepcopy(was), copy.deepcopy(gone), step(back, "2:Alpha,4:Beta"),
+                step(later or back, "2:Alpha,4:Beta")]
+
+    theirs = run("2:0,3:0,4:0 2:1,3:1,4:0 ", "2:0,3:0,4:0 2:1,3:1,4:1 ")
+    ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0", "2:0,3:0,4:0 2:1,3:1,4:2 4:0")
+    assert stock_controls.past_returns(ours, [theirs, theirs])
+    assert [s["alpha"]["scores"] for s in ours[2:]] == [s["alpha"]["scores"] for s in theirs[2:]]
+
+    # Another number of deaths, a newcomer who never played, an original that kept it too:
+    for back, originals in (("2:0,3:0,4:0 2:1,3:1,4:2 4:0", [theirs]),
+                            ("2:0,3:0,4:0 2:1,3:1,4:1 4:0", [run("2:0,3:0,4:0 2:1,3:1,4:1 ")])):
+        ours = run(back)
+        assert not stock_controls.past_returns(ours, originals)
+        assert ours == run(back)
+    new = [step("2:0 2:1 ", "2:Alpha"), step("2:0,4:0 2:1,4:1 ", "2:Alpha,4:Beta")]
+    assert not stock_controls.past_returns(copy.deepcopy(new), [new])
+    # and another name under the new number is not the one who left
+    other = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0")
+    for s in other[2:]:
+        s["alpha"]["players"] = "2:Alpha,4:Gamma"
+    assert not stock_controls.past_returns(other, [theirs])
+
+
+def test_ineligible_repeats():
+    """A copy, or a run that would not be judged, confirms nothing."""
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, n) for n in ("a", "b")]
+        for path in paths:
+            os.mkdir(path)
+            with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]")
+        assert stock_controls.twice(paths)
+    scene = scenes.SCENES["shields"][0]
+    there = stock_controls.map_name(scene["setup"]["map"])
+    steps = [{"alpha": {"map": there}}]
+    with mock.patch.object(stock_controls, "invalid", lambda *a: None):
+        unfit = stock_controls.unfit
+        assert unfit(steps, {"server": "ours"}, scene) is None
+        assert "wrote no record" in unfit([], {}, scene)
+        assert "keep up" in unfit(steps, {"speed": 4}, scene)
+        assert "keep up" in unfit(steps, {"kept up": False}, scene)
+        assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
+
+
+def test_path_reading():
+    """A path is one reading per screen and ship: the distance does not tell two apart."""
+    def read(n, way):
+        line = f"alpha sees Beta's path {n} from the original's, towards {way}: [1.0, 2.0, 3.0]"
+        return stock_controls.readings([(([line], []),)])
+
+    assert read(40, "+x") == read(41, "+x") != read(40, "-x")
+    assert list(read(40, "+x")) == [(0, "alpha sees Beta's path")]
+
+
 def test_known_differences():
     """A recorded difference is named, and only that step, reading and pair of values."""
     one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
@@ -53,16 +137,16 @@ def test_telemetry_is_asked_for_by_a_file():
         a = argparse.Namespace(bin=folder, out=os.path.join(folder, "run7"), build="abc",
                                scene="controls")
         ask = stock_controls.telemetry_options
-        assert ask(a, "openbc-server.exe", 0) == []
+        assert ask(a, "openbc-server.exe", 0) == ([], {})
         os.makedirs(os.path.join(folder, "data"))
         with open(os.path.join(folder, "data", "telemetry.on"), "w", encoding="utf-8"):
             pass
-        first, second = ask(a, "openbc-server.exe", 0), ask(a, "openbc-bot.exe", 1)
+        first, second = (ask(a, "openbc-server.exe", 0)[0], ask(a, "openbc-bot.exe", 1)[0])
         assert first[:2] == ["--telemetry",
-                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl")]
-        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl"
+                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl.zst")]
+        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl.zst"
         assert first[first.index("--telemetry-run") + 1] == "run7"
-        assert ask(a, "openbc-replay.exe", 0) == []
+        assert ask(a, "openbc-replay.exe", 0) == ([], {})
 
 
 def test_systems():
@@ -140,7 +224,7 @@ def test_confirm():
         found = compare("shields", SHIELDS, ammo(2), again=again)
         assert found == expect, (len(again), found, expect)
     def way(ours):
-        line = f"alpha sees Beta's hull: 50.0 | {ours}"
+        line = f"alpha sees Beta's hull: original 50.0 | ours {ours}"
         return stock_controls.readings([(([line], []),)])[0, "alpha sees Beta's hull"][0]
 
     assert way(40.0) != way(60.0) and way(60.0) == way(70.0)
@@ -155,6 +239,77 @@ def test_confirm():
         assert [s for _, s in found.values()] == [sure], line
     # originals against originals: nothing to say but that
     assert compare("shields", SHIELDS, SHIELDS, again=[]) == MATCHED
+
+
+def test_confirm_readings():
+    """Two runs off the same way confirm each other, whatever the two numbers are; a
+    difference already recorded as known confirms nothing else."""
+    def hull(**of):
+        steps = SHIELDS
+        for name, value in of.items():
+            # the last step only: earlier, hull events would differ too
+            steps = changed(steps, ship(name, hull=value), first=9)
+        return steps
+
+    assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
+    real = stock_controls.recorded
+    stock_controls.recorded = lambda d, step, do, key, *a: \
+        {"check": "KNOWN-01"} if d and key == "Alpha's hull" else None
+    try:
+        both = hull(Alpha=40.0, Beta=40.0)
+        found = compare("shields", SHIELDS, both, again=[hull(Alpha=40.0)])
+        assert found == stock_controls.TO_CONFIRM, found
+    finally:
+        stock_controls.recorded = real
+
+
+def test_what_stops():
+    """Our server stopping is DIFFERENT at once; a crashed game is to be confirmed."""
+    def about(**ours):
+        return lambda i: {**record()(i), **(ours if i == 1 else {})}
+
+    cut = SHIELDS[:3]                                   # the scene did not get to its end
+    assert compare("shields", SHIELDS, cut, about=about(**{"server stopped": True})) \
+        == DIFFERENT
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1}),
+                   again=[]) == stock_controls.TO_CONFIRM
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
+        == NO_COMPARISON
+
+
+def test_capture():
+    """A file among the programs switches the capture on, and a run with it is not held
+    against one without."""
+    with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, clear=False):
+        os.environ.pop("OPENBC_PILOT_TRACE", None)
+        os.environ.pop("OPENBC_PACKET_LOG", None)
+        launcher = os.path.join(folder, "openbc-play.exe")
+        assert not stock_controls.stock_lab.capturing(launcher)
+        os.makedirs(os.path.join(folder, "data"))
+        open(os.path.join(folder, "data", "capture.on"), "w", encoding="utf-8").close()
+        assert stock_controls.stock_lab.capturing(launcher)
+    said = lambda i: {**record()(i), **({"capture": True} if i == 1 else {})}
+    assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
+
+
+def test_player_name():
+    """A menu join takes the name from options.cfg: it has to be there, and be ours."""
+    name = stock_controls.stock_lab.with_player_name
+    ours = b"Player Name-" + "Beta".encode("utf-16-le") + b"\r\n"
+    head = b"[Multiplayer Options]\r\n"
+    assert name(head + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
+    old = b"Player Name-" + "Ace".encode("utf-16-le") + b"\r\n"
+    assert name(head + old + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
+    assert name(b"[General Options]\r\n", "Beta").endswith(head + ours)
+
+
+def test_names():
+    """A player the scene names has to be in the lists under that name."""
+    scene = scenes.SCENES["shields"][0]
+    ace = changed(SHIELDS, lambda s: s.update(players=s["players"].replace("Beta", "Ace")))
+    assert stock_controls.invalid(SHIELDS, scene) is None
+    assert "Beta never appears" in stock_controls.invalid(ace, scene)
 
 
 def play(name):
@@ -252,6 +407,7 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                             + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
+                f.write("\n" * i)       # each run is a recording of its own
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
                     json.dump(about(i), f)
@@ -264,6 +420,8 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                         stamps = json.load(g)
                     json.dump([{**s, **{k: t[k] for k in ("began", "ended") if k in t}}
                                for s, t in zip(steps, stamps)], f)
+            with open(os.path.join(twins[-1], "steps.json"), "a", encoding="utf-8") as f:
+                f.write("\n" * (len(runs) + n))     # a flight of its own, not a copy
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
@@ -607,6 +765,10 @@ RECORDS = [     # name, run.json, verdict
     ("another reference build", record(reference_build="other"), NO_COMPARISON),
     ("another client build", record(client_build="other"), NO_COMPARISON),
     ("another slow link", record(link=[50, 90]), NO_COMPARISON),
+    ("only the original's packets tapped, with no delay",
+     lambda i: {**record()(i), "link": None if i == 1 else [0, 0]}, MATCHED),
+    ("and a link that loses packets is another link",
+     lambda i: {**record()(i), "link": None if i == 1 else [0, 0, 5.0]}, NO_COMPARISON),
     ("both at speed, in time and within the limit", fast(), MATCHED),
     ("at speed, no halt recorded on either side", fast(halt=None), NO_COMPARISON),
     ("at speed, both halted too long", fast(halt=751), NO_COMPARISON),
@@ -763,6 +925,8 @@ def main():
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_past_ghosts()
+    test_past_returns()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
@@ -977,7 +1141,14 @@ def main():
     test_known_differences()
     results.append(True)
 
+    test_ineligible_repeats()
+    test_path_reading()
     test_confirm()
+    test_what_stops()
+    test_capture()
+    test_player_name()
+    test_names()
+    test_confirm_readings()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

@@ -9,6 +9,22 @@ import re
 # false whenever telemetry is off: a condition that begins with one of these never passes
 OFF = r'(?:bc_tel_on\b|bc_tel_start\s*\(|bc_tel_dropped\s*\(\s*\))'
 _OFF_FIRST = re.compile(r'\s*%s' % OFF)
+
+
+def _never(condition):
+    """The condition cannot pass with telemetry off: it is the off term itself, or that
+    "&&" more. "bc_tel_on == 0" is the opposite and stays."""
+    m = _OFF_FIRST.match(condition)
+    if not m or '||' in condition:
+        return False
+    end = m.end()
+    if condition[:end].endswith('('):
+        closed = _close(condition, end - 1, '()')
+        if closed < 0:
+            return False
+        end = closed + 1
+    rest = condition[end:].strip()
+    return not rest or rest.startswith('&&')
 _CALL = re.compile(r'\b(?:TEL|bc_tel_\w+|bc_stel_\w+)\s*\(')
 # struct fields only telemetry reads
 FIELDS = ('trace', 'shot', 'shooter_instance', 'instance')
@@ -64,6 +80,12 @@ def _pure(condition):
     return not re.search(r'[A-Za-z_]\w*\s*\(|\+\+|--|(?<![=!<>])=(?!=)', condition)
 
 
+def _unseen(initialiser):
+    """A loop's initialiser nothing outside the loop sees: none, or a variable of its own."""
+    m = re.fullmatch(r'\s*(?:(?:[A-Za-z_]\w*[\s*]+)+[A-Za-z_]\w*\s*=(?P<value>[^,]*))?\s*', initialiser)
+    return bool(m) and _pure(m.group('value') or '')
+
+
 def _find(mask):
     """(start, end) of the next thing that does nothing with telemetry off, else None."""
     for m in re.finditer(r'\b(if|for)\s*\(', mask):
@@ -73,9 +95,9 @@ def _find(mask):
         head = mask[m.end():closed]
         if m.group(1) == 'for':
             parts = head.split(';')
-            if len(parts) != 3 or not _OFF_FIRST.match(parts[1]) or not _pure(parts[0].replace('=', ' ')):
+            if len(parts) != 3 or not _never(parts[1]) or not _unseen(parts[0]):
                 continue
-        elif not _OFF_FIRST.match(head) or '||' in head:
+        elif not _never(head):
             continue
         end = _statement_end(mask, closed + 1)
         if end >= 0 and not re.match(r'\s*else\b', mask[end:]):
@@ -149,7 +171,8 @@ def _after_guard(text, mask, guard):
     ends at the guard. None where that is not what the guard says."""
     opened = mask.index('(', guard.start())
     closed = _close(mask, opened, '()')
-    if closed < 0 or '&&' in mask[opened:closed] or not re.match(r'\s*return\s*;', mask[closed + 1:]):
+    if closed < 0 or not re.match(r'\(\s*!\s*bc_tel_on\s*(\|\||\))', mask[opened:closed + 1]) \
+            or '&&' in mask[opened:closed] or not re.match(r'\s*return\s*;', mask[closed + 1:]):
         return None
     before = mask[:guard.start()]
     if before.count('{') - before.count('}') != 1:      # only at the function's own level
@@ -159,11 +182,17 @@ def _after_guard(text, mask, guard):
 
 def forwards(body):
     """The function a body only hands on to when telemetry is off, or None: stripped to one
-    call, or beginning with "if (!bc_tel_on) { call; return; }"."""
+    call, or beginning with "if (!bc_tel_on) { call; return; }". The call has to pass the
+    function's own parameters on, in order: with anything else it does something of its own."""
+    head = re.search(r'\(([^()]*)\)\s*\{', body)
+    takes = [] if not head or head.group(1).strip() in ('', 'void') else \
+        [(re.findall(r'\w+', part) or ['?'])[-1] for part in head.group(1).split(',')]
     inner = body[body.index('{') + 1:] if '{' in body else ''
-    m = re.match(r'\s*if\s*\(\s*!\s*bc_tel_on\s*\)\s*\{\s*(\w+)\s*\([^()]*\)\s*;\s*return\s*;\s*\}', inner) \
-        or re.match(r'\s*(\w+)\s*\([\w\s,]*\)\s*;\s*\}\s*$', inner)
-    return m.group(1) if m else None
+    m = re.match(r'\s*if\s*\(\s*!\s*bc_tel_on\s*\)\s*\{\s*(\w+)\s*\(([^()]*)\)\s*;\s*return\s*;\s*\}', inner) \
+        or re.match(r'\s*(\w+)\s*\(([\w\s,]*)\)\s*;\s*\}\s*$', inner)
+    if not m or [x.strip() for x in m.group(2).split(',') if x.strip()] != takes:
+        return None
+    return m.group(1)
 
 
 def nothing_left(body):

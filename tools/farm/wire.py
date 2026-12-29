@@ -3,6 +3,8 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import contextlib
+import errno
 import glob
 import tempfile
 import hashlib
@@ -30,10 +32,11 @@ OTHERS = ("client", "bot")
 # tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
 RUNNERS = ("scene", "world", "campaign", "bots")
 # "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
-BOTS = re.compile(r"bots (\d{1,6}) ([1-9]|1[0-6]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
+BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
-SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
+            "packet-log": "OPENBC_PACKET_LOG"}      # tracing: set to 1 for the runner
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
@@ -215,6 +218,30 @@ def write_json(path, value):
     write_bytes(path, json.dumps(value, indent=1).encode())
 
 
+@contextlib.contextmanager
+def locked(path, wait=30.0):
+    """One writer of a file at a time, across programs: who reads it to write it back
+    holds this meanwhile. A lock older than wait was left by one that died."""
+    lock, until = path + ".lock", time.time() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):     # held, or just being removed
+            try:
+                if time.time() - os.path.getmtime(lock) > wait:
+                    os.remove(lock)
+            except OSError:
+                pass
+            if time.time() > until:
+                raise
+            time.sleep(0.02)
+    try:
+        yield
+    finally:
+        os.remove(lock)
+
+
 def read_json(path, default=None):
     for attempt in range(50):
         try:
@@ -340,7 +367,15 @@ def place(store, files, folder, shared=lambda rel: False):
                     continue
                 remove(target)
             os.chmod(source, 0o444)
-            os.link(source, target)
+            try:
+                os.link(source, target)
+            except OSError as error:
+                # NTFS gives one file 1023 names, and a game has many files alike:
+                # past that, and only then, a copy.
+                if error.errno != errno.EMLINK and getattr(error, "winerror", 0) != 1142:
+                    raise
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o444)
             continue
         if os.path.exists(target) and sha_file(target) == mark:
             continue            # it may be running, and cannot be written then

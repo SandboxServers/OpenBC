@@ -68,8 +68,11 @@ class Values:
     def __init__(self, state=None):
         self.path = os.path.join(state, 'values.pickle') if state else None
         self.kept, self.changed = {}, False
-        with open(grader.__file__, 'rb') as f:
-            self.mark = hashlib.sha1(f.read()).hexdigest()
+        mark = hashlib.sha1()
+        for module in (grader, group_judge, sys.modules[__name__]):
+            with open(module.__file__, 'rb') as f:
+                mark.update(f.read())
+        self.mark = mark.hexdigest()
         if self.path:
             try:
                 with open(self.path, 'rb') as f:
@@ -86,8 +89,8 @@ class Values:
             try:
                 steps, about = grader.load(folder)
                 found = None
-                if steps and about and not grader.outside_limit(about):
-                    values = group_judge.values_of(steps, about, scenes.find(version))
+                if steps and about and kept_up(about) and not grader.outside_limit(about):
+                    values = group_judge.values_of(steps, about, scenes.find(version), folder)
                     if values['the run is valid'][1] == 'yes':
                         found = values, about
             except (ValueError, KeyError, IndexError, TypeError, OSError):
@@ -101,6 +104,12 @@ class Values:
             with open(self.path + '.new', 'wb') as f:
                 pickle.dump((self.mark, self.kept), f)
             os.replace(self.path + '.new', self.path)
+
+
+def kept_up(about):
+    """The grader's rule of pace: a run at speed has to say that it kept up."""
+    return about.get('kept up') is not False and (not about.get('speed') or str(about['speed']) == '1'
+                                                 or about.get('kept up') is True)
 
 
 def held(reference, judged, tolerance):

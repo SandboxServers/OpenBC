@@ -14,6 +14,7 @@ import sys
 import time
 
 import history
+import scatter
 import scenes
 import stock_controls
 
@@ -50,7 +51,7 @@ def gradable(folder):
     about = history.recording(folder) if folder else None
     if not about or str(about.get('speed') or 1) == '1':
         return about is not None and not stock_controls.spoiled(about)
-    return about.get('kept up') is not False and stock_controls.outside_limit(about) is None
+    return scatter.kept_up(about) and stock_controls.outside_limit(about) is None
 
 
 def references(recorded, current, speed, takes=gradable):
@@ -58,7 +59,9 @@ def references(recorded, current, speed, takes=gradable):
     themselves, the largest such set, and what they share."""
     groups = collections.defaultdict(list)
     for name, run in sorted(recorded.runs.items(), key=lambda x: -x[1]['mtime']):
+        # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
+                and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
                 and takes(recorded.path(name)):
             groups[tuple(str(run[k]) for k in ALIKE)].append(name)
     if not groups:
@@ -125,6 +128,11 @@ def read_table(path):
         return []
 
 
+def canon(path):
+    """One name for one recording, however its folder was written."""
+    return os.path.normcase(os.path.realpath(path))
+
+
 def verdict_of(text):
     return next((w for w in ('NO COMPARISON', 'TO BE CONFIRMED', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
                  if any(line.startswith(w) for line in reversed(text.splitlines()))), 'NO VERDICT')
@@ -140,36 +148,47 @@ def compare(stock, ours, scatter, again=()):
     return verdict_of(done.stdout)
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable):
+def build_of(label):
+    """The commit a run's own record names, "" where it names none or two."""
+    repo = history.Git(os.path.join(TOOLS, '..'))
+    found = {c for c in (repo.commit(w) for w in re.findall(r'\b[0-9a-f]{7,40}\b', label or '')) if c}
+    return found.pop() if len(found) == 1 else ''
+
+
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
         plan_ = json.load(f)
     # a run that could not be judged is looked at again: more originals may have been flown since.
     # Its old line stays; only MATCHED and DIFFERENT count.
-    done = {row['ours'] for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
+    done = {canon(row['ours']) for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
+    labels = {}
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
                 about = json.load(f)
-            path = top.replace(os.sep, '/')
+            path = os.path.realpath(top).replace(os.sep, '/')
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:
-                ours[about.get('scene'), about.get('openbc_build')].append(path)
-                if path not in done:
+                labels[path] = about.get('openbc_build')
+                ours[about.get('scene'), labels[path]].append(path)
+                if canon(path) not in done:
                     runs[about.get('scene')].append(path)
     lines = []
     for job in plan_['jobs']:
         # originals flown in the same round go before older ones: same machine, pilot and helper
         stock = sorted(flown.get(job['version'], []))
+        seen = bool(stock)
+        stock = [s for s in stock if takes(s)]      # an original outside its limit judges nothing
         if len(stock) < PAIRS:
-            stock += [lab_of(name) for name in job['references']]
-        usable = [s for s in stock if takes(s)]     # an original outside its limit judges nothing
-        none = 'REFERENCE INVALID' if stock else 'NO COMPARISON'
-        stock = usable
+            older = [lab_of(name) for name in job['references']]
+            seen = seen or bool(older)
+            stock += [s for s in older if takes(s)]
+        none = 'REFERENCE INVALID' if seen else 'NO COMPARISON'
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
             first = stock[i % len(stock)] if stock else None
             # the grader confirms a difference only with another run of ours of the same build
@@ -177,7 +196,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                                  if scene == job['version'] and path in same), []))
             verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1],
                                [p for p in again if p != path]) if first else none
-            lines.append({'time': int(time.time()), 'build': plan_['target'], 'scene': job['version'],
+            lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
     if lines:
         new = not os.path.exists(table)
@@ -201,13 +220,17 @@ def renewed(judge, result, rows):
         if name not in scenes.SCENES:
             return None, []
         current = scenes.name_of(name, scenes.SCENES[name][-1])
-        good = []
+        good, counted = [], set()
         for row in rows:
             if row['scene'] != current or row['verdict'] not in ('MATCHED', 'DIFFERENT'):
                 continue
+            flight = canon(row['ours']) if row.get('ours') else None
+            if flight and flight in counted:
+                continue        # one flight judged twice is one pair
             commit = judge.git.commit(row['build'])
             if commit and judge.against(commit, result['judged'], result['ships'])[0] != 'old':
                 good.append(row)
+                counted.add(flight)
         if len(good) < PAIRS:
             return None, []
         said.update(row['verdict'] for row in good)

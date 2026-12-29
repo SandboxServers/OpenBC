@@ -2,7 +2,15 @@
 // "#forensics" is the list of causes, "#forensics/<run>" one run's first difference.
 {
   let list = null, graded = null, failed = '';
-  const runs = {};
+  let runs = {}, runsOf = '';
+  // What was read about single runs holds for one sign-in and one sweep.
+  function fresh() {
+    const now = `${me.signed_in}|${list && list.made}`;
+    if (now === runsOf) return;
+    runsOf = now;
+    runs = {};
+    if (window.fxForget) window.fxForget();
+  }
   const link = run => `#forensics/${encodeURIComponent(run)}`;
   const named = run => esc(run.replace(/^fights-/, ''));
   const scenes = s => Object.entries(s).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${esc(n)} ${c}`).join(', ');
@@ -44,7 +52,7 @@
     const n = list.counts, total = Object.values(n).reduce((a, b) => a + b, 0);
     return panel('', 'Where ours first leaves the original', null,
       `<p class="fx-lead">${still.length} difference${still.length === 1 ? ' repeats' : 's repeat'} on the newest build flown, in ${places} scene${places === 1 ? '' : 's'}.</p>
-       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
+       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n['TO BE CONFIRMED'] || 0} differ but are to be confirmed, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
        <div class="folds">${still.map(cause).join('')}</div>
        <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: explained, seen once, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
@@ -57,13 +65,14 @@
   }
 
   function single(run) {
-    let got = runs[run];
+    const cache = runs;                     // a late answer stays with what it was asked for
+    let got = cache[run];
     if (got === undefined) {
-      runs[run] = null;
-      api('api/forensics/run?run=' + encodeURIComponent(run)).then(r => { runs[run] = r; draw(); })
-        .catch(e => { runs[run] = {error: e.message}; draw(); });
+      cache[run] = null;
+      api('api/forensics/run?run=' + encodeURIComponent(run)).then(r => { cache[run] = r; draw(); })
+        .catch(e => { cache[run] = {error: e.message}; draw(); });
     }
-    got = runs[run];
+    got = cache[run];
     const back = '<p><a href="#forensics">← all differences</a></p>';
     if (!got) return panel('', named(run), null, back + '<p class="quiet">Loading…</p>');
     if (got.error) return panel('', named(run), null, back + `<p class="quiet">${esc(got.error)}</p>`);
@@ -93,6 +102,7 @@
   // The picture lives outside the page's string: flight.js fills the empty div.
   addView('forensics', () => {
     const [run, what] = asked();
+    fresh();
     if (!run) return all();
     if (what !== 'fly') return single(run);
     return panel('', named(run), null, `<p><a href="${link(run)}">← what differs</a></p>` +

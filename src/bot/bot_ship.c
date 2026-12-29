@@ -324,7 +324,8 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 
     /* A push is speed the engines did not ask for, and they take it back as they take
      * any other change: at their acceleration, or a drift's slowing without them. */
-    s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->push, dt));
+    s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_add(s->push, s->apart), dt));
+    s->apart = bc_vec3_scale(s->apart, powf(0.5f, dt));
     f32 engines = bot_ship_engines(s);
     f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
     f32 size = bc_vec3_len(s->push);
@@ -389,11 +390,16 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     } else {
         /* A Galaxy hitting a resting Akira at 7.85 reported 694.55; this gives
          * 693.8. */
-        bc_vec3_t vel = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+        bc_vec3_t vel = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed),
+                                    bc_vec3_add(s->push, s->apart));
         change = bc_vec3_scale(bc_vec3_sub(other->vel, vel), share);
     }
+    /* The blow is the engines' to take back. The easing apart of two ships that still
+     * overlap is not: it is smaller than what they take back each tick, and a ship would
+     * stay in the other and be ground to pieces. */
+    if (*touching) s->apart = bc_vec3_add(s->apart, change);
+    else s->push = bc_vec3_add(s->push, change);
     *touching = true;
-    s->push = bc_vec3_add(s->push, change);
     hit->force = s->cls->mass * bc_vec3_len(change);
     hit->toward = toward;
     hit->reach = far;
@@ -581,7 +587,8 @@ static bc_vec3_t in_ship(const bc_ship_state_t *st, bc_vec3_t v)
 
 static bc_vec3_t own_velocity(const bot_ship_t *s)
 {
-    return bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+    return bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed),
+                       bc_vec3_add(s->push, s->apart));
 }
 
 /* The point of a target that is aimed at, where it is now: the chosen subsystem,

@@ -30,6 +30,8 @@ from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+# Files a traced game writes into its own folder, and what each is kept as.
+TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
@@ -103,6 +105,17 @@ def start_with_us(command, **how):
     return process, lambda: kernel.CloseHandle(job)
 
 
+def capturing(launcher):
+    """Whether the games are to keep the step trace and the packet log: a file
+    data/capture.on among the programs, which a farm sends on with them, or the
+    two variables."""
+    if launcher and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                                "data", "capture.on")):
+        return True
+    return os.environ.get("OPENBC_PILOT_TRACE") == "1" \
+        or bool(os.environ.get("OPENBC_PACKET_LOG"))
+
+
 class StockGame:
     """One running copy of the game."""
 
@@ -146,13 +159,15 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
-            self.put_back()
-            self.lock.close()
+            try:
+                self.put_back()
+            finally:
+                self.lock.close()
             raise
         return self
 
     def begin(self):
-        for name in ("pilot.cfg", "orders.cfg"):
+        for name in ("pilot.cfg", "orders.cfg") + tuple(TRACES):
             path = os.path.join(self.folder, name)
             for wait in range(100):     # the game before may still be closing
                 try:
@@ -175,15 +190,24 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.orders.get("join") and "-Name" in self.options:
+            with open(path, "rb") as f:
+                named = with_player_name(f.read(),
+                                         self.options[self.options.index("-Name") + 1])
+            write_whole(path, named)
         if self.settings:
             self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+        if capturing(self.launcher):
+            self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
         environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
+            if capturing(self.launcher):
+                environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
                                                   cwd=self.folder, env=environment)
         self.began = time.monotonic()
@@ -211,13 +235,21 @@ class StockGame:
         finally:                # the game has ended, whatever becomes of its settings
             if getattr(self, "lock", None):
                 self.lock.close()
+            self.keep_traces()
             self.log.close()
             self.track.close()
+
+    def keep_traces(self):
+        """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
+        for name, kind in TRACES.items():
+            path = os.path.join(self.folder, name)
+            if os.path.exists(path):
+                shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
 
     def put_back(self):
         """The lines set for this game, as they were; the rest is the game's to write."""
         if self.were:
-            set_options(os.path.join(self.folder, "options.cfg"), self.were)
+            set_options(os.path.join(self.folder, "options.cfg"), self.were, self.settings)
             self.were = {}
 
     def keep_device(self):
@@ -360,9 +392,24 @@ def write_whole(path, data):
     os.replace(path + ".new", path)
 
 
-def set_options(path, settings):
+def with_player_name(options, name):
+    """options.cfg with this player's name. A game joining through the menus takes it from
+    there, not from -Name, and a farm's copy of the game comes without it."""
+    line = b"Player Name-" + name.encode("utf-16-le") + b"\r\n"
+    found = re.search(rb"(?m)^Player Name-[^\n]*\n", options)
+    if found:
+        return options[:found.start()] + line + options[found.end():]
+    head = re.search(rb"(?m)^\[Multiplayer Options\]\r?\n", options)
+    if head:
+        return options[:head.end()] + line + options[head.end():]
+    return options + b"[Multiplayer Options]\r\n" + line
+
+
+def set_options(path, settings, wrote=None):
     """Set lines of a game's options file, each named by what it begins with, and say what
-    they held. Every line has to be there once; else the file is left as it was."""
+    they held. Every line has to be there once; else the file is left as it was.
+    With wrote, what was set before: a line still holding exactly that is replaced as a
+    whole, even where a byte of it is that of a line's end."""
     with open(path, "rb") as f:
         data = f.read()
     were = {}
@@ -372,6 +419,12 @@ def set_options(path, settings):
         if len(found) != 1:
             raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
         were[start] = found[0][1]
+        if wrote and start in wrote:
+            exact = rb"(?m)^(" + re.escape(start) + rb")" + re.escape(wrote[start]) \
+                    + rb"(?=\r\n|\n|\Z)"
+            if len(re.findall(exact, data)) == 1:
+                data = re.sub(exact, lambda m, value=value: m.group(1) + value, data)
+                continue
         data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
     write_whole(path, data)
     return were

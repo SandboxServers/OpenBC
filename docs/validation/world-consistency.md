@@ -337,3 +337,56 @@ that do not merely run into the record's end:
   is sampled once a second there, so a lag read from it moves in whole seconds. Ours told the
   first hull loss with the facing at 128 of 255, the original after the next step to 125;
   whether that is when the damage is dealt is a question of damage, not of updates.
+
+## How far off a ship is told and seen (MOTION-04, 2026-12-29)
+
+`tools/motion_gap.py`, over recordings, no new flights. Two measures, each against the rows
+of the game that flies the ship, on the PC's clock, the same way for both servers:
+
+- **Told:** the position in each update the server sent a player about another ship, at the
+  moment it passed the tap. 81 runs of the original and 169 of ours with a moving ship.
+- **Seen:** where the watching player's game had the ship. 2,502 and 2,040 runs.
+
+The method itself is good to about 0.005 units: an owner's own reports lie on their rows
+to 0.003 (median), and the curve through rows a second apart misses rows ten times finer
+by 0.01 (95 of 100 under 0.21). No slowed line or clock is counted, nor the 6 s after a
+ship appears or the lab's pilot puts it somewhere else (both servers are still gliding
+there about 3 s later, which no game does).
+
+Units, median / 95 of 100 / worst, only scene and ship types that both servers flew, each
+weighted alike:
+
+| Told | Original | OpenBC |
+|---|---|---|
+| straight | 0.47 / 1.12 / 5 | 0.31 / 1.06 / 3 |
+| turning | 1.40 / 3.01 / 5 | 1.25 / 2.68 / 4 |
+| changing speed | 0.82 / 1.48 / 21 | 0.78 / 1.35 / 16 |
+| just stopped | 0.62 / 1.22 / 2 | 0.50 / 0.93 / 1 |
+| in contact | 0.50 / 0.88 / 2 | 0.49 / 0.84 / 1 |
+
+| Seen | Original | OpenBC |
+|---|---|---|
+| straight | 0.89 / 2.52 / 600 | 0.79 / 2.44 / 286 |
+| turning | 1.65 / 2.86 / 51 | 1.65 / 2.63 / 49 |
+| changing speed | 1.25 / 3.45 / 152 | 1.25 / 3.41 / 80 |
+| just stopped | 1.94 / 3.65 / 21 | 1.88 / 3.72 / 1359 |
+| in contact | 0.82 / 2.58 / 11 | 0.77 / 2.46 / 1364 |
+
+Told while turning, by ship (median / 95):
+
+| Ship | Original | OpenBC |
+|---|---|---|
+| Galaxy | 1.94 / 4.50 | 1.80 / 2.66 |
+| Sovereign | 1.48 / 3.29 | 1.35 / 3.05 |
+| Vor'cha | 1.22 / 1.96 | 0.96 / 1.84 |
+| Cardassian freighter | 0.51 / 0.61 | 0.48 / 0.57 |
+
+- A position is told 0.09 s behind the ship on the original and 0.07 s on ours (median,
+  moving; 95 of 100 within 0.36 and 0.35), and seen 0.24 s behind on both.
+- The largest "seen" numbers were not looked into one by one. A thrown new ship (above)
+  is one known source of them.
+- Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
+  tapped, so they are in "seen" only. Alone, three runs a server, turning: original 1.50 /
+  2.29, ours 1.21 / 1.54.
+- The runs of ours are of many builds. Not covered: a slow line, and where a shot lands on
+  a turning ship.

@@ -59,7 +59,7 @@ def main(argv=None):
     p.add_argument('--shared', default=os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win', 'shared'),
                    help="the sessions' shared folder: scene lists and renewals.tsv")
     p.add_argument('--also', action='append', default=[], help='more targets for --json, as name=REF')
-    a = p.parse_args(argv)
+    a = p.parse_intermixed_args(argv)        # check names may follow the options
     git = history.Git(a.repo)
     labs = a.lab or [os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win'), 'B:/openbc']
     table = os.path.join(a.shared, 'renewals.tsv')

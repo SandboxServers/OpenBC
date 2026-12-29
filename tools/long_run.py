@@ -47,6 +47,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                          # noqa: E402
 import stock_lab                                          # noqa: E402
 from soak import ROOT, SEATS, memory, players               # noqa: E402
 from stock_controls import close_all                        # noqa: E402
@@ -70,10 +71,33 @@ APART = 10              # seconds between first joins: at once, the original's s
 RETURN = 20             # seconds at least before anybody is back from the same address: within
                         # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
+TOW = 8          # orders in a row it wants the tractor beam: about a minute
+EMPTY = 3000     # a backup battery under this has run out (the smallest holds 40,000)
+SOAK = 40        # orders at most it stays cloaked to run a battery empty: about five minutes
 SPECIES = 15            # ships an original client can take: not the freighter, the 16th
 # What has a power slider; a ship that lacks one says so and nothing happens.
 SLIDERS = ("Phasers", "Disruptor_Cannons", "Compressors", "Torpedoes", "Impulse_Engines",
            "Warp_Engines", "Shield_Generator", "Sensor_Array", "Tractors")
+
+
+def run_out(said):
+    """The answer to "battery" (main, backup): is the backup used up?  The game drops the
+    cloak with a little left, and it then stays there."""
+    levels = said.split()
+    return len(levels) == 2 and levels[1].isdigit() and int(levels[1]) < EMPTY
+
+
+def in_game(process, out, seconds=60.0):
+    """Whether a bot said it got in, before it ended or the time was up."""
+    until = time.time() + seconds
+    while True:
+        ended = process.poll() is not None      # read after: its last words count
+        with open(out, encoding="utf-8", errors="replace") as f:
+            if ": in game" in f.read():
+                return True
+        if ended or time.time() >= until:
+            return False
+        time.sleep(0.2)
 
 
 class Tail:
@@ -199,8 +223,9 @@ class Original:
         os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
         orders = dict(system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1,
                       frags=-1, survey=0)
+        orders["mission"] = getattr(a, "mission", "Mission1")
         kept = dict(os.environ)
-        if a.bare:
+        if getattr(a, "bare", False):     # wreck_rejoin.py has no such option
             # Drawn, the clocks its own, the pilot only as far as starting the game. The
             # launcher stays: its DLL then only keeps the game's packets on this PC.
             os.environ.pop("OPENBC_NO_DRAW", None)
@@ -252,10 +277,13 @@ class Original:
 class Watcher:
     """One stock client in a seat, holding still."""
 
+    soak = ()           # what is left of running its battery empty under the cloak
+
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
                  address="127.0.0.20", at="0 90 0", copy="client"):
         self.slot = None
-        self.cloaked = self.towing = False
+        self.cloaked = False
+        self.towing = 0                         # orders the tractor beam stays wanted
         self.heard, self.since = None, None     # the last message from the server, and when
         if a.slots and name == "Watcher":
             sys.path.insert(0, a.slots)
@@ -274,15 +302,19 @@ class Watcher:
         stock_lab.MINIMIZE = True
         log = path(f"{name.lower()}{number if number > 1 else ''}.log")
         launcher = os.path.join(a.bin, "openbc-play.exe")
+        # In a team game whoever comes and goes is on the other side each time it is back.
+        team = {}
+        if getattr(a, "mission", "Mission1") != "Mission1":
+            team["team"] = number % 2 if name == "Second" else 0
         if getattr(a, "menus", False):
             # From the main menu, as a player: each connect has its own number then, while
             # every -Client start sends the same one.
             os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
             self.game = stock_lab.StockGame(os.path.join(lab or a.watch, copy), ["-Name", name],
-                                            log, launcher, join="1", ship=3, at=at, do="hold")
+                                            log, launcher, join="1", ship=3, at=at, do="hold", **team)
         else:
             self.game = stock_lab.client(lab or a.watch, log, launcher, name=name, copy=copy,
-                                         ship=3, at=at, do="hold")
+                                         ship=3, at=at, do="hold", **team)
         self.game.together = [self.game]
         self.game.__enter__()
         try:
@@ -312,30 +344,53 @@ class Watcher:
         """One new order, as a captain of no great subtlety would give it."""
         how = chance.choices(("attack", "phasers", "torpedoes", "hold"),
                              (55, 15, 10, 20))[0]
+        if self.soak and self._soak_on(chance):
+            return
+        target = chance.choice(captains + ["nearest"])
+        if self.towing:             # the beam holds only near and in the arc: stay on them
+            how, target = "attack", "nearest"
         # Holding its course at full speed is its way of breaking off.
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
         # And one thing done by hand; what was switched on is mostly switched off again.
         what = chance.random()
-        if how == "hold":           # one deed an order, and this one's must be the speed
+        if self.towing:             # pressed again each order, then let go
+            self.towing -= 1
+            deed = "tow 1" if self.towing else "tow 0"
+        elif how == "hold":         # one deed an order, and this one's must be the speed
             deed = f"fly {speed}"
         elif self.cloaked and what < 0.4:
             deed, self.cloaked = "cloak 0", False
-        elif self.towing and what < 0.6:
-            deed, self.towing = "tow 0", False
         elif what < 0.12:
             deed, self.cloaked = "cloak 1", True
         elif what < 0.22:
-            deed, self.towing = "tow 1", True
+            deed, self.towing = "tow 1", TOW
         elif what < 0.45:
             deed = f"power {chance.choice(SLIDERS)} {chance.randrange(0, 126, 25)}"
         elif what < 0.50:
             deed = f"phasers {chance.randrange(3)}"
+        elif what > 0.985:          # everything up and cloaked until a battery runs out
+            self.soak = [f"power {s} 125" for s in SLIDERS] + ["cloak 1"] + ["battery"] * SOAK
+            deed = "battery"
         else:
             deed = f"fly {speed}"
         self.game.acts += 1
-        self.game.order(do=how, target=chance.choice(captains + ["nearest"]),
+        self.game.order(do=how, target=target,
                         ship=chance.randint(1, SPECIES),
                         act=f"{self.game.acts} {deed}")
+
+    def _soak_on(self, chance):
+        """The next step of running the battery empty; False when that is over."""
+        last = self.game.last("act")        # what it answered: words, then the result
+        words, said = (last[3], last[4]) if last and len(last) > 4 else ("", "")
+        if said in ("no ship", "no cloak") or words == "battery" and run_out(said):
+            self.soak = ()
+            return False
+        deed, self.soak = self.soak[0], self.soak[1:]
+        self.cloaked = self.cloaked or deed == "cloak 1"
+        self.game.acts += 1
+        self.game.order(do="hold", target="nearest", ship=chance.randint(1, SPECIES),
+                        act=f"{self.game.acts} {deed}")
+        return True
 
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
@@ -371,6 +426,8 @@ def parser():
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
     ap.add_argument("--second", metavar="LAB")
+    ap.add_argument("--mission", default="Mission1", choices=("Mission1", "Mission2", "Mission3"),
+                    help="Mission2 and 3 are team games: sides by seat")
     ap.add_argument("--bare", action="store_true",
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
@@ -413,8 +470,16 @@ def run(a):
     chance = random.Random(a.seed)
 
     def program(name, out, *options):
+        # data/telemetry.on among the programs: see bot_fight.telemetry_sink
+        sink, secret = bot_fight.telemetry_sink(
+            a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl.zst"))
+        if sink:
+            options = (*options, *sink, "--telemetry-run", bot_fight.run_name(a.out),
+                       "--telemetry-scene", "campaign", "--telemetry-build",
+                       os.path.basename(os.path.normpath(a.bin)), "--telemetry-personal")
         with open(path(out), "w", encoding="utf-8") as f:
             return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
+                                    env=dict(os.environ, **secret),
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
     if a.original:
@@ -427,6 +492,7 @@ def run(a):
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
+                     "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
     seats = [None] * captains       # (process, output, when its line is cut, stay)
@@ -490,6 +556,10 @@ def run(a):
     why = "the hours are up"
     quiet, quiet_stays = None, 0
 
+    def side(seat):
+        """Which side a captain's seat is on, in a team game."""
+        return () if a.mission == "Mission1" else ("--team", str(seat % 2))
+
     def seat_quiet():
         """A captain with its weapons off, seated before anybody: the original's server
         numbers its torpedoes from the first seat's numbers, and has crashed on a torpedo
@@ -502,7 +572,7 @@ def run(a):
             "--answers", os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
             "--name", f"Cap{SEATS}", "--from", f"127.0.0.{SEATS + 1}",
             "--mind", str(a.seed * 1000 + 900 + quiet_stays), "--rate", str(a.rate),
-            "--deck", "--weapons", "none", "--respawn", "5", "--pos", "0,0,20",
+            "--deck", "--weapons", "none", "--respawn", "5", "--pos", "0,0,20", *side(SEATS - 1),
             "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
             "--duration", str(int(a.hours * 3600) + 900))
         quiet = (proc, path(tag + ".out"))
@@ -513,12 +583,9 @@ def run(a):
     try:
         if a.quiet:
             seat_quiet()
-            until = time.time() + 60
-            while time.time() < until and quiet[0].poll() is None:
-                with open(quiet[1], encoding="utf-8", errors="replace") as f:
-                    if ": in game" in f.read():
-                        break
-                time.sleep(0.2)
+            if not in_game(*quiet):     # the seat order is the point: no run without it
+                raise RuntimeError("the quiet seat did not get in")
+            due = [time.time() + 1 + a.apart * i for i in range(captains)]
         if a.watch:
             watcher = Watcher(a, path)
             if a.original:
@@ -593,7 +660,7 @@ def run(a):
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
                         "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
-                        "--rate", str(a.rate), "--deck", "--respawn", "5",
+                        "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},"
                                  f"{chance.randint(-10, 10)}",
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),

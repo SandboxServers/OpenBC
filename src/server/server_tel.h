@@ -22,6 +22,9 @@ void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent, u32 send_us)
 /* A message put in a player's queue, or put on the line again. */
 void bc_stel_queued(const char *event, int slot, const u8 *payload, int len, int seq);
 
+/* Why the ships queued from here on are being sent; NULL again afterwards. */
+void bc_stel_why(const char *why);
+
 /* The player has acknowledged; looked up before the entry goes. */
 void bc_stel_ack(int slot, const bc_transport_msg_t *ack);
 
