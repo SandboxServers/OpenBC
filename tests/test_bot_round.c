@@ -59,7 +59,10 @@ TEST(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart)
     ASSERT(b.flying);
     delivered(&b);
 
+    b.died_trace = 42;          /* a loss heard of, and not yet told */
+    b.died_conn = 7;
     hear_opcode(&b, BC_MSG_END_GAME);
+    ASSERT(b.died_trace == 0 && b.died_conn == 0);
     ASSERT(!b.flying);
     ASSERT(own_ship(&b) == NULL);
 
