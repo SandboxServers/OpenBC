@@ -206,23 +206,22 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                     runs[about.get('scene')].append(path)
     lines = []
     for job in plan_['jobs']:
-        # originals flown in the same round go before older ones: same machine, pilot and helper
-        # (an earlier round in the same folder may have flown them with other marks)
-        stock = sorted(s for s in flown.get(job['version'], [])
-                       if all(marks[s].get(k) == v for k, v in (job.get('fly with') or {}).items()))
-        seen = bool(stock)
-        stock = [s for s in stock if takes(s)]      # an original outside its limit judges nothing
-        if len(stock) < PAIRS:
-            older = [lab_of(name) for name in job['references']]
-            seen = seen or bool(older)
-            stock += [s for s in older if takes(s)]
-        none = 'REFERENCE INVALID' if seen else 'NO COMPARISON'
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
-            kin = stock
+            # originals flown in the same round go before older ones: same machine. Only those
+            # with the marks this run of ours really had: where a helper or pilot is not to be
+            # had the farm flies others than 'fly with', and an earlier round in the same folder
+            # may have flown yet others
+            like = [s for s in sorted(flown.get(job['version'], [])) if marks[s] == marks[path]]
+            stock = [s for s in like if takes(s)]       # outside its limit it judges nothing
+            older = [lab_of(name) for name in job['references']]
+            # the job's references are of 'fly with': beside other marks they are no use
+            fit = [o for o in older if o not in stock and takes(o)] \
+                if all(marks[path].get(k) == v for k, v in (job.get('fly with') or {}).items()) else []
+            none = 'REFERENCE INVALID' if like or older else 'NO COMPARISON'
             if alerts(job['version']):      # only runs of the same kind of machine compare
-                older = [lab_of(name) for name in job['references']]
-                kin = [s for s in stock + [o for o in older if o not in stock and takes(o)]
-                       if machines.get(s, machine_of(s)) == machines[path]]
+                kin = [s for s in stock + fit if machines.get(s, machine_of(s)) == machines[path]]
+            else:
+                kin = stock if len(stock) >= PAIRS else stock + fit
             first = kin[i % len(kin)] if kin else None
             # the grader confirms a difference only with another run of ours of the same build
             again = sorted(next((same for (scene, _), same in ours.items()
