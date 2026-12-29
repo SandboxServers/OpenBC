@@ -109,6 +109,10 @@ def event(field, class_of, ships, waiting):
                 for key, value in zip(("vx", "vy", "vz"), field[7].split()):
                     n[key] = float(value)
             return "shot.launch", n, {"kind": field[5]}
+        if kind == "power" and len(field) >= 9:
+            n = numbers(game_s=float(field[3]), main=float(field[5]), backup=float(field[6]),
+                        output=float(field[7]), dispensed=float(field[8]))
+            return "ship.power", n, {"name": field[4]}
     except ValueError:
         pass
     return "pilot." + kind, {}, {"text": "\t".join(rest)}
@@ -137,13 +141,20 @@ def rows(folder, species=None):
         return species.get(found[-1]) if found else None
 
     run = os.path.basename(os.path.abspath(folder))
+    scene = ""
+    try:        # the flight's record, as the runner writes it: "scene name revision"
+        with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+            words = str(json.load(f).get("scene") or "").split()
+            scene = words[0] if words else ""
+    except (OSError, ValueError, AttributeError):
+        pass
     for stem, said in read.items():
         if not said:
             continue
         proc = int(hashlib.sha256(("%s/%s/%s" % (run, stem, said[0][1])).encode())
                    .hexdigest()[:13], 16)
         base = {"proc": proc, "server": server, "run": run, "source": stem, "machine": "",
-                "scene": "", "build": "original", "slot": -1, "other": -1}
+                "scene": scene, "build": "original", "slot": -1, "other": -1}
         ships, waiting, seq, of = {}, {}, 0, {}
 
         def row(wall, name, n, s):

@@ -30,9 +30,19 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
             f.write("\n".join(log))
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            f.write('{"scene": "controls 2 d438f5d5"}')
         rows = list(stock.rows(folder, species))
     by = {r["event"]: r for r in rows}
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("0\t104.000\tpower\t8.0\tAlpha\t100.0\t50.0\t900.0\t400.0\n")
+        power = [r for r in stock.rows(folder, species) if r["event"] == "ship.power"]
     done = [
+        check("the flight's record names the scene", rows[0]["scene"] == "controls"),
+        check("a power line is told as ours is",
+              len(power) == 1 and power[0]["n"]["main"] == 100.0
+              and power[0]["n"]["dispensed"] == 400.0 and power[0]["s"]["name"] == "Alpha"),
         check("every whole line is a row, between a start and an end",
               [r["event"] for r in rows] == ["producer.start", "pilot.state", "ship.state",
                                              "ship.systems", "shot.launch", "pilot.gear",
