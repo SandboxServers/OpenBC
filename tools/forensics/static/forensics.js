@@ -32,8 +32,8 @@
     const rows = graded.changed.map(r =>
       `<div class="row"><a class="grow one" href="${link(r.run)}">${named(r.run)}</a><span>${esc(r.before)} → <b>${esc(r.now)}</b></span></div>`).join('');
     const green = graded.changed.filter(r => r.now === 'MATCHED').length;
-    return det('fx:regraded', 'fold', `${green} runs turned green without a new flight <span class="dim">${esc(graded.note)}</span>`,
-      `<p class="dim">The starbase is somewhere else in every launch, and a ship put beside it went with it. The grader now measures such a ship from the starbase. These scenes judge only where ships are, not how the starbase fired.</p>${rows}`);
+    return det('fx:regraded', 'fold', `${green} runs turned green without a new flight, because the grader now measures from the starbase <span class="dim">${esc(graded.note)}</span>`,
+      `<p class="dim">Because the grader now measures from the starbase: it is somewhere else in every launch, and a ship put beside it went with it. These scenes judge only where ships are, not how the starbase fired.</p>${rows}`);
   }
 
   function all() {
@@ -44,7 +44,7 @@
       `<p class="fx-lead">${still.length} kind${still.length === 1 ? '' : 's'} of difference still show on the newest builds flown.</p>
        <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago.</p>
        <div class="folds">${still.map(cause).join('')}</div>
-       <div class="folds">${det('fx:gone', 'fold', `${gone.length} kinds only on older builds`, gone.map(cause).join(''))}${regraded()}</div>`);
+       <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} kind${gone.length > 1 ? 's' : ''} only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
 
   function item(i) {

@@ -97,6 +97,24 @@ class Page(unittest.TestCase):
         self.assertEqual(view.sentence("a server decision: event deaths +N"),
                          "'deaths +N' did not happen on ours")
 
+    def test_a_stranger_gets_nothing_of_a_recording(self):
+        said = view.flight_record({"run": "fights-x/r1"}, False)
+        self.assertEqual(list(said), ["error"])
+
+    def test_a_partial_sweep_is_no_sums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "causes.json"), "w", encoding="utf-8") as f:
+                json.dump({"made": 1, "causes": {}}, f)
+            old = os.environ.get("OPENBC_FORENSICS")
+            os.environ["OPENBC_FORENSICS"] = folder
+            try:
+                self.assertIsNone(view.causes({}, True))
+            finally:
+                if old is None:
+                    del os.environ["OPENBC_FORENSICS"]
+                else:
+                    os.environ["OPENBC_FORENSICS"] = old
+
     def test_a_stranger_gets_no_recorded_values(self):
         first = {"step": 0, "do": "x", "kind": "start", "cause": "start: path", "items": ["secret"]}
         with tempfile.TemporaryDirectory() as folder:

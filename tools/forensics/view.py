@@ -67,7 +67,7 @@ def sentence(cause):
 
 def causes(query, signed):
     data, at = read("causes.json")
-    if not data:
+    if not data or not data.get("counts"):          # none, or a sweep of a part only
         return None
     out = []
     for name, cause in data["causes"].items():
@@ -91,6 +91,8 @@ def one(query, signed):
         if short(path) == asked:
             found = dict(entry["found"])
             found.pop("notes", None)
+            if not signed:                  # the reason quotes what the recording says
+                found.pop("refused", None)
             if not signed and found.get("first"):
                 first = found["first"]
                 found["first"] = {k: first[k] for k in ("step", "do", "kind", "cause")}
