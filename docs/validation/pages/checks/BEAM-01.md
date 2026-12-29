@@ -21,8 +21,6 @@ Levels set before firing: each phaser level set is reported the same, in three p
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | levels set before firing | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Each phaser level set is reported the same |
-| 2026-12-27 | levels set before firing | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Each phaser level set is reported the same |
-| 2026-12-27 | levels set before firing | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Each phaser level set is reported the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-z1-controls"></a>z1-controls<br><a id="run-z2-controls"></a>z2-controls<br><a id="run-z3-controls"></a>z3-controls | 2026-12-27 | levels set before firing | controls 2 d438f5d5 | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | Each phaser level set is reported the same |

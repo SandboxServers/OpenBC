@@ -25,11 +25,9 @@ tools/stock_host.py --scene states, three pairs (states2 to states4, ours with -
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | the browser and a newcomer at each stage |  | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
-| 2026-12-28 | the browser and a newcomer at each stage |  | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
-| 2026-12-28 | the browser and a newcomer at each stage |  | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-states2"></a>states2<br><a id="run-states3"></a>states3<br><a id="run-states4"></a>states4 | 2026-12-28 | the browser and a newcomer at each stage |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 
 ## What changed since
 

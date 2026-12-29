@@ -29,11 +29,8 @@ Lowered shields let shots through, as on the original, in three pairs (sh4 to sh
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 |  | shields 1 aed2a82e | 3b2e4b5 (bin25) | Inconclusive | the original's client did the other thing in every run. Here the client told of its switch, in none of the original's three runs |
-| 2026-12-27 |  | shields 1 aed2a82e | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
-| 2026-12-27 |  | shields 1 aed2a82e | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
-| 2026-12-27 | lowered and raised with the alert level | shields 1 aed2a82e | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
-| 2026-12-27 | lowered and raised with the alert level | shields 1 aed2a82e | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
-| 2026-12-27 | lowered and raised with the alert level | shields 1 aed2a82e | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-z3-shields"></a>z3-shields | 2026-12-27 |  | shields 1 aed2a82e | original 1.1 dedicated server | 3b2e4b5 (bin25) | Inconclusive | the original's client did the other thing in every run. Here the client told of its switch, in none of the original's three runs |
+| <a id="run-z1-shields"></a>z1-shields<br><a id="run-z2-shields"></a>z2-shields | 2026-12-27 |  | shields 1 aed2a82e | original 1.1 dedicated server | 3b2e4b5 (bin25) | Inconclusive | 10 steps. The client kept the switch to itself, on both servers; two steps in the original's own spread |
+| <a id="run-sh4-shields"></a>sh4-shields<br><a id="run-sh5-shields"></a>sh5-shields<br><a id="run-sh6-shields"></a>sh6-shields | 2026-12-27 | lowered and raised with the alert level | shields 1 aed2a82e | original 1.1 dedicated server | cb6be0f with the shield fix (bin21) | Matched | 10 of 10 steps the same |

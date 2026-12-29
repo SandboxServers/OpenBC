@@ -21,14 +21,13 @@ tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, M
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours |
-| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.2 s before on the original, 4.1 s on ours |
-| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours (first read as 4.0, without the way to the server on the slowed line) |
-| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 4.0 s before on the original, 4.1 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
-| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 3.9 s before on the original, 4.0 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
-| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 3.9 s before on the original, 4.0 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-tul3-turnhits"></a>tul3-turnhits | 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 81d884e1922c | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours |
+| <a id="run-tul2-turnhits"></a>tul2-turnhits | 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 81d884e1922c | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.2 s before on the original, 4.1 s on ours |
+| <a id="run-tul1-turnhits"></a>tul1-turnhits | 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 81d884e1922c | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours (first read as 4.0, without the way to the server on the slowed line) |
+| <a id="run-th3-turnhits"></a>th3-turnhits | 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 81d884e1922c | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 4.0 s before on the original, 4.1 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
+| <a id="run-th1-turnhits"></a>th1-turnhits<br><a id="run-th2-turnhits"></a>th2-turnhits | 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 81d884e1922c | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 3.9 s before on the original, 4.0 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
 
 ## What changed since
 

@@ -21,8 +21,7 @@ Somebody joins while a drained facing is charging, shields lowered: the newcomer
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | somebody joins while a drained facing is charging, shields lowered | recharge 4 3802d644 | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
-| 2026-12-28 | somebody joins while a drained facing is charging, shields lowered | recharge 4 3802d644 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing values and switch state |
-| 2026-12-28 | somebody joins while a drained facing is charging, shields lowered | recharge 4 3802d644 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing values and switch state |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-rf3-recharge"></a>rf3-recharge | 2026-12-28 | somebody joins while a drained facing is charging, shields lowered | recharge 4 3802d644 | original 1.1 dedicated server 81d884e1922c | work/combat-damage b26517d (combat10) 40ef107ce37b | Inconclusive | In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner |
+| <a id="run-rf1-recharge"></a>rf1-recharge<br><a id="run-rf2-recharge"></a>rf2-recharge | 2026-12-28 | somebody joins while a drained facing is charging, shields lowered | recharge 4 3802d644 | original 1.1 dedicated server 81d884e1922c | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | The newcomer sees the same facing values and switch state |

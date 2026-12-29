@@ -21,11 +21,9 @@ Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnec
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | server with a password, direct connect |  | 31c0e1b | Matched | as expected on both |
-| 2026-12-28 | server with a password, direct connect |  | 31c0e1b | Matched | as expected on both |
-| 2026-12-28 | server with a password, direct connect |  | 31c0e1b | Matched | as expected on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-p5-password"></a>p5-password<br><a id="run-p6-password"></a>p6-password<br><a id="run-p7-password"></a>p7-password | 2026-12-28 | server with a password, direct connect |  | original 1.1 dedicated server 81d884e1922c | 31c0e1b | Matched | as expected on both |
 
 ## What changed since
 

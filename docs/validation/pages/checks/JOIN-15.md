@@ -29,8 +29,6 @@ A full server is refused as on the original in three pairs: same text, same time
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | a third player on a server with two seats |  | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
-| 2026-12-27 | a third player on a server with two seats |  | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
-| 2026-12-27 | a third player on a server with two seats |  | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-d2-door-JOIN-15"></a>d2-door-JOIN-15<br><a id="run-d3-door-JOIN-15"></a>d3-door-JOIN-15<br><a id="run-d4-door-JOIN-15"></a>d4-door-JOIN-15 | 2026-12-27 | a third player on a server with two seats |  | original 1.1 dedicated server | 91d3d1c (bin22) | Matched | Disconnected: Too many players. 1.3 s after its start on both |

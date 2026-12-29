@@ -21,7 +21,7 @@ A newcomer after a restart with shots in flight, Mission5 and Mission1: one run 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | newcomer-mission5 | starbaselate 1 0b317490 | cea821e next a0cc9877c952 | Inconclusive | A newcomer 26 s after the restart, torpedoes and pulses flying: every number told once, torpedoes in the unused seat's range, all received, the starbase's hull the same on both screens and still falling. One run, ours only |
-| 2026-12-28 | newcomer-mission1 | torpedolate 1 729d3b14 | cea821e next a0cc9877c952 | Inconclusive | As newcomer-mission5 in Mission1: every number told once, all torpedoes received. One run, ours only |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-la-newcomer-mission5"></a>la-newcomer-mission5 | 2026-12-28 | newcomer-mission5 | starbaselate 1 0b317490 | none: ours only | cea821e next a0cc9877c952 | Inconclusive | A newcomer 26 s after the restart, torpedoes and pulses flying: every number told once, torpedoes in the unused seat's range, all received, the starbase's hull the same on both screens and still falling. One run, ours only |
+| <a id="run-la-newcomer-mission1"></a>la-newcomer-mission1 | 2026-12-28 | newcomer-mission1 | torpedolate 1 729d3b14 | none: ours only | cea821e next a0cc9877c952 | Inconclusive | As newcomer-mission5 in Mission1: every number told once, all torpedoes received. One run, ours only |

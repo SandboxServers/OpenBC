@@ -21,11 +21,9 @@ Three pairs (tools/stock_roster.py --waiting): the first player takes no ship fo
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | one waits without a ship, the other flies first |  | work/m1-host, quiet line (likely e36f1a2) | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
-| 2026-12-28 | one waits without a ship, the other flies first |  | work/m1-host, quiet line (likely e36f1a2) | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
-| 2026-12-28 | one waits without a ship, the other flies first |  | work/m1-host, quiet line (likely e36f1a2) | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-waiting-q1"></a>waiting-q1<br><a id="run-waiting-q2"></a>waiting-q2<br><a id="run-waiting-q3"></a>waiting-q3 | 2026-12-28 | one waits without a ship, the other flies first |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, quiet line (likely e36f1a2) | Matched | player numbers 2 and 3, ship numbers 0x3FFFFFFF and 0x4003FFFF, a byte of nothing each way every 5 s while idle |
 
 ## What changed since
 

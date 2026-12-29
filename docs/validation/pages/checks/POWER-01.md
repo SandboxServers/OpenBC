@@ -21,8 +21,6 @@ Every consumer at 125 percent together: drawn, delivered and recovered at the sa
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | every consumer at 125 percent together | drain 1 50baf8e0 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
-| 2026-12-27 | every consumer at 125 percent together | drain 1 50baf8e0 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
-| 2026-12-27 | every consumer at 125 percent together | drain 1 50baf8e0 | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-q1-drain"></a>q1-drain<br><a id="run-q2-drain"></a>q2-drain<br><a id="run-q3-drain"></a>q3-drain | 2026-12-27 | every consumer at 125 percent together | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 32e87e7 (m0) 2c663d9d3279 | Matched | Drawn, delivered and recovered at the same rates |

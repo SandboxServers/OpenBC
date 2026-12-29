@@ -21,15 +21,9 @@ Three pairs (ffa3 4, three game clients, read from the wire): one kill with a th
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | team-change | teamchange 5 6c4d1828 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
-| 2026-12-28 | team-change | teamchange 5 6c4d1828 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
-| 2026-12-28 | team-change | teamchange 5 6c4d1828 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
-| 2026-12-28 | team-change | teamchange 1 746b2bf8 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
-| 2026-12-28 | team-change | teamchange 1 746b2bf8 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
-| 2026-12-28 | team-change | teamchange 1 746b2bf8 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
-| 2026-12-28 | team-change | teamchange 1 746b2bf8 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | undrawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
-| 2026-12-28 | three-players | ffa3 4 02df34eb | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
-| 2026-12-28 | three-players | ffa3 4 02df34eb | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
-| 2026-12-28 | three-players | ffa3 4 02df34eb | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-teamchange5-1-team-change"></a>teamchange5-1-team-change<br><a id="run-teamchange5-2-team-change"></a>teamchange5-2-team-change<br><a id="run-teamchange5-3-team-change"></a>teamchange5-3-team-change | 2026-12-28 | team-change | teamchange 5 6c4d1828 | 81d884e1922c | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
+| <a id="run-teamchange2-team-change"></a>teamchange2-team-change<br><a id="run-teamchange3-team-change"></a>teamchange3-team-change<br><a id="run-teamchange4-team-change"></a>teamchange4-team-change | 2026-12-28 | team-change | teamchange 1 746b2bf8 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | drawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
+| <a id="run-teamchange1-team-change"></a>teamchange1-team-change | 2026-12-28 | team-change | teamchange 1 746b2bf8 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | undrawn: damage done before a change of side counts for the new team on both (143 to 149 points) |
+| <a id="run-fd3-1-three-players"></a>fd3-1-three-players<br><a id="run-fd3-2-three-players"></a>fd3-2-three-players<br><a id="run-fd3-3-three-players"></a>fd3-3-three-players | 2026-12-28 | three-players | ffa3 4 02df34eb | 81d884e1922c | 4023aa4 next2 db897f169853 | Inconclusive | Three game clients: one destroys another with the third looking on; all three get the same score message (a kill, a death, about 1400 to 1700 points on both), the new ship, and at the restart the same reset and ships |

@@ -21,14 +21,8 @@ Alert levels 0 and 2: the level is reported the same, in three pairs (scene cont
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | levels firing and cloaked | alerts 2 07ab5af5 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
-| 2026-12-29 | levels firing and cloaked | alerts 2 07ab5af5 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
-| 2026-12-29 | levels firing and cloaked | alerts 2 07ab5af5 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
-| 2026-12-29 | levels firing and cloaked | alerts 1 4bc5c2ca | 9d74301 (sweeps-bin-7) 4542429dfd9e | Deviation | Same at 30 of 32 steps in all three; after decloak then alert green the other client has the Warbird's shields on in the original, off on ours |
-| 2026-12-29 | levels firing and cloaked | alerts 1 4bc5c2ca | 9d74301 (sweeps-bin-7) 4542429dfd9e | Deviation | Same at 30 of 32 steps in all three; after decloak then alert green the other client has the Warbird's shields on in the original, off on ours |
-| 2026-12-29 | levels firing and cloaked | alerts 1 4bc5c2ca | 9d74301 (sweeps-bin-7) 4542429dfd9e | Deviation | Same at 30 of 32 steps in all three; after decloak then alert green the other client has the Warbird's shields on in the original, off on ours |
-| 2026-12-27 | alert levels 0 and 2 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The level is reported the same |
-| 2026-12-27 | alert levels 0 and 2 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The level is reported the same |
-| 2026-12-27 | alert levels 0 and 2 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The level is reported the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-am1-alerts"></a>am1-alerts<br><a id="run-am2-alerts"></a>am2-alerts<br><a id="run-am3-alerts"></a>am3-alerts | 2026-12-29 | levels firing and cloaked | alerts 2 07ab5af5 | 81d884e1922c | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
+| <a id="run-al1-alerts"></a>al1-alerts<br><a id="run-al2-alerts"></a>al2-alerts<br><a id="run-al3-alerts"></a>al3-alerts | 2026-12-29 | levels firing and cloaked | alerts 1 4bc5c2ca | 81d884e1922c | 9d74301 (sweeps-bin-7) 4542429dfd9e | Deviation | Same at 30 of 32 steps in all three; after decloak then alert green the other client has the Warbird's shields on in the original, off on ours |
+| <a id="run-z1-controls"></a>z1-controls<br><a id="run-z2-controls"></a>z2-controls<br><a id="run-z3-controls"></a>z3-controls | 2026-12-27 | alert levels 0 and 2 | controls 2 d438f5d5 | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | The level is reported the same |

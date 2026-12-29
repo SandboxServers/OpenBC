@@ -21,8 +21,6 @@ A teammate's direct hits and the team kill are as on the original (mates 3), and
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | matesram | matesram 1 b1a824b5 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
-| 2026-12-28 | matesram | matesram 1 b1a824b5 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
-| 2026-12-28 | matesram | matesram 1 b1a824b5 | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-sa-matesram"></a>sa-matesram<br><a id="run-sb-matesram"></a>sb-matesram<br><a id="run-sc-matesram"></a>sc-matesram | 2026-12-28 | matesram | matesram 1 b1a824b5 | 81d884e1922c | 52952ba starbase-cloak c73f692363da | Inconclusive | A teammate is rammed: both die, neither has a kill, the same score messages; ours sends the two team totals in the other order |

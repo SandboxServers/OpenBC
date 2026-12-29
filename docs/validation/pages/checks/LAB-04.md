@@ -21,6 +21,6 @@ Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | clock helper off, controls and deaths, twice each |  | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-own1-own2"></a>own1, own2 | 2026-12-27 | clock helper off, controls and deaths, twice each |  | original 1.1 dedicated server | none: the original on both sides | Inconclusive | PC up 13.6 days. Without the helper the original counts time in steps of 1/8 s (readings every 1.25 s instead of 1.00). Shields after 5 s of phasers 46 and 75 percent against 86; of the four runs one never finished a ram, Beta died 7 times instead of 4. The points for the kill, 1602 and 1571, are as with the helper |

@@ -21,19 +21,8 @@ A new ship that appears on a wreck a screen still holds is thrown off on that sc
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | ours: one new ship thrown on one screen for 71 s; original: none |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | match | match 2 40465b72 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
-| 2026-12-28 | deaths | deaths 3 ada31ee0 | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-world-s1-deaths"></a>world-s1-deaths<br><a id="run-world-s2-deaths"></a>world-s2-deaths<br><a id="run-world-s3-deaths"></a>world-s3-deaths<br><a id="run-world-s4-deaths"></a>world-s4-deaths<br><a id="run-world-s6-deaths"></a>world-s6-deaths<br><a id="run-world-s7-deaths"></a>world-s7-deaths<br><a id="run-world-s8-deaths"></a>world-s8-deaths | 2026-12-28 | deaths | deaths 3 ada31ee0 | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| <a id="run-world-s1-match"></a>world-s1-match<br><a id="run-world-s2-match"></a>world-s2-match<br><a id="run-world-s3-match"></a>world-s3-match<br><a id="run-world-s4-match"></a>world-s4-match<br><a id="run-world-s5-match"></a>world-s5-match<br><a id="run-world-s6-match"></a>world-s6-match | 2026-12-28 | match | match 2 40465b72 | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | In progress | no new ship thrown on either |
+| <a id="run-world-s5-deaths"></a>world-s5-deaths | 2026-12-28 | deaths | deaths 3 ada31ee0 | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | In progress | ours: one new ship thrown on one screen for 71 s; original: none |

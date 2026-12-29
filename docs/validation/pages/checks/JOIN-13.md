@@ -25,11 +25,9 @@ HOST-12 only asks whether bans exist. The Ban button writes the packet address, 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | banlist: exact and 255 pattern of the stated address, and the source address |  | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
-| 2026-12-28 | banlist: exact and 255 pattern of the stated address, and the source address |  | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
-| 2026-12-28 | banlist: exact and 255 pattern of the stated address, and the source address |  | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-b10-ban"></a>b10-ban<br><a id="run-b8-ban"></a>b8-ban<br><a id="run-b9-ban"></a>b9-ban | 2026-12-28 | banlist: exact and 255 pattern of the stated address, and the source address |  | original 1.1 dedicated server 81d884e1922c | 31c0e1b | Deviation | stated address and pattern refused by both; source address refused by ours only |
 
 ## What changed since
 

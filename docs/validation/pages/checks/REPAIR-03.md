@@ -23,8 +23,6 @@ A Vor'cha with two crews and its hull, aft torpedo tube and aft tractor hurt is 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | repairs 3 | repairs 3 43cd004b | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
-| 2026-12-28 | repairs 3 | repairs 3 43cd004b | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
-| 2026-12-28 | repairs 3 | repairs 3 43cd004b | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-en21-repairs"></a>en21-repairs<br><a id="run-en23-repairs"></a>en23-repairs<br><a id="run-en25-repairs"></a>en25-repairs | 2026-12-28 | repairs 3 | repairs 3 43cd004b | original 1.1 dedicated server 81d884e1922c | 5ce8f37 (eng) d91c43c60f5c | Matched | Four orders, to the hull, the aft torpedo tube, the aft tractor and the hull again: each moves as in the original, to the end of the list when being healed, else to its front |

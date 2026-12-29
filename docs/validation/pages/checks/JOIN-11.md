@@ -21,53 +21,24 @@ Three clients, the third leaves (tools/stock_leave.py, a lab copy of its own for
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | leaves at ship selection by the menu |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | leaves at ship selection by the menu |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | leaves at ship selection by the menu |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended at ship selection |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended at ship selection |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended at ship selection |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu from the results screen |  | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
-| 2026-12-28 | client ended as it says it is in the game |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended as it says it is in the game |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended as it says it is in the game |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while its ship blows up |  | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Different | the original listed 3 systems for repair, ours 2 |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while its ship blows up |  | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
-| 2026-12-28 | client ended while its files are checked |  | work/m1-host, 4b2a0b3 | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended while its files are checked |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | client ended while its files are checked |  | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | leaves by the menu while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| 2026-12-28 | client ended while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| 2026-12-28 | client ended while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
-| 2026-12-28 | client ended while flying |  | work/m1-host, ad75c2c | Matched | the same but for times |
-| 2026-12-28 | client ended while flying |  | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-leave-sq1"></a>leave-sq1<br><a id="run-leave-sq2"></a>leave-sq2<br><a id="run-leave-sq3"></a>leave-sq3 | 2026-12-28 | leaves at ship selection by the menu |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
+| <a id="run-leave-sk1"></a>leave-sk1<br><a id="run-leave-sk2"></a>leave-sk2<br><a id="run-leave-sk3"></a>leave-sk3 | 2026-12-28 | client ended at ship selection |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
+| <a id="run-leave-rq1-again"></a>leave-rq1-again<br><a id="run-leave-rq2-again"></a>leave-rq2-again<br><a id="run-leave-rq3-again"></a>leave-rq3-again | 2026-12-28 | leaves by the menu from the results screen |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Matched | the same but for times |
+| <a id="run-leave-rq1"></a>leave-rq1<br><a id="run-leave-rq2"></a>leave-rq2<br><a id="run-leave-rq3"></a>leave-rq3 | 2026-12-28 | leaves by the menu from the results screen |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Different | score tables, one more death for the leaver, player and score messages the same; fewer repair-list events on ours |
+| <a id="run-leave-rd1"></a>leave-rd1<br><a id="run-leave-rd2"></a>leave-rd2<br><a id="run-leave-rd3"></a>leave-rd3 | 2026-12-28 | client ended as it says it is in the game |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
+| <a id="run-leave-dq1-again"></a>leave-dq1-again<br><a id="run-leave-dq2-again"></a>leave-dq2-again<br><a id="run-leave-dq3-again"></a>leave-dq3-again | 2026-12-28 | leaves by the menu while its ship blows up |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Matched | the same but for times |
+| <a id="run-leave-dq1"></a>leave-dq1<br><a id="run-leave-dq2"></a>leave-dq2<br><a id="run-leave-dq3"></a>leave-dq3 | 2026-12-28 | leaves by the menu while its ship blows up |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Different | player and removal messages the same; no late repair-list events on ours |
+| <a id="run-leave-dk1-again"></a>leave-dk1-again<br><a id="run-leave-dk2-again"></a>leave-dk2-again<br><a id="run-leave-dk4-again"></a>leave-dk4-again<br><a id="run-leave-dk5-again"></a>leave-dk5-again<br><a id="run-leave-dk6-again"></a>leave-dk6-again | 2026-12-28 | client ended while its ship blows up |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Matched | the same but for times |
+| <a id="run-leave-dk3-again"></a>leave-dk3-again | 2026-12-28 | client ended while its ship blows up |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Different | the original listed 3 systems for repair, ours 2 |
+| <a id="run-leave-dk1"></a>leave-dk1<br><a id="run-leave-dk2"></a>leave-dk2<br><a id="run-leave-dk3"></a>leave-dk3 | 2026-12-28 | client ended while its ship blows up |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Different | player message the same; no late repair-list events on ours |
+| <a id="run-leave-ck4"></a>leave-ck4 | 2026-12-28 | client ended while its files are checked |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Matched | messages to both who stay, browser answers, return and player number the same |
+| <a id="run-leave-ck2"></a>leave-ck2<br><a id="run-leave-ck3"></a>leave-ck3 | 2026-12-28 | client ended while its files are checked |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | messages to both who stay, browser answers, return and player number the same |
+| <a id="run-leave-aq1-again"></a>leave-aq1-again<br><a id="run-leave-aq2-again"></a>leave-aq2-again<br><a id="run-leave-aq3-again"></a>leave-aq3-again | 2026-12-28 | leaves by the menu while flying |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Matched | the same but for times |
+| <a id="run-leave-aq1"></a>leave-aq1<br><a id="run-leave-aq2"></a>leave-aq2<br><a id="run-leave-aq3"></a>leave-aq3 | 2026-12-28 | leaves by the menu while flying |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
+| <a id="run-leave-ak1-again"></a>leave-ak1-again<br><a id="run-leave-ak2-again"></a>leave-ak2-again<br><a id="run-leave-ak3-again"></a>leave-ak3-again | 2026-12-28 | client ended while flying |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, ad75c2c | Matched | the same but for times |
+| <a id="run-leave-ak1"></a>leave-ak1<br><a id="run-leave-ak2"></a>leave-ak2<br><a id="run-leave-ak3"></a>leave-ak3 | 2026-12-28 | client ended while flying |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Different | score tables, player messages and score message the same; fewer repair-list events on ours |
 
 ## What changed since
 

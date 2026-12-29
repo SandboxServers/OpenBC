@@ -21,8 +21,6 @@ Scene sense1 2, three pairs: detection within 2400, identification within 1200, 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | Sovereign at distances | sense1 2 8e9e6497 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
-| 2026-12-28 | Sovereign at distances | sense1 2 8e9e6497 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
-| 2026-12-28 | Sovereign at distances | sense1 2 8e9e6497 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-so1-sense1"></a>so1-sense1<br><a id="run-so2-sense1"></a>so2-sense1<br><a id="run-so3-sense1"></a>so3-sense1 | 2026-12-28 | Sovereign at distances | sense1 2 8e9e6497 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |

@@ -23,20 +23,10 @@ All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | kill-limit field: kills, unlimited |  | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: kills, unlimited |  | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: kills, unlimited |  | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: points, limit 2 |  | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: points, limit 2 |  | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: points, limit 2 |  | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: points, unlimited |  | 2b93227 | Matched | fraglimit -2 from both |
-| 2026-12-28 | kill-limit field: points, unlimited |  | 2b93227 | Matched | fraglimit -2 from both |
-| 2026-12-28 | kill-limit field: points, unlimited |  | 2b93227 | Matched | fraglimit -2 from both |
-| 2026-12-28 | Mission5 with a kill and a time limit |  | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
-| 2026-12-28 | Mission5 with a kill and a time limit |  | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
-| 2026-12-28 | Mission5 with a kill and a time limit |  | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
-| 2026-12-28 | kill-limit field: kills, limit 2 |  | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: kills, limit 2 |  | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
-| 2026-12-28 | kill-limit field: kills, limit 2 |  | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-u1-rules"></a>u1-rules<br><a id="run-u2-rules"></a>u2-rules<br><a id="run-u3-rules"></a>u3-rules | 2026-12-28 | kill-limit field: kills, unlimited |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | fraglimit -1 from both; all 17 answers the same |
+| <a id="run-s1-rules"></a>s1-rules<br><a id="run-s2-rules"></a>s2-rules<br><a id="run-s3-rules"></a>s3-rules | 2026-12-28 | kill-limit field: points, limit 2 |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | fraglimit 20000 from both; all 17 answers the same |
+| <a id="run-q10-rules"></a>q10-rules<br><a id="run-q8-rules"></a>q8-rules<br><a id="run-q9-rules"></a>q9-rules | 2026-12-28 | kill-limit field: points, unlimited |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | fraglimit -2 from both |
+| <a id="run-mission5-q1"></a>mission5-q1<br><a id="run-mission5-q2"></a>mission5-q2<br><a id="run-mission5-q3"></a>mission5-q3 | 2026-12-28 | Mission5 with a kill and a time limit |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| <a id="run-k1-rules"></a>k1-rules<br><a id="run-k2-rules"></a>k2-rules<br><a id="run-k3-rules"></a>k3-rules | 2026-12-28 | kill-limit field: kills, limit 2 |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | fraglimit 2 from both; all 17 answers the same |

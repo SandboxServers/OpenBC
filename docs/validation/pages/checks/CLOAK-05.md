@@ -21,8 +21,6 @@ A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire (
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | cloakfire | cloakfire 1 487577e1 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
-| 2026-12-28 | cloakfire | cloakfire 1 487577e1 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
-| 2026-12-28 | cloakfire | cloakfire 1 487577e1 | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-enf1-cloakfire"></a>enf1-cloakfire<br><a id="run-enf3-cloakfire"></a>enf3-cloakfire<br><a id="run-enf5-cloakfire"></a>enf5-cloakfire | 2026-12-28 | cloakfire | cloakfire 1 487577e1 | original 1.1 dedicated server 81d884e1922c | b4d7a10 (eng) d277839d2244 | Inconclusive | Cloaking under torpedo then phaser fire: hull loss alike; the first torpedo arrives as the shields drop, and whether it finds them up differs from run to run |

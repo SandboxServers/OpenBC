@@ -21,8 +21,6 @@ Three pairs: after a quit the two others get message 5 for the one who left; aft
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-roster-o1"></a>roster-o1<br><a id="run-roster-o2"></a>roster-o2<br><a id="run-roster-o3"></a>roster-o3 | 2026-12-28 | three clients, one name twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Matched | 5 after the quit, boot reason 1 after the kill, same receivers and numbers |

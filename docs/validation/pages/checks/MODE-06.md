@@ -21,8 +21,8 @@ Mission5: the starbase stands where the original's does, a late joiner is told o
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 44 against 88. The defender lost none on both |
-| 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 89 against 96. The defender lost none on both |
-| 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | 3a0f51b (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 90 against 91. The defender lost none on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-w2-starbasefires"></a>w2-starbasefires | 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | original 1.1 dedicated server 81d884e1922c | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 44 against 88. The defender lost none on both |
+| <a id="run-w1-starbasefires"></a>w1-starbasefires | 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | original 1.1 dedicated server 81d884e1922c | ab43789 (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 89 against 96. The defender lost none on both |
+| <a id="run-v1-starbasefires"></a>v1-starbasefires | 2026-12-27 | starbasefires | starbasefires 1 f8ac4424 | original 1.1 dedicated server 81d884e1922c | 3a0f51b (mission5) b3c149a722c4 | Inconclusive | Attacker shields lost in 80 s, percent points of six facings, original against ours: 90 against 91. The defender lost none on both |

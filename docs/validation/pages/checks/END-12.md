@@ -21,8 +21,6 @@ Three pairs (wreckmoves 1, read from the logs, not by the grader): full speed ke
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | wreck-moves | wreckmoves 1 fdedcd95 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
-| 2026-12-28 | wreck-moves | wreckmoves 1 fdedcd95 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
-| 2026-12-28 | wreck-moves | wreckmoves 1 fdedcd95 | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-va-wreck-moves"></a>va-wreck-moves<br><a id="run-vb-wreck-moves"></a>vb-wreck-moves<br><a id="run-vc-wreck-moves"></a>vc-wreck-moves | 2026-12-28 | wreck-moves | wreckmoves 1 fdedcd95 | 81d884e1922c | c4715e2 next2 db897f169853 | Inconclusive | A ship destroys itself at full speed in a turn: on both screens the wreck keeps speed (7.4 u/s) and turns at the same rate as on the original until it goes; updates about 4 to 5 a second on both |

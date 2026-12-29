@@ -21,8 +21,6 @@ Flown as scene roster2 2: every weapon group fired, shot on all six faces and th
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-y1-roster2-birdofprey"></a>y1-roster2-birdofprey<br><a id="run-y2-roster2-birdofprey"></a>y2-roster2-birdofprey<br><a id="run-y3-roster2-birdofprey"></a>y3-roster2-birdofprey | 2026-12-28 | roster scene | roster2 3 c59f4eb3 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |

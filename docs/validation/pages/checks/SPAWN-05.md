@@ -27,8 +27,6 @@ Ours did not tell a late joiner of holes in a hull; it does now. In a game the o
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | holes | holes 1 60ac68ff | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
-| 2026-12-27 | holes | holes 1 60ac68ff | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
-| 2026-12-27 | holes | holes 1 60ac68ff | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-h1-holes"></a>h1-holes<br><a id="run-h2-holes"></a>h2-holes<br><a id="run-h3-holes"></a>h3-holes | 2026-12-27 | holes | holes 1 60ac68ff | original 1.1 dedicated server 81d884e1922c | 25b408d (lifecycle) fa08adda0a88 | Inconclusive | Holes told to the joiner: original 36; ours 33 in h3, none counted in h1 and h2 |

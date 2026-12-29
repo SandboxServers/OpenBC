@@ -25,11 +25,9 @@ A changed file in Scripts/Multiplayer (tools/stock_files.py), the original host 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | a changed file in Scripts/Multiplayer |  | work/m1-host, refusal of 0xFF (likely c7d3d8c) | Deviation | refused with 0x22 naming the file, where the original sends its own copy and holds the player out; let in once the file is as it was |
-| 2026-12-28 | a changed file in Scripts/Multiplayer |  | work/m1-host, refusal of 0xFF (likely c7d3d8c) | Deviation | refused with 0x22 naming the file, where the original sends its own copy and holds the player out; let in once the file is as it was |
-| 2026-12-28 | a changed file in Scripts/Multiplayer |  | work/m1-host, refusal of 0xFF (likely c7d3d8c) | Deviation | refused with 0x22 naming the file, where the original sends its own copy and holds the player out; let in once the file is as it was |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-files-multiplayer1"></a>files-multiplayer1<br><a id="run-files-multiplayer2"></a>files-multiplayer2<br><a id="run-files-multiplayer3"></a>files-multiplayer3 | 2026-12-28 | a changed file in Scripts/Multiplayer |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, refusal of 0xFF (likely c7d3d8c) | Deviation | refused with 0x22 naming the file, where the original sends its own copy and holds the player out; let in once the file is as it was |
 
 ## What changed since
 

@@ -25,12 +25,8 @@ Each scene's verdict holds the run, the events, the numbers, the paths of the sh
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | negative control, scene shields | shields 1 aed2a82e | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
-| 2026-12-27 | negative control, built wrong | hull 1 54171094 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| 2026-12-27 | negative control, built wrong | hull 1 54171094 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| 2026-12-27 | negative control, built wrong | hull 1 54171094 | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
-| 2026-12-27 | negative control, the right server | hull 1 54171094 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| 2026-12-27 | negative control, the right server | hull 1 54171094 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| 2026-12-27 | negative control, the right server | hull 1 54171094 | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m0-neg2-shields"></a>m0-neg2-shields | 2026-12-27 | negative control, scene shields | shields 1 aed2a82e | original 1.1 dedicated server 81d884e1922c | 537899a NEGATIVE CONTROL aad9ea434eb8 | Inconclusive | MATCHED although built wrong: the hull was never hit |
+| <a id="run-m0-hneg1-hull"></a>m0-hneg1-hull<br><a id="run-m0-hneg2-hull"></a>m0-hneg2-hull<br><a id="run-m0-hneg3-hull"></a>m0-hneg3-hull | 2026-12-27 | negative control, built wrong | hull 1 54171094 | original 1.1 dedicated server 81d884e1922c | 537899a NEGATIVE CONTROL aad9ea434eb8 | Different | Beta's hull at 88 percent, on the original at 75 to 76 |
+| <a id="run-m0-h1-hull"></a>m0-h1-hull<br><a id="run-m0-h2-hull"></a>m0-h2-hull<br><a id="run-m0-h3-hull"></a>m0-h3-hull | 2026-12-27 | negative control, the right server | hull 1 54171094 | original 1.1 dedicated server 81d884e1922c | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |

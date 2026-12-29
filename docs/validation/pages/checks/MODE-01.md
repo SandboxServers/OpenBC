@@ -21,8 +21,6 @@ Inventory (scripts and language file): the menu lists the folders of Multiplayer
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | mission3-entry | uvn 1 ca6eb8cf | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
-| 2026-12-28 | mission3-entry | uvn 1 ca6eb8cf | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
-| 2026-12-28 | mission3-entry | uvn 1 ca6eb8cf | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-ya-mission3-entry"></a>ya-mission3-entry<br><a id="run-yb-mission3-entry"></a>yb-mission3-entry<br><a id="run-yc-mission3-entry"></a>yc-mission3-entry | 2026-12-28 | mission3-entry | uvn 1 ca6eb8cf | 81d884e1922c | 300dd43 next2 db897f169853 | Inconclusive | Mission3: both enter, one side each, see each other, chat and a death scored as on the original |

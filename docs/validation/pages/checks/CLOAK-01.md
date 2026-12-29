@@ -21,11 +21,7 @@ Engage and disengage with shields up: cloak state the same, in three pairs (scen
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | engaged with shields lowered and raised, asked of a ship without a device | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
-| 2026-12-28 | engaged with shields lowered and raised, asked of a ship without a device | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
-| 2026-12-28 | engaged with shields lowered and raised, asked of a ship without a device | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
-| 2026-12-27 | engage and disengage with shields up | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Cloak state the same |
-| 2026-12-27 | engage and disengage with shields up | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Cloak state the same |
-| 2026-12-27 | engage and disengage with shields up | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | Cloak state the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-cn1-cloaks"></a>cn1-cloaks<br><a id="run-cn2-cloaks"></a>cn2-cloaks<br><a id="run-cn3-cloaks"></a>cn3-cloaks | 2026-12-28 | engaged with shields lowered and raised, asked of a ship without a device | cloaks 3 853399bb | original 1.1 dedicated server 81d884e1922c | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Cloak state and power settings the same on both screens; the Sovereign has no cloak on either |
+| <a id="run-z1-controls"></a>z1-controls<br><a id="run-z2-controls"></a>z2-controls<br><a id="run-z3-controls"></a>z3-controls | 2026-12-27 | engage and disengage with shields up | controls 2 d438f5d5 | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | Cloak state the same |

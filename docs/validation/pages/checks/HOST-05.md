@@ -25,8 +25,6 @@ Every question, with keys alone and together, in three pairs (q8 to q10) of the 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | lobby empty, joining and leaving; names short |  | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| 2026-12-28 | lobby empty, joining and leaving; names short |  | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
-| 2026-12-28 | lobby empty, joining and leaving; names short |  | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-q10-status"></a>q10-status<br><a id="run-q8-status"></a>q8-status<br><a id="run-q9-status"></a>q9-status | 2026-12-28 | lobby empty, joining and leaving; names short |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |

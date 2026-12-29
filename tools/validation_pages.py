@@ -10,7 +10,7 @@ releases.csv and standing.csv; nothing on them is written by hand. standing.csv 
 `tools/evidence holds` said about each closed check when `standing` was last run: by whoever
 joins a pull request, and at a release. A check is
 
-    Final      closed, and confirmed on the last release (releases.csv)
+    Final      closed, and this same claim was confirmed on the last release (releases.csv)
     Prefinal   closed, and it still holds: ready for the next release
     To renew   closed, but code it rests on has changed since it was shown
     otherwise  not final: the proof so far is shown and marked so
@@ -24,6 +24,7 @@ import collections
 import csv
 import datetime
 import glob
+import hashlib
 import io
 import json
 import os
@@ -35,7 +36,7 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RECORDS = os.path.join(ROOT, 'docs', 'validation')
 RELEASES = os.path.join(RECORDS, 'releases.csv')
-COLUMNS = ['release', 'date', 'commit', 'check', 'status', 'standing', 'recorded_proof']
+COLUMNS = ['release', 'date', 'commit', 'check', 'status', 'claim', 'standing', 'recorded_proof']
 STANDING = ['check', 'state', 'commit', 'changes', 'date']
 PAGES = 'pages'
 CLOSED = ('Matched', 'Proven', 'Excluded', 'Deviation')
@@ -125,6 +126,31 @@ def refresh(target='HEAD'):
     return True
 
 
+def claim(check, runs, closure=None):
+    """What a release confirmed, as 12 hex: the check's status, lane, action, grade and source,
+    what its matching runs were flown as and may differ by, and the way it was closed. A check
+    that keeps its number and changes any of these has not been confirmed. Its summary, its
+    evidence and which runs they were may change without the claim changing."""
+    def plain(text):
+        return ' '.join(str(text).split())
+    flown = sorted({(plain(r.get('variant', '')), plain(r.get('tolerance', '')))
+                    for r in runs if r['case_id'] == check['id'] and r['status'] == 'Matched'})
+    said = [plain(check.get(k, '')) for k in ('status', 'lane', 'action', 'grade', 'source')]
+    said += [plain(closure['way']) if closure else '', json.dumps(flown)]
+    return hashlib.sha256('\n'.join(said).encode('utf-8')).hexdigest()[:12]
+
+
+def confirmed(releases, checks, runs, closures):
+    """Check id to its row of the last release, for the claims that are still the same: what
+    state_of takes as released. closures: the rows of closures.csv."""
+    if not releases:
+        return {}
+    latest = releases[-1]['release']
+    closures = {r['id']: r for r in closures}
+    now = {c['id']: claim(c, runs, closures.get(c['id'])) for c in checks}
+    return {r['check']: r for r in releases if r['release'] == latest and now.get(r['check']) == r.get('claim')}
+
+
 def state_of(check, held, released):
     """The word a page leads with. held: check id to its row of standing.csv."""
     status = check['status']
@@ -167,7 +193,28 @@ def cell(text):
     return ' '.join(text.split()).replace('|', '\\|').replace('<', '&lt;')
 
 
-def check_page(check, state, runs, closure, row, release):
+def run_table(runs):
+    """One line for each thing seen, with every run that saw it, each with an address."""
+    keys = ('date', 'variant', 'scene', 'reference_build', 'openbc_build', 'status', 'actual')
+    groups = collections.OrderedDict()
+    for r in sorted(runs, key=lambda r: (r['date'], r['run_id']), reverse=True):
+        groups.setdefault(tuple(r.get(k, '') for k in keys), []).append(r['run_id'])
+    lines = ['| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |',
+             '|---|---|---|---|---|---|---|---|']
+    used = collections.Counter()
+    for seen, ids in groups.items():
+        names = []
+        for run in sorted(ids):
+            anchor = 'run-' + re.sub(r'[^\w.+-]+', '-', run)
+            used[anchor] += 1
+            if used[anchor] > 1:
+                anchor += f'-{used[anchor]}'
+            names.append(f'<a id="{anchor}"></a>{cell(run)}')
+        lines.append('| ' + '<br>'.join(names) + ' | ' + ' | '.join(cell(v) for v in seen) + ' |')
+    return lines
+
+
+def check_page(check, state, runs, closure, row, release, history=()):
     cid, status = check['id'], check['status']
     lines = [f'# {cid}: {cell(check["summary"] or check["action"])}', '',
              f'[All checks](../README.md) > [{cell(check["group"])}](../categories/{slug(check["group"])}.md) > {cid}', '']
@@ -181,8 +228,11 @@ def check_page(check, state, runs, closure, row, release):
         lines += ['> [!WARNING]', f'> **Different. This is not final.** This check was closed as one that '
                   f'{HOW[status]}, but a later flight disagreed.']
     elif state == 'To renew':
-        lines += ['> [!WARNING]', f'> **To renew, not final.** This check {HOW[status]}, but code it rests on has '
-                  'changed since. It is not known to be wrong; it is not confirmed on the current code.']
+        why = {'old': 'code it rests on has changed since',
+               'ground': 'code every game runs through has changed since'}.get(row.get('state'))
+        lines += ['> [!WARNING]', f'> **To renew, not final.** This check {HOW[status]}, but '
+                  + (f'{why}. It is not known to be wrong; it is not confirmed on the current code.' if why else
+                     "we can't confirm it on the current build.")]
     else:
         lines += ['> [!WARNING]', f'> **{state}. This is not final.** {MEANING[state]} '
                   'What follows is the proof so far.']
@@ -196,12 +246,10 @@ def check_page(check, state, runs, closure, row, release):
         if check.get(key):
             lines += [f'**{name}:** {cell(check[key])}', '']
     if runs:
-        lines += ['## Paired runs', '', '| Date | Variant | Scene | OpenBC build | Result | What was seen |',
-                  '|---|---|---|---|---|---|']
-        for r in sorted(runs, key=lambda r: (r['date'], r['run_id']), reverse=True):
-            lines.append('| ' + ' | '.join(cell(r[k]) for k in
-                                           ('date', 'variant', 'scene', 'openbc_build', 'status', 'actual')) + ' |')
-        lines.append('')
+        lines += ['## Paired runs', ''] + run_table(runs) + ['']
+    if history:
+        lines += ['## Releases', ''] + [f'- {cell(r["release"])} ({r["date"]}, commit {r["commit"][:8]}): confirmed as '
+                                        f'{r["status"]}' for r in reversed(history)] + ['']
     if row.get('changes') and state in ('To renew', 'Different'):
         lines += ['## What changed since', ''] + [f'- {cell(c)}' for c in row['changes'].split('; ')] + ['']
     return lines
@@ -221,15 +269,22 @@ def summary_table(rows, first):
     return lines
 
 
+def ready_as(everything):
+    """What "ready" is made of: an exclusion or another way of showing is not a game played."""
+    n = collections.Counter(c['status'] for c, state in everything if state == 'Prefinal')
+    return (f'Of those ready, **{n["Matched"]} match the original in paired games**, {n["Proven"]} are shown another '
+            f'way, {n["Deviation"]} differ on purpose and {n["Excluded"]} are out of reach in multiplayer.')
+
+
 def build(checks, runs, closures, releases, held_rows):
     """The pages: path below docs/validation/pages to its text."""
     held = {r['check']: r for r in held_rows}
+    released = confirmed(releases, checks, runs, closures)
     closures = {r['id']: r for r in closures}
     by_check = collections.defaultdict(list)
     for row in runs:
         by_check[row['case_id']].append(row)
     latest = releases[-1]['release'] if releases else None
-    released = {r['check']: r for r in releases if r['release'] == latest}
     pages = {}
 
     def page(path, lines):
@@ -241,7 +296,8 @@ def build(checks, runs, closures, releases, held_rows):
         state = state_of(check, held, released)
         groups.setdefault(check['group'], []).append((check, state))
         page(f'checks/{cid}.md', check_page(check, state, by_check[cid], closures.get(cid),
-                                             held.get(cid, {}), released.get(cid)))
+                                             held.get(cid, {}), released.get(cid),
+                                             [r for r in releases if r['check'] == cid]))
     for group, items in groups.items():
         lines = [f'# {cell(group)}', '', f'[All checks](../README.md) > {cell(group)}', '']
         lines += summary_table([(group, None, items)], 'Category')
@@ -258,6 +314,7 @@ def build(checks, runs, closures, releases, held_rows):
     lines = ['# Every check, and its proof', '',
              f'**This is not an all-clear:** {unclosed} of {len(everything)} checks are not closed.', '',
              f'{total["Final"]} are final and {total["Prefinal"]} are ready for the next release.', '',
+             *([ready_as(everything), ''] if total['Prefinal'] else []),
              *([f'Whether a result still holds is a **snapshot** of commit {held_rows[0]["commit"][:8]} of {held_rows[0].get("date")}, not of today. '
                 'Code changed since then is not in it until `tools/validation.py standing` runs again.', '']
                if held_rows else []),
@@ -310,7 +367,7 @@ def release_rows(name, commit, date, checks, runs, closures, held):
         proof = closures[c['id']]['way'] if c['id'] in closures else \
             ' '.join(r['run_id'] for r in runs if r['case_id'] == c['id'] and r['status'] == 'Matched')
         rows.append({'release': name, 'date': date, 'commit': commit, 'check': c['id'], 'status': c['status'],
-                     'standing': 'holds', 'recorded_proof': proof})
+                     'claim': claim(c, runs, closures.get(c['id'])), 'standing': 'holds', 'recorded_proof': proof})
     return rows
 
 
@@ -318,12 +375,18 @@ def release(name, drop=()):
     releases = table('releases.csv')
     if any(r['release'] == name for r in releases):
         raise SystemExit(f'release {name} is already recorded')
-    changed = subprocess.run(['git', 'status', '--porcelain', '--', 'src', 'data'], check=True, cwd=ROOT,
+    # everything a verdict rests on
+    rests_on = ['src', 'include', 'data', 'manifests', 'tools', 'Makefile'] + \
+        [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json')]
+    changed = subprocess.run(['git', 'status', '--porcelain', '--', *rests_on], check=True, cwd=ROOT,
                              capture_output=True, text=True).stdout
     if changed:
-        raise SystemExit('uncommitted changes under src/ or data/: a release names the commit it was checked at\n'
+        raise SystemExit('uncommitted changes: a release names the commit it was checked at\n'
                          + changed)
-    if not refresh():
+    # the commit asked about, fixed once: standing.csv may name an older one that said the same
+    commit = subprocess.run(['git', 'rev-parse', '--short=12', 'HEAD'], check=True, cwd=ROOT,
+                            capture_output=True, text=True).stdout.strip()
+    if not refresh(commit):
         raise SystemExit('a release needs what holds reads: run it on the lab PC')
     checks, held_rows = table('checks.csv'), table('standing.csv')
     held = {r['check']: r for r in held_rows}
@@ -333,9 +396,6 @@ def release(name, drop=()):
     if unnamed:
         raise SystemExit('final on the last release and not confirmed now: ' + ', '.join(unnamed)
                          + '\nShow them again, or name each one with --drop.')
-    # the commit asked about now: standing.csv may name an older one that said the same
-    commit = subprocess.run(['git', 'rev-parse', '--short=12', 'HEAD'], check=True, cwd=ROOT,
-                            capture_output=True, text=True).stdout.strip()
     releases += release_rows(name, commit, datetime.date.today().isoformat(), checks, table('runs.csv'),
                              table('closures.csv'), held)
     save(os.path.join(RECORDS, 'releases.csv'), as_csv(COLUMNS, releases))

@@ -21,8 +21,6 @@ Three pairs (tie 1, read from the wire): time runs out with nothing between the 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | tie-on-time | tie 1 4a9425f5 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
-| 2026-12-28 | tie-on-time | tie 1 4a9425f5 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
-| 2026-12-28 | tie-on-time | tie 1 4a9425f5 | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-xa-tie-on-time"></a>xa-tie-on-time<br><a id="run-xb-tie-on-time"></a>xb-tie-on-time<br><a id="run-xc-tie-on-time"></a>xc-tie-on-time | 2026-12-28 | tie-on-time | tie 1 4a9425f5 | 81d884e1922c | 214226a next2 db897f169853 | Inconclusive | Both die in a ram or one does, then the time runs out: the same death messages and the same end (reason: time), no winner named by either. The clock differs as known (END-15) |

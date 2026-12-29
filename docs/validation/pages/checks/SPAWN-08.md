@@ -21,11 +21,8 @@ A newcomer who takes the seat of a player who just left, while that wreck is sti
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | takeoverlate | takeoverlate 1 ea0b09bd | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| 2026-12-28 | takeover | takeover 1 fa8424be | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
-| 2026-12-28 | takeoverlate | takeoverlate 1 ea0b09bd | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| 2026-12-28 | takeover | takeover 1 fa8424be | 35068fb world (bin1) 0ee730a219bd | In progress | both: wreck still there when the newcomer's ship came, and it was never listed |
-| 2026-12-28 | takeoverlate | takeoverlate 1 ea0b09bd | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
-| 2026-12-28 | takeover | takeover 1 fa8424be | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-world-t1-takeoverlate"></a>world-t1-takeoverlate<br><a id="run-world-t2-takeoverlate"></a>world-t2-takeoverlate<br><a id="run-world-t3-takeoverlate"></a>world-t3-takeoverlate | 2026-12-28 | takeoverlate | takeoverlate 1 ea0b09bd | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | In progress | both: listed |
+| <a id="run-world-t1-takeover"></a>world-t1-takeover<br><a id="run-world-t3-takeover"></a>world-t3-takeover | 2026-12-28 | takeover | takeover 1 fa8424be | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | Inconclusive | ours: overlap, never listed; original: wreck gone first, listed. Not alike |
+| <a id="run-world-t2-takeover"></a>world-t2-takeover | 2026-12-28 | takeover | takeover 1 fa8424be | original 1.1 dedicated server 81d884e1922c | 35068fb world (bin1) 0ee730a219bd | In progress | both: wreck still there when the newcomer's ship came, and it was never listed |

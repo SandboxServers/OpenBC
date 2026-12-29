@@ -25,8 +25,6 @@ Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ou
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | host removes a player | hostboot 1 d3a910e4 | work-host-boot-2c001f8a 0d921be6caac | Inconclusive | removal looks the same on both; on coming back ours restores the score; not graded, the PC was busy |
-| 2026-12-29 | host removes a player | hostboot 1 d3a910e4 | work-host-boot-2c001f8a 0d921be6caac | Inconclusive | removal looks the same on both; on coming back ours restores the score; not graded, the PC was busy |
-| 2026-12-29 | host removes a player | hostboot 1 d3a910e4 | work-host-boot-2c001f8a 0d921be6caac | Inconclusive | removal looks the same on both; on coming back ours restores the score; not graded, the PC was busy |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-hostboot-hb1"></a>hostboot-hb1<br><a id="run-hostboot-hb2"></a>hostboot-hb2<br><a id="run-hostboot-hb3"></a>hostboot-hb3 | 2026-12-29 | host removes a player | hostboot 1 d3a910e4 | 81d884e1922c | work-host-boot-2c001f8a 0d921be6caac | Inconclusive | removal looks the same on both; on coming back ours restores the score; not graded, the PC was busy |

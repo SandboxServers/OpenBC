@@ -21,8 +21,6 @@ Flown as scene roster4 2: every weapon group fired, shot on all six faces and th
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | The first volley takes a little more hull than the original in some runs, and a torpedo lands a step early |
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | The first volley takes a little more hull than the original in some runs, and a torpedo lands a step early |
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | The first volley takes a little more hull than the original in some runs, and a torpedo lands a step early |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-y1-roster4-kessokheavy"></a>y1-roster4-kessokheavy<br><a id="run-y2-roster4-kessokheavy"></a>y2-roster4-kessokheavy<br><a id="run-y3-roster4-kessokheavy"></a>y3-roster4-kessokheavy | 2026-12-28 | roster scene | roster4 2 8e3c2486 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | The first volley takes a little more hull than the original in some runs, and a torpedo lands a step early |

@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Evidence and instrumentation](../categories/evidence-and-instrumentation.md) > LAB-11
 
 > [!WARNING]
-> **To renew, not final.** This check is shown another way, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+> **To renew, not final.** This check is shown another way, but code every game runs through has changed since. It is not known to be wrong; it is not confirmed on the current code.
 
 **How it is known:** Measured: counted over many runs.
 
@@ -23,13 +23,13 @@ Original server only, clock helper, windows normal and minimized (fights-2026122
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | time between shots with nothing else on the PC |  | 31c0e1b | Matched | Then three runs with no other fight or build on the PC (alone-0424 r2 and r3, alone-0429 r1; one game left open by another session, not flying): 18 Vor'cha tube intervals, 30.02 to 30.36 s, and the cannon pulses in the same place in the three within 0.10 s. The loaded runs have the same shortest and middle time, and a longer longest one |
-| 2026-12-28 | time between shots of the same weapon under load |  | none, original only | Inconclusive | Vor'cha torpedo tubes 30.01 to 30.04 s in six runs but for first intervals up to 31 s (v1 to v3, a1 to a3), Sovereign tubes 40.2 to 40.9 s in three at 27 (l1 to l3); cannon volleys at the same seconds after the first in all six, within 0.3 s until the torpedoes begin |
-| 2026-12-27 | rams with starts 15 s apart, up to 9 drawn and 7 undrawn fights |  | not applicable | Inconclusive | 10 reports a second, pauses 2.5 s at most; 2 of 24 rams with no hull lost |
-| 2026-12-27 | arcs and ram, six minimized, twelve normal and minimized |  | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
-| 2026-12-27 | arcs and ram, normal and minimized, alone and six at once |  | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-lab11-alone"></a>lab11-alone | 2026-12-28 | time between shots with nothing else on the PC |  | original 1.1 dedicated server 81d884e1922c | 31c0e1b | Matched | Then three runs with no other fight or build on the PC (alone-0424 r2 and r3, alone-0429 r1; one game left open by another session, not flying): 18 Vor'cha tube intervals, 30.02 to 30.36 s, and the cannon pulses in the same place in the three within 0.10 s. The loaded runs have the same shortest and middle time, and a longer longest one |
+| <a id="run-lab11-4"></a>lab11-4 | 2026-12-28 | time between shots of the same weapon under load |  | original 1.1 dedicated server 81d884e1922c | none, original only | Inconclusive | Vor'cha torpedo tubes 30.01 to 30.04 s in six runs but for first intervals up to 31 s (v1 to v3, a1 to a3), Sovereign tubes 40.2 to 40.9 s in three at 27 (l1 to l3); cannon volleys at the same seconds after the first in all six, within 0.3 s until the torpedoes begin |
+| <a id="run-lab11-3"></a>lab11-3 | 2026-12-27 | rams with starts 15 s apart, up to 9 drawn and 7 undrawn fights |  | original 1.1 dedicated server | not applicable | Inconclusive | 10 reports a second, pauses 2.5 s at most; 2 of 24 rams with no hull lost |
+| <a id="run-lab11-2"></a>lab11-2 | 2026-12-27 | arcs and ram, six minimized, twelve normal and minimized |  | original 1.1 dedicated server | not applicable | Inconclusive | Six minimized as alone; at twelve one ram of twelve in each batch with no hull lost, pauses up to 28 s while loading |
+| <a id="run-lab11-1"></a>lab11-1 | 2026-12-27 | arcs and ram, normal and minimized, alone and six at once |  | original 1.1 dedicated server | not applicable | Inconclusive | Alone and six at once normal give the same tick rate, phaser rates and bank starts; ram hulls overlap |
 
 ## What changed since
 

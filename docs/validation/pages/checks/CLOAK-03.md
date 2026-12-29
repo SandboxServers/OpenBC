@@ -21,14 +21,9 @@ Primary fire while cloaked: no shield of the target falls on either, in three pa
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | cloak and decloak while being fired at: shields and hull of the cloaker | decloaks 2 f6902396 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
-| 2026-12-28 | cloak and decloak while being fired at: shields and hull of the cloaker | decloaks 2 f6902396 | 03aafc5 (combat) bc10fda97e33 | Inconclusive | Alpha's hull reads 99.61 where the original's other runs read 98.82 or 100; shields alike |
-| 2026-12-28 | cloak and decloak while being fired at: shields and hull of the cloaker | decloaks 2 f6902396 | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
-| 2026-12-28 | primary fire from the decloak on | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The phasers take the same from the other ship's shield after the decloak |
-| 2026-12-28 | primary fire from the decloak on | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The phasers take the same from the other ship's shield after the decloak |
-| 2026-12-28 | primary fire from the decloak on | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The phasers take the same from the other ship's shield after the decloak |
-| 2026-12-27 | primary fire while cloaked | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |
-| 2026-12-27 | primary fire while cloaked | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |
-| 2026-12-27 | primary fire while cloaked | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-rw1"></a>rw1<br><a id="run-rw3"></a>rw3 | 2026-12-28 | cloak and decloak while being fired at: shields and hull of the cloaker | decloaks 2 f6902396 | original 1.1 dedicated server 81d884e1922c | 03aafc5 (combat) bc10fda97e33 | Matched | The shields go off at the cloak and come back after the decloak alike, and the shots take the same from shields and hull |
+| <a id="run-rw2"></a>rw2 | 2026-12-28 | cloak and decloak while being fired at: shields and hull of the cloaker | decloaks 2 f6902396 | original 1.1 dedicated server 81d884e1922c | 03aafc5 (combat) bc10fda97e33 | Inconclusive | Alpha's hull reads 99.61 where the original's other runs read 98.82 or 100; shields alike |
+| <a id="run-cn1-cloaks"></a>cn1-cloaks<br><a id="run-cn2-cloaks"></a>cn2-cloaks<br><a id="run-cn3-cloaks"></a>cn3-cloaks | 2026-12-28 | primary fire from the decloak on | cloaks 3 853399bb | original 1.1 dedicated server 81d884e1922c | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | The phasers take the same from the other ship's shield after the decloak |
+| <a id="run-z1-controls"></a>z1-controls<br><a id="run-z2-controls"></a>z2-controls<br><a id="run-z3-controls"></a>z3-controls | 2026-12-27 | primary fire while cloaked | controls 2 d438f5d5 | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | No shield of the target falls on either |

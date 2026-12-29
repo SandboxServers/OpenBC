@@ -21,8 +21,6 @@ Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | sliders 0, 50, 100 and 125 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The settings are reported the same |
-| 2026-12-27 | sliders 0, 50, 100 and 125 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The settings are reported the same |
-| 2026-12-27 | sliders 0, 50, 100 and 125 | controls 2 d438f5d5 | 3b2e4b5 (bin25) | Matched | The settings are reported the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-z1-controls"></a>z1-controls<br><a id="run-z2-controls"></a>z2-controls<br><a id="run-z3-controls"></a>z3-controls | 2026-12-27 | sliders 0, 50, 100 and 125 | controls 2 d438f5d5 | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | The settings are reported the same |
