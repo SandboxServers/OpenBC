@@ -95,6 +95,8 @@ class Farm(lane.SchedulerLane):
         self.records, self.paged = threading.Lock(), 0
         self.answered, self.broken, self.fault, self.alarm = time.time(), 0, "", ""
         self.queue = wire.read_json(self.path("queue.json"), {})
+        for record in self.queue.values():
+            record.setdefault("worker", None)   # a run handed in again had none
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
                 record["heard"] = time.time()
@@ -873,7 +875,7 @@ class Farm(lane.SchedulerLane):
             return
         kept = {k: v for k, v in record.items() if k not in
                 ("worker", "heard", "started", "ended", "had", "folders", "slow", "slow by", "grouped")}
-        self.queue[new] = {**kept, "job": {**record["job"], "id": new},
+        self.queue[new] = {**kept, "worker": None, "job": {**record["job"], "id": new},
                            "name": f"{record['name']}-slow{times}", "state": "queued",
                            "rc": None, "note": "", "lost": 0, "slow again": times,
                            "slow of": base, "submitted": int(time.time())}

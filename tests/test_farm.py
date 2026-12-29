@@ -2371,6 +2371,8 @@ def test_load_limits():
             s.again_slow(record["job"]["id"], record)
             record = s.queue.get(f"x-s{n}", record)
         assert sorted(k for k in s.queue if k.startswith("x")) == ["x", "x-s1", "x-s2"]
+        # the fleet's status is still written with a run waiting again
+        assert any(j["id"] == "x-s2" for j in s.status()["jobs"])
         assert s.queue["x-s2"]["state"] == "queued"
         assert s.queue["x-s2"]["name"].endswith("-slow2")
 
