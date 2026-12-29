@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -221,10 +222,41 @@ class Folders(unittest.TestCase):
         for name, at in (('first.log', now), ('console.txt', now + 100)):
             self.write(d, name, '')
             os.utime(os.path.join(d, name), (at, at))
-        (_, seconds, _), = flights.Recordings(self.config).look().values()
-        self.assertAlmostEqual(seconds, 100, delta=5)
-        os.utime(d)                         # as when a file is added after it
-        self.assertAlmostEqual(now, flights.began(d), delta=5)
+        ends = flights.Recordings(self.config).look()
+        (_, seconds, _), = ends.values()
+        if os.name == 'nt' or hasattr(os.stat(d), 'st_birthtime'):
+            self.assertAlmostEqual(seconds, 100, delta=5)
+            os.utime(d)                     # as when a file is added after it
+            self.assertAlmostEqual(now, flights.began(d), delta=5)
+        else:
+            self.assertIsNone(seconds)      # not known, rather than a wrong one
+            self.assertEqual(flights.typical(ends), {})
+
+    def test_a_packed_session_counts_as_a_loose_one(self):
+        ours = ('[00:00:01.000] [x] [net] slot=1 player name: Ann\n[00:00:02.000] [x] [net] slot=1 ship initialized: Vorcha\n'
+                '[00:00:03.000] [x] [combat] Ann fired torpedo\n')
+        seat = '[00:00:02.000] [x] [game] Ann: Vorcha 0x1 at 1 player 2\n[00:00:09.000] [x] [game] Ann: destroyed by player 3\n'
+        board_ = scoreboard.Scoreboard(self.config)
+        for server, name, text in (('ours', 'server.log', ours), ('original', 'seat1-0001.out', seat)):
+            home = os.path.join(self.dir, server)
+            os.makedirs(home)
+            self.write(home, name, text)
+            self.write(home, 'records.zip', 'half an archive')      # still being packed: the loose ones count
+            loose = board_.count(server, home, server)
+            self.assertEqual(loose['n']['flights'], 1)
+            with zipfile.ZipFile(os.path.join(home, 'records.zip'), 'w') as z:
+                z.writestr(name, text)
+                z.writestr('other.txt', 'x')
+            os.remove(os.path.join(home, name))
+            self.assertEqual(scoreboard.Scoreboard(self.config).count(server, home, server), loose)
+            self.write(home, 'records.zip', 'damaged')
+            self.assertIsNone(scoreboard.Scoreboard(self.config).count(server, home, server))
+
+    def test_the_tabs_keep_the_keyboards_place(self):
+        page = flights.read_text(os.path.join(ROOT, 'tools', 'mission_control', 'static', 'app.js'))
+        self.assertIn('data-f="tab:${id}"', page)
+        draw = page[page.index('function draw()'):page.index('function tabs()')]
+        self.assertLess(draw.index('tabs();'), draw.index('?.focus()'))      # focus is given back after they are made
 
     def test_every_part_is_remembered_whatever_another_waits_for(self):
         h = history.History(self.config)

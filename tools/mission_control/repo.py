@@ -79,7 +79,8 @@ def pulls(config):
     repo = config.repo
     fields = 'number,title,state,headRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,' \
              'updatedAt,mergedAt,url,latestReviews'
-    listed = {}                 # all that are open, however many, and some that no longer are
+    # 200 is no limit we could reach: gh wants a number, and a dozen are open at most.
+    listed = {}                 # all that are open, and some that no longer are
     for state, most in (('closed', '15'), ('open', '200')):
         for pr in json.loads(run(['gh', 'pr', 'list', '--state', state, '--limit', most, '--json', fields], repo)):
             listed[pr['number']] = pr
