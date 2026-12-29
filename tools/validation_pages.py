@@ -22,6 +22,7 @@ import argparse
 import collections
 import csv
 import datetime
+import glob
 import io
 import json
 import os
@@ -33,7 +34,7 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RECORDS = os.path.join(ROOT, 'docs', 'validation')
 RELEASES = os.path.join(RECORDS, 'releases.csv')
-COLUMNS = ['release', 'date', 'commit', 'check', 'status', 'standing', 'proof']
+COLUMNS = ['release', 'date', 'commit', 'check', 'status', 'standing', 'recorded_proof']
 STANDING = ['check', 'state', 'commit', 'changes']
 PAGES = 'pages'
 CLOSED = ('Matched', 'Proven', 'Excluded', 'Deviation')
@@ -42,7 +43,7 @@ MEANING = {
     'Final': 'Confirmed on the release named on its page.',
     'Prefinal': 'Closed, and still holds. Ready for the next release.',
     'To renew': 'Closed, but code it rests on has changed. It has to be shown again before a release.',
-    'Different': 'openbc-server is known to differ here.',
+    'Different': 'openbc-server differs here, or a later flight disagreed with the result.',
     'Inconclusive': 'Tried, and the evidence does not settle it.',
     'In progress': 'Part of it is shown. Not final.',
     'Open': 'Not looked at yet.',
@@ -91,8 +92,34 @@ def standing(target='HEAD'):
     return rows
 
 
+def kept_commit(old, new):
+    """The rows to write: the old ones while nothing but the commit differs, so that a commit
+    that changes no result changes no file."""
+    def said(rows):
+        return [(r.get('check'), r.get('state'), r.get('changes')) for r in rows]
+    return old if said(old) == said(new) and all(r.get('commit') for r in old) else new
+
+
+def missing(root=ROOT):
+    """What `evidence holds` reads besides git and the records, and is not here: the lab's
+    recordings and its table of renewals. Without them it knows less."""
+    lab = os.path.join(root, '..', 'OBC-wt-lab', 'build-win')
+    absent = []
+    if not any(glob.glob(os.path.join(top, 'fights-*')) for top in (lab, 'B:/openbc')):
+        absent.append("the lab's recordings")
+    if not os.path.exists(os.path.join(lab, 'shared', 'renewals.tsv')):
+        absent.append('renewals.tsv')
+    return absent
+
+
 def refresh(target='HEAD'):
-    save(os.path.join(RECORDS, 'standing.csv'), as_csv(STANDING, standing(target)))
+    absent = missing()
+    if absent:
+        print(f"standing.csv kept as it is: not on this machine: {', '.join(absent)}")
+        return False
+    rows = kept_commit(table('standing.csv'), standing(target))
+    save(os.path.join(RECORDS, 'standing.csv'), as_csv(STANDING, rows))
+    return True
 
 
 def state_of(check, held, released):
@@ -103,6 +130,8 @@ def state_of(check, held, released):
     # an excluded check rests on no code; code every game runs through differing
     # ('ground') is not enough to call a check ready without a flight
     now = held.get(check['id'], {}).get('state', 'holds' if status == 'Excluded' else 'unknown')
+    if now == 'differs':        # a renewal flight disagreed
+        return 'Different'
     if now != 'holds':
         return 'To renew'
     return 'Final' if check['id'] in released else 'Prefinal'
@@ -145,6 +174,9 @@ def check_page(check, state, runs, closure, row, release):
     elif state == 'Prefinal':
         lines += ['> [!NOTE]', f'> **Prefinal**: this check {HOW[status]}, and the result still holds. '
                   'It is ready for the next release, which makes it final.']
+    elif state == 'Different' and status in CLOSED:
+        lines += ['> [!WARNING]', f'> **Different. This is not final.** This check was closed as one that '
+                  f'{HOW[status]}, but a later flight disagreed.']
     elif state == 'To renew':
         lines += ['> [!WARNING]', f'> **To renew, not final.** This check {HOW[status]}, but code it rests on has '
                   'changed since. It is not known to be wrong; it is not confirmed on the current code.']
@@ -167,7 +199,7 @@ def check_page(check, state, runs, closure, row, release):
             lines.append('| ' + ' | '.join(cell(r[k]) for k in
                                            ('date', 'variant', 'scene', 'openbc_build', 'status', 'actual')) + ' |')
         lines.append('')
-    if row.get('changes') and state == 'To renew':
+    if row.get('changes') and state in ('To renew', 'Different'):
         lines += ['## What changed since', ''] + [f'- {cell(c)}' for c in row['changes'].split('; ')] + ['']
     return lines
 
@@ -222,8 +254,10 @@ def build(checks, runs, closures, releases, held_rows):
     unclosed = sum(1 for c, _ in everything if c['status'] not in CLOSED)
     lines = ['# Every check, and its proof', '',
              f'**This is not an all-clear:** {unclosed} of {len(everything)} checks are not closed.', '',
-             f'{total["Final"]} are final and {total["Prefinal"]} are ready for the next release'
-             + (f', read against commit {held_rows[0]["commit"][:8]}.' if held_rows else '.'),
+             f'{total["Final"]} are final and {total["Prefinal"]} are ready for the next release.', '',
+             *([f'Whether a result still holds is a **snapshot** of commit {held_rows[0]["commit"][:8]}, not of today. '
+                'Code changed since then is not in it until `tools/validation.py report` runs again.', '']
+               if held_rows else []),
              f'The last release with confirmed checks is {latest}.' if latest else
              'There is no release yet, so nothing is final.', '', '| State | Meaning |', '|---|---|']
     lines += [f'| {s} | {MEANING[s]} |' for s in ORDER]
@@ -267,7 +301,13 @@ def release(name, drop=()):
     releases = table('releases.csv')
     if any(r['release'] == name for r in releases):
         raise SystemExit(f'release {name} is already recorded')
-    refresh()
+    changed = subprocess.run(['git', 'status', '--porcelain', '--', 'src', 'data'], check=True, cwd=ROOT,
+                             capture_output=True, text=True).stdout
+    if changed:
+        raise SystemExit('uncommitted changes under src/ or data/: a release names the commit it was checked at\n'
+                         + changed)
+    if not refresh():
+        raise SystemExit('a release needs what holds reads: run it on the lab PC')
     checks, held_rows = table('checks.csv'), table('standing.csv')
     held = {r['check']: r for r in held_rows}
     before = {r['check'] for r in releases if r['release'] == releases[-1]['release']} if releases else set()
@@ -285,7 +325,7 @@ def release(name, drop=()):
         proof = closures[c['id']]['way'] if c['id'] in closures else \
             ' '.join(r['run_id'] for r in runs if r['case_id'] == c['id'] and r['status'] == 'Matched')
         releases.append({'release': name, 'date': date, 'commit': held_rows[0]['commit'] if held_rows else '',
-                         'check': c['id'], 'status': c['status'], 'standing': 'holds', 'proof': proof})
+                         'check': c['id'], 'status': c['status'], 'standing': 'holds', 'recorded_proof': proof})
     save(os.path.join(RECORDS, 'releases.csv'), as_csv(COLUMNS, releases))
     write_pages()
 

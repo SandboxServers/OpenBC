@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
+import validation                   # noqa: E402
 import validation_pages as pages    # noqa: E402
 
 
@@ -20,7 +21,8 @@ def test_states():
     assert pages.state_of(check('In progress'), held('holds'), {}) == 'In progress'
     assert pages.state_of(check('Matched'), held('holds'), {}) == 'Prefinal'
     assert pages.state_of(check('Matched'), held('holds'), {'A-1': {}}) == 'Final'
-    for state in ('ground', 'old', 'differs', 'unknown'):
+    assert pages.state_of(check('Matched'), held('differs'), {'A-1': {}}) == 'Different'
+    for state in ('ground', 'old', 'unknown'):
         assert pages.state_of(check('Matched'), held(state), {}) == 'To renew', state
     assert pages.state_of(check('Matched'), held('old'), {'A-1': {}}) == 'To renew'
     assert pages.state_of(check('Matched'), {}, {}) == 'To renew'
@@ -44,8 +46,35 @@ def test_pages_hide_disk_paths_and_say_how_known():
     assert 'not an all-clear' in made['README.md']
 
 
+def test_a_commit_alone_changes_nothing():
+    old = [{'check': 'A-1', 'state': 'holds', 'commit': 'aaa', 'changes': ''}]
+    new = [dict(old[0], commit='bbb')]
+    assert pages.kept_commit(old, new) is old
+    assert pages.kept_commit(old, [dict(new[0], state='old')])[0]['commit'] == 'bbb'
+    assert pages.kept_commit([], new) is new
+
+
+def test_release_rows():
+    row = {'release': 'v1', 'date': '2027-01-02', 'commit': 'a' * 12, 'check': 'A-1', 'status': 'Matched',
+           'standing': 'holds', 'recorded_proof': 'r1'}
+    checks = [check('Matched'), check('Proven', 'A-2')]
+    assert validation.release_problems([row, dict(row, check='A-2', status='Proven')], checks) == []
+    for bad in ({'check': 'Z-9'}, {'status': 'Open'}, {'standing': 'old'}, {'commit': 'abc'},
+                {'date': 'today'}, {'recorded_proof': ''}):
+        assert len(validation.release_problems([dict(row, **bad)], checks)) == 1, bad
+    assert len(validation.release_problems([row, row], checks)) == 1
+    assert len(validation.release_problems([row, dict(row, check='A-2', commit='b' * 12)], checks)) == 1
+
+
+def test_missing_lab(tmp=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'no-such-root')):
+    assert 'renewals.tsv' in pages.missing(tmp)
+
+
 if __name__ == '__main__':
     test_states()
     test_release_gate()
     test_pages_hide_disk_paths_and_say_how_known()
-    print('3/3 passed')
+    test_a_commit_alone_changes_nothing()
+    test_release_rows()
+    test_missing_lab()
+    print('6/6 passed')

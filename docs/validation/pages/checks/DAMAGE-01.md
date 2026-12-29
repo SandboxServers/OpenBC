@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Hit resolution and destructive geometry](../categories/hit-resolution-and-destructive-geometry.md) > DAMAGE-01
 
 > [!WARNING]
-> **Different. This is not final.** openbc-server is known to differ here. What follows is the proof so far.
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
 **How it is known:** Measured in paired games, not complete.
 
@@ -35,3 +35,10 @@ Hull falls as on the original. In the match, 29 s into the second attack, the wa
 | 2026-12-27 | g-mates replayed with old and finer hull shapes |  | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
 | 2026-12-27 | Sovereign from behind, next round |  | before b143b03 | Inconclusive | 2071 points against 1790 for the kill in the next round |
 | 2026-12-27 | Sovereign from behind |  | before b143b03 | Inconclusive | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
+
+## What changed since
+
+- 3cd2dc4 Team games: nobody gets a kill for a self-destruct
+- fe7caec Finer hull shapes, so that shots reach the systems inside
+- 3b2e4b5 Hit ships where the original hits them
+- 03100bf WIP: shields from the measured box, contact by the original's solid (not yet built)
