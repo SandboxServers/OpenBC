@@ -22,6 +22,11 @@ const ASK = {'REPAIR-02': ['Do the repair crews agree?', 'More parts are damaged
   'JOIN-22': ['Do you keep your score when you come back?', 'You score, leave, and join again under the same name.'],
   'HOST-10': ['Do unusual names work?', 'Names with spaces and accents, and very long ones.'], 'HOST-11': ['Does the password keep strangers out?', 'A missing, a wrong and a right password.'],
   'END-16': ['Does a round end properly on the clock?', 'The time runs out and the next round begins.'], 'END-17': ['Can you join between rounds?', 'One round is over and the next is starting.'],
+  'HOST-02': ['Does the server use the port you give it?', 'The default one, another one, and one that is taken.'], 'HOST-09': ['What does the server list say during a match?', 'Empty, flying, full, and after the round.'],
+  'JOIN-06': ['What if a player changed the ship files?', 'Changed, missing and extra files.'], 'JOIN-08': ['What if a game says “ready” late, or twice?', 'Others join in the meantime.'],
+  'JOIN-09': ['Can you join while the results are shown?', 'The round is over, and somebody knocks.'], 'JOIN-13': ['Can a banned player get back in?', 'A ban by address, by part of an address, and by name.'],
+  'JOIN-20': ['What if your multiplayer scripts were changed?', 'The original offers its own copy. Can we?'], 'END-03': ['Can you still hurt a dying ship?', 'She is lost, she is burning, and somebody keeps firing.'],
+  'END-15': ['When does the first clock start?', 'With the server, or with the first player?'],
   'DAMAGE-01': ['Does a hit damage the same spot?', 'Shots at the middle, the edges and the engines of a ship.']};
 const PLAIN = {Open: 'Waiting to be tested', 'In progress': 'Testing under way', Matched: 'Agreed in the tests shown', Proven: 'The evidence met this check’s requirements', Excluded: 'Outside this project’s scope',
   Deviation: 'Deliberately different', Different: 'The results differed', Inconclusive: 'We need more evidence'};
