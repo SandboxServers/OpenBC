@@ -273,6 +273,14 @@ def test_player_name():
     assert name(b"[General Options]\r\n", "Beta").endswith(head + ours)
 
 
+def test_names():
+    """A player the scene names has to be in the lists under that name."""
+    scene = scenes.SCENES["shields"][0]
+    ace = changed(SHIELDS, lambda s: s.update(players=s["players"].replace("Beta", "Ace")))
+    assert stock_controls.invalid(SHIELDS, scene) is None
+    assert "Beta never appears" in stock_controls.invalid(ace, scene)
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -1103,6 +1111,7 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_names()
     test_confirm_readings()
     results.append(True)
 
