@@ -163,6 +163,12 @@ bool bot_ship_volley_ready(const bot_ship_t *s);
 /* How far a ship's hull reaches, about, for telling when two touch. */
 f32 bot_hull_reach(const bc_ship_class_t *cls);
 
+/* Where a ship of this reach is to appear when it was to appear at start: there, unless
+ * that is within a station's hull or too close to it. Then straight outward from the
+ * station, to where it is clear of the hull and of every other ship. */
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count);
+
 /* 0x15 message reporting that this ship was hit. A stock client reports only
  * its own ship and gives the other one as 0, even when it rammed a player.
  * points is 1, or 2 for a hull that touches in two places. */
