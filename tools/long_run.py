@@ -70,10 +70,20 @@ APART = 10              # seconds between first joins: at once, the original's s
 RETURN = 20             # seconds at least before anybody is back from the same address: within
                         # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
+TOW = 8          # orders in a row it wants the tractor beam: about a minute
+EMPTY = 3000     # a backup battery under this has run out (the smallest holds 40,000)
+SOAK = 40        # orders at most it stays cloaked to run a battery empty: about five minutes
 SPECIES = 15            # ships an original client can take: not the freighter, the 16th
 # What has a power slider; a ship that lacks one says so and nothing happens.
 SLIDERS = ("Phasers", "Disruptor_Cannons", "Compressors", "Torpedoes", "Impulse_Engines",
            "Warp_Engines", "Shield_Generator", "Sensor_Array", "Tractors")
+
+
+def run_out(said):
+    """The answer to "battery" (main, backup): is the backup used up?  The game drops the
+    cloak with a little left, and it then stays there."""
+    levels = said.split()
+    return len(levels) == 2 and levels[1].isdigit() and int(levels[1]) < EMPTY
 
 
 class Tail:
@@ -252,10 +262,13 @@ class Original:
 class Watcher:
     """One stock client in a seat, holding still."""
 
+    soak = ()           # what is left of running its battery empty under the cloak
+
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
                  address="127.0.0.20", at="0 90 0", copy="client"):
         self.slot = None
-        self.cloaked = self.towing = False
+        self.cloaked = False
+        self.towing = 0                         # orders the tractor beam stays wanted
         self.heard, self.since = None, None     # the last message from the server, and when
         if a.slots and name == "Watcher":
             sys.path.insert(0, a.slots)
@@ -312,30 +325,53 @@ class Watcher:
         """One new order, as a captain of no great subtlety would give it."""
         how = chance.choices(("attack", "phasers", "torpedoes", "hold"),
                              (55, 15, 10, 20))[0]
+        if self.soak and self._soak_on(chance):
+            return
+        target = chance.choice(captains + ["nearest"])
+        if self.towing:             # the beam holds only near and in the arc: stay on them
+            how, target = "attack", "nearest"
         # Holding its course at full speed is its way of breaking off.
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
         # And one thing done by hand; what was switched on is mostly switched off again.
         what = chance.random()
-        if how == "hold":           # one deed an order, and this one's must be the speed
+        if self.towing:             # pressed again each order, then let go
+            self.towing -= 1
+            deed = "tow 1" if self.towing else "tow 0"
+        elif how == "hold":         # one deed an order, and this one's must be the speed
             deed = f"fly {speed}"
         elif self.cloaked and what < 0.4:
             deed, self.cloaked = "cloak 0", False
-        elif self.towing and what < 0.6:
-            deed, self.towing = "tow 0", False
         elif what < 0.12:
             deed, self.cloaked = "cloak 1", True
         elif what < 0.22:
-            deed, self.towing = "tow 1", True
+            deed, self.towing = "tow 1", TOW
         elif what < 0.45:
             deed = f"power {chance.choice(SLIDERS)} {chance.randrange(0, 126, 25)}"
         elif what < 0.50:
             deed = f"phasers {chance.randrange(3)}"
+        elif what > 0.985:          # everything up and cloaked until a battery runs out
+            self.soak = [f"power {s} 125" for s in SLIDERS] + ["cloak 1"] + ["battery"] * SOAK
+            deed = "battery"
         else:
             deed = f"fly {speed}"
         self.game.acts += 1
-        self.game.order(do=how, target=chance.choice(captains + ["nearest"]),
+        self.game.order(do=how, target=target,
                         ship=chance.randint(1, SPECIES),
                         act=f"{self.game.acts} {deed}")
+
+    def _soak_on(self, chance):
+        """The next step of running the battery empty; False when that is over."""
+        last = self.game.last("act")        # what it answered: words, then the result
+        words, said = (last[3], last[4]) if last and len(last) > 4 else ("", "")
+        if said in ("no ship", "no cloak") or words == "battery" and run_out(said):
+            self.soak = ()
+            return False
+        deed, self.soak = self.soak[0], self.soak[1:]
+        self.cloaked = self.cloaked or deed == "cloak 1"
+        self.game.acts += 1
+        self.game.order(do="hold", target="nearest", ship=chance.randint(1, SPECIES),
+                        act=f"{self.game.acts} {deed}")
+        return True
 
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
