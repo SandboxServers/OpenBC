@@ -35,6 +35,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
+from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
@@ -852,25 +853,6 @@ ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
-
-
-# The stock game's marks, as every recording of it has them: the compiled scripts, and
-# stbc.exe of the clients and of the original server.
-STOCK_MARKS = {"client_scripts": "f50bcc0f219d", "client_build": "81d884e1922c",
-               "reference_build": "81d884e1922c"}
-
-
-def modded(about):
-    """The mod a run was flown with, None for the stock game: by the "mod" its record names,
-    else by a game file that is not the stock one, so that a run nobody labelled is still no
-    stock run. Such a run says nothing about the stock game."""
-    if about.get("mod"):
-        return str(about["mod"])
-    for key, stock in STOCK_MARKS.items():
-        value = about.get(key)
-        if known(value) and any(x != stock for x in str(value).split()):
-            return f"not named (its {key} is {value}, not the stock {stock})"
-    return None
 
 
 def said(run, key):
@@ -1868,11 +1850,6 @@ def silent_at_alert_0(about):
     shields went off at alert 0; on every other it sometimes does (original-defects.md).
     Scenes with an alert order are compared within one kind."""
     return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
-
-
-def known(value):
-    """Whether a fact of run.json is there: "None" is a digest of nothing."""
-    return value not in (None, "") and "None" not in str(value).split()
 
 
 # One run of ours that differs may differ by chance: an original held against the other
