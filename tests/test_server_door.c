@@ -19,6 +19,7 @@
 
 #define SD_SERVER_PORT test_part_port(29985)
 #define SD_PORT        ((u16)test_part_port(29986))
+#define SD_LAN_PORT    test_part_port(29987)
 #define SD_MANIFEST    "tests/fixtures/manifest.json"
 #define SD_GAME_DIR    "tests/fixtures/"
 
@@ -702,32 +703,52 @@ done:
     close_server();
 }
 
-/* Whether nobody on this machine holds the LAN query port. */
-static bool lan_port_free(void)
+/* Whether a server answers a LAN query sent to this port. It is asked for as long
+ * as the harness waits for a server, or for a second when no answer is expected. */
+static bool answers_on(u16 port, int tries)
 {
+    const bc_addr_t at = { htonl(0x7F000001), htons(port) };
+    const u8 query[] = "\\status\\";
+    u8 buf[512];
+    bc_addr_t from;
     bc_socket_t s;
-    if (!bc_socket_open_at(&s, htonl(0x7F000001), BC_GAMESPY_QUERY_PORT))
-        return false;
+    bool said = false;
+    if (!bc_socket_open(&s, 0)) return false;
+    for (int i = 0; i < tries && !said; i++) {
+        bc_socket_send(&s, &at, query, sizeof(query) - 1);
+        Sleep(100);
+        said = bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0;
+    }
     bc_socket_close(&s);
-    return true;
+    return said;
 }
 
-/* A server told --no-lan leaves port 6500 to another. Says nothing where some other
- * program already has the port. */
+/* --no-lan leaves the LAN query port to others. Tried on a port of this test's own
+ * (--lan-port), as other servers on the machine may hold 6500. */
 TEST(no_lan_leaves_the_query_port_alone)
 {
     bc_test_server_t srv;
+    bc_socket_t mine;
+    char number[8];
     memset(&srv, 0, sizeof(srv));
     CHECK(bc_net_init());
-    if (!lan_port_free()) {
-        printf("(port %d is taken, not tried) ", BC_GAMESPY_QUERY_PORT);
-        goto done;
-    }
-    g_test_server_args[0] = "--no-lan";
+    snprintf(number, sizeof(number), "%d", SD_LAN_PORT);
+    g_test_server_args[0] = "--lan-port";
+    g_test_server_args[1] = number;
+
+    g_test_server_lan = true;       /* without the flag it is answered there */
     CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
-    CHECK(lan_port_free());
+    CHECK(answers_on((u16)SD_LAN_PORT, 50));
+    test_server_stop(&srv);
+
+    g_test_server_lan = false;      /* with it the port stays free for another */
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(bc_socket_open_at(&mine, htonl(0x7F000001), (u16)SD_LAN_PORT));
+    bc_socket_close(&mine);
+    CHECK(!answers_on((u16)SD_LAN_PORT, 10));
 done:
-    g_test_server_args[0] = NULL;
+    g_test_server_lan = false;
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
     test_server_stop(&srv);
     bc_net_shutdown();
 }

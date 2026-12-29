@@ -134,8 +134,9 @@ static int run_session(bool telemetry, const char *out)
 {
     char port[8];
     snprintf(port, sizeof(port), "%d", TICK_PORT);
-    char *args[24] = { "openbc-server", "--no-master", "--no-checksum", "-p", port, "-q", "--no-log-file" };
-    int n = 7;
+    char *args[24] = { "openbc-server", "--no-master", "--no-checksum", "-p", port, "-q", "--no-log-file",
+                       "--no-lan" };
+    int n = 8;
     if (telemetry) {
         args[n++] = "--telemetry";
         args[n++] = "file:" OUT_FILE;

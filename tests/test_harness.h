@@ -148,6 +148,10 @@ static const char *g_test_server_mission = NULL;
 /* More arguments for the next servers, up to the first NULL. */
 static const char *g_test_server_args[8];
 
+/* The next servers open the LAN query socket. They do not by default: tests run
+ * side by side, and there is one port 6500 on a machine. */
+static bool g_test_server_lan = false;
+
 /* Start server with manifest for real checksum validation. */
 static bool test_server_start(bc_test_server_t *srv, u16 port,
                                const char *manifest_path)
@@ -160,8 +164,9 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u%s.log"
-             " --no-master --bind 127.0.0.1 -p %u%s%s",
+             " --no-master --bind 127.0.0.1 -p %u%s%s%s",
              manifest_path, port, test_part_tag(), port,
+             g_test_server_lan ? "" : " --no-lan",
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
     for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
@@ -199,6 +204,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
         const char *args[24] = { "build/openbc-server", "-vv", "--log-file", arg_logfile,
                                  "--no-master", "--bind", "127.0.0.1", "-p", arg_port };
         int n = 9;
+        if (!g_test_server_lan) args[n++] = "--no-lan";
         if (manifest_path) {
             args[n++] = "--manifest";
             args[n++] = manifest_path;
