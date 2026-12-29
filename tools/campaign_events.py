@@ -67,6 +67,9 @@ class Count:
                         if name in known:
                             fresh.append((number, t))
                     left += [t for number in players if number not in now]
+                    for number, name in players.items():
+                        if number not in now:       # its cloak ends unsaid
+                            cloaked.pop(name, None)
                 players = now
                 known.update((name, number) for number, name in now.items())
             elif kind in ("size", "radius") and len(p) > 5:
@@ -84,6 +87,7 @@ class Count:
                     n["together"] += died is not None and t - died <= AT_ONCE
                     died = t
                     lost[name] = (ship, size)
+                    cloaked.pop(name, None)
                 elif not is_dead and name in lost and ship != lost[name][0] and size:
                     n["new_class"] += lost.pop(name)[1] not in (None, size)
                 dead[ship] = is_dead
@@ -103,7 +107,7 @@ class Count:
             elif kind == "gear" and len(p) > 4:
                 name = p[3]
                 gear = dict(x.split("=", 1) for x in p[4].split(" ") if "=" in x)
-                if gear.get("cloak", "0")[0] == "1":
+                if "1" in gear.get("cloak", "0000")[1:3]:     # asking is not enough
                     if name not in cloaked:
                         cloaked[name] = t
                         n["cloaks"] += 1
