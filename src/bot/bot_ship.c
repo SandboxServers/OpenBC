@@ -15,12 +15,11 @@
 
 #define COLLISION_CLASS_ID 0x00008124
 #define COLLISION_EVENT  0x00800050
-#define CONTACT_DISTANCE 180     /* of 255; stock head-on reports: 172-218 */
+#define CONTACT_DISTANCE 180     /* of 255, for a ship whose hull is not surveyed */
 /* An original Akira and Galaxy touch, bow to stern, 5.5 apart: hulls are that much
  * smaller than the spheres around them. */
 #define HULL_PART        0.77f
 #define CONTACT_SLACK    0.5f
-#define PUSH_HALF_LIFE   1.0f    /* seconds for a push to fade by half */
 #define CIRCLE_RADIUS    40.0f
 #define COME_GAP         8.0f    /* space left between hulls */
 #define ATTACK_GAP       25.0f
@@ -322,8 +321,14 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
 
+    /* A push is speed the engines did not ask for, and they take it back as they take
+     * any other change: at their acceleration, or a drift's slowing without them. */
     s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->push, dt));
-    s->push = bc_vec3_scale(s->push, powf(0.5f, dt / PUSH_HALF_LIFE));
+    f32 engines = bot_ship_engines(s);
+    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    f32 size = bc_vec3_len(s->push);
+    s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
+                          : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
 typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
@@ -331,12 +336,13 @@ typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
 /* Do the two meet, and where, as a direction from this ship? The other's place is a
  * little uncertain: ships that were touching are not taken apart for a small gap. */
 static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
-                             bool touching, bc_vec3_t *toward)
+                             bool touching, bc_vec3_t *toward, f32 *far)
 {
     bc_vec3_t way = bc_vec3_sub(other->pos, s->st.pos);
     f32 dist = bc_vec3_len(way);
     *toward = dist > 0.01f ? bc_vec3_scale(way, 1.0f / dist)
                            : bc_vec3_scale(s->st.up, -1.0f);
+    *far = s->cls->radius * (f32)CONTACT_DISTANCE / 255.0f;
     if (!other->cls || !other->cls->hull.known || !s->cls->hull.known) {
         f32 reach = bot_hull_reach(s->cls) + other->radius;
         if (dist <= reach) return MEETING;
@@ -348,7 +354,10 @@ static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
     bc_vec3_t point;
     if (bc_hulls_touch(&own, &its, &point)) {
         bc_vec3_t at = bc_vec3_sub(point, s->st.pos);
-        if (bc_vec3_len(at) > 0.01f) *toward = bc_vec3_normalize(at);
+        if (bc_vec3_len(at) > 0.01f) {
+            *toward = bc_vec3_normalize(at);
+            *far = bc_vec3_len(at);
+        }
         return MEETING;
     }
     if (!touching) return APART;
@@ -362,7 +371,8 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     bc_vec3_t apart = bc_vec3_sub(s->st.pos, other->pos);
     f32 dist = bc_vec3_len(apart);
     bc_vec3_t toward;
-    bot_contact_t now = contact(s, other, *touching, &toward);
+    f32 far;
+    bot_contact_t now = contact(s, other, *touching, &toward, &far);
     if (now == APART) *touching = false;
     if (now != MEETING) return false;
 
@@ -385,6 +395,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     s->push = bc_vec3_add(s->push, change);
     hit->force = s->cls->mass * bc_vec3_len(change);
     hit->toward = toward;
+    hit->reach = far;
     return true;
 }
 
@@ -407,6 +418,9 @@ int bot_build_collision(const bot_ship_t *s, const bot_impact_t *hit, int points
               bc_buf_write_u8(&b, (u8)points);
     /* Two points lie to either side of the line between the ships. */
     bc_vec3_t side = bc_vec3_cross(hit->toward, s->st.up);
+    /* The point goes out as a direction and a part of the ship's radius. */
+    f32 part = s->cls->radius > 0.0f ? hit->reach / s->cls->radius * 255.0f : 0.0f;
+    u8 reach = (u8)fminf(fmaxf(part + 0.5f, 1.0f), 255.0f);
     for (int i = 0; i < points; i++) {
         f32 off = points < 2 ? 0.0f : i == 0 ? 0.3f : -0.3f;
         bc_vec3_t at = bc_vec3_normalize(
@@ -415,7 +429,7 @@ int bot_build_collision(const bot_ship_t *s, const bot_impact_t *hit, int points
         i8 y = (i8)(bc_vec3_dot(at, s->st.fwd) * 126.0f);
         i8 z = (i8)(bc_vec3_dot(at, s->st.up) * 126.0f);
         ok = ok && bc_buf_write_u8(&b, (u8)x) && bc_buf_write_u8(&b, (u8)y) &&
-             bc_buf_write_u8(&b, (u8)z) && bc_buf_write_u8(&b, CONTACT_DISTANCE);
+             bc_buf_write_u8(&b, (u8)z) && bc_buf_write_u8(&b, reach);
     }
     ok = ok && bc_buf_write_f32(&b, hit->force);
     return ok ? (int)b.pos : -1;
