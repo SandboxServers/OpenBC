@@ -1176,6 +1176,17 @@ def test_modded_jobs_stay_apart():
         assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
+def test_one_port_check_beside_an_ordinary_fight():
+    """A join or host check is weighed against what flies, fights without a mark too."""
+    with Round() as r:
+        r.join()
+        check = {**JOB, "runner": "check", "mark": "join 2"}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": {**JOB, "mark": ""}}
+        assert r.farm.room("kitchen", check)[0]
+        r.farm.queue["b"] = {"state": "leased", "worker": "kitchen", "job": check}
+        assert not r.farm.room("kitchen", check)[0]
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:
