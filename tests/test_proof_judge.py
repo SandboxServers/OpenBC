@@ -57,6 +57,23 @@ def test_quiet_drawn():
                                       "halt ms": {"alpha": 900}}, run)
         put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t1001\n" * 40)
         assert grader.drawn_baseline(about, run) is None
+        # a log that ends before the scene, or one without halts, tells nothing
+        low = {**about, "halt ms": {"alpha": 100}}
+        for text in ("9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 5,
+                     "9000\t1\t0\n" + "1000\t60\t0\n" * 40):
+            put("alpha.frames", text)
+            assert grader.step_halts(run) is None
+            assert grader.drawn_baseline(low, run) is None
+        # but a game told to leave has to reach only that far
+        put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 15)
+        assert grader.step_halts(run) is None
+        put("alpha.log", "0\t109.0\tstate\tstarted\n1\t123.0\tact\tquit\tdone\n")
+        assert grader.step_halts(run) == {"alpha": 16}
+        put("alpha.log", "0\t109.0\tstate\tstarted\n")
+        # nor does one game's log for two games
+        put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 40)
+        assert grader.drawn_baseline(low, run)
+        assert grader.drawn_baseline({**low, "halt ms": {"alpha": 16, "beta": 16}}, run) is None
 
 
 def test_untrusted_runs_do_not_count():

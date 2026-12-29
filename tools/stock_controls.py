@@ -1694,15 +1694,24 @@ def step_halts(folder):
             lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
         try:
             with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
-                at = float(f.readline().split("\t")[1]) - lines[0][0] / 1000
+                first = f.readline()
+                at = float(first.split("\t")[1]) - lines[0][0] / 1000
+                # A game the scene tells to leave has nothing to tell from then on.
+                until = ended
+                for row in (x.rstrip("\r\n").split("\t") for x in f):
+                    if row[2:4] == ["act", "quit"]:
+                        until = min(ended, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
-        worst = 0
+        worst, last = None, at
         for i, line in enumerate(lines):
             end = at + line[0] / 1000
             if i >= LOADING and len(line) > 6 and end > began and at < ended:
-                worst = max(worst, line[6])
-            at = end
+                worst = line[6] if worst is None else max(worst, line[6])
+            at = last = end
+        # A log that stops before the scene does says nothing of the rest of it.
+        if worst is None or last < until - 1.0:
+            return None
         found[game] = worst
     return found or None
 
@@ -1735,9 +1744,12 @@ def drawn_baseline(about, folder=None):
     quiet = isinstance(beside, int) and beside <= QUIET_BESIDE
     if quiet:
         halts, where = whole, "the whole flight"
-        if not joining_measured(scene):
-            inside = step_halts(folder) if folder else None
-            halts, where = list((inside or {}).values()), "the scene's steps"
+        if folder and not joining_measured(scene):
+            inside = step_halts(folder) or {}
+            timed = {g for g, h in (about.get("halt ms") or {}).items() if h is not None}
+            if not inside or not timed <= set(inside):
+                return None         # a game's steps cannot be told of
+            halts, where = list(inside.values()), "the scene's steps"
         if halts and max(halts) <= DRAWN_HALT_MS:
             named = ", over 500: name it with the proof" if max(halts) > HALT_MS else ""
             return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}"
