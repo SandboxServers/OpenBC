@@ -58,7 +58,8 @@ ORDERS = (".pause", ".priority", ".again")
 
 
 SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
-PICTURES = 0.95 * 64        # a drawn game below this in its middle second did not keep up
+PICTURES = 55       # a drawn game below this in its middle second did not keep up:
+                    # good originals show 59 and more, runs that failed mostly under 40
 
 
 def too_slow(job, about):
