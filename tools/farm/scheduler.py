@@ -547,6 +547,14 @@ class Farm(lane.SchedulerLane):
                 machine["asked"] = int(now)
             if worker in self.paused():
                 free = {False: 0, True: 0, "bots": 0}
+            # caps.json, read as it is now: {machine: {"undrawn": n, "drawn": n}}, fewer at
+            # once than it asks for, without touching the machine.
+            caps = wire.read_json(os.path.join(self.folder, "caps.json"), {}).get(worker, {})
+            for drawn, word in ((False, "undrawn"), (True, "drawn")):
+                if word in caps:
+                    flying = sum(r["state"] == "leased" and r["worker"] == worker
+                                 and wire.kind_of(r["job"]) is drawn for r in self.queue.values())
+                    free[drawn] = max(0, min(free[drawn], caps[word] - flying))
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             # A fight at speed costs what three do: the worker counts it as one.

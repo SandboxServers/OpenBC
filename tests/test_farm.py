@@ -1142,6 +1142,21 @@ def test_lab_roots():
         assert w.lab_folder(40) == w.path("labs", "stock-lab40")
 
 
+def test_caps():
+    """A machine asks for more than caps.json allows it and gets what that says."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.submit({"speed": 2}, {"scene": "arcs"}, {"scene": "ram"}, {"scene": "deaths"})
+        w = worker.Worker(folder)
+        w.config.update(slots=8)
+        wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 1}})
+        w.once()
+        assert len(w.running) == 1, list(w.running)
+        for record in w.running.values():
+            record["stop"].set()
+            record["thread"].join(30)
+
+
 def test_desktop_script_order():
     """What runs as administrator runs from a folder nobody else can write to."""
     with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:
