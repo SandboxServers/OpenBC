@@ -50,7 +50,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
          "join", "collisions", "draws", "apart", "dialog",
          "shots")
 g_dOrders = {}
@@ -246,8 +246,9 @@ def Start(pTopWindow):
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
     pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
-    App.g_kEventManager.AddBroadcastPythonFuncHandler(
-        App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
+    if Order("bare", "0") != "1":
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(
+            App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
     AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
 
 
@@ -303,15 +304,25 @@ def Begin(pTopWindow, pOldEvent):
     pTopWindow.CallNextHandler(pOldEvent)
 
 
+# A bare host, to see how the game does with as little of this file in it as can be:
+# once it hosts, nothing more is read, asked of the game or written.
+g_bDone = 0
+
+
 def Tick(pObject, pEvent):
-    global g_iTicks
+    global g_iTicks, g_bDone
+    if g_bDone:
+        pObject.CallNextHandler(pEvent)
+        return
     g_iTicks = g_iTicks + 1
     try:
         if g_iTicks % 10 == 0:
             ReadOrders()
             Hush()
         Pilot()
-        if g_iTicks % 10 == 0 or Order("often", "0") == "1":
+        if Order("bare", "0") == "1" and g_sState == "hosting":
+            g_bDone = 1
+        elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
     except:
         Error()
@@ -488,9 +499,10 @@ def Pilot():
         Joined("in")
 
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
-        Guard(pMenus)
-        import MissionLib
-        GuardDamage(MissionLib.GetMission())
+        if Order("bare", "0") != "1":
+            Guard(pMenus)
+            import MissionLib
+            GuardDamage(MissionLib.GetMission())
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)

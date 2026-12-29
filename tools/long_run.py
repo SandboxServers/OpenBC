@@ -194,11 +194,23 @@ class Original:
 
     def __init__(self, a, path):
         os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
+        orders = dict(system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1,
+                      frags=-1, survey=0)
+        kept = dict(os.environ)
+        if a.bare:
+            # Drawn, the clocks its own, the pilot only as far as starting the game. The
+            # launcher stays: its DLL then only keeps the game's packets on this PC.
+            os.environ.pop("OPENBC_NO_DRAW", None)
+            os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
+            orders["bare"] = 1
         self.game = stock_lab.dedi(
-            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"),
-            system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1, frags=-1, survey=0)
+            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"), **orders)
         self.game.together = [self.game]
-        self.game.__enter__()
+        try:
+            self.game.__enter__()
+        finally:
+            os.environ.clear()
+            os.environ.update(kept)
         self.game.doing("long run", "ORIGINAL")
         if not self.game.state("hosting", 120):
             self.game.__exit__()
@@ -237,7 +249,7 @@ class Watcher:
     """One stock client in a seat, holding still."""
 
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
-                 address="127.0.0.20", at="0 90 0"):
+                 address="127.0.0.20", at="0 90 0", copy="client"):
         self.slot = None
         self.cloaked = self.towing = False
         self.heard, self.since = None, None     # the last message from the server, and when
@@ -246,19 +258,20 @@ class Watcher:
             import fightslots
             self.slot = (fightslots, fightslots.take(undrawn=True))
         try:
-            self._start(a, path, number, lab, name, address, at)
+            self._start(a, path, number, lab, name, address, at, copy)
         except BaseException:
             self.give_back()
             raise
 
-    def _start(self, a, path, number, lab, name, address, at):
+    def _start(self, a, path, number, lab, name, address, at, copy):
         os.environ["OPENBC_NO_DRAW"] = "64"
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         os.environ["OPENBC_GAME_ADDRESS"] = address
         stock_lab.MINIMIZE = True
         self.game = stock_lab.client(
             lab or a.watch, path(f"{name.lower()}{number if number > 1 else ''}.log"),
-            os.path.join(a.bin, "openbc-play.exe"), name=name, ship=3, at=at, do="hold")
+            os.path.join(a.bin, "openbc-play.exe"), name=name, copy=copy,
+            ship=3, at=at, do="hold")
         self.game.together = [self.game]
         self.game.__enter__()
         try:
@@ -347,6 +360,8 @@ def parser():
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
     ap.add_argument("--second", metavar="LAB")
+    ap.add_argument("--bare", action="store_true",
+                    help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
     ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
