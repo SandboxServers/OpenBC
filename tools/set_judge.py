@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Ours against the original, one scene, as two sets of runs.
+
+    python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
+
+One run is held against the original's runs by stock_controls.py: what at least two of
+them showed is within their spread. That alone lets through a thing the original does in
+some of its runs and ours in none, since each run of ours looks like some original. So
+over the whole set it is also asked how often: of every event, and of every number whose
+originals fall into two clear groups (Fisher's exact test, both counts written out).
+Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
+many readings a few fall under it by chance. Else, where the original itself does both
+and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
+
+Whether a client at alert 0 tells the others that its shields went down goes by the
+machine it runs on (docs/protocol, original-defects). So a scene with an alert order is
+UNDECIDED unless both sets hold the same kinds of machine.
+"""
+import collections
+import contextlib
+import io
+import math
+import os
+import sys
+
+import group_judge
+import scenes
+import stock_controls as grader
+
+ALPHA = 0.05
+LEAST = 12      # runs a side before "as often" is taken for an answer
+NUMBERS = ("hull", "shield", "system", "points")
+# On this Windows the client never sent the switch; on every other it sometimes does.
+SILENT_AT_ALERT_0 = "Windows-10-"
+
+MATCHED, DIFFERENT, UNDECIDED = grader.MATCHED, grader.DIFFERENT, "UNDECIDED"
+NO_COMPARISON = grader.NO_COMPARISON
+
+
+def fisher(k1, n1, k2, n2):
+    """Two-sided p of k1 in n1 against k2 in n2: how likely a split at least as unlikely
+    as this one, with these totals, by chance."""
+    k, n = k1 + k2, n1 + n2
+    def ways(x):
+        return math.comb(n1, x) * math.comb(n2, k - x)
+    seen = ways(k1)
+    return sum(ways(x) for x in range(max(0, k - n2), min(k, n1) + 1)
+               if ways(x) <= seen) / math.comb(n, k)
+
+
+def shares(theirs, ours, tolerance):
+    """[(what, k1, n1, k2, n2)] of all that the original does only some of the time.
+    theirs and ours are [{name: (kind, value)}], one per run (group_judge.values_of)."""
+    out = []
+    for name in sorted({name for run in theirs for name in run}):
+        a = [run[name] for run in theirs if name in run]
+        b = [run[name] for run in ours if name in run]
+        if not a or not b:
+            continue
+        if name.endswith("' happened"):
+            k1 = sum(value == "True" for _, value in a)
+            if 0 < k1 < len(a):
+                out.append((name, k1, len(a), sum(v == "True" for _, v in b), len(b)))
+        elif a[0][0] in NUMBERS:
+            room = tolerance.get(a[0][0], tolerance.get("hull", 0)
+                                 if a[0][0] == "system" else 0)
+            groups = grader.grouped([value for _, value in a], room)
+            if len(groups) != 2 or min(map(len, groups)) < 2:
+                continue
+            low = groups[0]
+            k2 = sum(low[0] - room <= value <= low[-1] + room for _, value in b)
+            out.append((f"{name} is {low[0]} to {low[-1]}", len(low), len(a), k2, len(b)))
+    return out
+
+
+def often(theirs, ours, tolerance):
+    """(lines that differ, lines that are undecided) by how often things happen."""
+    differs, open_ = [], []
+    for name, k1, n1, k2, n2 in shares(theirs, ours, tolerance):
+        p = fisher(k1, n1, k2, n2)
+        line = f"{name}: original {k1} of {n1}, ours {k2} of {n2}, p {p:.3f}"
+        if p < ALPHA:
+            differs.append(line)
+        elif min(n1, n2) < LEAST:
+            open_.append(line)
+    return differs, open_
+
+
+def word_of(verdicts, differs, open_):
+    """The set's word, from the runs' verdicts and how often things happened."""
+    n = collections.Counter(verdicts)
+    if n[NO_COMPARISON] == len(verdicts):
+        return NO_COMPARISON
+    if n[DIFFERENT] >= 2 or differs:
+        return DIFFERENT
+    if n[DIFFERENT] or n[grader.TO_CONFIRM] > len(verdicts) / 4 or open_:
+        return UNDECIDED
+    return MATCHED if n[MATCHED] >= len(verdicts) / 2 else UNDECIDED
+
+
+def judge(originals, ours, one_run=12):
+    """(word, runs' verdicts, readings of the runs that did not match, lines differing by
+    share, lines undecided by share) of good runs' folders. One run is held against
+    at most one_run originals; how often is counted over all of them."""
+    verdicts, seen = [], collections.Counter()
+    ref = originals[:one_run]
+    for i, run in enumerate(ours):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdict = grader.compare(ref[0], run, ref[1:], None, False,
+                                     [x for j, x in enumerate(ours) if j != i])
+        verdicts.append(verdict)
+        if verdict != MATCHED:
+            step, lines = "", []
+            for line in out.getvalue().splitlines():
+                if line.startswith(("DIFFERS", "TO BE", "NO COMPARISON")):
+                    step = line.strip()[:90]
+                elif line.startswith("          ") and "(unclear)" not in line \
+                        and verdict in (DIFFERENT, grader.TO_CONFIRM):
+                    lines.append(step + " | " + line.strip()[:150])
+            if verdict == NO_COMPARISON:
+                lines = [x.strip()[:200] for x in out.getvalue().splitlines()
+                         if "NO COMPARISON" in x][:1]
+            seen.update(set(lines[:6]))
+    loaded = [[grader.load(f) for f in side] for side in (originals, ours)]
+    scene = scenes.find(loaded[0][0][1]["scene"])
+    values = [[group_judge.values_of(steps, about, scene, folder)
+               for (steps, about), folder in zip(side, folders)]
+              for side, folders in zip(loaded, (originals, ours))]
+    differs, open_ = often(*values, scene.get("tolerance", {}))
+    word = word_of(verdicts, differs, open_)
+    mixed = mixed_machines(scene, *[[about for _, about in side] for side in loaded])
+    if mixed:
+        word, open_ = UNDECIDED, [mixed] + open_
+    return (word, verdicts, seen.most_common(4), differs, open_)
+
+
+def mixed_machines(scene, theirs, ours):
+    """Why the two sets cannot be told apart by this scene, None if they can. theirs and
+    ours are the runs' run.json."""
+    if not any("alert" in rule["do"].split() for rule in scene["steps"]):
+        return None
+    systems = [{str((about.get("machine info") or {}).get("system")) for about in side}
+               for side in (theirs, ours)]
+    kinds = [{name.startswith(SILENT_AT_ALERT_0) for name in side} for side in systems]
+    if len(kinds[0]) == len(kinds[1]) == 1 and kinds[0] == kinds[1]:
+        return None
+    return ("an alert order, and not one kind of machine on both sides: original "
+            f"{sorted(systems[0])}, ours {sorted(systems[1])}")
+
+
+def good(folders):
+    """The runs that count: neither spoiled, nor flown by a machine not judged for it,
+    nor outside their limit, nor invalid."""
+    out = []
+    for folder in folders:
+        steps, about = grader.load(folder)
+        if about and steps and not about.get("spoiled") and not grader.untrusted(about, folder) \
+                and not grader.outside_limit(about) \
+                and not grader.invalid(steps, scenes.find(about["scene"]), False):
+            out.append(folder)
+        else:
+            print(f"left out: {os.path.basename(folder)}")
+    return out
+
+
+def main():
+    args = sys.argv[1:]
+    if "--against" not in args:
+        sys.exit(__doc__)
+    cut = args.index("--against")
+    originals, ours = good(args[:cut]), good(args[cut + 1:])
+    if not originals or not ours:
+        sys.exit("no good runs on one side")
+    word, verdicts, seen, differs, open_ = judge(originals, ours)
+    for line, n in seen:
+        print(f"{n}x {line}")
+    for line in differs:
+        print(f"differs by how often: {line}")
+    for line in open_:
+        print(f"undecided by how often: {line}")
+    print(f"{word}: {len(originals)} originals, {len(ours)} ours, "
+          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items()))
+
+
+if __name__ == "__main__":
+    main()

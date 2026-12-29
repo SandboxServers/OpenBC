@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """tools/proof_judge.py: what counts towards a proof, and the drawn baseline rule."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -18,7 +20,7 @@ def test_drawn_baseline():
     assert grader.drawn_baseline({**about, "halt ms": {"alpha": grader.HALT_MS + 1}}) is None
     assert grader.drawn_baseline({**about, "halt ms": {}}) is None
     assert grader.untrusted(about) is None
-    for change in ({"pictures": {"alpha": 40.0}}, {"pictures": None}, {"machine": "laptop"},
+    for change in ({"pictures": {"alpha": 40.0}}, {"pictures": None}, {"machine": "attic"},
                    {"no_draw": "64"}, {"speed": "4"}, {"spoiled": "x"}):
         assert grader.drawn_baseline({**about, **change}) is None, change
         assert grader.untrusted({**about, **change}), change
@@ -55,6 +57,23 @@ def test_quiet_drawn():
                                       "halt ms": {"alpha": 900}}, run)
         put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t1001\n" * 40)
         assert grader.drawn_baseline(about, run) is None
+        # a log that ends before the scene, or one without halts, tells nothing
+        low = {**about, "halt ms": {"alpha": 100}}
+        for text in ("9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 5,
+                     "9000\t1\t0\n" + "1000\t60\t0\n" * 40):
+            put("alpha.frames", text)
+            assert grader.step_halts(run) is None
+            assert grader.drawn_baseline(low, run) is None
+        # but a game told to leave has to reach only that far
+        put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 15)
+        assert grader.step_halts(run) is None
+        put("alpha.log", "0\t109.0\tstate\tstarted\n1\t123.0\tact\tquit\tdone\n")
+        assert grader.step_halts(run) == {"alpha": 16}
+        put("alpha.log", "0\t109.0\tstate\tstarted\n")
+        # nor does one game's log for two games
+        put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 40)
+        assert grader.drawn_baseline(low, run)
+        assert grader.drawn_baseline({**low, "halt ms": {"alpha": 16, "beta": 16}}, run) is None
 
 
 def test_untrusted_runs_do_not_count():
@@ -70,6 +89,48 @@ def test_untrusted_runs_do_not_count():
         assert "not judged" in bad[0] and "no steps" in bad[1], bad
 
 
+def test_only_matched_proves(monkeypatched=None):
+    real = grader.compare
+    try:
+        for verdicts, word in (((grader.MATCHED,) * 3, "PROVEN"),
+                               ((grader.INCONCLUSIVE,) * 3, "UNDECIDED"),
+                               ((grader.MATCHED, grader.TO_CONFIRM, grader.MATCHED), "UNDECIDED"),
+                               ((grader.MATCHED, grader.DIFFERENT, grader.MATCHED), "NOT PROVEN")):
+            said = iter(verdicts)
+            grader.compare = lambda *a, **k: next(said)
+            assert proof_judge.judge(["a", "b", "c"], ["d", "e", "f"])[0] == word, verdicts
+    finally:
+        grader.compare = real
+
+
+def test_drawn_rule_over_trust():
+    about = {"machine": "this-pc", "no_draw": None, "speed": None, "scene": "nosuch 1 0",
+             "machine trusted": True, "pictures": {"alpha": 64.0},
+             "halt ms": {"alpha": grader.DRAWN_HALT_MS + 1}, "fights beside": 2}
+    assert proof_judge.outside_drawn_rule(about, None)
+    assert proof_judge.outside_drawn_rule({**about, "halt ms": {"alpha": 100}}, None) is None
+    assert proof_judge.outside_drawn_rule({**about, "no_draw": "64"}, None) is None
+
+
+def test_untrusted_is_refused():
+    """compare() takes no run of a machine not judged, as first, further or confirming."""
+    with tempfile.TemporaryDirectory() as root:
+        runs = []
+        for n in range(3):
+            runs.append(os.path.join(root, str(n)))
+            os.mkdir(runs[n])
+            with open(os.path.join(runs[n], "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]" + " " * n)
+            with open(os.path.join(runs[n], "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"scene": "late 1 0", "machine": "attic", "speed": None,
+                           "machine trusted": n != 1}, f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdict = grader.compare(runs[0], runs[1], [runs[2]])
+        assert verdict == grader.NO_COMPARISON and "not judged" in out.getvalue()
+        assert "not judged" in grader.unfit([{}], {"machine trusted": False}, {"steps": []})
+
+
 def test_list():
     with tempfile.TemporaryDirectory() as root:
         path = os.path.join(root, "list")
@@ -82,7 +143,8 @@ def test_list():
 
 
 def main():
-    tests = [test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count, test_list]
+    tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
+             test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count, test_list]
     for test in tests:
         test()
         print("ok  ", test.__name__)
