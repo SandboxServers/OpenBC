@@ -67,27 +67,66 @@ SELECT proc, run, source, server, machine, scene, build, ts AS started, s['binar
 FROM openbc.events
 WHERE event = 'producer.start' AND tier < 2;
 
--- Telemetry about telemetry. Each producer: is it there, what has arrived, what is missing.
--- A producer's rows are numbered from 1 without a gap; seq 0 is the sender's own.
-CREATE OR REPLACE VIEW openbc.producer_health DEFINER = admin SQL SECURITY DEFINER AS
-SELECT run, source, proc,
-       min(ts) AS first_ts, max(ts) AS last_ts,
-       countIf(event = 'telemetry.end') > 0 AS ended,
-       NOT ended AND max(ts) > now() - INTERVAL 20 SECOND AS connected,
-       NOT ended AND NOT connected AS silent,          -- started, never said goodbye
-       uniqExactIf(seq, seq > 0) AS rows_here,
-       max(seq) AS rows_told,
-       rows_told - rows_here AS rows_missing,
-       if(rows_told = 0, 1, rows_here / rows_told) AS reconstructable,
-       argMaxIf(n['lost'], ts, event = 'telemetry.heartbeat') AS lost_at_producer,
-       maxIf(n['ring_peak'] / n['ring_size'], event = 'telemetry.heartbeat') AS ring_worst,
-       argMaxIf(n['ring_peak'] / n['ring_size'], ts, event = 'telemetry.heartbeat') AS ring_now,
-       maxIf(n['lag_ms'], event = 'telemetry.heartbeat') AS delay_worst_ms,
-       argMaxIf(n['lag_ms'], ts, event = 'telemetry.heartbeat') AS delay_now_ms,
-       argMaxIf(n['sent_rows'] / n['seconds'], ts,
-                event = 'telemetry.heartbeat' AND n['seconds'] > 0) AS rows_per_s_in_all
+-- What each producer has sent, by minute: small, so that asking about its health does not go
+-- through every event. Its rows are numbered from 1 without a gap; seq 0 is the sender's own.
+CREATE TABLE IF NOT EXISTS openbc.producer_minute
+(
+    minute     DateTime('UTC'),
+    run        String,
+    source     LowCardinality(String),
+    proc       UInt64,
+    rows       SimpleAggregateFunction(sum, UInt64),
+    max_seq    SimpleAggregateFunction(max, UInt64),
+    first_ts   SimpleAggregateFunction(min, DateTime64(6, 'UTC')),
+    last_ts    SimpleAggregateFunction(max, DateTime64(6, 'UTC')),
+    ended      SimpleAggregateFunction(max, UInt8),
+    lost       SimpleAggregateFunction(max, Float64),     -- as the producer counted, in all
+    ring       SimpleAggregateFunction(max, Float64),     -- fullest share of its buffer
+    delay_ms   SimpleAggregateFunction(max, Float64),     -- oldest event when sent
+    rows_per_s SimpleAggregateFunction(max, Float64)
+)
+ENGINE = AggregatingMergeTree
+PARTITION BY toYYYYMM(minute)
+ORDER BY (run, proc, source, minute);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.producer_minute_fill TO openbc.producer_minute AS
+SELECT toStartOfMinute(ts) AS minute, run, source, proc,
+       countIf(seq > 0) AS rows,
+       max(seq) AS max_seq,
+       min(ts) AS first_ts,
+       max(ts) AS last_ts,
+       max(toUInt8(event = 'telemetry.end')) AS ended,
+       maxIf(n['lost'], event IN ('telemetry.heartbeat', 'telemetry.end')) AS lost,
+       maxIf(n['ring_peak'] / n['ring_size'], event = 'telemetry.heartbeat') AS ring,
+       maxIf(n['lag_ms'], event = 'telemetry.heartbeat') AS delay_ms,
+       maxIf(n['sent_rows'] / n['seconds'],
+             event = 'telemetry.heartbeat' AND n['seconds'] > 0) AS rows_per_s
 FROM openbc.events
 WHERE tier < 2
+GROUP BY minute, run, source, proc;
+
+-- Telemetry about telemetry. Each producer: is it there, what has arrived, what is missing.
+-- "now" is the worst of the last minute heard from.
+CREATE OR REPLACE VIEW openbc.producer_health DEFINER = admin SQL SECURITY DEFINER AS
+SELECT run, source, proc,
+       min(first_ts) AS first_ts, max(last_ts) AS last_ts,
+       max(ended) = 1 AS ended,
+       NOT ended AND last_ts > now() - INTERVAL 20 SECOND AS connected,
+       NOT ended AND NOT connected AS silent,          -- started, never said goodbye
+       sum(rows) AS rows_here,
+       max(max_seq) AS rows_told,
+       greatest(toInt64(rows_told) - toInt64(rows_here), 0) AS rows_missing,
+       if(rows_told = 0, 1, least(rows_here / rows_told, 1)) AS reconstructable,
+       max(lost) AS lost_at_producer,
+       max(ring) AS ring_worst,
+       argMax(ring, minute) AS ring_now,
+       max(delay_ms) AS delay_worst_ms,
+       argMax(delay_ms, minute) AS delay_now_ms,
+       argMax(rows_per_s, minute) AS rows_per_s_in_all
+FROM (SELECT run, source, proc, minute, min(first_ts) AS first_ts, max(last_ts) AS last_ts,
+             max(ended) AS ended, sum(rows) AS rows, max(max_seq) AS max_seq, max(lost) AS lost,
+             max(ring) AS ring, max(delay_ms) AS delay_ms, max(rows_per_s) AS rows_per_s
+      FROM openbc.producer_minute GROUP BY run, source, proc, minute)
 GROUP BY run, source, proc;
 
 -- A flight in openbc.keep is kept whole: every row of it, events and detail alike.
