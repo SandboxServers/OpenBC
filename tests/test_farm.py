@@ -2109,8 +2109,8 @@ def test_load_limits():
             s.again_slow(record["job"]["id"], record)
             record = s.queue.get(f"x-s{n}", record)
         assert sorted(k for k in s.queue if k.startswith("x")) == ["x", "x-s1", "x-s2"]
-        assert s.queue["x-s2"]["state"] == "queued" and s.queue["x-s2"]["name"] == "x-slow1-slow2" \
-            or s.queue["x-s2"]["name"].endswith("-slow2")
+        assert s.queue["x-s2"]["state"] == "queued"
+        assert s.queue["x-s2"]["name"].endswith("-slow2")
 
 
 def test_review_points():
@@ -2155,7 +2155,7 @@ def test_drawing_rule():
 
         def rec(name, scene, server="ours", **more):
             job = {**JOB, "id": name, "draw": True, "scene": scene, "server": server}
-            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "a", "owner": "o",
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "this-pc", "owner": "o",
                              "priority": 0, "group": None, "state": "queued",
                              "worker": None, "rc": None, "note": "", "submitted": 0, **more}
 
@@ -2169,7 +2169,7 @@ def test_drawing_rule():
         assert drawn["p"] == (False, False) and s.queue["p"]["pin"] is None
         assert drawn["w"] == (True, False) and drawn["o"] == (True, False)
         assert [drawn[f"u{n}"] for n in range(5)] == [(True, False)] * 3 + [(False, True)] * 2
-        assert s.next_for("a", (False,))["job"]["id"] == "p", "what waits is not given out"
+        assert s.next_for("this-pc", (False,))["job"]["id"] == "p", "what waits is not given out"
         s.queue["u0"]["state"] = "failed"       # its flight is another's to take
         s.drawing_rule()
         assert s.queue["u3"]["job"]["draw"] and not s.queue["u3"]["held"]
@@ -2245,6 +2245,43 @@ def test_old_queue_and_alarm():
         s.broken, s.fault = scheduler.BROKEN, "a: KeyError('runner')"
         s.watch()
         assert "KeyError" in s.alarm and "ALARM" in report.alarm_line(s.folder)
+
+
+def test_pr240_points():
+    """A spoiled drawn flight does not use up the three; a pin that was asked for stays;
+    a confirmation is not held; a tool is not told what it does not take."""
+    with tempfile.TemporaryDirectory() as t:
+        s = scheduler.Farm(os.path.join(t, "s"), lambda x: None)
+        wire.write_json(s.path("lists.json"), t)
+        with open(os.path.join(t, "undrawn-scenes"), "w", encoding="utf-8") as f:
+            f.write("drain\n")
+
+        def rec(name, scene, pin, **more):
+            job = {**JOB, "id": name, "draw": True, "scene": scene}
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": pin, "owner": "o",
+                             "priority": 0, "group": None, "state": "queued",
+                             "worker": None, "rc": None, "note": "", "submitted": 0, **more}
+
+        for n in range(3):
+            rec(f"d{n}", "controls", None, state="done", slow="too slow")
+        rec("again", "controls", None)
+        rec("asked", "drain", "node1")
+        rec("screen", "drain", "this-pc")
+        s.drawing_rule()
+        assert s.queue["again"]["job"]["draw"] and not s.queue["again"].get("held")
+        assert s.queue["asked"]["pin"] == "node1" and s.queue["screen"]["pin"] is None
+        os.makedirs(os.path.join(t, "out", "r-1-slow1"))
+        with open(os.path.join(t, "out", "r-1-slow1", "compared-renewal.txt"), "w") as f:
+            f.write("TO BE CONFIRMED\n")
+        more = renew.to_confirm(os.path.join(t, "out"), [
+            {"name": "r-1", "job": {**JOB, "id": "r", "draw": True}}])
+        assert len(more) == renew.CONFIRM and all(x["drawn why"] for x in more)
+        tools = os.path.join(t, "tree", "tools")
+        os.makedirs(tools)
+        with open(os.path.join(tools, "stock_join.py"), "w", encoding="utf-8") as f:
+            f.write('ap.add_argument("--minimize")\n')
+        assert raises(farm.client_checks, argparse.Namespace(
+            state=s.folder, bin=t, words=["join 2"], tools=os.path.join(t, "tree")))
 
 
 def test_third_client():
