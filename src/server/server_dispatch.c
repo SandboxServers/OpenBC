@@ -362,9 +362,6 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
     g_gone_damage[target_slot][number] += shields + hull;
 }
 
-/* Why the round that is over ended. */
-static i32 g_end_reason;
-
 static void send_end_game(i32 reason)
 {
     u8 eg[8];
@@ -376,12 +373,25 @@ static void end_game_locked(i32 reason, const char *why)
 {
     if (g_game_ended) return;
     send_end_game(reason);
-    g_end_reason = reason;
     g_game_ended = true;
     g_accept_new_players = false;
     TEL("round.end", -1, TEL_N("reason", reason), TEL_S("why", why ? why : "?"),
         TEL_N("game_time", g_game_time));
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
+}
+
+/* The end, as the original's scripts say it: every time they find reason to, after the
+ * end too (a limit a later kill still finds reached, measured in three runs; the
+ * starbase's loss after the clock ran out, read from Mission5's script). The round stays
+ * over, and the clock to the next round goes on. */
+static void end_or_say_again(i32 reason, const char *why)
+{
+    if (!g_game_ended) {
+        end_game_locked(reason, why);
+        return;
+    }
+    send_end_game(reason);
+    LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
 void bc_check_time_limit(void)
@@ -394,7 +404,7 @@ void bc_check_time_limit(void)
 
 void bc_end_round(i32 reason, const char *why)
 {
-    end_game_locked(reason, why);
+    end_or_say_again(reason, why);
 }
 
 /* --- Friendly-fire tracking (Issue #203) --- */
@@ -458,19 +468,6 @@ bool bc_mission_limit_rules(void)
     return true;
 }
 
-/* A limit a kill has reached. After the end the original's dedicated host says it again
- * at every kill that still finds it reached (measured, three runs): the round stays
- * over, and the clock to the next round goes on. */
-static void end_at_limit(i32 reason, const char *why)
-{
-    if (!g_game_ended) {
-        end_game_locked(reason, why);
-        return;
-    }
-    send_end_game(reason);
-    LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
-}
-
 static void check_limit_after_kill(void)
 {
     if (g_frag_limit <= 0 || bc_server_ships_dying()) return;
@@ -479,7 +476,7 @@ static void check_limit_after_kill(void)
      * only: it has no score limit, and nothing of the attackers counts. */
     if (strstr(g_map_name, "Mission5")) {
         if (g_team_kills[1] >= g_frag_limit)
-            end_at_limit(BC_END_REASON_FRAG_LIMIT, "frag_limit");
+            end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
         return;
     }
 
@@ -516,7 +513,7 @@ static void check_limit_after_kill(void)
 
     if (reached) {
         /* The other missions say "score limit reached" for a limit of kills too. */
-        end_at_limit(BC_END_REASON_SCORE_LIMIT,
+        end_or_say_again(BC_END_REASON_SCORE_LIMIT,
                      g_use_score_limit ? "score_limit" : "frag_limit");
     }
 }
@@ -597,10 +594,9 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
      * scripts stop scoring once they are sent the end, which its dedicated host is not
      * sent: measured of who leaves with a ship (three pairs) and of a torpedo still in
      * the air. Mission5's script is the exception: when the starbase dies it marks the game
-     * over itself, so nothing after that counts. */
-    if (g_game_ended && !g_losing_a_leaver && g_end_reason == BC_END_REASON_STARBASE_DEAD &&
-        strstr(g_map_name, "Mission5"))
-        return;
+     * over itself, whether or not the round had ended before, and from then on counts no
+     * loss at all, of who leaves with a ship neither. */
+    if (g_base_lost) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -627,6 +623,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     }
 
     i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
+    if (base) g_base_lost = true;
     sync_peer_score_slot(victim_slot);
 
     if (gone) {
@@ -1130,6 +1127,7 @@ static void reset_round_for_restart(void)
 
     bc_torpedo_mgr_init(&g_torpedoes);
     memset(g_holes, 0, sizeof(g_holes));
+    g_base_lost = false;
     g_peers.peers[BC_BASE_SLOT].has_ship = false;
     bc_server_ships_start();
 
