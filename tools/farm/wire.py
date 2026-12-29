@@ -3,6 +3,7 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import contextlib
 import glob
 import tempfile
 import hashlib
@@ -213,6 +214,30 @@ def write_bytes(path, data):
 
 def write_json(path, value):
     write_bytes(path, json.dumps(value, indent=1).encode())
+
+
+@contextlib.contextmanager
+def locked(path, wait=30.0):
+    """One writer of a file at a time, across programs: who reads it to write it back
+    holds this meanwhile. A lock older than wait was left by one that died."""
+    lock, until = path + ".lock", time.time() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):     # held, or just being removed
+            try:
+                if time.time() - os.path.getmtime(lock) > wait:
+                    os.remove(lock)
+            except OSError:
+                pass
+            if time.time() > until:
+                raise
+            time.sleep(0.02)
+    try:
+        yield
+    finally:
+        os.remove(lock)
 
 
 def read_json(path, default=None):

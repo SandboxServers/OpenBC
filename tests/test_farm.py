@@ -19,7 +19,8 @@ import zipfile
 import urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
+sys.path[:0] = [os.path.join(ROOT, "tools", "farm"), os.path.join(ROOT, "tools")]
+import bot_fight                # noqa: E402
 import farm         # noqa: E402
 import renew                    # noqa: E402
 import report       # noqa: E402
@@ -2065,6 +2066,37 @@ def test_bot_fight_limits():
             state=r.state, bin=binaries, build="one", against="", against_build="", tag="p",
             seeds="1", out=os.path.join(r.tmp, "out"), count=8, ships="galaxy", seconds=170,
             owner="", priority=0, machine="", wait=False)) in (None, 0)
+
+
+def test_review_points():
+    """A bot that was left outside or dropped out fails its fight; campaign once keeps
+    where records go; two writers of the campaign's settings lose nothing."""
+    said = "[bot] Bot: in game\n[bot] Bot2: in game\n"
+    assert bot_fight.flew(said, 2) == 2 and bot_fight.flew(said, 4) == 2
+    assert bot_fight.flew(said + "[bot] Bot2: closed: server full\n", 2) == 1
+    with tempfile.TemporaryDirectory() as t:
+        path = os.path.join(t, "campaign.json")
+        wire.write_json(path, {"n": 0})
+
+        def add():
+            for _ in range(20):
+                with wire.locked(path):
+                    n = wire.read_json(path)["n"]
+                    time.sleep(0.001)
+                    wire.write_json(path, {"n": n + 1})
+
+        threads = [threading.Thread(target=add) for _ in range(4)]
+        for x in threads:
+            x.start()
+        for x in threads:
+            x.join()
+        assert wire.read_json(path) == {"n": 80} and not os.path.exists(path + ".lock")
+        config = {}
+        args = argparse.Namespace(what="once", out=os.path.join(t, "records"), build="b",
+                                  hosts=["barn"])
+        farm.set_campaign(args, config, {"programs": "p"})
+        assert config["out"] == os.path.abspath(args.out)
+        assert config["hosts"]["barn"]["once"] == {"name": "b", "programs": "p"}
 
 
 def test_third_client():

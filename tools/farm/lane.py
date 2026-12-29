@@ -113,8 +113,14 @@ class SchedulerLane:
             "state": "leased", "worker": worker, "heard": now, "started": int(now),
             "lost": 0, "had": [worker], "rc": None, "note": "", "submitted": int(now)}
         self.save_queue()
-        if host.pop("once", None):
-            wire.write_json(self.path("campaign.json"), config)
+        if "once" in host:      # read anew: farm.py may have written it since
+            path = self.path("campaign.json")
+            with wire.locked(path):
+                now_set = wire.read_json(path, {})
+                theirs = now_set.get("hosts", {}).get(worker, {})
+                if theirs.get("once") == host["once"]:
+                    del theirs["once"]
+                    wire.write_json(path, now_set)
         self.log(f"{job['id']}: session {number} of {build['name']} goes to {worker}")
         return [wire.for_worker(job, said["fields"])], end
 

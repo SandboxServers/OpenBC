@@ -644,8 +644,9 @@ def judge(runs, reference, speed=1):
 def campaign(args):
     """Set what the campaign flies and where; the scheduler reads it at the next poll."""
     path = os.path.join(args.state, "campaign.json")
+    os.makedirs(args.state, exist_ok=True)
     config = wire.read_json(path, {})
-    hosts = config.setdefault("hosts", {})
+    marks = None
     if args.what in ("build", "once"):
         if args.what == "once" and not (args.hosts and args.tools
                                         and all(wire.NAME.fullmatch(x) for x in args.hosts)):
@@ -662,12 +663,29 @@ def campaign(args):
         # What lies with the programs is what they were tried with: it goes before ours.
         files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
         marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
+    # The programs are read above, which takes a while; the settings are held only now.
+    with wire.locked(path):
+        config = wire.read_json(path, {})
+        set_campaign(args, config, marks)
+        if args.what != "status":
+            wire.write_json(path, config)
+    hosts = config.get("hosts", {})
+    print(f"build: {(config.get('build') or {}).get('name', 'none yet')}; on: "
+          + (", ".join(sorted(k for k, v in hosts.items() if v.get("on"))) or "no host"))
+    return 0
+
+
+def set_campaign(args, config, marks):
+    """Change the settings as args say."""
+    hosts = config.setdefault("hosts", {})
+    if args.what in ("build", "once"):
+        if args.out:        # once too: a session without a place for its records never starts
+            config["out"] = os.path.abspath(args.out)
         if args.what == "once":
             for name in args.hosts:
                 hosts.setdefault(name, {})["once"] = {"name": args.build, **marks}
         else:
             config["build"] = {"name": args.build, **marks}
-            config["out"] = os.path.abspath(args.out or config["out"])
     elif args.what in ("start", "stop"):
         if not args.hosts or not all(wire.NAME.fullmatch(x) for x in args.hosts):
             raise ValueError("name the hosts")
@@ -676,11 +694,6 @@ def campaign(args):
             host["on"] = args.what == "start"
             if args.now:
                 host["end"] = int(time.time())
-    if args.what != "status":
-        wire.write_json(path, config)
-    print(f"build: {(config.get('build') or {}).get('name', 'none yet')}; on: "
-          + (", ".join(sorted(k for k, v in hosts.items() if v.get("on"))) or "no host"))
-    return 0
 
 
 def fleet_report(args):
