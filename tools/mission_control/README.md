@@ -30,9 +30,24 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
 | `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
+| `public` | `{"command": [...], "every": 10}`: the command that takes what everybody may see (below) | nothing leaves |
 | `views` | `view.py` files of views not merged yet | none |
 | `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
 | `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
+
+## The page for everybody
+
+`public.py` is a second, small server that can stand on the internet: no sign-in, no action, no way
+back to this PC. The board starts the configured command and writes to its input what a viewer
+without a sign-in sees at home, less the machines' systems and what waits for the owner; the other
+end is `python -m mission_control.public receive --data DIR`. Battles it reads itself from the
+telemetry store beside it. Nothing a session or a person wrote leaves, and no recordings.
+
+    docker build -t openbc-mission -f mission_control/deploy/Dockerfile .      # from tools/
+
+Run it read-only with a volume on `/data` and the store's read-only account on `/run/store.json`,
+publish port 8795 on the loopback only, and put a proxy with https before it that lets through GET
+and HEAD and sets `X-Client-Ip`, which the limit on requests goes by.
 
 ## What it reads
 
@@ -137,7 +152,33 @@ stands outside every function, and changes in different functions that need each
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
 numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
 before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
-`producer_health`, `producers`, `growth` and `kept_check` once a minute.
+`producer_health`, `producers`, `growth`, `kept_check`, `lost_by_session`, `store_forecast` and `store_now` once a minute.
+
+Two things are kept apart: *lost*, dropped for good and reported by the program itself, and *waiting or lost*,
+holes in the numbering. What a sender does when the store gives no answer depends on its build. The one in
+`src/shared/telemetry` tries a batch a few times, then drops it and counts it as lost; nothing of it can be loaded
+later. Builds that keep a file for that case tell so (`spooled_in_all` in their heartbeat): the page shows how many
+rows went there, and they arrive when the file is loaded. A program told to write to a file from the start sends nothing. More than 5 % of either in a flight of the last hour is an
+alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
+
+## Through a player's eyes
+
+On a battle's page, "Seen by" sets what one player saw beside what the server had at the same moment, and says
+whether the server or that player's line was slow just then. Served by `/api/seen?run=RUN&by=SHIP` (`seen.py`).
+
+- Two distances: other ships as the player saw them, and the player's own ship, from where the
+  pilot had it to where the server had it. The second is no fault: the server's copy follows the pilot's, as in the
+  original, so it grows in turns and on changes of speed. Whether the original's is as large is not measured yet.
+- Only our bots tell what they saw, and only the last word they had. A person's game moves ships on between words.
+- Both sides are set beside each other by the machine's clock, so not where bots and server ran on two machines.
+- Where rows are missing on either side nothing is compared: rows that wait in a file would look like lag.
+  Nor from a round's end to the next one's start, when players no longer tell where they are.
+- "Slow" is a tick over 33 ms or a pause over 100 ms; an answer over 150 ms or a message sent again, within the
+  two seconds before. It stands beside the difference and does not prove the cause.
+
+- "Why didn't it fire?" counts when no phaser could: every one asked, the last answer of each a no, for half
+  a second or more, and no gap in the record. A phaser is asked only when the player wants to fire and tells
+  only a changed answer, so the number of rows is not the number of tries. Torpedoes are not in it.
 
 ## Battles
 
@@ -150,7 +191,7 @@ a tick, and each player's line. One that is still being flown is followed as it 
 - A ship its player took along on leaving is not counted as lost.
 - The original server's flights show ships, hull and shields. Hits and losses are "not known" there,
   because its recordings do not tell them yet.
-- Player names need a sign-in.
+- Player names need a sign-in. The front page shows a battle too, from the same source.
 
 ## Who may do what
 
@@ -198,6 +239,33 @@ token, or the id of an earlier request) are not.
 Not on the list, on purpose: merging, deleting recordings, anything on a machine beyond our
 own worker, permission settings. A queue started directly with `pool.py` cannot be cancelled
 or reordered from the page.
+
+## The design
+
+The page is the console of the USS Dauntless, the ship the player commands in the game:
+`static/designs/dauntless.js` and `dauntless.css`. The frame, the front page, the list of
+battles, the log, the guide and the tour are there; every other page is the one from `app.js`,
+`battle.js` and `dolls.js` inside that frame.
+
+It has three displays, TNG, First Contact and Nemesis. They differ in colour and shape only.
+The keys at the top switch, `d` goes to the next one, and the browser remembers it;
+`?era=nemesis` opens one directly. A display is one block of measures and colours at the top of
+the style sheet.
+
+- What a visitor reads is written there; what came of a check never is. The questions put for
+  milestones and checks are `MILE` and `ASK` in `dolls.js`, and their answers come from the
+  records.
+- News changes a page in place (`morph` in `app.js`), so that what is open, marked or in focus stays.
+- Without `dauntless.js` the plain page works by itself, and a test sees to that.
+- The lettering is Antonio, served from here, under the SIL Open Font License (`antonio-OFL.txt`).
+
+Seven other designs came before it (a poster, a flap board, a newspaper, and more). They are in
+the history up to the commit that took them out.
+
+There is also a page for a terminal, a radar of the sessions with flights and machines.
+The terminal needs Rust, reads only what anybody at home may see, and changes nothing:
+
+    cargo run --release --manifest-path tools/mission_control/terminal/Cargo.toml -- 127.0.0.1:8791
 
 ## Tests
 
