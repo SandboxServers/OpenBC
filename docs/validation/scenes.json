@@ -12387,5 +12387,74 @@
     }
    ]
   }
+ ],
+ "probe2": [
+  {
+   "version": 1,
+   "about": "SENSE-03, our captains beside a probe: three captains are in the game and next to the launch point when a Sovereign launches a probe, and two more join while it is there. Nothing is to halt or complain, and the second player's game lists the probe.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0,
+     "senses": 1
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "crowd 3 90 galaxy 0,40,0",
+     "watch": 15,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "probe",
+     "watch": 15,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.4",
+     "watch": 20,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 40,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
