@@ -175,6 +175,13 @@ def of_code(snap, now):
         if failed:
             yield alarm('broken', f'main:{c["sha"]}', f'main is broken at {c["sha"]}',
                         ', '.join(failed[:3]), c['at'], 'builds')
+    for c in (snap.get('clashes') or {}).get('pairs', []):
+        if c['live']:
+            a, b = c['branches']
+            names = [f['name'] for f in c['functions']]
+            yield alarm('watch', f'clash:{a}:{b}', f'{a} and {b} change the same '
+                        + ('function' if len(names) == 1 else f'{len(names)} functions'),
+                        ', '.join(names[:4]) + (' and more' if len(names) > 4 else ''), 0, 'code')
     lanes = snap.get('lanes') or {}
     for h in lanes.get('held', []):
         if h['who'] and now - h['since'] > 2400:

@@ -233,6 +233,18 @@ function waitPanel() {
 const findingsPanel = () => panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
 /* what is still wrong with the server: the differences that repeat, from the Forensics view */
 let causes = null;
+function clashPanel() {
+  const c = S.clashes;
+  if (!c) return panel('', 'Same function, two branches', 'clashes', 'Not read yet.');
+  const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${!p.tried ? 'a trial merge was not possible' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
+    p.functions.map(f => `<p>${esc(f.name)} <span class="faint">${esc(f.file)}</span></p>`).join(''));
+  const live = c.pairs.filter(p => p.live), rest = c.pairs.filter(p => !p.live);
+  return panel('', `Same function, two branches${live.length ? ' · ' + live.length : ''}`, 'clashes',
+    (live.map(row).join('') || '<p>No two branches in work change the same function.</p>')
+    + (rest.length ? det('clash:rest', 'fold', `<span>${rest.length} more with a branch nobody has open</span>`, rest.map(row).join('')) : '')
+    + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}.</p>`);
+}
+
 function wrongPanel() {
   if (!causes) return '';
   const list = causes.causes.filter(c => c.repeats.length);
@@ -441,7 +453,7 @@ const VIEW = {
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
-    return `<div class="grid2"><div class="stack">${panel('', 'Pull requests', 'pulls', pulls)}${panel('', 'Build lanes of this PC', 'lanes', lanes)}</div>
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', 'Build lanes of this PC', 'lanes', lanes)}</div>
       ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only this PC has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },
   progress: () => {
