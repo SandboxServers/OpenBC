@@ -269,9 +269,9 @@ py_val pyi_named(py_vm *vm, py_dict *d, const char *name)
     if (!d->slots) return NUL;
     for (size_t i = 0; i < len; i++) h = (h ^ (u8)name[i]) * 16777619u;
     if (!h) h = 1;
-    (void)vm;
     for (u32 at = h & (d->slots - 1); d->slot[at] >= 0; at = (at + 1) & (d->slots - 1)) {
         const py_entry *e = &d->e[d->slot[at]];
+        pyi_work(vm, 0);
         if (e->key.kind == PY_STR && e->hash == h && STR(e->key)->len == len &&
             !memcmp(STR(e->key)->s, name, len)) return e->value;
     }
@@ -536,6 +536,7 @@ static bool show(py_vm *vm, text *t, py_val v, bool plain)
         const char quote = memchr(STR(v)->s, '\'', STR(v)->len) &&
                            !memchr(STR(v)->s, '"', STR(v)->len) ? '"' : '\'';
         put(vm, t, &quote, 1);
+        pyi_work(vm, (size_t)STR(v)->len * 32);
         for (u32 i = 0; i < STR(v)->len; i++) {
             u8 c = (u8)STR(v)->s[i];
             if (c == (u8)quote || c == '\\') snprintf(buf, sizeof(buf), "\\%c", c);
@@ -561,6 +562,7 @@ static bool show(py_vm *vm, text *t, py_val v, bool plain)
     }
     case PY_DICT: {
         bool first = true;
+        pyi_work(vm, (size_t)DICT(v)->used * sizeof(py_entry));
         puts_to(vm, t, "{");
         vm->nesting++;
         for (int i = 0; i < DICT(v)->used; i++) {

@@ -656,6 +656,56 @@ TEST(scripts_that_mean_harm)
     ASSERT(g_printed > 0 && g_printed < 20000);
 }
 
+/* The steps of one line, after some that make what it needs; 0: it was stopped by them. */
+static u32 cost(const char *before, const char *line)
+{
+    static char text[4000];
+    snprintf(text, sizeof(text), "import string, math\n%s\ndef nothing(): pass\ndef f():\n\t%s\n", before, line);
+    g_file_count = 0;
+    has("main.py", text);
+    has("many.py", "x = 1\n");
+    py_vm *vm = fresh(50000000, 0);
+    py_val m, f, r;
+    u32 steps = 0;
+    if (py_import(vm, "main", &m) && py_get(vm, m, "f", &f)) {
+        if (!py_call(vm, f, NULL, 0, &r)) printf("%s: %s\n", line, py_error(vm));
+        steps = py_steps(vm);
+    } else {
+        printf("%s\n", py_error(vm));
+    }
+    py_free(vm);
+    return steps;
+}
+
+/* Whatever one instruction goes through is paid for. */
+TEST(no_step_does_much_for_nothing)
+{
+    static const struct { const char *before, *line; u32 least; } WORK[] = {
+        { "t = ((),) * 100000", "try: raise 'x'\n\texcept t: pass\n\texcept: pass", 100000 },
+        { "import many\nd = many.__dict__\nfor i in range(20000): d['_%d' % i] = i",
+          "from many import *", 5000 },
+        { "t = (0,) * 100000", "filter(None, t)", 100000 },
+        { "t = (0,) * 100000", "map(callable, t)", 200000 },
+        { "l = [1] * 10000", "l.sort(isinstance)", 10000 },
+        { "t = ('x',)\nfor i in range(20000): t = (t,)", "try: raise t\n\texcept: pass", 20000 },
+        { "d = {}\nfor i in range(20000): d[i] = i\nfor i in range(20000): del d[i]", "str(d)", 2000 },
+        { "s = '\\001' * 100000", "repr(s)", 50000 },
+        { "s = '1' * 100000", "try: float(s)\n\texcept ValueError: pass", 1000 },
+        { "", "try: import nosuch\n\texcept ImportError: pass", 500 },
+        { "", "math.fmod(1e300, 1e-300)", 30 },
+        { "x = 1e300", "x % 1e-300", 30 },
+    };
+    int right = 0, all = (int)(sizeof(WORK) / sizeof(WORK[0]));
+    for (int i = 0; i < all; i++) {
+        u32 steps = cost(WORK[i].before, WORK[i].line);
+        if (steps >= WORK[i].least) right++;
+        else printf("%s takes %u steps\n", WORK[i].line, (unsigned)steps);
+    }
+    ASSERT_EQ_INT(right, all);
+    /* and nothing repeated two thousand million times is nothing at once */
+    ASSERT(cost("", "return '' * 2147483647, () * 2147483647, [] * 2147483647") < 1000);
+}
+
 /* What nobody holds is given back, also in circles, and what a script holds stays. */
 TEST(memory_is_given_back)
 {
@@ -1078,6 +1128,7 @@ TEST_MAIN_BEGIN()
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);
     RUN(scripts_that_mean_harm);
+    RUN(no_step_does_much_for_nothing);
     RUN(memory_is_given_back);
     RUN(things_of_the_host);
     RUN(broken_files_do_no_harm);

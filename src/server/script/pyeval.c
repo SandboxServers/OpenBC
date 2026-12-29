@@ -46,8 +46,10 @@ bool pyi_is_sub(py_vm *vm, const py_class *cls, const py_class *of)
 static bool matches(py_vm *vm, py_val exc, py_val want)
 {
     if (want.kind == PY_TUPLE) {
-        for (int i = 0; i < SEQ(want)->n; i++)
+        for (int i = 0; i < SEQ(want)->n; i++) {
+            pyi_work(vm, 0);
             if (SEQ(want)->v[i].kind != PY_TUPLE && matches(vm, exc, SEQ(want)->v[i])) return true;
+        }
         return false;
     }
     if (exc.kind == PY_CLASS && want.kind == PY_CLASS) return pyi_is_sub(vm, CLS(exc), CLS(want));
@@ -238,6 +240,7 @@ static py_val of_floats(py_vm *vm, int op, double a, double b)
         return b != 0 ? py_float(a / b) : py_raise(vm, "ZeroDivisionError", "float division");
     case MODULO: {
         if (b == 0) return py_raise(vm, "ZeroDivisionError", "float modulo");
+        pyi_work(vm, 2048);                     /* one bit after the other, in some libraries */
         double m = fmod(a, b);
         return py_float(m != 0 && (m < 0) != (b < 0) ? m + b : m);
     }
@@ -253,16 +256,16 @@ static py_val of_floats(py_vm *vm, int op, double a, double b)
 
 static py_val repeated(py_vm *vm, py_val what, i32 times)
 {
-    if (times < 0) times = 0;
     size_t len = what.kind == PY_STR ? STR(what)->len : (size_t)SEQ(what)->n;
-    if (len && (size_t)times > 0x100000 / len) return py_raise(vm, "MemoryError", "too long");
+    if (times < 0 || !len) times = 0;
+    if (times && (size_t)times > 0x100000 / len) return py_raise(vm, "MemoryError", "too long");
     if (what.kind == PY_STR) {
         py_string *s = pyi_str(vm, NULL, len * (size_t)times);
         for (i32 i = 0; i < times; i++) memcpy(s->s + len * (size_t)i, STR(what)->s, len);
         return OBJ(PY_STR, s);
     }
     py_seq *q = pyi_seq(vm, what.kind, NULL, 0);
-    for (i32 i = 0; len && i < times; i++)
+    for (i32 i = 0; i < times; i++)
         for (size_t k = 0; k < len; k++) pyi_add(vm, q, SEQ(what)->v[k]);
     return OBJ(what.kind, q);
 }
@@ -445,6 +448,7 @@ static bool from_import(py_vm *vm, py_val module, py_val name, py_dict *into, py
     if (!strcmp(STR(name)->s, "*")) {
         if (module.kind != PY_MODULE) return true;
         py_dict *d = MOD(module)->dict;
+        pyi_work(vm, (size_t)d->used * sizeof(py_entry));
         for (int i = 0; i < d->used; i++)
             if (d->e[i].key.kind == PY_STR && STR(d->e[i].key)->s[0] != '_' &&
                 !pyi_put(vm, into, d->e[i].key, d->e[i].value)) return false;
@@ -575,6 +579,7 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
             NEED(3);
             py_val dict = POP(), bases = POP(), name = POP();
             bool ok = dict.kind == PY_DICT && bases.kind == PY_TUPLE && name.kind == PY_STR;
+            if (ok) pyi_work(vm, (size_t)SEQ(bases)->n * 64);
             for (int i = 0; ok && i < SEQ(bases)->n; i++) ok = SEQ(bases)->v[i].kind == PY_CLASS;
             if (!ok) { py_raise(vm, "TypeError", "a class can only be made from classes"); why = EXCEPTION; break; }
             py_class *k = pyi_new(vm, PY_CLASS, sizeof(*k));
@@ -719,7 +724,7 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
             if (arg > 3) broken(vm);
             if (arg == 3) sp--;                 /* a traceback */
             py_val value = arg >= 2 ? POP() : NUL, exc = arg ? POP() : NUL;
-            while (exc.kind == PY_TUPLE && SEQ(exc)->n) exc = SEQ(exc)->v[0];
+            while (exc.kind == PY_TUPLE && SEQ(exc)->n) { pyi_work(vm, 0); exc = SEQ(exc)->v[0]; }
             vm->trace[0] = '\0';
             why = EXCEPTION;
             if (exc.kind == PY_INSTANCE) { value = exc; exc = OBJ(PY_CLASS, INST(exc)->cls); }
@@ -798,6 +803,7 @@ py_val pyi_eval(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals,
     if (vm->depth >= PY_DEPTH || had + room > PY_STACK)
         return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
     py_val *fast = vm->stack + had;
+    pyi_work(vm, (size_t)room * sizeof(py_val));
     for (int i = 0; i < room; i++) fast[i] = NUL;
 
     const char *name = c->name->s;
@@ -865,6 +871,7 @@ py_val pyi_apply(py_vm *vm, py_val what, const py_val *arg, int n, const py_val 
         const py_nativef *f = (const py_nativef *)what.u.o;
         if (keys) return py_raise(vm, "TypeError", "%.100s takes no keyword arguments", f->name);
         if (vm->depth >= PY_DEPTH) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
+        pyi_work(vm, 0);
         for (int i = 0; i < n; i++)             /* it may go through a text more than once, */
             if (arg[i].kind == PY_STR) pyi_work(vm, (size_t)STR(arg[i])->len * 4);  /* so four times */
         vm->depth++;

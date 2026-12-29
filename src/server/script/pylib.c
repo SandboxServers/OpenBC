@@ -326,6 +326,8 @@ py_val pyi_type_attr(py_vm *vm, py_val of, const char *name)
 
 /* --- numbers out of text --- */
 
+#define LONGEST 500                             /* some libraries' strtod takes its square */
+
 static py_val to_int(py_vm *vm, py_val v)
 {
     if (v.kind == PY_INT) return v;
@@ -337,6 +339,7 @@ static py_val to_int(py_vm *vm, py_val v)
     if (v.kind == PY_STR) {
         const char *s = STR(v)->s;
         char *end;
+        if (STR(v)->len > LONGEST) return py_raise(vm, "ValueError", "int() of a text that long");
         while (isspace((unsigned char)*s)) s++;
         double d = strtod(s, &end);
         bool plain = end != s && !memchr(s, '.', (size_t)(end - s)) && isfinite(d);
@@ -358,6 +361,7 @@ static py_val to_float(py_vm *vm, py_val v)
     if (v.kind == PY_STR) {
         const char *s = STR(v)->s;
         char *end;
+        if (STR(v)->len > LONGEST) return py_raise(vm, "ValueError", "float() of a text that long");
         while (isspace((unsigned char)*s)) s++;
         bool number = isdigit((unsigned char)*s) || (*s && strchr("+-.", *s));
         for (const char *p = s; *p; p++) if (strchr("xXnNiIpP", *p)) number = false;
@@ -442,6 +446,7 @@ FN(b_divmod)
 /* The items of a sequence, one after the other. False: at its end, or raised. */
 static bool item_of(py_vm *vm, py_val of, int i, py_val *v)
 {
+    pyi_work(vm, 0);
     if (IS_SEQ(of)) { if (i >= SEQ(of)->n) return false; *v = SEQ(of)->v[i]; return true; }
     if (of.kind == PY_STR && i >= (int)STR(of)->len) return false;
     *v = pyi_item(vm, of, py_int(i));
@@ -613,11 +618,13 @@ FN(b_import)
 /* --- modules and their files --- */
 
 #define PY_PATH 448
+#define ASKING (500 * 64)                       /* what it costs to ask the host for a file */
 
 /* Files are asked for by it. A mod may have a space or a dash in one: "Photon 1". */
 bool pyi_is_name(const char *s)
 {
-    size_t len = strlen(s);
+    size_t len = 0;
+    while (len <= 200 && s[len]) len++;
     if (!len || len > 200 || s[0] == '.' || s[len - 1] == '.' || strstr(s, "..")) return false;
     for (; *s; s++) if (!isalnum((unsigned char)*s) && !strchr("_. -", *s)) return false;
     return true;
@@ -633,6 +640,7 @@ static py_code *code_of(py_vm *vm, const char *path, char *found, size_t room)
     snprintf(found, room, "%s.py", path);
     snprintf(compiled, sizeof(compiled), "%s.pyc", path);
     if (!vm->host.read) return NULL;
+    pyi_work(vm, ASKING);
     vm->file[0] = vm->host.read(vm->host.ctx, found, &len[0], &when[0]);
     vm->file[1] = vm->host.read(vm->host.ctx, compiled, &len[1], &when[1]);
     if (!vm->file[0] && !vm->file[1]) return NULL;
@@ -927,7 +935,7 @@ static py_val checked(py_vm *vm, double r)
 MATH1(m_acos, acos(x)) MATH1(m_asin, asin(x)) MATH1(m_atan, atan(x)) MATH1(m_ceil, ceil(x))
 MATH1(m_cos, cos(x)) MATH1(m_exp, exp(x)) MATH1(m_fabs, fabs(x)) MATH1(m_floor, floor(x))
 MATH1(m_log, log(x)) MATH1(m_sin, sin(x)) MATH1(m_sqrt, sqrt(x)) MATH1(m_tan, tan(x))
-MATH2(m_atan2, atan2(x, y)) MATH2(m_fmod, fmod(x, y)) MATH2(m_hypot, hypot(x, y)) MATH2(m_pow, pow(x, y))
+MATH2(m_atan2, atan2(x, y)) MATH2(m_fmod, (pyi_work(vm, 2048), fmod(x, y))) MATH2(m_hypot, hypot(x, y)) MATH2(m_pow, pow(x, y))
 
 /* --- nt: one function --- */
 
@@ -937,6 +945,7 @@ FN(nt_listdir)
     WANT(0, PY_STR);
     const char *path = STR(arg[0])->s;
     const char *names = NULL;
+    pyi_work(vm, ASKING);
     if (vm->host.list && strlen(path) == STR(arg[0])->len && path[0] != '/' && path[0] != '\\' &&
         !strstr(path, "..") && !strchr(path, ':'))
         names = vm->file[0] = vm->host.list(vm->host.ctx, path);
