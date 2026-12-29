@@ -101,6 +101,8 @@ class Judge:
         if not commit:
             return {'state': 'unknown', 'build': None, 'how': how, 'own': [], 'ground': []}
         ships = self.recorded.ships(row)
+        if self.recorded.bot(row):      # the bot's own code then made what was seen
+            judged = [*judged, 'bot']
         state, own, ground = self.against(commit, judged, ships)
         return {'ships': sorted(ships or ()), 'state': state, 'build': commit, 'how': how, 'own': own, 'ground': ground}
 

@@ -11,6 +11,7 @@ import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew        # noqa: E402
+import scatter      # noqa: E402
 import scenes       # noqa: E402
 import verdicts     # noqa: E402
 
@@ -80,6 +81,18 @@ def case_reading():
     kinds = {n: k for k, n, _ in csource.items(COMBAT)}
     assert kinds["SHIELD_STEP"] == "macro" and kinds["shot_t"] == "type", kinds
     assert ("decl", "table") in [(k, n) for k, n, _ in csource.items("static const int table[] = { 1, 2 };")]
+
+
+def case_dispatcher():
+    """A long switch is judged case by case."""
+    text = """void handle_game_message(int n) { int k = n; switch (n) { case CHAT: k++; break;
+    case A: case B: { if (n) { switch (k) { case 1: break; } } break; } default: break; } tail(k); }"""
+    found = {n: b for _, n, b in csource.items(text)}
+    assert set(found) == {"handle_game_message", "handle_game_message: case CHAT",
+                          "handle_game_message: case A B", "handle_game_message: case default"}, set(found)
+    other = {n: b for _, n, b in csource.items(text.replace("k++", "k--"))}
+    assert [n for n in found if found[n] != other[n]] == ["handle_game_message: case CHAT"]
+    assert areas.of_function("handle_game_message: case CHAT", "src/server/server_dispatch.c") == ["chat"]
 
 
 def case_verdicts(repo, base):
@@ -179,6 +192,20 @@ def case_judging(repo, base):
         assert renew.read_table(table)[0]["build"] == "abc"
 
 
+def case_variation():
+    """New against what the others showed, and only the builds closest to the target."""
+    def run(x):
+        return {"hull": ("hull", x), "dead": ("", "False")}
+    reference = [run(x) for x in (50, 51, 52, 53, 54, 55)] * 3
+    same = scatter.against(reference, [run(52)] * 8, {"hull": 0})
+    assert same["runs with new"] == 0 and not same["more often"], same
+    other = scatter.against(reference, [run(20)] * 8, {"hull": 0})
+    assert other["runs with new"] == 8 and other["more often"] and other["bigger"][0]["value"] == "hull", other
+    assert scatter.against(reference, [], {})["more often"] is False
+    runs = [("far",)] * 9 + [("near",)] * 7
+    assert {r[0] for r in scatter.nearest({"far": 9, "near": 1}.get, runs)} == {"near"}
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -201,9 +228,9 @@ def main():
     with tempfile.TemporaryDirectory() as repo:
         git(repo, "init", "-q")
         base = commit(repo, FILES, "base")
-        cases = [(case_reading, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
+        cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
