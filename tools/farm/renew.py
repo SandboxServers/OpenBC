@@ -240,8 +240,8 @@ def round_of(a, commit):
 
     ended = fly(records, a.slots, lambda x: farm.hand_in(a.state, x),
                 lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
-    judged = subprocess.run([sys.executable, "-B", "tools/evidence", "judge", "--json",
-                             plan_file, out], cwd=a.evidence, check=False).returncode
+    judged = subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
+                             "--json", plan_file], cwd=a.evidence, check=False).returncode
     summary = {"commit": commit, "slots": a.slots, "runs": len(records),
                "flew": sum(x["state"] == "done" for x in ended.values()),
                "minutes": round((time.time() - began) / 60, 1), "judge rc": judged}
