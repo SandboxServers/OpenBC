@@ -259,7 +259,15 @@ def breaking_off_is_at_full_speed():
             return False
         deeds.append(given["act"])
     deeds = [d.split(" ", 1)[1] for d in deeds]
-    return deeds == ["tow 1"] * long_run.TOW + ["tow 0"] and not watcher.towing
+    if deeds != ["tow 1"] * long_run.TOW + ["tow 0"] or watcher.towing:
+        return False
+    # In a siege the starbase stays the target, also when the tow is ordered from outside.
+    watcher.siege, watcher.towing = True, long_run.TOW
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        if watcher.game.given["target"] != "Starbase":
+            return False
+    return True
 
 
 def a_server_nobody_can_watch_is_not_called_frozen():
@@ -401,6 +409,16 @@ def a_battery_is_run_empty_under_the_cloak():
             and count.n["emptied"] == 1)
 
 
+def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
+    a = argparse.Namespace(siege=True, seed=1)
+    attacker = long_run.captain_flying(a, 0, 1)
+    defender = long_run.captain_flying(a, 3, 1)
+    a.siege = False
+    return (attacker[-2:] == ("--weapons", "full") and "Starbase" in attacker
+            and defender[0] == "--mind" == long_run.captain_flying(a, 0, 1)[0]
+            and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
+
+
 def a_change_of_sides_is_seen():
     def row(t, *fields):
         return "\t".join(["1", str(t), *fields])
@@ -495,6 +513,8 @@ def main():
              a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a siege fires all it has, and no limit is -1",
+             a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:

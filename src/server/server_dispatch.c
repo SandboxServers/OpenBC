@@ -1444,6 +1444,13 @@ static void note_tractor_stop(int peer_slot)
     LOG_INFO("combat", "%s releases the tractor beam", peer_name(peer_slot));
 }
 
+void bc_let_go_beams(int slot)
+{
+    if (!g_peers.peers[slot].has_ship) return;
+    bc_phaser_aim_at(slot, -1);
+    note_tractor_stop(slot);
+}
+
 typedef struct { int holder_slot; i32 target_id; } tractor_line_t;
 
 /* Another ship in the way ends a beam for as long as it is there. */

@@ -83,7 +83,11 @@ def flew(pilot_log, name):
     """Game seconds this copy was flying, ships it was given, and reports of its own
     ship with a damaged system in them."""
     seconds, ships, damaged = 0.0, 0, 0
+<<<<<<< HEAD
     since, ident = None, None
+=======
+    since, ident, when = None, None, 0.0
+>>>>>>> origin/main
     with open(pilot_log, encoding="latin-1") as f:
         for line in f:
             row = line.rstrip("\n").split("\t")
@@ -99,6 +103,11 @@ def flew(pilot_log, name):
                 ident = row[4]
             elif row[2] == "parts" and row[3] == ident:
                 damaged += any(c.isdigit() for c in "|".join(row[5:]))
+<<<<<<< HEAD
+=======
+    if since is not None:                       # still flying when the log ends
+        seconds += when - since
+>>>>>>> origin/main
     return round(seconds), ships, damaged
 
 
