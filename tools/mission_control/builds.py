@@ -115,7 +115,7 @@ class Builds:
     def recorded(self, ends):
         """folder -> the build of ours it flew, read once."""
         out = {}
-        for d, (end, _, _) in ends.items():
+        for d, (end, *_) in ends.items():
             old = self.of_folder.get(d)
             if old and old[0] == end:
                 out[d] = old
