@@ -37,6 +37,7 @@ static int g_made;
 
 static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
+static bool g_end_said;     /* of the starbase's loss */
 
 static f32 between(f32 low, f32 high)
 {
@@ -85,6 +86,7 @@ static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
 
 void bc_server_ships_start(void)
 {
+    g_end_said = false;
     if (!g_registry_loaded || !g_map_name || !strstr(g_map_name, "Mission5")) return;
     int idx = bc_registry_find_ship_index(&g_registry, STARBASE_SPECIES);
     if (idx < 0 || g_system_index < 1 || g_system_index >= SYSTEM_TABLE_SIZE) {
@@ -171,8 +173,12 @@ void bc_server_ships_tick(f32 dt)
         return;
     }
     bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
-    if (!g_game_ended && p->ship.dying_time <= 0.0f)
+    /* Its script says so also when the round is over by then: the clock ran out before
+     * the starbase died, or it died of a torpedo still in the air. */
+    if (p->ship.dying_time <= 0.0f && (!g_game_ended || (g_base_lost && !g_end_said))) {
+        g_end_said = true;
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
+    }
 }
 
 i32 bc_server_ships_object(void)
