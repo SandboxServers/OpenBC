@@ -100,6 +100,9 @@ function seatsOf(m) {
   const on = s ? fly.length : m.flying || 0, next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
   return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`].filter(Boolean).join(', ')};
 }
+// How old the farm's figures are, when the scheduler has stopped writing them (alarms.py says the same). 0: they are fresh.
+const staleFarm = () => S.farm?.written && now() - S.farm.written > 120 ? now() - S.farm.written : 0;
+const staleLine = () => staleFarm() ? `<p class="bad">▲ The figures of the test machines stand still: they are ${dur(staleFarm())} old. Flights may go on.</p>` : '';
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
 const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
 // A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
@@ -126,11 +129,12 @@ function capPanel() {
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
   const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
   const idle = [];
+  body += staleLine();
   if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
   if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h.on, h.of, false, h.more); }
   for (const m of S.farm?.machines || []) {
     if (silentFarm()) break;
-    const h = seatsOf(m), lost = now() - m.heard > 180, camp = m.campaign.live;
+    const h = seatsOf(m), lost = !staleFarm() && now() - m.heard > 180, camp = m.campaign.live;
     if (!lost && !h.of && !camp) continue;
     let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `<span class="warn">‖ paused by hand</span>` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
       : h.on >= h.of ? '' : esc(m.waits || '');
@@ -466,7 +470,7 @@ const VIEW = {
   fleet: () => {
     const c = S.campaign || {};
     const machines = (S.farm?.machines || []).map(m => {
-      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), lost = !silentFarm() && now() - m.heard > 180;
+      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), lost = !silentFarm() && !staleFarm() && now() - m.heard > 180;
       return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(h.on, h.of, live)}</span>
           <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
@@ -484,7 +488,7 @@ const VIEW = {
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
       ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : S.telemetry.over_cap ? '<span class="bad">▲ over its ceiling</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
-    return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm && !me.public ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
+    return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', staleLine() + machines + (S.farm && !me.public ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', upper1(HERE()), 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
   },
   battle: battleView,
