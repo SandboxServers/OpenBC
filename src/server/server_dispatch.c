@@ -1608,7 +1608,7 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
 
-    int target_slot = find_peer_by_object(ev.target_id);
+    int target_slot = find_hit_ship(ev.target_id);
     if (target_slot < 0 || target_slot == peer_slot) {
         release_phasers(peer_slot);
         return;
