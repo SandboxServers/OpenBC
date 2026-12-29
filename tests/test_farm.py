@@ -2217,6 +2217,36 @@ def test_client_checks():
         assert s.next_for("a", (False,))["job"]["mark"] == "seats race"
 
 
+def test_old_queue_and_alarm():
+    """An old queue's jobs have no runner and are still polled past; a poll that fails for
+    everybody, or nothing answered while work waits, is an alarm that goes again."""
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, "s"))
+        old = {k: v for k, v in {**JOB, "draw": True}.items() if k != "runner"}
+        wire.write_json(os.path.join(t, "s", "queue.json"), {
+            name: {"job": {**old, "id": name}, "name": name, "out": t, "pin": None,
+                   "owner": "o", "priority": 0, "group": None, "state": state,
+                   "worker": None, "rc": None, "note": "", "submitted": 0}
+            for name, state in (("d", "done"), ("q", "queued"))})
+        wire.write_json(os.path.join(t, "s", "lists.json"), t)
+        with open(os.path.join(t, "undrawn-scenes"), "w", encoding="utf-8") as f:
+            f.write("drain\n")
+        s = scheduler.Farm(os.path.join(t, "s"), lambda x: None)
+        s.take_in()
+        s.status()
+        assert s.queue["q"]["job"]["runner"] == "scene"
+        s.watch()
+        path = s.path("ALARM.txt")
+        assert not os.path.exists(path)
+        s.watch(s.answered + scheduler.QUIET + 1)
+        assert os.path.exists(path) and s.status()["alarm"]
+        s.watch()
+        assert not os.path.exists(path)
+        s.broken, s.fault = scheduler.BROKEN, "a: KeyError('runner')"
+        s.watch()
+        assert "KeyError" in s.alarm and "ALARM" in report.alarm_line(s.folder)
+
+
 def test_third_client():
     """A scene whose third player joins while the second is there gets a second lab for
     the seat, and goes only to a machine that says it can."""
