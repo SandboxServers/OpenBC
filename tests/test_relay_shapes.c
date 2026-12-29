@@ -4,6 +4,7 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
 #include "openbc/ship_data.h"
+#include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
 #include <string.h>
@@ -213,10 +214,67 @@ TEST(a_ships_systems_must_be_complete_and_in_range)
 
 /* Any one byte made 0xFE: refused where it is a setting (torpedo kind, phaser level,
  * tractor mode), taken where it is only a condition or a charge. */
+TEST(a_torpedo_slot_past_an_empty_one_can_be_loaded)
+{
+    static bc_ship_class_t mod;
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    mod = *bc_registry_find_ship(&g_data, 5);
+    memset(mod.torpedo_types, 0, sizeof(mod.torpedo_types));
+    mod.torpedo_types[1] = 2;
+    mod.torpedo_types[3] = 4;                   /* slots 0 and 2 name nothing */
+
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, &mod, 0, 0x3FFFFFFF, 0, 0);
+    u8 state[256];
+    for (int slot = 0; slot < 6; slot++) {
+        ship.torpedo_type = (u8)slot;
+        int len = bc_ship_build_spawn_health(&ship, &mod, state, (int)sizeof(state));
+        ASSERT(len > 0);
+        ASSERT_EQ((int)bc_ship_spawn_state_is_sound(&mod, state, len),
+                  (int)(slot == 0 || slot == 1 || slot == 3));
+    }
+}
+
+TEST(a_ship_of_no_length_is_not_built)
+{
+    u8 msg[64], blob[8] = { 0 };
+    ASSERT_EQ(bc_build_object_create_team(msg, (int)sizeof(msg), 0, 0, blob, -1), -1);
+}
+
+/* What original clients did send must all pass, kind by kind */
+TEST(the_ships_original_clients_made_are_sound)
+{
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    FILE *f = fopen("tests/fixtures/stock_ship_creates.txt", "r");
+    ASSERT(f != NULL);
+    char line[1024];
+    int ships = 0;
+    while (fgets(line, sizeof(line), f)) {
+        u8 blob[512];
+        int len = 0;
+        unsigned v;
+        if (line[0] == '#') continue;
+        while (sscanf(line + 2 * len, "%2x", &v) == 1) blob[len++] = (u8)v;
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, blob[8]);
+        ASSERT(cls != NULL);
+        int at = 44;                            /* the player's name, then the set's */
+        at += 1 + blob[at];
+        at += 1 + blob[at];
+        ASSERT(bc_ship_spawn_state_is_sound(cls, blob + at, len - at));
+        ships++;
+    }
+    fclose(f);
+    ASSERT_EQ(ships, 15);
+}
+
 TEST(a_setting_in_a_ships_systems_has_a_range)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, 5);     /* Sovereign */
     u8 state[256];
+    if (!cls) {                                 /* run on its own */
+        ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+        cls = bc_registry_find_ship(&g_data, 5);
+    }
     ASSERT(cls != NULL);
     int len = bc_ship_build_spawn_health(NULL, cls, state, (int)sizeof(state));
     int refused = 0;
@@ -301,7 +359,10 @@ TEST_MAIN_BEGIN()
     RUN(a_setting_the_game_has_not_reaches_nobody);
     RUN(a_shot_names_its_sender);
     RUN(a_ships_systems_must_be_complete_and_in_range);
+    RUN(the_ships_original_clients_made_are_sound);
     RUN(a_setting_in_a_ships_systems_has_a_range);
+    RUN(a_torpedo_slot_past_an_empty_one_can_be_loaded);
+    RUN(a_ship_of_no_length_is_not_built);
     RUN(chat_and_a_team_choice_must_be_complete);
     RUN(a_torpedo_type_no_ship_has_reaches_nobody);
     RUN(a_name_without_an_end_is_told_with_one);

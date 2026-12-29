@@ -648,9 +648,17 @@ TEST(leaving_ends_ship_and_player)
           rc_player_count(&g_lab.w[2]) == before[2]);
     CHECK(seen(2, 1) && !seen(2, 1)->exploding);        /* the other ship stays */
 
-    /* Nothing may keep talking about the ship that left. */
+    /* As on a stock server the others go on being told of the wreck while it burns,
+     * 5 to 15 s, and then nothing more is said of the ship. */
     memset(g_moves, 0, sizeof(g_moves));
-    lab_pump(500);
+    EVENTUALLY(g_moves[1].all > 0 && g_moves[2].all > 0);  /* far ships come rarely */
+    {
+        u32 since = bc_ms_now();
+        do {
+            memset(g_moves, 0, sizeof(g_moves));
+            lab_pump(1000);
+        } while ((g_moves[1].all || g_moves[2].all) && bc_ms_now() - since < 20000);
+    }
     CHECK(g_moves[1].all == 0 && g_moves[2].all == 0);
     CHECK(clean_decode());
 cleanup:

@@ -60,6 +60,8 @@ typedef struct {
     f32 pulse_wait[BC_MAX_SUBSYSTEMS];  /* before a cannon may fire again */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     bool holding;                 /* phasers are being held on their target */
+    f32 dry_sec;                 /* how long nothing has fired with the trigger down */
+    f32 trigger_sec;             /* and how long that may be before it is let go */
     f32 tube_wait;                /* seconds before another tube may fire */
     int torpedoes_fired, phasers_held;    /* since the ship appeared */
 } bot_ship_t;
@@ -78,6 +80,9 @@ int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
 /* 0x1C message for the ship's movement. `full` sends the absolute position,
  * otherwise the offset from the last absolute one. */
 int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size);
+
+/* The share of the class's speed, acceleration and turning the engines give. */
+f32 bot_ship_engines(const bot_ship_t *s);
 
 /* Fly for dt seconds. target may be NULL. */
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);

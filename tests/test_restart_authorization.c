@@ -151,9 +151,40 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* A second create for a ship that is there reaches nobody; a new number still does. */
+TEST(a_ship_is_created_once)
+{
+    bool srv_ok = false, a_ok = false, b_ok = false, answered = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a, b;
+
+    CHECK(bc_net_init());
+    CHECK(test_server_start(&srv, RESTART_PORT - 16, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&a, RESTART_PORT - 16, "Owner", 0, GAME_DIR));
+    a_ok = true;
+    CHECK(test_client_connect(&b, RESTART_PORT - 16, "Other", 1, GAME_DIR));
+    b_ok = true;
+    test_client_drain(&b, 250);
+
+    i32 first = bc_make_ship_id(0);
+    CHECK(spawn_and_ask(&a, &b, first, first, &answered) && answered);
+    CHECK(!spawn_and_ask(&a, &b, first, first, &answered));
+    CHECK(spawn_and_ask(&a, &b, first + 64, first + 64, &answered) && answered);
+
+cleanup:
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 #undef CHECK
 
 TEST_MAIN_BEGIN()
     RUN(restart_requires_host_slot);
     RUN(a_lost_ships_number_brings_no_other);
+    RUN(a_ship_is_created_once);
 TEST_MAIN_END()

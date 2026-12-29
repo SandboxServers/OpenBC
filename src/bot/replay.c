@@ -128,7 +128,8 @@ static bool load(const char *path)
 static void on_message(void *ctx, const u8 *payload, int len)
 {
     const player_t *p = (const player_t *)ctx;
-    fprintf(g_out, "%.3f\tS>C\t%d\t-\t", g_now, p->index);
+    fprintf(g_out, "%.3f\tS>C\t%d\t%c\t", g_now, p->index,
+            p->net.came_reliably ? 'r' : '-');
     for (int i = 0; i < len; i++) fprintf(g_out, "%02x", payload[i]);
     fputc('\n', g_out);
 }

@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "openbc/ship_data.h"
+#include "openbc/torpedo_tracker.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/movement.h"
@@ -159,6 +160,40 @@ TEST(shuttle_stats)
     ASSERT_EQ(s->torpedo_tubes, 0);
 }
 
+/* What four ships' systems draw, from their hardpoint scripts: they were once typed
+ * by hand and wrong (tools/script_values.py holds all the data against the scripts). */
+TEST(systems_draw_what_their_scripts_set)
+{
+    /* The system by its place in the list its health goes out in: several are
+     * containers, which have no part of their own to find them by. */
+    static const struct { u16 species; int entry; f32 draw; } draws[] = {
+        { 12, 2, 150 }, { 12, 6, 150 }, { 12, 8, 200 }, { 12, 10, 500 },  /* torpedoes,
+                                        impulse, beams, tractors of the CardHybrid */
+        { 14, 2, 200 }, { 14, 5, 50 }, { 14, 8, 200 },   /* torpedoes, sensors, beams */
+        { 15, 1, 10 }, { 15, 3, 20 }, { 15, 5, 70 }, { 15, 8, 120 },  /* shuttle: impulse,
+                                        sensors, phasers, tractors */
+        { 16, 1, 100 }, { 16, 2, 75 }, { 16, 4, 100 },   /* impulse, warp, tractors */
+    };
+    for (size_t i = 0; i < sizeof(draws) / sizeof(draws[0]); i++) {
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, draws[i].species);
+        ASSERT(cls != NULL);
+        ASSERT(draws[i].entry < cls->ser_list.count);
+        ASSERT(fabsf(cls->ser_list.entries[draws[i].entry].normal_power - draws[i].draw)
+               < 0.01f);
+    }
+}
+
+/* The shuttle's script creates a second repair system and never registers it. */
+TEST(shuttle_has_one_repair_system)
+{
+    const bc_ship_class_t *s = bc_registry_find_ship(&g_reg, 15);
+    ASSERT(s != NULL);
+    int repairs = 0;
+    for (int i = 0; i < s->subsystem_count; i++)
+        repairs += strcmp(s->subsystems[i].type, "repair") == 0;
+    ASSERT_EQ_INT(1, repairs);
+}
+
 TEST(bop_cloak)
 {
     const bc_ship_class_t *s = bc_registry_find_ship(&g_reg, 6); /* BirdOfPrey */
@@ -245,6 +280,36 @@ TEST(photon_torpedo)
     ASSERT(fabsf(p->damage - 500.0f) < 1.0f);
     ASSERT(fabsf(p->launch_speed - 19.0f) < 0.1f);
     ASSERT(fabsf(p->guidance_lifetime - 6.0f) < 0.1f);
+}
+
+/* Three scripts name themselves a kind another has: a host sends that one with a
+ * projectile on its way, and the game keys their numbers apart. */
+TEST(projectiles_on_their_way_are_told_by_their_scripts_kind)
+{
+    static const u8 shared[3][2] = { { 13, 7 }, { 14, 2 }, { 15, 1 } };
+    for (u8 key = 1; key <= 15; key++) {
+        const bc_projectile_def_t *p = bc_registry_get_projectile(&g_reg, key);
+        ASSERT(p != NULL);
+        u8 sent = key;
+        for (int i = 0; i < 3; i++)
+            if (shared[i][0] == key) sent = shared[i][1];
+        ASSERT_EQ_INT(sent, p->wire_kind);
+
+        static bc_torpedo_mgr_t mgr;
+        bc_torpedo_mgr_init(&mgr);
+        bc_vec3_t origin = { 0.0f, 0.0f, 0.0f }, ahead = { 0.0f, 1.0f, 0.0f };
+        int at = bc_torpedo_spawn(&mgr, p, 1, -1, origin, NULL, origin, ahead,
+                                  p->launch_speed);
+        ASSERT(at >= 0);
+        ASSERT_EQ_INT(sent, mgr.torpedoes[at].net_type);
+
+        bc_projectile_def_t mods = *p;      /* a mod's data without the field */
+        mods.wire_kind = 0;
+        bc_torpedo_mgr_init(&mgr);
+        at = bc_torpedo_spawn(&mgr, &mods, 1, -1, origin, NULL, origin, ahead,
+                              mods.launch_speed);
+        ASSERT_EQ_INT(key, mgr.torpedoes[at].net_type);
+    }
 }
 
 TEST(disruptor_unguided)
@@ -1253,6 +1318,64 @@ TEST(repair_no_duplicates)
 
 /* === Run all tests === */
 
+/* A system made of parts that are all disabled is disabled; a part exactly at its
+ * threshold is not. */
+TEST(disabled_is_below_the_threshold_or_every_part)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int engines = find_subsystem_by_type(cls, "impulse_engine");
+    ASSERT(engines >= 0);
+    const bc_subsystem_def_t *e = &cls->subsystems[engines];
+    ASSERT(e->disabled_pct > 0.0f);
+
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct;
+    ASSERT(bc_ship_engine_power(&ship, cls) > 0.0f);
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct * 0.99f;
+    ASSERT(bc_ship_engine_power(&ship, cls) == 0.0f);
+
+    /* The phasers' own condition is whole, every bank is gone: no power drawn. */
+    int entry = find_ser_entry_for_type(cls, "phaser");
+    ASSERT(entry >= 0);
+    const bc_ss_entry_t *g = &cls->ser_list.entries[entry];
+    ASSERT(g->child_count > 1);
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);
+    for (int c = 1; c < g->child_count; c++) ship.subsystem_hp[g->child_hp_index[c]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);         /* one bank still works */
+    ship.subsystem_hp[g->child_hp_index[0]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 0.0f);
+}
+
+TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    int entry = find_ser_entry_for_type(cls, "cloak");
+    int shield = find_subsystem_by_type(cls, "shield");
+    ASSERT(entry >= 0 && shield >= 0);
+    ASSERT(bc_cloak_start(&ship, cls));
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 1.0f, 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_CLOAKED);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], false) >= 0);
+
+    ship.subsystem_hp[cls->ser_list.entries[entry].hp_index] = 1.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    bc_cloak_tick(&ship, ship.efficiency[entry], 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_DECLOAKING);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 0.0f, 0.1f);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
@@ -1261,11 +1384,14 @@ TEST_MAIN_BEGIN()
     RUN(load_registry_power_modes);
     RUN(galaxy_stats);
     RUN(shuttle_stats);
+    RUN(systems_draw_what_their_scripts_set);
+    RUN(shuttle_has_one_repair_system);
     RUN(bop_cloak);
     RUN(sovereign_shields);
     RUN(a_drained_ship_is_spawned_with_full_batteries);
     RUN(all_ships_present);
     RUN(photon_torpedo);
+    RUN(projectiles_on_their_way_are_told_by_their_scripts_kind);
     RUN(disruptor_unguided);
     RUN(kessok_disruptor_massive);
     RUN(all_projectiles_present);
@@ -1314,4 +1440,6 @@ TEST_MAIN_BEGIN()
     RUN(repair_auto_queue_takes_anything_damaged);
     RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);
+    RUN(disabled_is_below_the_threshold_or_every_part);
+    RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
 TEST_MAIN_END()

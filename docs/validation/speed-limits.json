@@ -99,5 +99,9 @@
  "takeoverfire": {
   "speed": 4,
   "halt_ms": 750
+ },
+ "contribleaves": {
+  "speed": 4,
+  "halt_ms": 1250
  }
 }

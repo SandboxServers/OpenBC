@@ -1124,6 +1124,62 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* Damage and the slider limit a bot's flying as they do a player's. */
+TEST(worn_engines_fly_the_bot_slower)
+{
+    ASSERT(load_ships());
+    f32 flown[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0, 0, 0);
+        for (int i = 0; i < s->cls->subsystem_count; i++)
+            if (k == 1 && strcmp(s->cls->subsystems[i].type, "impulse_engine") == 0)
+                s->st.subsystem_hp[i] = 0.0f;
+        if (k == 2)
+            for (int i = 0; i < s->cls->ser_list.count; i++)
+                bc_ship_set_power(&s->st, s->cls, i, 125);
+        for (int i = 0; i < 600; i++)
+            bot_ship_steer(s, (bc_vec3_t){ 0, 10000.0f, 0 }, s->cls->max_speed, true, 0.1f);
+        flown[k] = s->st.speed / s->cls->max_speed;
+    }
+    ASSERT(flown[0] > 0.99f && flown[0] < 1.01f);
+    ASSERT(flown[1] == 0.0f);
+    ASSERT(flown[2] > 1.24f && flown[2] < 1.26f);
+}
+
+/* A bot goes for what its sensors show, or once did from near enough to know it. */
+TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = s->cls;
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    said_t said = { 0, 0, 0 };
+#define GOES_FOR(y, seconds) \
+    (c.ship.pos = (bc_vec3_t){ 0, (y), 0 }, s->st.pos = (bc_vec3_t){ 0, 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, &c, 1, (seconds), hear, &said) != NULL)
+
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));           /* a Galaxy's sensors reach 2000 */
+    ASSERT(GOES_FOR(1999.0f, 0.1f));
+    ASSERT(!GOES_FOR(2001.0f, 5.0f));           /* never near: not remembered */
+    ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
+    c.in_nebula = true;
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.in_nebula = false;
+    c.ship.cloaked = true;
+    ASSERT(!GOES_FOR(100.0f, 0.1f));
+#undef GOES_FOR
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
@@ -1147,4 +1203,6 @@ TEST_MAIN_BEGIN()
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(worn_engines_fly_the_bot_slower);
+    RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
 TEST_MAIN_END()

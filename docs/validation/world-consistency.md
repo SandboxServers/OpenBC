@@ -90,9 +90,9 @@ More or faster updates would not change that; a server cannot see that it happen
 
 It can only be prevented.
 
-## Removing a wreck before it does harm (trial, off unless OPENBC_CLEAR_WRECK)
+## Removing a wreck before it does harm (on unless --keep-wrecks; wanted difference, decided 2026-12-28)
 
-The server sends the others DeleteObject (0x14) for a wreck in two cases, neither of
+The flights flew it behind a trial switch (OPENBC_CLEAR_WRECK). The server sends the others DeleteObject (0x14) for a wreck in two cases, neither of
 which the original has. Flights in fights-world, on ours unless said.
 
 - **A newcomer counting its ships afresh takes a wreck's number.** The removal must not
@@ -111,6 +111,20 @@ which the original has. Flights in fights-world, on ours unless said.
 At 10 % loss without forcing (h*, 18 flights each, the same link seeds) a new ship was
 thrown in 1 of 143 respawns without the removal, 0 of 128 with it and 2 of 145 on the
 original, and stayed wrong for 69 to 75 s: too rare to show the difference by itself.
+
+As shipped, against --keep-wrecks (bin11; fights-world, 4 each): on a full server the
+newcomer was seen 4 of 4 with the removal and 1 of 4 without (uon*, uoff*); with the
+viewer frozen over a death the new ship was in place 4 of 4 with it, and 73 to 120 units
+off after 30 s in 4 of 4 without (von2-4 and won1; voff2-4 and woff1. von1 and voff1
+started unfrozen and are left out).
+
+One case is left. A viewer so far behind that the removal cannot be queued (4,096
+messages or 512 KB unacknowledged) when the newcomer's ship comes under the wreck's
+number never sees that ship: the owed removal is dropped, since sent later it would
+delete the living ship. In 443 recorded runs a viewer was sent at most 540 reliable
+messages (15.7 KB) in any 45 s, so it takes a client that talks but acknowledges
+nothing for over five minutes. Closing it would mean holding that viewer's creation
+back until the removal had taken effect, and is not done.
 
 ## A client that goes silent
 
@@ -132,3 +146,91 @@ each other, which does not find what all of them lack; the output says so. Regra
 2026-12-28: none of the 44 runs of ours behind a Matched row changes.
 - **Turning is shown late (both).** A turning ship's facing on another screen trails the
   owner's by several seconds, up to 100 degrees and more, for up to about 15 s.
+
+## A number given again while its wreck is on a screen crashes the watcher
+
+A ship that takes the number of a wreck still on a viewer's screen is ignored by that
+viewer, and its parts then have the old wreck's numbers. A torpedo launch names the tube
+by number, and the client takes whatever has it for a tube without looking
+(MultiplayerGame::ReceiveCreateTorpMessage): an access violation while
+it makes the torpedo. Seen first in a
+long run with stock watcher and bots (B:/openbc/fights-headless/long/w2).
+
+Forced with tools/wreck_rejoin.py (work/headless-lab): two seats, a captain who leaves and
+is back 1 to 8 s later as another class and fires at once, a stock client watching.
+
+| Server | Watcher's game ended |
+|---|---|
+| original | 0 of 34 |
+| ours, --keep-wrecks | 2 of 4; 6 of 10 (B:/openbc/fights-world/rj2-keep) |
+| ours, newcomer waits | 0 of 10, the server made a captain wait 12 times (rj2-clear) |
+
+Why the original is spared is not known; all its captains had the same number too. Its
+watcher shows the left ship dying with hull 0 at once, ours with most of its hull.
+
+The cure (on unless --keep-wrecks; wanted difference, decided 2026-12-28): a seat whose
+wreck still burns is given only when no other is free, and whoever gets it passes the
+file checks and is sent the settings once the wreck is gone, at most about 18 s. Early
+removal stays for a viewer whose game lags. With stock clients on a full server (scene takeoverfull, fights-world/w11-w14, 4 runs) the
+held newcomer got in 4 of 4 after waiting 1.7 to 5.4 s, and the watcher saw the new ship.
+A wait near the 18 s maximum has not been flown with a stock client.
+
+**Older leftovers.** The wait is not enough: in hour runs a stock watcher still crashed
+after an ordinary respawn (headless testing's w3, w4; also with wrecks cleared). It still
+listed a ship of that seat from many minutes before, under the number the newcomer's
+numbering came to again (w4: 0x400C007F, listed from 05:14 to the crash at 17:38; the
+creation at 17:35 was ignored). The original's watcher carries such leftovers too (o3,
+same ghost, gone at the next round restart); where they come from is not known. So when a
+seat is given out, the others are told to delete every ship number it has used (0x14; an
+unknown number does nothing). Not yet proven with a stock client in a forced scene, and
+whether the original crashes the same way is not known. On the build with the deletes
+(004b8b7) the two earlier scenes still hold: rejoin 0 crashes of 10 with 11 waits
+(rj3-clear), takeoverfull with stock clients 4 of 4 (w21-w24).
+
+In headless testing's w6-fix-r3 and w5-fix (that build, stock watcher) each leftover under
+a seat's number left the watcher's list within seconds of the seat being given out. The
+leftovers are born at round restarts: a ship of the old round stays listed, on the
+original's server too (o3: 0x400C007F, listed from the restart at 608 s to the next).
+Why: the client's restart (MultiplayerGame::DeletePlayerShipsAndTorps) walks the set's
+list of ships by index while each delete takes one out of that very list
+(SetObjectTable::GetObjects returns the list, not a copy), so the ship after each deleted
+one is passed over (the list's old tail is read again, so with two ships none stays). With three or four ships listed exactly the second stays: so it was at
+each of 20 restarts compared in the hour runs, original (o2, o3) and ours. With five or
+more, every other one of the first stays. A fault of the stock client; any server's
+restart meets it.
+On f7a1955, 15 minutes with a stock watcher and four restarts (long-restart): no ship
+alive on the server left the watcher's list while a round ran, no ship was listed twice
+under a name, and nothing the server did not have was listed for more than 13 s (a wreck
+burning). The same run of the build before had phantoms for up to half an hour.
+
+So the deletes run at a restart as well, after the restart message, to whoever was given
+the ship and is in the game. A deviation from the original, under the same setting
+(decided 2026-12-28): its phantom ship stays on the screen, ours is taken away. 64 numbers
+a seat are kept, the lowest ones, which a new connection comes to first.
+
+**The captain's own seat too, at a restart.** A captain's own old ship stays on their own
+screen when it is second in their list, so the restart deletes go to them as well (not at
+a seat's give-out). Scene ownsurvivor 1, stock clients, five restarts, each followed by
+flying, firing, dying and coming back, two with the ship choice open over the restart:
+without the change the first ship stayed on the captain's screen to the end; with it none
+stayed and the game lived (n11); also with the deletes held back 12 s by a trial build
+(n21).
+
+**Forced (scene ghostrejoin 2, stock clients, a third ship, restart, Beta leaves and is
+back as another class and fires):**
+
+| Server | Ghost stays on Alpha | Rejoined ship listed | Alpha's game ended |
+|---|---|---|---|
+| ours (g21-g23) | 0 of 3 | 3 of 3 | 0 of 3 |
+| ours, --keep-wrecks (g11, g31, g32) | 3 of 3 | 0 of 3 | 3 of 3 |
+| original (g41, one run) | 1 of 1 | 1 of 1 | 0 of 1 |
+
+The original's host is a game with the same fault: it keeps the ghost too and sends it to
+whoever joins (beta2.log lists it), whose numbering moves past it, so the newcomer's ship
+gets another number (0x40040018, not 0x4003FFFF). It escapes by that, with the phantom on
+every screen. Headless testing's long runs on 004b8b7: three-minute rounds for an hour, 18
+restarts, 230 flights, no crash (w6-fix-r3); w5-fix no crash in the 21 minutes its watcher
+stayed. The original's one crash in an hour run (o4) is at another address.
+
+Not cured: a viewer stalled so long that the
+removal, the new ship and its first torpedo reach it in one batch (not reproduced).

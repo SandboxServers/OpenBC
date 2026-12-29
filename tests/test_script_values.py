@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""tools/script_values.py and the scraper on a made-up ship: values a script computes or
+sets twice, and a system it creates and never registers."""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import scrape_bc  # noqa: E402
+import script_values  # noqa: E402
+
+SCRIPT = '''import App
+import GlobalPropertyTemplates
+Spare = App.RepairSubsystemProperty_Create("Spare Repair")
+Spare.SetMaxCondition(100.000000)
+Spare.SetMaxRepairPoints(15.000000)
+Spare.SetNumRepairTeams(3)
+App.g_kModelPropertyManager.RegisterLocalTemplate(Spare)
+Hull = App.HullProperty_Create("Hull")
+Hull.SetMaxCondition(1000.000000)
+Repair = App.RepairSubsystemProperty_Create("Repair")
+Repair.SetMaxCondition(200.000000)
+Repair.SetMaxRepairPoints(2.000000)
+Repair.SetNumRepairTeams(1)
+Engines = App.ImpulseEngineProperty_Create("Impulse Engines")
+Engines.SetMaxCondition(300.000000)
+Engines.SetNormalPowerPerSecond(5 * 2.000000)
+Sensors = App.SensorProperty_Create("Sensors")
+Sensors.SetMaxCondition(400.000000)
+Sensors.SetNormalPowerPerSecond(1.000000)
+Sensors.SetNormalPowerPerSecond(20.000000)
+
+def LoadPropertySet(pObj):
+    for name in ("Hull", "Repair", "Impulse Engines", "Sensors"):
+        pass
+    prop = App.g_kModelPropertyManager.FindByName("Hull", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+    prop = App.g_kModelPropertyManager.FindByName("Repair", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+    prop = App.g_kModelPropertyManager.FindByName("Impulse Engines", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+    prop = App.g_kModelPropertyManager.FindByName("Sensors", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+'''
+
+
+def part(name, kind, condition, **more):
+    return dict(name=name, type=kind, max_condition=condition, is_critical=False,
+                is_targetable=False, repair_complexity=0.0, disabled_pct=0.0, radius=0.0, **more)
+
+
+def write(folder, name, content):
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+        f.write(content if isinstance(content, str) else json.dumps(content))
+
+
+def data(root, engines_draw, spare):
+    ship = os.path.join(root, "ships", "toy")
+    write(root, "manifest.json", {"ships": ["toy"]})
+    write(ship, "ship.json", {"hull_hp": 1000, "shield_hp": [0] * 6, "shield_recharge": [0] * 6,
+                              "max_repair_points": 2.0, "num_repair_teams": 1})
+    write(ship, "power.json", {})
+    parts = [part("Hull", "hull", 1000), part("Repair", "repair", 200, max_repair_points=2.0,
+                                              num_repair_teams=1),
+             part("Impulse Engines", "impulse_engine", 300), part("Sensors", "sensor", 400)]
+    if spare:
+        parts.insert(0, part("Spare Repair", "repair", 100))
+    write(ship, "subsystems.json", parts)
+    write(ship, "serialization.json",
+          [{"name": "Impulse Engines", "normal_power": engines_draw},
+           {"name": "Sensors", "normal_power": 20}])
+
+
+def main():
+    results = []
+    with tempfile.TemporaryDirectory() as root:
+        scripts = os.path.join(root, "scripts")
+        write(os.path.join(scripts, "ships", "Hardpoints"), "toy.py", SCRIPT)
+        for case, draw, spare, wanted in (
+                ("right data", 10, False, []),
+                ("a draw typed wrong", 50, False, ["Impulse Engines normal_power (serialization)"]),
+                ("a system never registered", 10, True, ["Spare Repair"])):
+            folder = os.path.join(root, case.replace(" ", "_"))
+            data(folder, draw, spare)
+            checked, bad, _ = script_values.compare(scripts, folder)
+            found = [row[1] for row in bad]
+            results.append(checked > 0 and found == wanted)
+            if not results[-1]:
+                print(case, "wanted", wanted, "found", bad)
+        scraped = scrape_bc.scrape_hardpoint(
+            os.path.join(scripts, "ships", "Hardpoints", "toy.py"))
+        names = [s["name"] for s in scraped["subsystems"]]
+        results.append(names == ["Hull", "Repair", "Impulse Engines", "Sensors"]
+                       and scraped["max_repair_points"] == 2.0)
+        if not results[-1]:
+            print("scraped", names, scraped["max_repair_points"])
+    print(f"{sum(results)}/{len(results)} passed")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

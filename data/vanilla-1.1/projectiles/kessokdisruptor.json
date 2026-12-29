@@ -8,5 +8,6 @@
   "lifetime": 12.0,
   "damage_radius_factor": 0.17,
   "net_type_id": 11,
+  "wire_kind": 11,
   "script": "KessokDisruptor"
 }

@@ -16,13 +16,17 @@ SETTLE = 6.0            # seconds in which the game may still move its own windo
 
 def place(slot, size, area):
     """Where window number slot of this size goes on a screen's free area: left to
-    right, then the next row. On a full screen they start again, a little lower."""
+    right, then the next row. On a full screen they start again, a little lower.
+    Where one row and most of a second fit, the second covers the foot of the first."""
     left, top, right, bottom = area
     across = max(1, (right - left) // size[0])
     down = max(1, (bottom - top) // size[1])
+    step = size[1]
+    if down == 1 and bottom - top >= 1.5 * size[1]:
+        down, step = 2, bottom - top - size[1]
     again, slot = divmod(slot, across * down)
     return (left + slot % across * size[0] + again * 40,
-            top + slot // across * size[1] + again * 40)
+            top + slot // across * step + again * 40)
 
 
 class Window:
