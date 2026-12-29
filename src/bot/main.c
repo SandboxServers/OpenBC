@@ -554,8 +554,9 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
-        c->nebula_sensors = bc_world_nebula_sensors(&g_map, at.pos, at.radius);
-        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
+        /* The class's radius, as the server has it, not the reach of the hull. */
+        c->nebula_sensors = bc_world_nebula_sensors(&g_map, at.pos, at.size);
+        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;

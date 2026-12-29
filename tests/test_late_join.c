@@ -149,11 +149,23 @@ TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
     ASSERT_EQ_INT(after, 1);
 }
 
+/* Player 2 at an address of this computer: what is sent to them leaves. */
+static bool a_line_to_the_joiner(void)
+{
+    static bool open;
+    if (!open) open = bc_net_init() && bc_socket_open(&g_socket, 0);
+    const u8 ip[4] = { 127, 0, 0, 1 }, port[2] = { 0, 9 };
+    memcpy(&g_peers.peers[2].addr.ip, ip, 4);
+    memcpy(&g_peers.peers[2].addr.port, port, 2);
+    return open;
+}
+
 /* A server held up between queuing a message and sending it sends it once: the wait
  * before it goes again runs from the sending, as in the original. */
 TEST(a_message_held_up_before_it_leaves_is_sent_once)
 {
     one_ship();
+    ASSERT(a_line_to_the_joiner());
     bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
     bc_reliable_clear(q);
     bc_outbox_init(&g_peers.peers[2].outbox);
@@ -178,6 +190,7 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
     bc_reliable_clear(q);
     bc_outbox_init(&g_peers.peers[2].outbox);
     u8 payload[600] = { 0x2C };
+    ASSERT(a_line_to_the_joiner());
     for (int i = 0; i < 3; i++) ASSERT(bc_queue_reliable(2, payload, 200));
     ASSERT_EQ_INT(q->count, 3);
     ASSERT(!q->first->unsent && !q->first->next->unsent);
@@ -192,6 +205,13 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
     ASSERT(q->last->unsent);
     bc_flush_peer(2);
     ASSERT(!q->last->unsent);
+
+    /* A packet the computer would not take has not left either. */
+    bc_reliable_clear(q);
+    g_peers.peers[2].addr.port = 0;
+    ASSERT(bc_queue_reliable(2, payload, 2));
+    bc_flush_peer(2);
+    ASSERT(q->first->unsent);
     bc_reliable_clear(q);
 }
 

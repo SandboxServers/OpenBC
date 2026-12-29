@@ -153,8 +153,10 @@ void bc_flush_peer(int slot)
         int sent = bc_socket_send(&g_socket, &peer->addr, pkt, len);
         u32 send_us = bc_tel_on ? (u32)(bc_us_now() - send_began) : 0;
         g_sent_at[slot] = bc_ms_now();
-        bc_reliable_on_wire(&peer->system_out, plain, len, g_sent_at[slot]);
-        bc_reliable_on_wire(&peer->reliable_out, plain, len, g_sent_at[slot]);
+        if (sent == len) {          /* not after an error or a full send buffer */
+            bc_reliable_on_wire(&peer->system_out, plain, len, g_sent_at[slot]);
+            bc_reliable_on_wire(&peer->reliable_out, plain, len, g_sent_at[slot]);
+        }
         LOG_TRACE("flush", "slot=%d sent %d/%d bytes", slot, sent, len);
         bc_stel_packet_out(slot, plain, len, sent, send_us);
     }

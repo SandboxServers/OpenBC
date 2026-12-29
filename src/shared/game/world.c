@@ -81,7 +81,13 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     n->shield_damage = (f32)json_number(json_get(obj, "shield_damage"));
     n->hull_damage = (f32)json_number(json_get(obj, "hull_damage"));
     const json_value_t *sensors = json_get(obj, "sensors");
-    n->sensors = sensors ? (f32)json_number(sensors) : 1.0f;
+    n->sensors = 1.0f;
+    if (sensors) {
+        if (sensors->type != JSON_NUMBER) return false;
+        n->sensors = (f32)json_number(sensors);
+        /* Anything else would leave every ship unseen. */
+        if (!(n->sensors >= 0.0f && n->sensors <= 1.0f)) return false;
+    }
     return true;
 }
 

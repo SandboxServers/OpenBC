@@ -1306,6 +1306,29 @@ TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
+/* The longest message still comes in when the store is as full as others may make it. */
+TEST(inbox_takes_every_part_of_the_one_due_when_full)
+{
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
+
+    bc_transport_msg_t m;
+    for (int seq = 1; seq < BC_INBOX_HELD; seq++) {
+        m = numbered(data, seq, -1);
+        bc_inbox_put(&in, &m);
+    }
+    for (int part = 0; part < BC_INBOX_MAX_PARTS; part++) {
+        m = numbered(data, 0, part);
+        if (part == 0) data[1] = BC_INBOX_MAX_PARTS;
+        ASSERT(bc_inbox_put(&in, &m));
+    }
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
+    ASSERT_EQ_INT(BC_INBOX_MAX_PARTS, len);
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
+}
+
 TEST(inbox_holds_what_piles_up_behind_a_lost_message)
 {
     static bc_inbox_t in;
@@ -1819,6 +1842,7 @@ TEST_MAIN_BEGIN()
     RUN(inbox_gives_each_message_once_and_in_order);
     RUN(inbox_puts_parts_together);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
+    RUN(inbox_takes_every_part_of_the_one_due_when_full);
     RUN(inbox_holds_what_piles_up_behind_a_lost_message);
     RUN(a_large_mods_list_of_files_comes_through);
     RUN(inbox_of_a_sender_of_nonsense_stays_small_and_recovers);
