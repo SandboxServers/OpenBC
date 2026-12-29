@@ -106,7 +106,7 @@ f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
 /* Manifest / checksum validation */
 bc_manifest_t g_manifest;
 bool          g_manifest_loaded = false;
-bool          g_no_checksum = false;  /* auto-set when no manifest */
+bool          g_no_checksum = false;  /* --no-checksum */
 const char   *g_password = "";
 const char   *g_banlist_path = BC_BANLIST_DEFAULT;   /* as the original's, where it runs */
 

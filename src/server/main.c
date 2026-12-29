@@ -953,9 +953,14 @@ int main(int argc, char **argv)
     /* What the mission is, by the data if that says so */
     char why[700];
     if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
-        LOG_ERROR("init", "Cannot play %s: %s. Choose another mission with -m, or data that "
-                  "has this one with --data (tools/mod_data.py makes it from a modded game, "
-                  "and its report.txt says what it left out)", g_map_name, why);
+        fprintf(stderr, "openbc-server: not starting.\n"
+                "  Cannot play %s: %s.\n"
+                "  (choose another mission with -m, or give data that has this one with --data;\n"
+                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
+                "  left out)\n", g_map_name, why);
+        char mark[900];
+        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
+        bc_log_mark(mark);
         bc_log_shutdown();
         return 1;
     }
@@ -1093,6 +1098,10 @@ int main(int argc, char **argv)
         if (g_masters.count > 0)
             bc_master_probe(&g_masters, &g_socket, &g_info);
     }
+    const char *unchecked_and_listed = g_no_checksum && g_masters.count > 0
+        ? "Players' files are not checked, and the server is on the public list" : NULL;
+    if (unchecked_and_listed)
+        LOG_WARN("init", "%s", unchecked_and_listed);
 
 #ifdef _WIN32
     /* Create shutdown synchronization event (manual reset, initially unsignaled) */
@@ -1119,11 +1128,7 @@ int main(int argc, char **argv)
            g_info.system, g_info.mapname);
     printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
-    if (g_manifest_loaded) {
-        printf("Checksum validation: on (manifest loaded)\n");
-    } else {
-        printf("Checksum validation: off (no manifest, permissive mode)\n");
-    }
+    printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
     if (g_registry_loaded) {
         printf("Damage authority: server (%d ships, %d projectiles)\n",
                g_registry.ship_count, g_registry.projectile_count);
@@ -1143,6 +1148,8 @@ int main(int argc, char **argv)
                 printf("  + %s\n", g_masters.entries[i].hostname);
         }
     }
+    if (unchecked_and_listed)
+        printf("Note: %s.\n", unchecked_and_listed);
     printf("Press Ctrl+C to stop.\n\n");
     fflush(stdout);     /* only bc_log() does it by itself */
 
