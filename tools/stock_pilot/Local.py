@@ -1378,6 +1378,8 @@ def Face(pShip, pOther):
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
+#   cycle next|prev|nearest|clear             the target keys
+#   warp NAME|off      the helm's Intercept button, in-system warp and all
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
@@ -1481,6 +1483,28 @@ def Act(pShip, sWhat, lArgs):
         pShip.SetTargetAngularVelocityDirect(vTurn)
     elif sWhat == "target":
         pShip.SetTarget(lArgs[0])
+    elif sWhat == "cycle":              # the target keys: next, prev, nearest, clear
+        import TacticalInterfaceHandlers
+        if lArgs[0] == "next" or lArgs[0] == "prev":
+            TacticalInterfaceHandlers.CycleTarget(lArgs[0] == "next")
+        elif lArgs[0] == "nearest":
+            TacticalInterfaceHandlers.TargetAttacker(pShip, 0)
+        elif lArgs[0] == "clear":
+            pShip.SetTarget(None)
+        else:
+            return "unknown"
+    elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
+        import MissionLib
+        if lArgs[0] == "off":
+            MissionLib.SetPlayerAI("Helm", None)
+            return "done"
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                import AI.Player.InterceptTarget
+                MissionLib.SetPlayerAI("Helm",
+                                       AI.Player.InterceptTarget.CreateAI(pShip, pOther))
+                return "done"
+        return "no such ship"
     elif sWhat == "aim":
         pTarget = App.ShipClass_Cast(pShip.GetTarget())
         if pTarget is None:
