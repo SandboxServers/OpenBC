@@ -311,6 +311,27 @@ def test_pairing():
             assert bytes.fromhex(f.read()) == r.farm.key("kitchen")
 
 
+def test_a_file_being_replaced_is_read_again():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "queue.json")
+        wire.write_json(path, {"a": 1})
+        refused = []
+
+        def busy(*args, **kwargs):
+            if len(refused) < 2:
+                refused.append(args)
+                raise PermissionError(13, "Permission denied", path)
+            return open(*args, **kwargs)
+
+        wire.open = busy
+        try:
+            assert wire.read_json(path) == {"a": 1}
+        finally:
+            del wire.open
+        assert len(refused) == 2
+        assert wire.read_json(os.path.join(folder, "none.json"), 7) == 7
+
+
 def test_round():
     with Round() as r:
         folder, _ = r.join()

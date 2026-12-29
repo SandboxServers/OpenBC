@@ -214,11 +214,16 @@ def write_json(path, value):
 
 
 def read_json(path, default=None):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return default
+    for attempt in range(50):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return default
+        except PermissionError:     # it is just being replaced, on Windows
+            if attempt == 49:
+                raise
+            time.sleep(0.05)
 
 
 def trust_path(state, name, kind):
