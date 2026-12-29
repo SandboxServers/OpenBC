@@ -127,7 +127,7 @@ static bool is_our_slot(int slot)
 static void on_chat(bot_t *b, const u8 *payload, int len)
 {
     bc_chat_event_t ev;
-    char text[64], whom[34];
+    char text[sizeof(ev.message)], whom[34];
     bot_behavior_t behavior;
     if (!bc_parse_chat_message(payload, len, &ev)) return;
     int sender = (int)ev.sender_id;

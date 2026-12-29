@@ -523,14 +523,14 @@ TEST(a_ship_inside_another_gets_out)
     it.size = s.cls->radius;
     it.radius = bot_hull_reach(s.cls);
     bool touching = false;
-    int met = 0;
+    int met = -1;
     for (int i = 0; i < 600; i++) {             /* half a minute */
         bot_impact_t hit;
         bot_ship_fly(&s, NULL, 0.05f);
         if (bot_ship_bump(&s, &it, &touching, 0.05f, &hit)) met = i;
     }
     ASSERT(!touching);
-    ASSERT(met < 300);
+    ASSERT(met >= 0 && met < 300);
 }
 
 /* Too close to turn towards at full speed. */
