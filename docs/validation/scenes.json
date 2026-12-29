@@ -15408,8 +15408,8 @@
   }
  ],
   "nextround": [{
-   "version": 1,
-   "about": "The next round with players in every state: Beta dead at it, then leaving right at it and coming back, then a bot coming in right at it. Rounds end by a one-minute clock.",
+   "version": 2,
+   "about": "As 1, with 40 seconds before Beta comes back: in 1 the original, asked again within seconds, gave no ship (its known trouble with a quick return).",
    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}, "seats": 3},
    "players": ["Alpha", "Beta"],
    "tolerance": {},
@@ -15482,21 +15482,17 @@
     },
     {
      "do": "leave Beta",
-     "watch": 15,
+     "watch": 40,
      "answer": "left",
      "look": "scores lost round",
-     "events": [
-      "Alpha new ship"
-     ]
+     "events": ["Beta gone"]
     },
     {
      "do": "join Beta",
      "watch": 15,
      "answer": "joined",
      "look": "scores lost",
-     "events": [
-      "Beta new ship"
-     ]
+     "events": ["Beta here", "Beta alive"]
     },
     {
      "do": "until the round is over",
