@@ -34,6 +34,18 @@ def test_read_and_table():
         assert len(lines) == 3 and not lines[1].endswith("apart"), lines
 
 
+def test_a_player_who_comes_again():
+    """Beta leaves and joins: what it saw afterwards is in beta2.log."""
+    with tempfile.TemporaryDirectory() as a:
+        make(a, "2.75")
+        for name, text in (("beta.log", row(19.9, "50.00")), ("beta2.log", row(89.9, "7.00"))):
+            with open(os.path.join(a, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        got = starbase_health.read(a)
+        assert got[0][1]["beta"][0] == 50.0 and got[1][1]["beta"][0] == 7.0, got
+
+
 if __name__ == "__main__":
     test_read_and_table()
-    print("1/1 passed")
+    test_a_player_who_comes_again()
+    print("2/2 passed")
