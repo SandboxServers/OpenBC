@@ -322,7 +322,11 @@ TEST(hulls_can_be_traced)
         known++;
         const bc_hull_shape_t *h = &cls->hull;
         bc_vec3_t mid = bc_vec3_scale(bc_vec3_add(h->low, h->high), 0.5f), at;
-        /* Lines from well outside the ship: the starbase is some 300 units tall. */
+        /* Lines from well outside the ship: the starbase is some 300 units tall. They go
+         * a little ahead of the ship's origin and off the line between two cells: the
+         * Akira has openings in its middle, on the original too. */
+        mid = (bc_vec3_t){ 0.02f * (h->high.x - h->low.x), 0.1f * (h->high.y - h->low.y),
+                           0.0f };
         bc_vec3_t above = { mid.x, mid.y, h->high.z + 50.0f };
         bc_vec3_t below = { mid.x, mid.y, h->low.z - 50.0f };
         f32 wide = h->high.y - h->low.y + 50.0f;
