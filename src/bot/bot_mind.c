@@ -561,7 +561,10 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
         m->powered = true;
     }
     /* Also once it is switched off: the decloak and the shields' wait run out. */
-    bc_cloak_tick(&s->st, 1.0f, dt);
+    int device = 0;
+    while (device < s->cls->subsystem_count &&
+           strcmp(s->cls->subsystems[device].type, "cloak") != 0) device++;
+    bc_cloak_tick(&s->st, bc_ship_power_to(&s->st, s->cls, device), dt);
 
     if (target) {
         plan(m, s, self, target);
