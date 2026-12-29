@@ -4,7 +4,7 @@
 **Severity**: MEDIUM (combat balance — cloak vulnerability/grace windows absent)
 **Status**: NOT FIXED — structural feature addition: needs new timer field + event scheduling on cloak transitions.
 **Affected Systems**: CloakingSubsystem, ShieldGenerator, combat damage gate, StateUpdate cloak/shield serialization
-**Verified Against**: STBC.exe live decompile (CloakingSubsystem at FUN_0055e500, FUN_0055f110, FUN_0055f7f0, FUN_0055f3e0), .rdata constant at 0x008E4E20
+**Verified Against**: STBC.exe live decompile (CloakingSubsystem: its functions including BeginCloaking, DecloakComplete and InstantCloak), .rdata ShieldDelay constant
 
 ---
 
@@ -44,9 +44,9 @@ visibility).
 
 **ShieldDelay constant**:
 
-| Address | Bytes | Float | Meaning |
-|---------|-------|-------|---------|
-| 0x008E4E20 | `00 00 80 3F` | **1.0f** | ShieldDelay default — delay between cloak transition and shield state change |
+| Bytes | Float | Meaning |
+|-------|-------|---------|
+| `00 00 80 3F` | **1.0f** | ShieldDelay default — delay between cloak transition and shield state change |
 
 This was discovered in this pass; the STBC `cloaking-state-machine.md` doc previously
 listed it as "speculated but not statically verified." The byte-confirmed value resolves
@@ -55,12 +55,12 @@ that open question.
 **Event 0x0080007B** (shield re-enable delayed event):
 
 Posted in three sites:
-- `FUN_0055f110` (BeginCloaking path) — schedule shield disable at gameTime + ShieldDelay
-- `FUN_0055f7f0` (DecloakComplete) — schedule shield re-enable at gameTime + ShieldDelay
-- `FUN_0055f3e0` (InstantCloak) — schedule shield disable at gameTime + ShieldDelay
+- `BeginCloaking` path — schedule shield disable at gameTime + ShieldDelay
+- `DecloakComplete` — schedule shield re-enable at gameTime + ShieldDelay
+- `InstantCloak` — schedule shield disable at gameTime + ShieldDelay
 
 The event is dispatched via the TGTimerManager + TGEventManager chain:
-- Schedule via `FUN_006dc490` (TGTimerManager::Update) with `due_time = gameTime +
+- Schedule via `TGTimerManager::Update` with `due_time = gameTime +
   ShieldDelay`
 - When timer fires, event 0x0080007B is posted to EventManager
 - Shield subsystem reacts to the event, toggling shield-active state
@@ -76,8 +76,8 @@ The event is dispatched via the TGTimerManager + TGEventManager chain:
 | +0xAC | byte | isFullyCloaked (1 when state==3) |
 | +0xAD | byte | tryingToCloak (cleared in StopCloaking) |
 
-CloakTime = 5.0f (constant at 0x008E4E1C — verified this pass). ShieldDelay = 1.0f
-(constant at 0x008E4E20 — verified this pass).
+CloakTime = 5.0f (.rdata constant — verified this pass). ShieldDelay = 1.0f
+(.rdata constant — verified this pass).
 
 **Timeline (stock)**:
 
@@ -98,7 +98,7 @@ t=X+6  Shield-enable event fires: shields go active
 - STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\cloaking-state-machine.md`
 
 The validation memo resolved both CloakTime (5.0f, not 3.0f as OpenBC originally assumed)
-and ShieldDelay (1.0f) from the .rdata constants. Both addresses are independently
+and ShieldDelay (1.0f) from the .rdata constants. Both constants are independently
 xref-verified across all four cloak transition handlers.
 
 ---

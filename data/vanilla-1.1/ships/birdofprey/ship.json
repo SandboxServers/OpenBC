@@ -1,6 +1,7 @@
 {
   "name": "BirdOfPrey",
   "species_id": 6,
+  "data_checksum": 45034,
   "faction": "Klingon",
   "hull_hp": 4000.0,
   "radius": 1.3488,
@@ -27,6 +28,7 @@
     3.0
   ],
   "phasers_single": false,
+  "pulses_single": false,
   "can_cloak": true,
   "has_tractor": false,
   "torpedo_tubes": 1,
@@ -35,7 +37,11 @@
   "tractor_beams": 0,
   "max_repair_points": 16.0,
   "num_repair_teams": 1,
+  "sensor_range": 1600.0,
   "torpedo_types": [
     6
+  ],
+  "torpedo_store": [
+    100
   ]
 }

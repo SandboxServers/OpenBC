@@ -11,6 +11,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "server_ships.h"
+#include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
 #include "openbc/transport.h"
@@ -33,6 +34,7 @@
 #include "server_updates.h"
 #include "openbc/module_loader.h"
 #include "openbc/event_bus.h"
+#include "server_tel.h"
 
 #ifdef _WIN32
 #  include <windows.h>  /* For Sleep(), GetTickCount() */
@@ -43,6 +45,21 @@
 #  include <dirent.h>   /* For opendir(), readdir() */
 #  include <sys/stat.h> /* For stat(), S_ISDIR() */
 #endif
+
+/* The loop's only waits. A test names its own, to step the loop on a clock of its own. */
+#ifdef BC_LOOP_WAIT
+void BC_LOOP_WAIT(void);
+#endif
+static void loop_wait(void)
+{
+#ifdef BC_LOOP_WAIT
+    BC_LOOP_WAIT();
+#elif defined(_WIN32)
+    Sleep(1);
+#else
+    usleep(1000);
+#endif
+}
 
 /* --- Module loader --- */
 
@@ -116,22 +133,67 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
+        "                     them from seeing its player's or seat's next ship\n"
+        "                     right, and start a newcomer while the seat's wreck\n"
+        "                     burns, which can crash a stock client looking on\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
+        "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
+        "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
+        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
         "  --no-log-file      Disable disk logging entirely\n"
         "  --track <path>     Record every ship's position and health (see tools/compare_tracks.py)\n"
         "  --record <path>    Write down what players send, for openbc-replay\n"
+        "  --telemetry <to>   Tell everything the server does to file:<path> or\n"
+        "                     http://<host>:<port> of a ClickHouse (default: off).\n"
+        "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
+        "  --telemetry-user, -run, -machine, -scene, -build <text>  Who and what\n"
+        "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"
+        "  --telemetry-tag K=V   Said once about this process: campaign, pair, ...\n"
         "  -q                 Shorthand for --log-level quiet\n"
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
         "  -h, --help         Show this help\n",
         prog);
+}
+
+/* The number after an option, when it is one from least to most with nothing after it.
+ * The original offers no free number for any of these settings, so there is nothing to
+ * round a wrong one to: it is refused. Too big for a long saturates, and is out of range. */
+static bool number_arg(const char *option, const char *text, long least, long most,
+                       long *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || n < least || n > most) {
+        fprintf(stderr, "%s wants a number from %ld to %ld, not %s\n",
+                option, least, most, text);
+        return false;
+    }
+    *out = n;
+    return true;
+}
+
+/* A round's limit: -1 for none, else what fits the byte the clients are told it in,
+ * where 255 means none. */
+static bool limit_arg(const char *option, const char *text, int *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > OBC_ROUND_LIMIT_MAX))) {
+        fprintf(stderr, "%s wants 1 to 254, or -1 for none, not %s\n", option, text);
+        return false;
+    }
+    *out = (int)n;
+    return true;
 }
 
 static bc_log_level_t parse_log_level(const char *str)
@@ -187,6 +249,24 @@ static bool mode_is_team_from_file(const char *path, const char *map_name,
     return found;
 }
 
+/* Precedence: command line, then environment, then server.toml. */
+static const char *told_as(const char *arg, const char *env, const char *file)
+{
+    if (arg) return arg;
+    const char *v = env ? getenv(env) : NULL;
+    return v && v[0] ? v : file;
+}
+
+/* For the tick report: how long each tick of the last minute took (some 1800). */
+#define TICKS_KEPT 4096
+static u32 tick_took[TICKS_KEPT];
+
+static int by_size(const void *a, const void *b)
+{
+    u32 x = *(const u32 *)a, y = *(const u32 *)b;
+    return (x > y) - (x < y);
+}
+
 static bool mode_is_team(const char *map_name)
 {
     static const char *gamemode_files[] = {
@@ -209,6 +289,11 @@ static bool mode_is_team(const char *map_name)
            strstr(map_name, "Mission5") != NULL;
 }
 
+static void stop_telemetry(void)
+{
+    bc_tel_stop(1000);
+}
+
 int main(int argc, char **argv)
 {
     /* Defaults */
@@ -222,6 +307,9 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    bool no_lan = false;
+    u16 lan_port = BC_GAMESPY_QUERY_PORT;
+    const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -230,41 +318,51 @@ int main(int argc, char **argv)
     const char *record_path = NULL;
     bool banlist_asked_for = false;
     bool tick_report = false;
+    const char *tel_to = NULL, *tel_user = NULL, *tel_run = NULL, *tel_machine = NULL;
+    const char *tel_scene = NULL, *tel_build = NULL;
+    bool tel_personal = false;
+    char tel_tags[400] = "";
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
+    bool config_asked_for = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             config_path = argv[i + 1];
+            config_asked_for = true;
             break;
         }
     }
 
     /* Load config file (optional).
      * Layering: hardcoded defaults → config file → CLI args.
-     * Missing file is silently ignored; CLI always wins. */
+     * Without --config a missing server.toml is fine; CLI always wins. */
     obc_config_defaults(&g_server_cfg);
-    obc_config_load(config_path, &g_server_cfg);
+    bool config_read = obc_config_load(config_path, &g_server_cfg);
+    if (config_asked_for && !config_read && !g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: there is no file %s\n", config_path);
+        return 1;
+    }
+    if (g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: not starting with %s as it is\n", config_path);
+        return 1;
+    }
 
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
-    if (max_players < 1)             max_players = 1;
-    if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
-    if (g_system_index < 1) g_system_index = 1;
-    if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
-    g_clear_wrecks   = getenv("OPENBC_CLEAR_WRECK") != NULL;     /* a trial */
+    g_clear_wrecks   = g_server_cfg.clear_wrecks;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -282,9 +380,12 @@ int main(int argc, char **argv)
         log_file_path = g_server_cfg.log_file;
 
     /* Parse args */
+    bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
-            port = (u16)atoi(argv[++i]);
+            long n;
+            if (!number_arg("-p", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            port = (u16)n;
         } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
             unsigned a, b, c, d;
             char more;
@@ -305,23 +406,43 @@ int main(int argc, char **argv)
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
-            max_players = atoi(argv[++i]);
-            if (max_players < 1) max_players = 1;
-            if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
+            long n;
+            if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
+            max_players = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
-            g_system_index = atoi(argv[++i]);
-            if (g_system_index < 1) g_system_index = 1;
-            if (g_system_index > 9) g_system_index = 9;
+            long n;
+            if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
+            g_system_index = (int)n;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
-            g_time_limit = atoi(argv[++i]);
+            if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
         } else if (strcmp(argv[i], "--tick-report") == 0) {
             tick_report = true;
+        } else if (strcmp(argv[i], "--telemetry") == 0 && i + 1 < argc) {
+            tel_to = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-user") == 0 && i + 1 < argc) {
+            tel_user = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-run") == 0 && i + 1 < argc) {
+            tel_run = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-machine") == 0 && i + 1 < argc) {
+            tel_machine = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-scene") == 0 && i + 1 < argc) {
+            tel_scene = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-build") == 0 && i + 1 < argc) {
+            tel_build = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-tag") == 0 && i + 1 < argc) {
+            size_t at = strlen(tel_tags);
+            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", argv[++i]);
+        } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
+            tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
-            g_restart_after = atoi(argv[++i]);
+            long n;
+            if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
+            g_restart_after = (int)n;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
-            g_frag_limit = atoi(argv[++i]);
+            if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
+            score_limit_asked = true;
         } else if (strcmp(argv[i], "--kill-limit") == 0) {
             g_use_score_limit = false;
         } else if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
@@ -332,6 +453,8 @@ int main(int argc, char **argv)
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
             g_collision_dmg = false;
+        } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
+            g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
@@ -348,6 +471,14 @@ int main(int argc, char **argv)
                 user_masters[user_master_count++] = argv[++i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
+        } else if (strcmp(argv[i], "--no-lan") == 0) {
+            no_lan = true;
+        } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--lan-port", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            lan_port = (u16)n;
+        } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
+            lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
@@ -387,6 +518,8 @@ int main(int argc, char **argv)
 
     /* Apply parsed settings to globals */
     g_map_name = map;
+    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
+        LOG_WARN("init", "Mission5 has no score limit: a limit counts the defenders' kills");
     g_max_players = max_players;
     g_team_mode = mode_is_team(g_map_name);
     g_accept_new_players = true;
@@ -430,6 +563,48 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+
+    /* The game's own port answers LAN queries too. */
+    if (no_lan && port == lan_port) {
+        fprintf(stderr, "openbc-server: --no-lan leaves port %u alone, -p %u takes it\n",
+                lan_port, port);
+        LOG_ERROR("init", "--no-lan with -p %u: not starting", port);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    /* A lab's server is never one that players are sent to. */
+    if (lab_orders && !no_master) {
+        fprintf(stderr, "openbc-server: --lab-orders needs --no-master\n");
+        LOG_ERROR("lab", "--lab-orders needs --no-master: not starting");
+        bc_log_shutdown();
+        return 1;
+    }
+    bc_lab_orders_start(lab_orders);
+
+    {
+        const bc_tel_config_t tel = {
+            .sink = told_as(tel_to, NULL, g_server_cfg.telemetry_address),
+            .user = told_as(tel_user, NULL, g_server_cfg.telemetry_user),
+            .password = told_as(NULL, "OPENBC_TELEMETRY_PASSWORD",
+                                g_server_cfg.telemetry_password),
+            .key = told_as(NULL, "OPENBC_TELEMETRY_KEY", g_server_cfg.telemetry_key),
+            .run = told_as(tel_run, "OPENBC_TELEMETRY_RUN", g_server_cfg.telemetry_run),
+            .machine = told_as(tel_machine, "OPENBC_TELEMETRY_MACHINE",
+                               g_server_cfg.telemetry_machine),
+            .scene = told_as(tel_scene, "OPENBC_TELEMETRY_SCENE",
+                             g_server_cfg.telemetry_scene),
+            .build = told_as(tel_build, "OPENBC_TELEMETRY_BUILD",
+                             g_server_cfg.telemetry_build),
+            .source = "server",
+            .tags = tel_tags[0] ? tel_tags : getenv("OPENBC_TELEMETRY_TAGS"),
+            .personal = tel_personal || g_server_cfg.telemetry_personal,
+        };
+        if (bc_tel_start(&tel))
+            LOG_INFO("init", "Telemetry goes to %s%s", tel.sink,
+                     tel.personal ? ", names, addresses and message bytes included" : "");
+        atexit(stop_telemetry);     /* also on the exits of a failed start */
+    }
 
     /* Places to come back at, and the clocks of the phasers */
     srand((unsigned)bc_ms_now());
@@ -502,6 +677,12 @@ int main(int argc, char **argv)
         LOG_WARN("init", "  Use --manifest <path> to enable checksum validation");
         g_no_checksum = true;
     }
+    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
+        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
+        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
+        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
+        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* Load ship data registry for server-authoritative damage.
      * Accepts both a versioned directory (contains manifest.json) and a
@@ -669,16 +850,20 @@ int main(int argc, char **argv)
     }
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
-     * Non-fatal if port is in use (e.g., another server instance). */
-    if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
+     * Non-fatal if port is in use (e.g., another server instance).
+     * --no-lan leaves it to another server on this machine. */
+    if (no_lan) {
+        LOG_INFO("init", "LAN query port %u left alone (--no-lan)",
+                 lan_port);
+    } else if (port != lan_port) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, lan_port)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         } else {
             LOG_WARN("init", "Could not bind LAN query port %u "
                      "(LAN browser discovery may not work)",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         }
     }
 
@@ -865,6 +1050,7 @@ int main(int argc, char **argv)
         while ((received = bc_socket_recv(&g_socket, &from,
                                            recv_buf, sizeof(recv_buf))) > 0) {
             if (bc_gamespy_is_query(recv_buf, received)) {
+                TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 0));
                 bc_handle_gamespy(&g_socket, &from, recv_buf, received);
             } else {
                 bc_handle_packet(&from, recv_buf, received);
@@ -876,6 +1062,7 @@ int main(int argc, char **argv)
             while ((received = bc_socket_recv(&g_query_socket, &from,
                                                recv_buf, sizeof(recv_buf))) > 0) {
                 if (bc_gamespy_is_query(recv_buf, received)) {
+                    TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 1));
                     bc_handle_gamespy(&g_query_socket, &from, recv_buf, received);
                 }
                 /* Non-GameSpy packets on port 6500 are ignored */
@@ -886,14 +1073,16 @@ int main(int argc, char **argv)
         u32 now = bc_ms_now();
         if (bc_tick_due(&next_tick, now)) {
             u64 began = bc_us_now();
+            u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
+            tick_counter++;
+            bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
-            tick_counter++;
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
@@ -912,6 +1101,7 @@ int main(int argc, char **argv)
                 /* Master server heartbeat */
                 bc_master_tick(&g_masters, &g_socket, now);
             }
+            bc_stel_part("us.timers");
 
             /* Delta time for this tick (used by simulation + respawn) */
             f32 dt = (f32)(now - last_tick) / 1000.0f;
@@ -998,9 +1188,15 @@ int main(int argc, char **argv)
                     bc_tractor_hold_step(i, dt);
                 }
 
+                bc_lab_orders_tick(now);
+                bc_stel_part("us.ships");
                 bc_server_ships_tick(dt);
+                bc_updates_wrecks_tick(dt);
                 bc_wrecks_tick();
+                bc_seat_wait_tick();
                 bc_updates_bounce(dt);
+
+                bc_stel_part("us.world");
 
                 /* Torpedo tracker tick */
                 if (g_torpedoes.count > 0) {
@@ -1012,7 +1208,9 @@ int main(int argc, char **argv)
             /* What each player is told about each ship. There is no resending of lost
              * updates: each second everything is said again, and the health of all
              * systems comes round by itself. */
+            bc_stel_part("us.torpedoes");
             if (g_registry_loaded) bc_updates_tick();
+            bc_stel_part("us.updates");
 
             /* Win condition: time limit */
             if (g_registry_loaded) bc_check_time_limit();
@@ -1097,6 +1295,8 @@ int main(int argc, char **argv)
                 }
             }
 
+            bc_stel_part("us.respawn");
+
             /* A line that has been quiet gets the original's "nothing"; a busy one
              * gets nothing extra. A player's identity is told once, when it is learnt. */
             for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -1111,20 +1311,33 @@ int main(int argc, char **argv)
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
+            bc_stel_part("us.flush");
 
             if (now - last_track >= BC_TRACK_INTERVAL_MS) {
                 bc_track_all_peers();
                 last_track = now;
             }
 
+            bc_stel_ships();
+            bc_stel_part("us.tell");
+            u32 gap = now - last_tick;
             last_tick = now;
 
             u64 took = bc_us_now() - began;
+            /* Waiting on the disk, on another program, or working? */
+            if (took > BC_TICK_MS * 1000u)
+                LOG_INFO("tick", "Long tick: %u us, %u of them writing the log, "
+                         "%u on the processor", (unsigned)took,
+                         (unsigned)(bc_log_us() - began_log),
+                         (unsigned)(bc_cpu_us() - began_cpu));
+            bc_stel_tick_end((u32)took, gap * 1000u, (u32)(bc_log_us() - began_log),
+                             (u32)(bc_cpu_us() - began_cpu));
             if (took > longest_tick) {
                 longest_tick = took;
                 LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);
             }
             if (tick_report) {
+                if (minute.ticks < TICKS_KEPT) tick_took[minute.ticks] = (u32)took;
                 minute.ticks++;
                 minute.sum += took;
                 if (took > minute.longest) minute.longest = took;
@@ -1133,11 +1346,16 @@ int main(int argc, char **argv)
                     minute.gap = began - minute.began;
                 minute.began = began;
                 if (now - minute.since >= 60000u) {
+                    u32 kept = minute.ticks < TICKS_KEPT ? minute.ticks : TICKS_KEPT;
+                    qsort(tick_took, kept, sizeof(tick_took[0]), by_size);
                     LOG_INFO("tick", "Last minute: %u ticks, longest %u us, mean %u us, "
-                             "%u over %u ms, longest gap %u us",
+                             "%u over %u ms, longest gap %u us; half under %u us, "
+                             "95%% under %u, 99%% under %u",
                              (unsigned)minute.ticks, (unsigned)minute.longest,
                              (unsigned)(minute.sum / minute.ticks), (unsigned)minute.late,
-                             (unsigned)BC_TICK_MS, (unsigned)minute.gap);
+                             (unsigned)BC_TICK_MS, (unsigned)minute.gap,
+                             (unsigned)tick_took[kept / 2], (unsigned)tick_took[kept * 95 / 100],
+                             (unsigned)tick_took[kept * 99 / 100]);
                     minute.ticks = minute.late = 0;
                     minute.longest = minute.sum = minute.gap = 0;
                     minute.since = now;
@@ -1146,11 +1364,7 @@ int main(int argc, char **argv)
         }
 
         /* Don't burn CPU -- sleep 1ms between polls */
-#ifdef _WIN32
-        Sleep(1);
-#else
-        usleep(1000);
-#endif
+        loop_wait();
     }
 
     LOG_INFO("shutdown", "Shutting down...");
@@ -1182,11 +1396,7 @@ int main(int argc, char **argv)
         bc_goodbye_start(start);
         while (!bc_goodbye_step(bc_ms_now()) &&
                bc_ms_now() - start < g_leave_limit_ms) {
-#ifdef _WIN32
-            Sleep(1);
-#else
-            usleep(1000);
-#endif
+            loop_wait();
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
@@ -1210,6 +1420,12 @@ int main(int argc, char **argv)
 #endif
 
     LOG_INFO("shutdown", "Server stopped.");
+    TEL("server.stop", -1, TEL_N("game_time", g_game_time));
+    /* A closing console gives 5 s in all, of which the goodbyes may take 4. */
+    bc_tel_stop(g_leave_limit_ms == CLOSING_WINDOW_LIMIT_MS ? 0 : 3000);
+    if (bc_tel_dropped())
+        LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
+                 (unsigned long long)bc_tel_dropped());
     bc_log_shutdown();
 
 #ifdef _WIN32

@@ -7,12 +7,12 @@
 > per-opcode policy for two opcodes:
 >
 > - **0x1A PulseFire is NOT LOCAL-ONLY.** The stock host RELAYS 0x1A to the `Forward`
->   group from `FUN_0069FBB0`. PulseFire is exclusively client-input-originated;
+>   group from the PulseFire receive handler. PulseFire is exclusively client-input-originated;
 >   the host's role is purely receive → relay → locally-apply. The per-opcode policy
 >   table below now reflects this.
 >
 > - **0x29 Explosion is host-emit-only-for-catch-up.** The stock host emits 0x29 ONLY
->   from `RequestObj 0x006A02A0` (object recovery) and `NewPlayerInGame 0x006A1E70`
+>   from `RequestObj` (object recovery) and `NewPlayerInGame`
 >   (initial-join roster sync) — never from per-tick combat. Per-tick explosion damage
 >   replicates via opcode 0x1C StateUpdate.
 >
@@ -209,7 +209,7 @@ handler does so explicitly inside the handler body, AFTER the local effect:
 3. **Forward group lookup.** The handler looks up the `Forward` group by name in the
    network's group table.
 4. **Send-to-group fan-out.** The handler calls the network's per-group iterate primitive
-   (the `GenericEventForward` helper, binary FUN_0069FDA0), which clones-and-enqueues a
+   (the `GenericEventForward` helper), which clones-and-enqueues a
    copy on each group member's send queue.
 
 The whole sequence is gated on `g_IsMultiplayer && TGWinsockNetwork != NULL`. In
@@ -228,7 +228,7 @@ are per-handler.
 | 0x03 | ObjCreateTeam | **Yes** | After local create |
 | 0x04 | (dead) | **Yes** | ObjCreate-group default (jump-table); boot sent via TGBootPlayerMessage |
 | 0x05 | (dead) | **Yes** | ObjCreate-group default (jump-table) |
-| 0x06 | PythonEvent | **No** | **LOCAL-ONLY** per FUN_0069F880; no SendToGroup call |
+| 0x06 | PythonEvent | **No** | **LOCAL-ONLY** per the PythonEvent handler; no SendToGroup call |
 | 0x07 | StartFiring | **Yes** | via `GenericEventForward` |
 | 0x08 | StopFiring | **Yes** | via `GenericEventForward` |
 | 0x09 | StopFiringAtTarget | **Yes** | via `GenericEventForward` |
@@ -247,13 +247,13 @@ are per-handler.
 | 0x17 | DeletePlayerUI | **No** | **LOCAL-ONLY** (S→C only per leaf #17) |
 | 0x18 | DeletePlayerAnim | **No** | **LOCAL-ONLY**; no SendToGroup call |
 | 0x19 | TorpedoFire | **Yes** | TorpedoFireHandler — same Clone+SendToGroup pattern |
-| 0x1A | PulseFire | **Yes** — host receives client input, relays to other clients | Per Pass 1 (2026-05-29): host receives via `FUN_0069FBB0`, relays to `Forward` group, then locally applies via `FUN_005762B0`. Stock host NEVER originates 0x1A from simulation. Per-tick beam damage replicates via opcode 0x1C StateUpdate. |
+| 0x1A | PulseFire | **Yes** — host receives client input, relays to other clients | Per Pass 1 (2026-05-29): host receives the client's message, relays to `Forward` group, then locally applies the fire. Stock host NEVER originates 0x1A from simulation. Per-tick beam damage replicates via opcode 0x1C StateUpdate. |
 | 0x1B | TorpTypeChange | **Yes** | via `GenericEventForward` |
 | 0x1C | StateUpdate | **Yes** (re-emitted, not raw-relayed) | Server re-emits for owned objects, not opaque-forwarded |
 | 0x1D | VerifyObject | S->C only | Object recovery; see leaf #18 |
 | 0x1E | RequestObj | case-by-case | Object recovery; see leaf #18 |
 | 0x1F | EnterSet | case-by-case | Object recovery; see leaf #18 |
-| 0x29 | Explosion | **Catch-up only** | Per Pass 1 (2026-05-29): host emits 0x29 ONLY from `RequestObj 0x006A02A0` (object recovery) and `NewPlayerInGame 0x006A1E70` (initial-join roster sync) — never per-tick combat. Per-tick explosion damage replicates via opcode 0x1C StateUpdate. The RECEIVE-side handler `FUN_006A0080` is LOCAL-ONLY (no SendToGroup), but the host's TRANSMIT path is non-zero, gated to those two catch-up scenarios via `DamageableObject__SendExplosions_0x29 @ FUN_00595C60`. |
+| 0x29 | Explosion | **Catch-up only** | Per Pass 1 (2026-05-29): host emits 0x29 ONLY from `RequestObj` (object recovery) and `NewPlayerInGame` (initial-join roster sync) — never per-tick combat. Per-tick explosion damage replicates via opcode 0x1C StateUpdate. The RECEIVE-side handler `Explosion_Net` is LOCAL-ONLY (no SendToGroup), but the host's TRANSMIT path is non-zero, gated to those two catch-up scenarios via `DamageableObject__SendExplosions_0x29`. |
 | 0x2A | NewPlayerInGame | **Yes** | Triggers join handshake; replayed/forwarded as part of join flow |
 
 **Implementation rule for OpenBC:** Implement relay **inside each handler**, after the
@@ -270,8 +270,8 @@ sender-exclusion.
 
 The `NoMe` group (used by Python `SendTGMessageToGroup`) and the `Forward` group (used by
 the per-handler C++ relay) are **both created by the C++ MultiplayerGame constructor**
-(binary FUN_0069E590, with name-string xrefs at the `NoMe` literal `0x008E5528` and the
-`Forward` literal `0x008D94A0`). They are **NOT** created by Python script init.
+(the constructor refers to both the `NoMe` and the
+`Forward` name strings). They are **NOT** created by Python script init.
 
 Our server's equivalent server-side multiplayer-init path MUST create both
 groups before any handler can call SendToGroup or before any Python script can call
@@ -310,13 +310,13 @@ game-data relay and Python script messaging: it does not forward arbitrary game 
 connect/disconnect events.
 
 **Connect path.** When the host receives a transport-type 0x02 connect message from a new
-peer, the connect handler (binary FUN_006B63A0):
+peer, the connect handler:
 
 1. Parses the peer ID from the incoming TGConnectMessage.
 2. Registers the peer in the network's peer array.
 3. Raises event `0x60007` (`ET_NEW_PEER_CONNECTED`) on the local EventManager so server
    logic (gamemode, scoring, scoreboard) can react.
-4. Calls the network's broadcast helper (binary FUN_006B51E0) to **send the connect event
+4. Calls the network's broadcast helper to **send the connect event
    itself** to other already-connected clients. This is what makes existing clients see a
    new player appear in their peer list and scoreboard.
 
@@ -475,7 +475,7 @@ handler on the receiving side, and BOTH are LOCAL-ONLY.
 
 When either 0x06 or 0x0D arrives at a peer, the handler deserializes the event and posts it
 to the local event manager. Neither opcode triggers a relay — the handler does not forward
-the message to other peers. Verified by spot-checking the handler at binary FUN_0069F880:
+the message to other peers. Verified by spot-checking the PythonEvent handler:
 **zero SendToGroup, zero TGWinsockNetwork_SendTGMessage, zero Clone calls.**
 
 ### How Clients Receive PythonEvents
@@ -524,13 +524,13 @@ A headless dedicated server reimplementation must:
    0x1A PulseFire DOES relay via its per-handler `Forward`-group call (the standard
    per-handler relay pattern); 0x29 Explosion is host-emit-only-from-catch-up — gated to
    `RequestObj` and `NewPlayerInGame` response paths via
-   `DamageableObject__SendExplosions_0x29 @ FUN_00595C60`, never per-tick combat. The
+   `DamageableObject__SendExplosions_0x29`, never per-tick combat. The
    `Forward`-group fan-out is the canonical mechanism for relaying handlers; replicate
    the `Clone -> SendToGroup("Forward")` sequence per
    handler that should forward.
 
 2. **Create the `NoMe` and `Forward` groups during server-side multiplayer initialization**
-   — NOT in Python script init. The C++ MultiplayerGame ctor (binary FUN_0069E590) is what
+   — NOT in Python script init. The C++ MultiplayerGame ctor is what
    creates the groups in stock BC; our server's equivalent server-init path must
    register both groups against the network's group table before any handler can call
    SendToGroup or before any Python script can call SendTGMessageToGroup.

@@ -1,4 +1,5 @@
 #include "openbc/ship_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/combat.h"
@@ -18,6 +19,8 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->object_id = object_id;
     ship->owner_slot = owner_slot;
     ship->team_id = team_id;
+    ship->instance = bc_tel_next_ship();
+    bc_tel_ship(owner_slot, ship->instance);
     ship->alive = true;
     ship->phaser_target_id = -1;
     ship->tractor_target_id = -1;
@@ -40,7 +43,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     }
     /* Initialize container HP slots from serialization list.
      * Entry-level containers (e.g. "Torpedoes", "Phasers") and their
-     * children (e.g. "Port Impulse", "Starboard Impulse") may have
+     * children (e.g. "Port Impulse", "Star Impulse") may have
      * hp_index values beyond subsystem_count -- these are virtual slots
      * allocated by load_serialization_list() for subsystem groups that
      * don't map 1:1 to a flat subsystem.  Without this, children default
@@ -89,6 +92,7 @@ void bc_ship_init(bc_ship_state_t *ship,
         ship->power_time[i] = -1.0f;
         ship->subsys_enabled[i] = true;
         ship->efficiency[i] = 1.0f;
+        ship->since_drawn[i] = 0.0f;
     }
 
     /* Phaser intensity: default MEDIUM */

@@ -111,6 +111,21 @@ TEST(a_bank_without_a_size_has_the_games_default)
                                                 hit, BC_MAX_SUBSYSTEMS), 1);
 }
 
+/* A Vor'cha's bolts from astern on a Sovereign, along a stretch of hull they almost
+ * graze: the original's hit log has them 0.300 behind the middle of the ship, 0.030 to
+ * each side. The lines are the server's own, from a flight of the scene. */
+TEST(a_grazing_bolt_stops_where_the_originals_does)
+{
+    const bc_ship_class_t *cls = ship_named("Sovereign");
+    ASSERT(cls != NULL);
+    for (f32 side = -1.0f; side <= 1.0f; side += 2.0f) {
+        bc_vec3_t from = { side * 0.072397f, -0.734560f, -0.011679f };
+        bc_vec3_t to = { side * -0.066765f, 0.677422f, 0.010771f }, at;
+        ASSERT(bc_hull_trace(cls, from, to, &at));
+        ASSERT(fabsf(at.y + 0.300f) < 0.005f);
+    }
+}
+
 /* === Where the hull is === */
 
 /* A hull like an egg, and the grid a survey would make of it: every cell that the
@@ -178,7 +193,7 @@ TEST(lines_meet_the_hulls_where_the_original_says)
 {
     FILE *f = fopen("tests/fixtures/hull_lines.txt", "r");
     ASSERT(f != NULL);
-    int species, lines = 0, met = 0, wrong = 0, far = 0;
+    int species, lines = 0, met = 0, wrong = 0, astray = 0;
     f32 near_hull = 0.0f;
     bc_vec3_t from, to;
     char part[16];
@@ -196,16 +211,33 @@ TEST(lines_meet_the_hulls_where_the_original_says)
         bc_vec3_t way = bc_vec3_sub(to, from);
         f32 off = bc_vec3_dist(at, bc_vec3_add(from, bc_vec3_scale(way, strtof(part, NULL))));
         met++;
-        if (off > 0.2f) far++;
+        if (off > 0.2f) astray++;
         if (off <= 0.05f) near_hull += 1.0f;
     }
     fclose(f);
     printf("    %d lines: %d met by one only, %d of %d over 0.2 off, %.0f%% within 0.05\n",
-           lines, wrong, far, met, 100.0f * near_hull / (f32)met);
+           lines, wrong, astray, met, 100.0f * near_hull / (f32)met);
     ASSERT(lines > 800);
     ASSERT(wrong * 100 < lines * 1);
-    ASSERT(far * 100 < met * 2);
+    ASSERT(astray * 100 < met * 2);
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
+}
+
+/* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
+ * left it out, and a level shot went through the ship and struck its stern. The
+ * original meets these lines between 0.1162 and 0.1166. */
+TEST(a_level_shot_meets_the_shuttles_nose)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (g_reg.ships[i].species_id == 15) cls = &g_reg.ships[i];
+    ASSERT(cls != NULL);
+    for (int i = -2; i <= 2; i++) {
+        bc_vec3_t from = { 0.005f, 25.0f, 0.001f * (f32)i };
+        bc_vec3_t to = { 0.005f, -10.0f, 0.001f * (f32)i }, at;
+        ASSERT(bc_hull_trace(cls, from, to, &at));
+        ASSERT(at.y > 0.113f && at.y < 0.119f);
+    }
 }
 
 /* === Systems outside the hull === */
@@ -325,12 +357,12 @@ TEST(pods_and_nacelles_are_hit_at_their_place)
 {
     const bc_ship_class_t *cls = ship_named("Sovereign");
     static bc_ship_state_t ship;
-    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Starboard Warp");
+    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Star Warp");
     ASSERT(port >= cls->subsystem_count && star >= cls->subsystem_count);
 
     /* From above onto the port nacelle */
     bc_shot_t shot = { { -0.88f, -2.3f, 10.0f }, { -0.88f, -2.3f, -10.0f },
-                       1000.0f, 0.15f, false };
+                       1000.0f, 0.15f, false, false };
     bc_hits_t hits;
     bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
     memset(ship.shield_hp, 0, sizeof(ship.shield_hp));
@@ -485,7 +517,7 @@ static outcome_t fight(void)
             bc_shot_t beam = { bc_combat_bank_position(&shooter, vorcha, bank),
                                bc_combat_ship_to_world(&target, shooter.phaser_aim),
                                hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
-                               false };
+                               false, false };
             bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(beam.to, beam.from));
             beam.to = bc_vec3_add(beam.to, bc_vec3_scale(way, 10.0f));
             hit(&target, cls, &beam);
@@ -502,7 +534,7 @@ static outcome_t fight(void)
                 bc_shot_t shot = { gun->damage_point,
                                    bc_vec3_add(target.pos, bc_vec3_scale(way, 10.0f)),
                                    kind->damage * BC_PULSE_DAMAGE,
-                                   kind->damage_radius_factor, true };
+                                   kind->damage_radius_factor, true, false };
                 hit(&target, cls, &shot);
             }
         }
@@ -511,7 +543,7 @@ static outcome_t fight(void)
             bc_vec3_t from = vorcha->subsystems[slot_named(vorcha, "Fwd Torpedo 1")]
                                  .damage_point;
             bc_shot_t shot = { from, { 0.0f, 25.0f, 0.0f }, torpedo->damage,
-                               torpedo->damage_radius_factor, true };
+                               torpedo->damage_radius_factor, true, false };
             hit(&target, cls, &shot);
         }
         bc_combat_shield_tick(&target, cls, 1.0f, dt);
@@ -587,7 +619,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
                 bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
                 bc_shot_t shot = { from, bc_vec3_add(aim, bc_vec3_scale(way, 10.0f)),
                                    hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
-                                   false };
+                                   false, false };
                 bc_hits_t done;
                 bc_combat_apply_shot(&target, cls, &shot, &done);
             }
@@ -601,7 +633,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
             const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
             if (!bc_ship_part(cls, i, &max)) continue;
             bool hurt = i == hull || (ss && (strcmp(ss->name, "Port Warp") == 0 ||
-                                             strcmp(ss->name, "Starboard Warp") == 0 ||
+                                             strcmp(ss->name, "Star Warp") == 0 ||
                                              strcmp(ss->name, "Aft Tractor 2") == 0));
             ASSERT(fabsf(max - target.subsystem_hp[i] - (hurt ? lost : 0.0f)) < 0.1f);
         }
@@ -674,10 +706,12 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
 
 TEST_MAIN_BEGIN()
     RUN(load_registry);
+    RUN(a_grazing_bolt_stops_where_the_originals_does);
     RUN(every_bank_has_its_ships_beam_size);
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
+    RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);

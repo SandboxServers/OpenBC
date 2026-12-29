@@ -1,0 +1,4 @@
+# reference: dbae32c
+id,priority,source,digest,rule,check,there,ours,decides,proof,flown,runs,agrees,register,note
+ships-torpedo-lifetime,,Torpedo::Update,3fa4fda58e25,A torpedo is gone when its lifetime is used up; one whose script sets none has 60 s,SHOT-photontorpedo,yes,src/shared/game/torpedo_tracker.c:bc_torpedo_spawn,same,compared: 60 s in the constructor (the 9 torpedo scripts set none) and in BC_TORPEDO_LIFETIME_SEC,no,,,,The 60 s itself is set in the Torpedo constructor
+ships-torpedo-number,,Torpedo::ReadNetHeader;PhysicsObjectClass::WriteNetHeader,7e63ebf54331,"A torpedo in an object stream (the late-join list) carries its script's number, and the reader builds the projectile from that number",,yes,src/shared/game/torpedo_tracker.c:bc_torpedo_spawn,same,tests/test_registry.c,no,,,,"The number changes no damage; launches carry no number, each machine asks its own ammunition slot"

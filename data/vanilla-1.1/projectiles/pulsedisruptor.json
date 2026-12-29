@@ -8,5 +8,6 @@
   "lifetime": 8.0,
   "damage_radius_factor": 0.1,
   "net_type_id": 8,
+  "wire_kind": 8,
   "script": "PulseDisruptor"
 }

@@ -28,6 +28,10 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           const char *child_type);
 
+/* Set what is left of a system of a player's ship, as the original's scripts can,
+ * and tell the clients as of damage. For the lab's orders. */
+void bc_set_condition(int slot, int hp_index, f32 value);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
@@ -47,17 +51,30 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);
 
+/* End the phasers and the tractor beam a ship holds: its player is put out, and what
+ * they send is no longer heard, their own word to stop included. */
+void bc_let_go_beams(int slot);
+
 /* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
 
-/* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
+/* A player leaves: the ship explodes, lost to nobody. The torpedoes on their way stay
+ * the player number's. */
 void bc_lose_leaving_ship(int slot);
 
-/* A trial (OPENBC_CLEAR_WRECK). Who gets a seat has not been told of any wreck; and once
+/* Who gets a seat has not been told of any wreck; and once
  * they have passed the file checks, their seat's last wreck goes from the others' screens. */
 void bc_forget_seat_wrecks(int slot);
 void bc_clear_seat_wreck(int slot);
+/* The viewer has been sent the ship the seat flies now. */
+void bc_note_ship_held(int viewer, int slot);
+/* No seat has flown anything: for a server that starts over. */
+void bc_forget_ship_numbers(void);
+/* How long the seat's last wreck may still burn on somebody's screen; 0 if it does not,
+ * and with --keep-wrecks. A newcomer is not started in the seat meanwhile: the new ship
+ * would have the wreck's number and its parts' numbers. */
+f32 bc_seat_wreck_seconds(int slot);
 /* Once a tick: whoever had no room for a wreck's removal is sent it now. */
 void bc_wrecks_tick(void);
 
@@ -66,8 +83,8 @@ void bc_tractor_hold_step(int slot, f32 dt);
 
 /* Torpedo callbacks for bc_torpedo_tick() -- defined in server_dispatch.c,
  * called from the main loop's simulation tick. */
-void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
-                    void *user_data);
+f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                   void *user_data);
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
@@ -78,5 +95,9 @@ void bc_check_time_limit(void);
 
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);
+
+/* What the mission's script settles about the limit, whatever was asked for: Mission5
+ * has no score limit. Call once the map is known; true if that changed the setting. */
+bool bc_mission_limit_rules(void);
 
 #endif /* OPENBC_SERVER_DISPATCH_H */

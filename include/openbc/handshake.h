@@ -5,6 +5,9 @@
 #include "openbc/buffer.h"
 #include "openbc/manifest.h"
 
+/* Folders inside folders that a checksum answer may hold */
+#define BC_MAX_TREE_DEPTH 16
+
 /*
  * Connection handshake -- checksum exchange and Settings/GameInit delivery.
  *

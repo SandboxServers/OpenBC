@@ -19,7 +19,8 @@
 #define VR_PORT      29988
 #define VR_MANIFEST  "tests/fixtures/manifest.json"
 #define VR_GAME_DIR  "tests/fixtures/"
-#define VR_CLIENTS   3
+#define VR_CLIENTS   5
+#define VR_WATCHERS  3          /* of them, those the distance case uses */
 #define VR_TICK      0.033f     /* the server's */
 #define VR_GALAXY    3
 #define VR_PREY      6
@@ -284,6 +285,7 @@ static struct {
     bc_test_client_t c[VR_CLIENTS];
     rc_world_t       w[VR_CLIENTS];
     int              updates[VR_CLIENTS][VR_CLIENTS];   /* [viewer][ship] */
+    int              health[VR_CLIENTS][VR_CLIENTS];    /* of those, with health */
 } g_lab;
 
 #define CHECK(cond) do { \
@@ -294,12 +296,23 @@ static struct {
     } \
 } while (0)
 
+/* A server makes a ship once, so each new one of a player takes a new number, as a
+ * game's does. */
+static int g_lives[VR_CLIENTS];
+
+static i32 ship_of(int i)
+{
+    return bc_make_ship_id(i) + (g_lives[i] > 0 ? g_lives[i] - 1 : 0) * 64;
+}
+
 static void on_message(void *ctx, const u8 *msg, int len)
 {
     int viewer = (int)((rc_world_t *)ctx - g_lab.w);
     for (int s = 0; len > 9 && msg[0] == 0x1C && s < VR_CLIENTS; s++) {
-        i32 id = bc_make_ship_id(s);
-        if (memcmp(msg + 1, &id, 4) == 0) g_lab.updates[viewer][s]++;
+        i32 id = ship_of(s);
+        if (memcmp(msg + 1, &id, 4) != 0) continue;
+        g_lab.updates[viewer][s]++;
+        g_lab.health[viewer][s] += msg[9] & 0x20 ? 1 : 0;
     }
     rc_on_message(ctx, msg, len);
 }
@@ -319,6 +332,11 @@ static bool spawn(int i, int species, f32 x, const char *star_system)
 {
     u8 msg[128];
     int len = spawn_message(msg, sizeof(msg), i, species, x, star_system);
+    g_lives[i]++;
+    if (len > 10) {
+        const i32 id = ship_of(i);
+        for (int n = 0; n < 4; n++) msg[7 + n] = (u8)((u32)id >> (8 * n));
+    }
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
@@ -331,7 +349,7 @@ static bool about(int count, int want)
 
 TEST(a_server_keeps_these_rates)
 {
-    static const char *const names[VR_CLIENTS] = { "Ann", "Bob", "Cat" };
+    static const char *const names[VR_WATCHERS] = { "Ann", "Bob", "Cat" };
     static const f32 away[2][2] = { { 80.0f, 200.0f }, { 280.0f, 400.0f } };
     static const int want[2][2] = { { 100, 50 }, { 20, 10 } };
     bool failed = false;
@@ -339,7 +357,7 @@ TEST(a_server_keeps_these_rates)
     memset(&g_lab, 0, sizeof(g_lab));
     CHECK(g_lab.net_up = bc_net_init());
     CHECK(g_lab.srv_up = test_server_start(&g_lab.srv, VR_PORT, VR_MANIFEST));
-    for (int i = 0; i < VR_CLIENTS; i++)
+    for (int i = 0; i < VR_WATCHERS; i++)
         CHECK(g_lab.up[i] = test_client_connect_observed(
             &g_lab.c[i], VR_PORT, names[i], (u8)i, VR_GAME_DIR, on_message, &g_lab.w[i]));
 
@@ -356,13 +374,17 @@ TEST(a_server_keeps_these_rates)
             CHECK(spawn(s, VR_GALAXY, away[round][s - 1], "Multi1"));
         pump(500);
         memset(g_lab.updates, 0, sizeof(g_lab.updates));
+        memset(g_lab.health, 0, sizeof(g_lab.health));
         pump(10000);
         CHECK(about(g_lab.updates[0][0], 100));
         CHECK(about(g_lab.updates[0][1], want[round][0]));
         CHECK(about(g_lab.updates[0][2], want[round][1]));
+        /* As the original's host: health has no pace of its own, another's ship
+         * brings it with every update, near or far. */
+        CHECK(memcmp(g_lab.health, g_lab.updates, sizeof(g_lab.health)) == 0);
         /* Bob and Cat are 120 units apart: each hears of the other at the full rate. */
         CHECK(about(g_lab.updates[1][2], 100) && about(g_lab.updates[2][1], 100));
-        CHECK(fabsf(rc_find_ship(&g_lab.w[0], bc_make_ship_id(2))->pos[0] -
+        CHECK(fabsf(rc_find_ship(&g_lab.w[0], ship_of(2))->pos[0] -
                     away[round][1]) < 0.1f);
     }
 
@@ -373,8 +395,41 @@ TEST(a_server_keeps_these_rates)
     pump(1500);
     CHECK(g_lab.updates[0][2] == 0 && g_lab.updates[2][0] == 0);
     CHECK(g_lab.updates[2][2] > 0 && g_lab.updates[0][1] > 0);
-    for (int i = 0; i < VR_CLIENTS; i++) CHECK(g_lab.w[i].malformed == 0);
+    for (int i = 0; i < VR_WATCHERS; i++) CHECK(g_lab.w[i].malformed == 0);
 cleanup:
+    for (int i = 0; i < VR_WATCHERS; i++)
+        if (g_lab.up[i]) test_client_disconnect(&g_lab.c[i]);
+    if (g_lab.srv_up) test_server_stop(&g_lab.srv);
+    if (g_lab.net_up) bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
+/* A player whose game says it is on a modem is told less often once more than four
+ * play: the server has to pass on what the game said. */
+TEST(a_server_tells_a_modem_player_less_often)
+{
+    static const char *const names[VR_CLIENTS] = { "Ann", "Bob", "Cat", "Dee", "Eve" };
+    const int modem = VR_CLIENTS - 1;
+    bool failed = false;
+
+    memset(&g_lab, 0, sizeof(g_lab));
+    memset(g_lives, 0, sizeof(g_lives));
+    CHECK(g_lab.net_up = bc_net_init());
+    CHECK(g_lab.srv_up = test_server_start(&g_lab.srv, VR_PORT, VR_MANIFEST));
+    for (int i = 0; i < VR_CLIENTS; i++) {
+        tc_new_player_bits = i == modem ? 0x21 : 0x20;
+        CHECK(g_lab.up[i] = test_client_connect_observed(
+            &g_lab.c[i], VR_PORT, names[i], (u8)i, VR_GAME_DIR, on_message, &g_lab.w[i]));
+    }
+    for (int i = 0; i < VR_CLIENTS; i++)
+        CHECK(spawn(i, VR_GALAXY, 20.0f * (f32)i, "Multi1"));
+    pump(500);
+    memset(g_lab.updates, 0, sizeof(g_lab.updates));
+    pump(10000);
+    CHECK(about(g_lab.updates[0][1], 100));
+    CHECK(about(g_lab.updates[modem][1], 80));
+cleanup:
+    tc_new_player_bits = 0x20;
     for (int i = 0; i < VR_CLIENTS; i++)
         if (g_lab.up[i]) test_client_disconnect(&g_lab.c[i]);
     if (g_lab.srv_up) test_server_stop(&g_lab.srv);
@@ -393,4 +448,5 @@ TEST_MAIN_BEGIN()
     RUN(cloak_is_told_again_each_second);
     RUN(a_burning_ship_drifts_on);
     RUN(a_server_keeps_these_rates);
+    RUN(a_server_tells_a_modem_player_less_often);
 TEST_MAIN_END()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
+import argparse
 import json
 import os
 import sys
@@ -8,7 +9,12 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import threading  # noqa: E402
 
+import campaign_events  # noqa: E402
+import campaign_session  # noqa: E402
 import compare_drawn  # noqa: E402
+import long_run  # noqa: E402
+import long_run_check  # noqa: E402
+import stock_fight  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -130,6 +136,331 @@ def refused_left_out():
         return [r["pair"] for r in rows(path)] == ["b"]
 
 
+def a_stop_ends_the_wait_without_flying():
+    """Stopped while a lab is taken: nothing is flown over the games there."""
+    import campaign as module
+
+    class Args:
+        farm, labs_root = None, "nowhere"
+
+    who = Campaign.__new__(Campaign)
+    who.a, who.stopping = Args(), lambda: "campaign.stop is there"
+    flew = []
+    real = module.free, module.subprocess.run
+    module.free = lambda lab: False
+    module.subprocess.run = lambda *a, **k: flew.append(a)
+    try:
+        who.fly(3, "ram", 1, "ours", "c1-ram")
+        return False
+    except RuntimeError as refusal:
+        return "not flown" in str(refusal) and not flew
+    finally:
+        module.free, module.subprocess.run = real
+
+
+def farm_needs_no_labs():
+    """With --farm a flight's lab is its worker's: no lab of this PC is looked at."""
+    import campaign as module
+
+    class Args:
+        farm, labs_root, shared = "state", "nowhere", "nowhere"
+
+    flown, stops = [], iter([False, True])
+    who = Campaign.__new__(Campaign)
+    who.a, who.lock = Args(), threading.Lock()
+    who.stopping = lambda: next(stops)
+    who.room = lambda: True
+    who.pair = lambda lab, scene: flown.append((lab, scene))
+    real = module.free, module.time.sleep
+    module.free, module.time.sleep = lambda lab: False, lambda _: None
+    try:
+        who.work(3, iter(["ram"]))
+    finally:
+        module.free, module.time.sleep = real
+    return flown == [(3, "ram")]
+
+
+def failed_start_gives_back_its_slot():
+    """A long run's watcher whose game does not start leaves no fight slot taken."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "fightslots.py"), "w", encoding="utf-8") as f:
+            f.write("held = []\n\ndef take(undrawn=False):\n    held.append(1)\n"
+                    "    return 1\n\ndef give(slot):\n    held.remove(slot)\n")
+
+        def fails(*_, **__):
+            raise OSError("no game")
+
+        kept, before, stock_lab.client = dict(os.environ), stock_lab.client, fails
+        sys.modules.pop("fightslots", None)
+        try:
+            long_run.Watcher(argparse.Namespace(slots=folder, port=1, watch=folder, bin=folder,
+                                                original=None),
+                             lambda name: os.path.join(folder, name))
+        except OSError:
+            return sys.modules["fightslots"].held == []
+        finally:
+            stock_lab.client = before
+            os.environ.clear()
+            os.environ.update(kept)
+            sys.path.remove(folder)
+            sys.modules.pop("fightslots", None)
+        return False
+
+
+def breaking_off_is_at_full_speed():
+    """An order to hold sends the full speed, whatever else might have been done."""
+    class Chance:
+        def __init__(self, what):
+            self.what = what
+
+        def choices(self, *_):
+            return ["hold"]
+
+        def random(self):
+            return self.what
+
+        def choice(self, of):
+            return of[0]
+
+        def randrange(self, start, stop=None, step=1):
+            return start
+
+        def randint(self, start, stop):
+            return start
+
+    class Game:
+        acts = 0
+
+        def order(self, **orders):
+            self.given = orders
+
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game = Game()
+    sent = []
+    for cloaked, towing in ((False, 0), (True, 0)):
+        for what in (0.05, 0.15, 0.3, 0.47, 0.9):
+            watcher.cloaked, watcher.towing = cloaked, towing
+            watcher.command(Chance(what), [])
+            sent.append(watcher.game.given["act"].split(" ", 1)[1])
+    if set(sent) != {"fly 100"}:
+        return False
+    # A tractor beam once wanted is pressed again, on whoever is nearest, then let go.
+    class Attacks(Chance):
+        def choices(self, of, weights):
+            return ["attack"]
+
+    watcher.cloaked, watcher.towing = False, 0
+    watcher.command(Attacks(0.15), [])
+    deeds = [watcher.game.given["act"]]
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        given = watcher.game.given
+        if (given["do"], given["target"]) != ("attack", "nearest"):
+            return False
+        deeds.append(given["act"])
+    deeds = [d.split(" ", 1)[1] for d in deeds]
+    if deeds != ["tow 1"] * long_run.TOW + ["tow 0"] or watcher.towing:
+        return False
+    # In a siege the starbase stays the target, also when the tow is ordered from outside.
+    watcher.siege, watcher.towing = True, long_run.TOW
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        if watcher.game.given["target"] != "Starbase":
+            return False
+    return True
+
+
+def a_server_nobody_can_watch_is_not_called_frozen():
+    long_ago, now = 0.0, stock_fight.FROZEN + 1.0
+    return (stock_fight.stalled(True, now, long_ago)
+            and not stock_fight.stalled(True, stock_fight.FROZEN, long_ago)
+            and not stock_fight.stalled(False, 3600.0, long_ago))
+
+
+def only_a_shut_in_machine_runs_without_the_launcher():
+    """A route out, or routes that cannot be read, and the answer is no."""
+    head = "Iface\tDestination\tGateway\n"
+    with tempfile.TemporaryDirectory() as folder:
+        def put(name, text):
+            with open(os.path.join(folder, name), "w", encoding="ascii") as f:
+                f.write(text)
+            return os.path.join(folder, name)
+
+        none, out = put("none", head), put("out", head + "eth0\t00000000\t0100000A\n")
+        lo, far = put("lo", "0" * 32 + " 00 lo\n"), put("far", "0" * 32 + " 00 eth0\n")
+        shut = stock_fight.shut_in
+        return (shut(none, lo) and not shut(out, lo) and not shut(none, far)
+                and not shut(os.path.join(folder, "missing"), lo))
+
+
+def every_stay_has_a_name_of_its_own():
+    """A captain and the second client come back under their names and ship numbers."""
+    begun = {1: [1000, 5000], "second": [2000, 6000]}
+    name = long_run_check.stay_name
+    return (name("Cap1", 1500, begun) != name("Cap1", 5500, begun)
+            and name("Second", 2500, begun) != name("Second", 6500, begun)
+            and name("Second1", 6500, begun) == name("Second", 6500, begun)
+            and name("Watcher", 6500, begun) == "Watcher"
+            and name("Second", 6500, {}) == "Second")
+
+
+def a_leavers_ship_blowing_up_is_no_death():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    def ship(t, name, number, dead):
+        return row(t, "ship", name, number, "2", *["0"] * 7, "*", dead, "0 1 0")
+
+    count = campaign_events.Count()
+    count.client([
+        row(10, "players", "2:Cap1,3:Cap2"),
+        row(10, "size", "Cap1", "100", "2.0"), row(10, "size", "Cap2", "200", "2.0"),
+        ship(10, "Cap1", "100", "0"), ship(10, "Cap2", "200", "0"),
+        ship(20, "Cap1", "100", "1"),                   # shot down
+        row(22, "players", "3:Cap2"),                   # Cap1 leaves
+        row(30, "players", "3:Cap2,4:Cap1"),
+        row(30, "size", "Cap1", "101", "5.0"), ship(31, "Cap1", "101", "0"),
+        row(40, "players", "3:Cap2"),
+        ship(40, "Cap1", "101", "1"),                   # the leaver's ship, not a death
+    ])
+    n = count.n
+    return (n["deaths"], n["new_class"], n["seat_reused"], n["join_burning"]) == (1, 1, 1, 0)
+
+
+def a_slow_repair_is_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(100 + t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "gear", "Cap1", "tractor=1/1 target=Cap2")]
+                 + [row(t, "parts", "100", "1", f"*|{40 + 0.3 * t:.2f},*|") for t in range(9)]
+                 + [row(9, "gear", "Cap1", "tractor=1/0")])
+    ok = count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    # up to whole ("*") is a repair too, and a look may come in several rows
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0")]
+                 + [row(t, "parts", "100", last, text) for t, value in ((0, "98.00"), (1, "*"))
+                    for last, text in (("0", "*,*|"), ("0", f"{value}|"), ("1", "*|"))])
+    return ok and count.n["repairs"] == 1
+
+
+def a_new_tow_target_and_an_early_score_are_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "ship", "Cap3", "300", "4", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(1, "gear", "Cap3", "tractor=1/1 target=Cap2"),
+                  row(2, "gear", "Cap3", "tractor=1/1 target=Cap1"),
+                  row(3, "parts", "100", "1", "50.00|"), row(4, "parts", "100", "1", "60.00|"),
+                  row(5, "gear", "Cap3", "tractor=1/0")])
+    tow = count.n["tow_repair"]
+    count = campaign_events.Count()     # the score comes back a line before the player does
+    count.client([row(0, "players", "2:Cap1,3:Cap2"), row(1, "players", "2:Cap1"),
+                  row(9, "scores", "3:1 3:0 3:5 "), row(9, "players", "2:Cap1,3:Cap2")])
+    return tow == 1 and count.n["score_back"] == 1
+
+
+def a_battery_is_run_empty_under_the_cloak():
+    class Game:
+        acts, said, deeds = 0, None, []
+
+        def last(self, kind):
+            return self.said
+
+        def order(self, **orders):
+            deed = orders["act"].split(" ", 1)[1]
+            self.deeds.append(deed)
+            self.said = ["0", "0", "act", deed,
+                         "75000 784" if len(self.deeds) == 14 else "75000 16471"
+                         if deed == "battery" else "done"]
+
+    class Chance:
+        what = 0.99
+
+        def random(self):
+            return self.what
+
+        def choice(self, of):
+            return of[0]
+
+        def choices(self, of, weights):
+            return ["attack"]
+
+        def randrange(self, start, stop=None, step=1):
+            return start
+
+        def randint(self, start, stop):
+            return start
+
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game, watcher.cloaked, watcher.towing = Game(), False, 0
+    for _ in range(14):
+        watcher.command(Chance(), [])
+        Chance.what = 0.9                   # an ordinary order from then on
+    watcher.command(Chance(), [])           # it has seen the battery empty
+    count = campaign_events.Count()
+    count.second(["\t".join(["1", "1", "act", "cloak 1", "done"]),
+                  "\t".join(["2", "2", "act", "battery", "75000 0"])])
+    deeds = watcher.game.deeds
+    return ("cloak 1" in deeds and deeds[13] == "battery" and not watcher.soak
+            and count.n["emptied"] == 1)
+
+
+def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
+    a = argparse.Namespace(siege=True, seed=1)
+    attacker = long_run.captain_flying(a, 0, 1)
+    defender = long_run.captain_flying(a, 3, 1)
+    a.siege = False
+    return (attacker[-2:] == ("--weapons", "full") and "Starbase" in attacker
+            and defender[0] == "--mind" == long_run.captain_flying(a, 0, 1)[0]
+            and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
+
+
+def a_change_of_sides_is_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    def scores(t, teams):
+        return row(t, "scores", " ".join(["2:0", "2:0", "2:0", teams]))
+
+    count = campaign_events.Count()
+    count.client([row(1, "players", "2:Second"), scores(1, "2:0"), row(2, "players", "1:Unknown"),
+                  row(30, "players", "3:Second"), scores(31, "2:0,3:1"), scores(32, "2:0,3:1")])
+    return count.n["team_changes"] == 1
+
+
+def a_seat_that_never_got_in_is_seen():
+    class Done:
+        def poll(self):
+            return 1
+
+    with tempfile.TemporaryDirectory() as folder:
+        said = os.path.join(folder, "seat.out")
+        with open(said, "w", encoding="ascii") as f:
+            f.write("Cap8: refused\n")
+        refused = long_run.in_game(Done(), said)
+        with open(said, "a", encoding="ascii") as f:
+            f.write("Cap8: in game\n")
+        return not refused and long_run.in_game(Done(), said)
+
+
+def every_kind_of_session_comes_up_and_pairs():
+    host = "somebody"
+    seen, pairs = set(), {}
+    for session in range(72):
+        hours, server = campaign_session.plan(host, session)
+        mission, seed = campaign_session.kind(host, session)
+        seen.add((hours, server, mission))
+        pairs.setdefault((seed, mission, hours), []).append(server)
+    games = [campaign_session.kind(host, s)[0] for s in range(72)]
+    return (len(seen) == 3 * 2 * 4
+            and all(sorted(p) == ["original", "ours", "ours"] for p in pairs.values())
+            and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -165,7 +496,27 @@ def main():
             ("one campaign to a lab", one_campaign_a_lab()),
             ("a lab with a game running is waited for", a_taken_lab_waits()),
             ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
-            ("refused pairs are left out", refused_left_out())]
+            ("refused pairs are left out", refused_left_out()),
+            ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
+            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
+            ("a client that fails to start gives its fight slot back",
+             failed_start_gives_back_its_slot()),
+            ("breaking off is at full speed", breaking_off_is_at_full_speed()),
+            ("no launcher only where nothing gets out",
+             only_a_shut_in_machine_runs_without_the_launcher()),
+            ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
+            ("no freeze watch without the launcher",
+             a_server_nobody_can_watch_is_not_called_frozen()),
+            ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
+            ("a slow repair is seen", a_slow_repair_is_seen()),
+            ("a new tow target and an early score are seen",
+             a_new_tow_target_and_an_early_score_are_seen()),
+            ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
+            ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a siege fires all it has, and no limit is -1",
+             a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
+            ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
+            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

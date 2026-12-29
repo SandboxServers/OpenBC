@@ -20,15 +20,18 @@ import argparse
 import glob
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)        # -E -s leaves the script's folder; be sure of it
+import report                   # noqa: E402
 import wire                     # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -41,6 +44,14 @@ NOT_SERVED_ENDS = (".log", ".bmp", ".jpg", ".dmp", ".new")
 OWN_SETTINGS = (b"game path=", b"data path=", b"captain name", b"player name", b"game name",
                 b"password", b"direct join address", b"display device=")
 QUALIFY = ("controls", "deaths", "ram")     # scenes with a known verdict: MATCHED
+
+
+def grader_of_groups():
+    """tools/group_judge.py, whose numbers these are. Not at the top: a worker's kit has no
+    tools but the farm's."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import group_judge
+    return group_judge
 
 
 def clean_options(data):
@@ -95,9 +106,10 @@ def tools_files(root):
                  "data/vanilla-1.1/**")
 
 
-def programs_files(folder):
-    out = under(folder, "*.exe", "*.dll", "data/**")
-    for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll", "openbc-bot.exe"):
+def programs_files(folder, need=("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
+                                "openbc-bot.exe")):
+    out = under(folder, "*.exe", "*.dll", "data/**", "commit.txt")  # what it was built from
+    for name in need:
         if name not in out:
             raise ValueError(f"{folder} has no {name}")
     return out
@@ -123,9 +135,13 @@ def python_zip(target, prefix=None):
                     z.write(full, os.path.relpath(full, prefix).replace(os.sep, "/"))
 
 
+# What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+
+
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py"):
+        for name in KIT:
             z.write(os.path.join(HERE, name), name)
 
 
@@ -153,6 +169,9 @@ mkdir farm 2>nul
 del python.zip farm.zip
 python\python.exe -E -s -B farm\farm.py join --dir . --kit "%~f0" || goto fail
 :run
+rem A kit for a machine nobody sits at only joins: a task or a service starts the worker,
+rem under the account meant for it and not under whoever installs.
+%SystemRoot%\System32\findstr.exe /b /l /c:"rem server=1" "%~f0" >nul && exit /b 0
 cd /d "%here%" || goto fail
 python\python.exe -E -s -B farm\farm.py work --dir .
 pause
@@ -168,16 +187,22 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes")       # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show", "campaign", "ahead")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
              settings=None):
     """settings: worker.json values to start with, of SETTABLE.
     Writes join-NAME.cmd; returns its path."""
-    if not wire.NAME.fullmatch(name):
-        raise ValueError("a machine's name: letters, digits, - and _, at most 32")
+    if not wire.NAME.fullmatch(name) or not wire.safe_name(name):   # no NUL, COM1, ...
+        raise ValueError("a machine's name: letters, digits, - and _, at most 32, and not "
+                         "one Windows keeps for itself")
     wire.parse_address(f"{address}:{port}")
+    keys = os.path.join(state, "keys")
+    for other in os.listdir(keys) if os.path.isdir(keys) else []:
+        if other.lower() == name.lower() + ".key" and other != name + ".key":
+            raise ValueError(f"there is a machine {other[:-4]}: names differ in more "
+                             "than capital letters")
     boot = os.path.join(state, "boot")
     os.makedirs(boot, exist_ok=True)
     python_path = os.path.join(boot, "python.zip")
@@ -293,22 +318,9 @@ def scene_lists(shared):
             {x[0]: int(x[1]) for x in read("speed-scenes") if len(x) == 2})
 
 
-def needs_third(setup):
-    """Whether somebody joins while Beta's client is still there, which takes a third copy
-    of the game: a worker has two."""
-    beta = True
-    for step in setup.get("steps", []):
-        words = step["do"].split()
-        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
-            beta = words[0] == "join"
-        elif words[:2] == ["join", "Gamma"] and beta:
-            return True
-    return False
-
-
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
-              link=None, tap=False):
+              link=None, tap=False, new_pilot=False, why=""):
     """Records for the inbox, from n:scene:server[:other] as pool.py has them; the folders
     are named as pool.py names them, so that the same scripts grade them. paired: the
     jobs of one n and scene are flown on one machine. With lists, a scene not listed as
@@ -323,25 +335,31 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         world = scene in wire.WORLD
         if not world and scene not in scenes.SCENES:
             raise ValueError(f"{scene}: not a scene of stock_controls.py or stock_world.py")
-        if other == "client" and not world and needs_third(scenes.SCENES[scene][-1]):
-            raise ValueError(f"{scene} takes a third client, which workers do not have yet")
+        third = other == "client" and not world and wire.needs_third(scenes.SCENES[scene][-1])
         drawn = draw
         if lists:
             undrawn, speeds = lists
             drawn = draw or scene not in undrawn
+            if draw and scene in undrawn and i == next(
+                    k for k, w in enumerate(words) if w.split(":")[1] == scene):
+                print(f"note: {scene} is trusted without pictures (undrawn-scenes): flown drawn "
+                      "as asked, it waits for this PC's screen", file=sys.stderr)
             if speed > 1 and (drawn or speed > speeds.get(scene, 1)):
                 raise ValueError(f"{scene} is not listed for speed {speed}")
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
                "scene": scene, "server": server, "other": other, "speed": speed,
                "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
-               "link": link or {}, "tap": tap,
+               "link": link or {}, "tap": tap, "session": 0,
                "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
-               "build": build, **marks}
+               "build": build.replace("/", "-"), **marks}    # a branch in it is welcome
         wire.check_job(job)
         records.append({"job": job,
                         "name": f"{tag}{n}-{scene}-{server}" + ("" if world else f"-{other}"),
                         "out": os.path.abspath(out), "pin": pin,
                         "owner": owner or tag, "priority": priority,
+                        **({"third": True} if third else {}),
+                        **({"new_pilot": True} if new_pilot else {}),
+                        **({"drawn why": why[:200]} if why and drawn else {}),
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
     return records
 
@@ -357,7 +375,8 @@ def wait(state, idents, every=5, say=None):
         queue = wire.read_json(os.path.join(state, "queue.json"), {})
         for ident in idents:
             record = queue.get(ident)
-            if record and record["state"] in ("done", "failed") and ident not in told:
+            if record and (record["state"] in ("done", "failed") or record.get("held")) \
+                    and ident not in told:
                 told.add(ident)
                 print(say(record) if say else
                       f"{record['name']}: {record['state']} on {record['worker']}, "
@@ -387,8 +406,11 @@ def pool(tag, words, env=os.environ):
     records = make_jobs(tag, words, env["OUT"], register(state, args), env.get("BUILD", ""),
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
-                        switches=["clear-wreck"] if env.get("OPENBC_CLEAR_WRECK") else [],
-                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap)
+                        switches=[k for k, name in sorted(wire.SWITCHES.items()) if env.get(name)],
+                        paired=True, link=link, tap=tap,
+                        draw=bool(env.get("DRAW") or env.get("DRAW_WHY")),
+                        why=env.get("DRAW_WHY", ""),
+                        new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
 
     def say(record):
@@ -450,11 +472,114 @@ def local(state, folder, address, port, gate=None, slots=None, drawn=0, name="th
         os.makedirs(where, exist_ok=True)
         with open(os.path.join(where, file), "w", encoding="ascii") as f:
             f.write(key)
+    # This PC is what others are judged against: never a newcomer, whatever it did before.
+    open(os.path.join(state, "keys", name + ".local"), "w").close()
     wire.write_json(os.path.join(folder, "worker.json"),
                     {"name": name, "scheduler": f"{address}:{port}", "slots": slots,
                      "drawn": drawn,
                      "idle_minutes": 0, "priority": "normal",
                      "gate": gate and os.path.abspath(gate)})
+
+
+def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "warbird",
+                  "sovereign", "vorcha"), seconds=170, owner=None, priority=0, pin=None):
+    """Records for the inbox: fights of bots only. builds: (label, programs' hash, name of
+    the build) each; more than one flies every seed with each, on one machine."""
+    records = []
+    stamp = f"{int(time.time()):x}{secrets.token_hex(2)}"
+    for i, seed in enumerate(seeds):
+        for j, (label, programs, build) in enumerate(builds):
+            job = {"id": f"j{stamp}-{i}-{j}", "runner": "bots", "scene": "bots",
+                   "server": "ours", "other": "bot", "speed": 1, "seed": 0,
+                   "minutes": seconds // 60 + 4, "switches": [], "draw": False, "tap": False,
+                   "link": {}, "session": 0, "build": build.replace("/", "-"),
+                   "mark": " ".join(["bots", str(seed), str(count), str(seconds), *ships]),
+                   **marks, "programs": programs}
+            wire.check_job(job)
+            records.append({"job": job, "name": f"{tag}{seed}-bots" + (f"-{label}" if label else ""),
+                            "out": os.path.abspath(out), "pin": pin, "owner": owner or tag,
+                            "priority": priority,
+                            "group": f"{stamp}-{seed}" if len(builds) > 1 else None})
+    return records
+
+
+def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours"),
+                    pin=None, owner=None, priority=0):
+    """Records for the client checks: each of words ("seats race"), runs times a server,
+    the two of a run on one machine. host ports asks Windows, so it flies on this PC."""
+    records = []
+    stamp = f"{int(time.time()):x}{secrets.token_hex(2)}"
+    for i, word in enumerate(words):
+        label = word.replace(" ", "-")
+        for n in range(1, runs + 1):
+            for server in servers:
+                job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
+                       "server": server, "other": "client", "speed": 1, "seed": 0,
+                       "minutes": 30, "switches": [], "draw": False, "tap": False,
+                       "link": {}, "session": 0, "mark": word,
+                       "build": build.replace("/", "-"), **marks}
+                wire.check_job(job)
+                records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
+                                "out": os.path.abspath(out),
+                                "pin": pin or ("this-pc" if word == "host ports" else None),
+                                "owner": owner or tag, "priority": priority,
+                                "third": not word.startswith("join "),
+                                "new_pilot": True, "group": f"{stamp}-{i}-{n}"})
+    return records
+
+
+def client_checks(a):
+    """farm.py check: hand them in, and with --wait wait for them."""
+    marks = register(a.state, argparse.Namespace(bin=a.bin))
+    for word in a.words:
+        tool, told_it = wire.check_words(word)
+        with open(os.path.join(a.tools or ROOT, "tools", tool), encoding="utf-8") as f:
+            text = f.read()
+        unknown = [x for x in told_it if not x.isdigit() and "," not in x
+                   and f'"{x}"' not in text]
+        if unknown:
+            raise ValueError(f"{tool} of {a.tools or ROOT} does not take {unknown[0]}: "
+                             f"{word!r} needs another --tools")
+    if a.tools:     # the branch that has the checks, unpacked
+        files = tools_files(a.tools)
+        missing = sorted({wire.check_words(w)[0] for w in a.words}
+                         - {os.path.basename(x) for x in files})
+        if missing:
+            raise ValueError(f"{a.tools} has no {', '.join(missing)}")
+        marks["tools"] = wire.Store(os.path.join(a.state, "store")).add(files)
+    records = make_check_jobs(a.tag, a.words, a.runs, a.out, marks, a.build,
+                              a.servers.split(","), a.machine, a.owner, a.priority)
+    hand_in(a.state, records)
+    print(f"{len(records)} checks handed in")
+    if a.wait:
+        queue = wait(a.state, [r["job"]["id"] for r in records])
+        return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
+    return 0
+
+
+def bot_fights(a):
+    """farm.py bots: hand them in, and with --wait wait for them."""
+    store = wire.Store(os.path.join(a.state, "store"))
+    # A job names a game; a fight of bots never fetches it, so none yet is an empty one.
+    game = wire.read_json(os.path.join(a.state, "game.id")) or store.add({})
+    tools = store.add(tools_files(ROOT))
+    folders = [("a", a.bin, a.build)]
+    if a.against:
+        folders.append(("b", a.against, a.against_build))
+    builds = [(label if a.against else "",
+               store.add(programs_files(folder, ("openbc-server.exe", "openbc-bot.exe"))), name)
+              for label, folder, name in folders]
+    first, _, last = a.seeds.partition("-")
+    records = make_bot_jobs(a.tag, range(int(first), int(last or first) + 1), a.out,
+                            {"tools": tools, "game": game}, builds, a.count,
+                            a.ships.split(","), a.seconds, a.owner, a.priority, a.machine)
+    hand_in(a.state, records)
+    print(f"{len(records)} fights handed in")
+    if a.wait:
+        queue = wait(a.state, [r["job"]["id"] for r in records],
+                     say=lambda r: f"{r['name']}: rc={r['rc']} {r['note']}")
+        return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
+    return 0
 
 
 def register(state, args):
@@ -467,50 +592,190 @@ def register(state, args):
             "tools": store.add(tools_files(ROOT)), "game": game}
 
 
-def grade(reference, run):
-    """The verdict on one run held against runs of the original, as tools/compare_drawn.py
-    judges a faster clock against speed 1: a run at speed also has to keep its scene's
-    limit."""
+def would_be(state, game, programs, scenes_flown):
+    """What run.json would say, of all the grader wants alike, for a fight of these
+    programs on the game copy the workers fetch: {key: value or, for scene, {scene: it}}."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import compare_drawn
-    return compare_drawn.grade(reference, run)[0]
+    import scenes
+    import stock_controls
+    store = wire.Store(os.path.join(state, "store"))
+    with open(store.bundle_path(game), "rb") as f:
+        files = wire.manifest(f.read(), game)
+    wanted = {rel: mark for rel, mark in files.items()
+              if rel.lower().endswith("/stbc.exe") or "/scripts/" in rel.lower()}
+    with tempfile.TemporaryDirectory() as tmp:
+        wire.place(store, wanted, tmp)
+
+        def both(mark, *under):
+            return " ".join(sorted({str(mark(os.path.join(tmp, x, *under)))
+                                    for x in ("client", "client2")}))
+
+        return {
+            **({"capture": True} if stock_controls.stock_lab.capturing(
+                os.path.join(programs, "openbc-play.exe")) else {}),
+            "scene": {x: scenes.name_of(x, scenes.SCENES[x][-1]) for x in scenes_flown},
+            "records": stock_controls.RECORDS,
+            "pilot": stock_controls.digest(stock_controls.stock_lab.PILOT),
+            "helper": str(stock_controls.digest(
+                os.path.join(programs, "openbc-play.exe"),
+                os.path.join(programs, "openbc-clock.dll"))),
+            "client_scripts": both(stock_controls.scripts_digest, "scripts"),
+            "client_build": both(stock_controls.digest, "stbc.exe"),
+            "reference_build": stock_controls.digest(os.path.join(tmp, "dedi", "stbc.exe")),
+        }
 
 
-def judge(runs, reference, speed=1, again=None):
-    """What a new machine's runs say: every one held against the original's runs flown on
-    this PC at speed 1. A run that does not match is flown once more before it counts, as
-    any odd fight in the lab is; both are listed. runs: {(scene, server): [folders]};
-    again(keys) flies one run for each and returns them alike. ([lines], trusted)."""
-    lines, good, odd, theirs = [], True, [], {}
+def references(reference, scene):
+    """The runs of the original to hold a scene against, and those left out: a run that
+    itself halted longer than the scene allows says nothing about another. reference: the
+    folders they lie in."""
+    with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
+              encoding="utf-8") as f:
+        limit = json.load(f).get(scene, {}).get("halt_ms")
+    counted, left_out = [], []
+    for where in [reference] if isinstance(reference, str) else reference or []:
+        for folder in sorted(glob.glob(os.path.join(where, f"*-{scene}-stock-*"))):
+            halts = wire.read_json(os.path.join(folder, "run.json"), {}).get("halt ms") or {}
+            worst = max((x for x in halts.values() if x is not None), default=0)
+            (left_out if limit and worst > limit else counted).append(folder)
+    return counted, left_out
 
-    def one(key, run):
-        verdict = grade(theirs[key[0]], run)
-        lines.append(f"{key[0]} {key[1]} at speed {speed}: {verdict} ({run})")
-        return verdict == "MATCHED"
 
+def too_few(scene, counted, halted):
+    """What is wrong with a scene's reference, None if it is enough."""
+    group_judge = grader_of_groups()
+    sittings = group_judge.sittings(
+        [wire.read_json(os.path.join(x, "run.json"), {}) for x in counted])
+    if len(counted) >= group_judge.LEAST_REFERENCE and sittings >= group_judge.SITTINGS:
+        return None
+    return (f"{scene}: {len(counted)} runs of the original from {sittings} sittings to hold "
+            f"it against, {group_judge.LEAST_REFERENCE} from {group_judge.SITTINGS} are needed"
+            + (f" ({len(halted)} more halted too long to count)" if halted else ""))
+
+
+def unlike(expected, reference):
+    """Why runs made as expected could not be held against the reference, [] if they can.
+    Asked before anything is flown: the grader would only say it afterwards."""
+    out = []
+    for scene, name in expected["scene"].items():
+        found, halted = references(reference, scene)
+        few = too_few(scene, found, halted)
+        if few:
+            out.append(few)
+            continue
+        for folder in found:
+            about = wire.read_json(os.path.join(folder, "run.json"), {})
+            for key, value in {**expected, "scene": name}.items():
+                if about.get(key) != value:
+                    out.append(f"{folder}: not the same {key}: {about.get(key)} there, "
+                               f"{value} here")
+    return out
+
+
+def judge(runs, reference, speed=1):
+    """What a new machine's runs say: all of one scene on one server held together against
+    all runs of the original flown on this PC, as tools/group_judge.py does. Nothing is
+    flown again: dropping the odd run would hide what is measured. runs: {(scene, server):
+    [folders]}. ([lines], trusted); trusted is None where nothing shows a difference and
+    not all could be judged, which says nothing about the machine."""
+    group_judge = grader_of_groups()
+    lines, verdicts = [], []
     for scene in QUALIFY:
-        theirs[scene] = sorted(glob.glob(os.path.join(reference, f"*-{scene}-stock-*"))) \
-            if reference else []
-        if len(theirs[scene]) < 3:
-            lines.append(f"{scene}: no three runs of the original from this PC to hold it "
-                         "against: it cannot be trusted")
-            good = False
+        theirs, halted = references(reference, scene)
+        lines += [f"{scene}: of the original, not counted for halting too long: {x}"
+                  for x in halted]
+        few = too_few(scene, theirs, halted)
+        if few:
+            lines.append(few)
+            verdicts.append(None)
             continue
         for server in wire.SERVERS:
             found = runs.get((scene, server), [])
-            if len(found) < 3:
-                lines.append(f"{scene} {server}: not all runs came back")
-                good = False
-            odd += [(scene, server) for run in found if not one((scene, server), run)]
-    if odd:
-        more = again(odd) if again else {}
-        for key in odd:
-            if not more.get(key):
-                lines.append(f"{key[0]} {key[1]}: not flown again")
-                good = False
-            elif not one(key, more[key].pop(0)):
-                good = False
-    return lines, good
+            verdict, said = group_judge.judge(theirs, found) if found else (
+                group_judge.TOO_FEW, ["TOO FEW: no run came back"])
+            lines += [f"{scene} {server} at speed {speed}: {verdict}", *said]
+            if verdict == group_judge.NO_COMPARISON and any(
+                    "not the same" in x or "both servers" in x for x in said):
+                verdict = None      # not the machine's doing
+            verdicts.append(verdict and verdict == group_judge.MATCHED)
+            if verdict == group_judge.DIFFERENT:
+                verdicts.append(group_judge.DIFFERENT)
+    if group_judge.DIFFERENT in verdicts:
+        return lines, False
+    return lines, None if None in verdicts else all(verdicts)
+
+
+def campaign(args):
+    """Set what the campaign flies and where; the scheduler reads it at the next poll."""
+    path = os.path.join(args.state, "campaign.json")
+    os.makedirs(args.state, exist_ok=True)
+    config = wire.read_json(path, {})
+    marks = None
+    if args.what in ("build", "once", "keep"):
+        if args.what != "build" and not (args.hosts and args.tools
+                                        and all(wire.NAME.fullmatch(x) for x in args.hosts)):
+            raise ValueError(f"campaign {args.what} takes HOSTS, --bin, --build and --tools")
+        if not args.bin or not args.build or not (args.out or config.get("out")):
+            raise ValueError("campaign build takes --bin, --build and, the first time, --out")
+        args.build = args.build.replace("/", "-")    # as a job's build is written
+        if not wire.BUILD.fullmatch(args.build):
+            raise ValueError(f"{args.build}: a build's name is letters, digits, . _ ( ) + -")
+        marks = register(args.state, args)
+        if args.tools:
+            files = tools_files(args.tools)
+            if "tools/campaign_session.py" not in files:
+                raise ValueError(f"{args.tools} has no tools/campaign_session.py")
+            marks["tools"] = wire.Store(os.path.join(args.state, "store")).add(files)
+        wanted = ("data/vanilla-1.1/**", "manifests/*.json", "manifests/vanilla-1.1-answers.txt")
+        # What lies with the programs is what they were tried with: it goes before ours.
+        files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
+        marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
+    # The programs are read above, which takes a while; the settings are held only now.
+    with wire.locked(path):
+        config = wire.read_json(path, {})
+        set_campaign(args, config, marks)
+        if args.what != "status":
+            wire.write_json(path, config)
+    hosts = config.get("hosts", {})
+    print(f"build: {(config.get('build') or {}).get('name', 'none yet')}; on: "
+          + (", ".join(sorted(k for k, v in hosts.items() if v.get("on"))) or "no host"))
+    return 0
+
+
+def set_campaign(args, config, marks):
+    """Change the settings as args say."""
+    hosts = config.setdefault("hosts", {})
+    if args.what in ("build", "once", "keep"):
+        if args.out:        # once too: a session without a place for its records never starts
+            config["out"] = os.path.abspath(args.out)
+        if args.what != "build":
+            for name in args.hosts:     # keep: theirs until campaign build names them
+                hosts.setdefault(name, {})["build" if args.what == "keep" else "once"] = {
+                    "name": args.build, **marks}
+        else:
+            config["build"] = {"name": args.build, **marks}
+            for name in args.hosts:
+                hosts.get(name, {}).pop("build", None)
+    elif args.what in ("start", "stop"):
+        if not args.hosts or not all(wire.NAME.fullmatch(x) for x in args.hosts):
+            raise ValueError("name the hosts")
+        for name in args.hosts:
+            host = hosts.setdefault(name, {})
+            host["on"] = args.what == "start"
+            if args.now:
+                host["end"] = int(time.time())
+
+
+def fleet_report(args):
+    since = report.seconds_of(args.since)
+    print(*report.write(args.state, args.out or os.path.join(args.state, "report"), since),
+          sep="\n")
+    return 0
+
+
+def first_try(folders):
+    """The folder of a job's first try among those that came home (later ones are -againN)."""
+    return next((x for x in folders if not re.search(r"-again\d+(-r\d+)?$", x)), folders[0])
 
 
 def qualify(args):
@@ -519,51 +784,130 @@ def qualify(args):
     # Taken before flying: a machine paired anew meanwhile is not the one that qualified.
     paired = wire.read_json(os.path.join(args.state, "machines.json"), {}).get(
         args.name, {}).get("paired")
+    differ = unlike(would_be(args.state, marks["game"], args.bin, QUALIFY), args.reference)
+    if differ:
+        print("Nothing flown: the runs could not be held against the reference.",
+              *differ[:12], sep="\n  ")
+        return 2
     flown = []      # the game copy the jobs named
 
     def fly(keys, tag):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
-                            args.build, args.speed, pin=args.name, draw=args.drawn)
+                            args.build, args.speed, pin=args.name, draw=args.drawn,
+                            why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])
         runs = {}
         for r in records:
             done = queue[r["job"]["id"]]
-            if done["state"] == "done":
+            # A run that did not fly the first time is what the machine did: a later try
+            # that did is not put in its place.
+            if done.get("folders"):
                 runs.setdefault((r["job"]["scene"], r["job"]["server"]), []).append(
-                    done["folders"][-1])
+                    first_try(done["folders"]))
         return runs
 
-    keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS for _ in range(3)]
-    lines, good = judge(fly(keys, ""), args.reference, args.speed,
-                        lambda odd: fly(odd, "again-"))
+    keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS
+            for _ in range(grader_of_groups().LEAST)]
+    flew = fly(keys, "")
+    lines, good = judge(flew, args.reference, args.speed)
     print(*lines, sep="\n")
+    if good is None:
+        print(f"{args.name} could not be judged: what it says of its trust is left as it was")
+        return 2
     kind = "drawn" if args.drawn else str(args.speed)
+    # How many it was shown to fly at once: the middle of what its runs had beside them.
+    beside = sorted(wire.read_json(os.path.join(x, "run.json"), {}).get("fights beside", 0)
+                    for found in flew.values() for x in found)
+    at_once = beside[len(beside) // 2] + 1 if beside else 1
     wire.write_json(wire.trust_path(args.state, args.name, kind), {
-        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired})
+        "when": int(time.time()), "game": flown[0], "good": good, "paired": paired,
+        "at once": at_once})
+    print(f"shown with {at_once} fights at once: with more beside, its fights are not evidence")
     print(f"{args.name} is {'now trusted' if good else 'NOT trusted'} "
           + ("drawn" if args.drawn else f"at speed {args.speed}"))
     return 0 if good else 1
+
+
+HALT_MS = 500       # for a scene speed-limits.json says nothing of
+
+
+def release(state, name, write=True, since=0):
+    """A machine judged good with more beside it than before: what it flew with fewer than
+    that, and was marked for, is trusted after all, run by run, where its own halts are
+    within the scene's limit. since: only what began then or later, for a machine that was
+    changed since. {"released", "out": folders}; each run.json says why."""
+    trust = wire.read_json(wire.trust_path(state, name, "1"), {})
+    paired = wire.read_json(os.path.join(state, "machines.json"), {}).get(name, {}).get("paired")
+    if not trust.get("good") or trust.get("paired") != paired or not trust.get("at once"):
+        raise ValueError(f"{name} is not judged good at speed 1 as it is paired now")
+    with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
+              encoding="utf-8") as f:
+        limits = json.load(f)
+    found = {"released": [], "out": []}
+    for record in wire.read_json(os.path.join(state, "queue.json"), {}).values():
+        job = record["job"]
+        if record.get("worker") != name or job.get("runner", "scene") != "scene" \
+                or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
+            continue
+        for folder in record.get("folders", []):
+            path = os.path.join(folder, "run.json")
+            about = wire.read_json(path)
+            if not isinstance(about, dict) or about.get("machine") != name \
+                    or about.get("machine trusted") is not False:
+                continue
+            if about.get("began", 0) < since:
+                continue        # flown on the machine as it was before
+            beside = about.get("fights beside")
+            halts = [x for x in (about.get("halt ms") or {}).values() if x is not None]
+            limit = limits.get(job["scene"], {}).get("halt_ms", HALT_MS)
+            if type(beside) is not int or beside >= trust["at once"] or about.get("rc") != 0 \
+                    or about.get("spoiled") or not halts or max(halts) > limit:
+                found["out"].append(folder)
+                continue
+            found["released"].append(folder)
+            if write:
+                about["machine trusted"] = True
+                about["trust released"] = {
+                    "when": int(time.time()), "judged at once": trust["at once"],
+                    "beside": beside, "worst halt ms": max(halts), "limit": limit,
+                    "why": "the machine was judged good at this many fights after this run"}
+                wire.write_json(path, about)
+    return found
 
 
 def status(state):
     queue = wire.read_json(os.path.join(state, "queue.json"), {})
     counts = {}
     for record in queue.values():
-        counts[record["state"]] = counts.get(record["state"], 0) + 1
+        state_of = "not flown (setup)" if report.setup(record) else record["state"]
+        counts[state_of] = counts.get(state_of, 0) + 1
+    try:
+        with open(os.path.join(state, "ALARM.txt"), encoding="utf-8") as f:
+            print("ALARM:", f.read().strip())
+    except OSError:
+        pass
     print("jobs:", ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "none")
     for name, m in sorted(wire.read_json(os.path.join(state, "machines.json"), {}).items()):
         heard = m.get("heard")
         info = m.get("info", {})
         trusted = sorted(k for k, v in (m.get("qualified") or {}).items() if v)
+        flies = [i for i in m.get("running", []) if not i.startswith("c-")]
         print(f"{name}: " + (f"heard {time.time() - heard:.0f} s ago" if heard else
                              "never heard from")
-              + f", flies {len(m.get('running', []))}/{info.get('slots', '?')}"
+              + (f", asked for work {time.time() - m['asked']:.0f} s ago" if m.get("asked")
+                 else "")
+              + f", flies {len(flies)}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
+
+
+def order(state, kind, said):
+    """Leave an order in the scheduler's inbox: it reads it within seconds."""
+    wire.write_json(os.path.join(state, "inbox", f"{secrets.token_hex(8)}.{kind}"), said)
 
 
 def main(argv=None):
@@ -594,7 +938,9 @@ def main(argv=None):
             arg("--hours", type=float, default=1.0),
             arg("--server", action="store_true", help="nobody sits at it: see SERVER"),
             arg("--slots", type=int), arg("--drawn", type=int),
-            arg("--idle-minutes", type=int))
+            arg("--idle-minutes", type=int),
+            arg("--first-lab", type=int, help="for a second worker on one machine"),
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)
@@ -607,6 +953,18 @@ def main(argv=None):
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
+    for name in ("pause", "resume"):
+        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""))
+    command("priority", arg("what", help="an owner, a mark, or how a name begins"),
+            arg("priority", type=int), state)
+    command("again", arg("id", help="a finished job"), state)
+    command("campaign", arg("what", choices=("build", "once", "keep", "start", "stop", "status")),
+            arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
+            arg("--out", help="where the sessions' records go"),
+            arg("--now", action="store_true", help="end the sessions that run"),
+            arg("--tools", help="build: the worktree whose tools/ fly it, if not this one"))
+    command("report", state, arg("--since", default="24h", help="as 90m, 24h, 7d"),
+            arg("--out", help="default: report/ in the scheduler's folder"))
     command("stop", arg("--state"), arg("--dir"))
     command("submit", state, *flown, arg("tag"), arg("jobs", nargs="+"),
             arg("--speed", type=int, default=1), arg("--seed", type=int, default=0),
@@ -617,12 +975,33 @@ def main(argv=None):
             arg("--switch", action="append", default=[], choices=sorted(wire.SWITCHES)),
             arg("--paired", action="store_true", help="one n and scene on one machine"),
             arg("--drawn", action="store_true"),
-            arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""))
+            arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
+            arg("--new-pilot", action="store_true",
+                help="flown with another pilot than the references': not for the tables"))
+    command("check", state, *flown, arg("tag"),
+            arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
+            arg("--runs", type=int, default=1, help="flights of each, a server"),
+            arg("--servers", default="stock,ours"),
+            arg("--tools", help="a tree whose tools/ have the checks"),
+            arg("--owner"), arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--wait", action="store_true"))
+    command("bots", state, *flown, arg("tag"),
+            arg("--seeds", required=True, help="as 1-12: a fight each"),
+            arg("--against", help="a second build's programs: every seed with both"),
+            arg("--against-build", default=""), arg("--count", type=int, default=4),
+            arg("--ships", default="galaxy,warbird,sovereign,vorcha"),
+            arg("--seconds", type=int, default=170), arg("--owner"),
+            arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--wait", action="store_true"))
     command("startup", state, arg("--listen", required=True),
             arg("--port", type=int, default=wire.PORT))
+    command("release", arg("name"), state,
+            arg("--dry-run", action="store_true", help="say only what would be released"),
+            arg("--since", help='only what began then or later, as "2026-12-29 05:05"'))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
             arg("--drawn", action="store_true"),
-            arg("--reference", help="folder of runs on the original flown on this PC"))
+            arg("--reference", action="append",
+                help="a folder of runs on the original flown on this PC; more than once"))
     a = ap.parse_args(argv)
 
     if a.do == "scheduler":
@@ -647,6 +1026,10 @@ def main(argv=None):
     elif a.do == "work":
         import worker
         worker.Worker(a.dir).work()
+    elif a.do == "campaign":
+        return campaign(a)
+    elif a.do == "report":
+        return fleet_report(a)
     elif a.do == "status":
         status(a.state)
     elif a.do == "lists":
@@ -655,15 +1038,30 @@ def main(argv=None):
         local(a.state, a.dir, a.address, a.port, a.gate, a.slots, a.drawn)
     elif a.do == "tunnel":
         tunnel(a.state, a.hosts, a.port)
+    elif a.do == "bots":
+        return bot_fights(a)
+    elif a.do == "check":
+        return client_checks(a)
     elif a.do == "pool":
         return pool(a.tag, a.jobs)
     elif a.do == "cancel":
         wire.write_json(os.path.join(a.state, "inbox", secrets.token_hex(8) + ".cancel"),
                         a.what)
+    elif a.do in ("pause", "resume"):
+        for host in a.hosts:
+            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why})
+    elif a.do == "priority":
+        order(a.state, "priority", {"what": a.what, "priority": a.priority})
+    elif a.do == "again":
+        order(a.state, "again", {"id": a.id})
     elif a.do == "forget":
         if not wire.NAME.fullmatch(a.name):
             ap.error("no such name")
         os.remove(os.path.join(a.state, "keys", a.name + ".key"))
+        # Another machine of this name is not this PC's own worker: it proves itself.
+        local_mark = os.path.join(a.state, "keys", a.name + ".local")
+        if os.path.exists(local_mark):
+            wire.remove(local_mark)
         print(f"{a.name} is forgotten; delete its folder there to remove it")
     elif a.do == "stop":
         target = a.state or a.dir
@@ -675,7 +1073,8 @@ def main(argv=None):
         records = make_jobs(a.tag, a.jobs, a.out, register(a.state, a), a.build, a.speed,
                             a.seed, a.machine, scene_lists(a.lists) if a.lists else None,
                             a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
-                            link, tap)
+                            link, tap,
+                            a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:
@@ -683,6 +1082,12 @@ def main(argv=None):
             return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
     elif a.do == "qualify":
         return qualify(a)
+    elif a.do == "release":
+        since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M")) if a.since else 0
+        found = release(a.state, a.name, not a.dry_run, since)
+        for kind, folders in found.items():
+            print(f"{a.name}: {len(folders)} {kind}")
+        print(*(f"out: {x}" for x in found["out"]), sep="\n")
     return 0
 
 

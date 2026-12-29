@@ -200,6 +200,84 @@ TEST(cloaks_and_blind_sensors_end_a_beam)
     ASSERT(!pull(STEP));
 }
 
+/* The Nebula's aft projector reaches 700, past the 500 of a charge of one. */
+TEST(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance)
+{
+    const bc_ship_class_t *nebula = bc_registry_find_ship(&g_reg, 4);
+    ASSERT(nebula);
+    static bc_ship_state_t me, it;
+    bc_ship_init(&me, nebula, 3, bc_make_ship_id(0), 0, 0);
+    bc_ship_init(&it, nebula, 3, bc_make_ship_id(1), 1, 1);
+    bc_ship_assign_subsystem_ids(&me, nebula);
+    static const f32 astern[2] = { 690.0f, 720.0f };
+    for (int i = 0; i < 2; i++) {
+        it.pos = (bc_vec3_t){ 0.0f, -astern[i], 0.0f };
+        ASSERT(bc_tractor_hold(&me, nebula, it.object_id, CENTRE));
+        bool on = bc_tractor_tick(&me, nebula, &it, nebula, STEP, NULL, NULL);
+        ASSERT(on == (i == 0));
+        bc_tractor_release(&me);
+    }
+}
+
+TEST(ships_have_their_base_sensor_range)
+{
+    ASSERT(bc_registry_find_ship(&g_reg, 1)->sensor_range == 2000.0f);    /* Akira */
+    ASSERT(g_galaxy->sensor_range == 2000.0f);
+}
+
+/* The boundaries, with a range of 1000. */
+TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
+{
+    static bc_ship_class_t cls;
+    static bc_ship_state_t me, it;
+    cls = *g_galaxy;
+    cls.sensor_range = 1000.0f;
+    bc_ship_init(&me, &cls, 0, 1, 0, 0);
+    bc_ship_init(&it, &cls, 0, 2, 0, 0);
+    int sensors = -1;
+    for (int i = 0; i < cls.ser_list.count; i++) {
+        int slot = cls.ser_list.entries[i].hp_index;
+        if (slot >= 0 && slot < cls.subsystem_count &&
+            strcmp(cls.subsystems[slot].type, "sensor") == 0) sensors = i;
+    }
+    ASSERT(sensors >= 0);
+    int slot = cls.ser_list.entries[sensors].hp_index;
+#define SEEN_AT(at, nebula) (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula))
+
+    ASSERT(SEEN_AT(1000.0f, false));
+    ASSERT(!SEEN_AT(1001.0f, false));
+    me.power_pct[sensors] = 25;                 /* a quarter of the range */
+    ASSERT(SEEN_AT(250.0f, false));
+    ASSERT(!SEEN_AT(251.0f, false));
+    me.power_pct[sensors] = 100;
+    me.subsystem_hp[slot] *= 0.8f;              /* and by its condition */
+    ASSERT(SEEN_AT(799.0f, false));
+    ASSERT(!SEEN_AT(801.0f, false));
+    me.subsystem_hp[slot] = cls.subsystems[slot].max_condition;
+
+    me.power_pct[sensors] = 120;                /* not yet overpowered */
+    ASSERT(!SEEN_AT(1201.0f, false));
+    me.power_pct[sensors] = 121;
+    ASSERT(SEEN_AT(100000.0f, false));
+    ASSERT(!SEEN_AT(100000.0f, true));          /* a nebula keeps the range */
+    ASSERT(SEEN_AT(1210.0f, true));
+
+    me.power_pct[sensors] = 100;
+    it.cloak_state = BC_CLOAK_CLOAKING;
+    ASSERT(SEEN_AT(10.0f, false));
+    it.cloak_state = BC_CLOAK_CLOAKED;
+    ASSERT(!SEEN_AT(10.0f, false));
+    it.cloak_state = BC_CLOAK_DECLOAKED;
+
+    me.subsys_enabled[sensors] = false;
+    ASSERT(!SEEN_AT(10.0f, false));
+    me.subsys_enabled[sensors] = true;
+
+    cls.sensor_range = 0.0f;                    /* not known: nothing is refused */
+    ASSERT(SEEN_AT(100000.0f, false));
+#undef SEEN_AT
+}
+
 TEST(broken_system_does_not_work)
 {
     ASSERT(hold_at(0, 60, 0));
@@ -255,6 +333,9 @@ TEST_MAIN_BEGIN()
     RUN(main_battery_starts_and_ends_a_beam);
     RUN(beam_takes_power_only_while_it_is_on);
     RUN(cloaks_and_blind_sensors_end_a_beam);
+    RUN(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance);
+    RUN(ships_have_their_base_sensor_range);
+    RUN(sensors_see_a_target_by_range_power_condition_nebula_and_cloak);
     RUN(broken_system_does_not_work);
     RUN(ship_in_between_breaks_the_beam);
 TEST_MAIN_END()

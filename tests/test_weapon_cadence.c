@@ -52,6 +52,36 @@ static int first_phaser_idx(const bc_ship_class_t *cls)
     return -1;
 }
 
+/* A quarter faster for the phaser banks of another's ship, never for a cannon. */
+TEST(only_anothers_phaser_banks_charge_a_quarter_faster)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int id = 0; id < 64; id++) {   /* one with cannons and phasers: the Warbird has both */
+        const bc_ship_class_t *c = bc_registry_find_ship(&g_reg, id);
+        if (c && strcmp(c->name, "Warbird") == 0) cls = c;
+    }
+    ASSERT(cls != NULL);
+    int bank = 0, cannons = 0, phasers = 0;
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        bool cannon = strcmp(ss->type, "pulse_weapon") == 0;
+        if (!cannon && strcmp(ss->type, "phaser") != 0) continue;
+        bc_ship_state_t theirs, own;
+        bc_ship_init(&theirs, cls, 4, bc_make_ship_id(0), 0, 0);
+        bc_ship_init(&own, cls, 4, bc_make_ship_id(1), 1, 0);
+        theirs.phaser_charge[bank] = own.phaser_charge[bank] = 0.0f;
+        bc_combat_charge_tick(&theirs, cls, 1.0f, 0.5f);
+        bc_combat_charge_own_tick(&own, cls, 1.0f, 0.5f);
+        f32 plain = ss->recharge_rate * 0.5f;
+        ASSERT(fabsf(own.phaser_charge[bank] - plain) < 0.001f);
+        ASSERT(fabsf(theirs.phaser_charge[bank] -
+                     plain * (cannon ? 1.0f : BC_RECHARGE_FACTOR)) < 0.001f);
+        if (cannon) cannons++; else phasers++;
+        bank++;
+    }
+    ASSERT(cannons > 0 && phasers > 0);
+}
+
 /* ------------------------------------------------------------------ *
  * Task A: weapon tick is a pure dt-integrator                         *
  * ------------------------------------------------------------------ */
@@ -347,6 +377,7 @@ TEST(round_robin_remote_lane_not_starved_main_loop_path)
 
 TEST_MAIN_BEGIN()
     RUN(load_registry);
+    RUN(only_anothers_phaser_banks_charge_a_quarter_faster);
     RUN(charge_tick_is_linear_in_dt);
     RUN(weapon_gate_fires_at_3hz_not_per_frame);
     RUN(weapon_tick_accum_initialized_zero);

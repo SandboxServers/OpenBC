@@ -7,8 +7,10 @@ library only.
 
 ## Adding a machine
 
-The machine needs Windows 10 or 11, a logged-in user and about 2 GB of free disk per four
-fights flown at once. Nothing is installed: no Python, no game, no runtime.
+The machine needs Windows 10 or 11, a logged-in user and 6 GB of free disk: joining is
+refused below `min_free_disk_gb` (5) plus the game (0.7). The seats add little (see "One
+copy of the game"), recordings more while they wait. Nothing is installed: no Python, no
+game, no runtime.
 
 Once, on the scheduler's PC (here `S` is `B:\openbc\farm\scheduler`, the address is this
 PC's own in the house, from `ipconfig`):
@@ -54,7 +56,7 @@ Afterwards, in the `openbc-farm` folder beside the file:
 | Work again after a restart or a stop | start `join-KITCHEN.cmd` again |
 | Stop at once | run `stop-worker.cmd` or close the window: nothing is left running |
 | Start it at logon | put a shortcut to the join file in `shell:startup` |
-| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN` |
+| Remove it | stop it, then delete the folder; on the scheduler `farm.py forget KITCHEN --state S` |
 
 `worker.json` there has the limits: `slots` (fights at once; by default a quarter of the
 processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` and
@@ -62,6 +64,19 @@ processors, at most 4), `min_free_mem_mb`, `min_free_disk_gb`, `idle_minutes` an
 something has the whole screen or a presentation runs, or on battery; running fights
 finish (0 minutes: always work). The games run at below-normal priority (`priority`),
 silent and with their windows minimized; the windows are still there to be seen.
+
+`lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
+copies and what their fights write among several drives, and `start_gap` keeps fight starts
+that many seconds apart.
+
+`caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
+machine to fewer flights at once without touching it; it is read at every poll.
+
+`slots` is read again while the worker runs: raise or lower it in `worker.json` and no
+restart is needed. An undrawn fight at speed counts as three. What flies with more beside
+it than the machine was qualified with is marked as not from a trusted machine. When the
+machine is then judged good with more, `farm.py release NAME --state S` (`--dry-run`
+first) trusts what flew below that count, run by run, where its halts are within the limit.
 
 ## A server reached over ssh
 
@@ -79,6 +94,130 @@ A machine that joined gets only jobs addressed to it (`--machine`, `qualify`) un
 `qualify` has trusted it for that speed, or drawn. What
 it qualified for is in `trust/` in the scheduler's folder and ends when a machine of its
 name is paired anew.
+
+## Drawn fights on a machine somebody uses
+
+A drawn fight needs a desktop, which the worker of a server does not have. A second worker
+runs in a user's logged-on session, with that user's ordinary rights, and takes drawn jobs
+only while the session is there and unlocked. No jobs on battery, for either worker.
+
+    python tools/farm/farm.py kit NAME-drawn --server --drawn 2 --slots 0 --idle-minutes 5 \
+        --first-lab 60 --address 127.0.0.1 --out DIR --state S
+
+then, on the machine, in an administrator's PowerShell, with `tools/farm/desktop.ps1`:
+
+    .\desktop.ps1 -Kit join-NAME-drawn.cmd -User SOMEBODY      # joins and makes the task
+    .\desktop.ps1 -Remove
+
+With `--show 1` the windows are up, side by side, for somebody to watch, and the screen
+saver stays away while the worker runs, except on battery: behind a screen saver no game
+starts its 3D graphics, and one that asks for a password ends the drawn fights. With `--idle-minutes 0` a
+fight starts whether or not somebody uses the machine.
+
+It has its own folder (`C:\openbc-farm-drawn`) with its own copy of the game. The two
+workers do not know of each other's fights: give the headless one fewer slots. Not yet
+tried on a machine.
+
+`qualify` first holds the programs and the game copy against the reference runs (scene,
+pilot, helper, the game's scripts and executables): where they differ, nothing is flown.
+Runs that cannot be compared leave the machine's trust as it was.
+
+## What comes back from every machine
+
+Besides the recordings, each worker sends its `worker.log` as it grows and a reading of the
+machine's load every 15 s while fights run, once a minute otherwise. They are in the
+scheduler's `machines/NAME/`: `worker.log` and `load.tsv`, each with one older file kept
+beyond 20 MB. The time of a reading is the scheduler's, since machines' clocks differ.
+
+`load.tsv` has: time, processor % of the whole machine, memory free (MB), how busy the drive
+of the worker's folder is (Linux: the busiest disk), graphics card load and clocks where
+`nvidia-smi` is there, the fights of that worker in the air by kind and speed, and the cores
+each game process used. In a container these are what its `/proc` shows, and the game
+processes only those inside it. A blank is a figure the machine does not give. Two workers
+on one machine each report the whole machine.
+
+`run.json` of each try says how many fights flew beside it on its worker (`fights beside`),
+and, drawn or not, the pictures a second and the longest halt from the `.frames` files.
+
+```
+python tools/farm/farm.py report --state S --since 24h [--out FOLDER]
+```
+
+writes `report.txt`, `fights.tsv`, `halts.tsv` and `load.tsv`, with farm names only: no
+addresses, computer or account names, paths or keys. The scheduler also writes
+`fleet.html` in its folder once a minute, for a board on this PC.
+
+When a game stalls and the figures do not say why, `tools/farm/stall_stack.py`, run on that
+machine with the worker's Python while it happens, prints where each game's first thread is
+waiting (`module!export+offset`). It only reads, pausing the thread for a moment.
+
+## The campaign: one long session on every host
+
+Beside its fights each worker (except one for drawn fights only) can fly one campaign
+session, 1, 2 or 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
+slot, no queue holds it up, and it has labs 90 and 91 and port 22690 to itself.
+
+```
+python tools/farm/farm.py campaign build --state S --bin BIN --build NAME --out RECORDS
+python tools/farm/farm.py campaign start HOST... --state S
+python tools/farm/farm.py campaign stop HOST... --state S [--now]
+python tools/farm/farm.py campaign status --state S
+```
+
+`build` pins the programs (with `data/` and `manifests/`), the tools of this worktree (or of
+the one `--tools DIR` names) and the
+game copy; a running session keeps what it began with, the next takes the new one. A host that
+was given a build of its own with `campaign keep` stays on it until `campaign build` names
+that host. The next
+session of a host starts by itself; its number counts up per host, and the session works out
+its own length and server from host and number. A break in the line does not end a session.
+A worker stopped or restarted ends its session as broken off and sends home what there is;
+it is not flown again. A session that broke off within ten minutes makes its host wait a
+quarter of an hour. None starts while the records' disk has under 100 GB free. An untrusted
+host flies too; its `session.json` says `machine trusted: false`.
+
+A worker's `campaign` setting in `worker.json` (0 or 1) turns the lane off or on there.
+
+Trust also holds only for the game copy the qualifying fights used, and for as many fights
+at once as most of them had: a fight flown with more beside it says `machine trusted: false`.
+
+The report counts usable pairs (a fight on both servers, both to the end) and their rate,
+and keeps apart the jobs that were never flown for how they were handed in, as when a
+scene changed while they waited.
+
+Each try is given a port that is free then: the seat's own (22600 + its number) or a spare
+from 22700-22799. Proton's `wineserver` can keep the socket of a game that was cut off until
+the container ends; `worker.log` says which ports are held. The campaign takes 22690 or the
+next free one up to 22699.
+
+## Orders while it runs
+
+```
+python tools/farm/farm.py pause HOST... --state S [--why TEXT]    nothing new; what flies ends
+python tools/farm/farm.py resume HOST... --state S
+python tools/farm/farm.py priority OWNER|MARK|NAME-START N --state S    queued jobs; higher first
+python tools/farm/farm.py again ID --state S                      a finished fight once more
+```
+
+Each leaves a file in the scheduler's `inbox/` (`*.pause` `{"machine","on","why"}`,
+`*.priority` `{"what","priority"}`, `*.again` `{"id"}`), so another program may write them
+too. One that cannot be read or names nothing stays there as `.bad`. `status.json` says for
+each machine `waits`: why it has nothing more to do, empty when nothing keeps it.
+
+## A Linux server
+
+The games run under Proton (GE-Proton in Valve's runtime container), as an ordinary user
+who may use docker, without any rights in the container. Carry the join file and
+`tools/farm/linux.sh` there, keep the tunnel up, then
+
+    ./linux.sh install join-NAME.cmd     # fetches Proton and the image, joins, starts
+    ./linux.sh status | stop | start
+    ./linux.sh remove [--image]          # everything it put there
+
+The prefix is told to use no graphics and no sound driver. The container shares the
+server's network; the games are held to 127.0.0.1 by `openbc-clock.dll`. Docker starts the
+worker again after a reboot, unless it was stopped. A server is trusted like any other
+machine: after `qualify`.
 
 ## One copy of the game
 
@@ -144,15 +283,38 @@ A recording that cannot be handed over stays in the worker's `results` folder an
 later, also after either side was started again.
 
 A machine whose clock is off is told the scheduler's time, in a signed answer, and allows
-for it; its window says by how much. The worker keeps the programs and tools of the last
+for it; its window says by how much. A scheduler just started answers nothing for its first
+few seconds, so that a request seen before cannot be played to it again. The worker keeps the programs and tools of the last
 three submissions and drops older ones.
 
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
 up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
 any scene and a speed up to 4 may be submitted, for proving one.
 
+A job whose pilot (`tools/stock_pilot/Local.py`) is not the one the references were flown
+with is refused: its runs could not be held against them. One that is meant to try a new
+pilot says so, `--new-pilot` or `OPENBC_NEW_PILOT=1`, and its runs belong in no table.
+
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
+
+## Fights of bots only
+
+Our server and `openbc-bot --mind`, no game client. Such a job needs no copy of the game,
+no screen and no game seat, and no trust: every machine takes it that our programs run on,
+two at once unless its `worker.json` says `"bots"` otherwise.
+
+    python tools/farm/farm.py bots --state S --bin PROGRAMS --out FOLDER TAG --seeds 1-12
+        [--against OTHER_PROGRAMS] [--count 4] [--ships galaxy,warbird,sovereign,vorcha]
+        [--seconds 170] [--owner NAME] [--priority N] [--wait]
+
+The server reads the manifest and data of the worktree that hands the job in. With
+`--against` every seed is flown with both builds on one machine. Each fight's folder gets
+`server.log`, `bot.log` and `run.json`. There is no way to pass other words to the server
+or the bots: a job is data.
+
+A scene whose third player joins while the second is still there is flown like any other:
+the worker makes a second lab for the seat, and the runner is given it as `--third`.
 
 ## A new machine is not yet trusted
 
@@ -161,12 +323,13 @@ servers, and those of this PC's original:
 
     python tools/farm/farm.py qualify KITCHEN --state S --bin BIN --out OUT --reference RUNS
 
-It flies `controls`, `deaths` and `ram` three times on each server on that machine and
-grades every run against three runs of the original flown on this PC at speed 1, in
-`RUNS` (folders `*-controls-stock-*` and so on, same programs and runner), as
-`compare_drawn.py` judges a faster clock. Without those it is never trusted. A run that
-does not match is flown once more before it counts (points scatter on the original too);
-both are listed.
+It flies `controls`, `deaths` and `ram` twelve times on each server on that machine. The twelve
+of one scene and server are held together against all runs of the original in `RUNS`
+(folders `*-controls-stock-*` and so on, same programs and runner, flown on this PC at
+speed 1; give `--reference` more than once for several folders), as
+`tools/group_judge.py` does. It needs 30 such runs of each scene, from 3 sittings, not counting any that
+halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than twelve runs
+that can be judged, is not trusted.
 
 Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says
 nothing about speed 1, and the other way round. `machine trusted` in `run.json` goes by
@@ -189,7 +352,7 @@ the job's speed. Qualify again after its Windows or hardware changes.
 - A job is data: scene, server, speed, hashes. The worker builds the command itself and
   runs only our runner. But the runner and programs come from the scheduler, so **whoever
   controls the scheduler's PC, or holds a worker's key, can run programs on that worker.**
-  `farm.py forget NAME` ends a key.
+  `farm.py forget NAME --state S` ends a key.
 - Games run on the worker's loopback with `--no-master`; every game copy's master server
   file is written as `127.0.0.1` by the worker itself.
 - The game files go only to machines Steve pairs. They are never in the repository.

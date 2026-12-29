@@ -1,5 +1,6 @@
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
+#include "openbc/telemetry.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,15 @@
 static bc_log_level_t g_log_level = LOG_INFO;
 static FILE          *g_log_file  = NULL;
 static u32            g_start_time = 0;
+static u64            g_log_us = 0;
+static bc_log_hook_t  g_hook = NULL;
+static bc_log_level_t g_hook_level = LOG_QUIET;
+
+void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level)
+{
+    g_hook = hook;
+    g_hook_level = level;
+}
 
 u32 bc_ms_now(void)
 {
@@ -40,6 +50,25 @@ u64 bc_us_now(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (u64)ts.tv_sec * 1000000u + (u64)ts.tv_nsec / 1000u;
 #endif
+}
+
+u64 bc_cpu_us(void)
+{
+#ifdef _WIN32
+    FILETIME born, died, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &born, &died, &kernel, &user)) return 0;
+    return ((((u64)kernel.dwHighDateTime + user.dwHighDateTime) << 32) +
+            kernel.dwLowDateTime + user.dwLowDateTime) / 10u;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (u64)ts.tv_sec * 1000000u + (u64)ts.tv_nsec / 1000u;
+#endif
+}
+
+u64 bc_log_us(void)
+{
+    return g_log_us;
 }
 
 static const char *level_names[] = {
@@ -74,9 +103,21 @@ void bc_log_shutdown(void)
     }
 }
 
+static void log_slow(const char *tag, u64 took)
+{
+    TEL("log.slow", -1, TEL_S("tag", tag), TEL_N("took_us", took));
+}
+
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
 {
-    if (level > g_log_level || level == LOG_QUIET) return;
+    if (level == LOG_QUIET) return;
+    if (g_hook && level <= g_hook_level) {
+        va_list told;
+        va_start(told, fmt);
+        g_hook(level, tag, fmt, told);
+        va_end(told);
+    }
+    if (level > g_log_level) return;
 
     u32 elapsed = bc_ms_now() - g_start_time;
     u32 ms  = elapsed % 1000;
@@ -89,6 +130,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
              hr, min, sec, ms, level_names[level], tag);
 
     va_list args;
+    u64 began = bc_us_now();
 
     /* Write to stdout */
     va_start(args, fmt);
@@ -107,6 +149,10 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
         fflush(g_log_file);
         va_end(args);
     }
+    u64 took = bc_us_now() - began;
+    g_log_us += took;
+    /* A line that held the program up. Told through the hook, which writes nothing. */
+    if (took > 5000 && g_hook) log_slow(tag, took);
 }
 
 /* Whole payload as hex. Never cut it short: these logs are how we get captures

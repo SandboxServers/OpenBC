@@ -402,6 +402,52 @@ TEST(range_power_setting_and_wear_weaken_phasers)
     ASSERT(near(fire(second), near_by * 0.9f, near_by * 0.01f));
 }
 
+/* 700 from the bank: a Galaxy's banks sit some 1.3 forward. */
+TEST(a_beam_starts_only_within_the_maximum_range)
+{
+    face_off(0, 699, 0);
+    ASSERT(fire(1.5f) > 0.0f);
+    face_off(0, 703, 0);
+    ASSERT(fire(1.5f) == 0.0f);
+
+    /* One that fires already goes on beyond. */
+    face_off(0, 699, 0);
+    for (int i = 0; i < 90; i++)
+        bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target, STEP, NULL);
+    g_target.pos.y = 900.0f;
+    f32 beyond = 0.0f;
+    for (int i = 0; i < 30; i++)
+        beyond += bc_combat_phaser_hold_tick(&g_shooter, g_galaxy, &g_target, STEP, NULL);
+    ASSERT(beyond > 0.0f);
+}
+
+TEST(a_beam_is_no_longer_than_the_maximum_range)
+{
+    bc_vec3_t from = {0, 1.3f, 0};
+    ASSERT(bc_combat_beam_reaches(from, (bc_vec3_t){0, 701.2f, 0}));
+    ASSERT(!bc_combat_beam_reaches(from, (bc_vec3_t){0, 701.4f, 0}));
+}
+
+TEST(a_power_plant_all_but_gone_feeds_no_beam)
+{
+    int entry = g_galaxy->ser_list.reactor_entry_idx;
+    ASSERT(entry >= 0);
+    const bc_ss_entry_t *reactor = &g_galaxy->ser_list.entries[entry];
+    f32 short_of = 1.0f / g_galaxy->power_output; /* the condition that gives 1 */
+
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 1.1f;
+    ASSERT(fire(1.5f) > 0.0f);
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 0.9f;
+    ASSERT(fire(1.5f) == 0.0f);
+    /* At low power a bank asks for less. */
+    face_off(0, 30, 0);
+    g_shooter.subsystem_hp[reactor->hp_index] = reactor->max_condition * short_of * 0.9f;
+    g_shooter.phaser_level = 0;
+    ASSERT(fire(1.5f) > 0.0f);
+}
+
 TEST(banks_fire_until_their_charge_is_gone)
 {
     face_off(0, 30, 0);
@@ -502,12 +548,17 @@ static bool meet(int slot, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *poi
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;
 }
 
-static void on_hit(const bc_torpedo_t *t, i32 id, bc_vec3_t point, void *user)
+static f32 g_left;      /* damage the next hit leaves the torpedo */
+
+static f32 on_hit(const bc_torpedo_t *t, i32 id, bc_vec3_t point, void *user)
 {
     (void)id; (void)point; (void)user;
     g_hits++;
     g_radius = t->damage_radius;
     g_aim = t->aim;
+    f32 left = g_left;
+    g_left = 0.0f;
+    return left;
 }
 
 /* Fire along +Y at speed 15 and return the seconds until the torpedo is gone. */
@@ -532,6 +583,18 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
         g_clock += STEP;
     }
     return g_clock;
+}
+
+/* What gets through a shield is carried on: the torpedo hits again, its blast
+ * smaller by the same share as its damage. */
+TEST(torpedo_with_damage_left_flies_on)
+{
+    g_ship_vel = (bc_vec3_t){ 0, 0, 0 };
+    g_cloaked = false;
+    g_left = 150.0f;
+    fly((bc_vec3_t){0, 60, 0}, 0.0f, 7.0f);
+    ASSERT_EQ_INT(g_hits, 2);
+    ASSERT(near(g_radius, 0.0375f, 0.001f));
 }
 
 TEST(guided_torpedo_flies_on_after_its_guidance_ends)
@@ -620,9 +683,13 @@ TEST_MAIN_BEGIN()
     RUN(lumps_are_the_same_at_any_tick_rate);
     RUN(banks_keep_time_by_clocks_of_their_own);
     RUN(range_power_setting_and_wear_weaken_phasers);
+    RUN(a_beam_starts_only_within_the_maximum_range);
+    RUN(a_beam_is_no_longer_than_the_maximum_range);
+    RUN(a_power_plant_all_but_gone_feeds_no_beam);
     RUN(banks_fire_until_their_charge_is_gone);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
+    RUN(torpedo_with_damage_left_flies_on);
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
     RUN(torpedoes_lead_a_moving_target);

@@ -1,0 +1,357 @@
+"""Test fights: who flies, what waits, what ended, why a slot is empty. From the running
+processes, the shared slot files, the recordings and the scheduler's status file."""
+import glob
+import json
+import os
+import re
+import statistics
+import threading
+import time
+
+from . import procs
+
+WORKER = re.compile(r'\bfarm\.py"?\s+(?:work|local)\b')
+JOB = re.compile(r'^(\w+):(\w+):(stock|ours)(?::(\w+))?$')
+GAMES = ('stbc.exe', 'openbc-server.exe', 'openbc-bot.exe', 'openbc-client.exe')
+STATES = {'queued': 'wait', 'leased': 'run', 'done': 'done', 'failed': 'bad'}
+
+
+def option(cmd, name):
+    m = re.search(name + r' (?:"([^"]+)"|(\S+))', cmd)
+    return (m.group(1) or m.group(2)) if m else ''
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def read_text(path, default=''):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def number(path, default=0):
+    try:
+        return int(read_text(path))
+    except ValueError:
+        return default
+
+
+def began(folder):
+    """When a recording's folder was made, None where Python is not told, as on Linux: the
+    files in it are written to until the end, so none of them says when it began."""
+    s = os.stat(folder)
+    return getattr(s, 'st_birthtime', s.st_ctime if os.name == 'nt' else None)
+
+
+class Recordings:
+    """Every fight that has ended: folder -> (end, seconds or None, failed)."""
+
+    def __init__(self, config):
+        self.config, self.ends = config, {}
+
+    def look(self):
+        now = {}
+        for pattern in ('OBC-wt-*/build-win/fights-*/*/console.txt', 'OBC-wt-*/build-win/fights-*/*/*/console.txt'):
+            for f in glob.glob(os.path.join(self.config.trees, pattern)):
+                d = os.path.dirname(f).replace('\\', '/')
+                try:
+                    end = os.path.getmtime(f)
+                    if d in self.ends and self.ends[d][0] == end:
+                        now[d] = self.ends[d]
+                        continue
+                    text = read_text(f)
+                    start = began(d)
+                    now[d] = (end, None if start is None else max(0.0, end - start), 'Traceback' in text or 'Error:' in text)
+                except OSError:
+                    pass
+        self.ends = now
+        return now
+
+
+def typical(ends):
+    """(scene, server) -> the median time of the last nine such fights."""
+    t = {}
+    for d, (end, sec, bad) in ends.items():
+        m = re.match(r'[A-Za-z_]*\d+[a-z]*-([a-z0-9]+)-(stock|ours)\b', os.path.basename(d))
+        if m and not bad and sec is not None and 15 < sec < 3600:
+            t.setdefault(m.groups(), []).append((end, sec))
+    return {k: statistics.median(s for _, s in sorted(v)[-9:]) for k, v in t.items()}
+
+
+def rates(ended, now, hours=24):
+    """Fights ended per hour, the oldest hour first: [[good, broken], ...]."""
+    out = [[0, 0] for _ in range(hours)]
+    for end, bad in ended:
+        i = int((now - end) // 3600)
+        if 0 <= i < hours:
+            out[hours - 1 - i][1 if bad else 0] += 1
+    return out
+
+
+def kind_of(draw, speed):
+    """drawn, headless or accelerated; '' where nobody said whether it was drawn."""
+    if speed and str(speed) != '1':
+        return 'accelerated'
+    return '' if draw is None else 'drawn' if draw else 'headless'
+
+
+def ended_jobs(jobs):
+    """The scheduler's fights that have ended. One called off was not flown, and a campaign session is no fight."""
+    return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']
+
+
+KNOWN, KNOWN_LOCK = {}, threading.Lock()
+
+
+def place(folder):
+    return os.path.normcase(os.path.normpath(folder))
+
+
+def folders_of(farm, jobs):
+    """Where the scheduler put the recordings of these jobs, as its queue said when drawn() last read it."""
+    with KNOWN_LOCK:
+        folders = KNOWN.get(farm, {}).get('folders', {})
+        return {place(f) for j in jobs for f in folders.get(j['id'], ())}
+
+
+def drawn(farm, jobs):
+    """id -> whether the fight is drawn. status.json does not say it, the scheduler's queue does. The
+    scheduler may change its mind while a fight is queued, so what is kept of one holds only from its
+    start on. The queue is large: it is read for a start or an end not seen before, and else twice a minute."""
+    with KNOWN_LOCK:
+        kept = KNOWN.setdefault(farm, {'at': 0, 'settled': {}, 'draws': {}, 'folders': {}, 'ended': set()})
+        settled, now = kept['settled'], time.time()
+        new = [j for j in jobs if j.get('state') != 'queued' and settled.get(j['id'], ('',))[0] != j.get('started')]
+        ended = {j['id'] for j in jobs if j.get('ended')}
+        if new or ended - kept['ended'] or now - kept['at'] > 30:
+            queue = read_json(os.path.join(farm, 'queue.json'))
+            if isinstance(queue, dict):
+                kept['at'], draws, still = now, {}, {}
+                for j in jobs:
+                    record = queue.get(j['id']) or {}
+                    begun = j.get('state') != 'queued'
+                    if begun and settled.get(j['id'], ('',))[0] == j.get('started'):
+                        still[j['id']] = settled[j['id']]
+                        draws[j['id']] = still[j['id']][1]
+                        continue
+                    draws[j['id']] = (record.get('job') or {}).get('draw')
+                    if begun and record.get('state') != 'queued':       # else the file is from before the start
+                        still[j['id']] = (j.get('started'), draws[j['id']])
+                kept['settled'], kept['draws'] = still, draws
+                said = {j['id']: queue[j['id']] for j in jobs if j['id'] in queue}
+                kept['folders'] = {i: r['folders'] for i, r in said.items() if r.get('folders')}
+                kept['ended'] = {i for i, r in said.items() if r.get('ended')} | (ended - set(said))
+        return kept['draws']
+
+
+def next_up(jobs, seats, draws, flying=None):
+    """The ids of the fights a machine already has and that wait there for a seat. It says how many
+    seats it has, not which fight sits; they are taken in the order of coming, so the last ones wait.
+    Drawn fights have seats of their own, and a machine takes none of them ahead: all it has fly.
+    Fights of bots have their own too. flying: how many of all are in the air, where that is known."""
+    mine = sorted((j for j in jobs if j['state'] == 'leased' and j.get('runner') not in ('campaign', 'bots')),
+                  key=lambda j: (not draws.get(j['id']), j.get('started') or 0))
+    if flying is None:
+        shown = sum(bool(draws.get(j['id'])) for j in mine)
+        flying = shown + seats if seats else len(mine)          # none told: all fly
+    return {j['id'] for j in mine[flying:]}
+
+
+def slot_owners(shared):
+    taken = {}
+    for f in glob.glob(os.path.join(shared, 'slots', '*')):
+        if os.path.basename(f).isdigit():
+            taken[int(os.path.basename(f))] = number(f)
+    return taken
+
+
+def session_of(ps, proc, pids, words, sessions):
+    """Whose a process is: by its parents, or else by a stream's name in its folders."""
+    for q in procs.ancestors(ps, proc):
+        if q['pid'] in pids:
+            return pids[q['pid']]
+    for s in sessions:
+        word = s['stream'].lower()
+        if any(f'fights-{word}' in w.lower() or f'obc-wt-{word}/' in w.lower() for w in words):
+            return s['name']
+    return None
+
+
+class Flights:
+    def __init__(self, config):
+        self.config = config
+        self.recordings = Recordings(config)
+        self.ends = {}
+        self.about = {}
+        self.kinds = {}
+        self.about_at = 0.0
+
+    def scenes(self):
+        if time.time() - self.about_at > 120:
+            d = {}
+            for f in glob.glob(os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/scenes.json')):
+                for k, v in (read_json(f) or {}).items():
+                    v = v[-1] if isinstance(v, list) else v
+                    if isinstance(v, dict):
+                        d[k] = re.split(r'(?<=[.:]) ', v.get('about', ''))[0].rstrip(':')
+            self.about, self.about_at = d, time.time()
+        return self.about
+
+    def kind_of_recording(self, folder):
+        """From the run.json of a fight flown without the scheduler. One from before it said so tells nothing."""
+        if folder not in self.kinds:
+            run = read_json(os.path.join(folder, 'run.json'))
+            if not isinstance(run, dict):
+                return ''
+            self.kinds[folder] = kind_of(not run['no_draw'] if 'no_draw' in run else None, run.get('speed'))
+        return self.kinds[folder]
+
+    def look_recordings(self):
+        self.ends = self.recordings.look()
+        return len(self.ends)
+
+    def look(self, ps, sessions):
+        shared, now = self.config.shared, time.time()
+        ends, about = self.ends, self.scenes()
+        typ = typical(ends)
+        usual = statistics.median(typ.values()) if typ else 180
+        pids = {s['pid']: s['name'] for s in sessions}
+
+        fights = {}
+        for p in ps.values():
+            if p['name'].startswith('python') and re.search(r'stock_(controls|world)\.py', p['cmd']) \
+                    and '--out' in p['cmd']:
+                out = option(p['cmd'], '--out').replace('\\', '/')
+                fights[p['pid']] = {
+                    'proc': p, 'out': out, 'name': os.path.basename(out), 'scene': option(p['cmd'], '--scene'),
+                    'server': option(p['cmd'], '--server'), 'lab': option(p['cmd'], '--lane'), 'games': 0}
+        loose = []
+        for p in ps.values():
+            if p['name'] not in GAMES:
+                continue
+            own = next((q['pid'] for q in procs.ancestors(ps, p) if q['pid'] in fights), None)
+            if own:
+                fights[own]['games'] += 1
+            else:
+                lab = re.search(r'stock-lab(\d*)', p['cmd'])
+                loose.append({'pid': p['pid'], 'name': p['name'], 'since': p['since'],
+                              'lab': (lab[1] or '1') if lab else '',
+                              'session': session_of(ps, p, pids, [p['cmd'].replace('\\', '/')], sessions)})
+
+        def job(name, scene, server, state, elapsed=0, **more):
+            return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed,
+                         'typical': typ.get((scene, server), usual), 'about': about.get(scene, '')}, **more)
+
+        undrawn = read_text(os.path.join(shared, 'undrawn-scenes')).split()
+        owners = slot_owners(shared)
+        workers = {pid for pid, p in ps.items() if p['name'].startswith('python') and WORKER.search(p['cmd'])}
+
+        def slot_kind(proc):
+            """drawn or headless, by the slot its queue or it itself holds; '' where one queue holds both kinds."""
+            held = {i < 20 for i, pid in owners.items() if pid == proc['pid']} or \
+                {i < 20 for i, pid in owners.items() if pid == proc['parent']}
+            return kind_of(held.pop(), 1) if len(held) == 1 else ''
+
+        queues, taken = [], set()
+        for p in sorted(ps.values(), key=lambda p: p['since']):
+            words = p['cmd'].split()
+            at = [i for i, w in enumerate(words) if JOB.match(w)]
+            if not p['name'].startswith('python') or not at or at[0] < 2:
+                continue
+            labs = [int(n) for n in words[at[0] - 1].split(',') if n.isdigit()]
+            tag = words[at[0] - 2]
+            kids = [f for f in fights.values() if f['proc']['parent'] == p['pid']]
+            taken.update(f['proc']['pid'] for f in kids)
+            base = {os.path.dirname(f['out']) for f in kids}
+            done = {d: e for d, e in ends.items() if e[0] > p['since']}
+            jobs = []
+            for w in (words[i] for i in at):
+                n, scene, server, draw = JOB.match(w).groups()
+                name = f'{tag}{n}-{scene}-{server}' + (f'-{draw}' if draw else '')
+                fits = re.compile(re.escape(name) + r'(-client|-bot)?(-again\d)?').fullmatch
+                f = next((f for f in kids if fits(f['name'])), None)
+                d = next((e for d, e in done.items() if fits(os.path.basename(d))
+                          and (not base or os.path.dirname(d) in base)), None)
+                if f:
+                    jobs.append(job(name, scene, server, 'run', now - f['proc']['since'], lab=f['lab'],
+                                    games=f['games'], out=f['out'], machine='this-pc', kind=slot_kind(f['proc'])))
+                elif d:
+                    jobs.append(job(name, scene, server, 'bad' if d[2] else 'done', d[1]))
+                else:
+                    jobs.append(job(name, scene, server, 'wait', kind=kind_of(scene not in undrawn, 1)))
+            queues.append({'id': f'local-{p["pid"]}', 'where': 'this-pc', 'mark': tag, 'since': p['since'],
+                           'lanes': len(labs), 'jobs': jobs,
+                           'session': session_of(ps, p, pids, [f['out'] for f in kids], sessions)})
+        for pid, f in fights.items():                       # flown by hand, without a queue
+            p = f['proc']
+            if pid in taken or p['parent'] in workers or '/openbc/farm/' in f['out'].lower():
+                continue
+            queues.append({'id': f'single-{pid}', 'where': 'this-pc', 'mark': '', 'since': p['since'], 'lanes': 1,
+                           'session': session_of(ps, p, pids, [f['out']], sessions),
+                           'jobs': [job(f['name'], f['scene'], f['server'], 'run', now - p['since'], lab=f['lab'],
+                                        games=f['games'], out=f['out'], machine='this-pc', kind=slot_kind(p))]})
+
+        slots = {}
+        for kind, name, keys in (('drawn', 'slots-limit', lambda i: i < 20),
+                                 ('undrawn', 'slots-limit-undrawn', lambda i: i >= 20)):
+            slots[kind] = {'limit': number(os.path.join(shared, name)),
+                           'taken': sum(keys(i) and pid in ps for i, pid in owners.items())}
+        status = (read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
+        draws = drawn(self.config.farm, status['jobs']) if status.get('jobs') else {}
+        # What the scheduler's worker here has in the air, by the slots it holds. A worker may fly without
+        # them; then its seats say it, as on every other machine.
+        here = sum(pid in workers for pid in owners.values()) or None
+        queues += self.farm_queues(status, now, job, sessions, here, draws)
+
+        # The scheduler keeps its recordings where its jobs say, often outside the trees: those
+        # fights are counted from its own list, and one that is in both only once.
+        over = ended_jobs(status.get('jobs', []))
+        theirs = folders_of(self.config.farm, over)
+        direct = {d: e for d, e in ends.items() if place(d) not in theirs}
+        recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d, 'end': e[0], 'seconds': e[1], 'bad': e[2],
+                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else ''} for d, e in direct.items()]
+        recent += [{'name': j['name'], 'folder': f'on {j.get("machine") or "no machine"}', 'path': '', 'end': j['ended'],
+                    'seconds': j['ended'] - j['started'] if j.get('started') else None, 'bad': j['state'] == 'failed',
+                    'kind': kind_of(draws.get(j['id']), j.get('speed'))} for j in over]
+        hour = {}
+        for r in recent:
+            if not r['bad'] and 0 <= now - r['end'] < 3600:          # those the last number of per_hour counts
+                hour[r['kind']] = hour.get(r['kind'], 0) + 1
+        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': sorted(recent, key=lambda r: -r['end'])[:60],
+                'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour, 'on_record': len(recent)}
+
+    def farm_queues(self, status, now, job, sessions, here, draws):
+        groups, waits = {}, set()
+        for name, m in status.get('machines', {}).items():
+            waits |= next_up([j for j in status.get('jobs', []) if j.get('machine') == name],
+                             (m.get('info') or {}).get('slots'), draws, here if name == 'this-pc' else None)
+        for j in status.get('jobs', []):
+            if j.get('runner') != 'campaign':
+                groups.setdefault(j['id'].rpartition('-')[0], []).append(j)
+        out = []
+        for mark, jobs in groups.items():
+            if not any(j['state'] in ('queued', 'leased') for j in jobs):
+                continue
+            owner = (jobs[0].get('owner') or '')
+            session = next((s['name'] for s in sessions if len(owner) > 1 and
+                            (owner.lower() == s['stream'].lower() or owner.lower() in s['name'].lower())), None)
+            shown = []
+            for j in jobs:
+                state = 'wait' if j['id'] in waits else STATES.get(j['state'], 'wait')
+                a, b = j.get('started') or 0, j.get('ended') or 0
+                shown.append(job(j['name'], j['scene'], j['server'], state,
+                                 0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
+                                 machine=j.get('machine') or '', speed=j.get('speed') or 1,
+                                 kind=kind_of(draws.get(j['id']), j.get('speed')),
+                                 note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
+            out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
+                        'since': min(j.get('submitted') or now for j in jobs), 'lanes': 64, 'jobs': shown})
+        return out

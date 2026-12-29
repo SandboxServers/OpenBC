@@ -13,10 +13,16 @@
  * local network then asks that address only and stays on this PC. OPENBC_GAME_PORT names
  * another port than 22101, which the game always uses, so that several servers can
  * run on one PC; the game goes on thinking it is 22101. These two do change the
- * program's table of Windows functions, in memory. */
+ * program's table of Windows functions, in memory.
+ *
+ * OPENBC_PACKET_LOG names a file that every datagram the game sends and gets is added to:
+ * microseconds since 1970 (real time), the game's own milliseconds, '>' or '<', the other
+ * end, the length and the bytes in hex, tabs between. It holds addresses: keep it on the
+ * machine. Off unless named. */
 #include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -101,6 +107,58 @@ static sendto_fn   g_sendto;
 static recvfrom_fn g_recvfrom;
 static u_short     g_theirs, g_ours;      /* as they go over the wire */
 static u_long      g_own;                 /* the address to use; 0 = every one */
+static u_long      g_search;              /* where a search for games goes */
+
+/* --- What goes over the wire --- */
+
+static HANDLE g_packets = INVALID_HANDLE_VALUE;
+static void (WINAPI *g_now)(FILETIME *) = GetSystemTimeAsFileTime;
+
+static void open_packet_log(void)
+{
+    char path[MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("OPENBC_PACKET_LOG", path, sizeof(path));
+    if (len == 0 || len >= sizeof(path)) return;
+    /* Appending: every write goes to the end as one, and is the system's at once, so
+     * nothing is lost when the game is ended and nothing waits for the disk. */
+    g_packets = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS,
+                            FILE_ATTRIBUTE_NORMAL, NULL);
+    FARPROC precise = GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                                     "GetSystemTimePreciseAsFileTime");
+    if (precise) memcpy(&g_now, &precise, sizeof(g_now));
+}
+
+static void packet(char way, const char *data, int size, const struct sockaddr *addr, int len)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    if (g_packets == INVALID_HANDLE_VALUE || size <= 0 || size > 2048) return;
+
+    DWORD error = GetLastError();       /* the game may ask for it after the call */
+    struct sockaddr_in in;
+    memset(&in, 0, sizeof(in));
+    if (addr && len >= (int)sizeof(in)) memcpy(&in, addr, sizeof(in));
+    const unsigned char *a = (const unsigned char *)&in.sin_addr;
+    const unsigned char *p = (const unsigned char *)&in.sin_port;
+
+    FILETIME now;
+    g_now(&now);
+    ULONGLONG us = ((ULONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) / 10 -
+                   11644473600000000ULL;
+    char line[4352];
+    int at = snprintf(line, 160, "%lu%06lu\t%lu\t%c\t%u.%u.%u.%u:%u\t%d\t",
+                      (unsigned long)(us / 1000000u), (unsigned long)(us % 1000000u),
+                      (unsigned long)timeGetTime(), way, a[0], a[1], a[2], a[3],
+                      (unsigned)(p[0] << 8 | p[1]), size);
+    for (int i = 0; i < size; i++) {
+        unsigned char byte = (unsigned char)data[i];
+        line[at++] = digits[byte >> 4];
+        line[at++] = digits[byte & 15];
+    }
+    line[at++] = '\n';
+    DWORD wrote;
+    WriteFile(g_packets, line, (DWORD)at, &wrote, NULL);
+    SetLastError(error);
+}
 
 /* The address with one port in place of another */
 static struct sockaddr_in other_port(const struct sockaddr *addr, int len,
@@ -134,7 +192,8 @@ static int WINAPI sendto_there(SOCKET s, const char *data, int size, int flags,
     }
     struct sockaddr_in in = other_port(addr, len, g_theirs, g_ours);
     if (g_own && in.sin_family == AF_INET && in.sin_addr.s_addr == INADDR_BROADCAST)
-        in.sin_addr.s_addr = g_own;
+        in.sin_addr.s_addr = g_search;
+    packet('>', data, size, addr, len);      /* as the game means it */
     return g_sendto(s, data, size, flags, (const struct sockaddr *)&in, sizeof(in));
 }
 
@@ -146,6 +205,7 @@ static int WINAPI recvfrom_there(SOCKET s, char *data, int size, int flags,
         struct sockaddr_in in = other_port(addr, *len, g_ours, g_theirs);
         memcpy(addr, &in, sizeof(in));
     }
+    packet('<', data, got, addr, len ? *len : 0);
     return got;
 }
 
@@ -253,8 +313,17 @@ static BOOL use_other_port(void)
         g_own = inet_addr(text);
         if (g_own == INADDR_NONE) return FALSE;
     }
+    /* OPENBC_GAME_SEARCH: a server at another address of this PC than the game's own. */
+    g_search = g_own;
+    len = GetEnvironmentVariableA("OPENBC_GAME_SEARCH", text, sizeof(text));
+    if (len >= sizeof(text)) return FALSE;
+    if (len) {
+        g_search = inet_addr(text);
+        if (g_search == INADDR_NONE) return FALSE;
+    }
     len = GetEnvironmentVariableA("OPENBC_GAME_PORT", text, sizeof(text));
-    if (len == 0 && !g_own) return TRUE;
+    open_packet_log();
+    if (len == 0 && !g_own && g_packets == INVALID_HANDLE_VALUE) return TRUE;
     int port = len == 0 ? GAME_PORT : len < sizeof(text) ? atoi(text) : 0;
     HMODULE sockets = GetModuleHandleA("wsock32.dll");
     if (port < 1024 || port > 65535 || !sockets) return FALSE;

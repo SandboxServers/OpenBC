@@ -1,0 +1,699 @@
+'use strict';
+// Every value from the server goes through esc(); sessions write free text.
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const upper1 = t => t[0].toUpperCase() + t.slice(1);
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
+  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet'],
+  ['ships', 'Ships'], ['differences', 'Differences'], ['events', 'Activity']];     // a third word: no tab of its own, opened from that one
+let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
+
+const now = () => Date.now() / 1000 + skew;
+function dur(s) {
+  s = Math.max(0, Math.round(s));
+  if (s < 90) return s + ' s';
+  if (s < 5400) return Math.round(s / 60) + ' min';
+  if (s < 172800) return (s / 3600).toFixed(1) + ' h';
+  return Math.floor(s / 86400) + ' d';
+}
+const ago = t => t ? dur(now() - t) : '–';
+const age = t => `<span class="num" data-t="${t || 0}">${ago(t)}</span>`;
+const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+// "#progress/M4/…" is the progress view, opened that far (dolls.js).
+const view = () => { const v = location.hash.slice(1).split('/')[0]; return VIEWS.some(x => x[0] === v) ? v : 'now'; };
+
+// A panel names its source and how old that is.
+function panel(cls, title, source, body) {
+  let a = '';
+  const s = source && S.sources[source];
+  if (s) {
+    const old = now() - s.at;
+    a = !s.at ? '<span class="age stale">not read yet</span>'
+      : `<span class="age${s.error || old > s.stale ? ' stale' : ''}">${s.error ? 'CANNOT READ · ' : old > s.stale ? 'STALE · ' : ''}${ago(s.at)} old</span>`;
+  }
+  return `<section class="${cls}"><h2><span>${title}</span>${a}</h2>${body}</section>`;
+}
+// How old a source is, for a line that comes from another than its panel's.
+const oldOf = source => { const s = S.sources[source], old = s && now() - s.at; return !s || !s.at ? '' : `<span class="num ${s.error || old > s.stale ? 'warn' : 'faint'}">${s.error ? 'cannot read · ' : old > s.stale ? 'stale · ' : ''}${ago(s.at)} old</span>`; };
+const det = (key, cls, summary, body) => `<details class="${esc(cls)}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
+const HERE = () => me.public ? 'the main computer' : 'this PC';
+// What only stays at home is left out of the public page, not announced there.
+const signText = what => me.public ? '' : `<p class="quiet">Sign in to read ${what}.</p>`;
+const btn = (label, action, args, ask, cls) => me.signed_in
+  ? `<button type="button" class="${cls || ''}" data-f="${esc(action + JSON.stringify(args))}" data-act="${esc(JSON.stringify([action, args, ask || '']))}">${esc(label)}</button>` : '';
+
+/* ---------- what needs you ---------- */
+const KIND = {you: '◆ YOU', broken: '▲ BROKEN', watch: '○ watch'};
+function alarmRow(a) {
+  let body = `<div class="full dim">${esc(a.detail)}</div>`;
+  if (a.key.startsWith('decision:')) {
+    const d = S.decisions.open.find(x => 'decision:' + x.id === a.key);
+    if (d && me.signed_in) {
+      const options = String(d.options || '').split('/').map(x => x.trim()).filter(Boolean);
+      body = `<div class="full">${esc(d.question)}</div><div class="dim">recommended: ${esc(d.recommendation)} · asked by ${esc(d['who asks'])} · holds up: ${esc(d['holds up'])}</div>
+        <div class="opts">${options.map(o => btn(o, 'decision_note', {id: d.id, answer: o}, `Note "${o}" as your answer to ${d.id}? The coordinator takes it over.`)).join('')}
+        <button type="button" data-own="${esc(d.id)}">other answer…</button></div>`;
+    }
+  }
+  return det('al:' + a.key, `alarm ${a.kind}`, `<span class="k">${KIND[a.kind]}</span><span class="t ${a.kind === 'you' ? '' : 'two'}">${esc(a.title)}${a.key.startsWith('decision:') && me.signed_in ? ' <span class="tag">open to answer</span>' : ''}</span><span class="dim since">${a.since ? age(a.since) : ''}</span>`, body);
+}
+// Several flights that run too long are one thing to look at.
+function grouped(list) {
+  const slow = list.filter(a => a.key.startsWith('stuck:'));
+  if (slow.length < 2) return list.map(alarmRow).join('');
+  const at = list.indexOf(slow[0]), rest = list.filter(a => !slow.includes(a));
+  return rest.slice(0, at).map(alarmRow).join('') + det('al:slow', 'alarm broken', `<span class="k">${KIND.broken}</span><span class="t">${slow.length} flights run far too long</span><span class="dim since">${age(Math.min(...slow.map(a => a.since)))}</span>`, slow.map(alarmRow).join('')) + rest.slice(at).map(alarmRow).join('');
+}
+function needPanel(all) {
+  const list = S.alarms.filter(a => all || a.kind !== 'watch'), watch = S.alarms.filter(a => a.kind === 'watch');
+  let body = grouped(list) || '<p class="quiet">Nothing needs you, and nothing is broken.</p>';
+  if (!all && watch.length) body += det('watch', 'alarm watch', `<span class="k">○ watch</span><span class="t">${watch.length} thing${watch.length > 1 ? 's' : ''} worth a look</span><span></span>`, watch.map(alarmRow).join(''));
+  const noted = (S.decisions?.open || []).filter(d => d.note);
+  if (noted.length) body += noted.map(d => `<p class="quiet">✓ ${esc(d.id)}: you answered “${esc(d.note.answer)}”, not yet taken over</p>`).join('');
+  return panel('p-need', me.public ? 'Broken or worth a look' : 'Needs you', 'decisions', body);
+}
+
+/* ---------- capacity: who flies, what waits, why a seat is empty ---------- */
+function cells(on, of, camp) {
+  let h = '';
+  for (let i = 0; i < Math.max(of || 0, on); i++) h += `<i class="${i < on ? 'on' : ''}"></i>`;
+  return `<span class="cells" role="img" aria-label="${on} of ${of} busy${camp ? ', and a campaign session' : ''}">${h}${camp ? '<i class="camp" title="campaign session"></i>' : ''}</span>`;
+}
+const jobs = () => S.flights ? S.flights.queues.flatMap(q => q.jobs.map(j => ({...j, q}))) : [];
+function spark(values, cls, label, bad) {
+  const max = Math.max(1, ...values.map((v, i) => v + (bad ? bad[i] : 0))), w = values.length;
+  let h = '';
+  values.forEach((v, i) => {
+    const b = bad ? bad[i] : 0;
+    const hv = v ? Math.max(2, (bad ? v / max : Math.sqrt(v / max)) * 21) : 0, hb = b ? Math.max(2, b / max * 21) : 0;
+    if (hv) h += `<rect class="${cls}" x="${i}" y="${22 - hv}" width=".82" height="${hv}"/>`;
+    if (hb) h += `<rect class="r" x="${i}" y="${Math.max(0, 22 - hv - hb - 1)}" width=".82" height="${hb}"/>`;
+  });
+  return `<svg class="spark" viewBox="0 0 ${w} 22" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><line x1="0" x2="${w}" y1="21.8" y2="21.8" vector-effect="non-scaling-stroke"/>${h}</svg>`;
+}
+// The fights in the air and the seats of a machine. This PC's are its flights of the queues, those flown without the
+// scheduler too. What a machine has beyond its seats waits there and is next.
+function seatsOf(m) {
+  const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run');
+  const on = s ? fly.length : m.flying || 0, next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
+  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`].filter(Boolean).join(', ')};
+}
+// Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
+const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
+// A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
+const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
+function capPanel() {
+  const f = S.flights;
+  if (!f) return panel('p-cap', 'Test capacity', 'flights', '<p class="quiet">Not read yet.</p>');
+  const all = jobs(), flying = all.filter(j => j.state === 'run').length, queued = all.filter(j => j.state === 'wait');
+  const hour = f.per_hour[f.per_hour.length - 1], day = f.per_hour.reduce((n, h) => n + h[0], 0), broke = f.per_hour.reduce((n, h) => n + h[1], 0);
+  const waits = {}; for (const j of queued) waits[j.kind || ''] = (waits[j.kind || ''] || 0) + 1;
+  let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div><div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
+    <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
+  // One line a seat group. "Nothing is queued" is said once for all, not on every line.
+  const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
+  const idle = [];
+  if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
+  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h.on, h.of, false, h.more); }
+  for (const m of S.farm?.machines || []) {
+    if (silentFarm()) break;
+    const h = seatsOf(m), lost = now() - m.heard > 180, camp = m.campaign.live;
+    if (!lost && !h.of && !camp) continue;
+    let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `<span class="warn">‖ paused by hand</span>` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
+      : h.on >= h.of ? '' : esc(m.waits || '');
+    if (why === 'nothing is queued') { idle.push(m.name); why = ''; }
+    if (!lost) why = [h.more, why].filter(Boolean).join(' · ');
+    const name = m.name === 'this-pc' ? 'here' : m.name;
+    body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
+  }
+  if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
+  if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
+  body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
+  if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
+  else body += '<p class="faint note">Filled: a test fight. Outlined: a long campaign session.</p>';
+  return panel('p-cap', 'Test capacity', 'flights', body);
+}
+
+/* ---------- sessions ---------- */
+const GLYPH = {busy: ['●', 'working'], shell: ['◐', 'in a long command'], idle: ['○', 'idle'], waiting: ['◆', 'waits for you'], ended: ['✕', 'ended']};
+const nowText = s => s.file?.now || s.ask?.text || s.said?.text || s.doing?.text || '';
+function sessionRow(s, open) {
+  const [g, word] = GLYPH[s.status] || ['?', esc(s.status)];
+  const statusOld = s.file && s.last - s.file.at > 1800;
+  const waits = (s.file?.waits || []).filter(w => w.on === 'owner').map(w => w.what).join('; ') || (s.for_owner ? s.file.waiting_for : '');
+  const stuck = S.alarms.find(a => a.key === 'silent:' + s.name);
+  const forYou = s.status === 'waiting' || s.for_owner;
+  const summary = `<span class="g" title="${stuck ? 'stuck' : word}" aria-label="${stuck ? 'stuck' : word}">${stuck ? '▲' : g}</span><span class="name one">${esc(s.short)}</span>
+    <span class="strip">${spark(s.activity || [], 'a', 'work over the last 12 hours')}</span>
+    <span class="now one ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits && forYou ? `<span class="warn"> · waits for you: ${esc(waits)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
+    <span class="age num">${age(s.last)}</span>`;
+  const block = (title, x, extra) => x ? `<div><h4>${title}${extra || ''}</h4><div class="full">${esc(x)}</div></div>` : '';
+  const tok = s.tokens || {}, hour = s.tokens_hour || {};
+  const k = n => n > 999999 ? (n / 1e6).toFixed(1) + ' M' : n > 999 ? Math.round(n / 1000) + ' k' : n || 0;
+  const flights = jobs().filter(j => j.q.session === s.name);
+  let body = me.signed_in ? [
+    s.ask && block('asks you', s.ask.text),
+    s.file && block('now', s.file.now, ` · status written ${ago(s.file.at)} ago${statusOld ? ' · <span class="warn">older than its work</span>' : ''}`),
+    block('next', s.file?.next), block('waiting for', s.file?.waiting_for),
+    s.doing && block('last step', s.doing.text, ` · ${ago(s.doing.at)} ago`),
+    s.said && block('last words', s.said.text, ` · ${ago(s.said.at)} ago`),
+    s.report && block('last report to ' + esc(s.report.to), s.report.text, ` · ${ago(s.report.at)} ago`),
+    s.prompt && block('your last message to it', s.prompt.text, ` · ${ago(s.prompt.at)} ago`),
+  ].filter(Boolean).join('') : signText('what it says');
+  const br = S.repo?.local.find(b => b.tree && b.tree.toLowerCase() === (s.cwd || '').split(/[\\/]/).pop().toLowerCase());
+  body += `<div class="dim">${word}${s.status_since ? ' for ' + ago(s.status_since) : ''} · running ${ago(s.started)} · ${esc(s.model || '')}<br>
+    written by it: ${k(tok.out)} tokens (${k(hour.out)} in the last hour) · read: ${k(tok.in + tok.cache_write)} new, ${k(tok.cache_read)} from cache
+    ${flights.length ? `<br>its flights: ${flights.filter(j => j.state === 'run').length} flying, ${flights.filter(j => j.state === 'wait').length} waiting, ${flights.filter(j => j.state === 'done').length} done, ${flights.filter(j => j.state === 'bad').length} broke` : ''}
+    ${br ? `<br>branch ${esc(br.name)}: ${br.ahead} commits ahead of main, ${br.unpushed ? `<span class="warn">${br.unpushed} not pushed</span>` : 'all pushed'}` : ''}</div>`;
+  const key = 's:' + s.name;
+  return det(key, `sess ${s.status}${stuck ? ' stuck' : ''}`, summary, body);
+}
+function sessionPanel() {
+  const stuck = s => S.alarms.some(a => a.key === 'silent:' + s.name);
+  const rank = s => s.status === 'waiting' || s.ask ? 0 : stuck(s) ? 1 : s.status === 'ended' ? 2 : s.status === 'idle' ? 3 : 4;
+  const list = [...(S.sessions || [])].sort((a, b) => rank(a) - rank(b) || a.short.localeCompare(b.short));
+  const n = r => list.filter(s => rank(s) === r).length;
+  const count = [[4, 'working'], [0, 'waiting for you'], [1, 'stuck'], [3, 'idle'], [2, 'ended']].filter(x => n(x[0])).map(x => `${n(x[0])} ${x[1]}`).join(', ');
+  return panel('p-sess', `Sessions · ${count}`, 'sessions',
+    (list.map(s => sessionRow(s)).join('') || '<p class="quiet">No session is running.</p>') +
+    '<p class="faint" style="font-size:12px;margin-top:4px">● working ◐ long command ○ idle ◆ waits for you ✕ ended · strip: last 12 hours, now at the right</p>');
+}
+
+function airPanel() {
+  const fly = jobs().filter(j => j.state === 'run').sort((a, b) => b.elapsed - a.elapsed);
+  const rows = fly.map(j => {
+    const part = Math.min(100, 100 * j.elapsed / j.typical), over = j.elapsed > Math.max(3 * j.typical, 600);
+    return `<div class="air"><span class="one" title="${esc(j.about || j.name)}">${over ? '<span class="bad">▲ </span>' : ''}${esc(j.scene)} <span class="faint">${j.server === 'stock' ? 'original' : 'ours'}</span></span>
+      <span class="one dim">${esc((j.q.session || j.q.owner || '?').replace('OpenBC ', ''))} · ${esc(j.machine || 'here')}</span>
+      <span class="bar"><i class="${over ? 'late' : 'doing'}" style="width:${part}%"></i></span><span class="num dim">${dur(j.elapsed)}</span></div>`;
+  }).join('');
+  return panel('p-air', `In the air · ${fly.length}`, 'flights', rows ? `<div class="airs">${rows}</div>` : '<p class="quiet">Nothing is flying.</p>');
+}
+
+/* ---------- progress and code ---------- */
+const STAGES = [['seen', 'seen, not fixed'], ['fixed', 'fixed, not flown'], ['checked', 'checked, not in main'], ['main', 'checked and in main']];
+const staged = k => (S.records?.differences || []).filter(d => k === 'main' ? d.stage === 'checked' && d.in_main : k === 'checked' ? d.stage === 'checked' && !d.in_main : d.stage === k);
+function burnup(history) {
+  if (!history || history.length < 2) return '';
+  const t0 = history[0][0], t1 = Math.max(now(), history[history.length - 1][0]), max = Math.max(...history.map(h => h[1])) * 1.1 || 1;
+  let d = '', prev = null;
+  for (const [t, c] of history) {
+    const x = (t - t0) / (t1 - t0) * 300, y = 38 - c / max * 36;
+    d += prev === null ? `M${x},${y}` : `H${x}V${y}`; prev = y;
+  }
+  return `<svg class="spark" style="height:40px" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label="closed checks went from ${history[0][1]} to ${history[history.length - 1][1]} in ${dur(t1 - t0)}">
+    <path d="${d}H300" fill="none" stroke="var(--good)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
+}
+/* what changed while you were away */
+let away = null, touched = Date.now();
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, () => { touched = Date.now(); }, {passive: true}));
+const shut = (key, title, n, body) => n ? det('since:' + key, 'fold', `<span>${title}</span>`, body) : '';
+const findingRow = f => det('find:' + f.id, 'fold', `<span>${f.taken_back ? '↩ ' : ''}${esc(f.saw || f.name)}</span>`,
+  `${f.taken_back ? `<p><b>Taken back:</b> ${esc(f.taken_back)}</p>` : ''}<dl class="setup">${[['from', f.from], ['how sure', f.sure], ['build', f.build], ['evidence', f.evidence], ['to repeat', f.repeat], ['next', f.next], ['touches', f.touches]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>written</dt><dd>${age(f.at)} ago</dd></dl>`);
+function handoverPanel() {
+  const a = away, hours = Math.max(1, Math.min(24, Math.ceil((now() - a.since) / 3600)));
+  const flown = S.flights?.on_record ? S.flights.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : '–';
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  const list = l => l.map(x => `<p>${esc(x)}</p>`).join('');
+  const checks = l => l.map(c => `<div class="row"><span class="grow">${checkLink(c.id)} <span class="dim">${esc(c.why)}</span></span></div>`).join('');
+  const back = a.withdrawn.length + a.again.length;
+  return panel('p-since', a.known ? `Since you last looked, ${ago(a.since)} ago` : 'Last six hours', null, `<div class="sum">${stat(flown, `flights ended${hours === 24 ? ', last 24 h' : ''}`)}${stat(a.closed.length, 'checks closed')}${stat(a.merged.length, 'merged into main')}</div>
+    ${shut('merged', 'What entered main', a.merged.length, list(a.merged))}
+    ${shut('closed', `${plural(a.closed.length, 'check')} closed`, a.closed.length, checks(a.closed))}
+    ${shut('found', `${a.found.length} new finding${a.found.length === 1 ? '' : 's'}`, a.found.length, a.found.map(findingRow).join(''))}
+    ${shut('back', `<span class="warn">${back} taken back or corrected</span>`, back, a.withdrawn.map(findingRow).join('') + checks(a.again))}
+    ${shut('over', `${a.over.length} problem${a.over.length === 1 ? '' : 's'} solved`, a.over.length, list(a.over))}`);
+}
+/* who waits for whom: each at the root holds up those below it */
+function waitTree(sessions) {
+  const by = Object.fromEntries(sessions.map(s => [s.stream.toLowerCase(), s]));
+  const edges = sessions.flatMap(s => (s.file?.waits || []).filter(w => w.on && w.on !== s.stream.toLowerCase()).map(w => ({from: s.stream.toLowerCase(), on: w.on, what: w.what})));
+  const under = (on, path) => edges.filter(e => e.on === on).map(e => ({...e, loop: path.includes(e.from), kids: path.includes(e.from) ? [] : under(e.from, [...path, e.from])}));
+  const size = t => new Set(t.flatMap(function all(e) { return [e.from, ...e.kids.flatMap(all)]; })).size;
+  const depth = t => t.length ? 1 + Math.max(...t.map(e => depth(e.kids))) : 0;
+  const waits = new Set(edges.map(e => e.from));
+  let roots = [...new Set(edges.map(e => e.on))].filter(on => !waits.has(on));
+  // Those who wait for each other in a circle have no root: begin with each not shown yet.
+  const shown = new Set(), mark = t => t.forEach(e => { shown.add(e.from); mark(e.kids); });
+  roots.forEach(r => mark(under(r, [r])));
+  edges.forEach(e => { if (!shown.has(e.from)) { roots.push(e.on); mark(under(e.on, [e.on])); } });
+  return {by, edges, roots: roots.map(on => ({on, kids: under(on, [on])})).map(r => ({...r, size: size(r.kids), depth: depth(r.kids)})).sort((a, z) => (z.on === 'owner') - (a.on === 'owner') || z.size - a.size || z.depth - a.depth)};
+}
+function waitPanel() {
+  if (me.public) return '';
+  if (!me.signed_in) return panel('', 'Who waits for whom', 'sessions', signText('who waits for whom'));
+  const t = waitTree((S.sessions || []).filter(s => s.status !== 'ended')), name = id => id === 'owner' ? 'You' : esc(t.by[id]?.short || id);
+  const kids = l => l.length ? `<ul class="waits">${l.map(e => `<li><b>${name(e.from)}</b>${e.loop ? ' <span class="bad">▲ they wait for each other</span>' : ''} <span class="dim">${esc(e.what)}</span>${kids(e.kids)}</li>`).join('')}</ul>` : '';
+  const other = (S.sessions || []).flatMap(s => (s.file?.waits || []).filter(w => !w.on).map(w => `<p>${esc(s.short)}: <span class="dim">${esc(w.what)}</span></p>`));
+  // One that only waits, with nobody behind it, is told once with all it waits for.
+  const chains = t.roots.filter(r => r.size > 1), told = new Set(chains.flatMap(r => r.kids.map(e => e.from + '>' + r.on)));
+  const single = Object.entries(t.roots.filter(r => r.size === 1).flatMap(r => r.kids).filter(e => !told.has(e.from + '>' + e.on)).reduce((g, e) => ((g[e.from] ||= []).push(e), g), {}));
+  return panel('', 'Who waits for whom', 'sessions', (chains.map(r => `<div class="holds"><b>${name(r.on)}</b> ${r.on === 'owner' ? 'hold' : 'holds'} up ${r.size}${kids(r.kids)}</div>`).join('')
+    + single.map(([from, l]) => `<div class="holds"><b>${name(from)}</b> waits for<ul class="waits">${l.map(e => `<li><b>${name(e.on)}</b> <span class="dim">${esc(e.what)}</span></li>`).join('')}</ul></div>`).join('') || '<p class="quiet">No session waits for another.</p>')
+    + (other.length ? det('waits:other', 'fold', `<span>${other.length} wait for something else, such as flights</span>`, other.join('')) : ''));
+}
+const findingsPanel = () => me.public ? '' : panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
+/* what is still wrong with the server: the differences that repeat, from the Forensics view */
+let causes = null;
+function clashPanel() {
+  const c = S.clashes;
+  if (!c) return panel('', 'Same function, two branches', 'clashes', 'Not read yet.');
+  const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${!p.tried ? 'a trial merge was not possible' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
+    p.functions.map(f => `<p>${esc(f.name)} <span class="faint">${esc(f.file)}</span></p>`).join(''));
+  const live = c.pairs.filter(p => p.live), old = c.pairs.filter(p => p.superseded.length), rest = c.pairs.filter(p => !p.live && !p.superseded.length);
+  return panel('', `Same function, two branches${live.length ? ' · ' + live.length : ''}`, 'clashes',
+    (live.map(row).join('') || '<p>No two branches in work change the same function.</p>')
+    + (rest.length ? det('clash:rest', 'fold', `<span>${rest.length} more with a branch nobody has open</span>`, rest.map(row).join('')) : '')
+    + (old.length ? det('clash:old', 'fold', `<span>${old.length} superseded</span>`, old.map(p => `<p><b>${esc(p.superseded.join(' and '))}</b>: all its code is in main or ${esc(c.since)} already</p>`).join('')) : '')
+    + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}.</p>`);
+}
+
+function wrongPanel() {
+  if (!causes) return '';
+  const list = causes.causes.filter(c => c.repeats.length);
+  const known = causes.causes.filter(c => !c.repeats.length && c.stream);
+  const rows = list.map(c => {
+    const n = c.repeats.map(s => c.newest[s]).filter(Boolean), sum = k => n.reduce((a, x) => a + x[k], 0);
+    return `<a class="dollrow" href="#forensics" data-f="${esc('wrong:' + c.cause)}"><span class="grow">${esc(c.text)}<span class="why">${sum('showing')} of ${sum('flown')} runs of the scene${c.repeats.length > 1 ? 's' : ''} ${esc(c.repeats.join(' and '))} · ${c.stream ? `<b>${esc(c.stream)}</b>` : 'nobody named yet'}${c.state ? ': ' + esc(c.state) : ''}</span></span><span class="go">›</span></a>`;
+  }).join('');
+  const said = causes.counts || {}, total = Object.values(said).reduce((a, b) => a + b, 0), many = k => (said[k] || 0).toLocaleString();
+  return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p>No difference repeats without an explanation.</p>')
+    + (known.length ? det('wrong:known', 'fold', `<span>${known.length} explained or waiting for new flights</span>`, known.map(c => `<p>${esc(c.text)}<span class="why" style="display:block"><b>${esc(c.stream)}</b>: ${esc(c.state)}</span></p>`).join('')) : '')
+    + (total ? `<p>Of ${total.toLocaleString()} runs, ${many('INCONCLUSIVE')} settle nothing and ${many('NO COMPARISON')} had nothing to be compared with.</p>` : '')
+    + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
+}
+function sincePanel() {
+  if (me.signed_in && away) return handoverPanel();
+  const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
+  const flown = f?.on_record ? f.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : null;
+  const before = r?.history?.filter(h => h[0] < from).pop() || r?.history?.[0];
+  const merged = (S.pulls?.pulls || []).filter(p => p.merged && Date.parse(p.merged) / 1000 > from);
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  return panel('p-since', 'Last six hours', null, `<div class="sum">${stat(flown ?? '–', 'test flights ended')}${stat(before ? '+' + (r.closed - before[1]) : '–', 'checks closed')}${stat(S.pulls ? merged.length : '–', 'merged into main')}</div>`);
+}
+function progressPanel(full) {
+  const r = S.records;
+  if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
+  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))}); ${r.closed_main} in main</span></div></div>
+    <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${burnup(r.history)}
+    <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
+  return panel('p-prog', 'Toward parity', 'records', body);
+}
+function prRow(p) {
+  const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
+    : p.waits.length ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
+  return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${p.waits.length ? `<div class="dim two">${esc(p.waits.join(' · '))}</div>` : ''}</span>${state}</div>`;
+}
+function codePanel() {
+  const open = (S.pulls?.pulls || []).filter(p => p.state === 'open'), un = S.unshipped || [];
+  const lanes = (S.lanes?.held || []).filter(h => h.who);
+  const body = open.map(prRow).join('') + `<div class="row"><span class="grow">${un.length} branches hold work that is in no pull request${un.some(b => b.unpushed) ? `, <span class="warn">${un.filter(b => b.unpushed).length} with commits not pushed</span>` : ''}</span><a href="#code">see</a></div>
+    <div class="row"><span class="grow dim">Build lanes: ${lanes.map(h => `${esc(h.who)} (${ago(h.since)})`).join(', ') || 'both free'}${S.lanes?.waiting.length ? `, ${S.lanes.waiting.length} waiting` : ''}</span></div>`;
+  return panel('p-code', 'Way to main', 'pulls', body);
+}
+function eventRow(e) {
+  return `<div class="row"><span class="num faint">${clock(e.at)}</span><span class="grow ${e.kind === 'report' ? 'two' : ''}">${e.kind === 'broken' ? '▲ ' : e.kind === 'you' ? '◆ ' : e.kind === 'cleared' ? '✓ ' : ''}${esc(e.text)}</span></div>`;
+}
+const logPanel = n => panel('p-log', 'Lately', null, events.filter(e => e.kind !== 'report').slice(0, n).map(eventRow).join('') || '<p class="quiet">Nothing has changed since this page started to remember.</p>');
+
+/* ---------- the long campaign's scoreboard ---------- */
+const SHIPS = {BirdOfPrey: 'Bird of Prey', CardFreighter: 'Cardassian Freighter', CardHybrid: 'Cardassian Hybrid', KessokHeavy: 'Kessok Heavy', KessokLight: 'Kessok Light', Vorcha: "Vor'cha"};
+const ship = s => SHIPS[s] || s;
+const N = x => Math.round(x || 0).toLocaleString('en-US');
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function addUp(list, pick) {
+  const out = {};
+  for (const s of list) for (const [k, v] of Object.entries(pick(s.count) || {})) {
+    if (typeof v === 'number') out[k] = (out[k] || 0) + v;
+    else { out[k] ||= {}; for (const [kk, vv] of Object.entries(v)) out[k][kk] = (out[k][kk] || 0) + vv; }
+  }
+  return out;
+}
+function campaignView() {
+  const b = S.scoreboard;
+  if (!b) return panel('', 'Campaign', 'scoreboard', '<p class="quiet">No scoreboard: the configuration names no campaign hosts.</p>');
+  const all = b.sessions.filter(s => s.count), ours = all.filter(s => s.count.shots), orig = all.filter(s => !s.count.shots);
+  const total = l => ({...addUp(l, c => c.n), time: l.reduce((a, s) => a + s.flown, 0)});
+  const n = total(ours), o = total(orig), shots = (n.torpedoes || 0) + (n.bolts || 0);
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  const sum = `<div class="sum">${stat(dur(n.time + o.time), `flown in ${all.length} sessions`)}${stat(N((n.losses || 0) + (o.losses || 0)), 'ships destroyed')}${stat(N(n.torpedoes), 'torpedoes *')}${stat(N(n.bolts), 'pulse bolts *')}${stat(pct(n.hits, shots), 'of these shots hit *')}${stat(N(n.phasers), 'phaser attacks *')}${stat(N(n.tractors), 'tractor grabs *')}</div>
+    <p class="note faint">* our server only: the original keeps no record of shots.</p>`;
+  const live = b.sessions.filter(s => s.up).map(s => {
+    const c = s.count, m = c?.n, tot = (s.hours || 0) * 3600;
+    const stale = s.age < 0 ? 'its logs could not be fetched' : s.age > 240 ? `numbers are ${dur(s.age)} old` : '';
+    const lead = c ? Object.entries(c.who).filter(x => x[1].kills).sort((a, z) => z[1].kills - a[1].kills).slice(0, 3).map(x => `${esc(x[0])} ${x[1].kills}–${x[1].losses}`).join(', ') : '';
+    const feed = c ? c.feed.slice(-3).reverse().map(f => `<div class="row dim"><span class="grow">${f.by ? `<b>${esc(f.by)}</b> destroyed ${esc(f.lost)}` : `${esc(f.lost)} was destroyed`}${f.lost_ship ? ` (${esc(f.lost_ship)})` : ''}</span></div>`).join('') : '';
+    return `<section><h2><span>${esc(s.host)} · ${s.server === 'ours' ? 'OpenBC' : 'original'}</span><span class="age ${stale ? 'stale' : ''}">${stale || (s.hours ? `${dur(s.flown)} of ${s.hours} h` : 'just started')}</span></h2>
+      <div class="bar"><i class="doing" style="width:${tot ? Math.min(100, 100 * s.flown / tot) : 0}%"></i></div>
+      ${s.findings ? `<p class="warn">✕ ${s.findings} to look at</p>` : ''}
+      ${m ? `<div class="sum">${stat(N(m.losses), 'destroyed')}${c.shots ? stat(N(m.torpedoes), 'torpedoes') + stat(pct(m.hits, m.torpedoes + m.bolts), 'hit') : stat(N(m.flights), 'ships flown') + stat(N(m.joins), 'joins')}</div>` : '<p class="quiet">No log from there yet.</p>'}
+      ${lead ? `<p>Leading: ${lead} <span class="faint">(kills–losses)</span></p>` : ''}${feed}</section>`;
+  }).join('') || '<section><p class="quiet">Nothing is flying.</p></section>';
+  const ships = Object.entries(addUp(ours, c => c.ship)).sort((a, z) => z[1].kills - a[1].kills)
+    .map(([k, v]) => [esc(ship(k)), v.kills, v.losses, v.losses ? (v.kills / v.losses).toFixed(1) : '–', v.flights, pct(v.hits, v.shots), N(v.damage / (v.flights || 1))]);
+  const best = k => all.filter(s => s.count.best[k]).map(s => ({v: s.count.best[k][0], t: s.count.best[k][1], s})).sort((a, z) => z.v - a.v)[0];
+  const records = [['streak', 'Most kills in one life', v => v], ['life', 'Longest life of a ship', dur], ['hit', 'Hardest single hit', v => N(v)], ['minute', 'Most ships lost in one minute', v => v]]
+    .map(([k, label, show]) => { const x = best(k); return x ? [label, show(x.v), `${esc(x.t)} · ${esc(x.s.host)} ${x.s.number}`] : null; }).filter(Boolean);
+  const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
+  const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
+  const wsum = weapons.reduce((a, w) => a + w[1], 0);
+  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, `${dur(s.flown)} of ${s.hours || '?'} h`, s.count ? N(s.count.n.losses) : '–',
+    (s.rc === 0 ? 'complete' : `<span class="bad" title="${esc(s.note)}">✕ broken off</span>`) + (s.findings ? `, ${s.findings} to look at` : '')]);
+  return `<div class="stack">${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
+    <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
+    <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}
+      ${panel('', 'What destroyed them', null, table(['', 'ships', 'share'], weapons.map(([k, v]) => [esc(k), v, pct(v, wsum)])))}
+      ${panel('', 'Sessions that have ended', null, table(['session', 'flown', 'destroyed', 'result'], ended))}</div></div></div>`;
+}
+
+/* ---------- builds ---------- */
+const BAD = ['failure', 'timed_out', 'cancelled'];
+function buildsView() {
+  const b = S.builds, main = S.main?.commits || [];
+  const tag = c => c === null ? '<span class="faint">not asked</span>' : !c.length ? '<span class="faint">no builds</span>'
+    : c.some(x => BAD.includes(x.state)) ? `<span class="tag bad" title="${esc(c.filter(x => BAD.includes(x.state)).map(x => x.name).join(', '))}">▲ ${c.filter(x => BAD.includes(x.state)).length} of ${c.length} failed</span>`
+    : c.every(x => ['success', 'skipped', 'neutral'].includes(x.state)) ? `<span class="tag">✓ ${c.length} good</span>` : '<span class="tag warn">running</span>';
+  const mainRows = main.map(c => `<div class="row"><span class="num faint">${esc(c.sha)}</span><span class="grow two">${esc(c.title)}</span>${tag(c.checks)}<span class="num dim">${age(c.at)}</span></div>`).join('') || '<p class="quiet">Not read yet.</p>';
+  const pulls = (S.pulls?.pulls || []).filter(p => p.state === 'open').map(prRow).join('') || '<p class="quiet">No open pull request.</p>';
+  if (!b) return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}</div>${panel('', 'Builds', 'builds', '<p class="quiet">Not read yet.</p>')}</div>`;
+  const lanes = (S.lanes?.held || []).map((h, i) => `<div class="row dim"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b> for ${ago(h.since)}` : 'free'}</span></div>`).join('')
+    + (S.lanes?.waiting || []).map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)} for ${ago(w.since)}</span></div>`).join('');
+  // The store's records of builds, once something writes them, beside those seen in the sessions.
+  const all = [...(b.checks || []), ...(S.telemetry?.builds || []).map(t => ({at: t.at, ok: t.ok, what: `${t.build} ${t.name}`, session: t.machine, suites: t.kind, windows: '', lines: t.ok || !t.said ? [] : [t.said]}))].sort((a, z) => z.at - a.at).slice(0, 40);
+  const good = all.filter(c => c.ok).length;
+  const checks = all.map(c => det(`chk:${c.session}:${c.at}`, `sess ${c.ok ? '' : 'stuck'}`, `<span class="g">${c.ok ? '✓' : '▲'}</span><span class="name one">${esc(c.what || 'a check')}${c.commit ? ` <span class="faint">${esc(c.commit)}</span>` : ''}</span><span class="strip faint">${esc(c.session.replace('OpenBC ', ''))}</span><span class="now dim">${c.ok ? 'good' : '<span class="bad">not good</span>'}${c.suites ? ' · ' + esc(c.suites) : ''}${c.windows ? ' · ' + esc(c.windows) : ''}${c.commit ? (c.full ? ' · full check' : ' · partial or uncommitted') : ''}${c.seconds ? ' · ' + dur(c.seconds) : ''}</span><span class="age num">${age(c.at)}</span>`,
+    c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed') || '<p class="dim">Why it failed is kept in the lab.</p>')).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
+  const used = table(['build of our server', 'scheduler jobs', 'recorded here', 'last'], b.used.map(u => [
+    `${esc(u.build)}${u.machines.length ? `<div class="faint">on ${esc(u.machines.join(', '))}</div>` : ''}`,
+    [u.flying && `${u.flying} flying`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
+    u.recorded + (u.recorded_broke ? ` <span class="faint">(${u.recorded_broke} broke)</span>` : ''), u.last ? age(u.last) : '–']));
+  const machines = table(['machine', 'flying now', 'last flown'], Object.entries(b.machines).sort().map(([k, v]) => [esc(k), esc(v.now.join(', ')) || '–', esc(v.last) || '–']));
+  return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on ${HERE()} · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
+    <div class="stack">${panel('', 'Build on each machine', 'builds', machines)}${panel('', 'Test flights by build', 'builds', used + '<p class="note faint">Recorded here: recordings on this PC, which include some of the scheduler’s jobs.</p>')}</div></div>`;
+}
+
+/* ---------- views ---------- */
+// What the flights send to the store, and whether it arrived.
+const SENT = {clock: ['▲', 'its clock runs ahead, so not known if it still sends'], sending: ['●', 'sending now'], whole: ['✓', 'arrived whole'], gaps: ['▲', 'has gaps'], silent: ['◆', 'stopped without an end']};
+const percent = x => x == null ? 'not known' : x >= 1 ? '100 %' : Math.min(99.9, Math.floor(x * 1000) / 10) + ' %';
+function telemetryView() {
+  const t = S.sending;
+  if (!t) return panel('', 'Telemetry', 'sending', `<p class="quiet">${S.sources.sending ? 'Not read yet.' : 'No store is set up.'}</p>`);
+  const n = k => t.runs.filter(r => r.state === k).length, g = t.growth;
+  const count = ['sending', 'whole', 'gaps', 'silent', 'clock'].filter(n).map(k => `${n(k)} ${k === 'gaps' ? 'with gaps' : SENT[k][1]}`).join(', ');
+  const from = new Set(t.runs.flatMap(r => r.senders.map(p => p.machine))), quiet = (S.farm?.machines || []).map(m => m.name).filter(m => !from.has(m));
+  const flights = t.runs.map(r => det('sent:' + r.run, 'sess', `<span class="g${r.state === 'gaps' || r.state === 'silent' ? ' warn' : ''}">${SENT[r.state][0]}</span><span class="name one">${esc(r.run)}</span><span class="strip"></span><span class="now">${SENT[r.state][1]}${r.state === 'gaps' || r.state === 'silent' ? `, ${percent(r.arrived)} arrived` : ''}</span><span class="age num">${age(r.last)}</span>`,
+    `<div class="scroll"><table><thead><tr><th>program</th><th>arrived</th><th>rows missing</th><th>last word</th><th>rows a second</th><th>delay</th><th>buffer, fullest</th></tr></thead><tbody>${r.senders.map(p => `<tr><td>${esc(p.source)}<div class="faint">${esc([p.machine, p.build].filter(Boolean).join(', '))}</div></td><td class="num">${percent(p.told ? 1 - p.missing / p.told : null)}</td><td class="num">${Math.round(p.missing).toLocaleString()}</td><td class="num">${age(p.last)}</td>${p.rate ? `<td class="num">${Math.round(p.rate).toLocaleString()}</td><td class="num">${Math.round(p.delay_ms)} ms</td><td class="num">${(100 * p.buffer_worst).toFixed(1)} %</td>` : '<td class="faint" colspan="3">not told</td>'}</tr>`).join('')}</tbody></table></div>`)).join('');
+  const left = S.telemetry?.hours_left, room = left == null ? 'Not known how long the room lasts' : `Room for ${left > 8760 ? 'more than a year' : left < 72 ? Math.floor(left) + ' hours' : Math.floor(left / 24) + ' days'}, at the pace of the last six hours`;
+  const whole = x => Math.round(x).toLocaleString(), sum = k => t.lost.reduce((a, x) => a + x[k], 0), of = k => new Set(t.lost.filter(x => x[k]).map(x => x.run)).size;
+  const said = [of('lost') && `${plural(of('lost'), 'flight')} lost ${whole(sum('lost'))} rows for good.`, of('away') && `${whole(sum('away'))} rows of ${plural(of('away'), 'flight')} have not arrived: waiting in files on the machines that flew, where a build keeps such files, or lost.`].filter(Boolean).join(' ');
+  const lost = table(['flight', 'lost', 'waiting or lost', 'of all it sent', 'last loss reported'], t.lost.map(x => [`${esc(x.run)}<div class="faint">${esc(x.source)}</div>`, whole(x.lost), whole(x.away) + (x.filed == null ? '' : `<div class="faint">${whole(x.filed)} written to a file</div>`), x.share == null ? 'not known' : (100 * x.share).toFixed(x.share < .1 ? 1 : 0) + ' %', x.last ? age(x.last) + ' ago' : '–']));
+  return `<div class="stack">${panel('', 'Rows lost or waiting', 'sending', said ? `<p>${said}</p>${lost}` : '<p>No row is known to be lost, and none is missing from the last day.</p>')}${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
+      ${quiet.length ? `<p class="dim">Nothing yet from ${esc(quiet.join(', '))}.</p>` : ''}`)}
+    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">${room}</span>${oldOf('telemetry')}</div>
+      <div class="row"><span class="grow">${t.kept ? `${t.kept - t.damaged} of ${t.kept} flights kept as evidence are still whole` : 'No flight is kept as evidence yet'}</span></div>
+      <div class="row dim"><span class="grow">${(g.ours_bytes / 1e9).toFixed(2)} of ${(g.cap_bytes / 1e9).toFixed(0)} GB used${g.bytes_per_flight_hour ? ` · one hour of flight takes ${(g.bytes_per_flight_hour / 1e6).toFixed(0)} MB` : ''}</span></div>`)}</div>`;
+}
+
+const VIEW = {
+  builds: buildsView,
+  now: () => {
+    const wide = window.matchMedia('(min-width: 1900px)').matches;
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+      <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
+      ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
+  },
+  sessions: () => `<div class="stack">${waitPanel()}${sessionPanel()}${findingsPanel()}</div>`,
+  tests: () => {
+    const f = S.flights;
+    if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
+    const queueRow = q => {
+      const n = s => q.jobs.filter(j => j.state === s).length;
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
+        <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
+        <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : esc(j.note || '')}</td></tr>`).join('');
+      const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
+      return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
+        `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
+    };
+    // What flies or broke stands open; what only waits is one line, however many queues it is.
+    const calm = f.queues.filter(q => !q.jobs.some(j => j.state === 'run' || j.state === 'bad')), few = calm.length < 6 ? [] : calm;
+    const queues = f.queues.filter(q => !few.includes(q)).map(queueRow).join('') + (few.length ? det('q:calm', 'fold', `<span>${few.length} queues only wait, ${plural(few.reduce((n, q) => n + q.jobs.filter(j => j.state === 'wait').length, 0), 'flight')}</span>`, few.map(queueRow).join('')) : '');
+    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
+    const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
+    const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
+    return `<div class="grid2"><div class="stack">${capPanel()}${slots ? panel('', 'Limits', null, slots) : ''}${panel('', 'Queues', 'flights', queues || '<p class="quiet">Nothing is queued.</p>')}</div>
+      <div class="stack">${loose ? panel('', 'Game programs without a flight', 'flights', loose) : ''}${panel('', `Ended: broken first, then the newest good · ${f.on_record} on record`, 'recordings', `<div class="scroll"><table><tbody>${recent}</tbody></table></div>`)}</div></div>`;
+  },
+  fleet: () => {
+    const c = S.campaign || {};
+    const machines = (S.farm?.machines || []).map(m => {
+      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), lost = !silentFarm() && now() - m.heard > 180;
+      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(h.on, h.of, live)}</span>
+          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
+        `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
+          trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
+          ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
+        <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
+          ${m.campaign.on ? btn('campaign off', 'campaign_host', {machine: m.name, on: false}, `Stop the campaign on ${esc(m.name)} after its present session?`) : btn('campaign on', 'campaign_host', {machine: m.name, on: true}, `Start campaign sessions on ${esc(m.name)}?`)}</div>`);
+    }).join('') || '<p class="quiet">No scheduler is set up.</p>';
+    const v = c.verdicts || {}, said = x => Object.entries(x || {}).sort((a, z) => z[1] - a[1]).map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(' · ');
+    const pairs = `<div class="row"><span class="grow">${c.alive ? '● running' : c.held ? '‖ held by its stop mark' : '○ not running'} · ${c.pairs} pairs this run · last ${esc(c.last)} ${age(c.at)} ago</span>${c.held ? btn('release', 'pairs_campaign', {on: true}) : btn('stop', 'pairs_campaign', {on: false}, 'Stop the pairs campaign after the pairs in the air? Somebody has to start it again.', 'danger')}</div>
+      <div class="row"><span class="grow">Against all runs of the original: ${said(c.verdicts_all) || 'none judged yet'}</span></div>
+      ${det('pairs1', '', `<div class="row dim">Each pair by itself, ${c.counted} pairs ▸</div>`, `<p>${said(v)}</p><p class="dim">One run of the original is too few to show a match, so these say less. ${c.refused} pairs that never flew are left out.</p>`)}
+      <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length === 1 ? 'once' : l.length + ' times'}</span><span class="now"></span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
+    const h = S.host || {};
+    const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
+      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : S.telemetry.over_cap ? '<span class="bad">▲ over its ceiling</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
+      <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
+    return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm && !me.public ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
+      <div class="stack">${panel('', upper1(HERE()), 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
+  },
+  battle: battleView,
+  campaign: campaignView,
+  telemetry: telemetryView,
+  code: () => {
+    const only = (S.unshipped || []).filter(b => b.unpushed);
+    const un = [...only, ...(S.unshipped || []).filter(b => !b.unpushed)].map(b => `<tr><td class="full"><b>${esc(b.name)}</b><div class="faint">${esc(b.tree)}${b.holds.length ? ` · holds also ${esc(b.holds.join(', '))}` : ''}</div></td><td class="num">${b.commits}</td><td class="num">${b.unpushed ? `<span class="warn">${b.unpushed} not pushed</span>` : 'pushed'}</td><td class="num">${age(b.at)}</td></tr>`).join('');
+    const all = S.pulls?.pulls || [], done = all.filter(p => p.state !== 'open');
+    const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branch${p.holds.length === 1 ? '' : 'es'} ▸`, esc(p.holds.join(', '))) : '')).join('')
+      + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''));
+    const l = S.lanes || {held: [], waiting: [], builds: []};
+    const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
+      + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
+      + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
+      ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only ${HERE()} has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
+  },
+  progress: () => {
+    const r = S.records;
+    if (!r) return panel('', 'Progress', 'records', 'Not read yet.');
+    if (dollPath().length) return dolls();
+    const list = staged(stageShown).map(d => `<a class="dollrow" href="${toCheck(d.id)}" data-f="df${esc(d.id)}"><i class="sq ${d.stage === 'checked' ? 'doing' : esc(d.stage)}"></i><span class="grow"><b>${esc(d.id)}</b> ${esc(d.title)}</span><span class="go">›</span></a>`).join('') || '<p class="quiet">None.</p>';
+    const d = S.decisions || {open: [], answered: [], off: []};
+    const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
+      + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
+    return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${me.public ? '' : panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+      ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
+  },
+  log: logView,
+  ships: shipsView,
+  differences: differencesView,
+  events: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
+};
+
+/* ---------- views of others (README.md, "Adding a view") ---------- */
+const AFTER = {};
+function addView(id, html, after) {
+  VIEW[id] = html;
+  if (after) AFTER[id] = after;
+  shown = null; draw();
+}
+api('api/views').then(list => list.forEach(v => {
+  VIEWS.push([v.id, v.label]);
+  VIEW[v.id] ||= () => panel('', esc(v.label), null, '<p class="quiet">Loading…</p>');
+  v.files.forEach(f => {
+    const e = document.createElement(f.endsWith('.css') ? 'link' : 'script');
+    if (f.endsWith('.css')) { e.rel = 'stylesheet'; e.href = f; } else e.src = f;
+    document.head.append(e);
+  });
+  if (v.id === 'forensics') api('api/forensics/causes').then(c => { causes = c; draw(); }, () => {});
+  draw();
+})).catch(() => {});
+// "#sessions/NAME" and "#fleet/MACHINE" open that one.
+let named = '';
+function openNamed() {
+  const [v, name] = location.hash.slice(1).split('/'), key = {sessions: 's:', fleet: 'm:'}[v];
+  if (!name || named === location.hash) return;
+  if (v === 'log') { const e = document.getElementById('log-' + logPath()); if (e) { e.scrollIntoView(); named = location.hash; } return; }
+  if (!key) return;
+  let want; try { want = decodeURIComponent(name); } catch { return; }
+  const d = [...document.querySelectorAll('details')].find(e => [key + want, key + 'OpenBC ' + want].includes(e.dataset.k));
+  if (d) { d.open = true; d.scrollIntoView({block: 'center'}); named = location.hash; }
+}
+
+// For everybody: what goes on, in one plain phrase. No alarm of the lab's own is a visitor's.
+function labWord() {
+  if (!S.heard) return 'Waiting for the first report from the test lab';
+  if (S.starting.length) return 'The test lab is starting up';
+  const n = battleRuns().filter(r => r.live).length;
+  if (n) return `${n} battle${n > 1 ? 's' : ''} live now`;
+  return !S.flights ? 'The test lab is reporting' : jobs().some(j => j.state === 'run') ? 'Tests are running' : 'No tests are running right now';
+}
+function headline() {
+  if (me.public) return labWord();
+  const you = S.alarms.filter(a => a.kind === 'you').length, broken = S.alarms.filter(a => a.kind === 'broken').length;
+  if (S.starting.length) return 'Starting: reading ' + esc(S.starting[0]) + '…';
+  const parts = [];
+  if (you) parts.push(`<span class="you">◆ ${you} wait${you > 1 ? '' : 's'} for you</span>`);
+  if (broken) parts.push(`<span class="broken">▲ ${broken} broken</span>`);
+  return parts.join(' · ') || (me.public ? 'Nothing broken' : 'Nothing needs you, nothing broken');
+}
+
+// The page is drawn anew with each reading; what was open, focused and scrolled stays.
+function draw() {
+  if (!S) return;
+  const open = new Set([...document.querySelectorAll('details[open]')].map(d => d.dataset.k));
+  const focus = document.activeElement?.dataset?.f;
+  if ($('#view input:focus, #view textarea:focus')) return;
+  const head = headline(); if ($('#headline').dataset.was !== head) { $('#headline').innerHTML = head; $('#headline').dataset.was = head; }     // read aloud only when it changes
+  document.title = (me.public ? '' : S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
+  // Left alone when only ages moved, so that text can be read and marked in peace.
+  const html = typeof Dauntless !== 'undefined' ? Dauntless.page(view()) : VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
+  const anew = bare !== shown;
+  if (anew) {
+    // The same page with news keeps its elements: what is marked, open or in focus stays. A battle and a view of others mind their own.
+    if (shown === null || AFTER[view()] || $('#battle')) $('#view').innerHTML = html;
+    else { const t = document.createElement('template'); t.innerHTML = html; morph($('#view'), t.content); }
+    shown = bare;
+  }
+  document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
+  if (anew && AFTER[view()]) AFTER[view()]();
+  if (view() === 'battle') battleMount();
+  if (anew) openNamed();
+  tabs();
+  after(focus);
+  if (typeof Dauntless !== 'undefined') Dauntless.sync();
+}
+// Makes a like b with as few new elements as can be. What a person opened (details) is left as it is.
+const nameOfNode = e => e.nodeType === 1 ? e.dataset.k || e.dataset.f || e.id || '' : '';
+function morph(a, b) {
+  let at = a.firstChild;
+  for (const n of [...b.childNodes]) {
+    const name = nameOfNode(n), like = e => e.nodeName === n.nodeName && nameOfNode(e) === name;
+    let e = at;
+    if (name) while (e && !like(e)) e = e.nextSibling;
+    if (!e || !like(e)) { a.insertBefore(n, at); continue; }
+    if (e !== at) a.insertBefore(e, at); else at = at.nextSibling;
+    if (e.nodeType !== 1) { if (e.nodeValue !== n.nodeValue) e.nodeValue = n.nodeValue; continue; }
+    for (const x of [...e.attributes]) if (!n.hasAttribute(x.name) && !(x.name === 'open' && e.nodeName === 'DETAILS')) e.removeAttribute(x.name);
+    for (const x of n.attributes) if (e.getAttribute(x.name) !== x.value && !(x.name === 'open' && e.nodeName === 'DETAILS')) e.setAttribute(x.name, x.value);
+    morph(e, n);
+  }
+  while (at) { const next = at.nextSibling; at.remove(); at = next; }
+}
+function after(focus) {
+  if (focus && document.activeElement?.dataset?.f !== focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
+  $('#sign').hidden = !!me.public;
+  $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
+}
+function tabs() {
+  $('#tabs').innerHTML = VIEWS.filter(v => !v[2]).map(([id, label], i) => `<button type="button" data-view="${id}" data-f="tab:${id}" ${view() === id || VIEWS.find(v => v[0] === view())[2] === id ? 'aria-current="page"' : ''}>${esc(label)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
+}
+// Ages count on between readings, and a lost connection is said loudly.
+function tick() {
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = ago(+e.dataset.t); });
+  const old = got ? (Date.now() - got) / 1000 : 0;
+  $('#fresh').textContent = !got ? '' : !me.public ? `read ${dur(old)} ago` : S?.heard ? `Lab updated ${dur(now() - S.heard)} ago` : '';
+  const lost = got && old > 20, away_ = !lost && me.public && S && S.now - (S.heard || 0) > 90;       // the page is there, the board behind it silent
+  $('#lost').hidden = !lost && !away_;
+  if (away_) $('#lost').textContent = S.heard ? `Lab updates are delayed: the last report is ${dur(now() - S.heard)} old. Battles arrive separately and can still be watched.` : 'Waiting for the first report from the test lab. Battles arrive separately and can already be watched.';
+  document.body.classList.toggle('is-lost', !!lost);
+  if (lost) $('#lost').textContent = `${me.public ? 'Connection lost.' : 'No word from this PC.'} These are the last results we received, ${dur(old)} ago.`;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {cache: 'no-store'} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Token': me.token || ''}, body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+let busy = false, round = 0;
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try {
+    if (round % 6 === 0) me = await api('api/me');
+    S = await api('api/state');
+    skew = S.now - Date.now() / 1000;
+    if (round % 3 === 0) events = await api('api/events');
+    if (round % 6 === 0) away = me.signed_in ? await api('api/handover' + (Date.now() - touched < 120000 ? '?here=1' : '')).catch(() => null) : null;
+    if (round % 12 === 0 && VIEWS.some(v => v[0] === 'forensics')) causes = await api('api/forensics/causes').catch(() => causes);
+    got = Date.now(); round++;
+    draw();
+  } catch (e) {
+    if (!got) $('#headline').textContent = 'Cannot read the state: ' + e.message;
+  }
+  busy = false;
+  tick();
+}
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(t.timer); t.timer = setTimeout(() => { t.hidden = true; }, 8000);
+}
+function ask(title, field, secret) {
+  return new Promise(done => {
+    const d = $('#dialog');
+    $('#dialogform').innerHTML = `<h3>${esc(title)}</h3>${field ? `<input id="answer" aria-label="${esc(title)}" type="${secret ? 'password' : 'text'}" autocomplete="${secret ? 'current-password' : 'off'}" autofocus>` : ''}
+      <menu><button type="button" id="cancel">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
+    d.returnValue = 'no';
+    $('#cancel').onclick = () => d.close('no');     // not a submit button: Enter means OK
+    d.onclose = () => done(d.returnValue === 'yes' ? (field ? $('#answer').value : true) : null);
+    d.showModal();
+  });
+}
+async function act(action, args, question) {
+  if (question && !await ask(question)) return;
+  try { toast((await api('api/act', {action, args, once: [...crypto.getRandomValues(new Uint32Array(4))].join('-')})).result); } catch (e) { toast('Not done: ' + e.message); }
+  round = 0; refresh();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.view) location.hash = b.dataset.view;
+  else if (b.dataset.act) act(...JSON.parse(b.dataset.act));
+  else if (b.dataset.stage) { stageShown = b.dataset.stage; if (view() === 'progress') draw(); else location.hash = 'progress'; }
+  else if (b.dataset.own) {
+    const text = await ask('Your answer to ' + b.dataset.own, true);
+    if (text) act('decision_note', {id: b.dataset.own, answer: text});
+  } else if (b.id === 'sign') {
+    try {
+      if (me.signed_in) await api('api/signout', {});
+      else {
+        const code = await ask('Passcode', true, true);
+        if (!code) return;
+        await api('api/signin', {code});
+      }
+    } catch (err) { toast(err.message); }
+    round = 0; refresh();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (view() === 'progress' && dollKey(e.key)) { e.preventDefault(); return; }
+  if (view() === 'battle' && battleKey(e)) { e.preventDefault(); return; }
+  const i = +e.key - 1;
+  if (VIEWS[i]) location.hash = VIEWS[i][0];
+});
+addEventListener('hashchange', () => { named = ''; shown = null; draw(); if (!named) scrollTo(0, 0); });
+matchMedia('(min-width: 1900px)').addEventListener('change', draw);
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+$('#skip').onclick = e => { e.preventDefault(); $('#content').focus(); };         // the address is the page's, not a place in it
+setInterval(tick, 1000);
+refresh();

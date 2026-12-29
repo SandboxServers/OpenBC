@@ -3,6 +3,8 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import contextlib
+import errno
 import glob
 import tempfile
 import hashlib
@@ -20,16 +22,27 @@ import time
 NETWORKS = [ipaddress.ip_network(n) for n in
             ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 PORT = 22190
-SKEW = 90           # seconds a request's time may be off
+SKEW = 90           # seconds a request's time may be behind
+AHEAD = 5           # and ahead: a refused clock is told the right time, and tries again
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
-RUNNERS = ("scene", "world")    # tools/stock_controls.py and tools/stock_world.py
+# tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
+RUNNERS = ("scene", "world", "campaign", "bots", "check")
+# "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
+BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
+# "seats race", "seats halfway after 20", "roster names a b c", "host states", "join 2": a
+# client check and the words it takes (tools/stock_seats.py, stock_roster.py,
+# stock_host.py, stock_join.py). Nothing else is run.
+CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
+                   r"|roster( waiting| names( [a-z0-9]{1,20}){3})?"
+                   r"|host (states|altered|defaults|ports)|join [1235]")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
-SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
+            "packet-log": "OPENBC_PACKET_LOG"}      # tracing: set to 1 for the runner
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
@@ -82,8 +95,9 @@ def response_sign(key, nonce, status, body):
 
 
 class Guard:
-    """Lets a signed request through once. Times before the scheduler's start are refused,
-    so that forgetting the numbers over a restart lets nothing in a second time."""
+    """Lets a signed request through once. One let in before a restart is stamped at most
+    AHEAD after it, so only later times pass: forgetting the numbers over a restart lets
+    nothing in a second time."""
 
     def __init__(self, started=None):
         self.started = int(time.time() if started is None else started)
@@ -103,7 +117,7 @@ class Guard:
         want = _mac(key, "request", method, path, t, nonce, worker, mark)
         if not hmac.compare_digest(want, sign):
             return None
-        if abs(now - int(t)) > SKEW or int(t) < self.started:
+        if not -AHEAD <= now - int(t) <= SKEW or int(t) <= self.started + AHEAD:
             return "clock"
         if (worker, nonce) in self.seen:
             return None
@@ -187,29 +201,64 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_json(path, value):
+def write_bytes(path, data):
+    """Put a file in place in one step, with a staging file of this write's own: another
+    writer of the same file has another."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
-    # A staging file of this write's own: another writer of the same file has another.
     handle, staged = tempfile.mkstemp(suffix=".new", dir=folder)
-    with open(handle, "w", encoding="utf-8") as f:
-        json.dump(value, f, indent=1)
+    with open(handle, "wb") as f:
+        f.write(data)
     for attempt in range(50):
         try:
             os.replace(staged, path)
             return
         except PermissionError:     # somebody is reading it, on Windows
             if attempt == 49:
+                os.remove(staged)
                 raise
             time.sleep(0.05)
 
 
-def read_json(path, default=None):
+def write_json(path, value):
+    write_bytes(path, json.dumps(value, indent=1).encode())
+
+
+@contextlib.contextmanager
+def locked(path, wait=30.0):
+    """One writer of a file at a time, across programs: who reads it to write it back
+    holds this meanwhile. A lock older than wait was left by one that died."""
+    lock, until = path + ".lock", time.time() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):     # held, or just being removed
+            try:
+                if time.time() - os.path.getmtime(lock) > wait:
+                    os.remove(lock)
+            except OSError:
+                pass
+            if time.time() > until:
+                raise
+            time.sleep(0.02)
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return default
+        yield
+    finally:
+        os.remove(lock)
+
+
+def read_json(path, default=None):
+    for attempt in range(50):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return default
+        except PermissionError:     # it is just being replaced, on Windows
+            if attempt == 49:
+                raise
+            time.sleep(0.05)
 
 
 def trust_path(state, name, kind):
@@ -249,11 +298,7 @@ class Store:
     def put(self, data):
         mark = sha(data)
         if not self.has(mark, len(data)):
-            path = self.blob(mark)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(f"{path}.{os.getpid()}", "wb") as f:
-                f.write(data)
-            os.replace(f"{path}.{os.getpid()}", path)
+            write_bytes(self.blob(mark), data)
         return mark
 
     def bundle_path(self, mark):
@@ -275,10 +320,7 @@ class Store:
         mark = sha(data)
         path = self.bundle_path(mark)
         if not os.path.exists(path):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "wb") as f:
-                f.write(data)
-            os.replace(path + ".new", path)
+            write_bytes(path, data)
         return mark
 
 
@@ -331,13 +373,78 @@ def place(store, files, folder, shared=lambda rel: False):
                     continue
                 remove(target)
             os.chmod(source, 0o444)
-            os.link(source, target)
+            try:
+                os.link(source, target)
+            except OSError as error:
+                # NTFS gives one file 1023 names, and a game has many files alike:
+                # past that, and only then, a copy.
+                if error.errno != errno.EMLINK and getattr(error, "winerror", 0) != 1142:
+                    raise
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o444)
             continue
+        if os.path.exists(target) and sha_file(target) == mark:
+            continue            # it may be running, and cannot be written then
         shutil.copyfile(source, target)
 
 
+def listing(folder, under=""):
+    """(path from folder with /, DirEntry) of every file and folder in it. A directory's
+    listing gives size and time without asking for each file, which is slow on some."""
+    with os.scandir(os.path.join(folder, under)) as entries:
+        for entry in entries:
+            rel = under + entry.name
+            yield rel, entry
+            if entry.is_dir(follow_symlinks=False):
+                yield from listing(folder, rel + "/")
+
+
+def seen(entry):
+    stat = entry.stat(follow_symlinks=False)
+    return [stat.st_size, stat.st_mtime_ns]
+
+
+def snapshot(files, folder, shared):
+    """How the copies of a bundle just put into folder look: {path: [size, time]}."""
+    return {rel: seen(entry) for rel, entry in listing(folder)
+            if rel in files and not shared(rel)}
+
+
+def restore(store, files, folder, made, shared=lambda rel: False):
+    """A folder a fight used, as it was when made: what it added goes, what it changed or
+    removed is put back, what it left alone is left. made: snapshot() of then. Returns the
+    number of files put back or removed, and leaves made as the folder now is. The folder's
+    own notes (files directly in it) are kept."""
+    keep = {rel: files[rel] for rel in files}
+    parents = {rel.rsplit("/", n)[0] for rel in files for n in range(1, rel.count("/") + 1)}
+    there, gone, changed = set(), [], 0
+    for rel, entry in listing(folder):
+        if "/" not in rel and not entry.is_dir(follow_symlinks=False) and rel not in keep:
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            if rel not in parents:
+                gone.append((rel, True))
+        elif rel in keep and (made.get(rel) == seen(entry) if not shared(rel)
+                              else entry.stat().st_size == keep[rel][1]):
+            there.add(rel)
+        elif rel not in keep:
+            gone.append((rel, False))
+    for rel, is_folder in reversed(gone):       # what is inside before the folder
+        path = os.path.join(folder, *rel.split("/"))
+        os.rmdir(path) if is_folder else remove(path)
+        changed += 1
+    back = {rel: one for rel, one in keep.items() if rel not in there}
+    place(store, back, folder, shared)
+    for rel in back:
+        if not shared(rel):
+            stat = os.stat(os.path.join(folder, *rel.split("/")))
+            made[rel] = [stat.st_size, stat.st_mtime_ns]
+    return changed + len(back)
+
+
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
-          "switches", "draw", "tap", "link", "build", "programs", "tools", "game"]
+          "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
+          "session"]
 
 
 def check_link(link):
@@ -380,7 +487,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}}
+            "link": {}, "session": 0}
 
 
 def filled(job):
@@ -396,14 +503,48 @@ def for_worker(job, fields):
     return {k: v for k, v in job.items() if k in fields}
 
 
+def kind_of(job):
+    """What a machine takes a job as: "bots", else whether it is drawn."""
+    return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
+
+
+def check_words(mark):
+    """(the tool, what it is told) for a client check's mark."""
+    tool, *words = mark.split()
+    if tool == "roster":
+        if words[:1] == ["names"]:
+            return "stock_roster.py", ["--names", ",".join(words[1:])]
+        return "stock_roster.py", ["--waiting"] if words else []
+    if tool == "join":
+        return "stock_join.py", ["--mission", words[0], "--minimize"]
+    after = ["--after", words[2]] if words[1:2] == ["after"] else []
+    return f"stock_{tool}.py", ["--scene", words[0], *after]
+
+
+def needs_third(setup):
+    """Whether somebody joins while Beta's client is still there, which takes a third copy
+    of the game: a lab has two, so a second lab is made for the seat."""
+    beta = True
+    for step in setup.get("steps", []):
+        words = step["do"].split()
+        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
+            beta = words[0] == "join"
+        elif words[:2] == ["join", "Gamma"] and beta:
+            return True
+    return False
+
+
+BUILD = re.compile(r"[A-Za-z0-9 ._()+-]{0,80}")     # a build's name in a job
+
+
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
-            "mark": re.compile(r"[a-z0-9 _-]{0,48}"), "server": SERVERS,
+            "mark": re.compile(r"[a-z0-9 _-]{0,200}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
-            "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
-            "programs": HASH, "tools": HASH, "game": HASH}
+            "build": BUILD,
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():
@@ -426,7 +567,21 @@ def check_job(job):
         raise ValueError("a job's numbers are out of range")
     if job["speed"] > 1 and (job["draw"] or job["tap"] or job["link"]):
         raise ValueError("a run at speed draws nothing and has no link")
-    if job["runner"] == "world":
+    if not 0 <= job["session"] < 1000000:
+        raise ValueError("a job's numbers are out of range")
+    if job["runner"] == "campaign":
+        if job["scene"] != "campaign" or job["mark"] or job["speed"] != 1 or job["draw"] \
+                or job["tap"] or job["link"]:
+            raise ValueError("not a job for campaign_session.py")
+    elif job["runner"] == "bots":
+        if job["scene"] != "bots" or not BOTS.fullmatch(job["mark"]) or job["server"] != "ours" \
+                or job["speed"] != 1 or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+            raise ValueError("not a job for bot_fight.py")
+    elif job["runner"] == "check":
+        if job["scene"] != "check" or not CHECK.fullmatch(job["mark"]) or job["speed"] != 1 \
+                or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+            raise ValueError("not a job for a client check")
+    elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:
             raise ValueError("not a job for stock_world.py")

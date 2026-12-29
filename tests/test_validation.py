@@ -1,6 +1,7 @@
 """What closes a check: python tests/test_validation.py"""
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import scenes  # noqa: E402
@@ -75,7 +76,24 @@ BAD = [         # name, a run that is wrong whatever its check says
 
 
 def check(status):
-    return {"id": "X-01", "status": status, "milestone": "M0", "hook": "", "evidence": "x"}
+    return {"id": "X-01", "status": status, "milestone": "M0", "hook": "", "evidence": "x",
+            "summary": "The same as on the original."}
+
+
+def summary_cases():
+    """(name, status, summary, does it pass?)"""
+    return [
+        ("plain words", "Matched", "The same as on the original.", True),
+        ("none, for a check not begun", "Open", "", True),
+        ("none, for a check under way", "In progress", "", False),
+        ("none, for a difference", "Different", " ", False),
+        ("far too long", "In progress", "word " * 50, False),
+        ("names a check", "In progress", "As X-01 shows.", False),
+        ("names a file", "In progress", "See banlist.txt for it.", False),
+        ("names a folder", "In progress", "Runs in fights-m1 show it.", False),
+        ("names a tool by path", "In progress", "Flown with tools/pilot.py.", False),
+        ("a name with a slash in words", "In progress", "Players and/or hosts.", True),
+    ]
 
 
 FINDINGS = [    # name, status, finding, build, are the records sound?
@@ -88,6 +106,97 @@ FINDINGS = [    # name, status, finding, build, are the records sound?
     ("a build without a finding", "In progress", "", "abc", False),
     ("an unknown finding", "In progress", "solved", "abc", False),
 ]
+
+
+REFERENCE = {"Bank.cpp": '''/* a { in a comment */
+float Bank::reach = 700.0f;
+#define GAP 26.0f    // apart
+bool Bank::CanReach( float far ) {
+    Say( "a } in a string", '}' );
+    return far <= reach;    // }
+}
+int Bank::Other( void ) { return 1; }
+''', "Bank.h": '''class Bank {
+    bool IsFiring( void ) const { return firing; }
+    static float reach;
+};
+'''}
+
+
+def rule(**changes):
+    r = dict.fromkeys(validation.RULE_COLUMNS, "")
+    r.update(id="combat-reach", source="Bank::CanReach", digest="0" * 12, rule="700",
+             there="no", decides="differs", flown="no")
+    return {**r, **changes}
+
+
+def rule_cases():
+    checks = [{"id": "X-01"}]
+    runs = [{"run_id": "o1", "reference_build": "1.1", "openbc_build": ""},
+            {"run_id": "u1", "reference_build": "", "openbc_build": "abc"}]
+
+    def wrong(*rows, first="# reference: dbae32c"):
+        return validation.rule_problems(
+            [("combat", first, validation.RULE_COLUMNS, list(rows))], checks, runs,
+            [{"id": "X-09"}])
+
+    same = rule(id="combat-same", there="yes", ours="tools/validation.py:stale", decides="same",
+                proof="tests/test_validation.py", flown="both", runs="o1 u1", agrees="yes")
+    yield "a sound rule", not wrong(rule(), same)
+    yield "a proven check shows both sides", not wrong(rule(flown="both", runs="X-09"))
+    for what, row in (
+            ("another stream's id", rule(id="other-reach")),
+            ("a value that is not one", rule(flown="maybe")),
+            ("no digest", rule(digest="")),
+            ("a check that is not there", rule(check="X-02")),
+            ("there, and nothing of ours named", {**same, "ours": ""}),
+            ("a function we do not have", {**same, "ours": "tools/validation.py:no_such_function"}),
+            ("same without a proof", {**same, "proof": "I looked"}),
+            ("a test that is not there", {**same, "proof": "tests/test_none.py"}),
+            ("same without being there", rule(decides="same", proof="compared: x")),
+            ("not ours without saying why", rule(there="not-ours", decides="")),
+            ("on purpose and yet the same", {**same, "register": "D-1"}),
+            ("flown on both with one side", rule(flown="both", runs="o1")),
+            ("flown with no run", rule(flown="original")),
+            ("agreed without both", rule(flown="original", runs="o1", agrees="yes")),
+            ("a field too few", {**rule(), "note": None})):
+        yield f"refused: {what}", bool(wrong(row))
+    yield "refused: an id twice", bool(wrong(rule(), rule()))
+    yield "refused: no reference named", bool(wrong(rule(), first=""))
+
+    with tempfile.TemporaryDirectory() as ref:
+        for name, text in REFERENCE.items():
+            with open(os.path.join(ref, name), "w", encoding="ascii") as f:
+                f.write(text)
+        mark = validation.source_digest(ref, "Bank::CanReach;Bank::reach")
+        files = [("combat", "", [], [rule(source="Bank::CanReach;Bank::reach",
+                                          digest=mark)])]
+        yield "a digest of source as it is", not validation.stale(files, ref)
+        yield "what is inside the class is found", bool(
+            validation.source_digest(ref, "Bank::IsFiring"))
+        yield "a macro is found", bool(validation.source_digest(ref, "GAP"))
+        yield "what is nowhere is not", validation.source_digest(ref, "Bank::Gone") is None
+        for old, new, stale in (("/* a { in a comment */", "// another", False),
+                                ("return 1;", "return 2;", False),
+                                ("700.0f", "800.0f", True),
+                                ("far <= reach", "far < reach", True),
+                                ("a } in a string", "a } in another", True),
+                                ("a } in a string", "a }  in a string", True),
+                                ("return far <= reach;", "return  far <=  reach;", False),
+                                ("'}'", "'{'", True)):
+            with open(os.path.join(ref, "Bank.cpp"), "w", encoding="ascii") as f:
+                f.write(REFERENCE["Bank.cpp"].replace(old, new))
+            yield (f"stale after {old!r} is changed: {stale}",
+                   bool(validation.stale(files, ref)) == stale)
+
+    text = "\n".join(validation.rule_section(
+        [("combat", "", [], [rule(priority="high"),
+                             rule(id="combat-b", priority="high", register="D-1",
+                                  rule="on purpose")])]))
+    yield "status shows what is high and open", "combat-reach" in text
+    yield "but not what is on purpose, nor a share done", (
+        "on purpose" not in text and "%" not in text)
+    yield "no rules, no section", not validation.rule_section([])
 
 
 def main():
@@ -128,6 +237,20 @@ def main():
     results.append(("a difference seen is not proven away", bool(found), found))
     results.append(("old rows still load",
                     not validation.problems([check("In progress")], [old("s1")]), []))
+    for name, date, build, want in (
+            ("a commit", "2026-12-29", "work/x, abc1234", True),
+            ("no commit", "2026-12-29", "work/x, name fix", False),
+            ("a program digest", "2026-12-29", "0123456789ab", False),
+            ("the original alone", "2026-12-29", "none (original only)", True),
+            ("from before the rule", "2026-12-28", "work/x", True)):
+        found = validation.problems(
+            [check("In progress")], [run("s1", date=date, openbc_build=build)],
+            commit=lambda word: word == "abc1234")
+        results.append(("our commit: " + name, (not found) == want, found))
+    for name, status, summary, want in summary_cases():
+        found = validation.summary_problems({**check(status), "summary": summary}, {"X-01"})
+        results.append(("summary: " + name, (not found) == want, found))
+    results += [(name, ok, "") for name, ok in rule_cases()]
     for name, ok, found in results:
         print("ok  " if ok else "FAIL", name, "" if ok else found)
     good = sum(ok for _, ok, _ in results)

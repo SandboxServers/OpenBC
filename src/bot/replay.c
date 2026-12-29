@@ -50,6 +50,7 @@ static double   g_now;
 static FILE    *g_out;
 static bot_answers_t g_answers;     /* for all, if any were given */
 static u8       g_from[4];
+static u32 g_key;               /* the connect key of --key, 0 = one for each client */
 static bool     g_ready_from_file;
 
 static void sleep_ms(int ms)
@@ -128,7 +129,8 @@ static bool load(const char *path)
 static void on_message(void *ctx, const u8 *payload, int len)
 {
     const player_t *p = (const player_t *)ctx;
-    fprintf(g_out, "%.3f\tS>C\t%d\t-\t", g_now, p->index);
+    fprintf(g_out, "%.3f\tS>C\t%d\t%c\t", g_now, p->index,
+            p->net.came_reliably ? 'r' : '-');
     for (int i = 0; i < len; i++) fprintf(g_out, "%02x", payload[i]);
     fputc('\n', g_out);
 }
@@ -148,6 +150,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--in") == 0) in = argv[i + 1];
         else if (strcmp(argv[i], "--out") == 0) out = argv[i + 1];
         else if (strcmp(argv[i], "--seconds") == 0) until = atof(argv[i + 1]);
+        else if (strcmp(argv[i], "--key") == 0) g_key = (u32)strtoul(argv[i + 1], NULL, 10);
         else if (strcmp(argv[i], "--answers") == 0) {
             if (!bot_answers_load(&g_answers, argv[i + 1])) {
                 fprintf(stderr, "cannot load %s\n", argv[i + 1]);
@@ -168,7 +171,7 @@ int main(int argc, char **argv)
     if (!join || !in || !out) {
         fprintf(stderr, "openbc-replay --join HOST:PORT --in MESSAGES --out MESSAGES "
                         "[--seconds N] [--from ADDRESS] [--answers FILE] "
-                        "[--ready file]\n");
+                        "[--ready file] [--key NUMBER]\n");
         return 2;
     }
     bc_addr_t host;
@@ -183,6 +186,7 @@ int main(int argc, char **argv)
     u32 started = bc_ms_now();
     int next = 0, failed = 0;
     bool over = false;
+    double sent_at = 0.0;              /* when a line last went */
     while (!over) {
         u32 now = bc_ms_now();
         double played = (double)(now - started) / 1000.0;
@@ -204,6 +208,7 @@ int main(int argc, char **argv)
                 p->net.on_message = on_message;
                 p->net.ctx = p;
                 p->net.hold_ready = g_ready_from_file;
+                p->net.say_key = g_key;
                 p->open = true;
                 if (!bot_client_open(&p->net, &host)) p->net.state = BOT_CLOSED;
             }
@@ -218,6 +223,7 @@ int main(int argc, char **argv)
                 }
             }
             next++;
+            sent_at = g_now;
         }
         for (int i = 0; i < MAX_CLIENTS; i++) {
             player_t *p = &g_players[i];
@@ -228,8 +234,10 @@ int main(int argc, char **argv)
                 failed++;
             }
         }
-        over = played > until ||
-               (next == g_said_count && g_now > g_said[g_said_count - 1].when + 5.0);
+        /* Five seconds for the answers, from when the last line went: a host that
+         * keeps a client waiting holds the lines up too. */
+        over = played > until || (next == g_said_count && g_now > sent_at + 5.0 &&
+                                  g_now > g_said[g_said_count - 1].when + 5.0);
         sleep_ms(2);
     }
     printf("%d of %d messages sent", next, g_said_count);

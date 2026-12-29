@@ -21,17 +21,10 @@ static u8 encode_condition(f32 current, f32 max)
 
 static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e)
 {
-    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count)
-        return cls->subsystems[e->hp_index].type;
-    if (e->child_count > 0 && e->child_hp_index[0] >= 0 &&
-        e->child_hp_index[0] < cls->subsystem_count)
-        return cls->subsystems[e->child_hp_index[0]].type;
-    return "";
-}
-
-static u8 battery_byte(f32 now, f32 limit)
-{
-    return limit > 0.0f ? (u8)(now / limit * 255.0f) : 0;
+    const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
+    if (!part && e->child_count > 0)
+        part = bc_ship_own_part(cls, e->child_hp_index[0]);
+    return part ? part->type : "";
 }
 
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
@@ -61,10 +54,9 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
         if (cloaked && strcmp(type, "cloak") == 0) power = 100;
 
         if (e->format == BC_SS_FORMAT_POWER) {              /* batteries */
-            ok = ok && bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->main_battery, cls->main_battery_limit)) &&
-                 bc_buf_write_u8(&b, !ship ? 0xFF :
-                     battery_byte(ship->backup_battery, cls->backup_battery_limit));
+            /* A host writes them full into a spawn, whatever they hold; what is
+             * left comes with the state updates. */
+            ok = ok && bc_buf_write_u8(&b, 0xFF) && bc_buf_write_u8(&b, 0xFF);
         } else if (e->format == BC_SS_FORMAT_POWERED) {
             ok = ok && bc_buf_write_u8(&b, (u8)power);
         }
@@ -101,9 +93,6 @@ static bool byte_up_to(bc_buffer_t *b, u8 most)
 
 bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
 {
-    int kinds = 0;                              /* of torpedo the ship carries */
-    while (kinds < BC_MAX_AMMO_TYPES && cls->torpedo_types[kinds]) kinds++;
-    const u8 last_kind = (u8)(kinds ? kinds - 1 : 0);
     bc_buffer_t b;
     bool ok = len >= 0, bit;
     bc_buf_init(&b, (u8 *)state, ok ? (size_t)len : 0);
@@ -124,7 +113,11 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
             for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
                 ok = ok && byte_up_to(&b, 0xFF);
         } else if (strcmp(type, "torpedo_tube") == 0) {
-            ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, last_kind);
+            /* The loaded slot: the one a ship starts with, or one whose kind the
+             * data names. A mod may leave slots between them empty. */
+            u8 slot = 0;
+            ok = ok && bc_buf_read_bit(&b, &bit) && bc_buf_read_u8(&b, &slot) &&
+                 (slot == 0 || (slot < BC_MAX_AMMO_TYPES && cls->torpedo_types[slot]));
         } else if (strcmp(type, "phaser") == 0) {
             ok = ok && bc_buf_read_bit(&b, &bit) && byte_up_to(&b, 2);
         } else if (strcmp(type, "tractor_beam") == 0) {
@@ -382,9 +375,11 @@ int bc_ship_apply_remote_power_state(const u8 *state_update,
 /* --- Reactor / power simulation --- */
 
 /* Take power from the batteries. Tractors and cloaks tap them directly, everything else
- * gets no more than the conduits carry in a second. */
-static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
+ * gets no more than the conduits carry in a second. Returns what the system is told it
+ * got: all it asked for, or what there was when both sources fell short. */
+static f32 use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
 {
+    f32 got = amount;
     if (mode == BC_POWER_MODE_MAIN_FIRST) {
         f32 from_main = fminf(amount, ship->main_conduit_remaining);
         ship->main_conduit_remaining -= from_main;
@@ -396,6 +391,7 @@ static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
         } else {
             /* The original takes the last of the conduit without charging for it */
             ship->backup_conduit_remaining = 0.0f;
+            got = from_main;
         }
     } else {
         if (mode != BC_POWER_MODE_BACKUP_ONLY) {
@@ -403,10 +399,13 @@ static void use_power(bc_ship_state_t *ship, u8 mode, f32 amount)
             ship->main_battery -= from_main;
             amount -= from_main;
         }
+        if (amount > ship->backup_battery)
+            got -= amount - fmaxf(ship->backup_battery, 0.0f);
         ship->backup_battery -= amount;
     }
     if (ship->main_battery < 0.0f) ship->main_battery = 0.0f;
     if (ship->backup_battery < 0.0f) ship->backup_battery = 0.0f;
+    return got;
 }
 
 /* A cloak and a tractor beam need power while they are on. Shields need none while a
@@ -419,17 +418,64 @@ static bool idle(const bc_ship_state_t *ship, const bc_ss_entry_t *e)
     return false;
 }
 
+/* Worn below its threshold (at it, still working), or made of parts that all are. */
+static bool part_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          int i)
+{
+    const bc_subsystem_def_t *ss = &cls->subsystems[i];
+    if (ship->subsystem_hp[i] <= 0.0f ||
+        ship->subsystem_hp[i] < ss->max_condition * ss->disabled_pct)
+        return true;
+    int parts = 0;
+    for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
+        if (j == i || cls->subsystems[j].parent_idx != i) continue;
+        if (!part_disabled(ship, cls, j)) return false;
+        parts++;
+    }
+    return parts > 0;
+}
+
+/* part_disabled for any slot: engines can have theirs past the listed systems. */
+static bool slot_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          int slot)
+{
+    if (slot < 0 || slot >= BC_MAX_SUBSYSTEMS) return false;
+    if (slot < cls->subsystem_count) return part_disabled(ship, cls, slot);
+    const bc_subsystem_def_t *part = bc_ship_own_part(cls, slot);
+    return part && (ship->subsystem_hp[slot] <= 0.0f ||
+                    ship->subsystem_hp[slot] < part->max_condition * part->disabled_pct);
+}
+
 static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                            const bc_ss_entry_t *e)
 {
-    if (e->hp_index < 0 || e->hp_index >= cls->subsystem_count) return false;
-    const bc_subsystem_def_t *ss = &cls->subsystems[e->hp_index];
-    return ship->subsystem_hp[e->hp_index] <= ss->max_condition * ss->disabled_pct;
+    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count &&
+        part_disabled(ship, cls, e->hp_index)) return true;
+    /* A weapon group has no condition of its own, only its weapons'. */
+    for (int c = 0; c < e->child_count; c++) {
+        if (!slot_disabled(ship, cls, e->child_hp_index[c])) return false;
+    }
+    return e->child_count > 0;
 }
 
-void bc_ship_power_tick(bc_ship_state_t *ship,
-                        const bc_ship_class_t *cls,
-                        f32 dt)
+f32 bc_ship_power_made(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    const bc_ss_list_t *sl = &cls->ser_list;
+    f32 condition = 1.0f;
+    if (sl->reactor_entry_idx >= 0) {
+        const bc_ss_entry_t *reactor = &sl->entries[sl->reactor_entry_idx];
+        if (entry_disabled(ship, cls, reactor)) return 0.0f;
+        if (reactor->max_condition > 0.0f)
+            condition = ship->subsystem_hp[reactor->hp_index] / reactor->max_condition;
+        if (condition < 0.0f) condition = 0.0f;
+        if (condition > 1.0f) condition = 1.0f;
+    }
+    return cls->power_output * condition;
+}
+
+/* `own`: the ship is the caller's to fly, and a system that goes short goes without. */
+static void power_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt,
+                       bool own)
 {
     if (!ship->alive || dt <= 0.0f) return;
 
@@ -451,9 +497,7 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             if (condition_pct > 1.0f) condition_pct = 1.0f;
         }
 
-        bool working = sl->reactor_entry_idx < 0 ||
-                       !entry_disabled(ship, cls, &sl->entries[sl->reactor_entry_idx]);
-        f32 generated = working ? cls->power_output * condition_pct : 0.0f;
+        f32 generated = bc_ship_power_made(ship, cls);
 
         /* Fill main battery first, overflow to backup */
         f32 main_before = ship->main_battery;
@@ -478,9 +522,9 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             ship->backup_conduit_remaining = ship->backup_battery;
     }
 
-    /* What the systems use comes out of the batteries, but the host never leaves
-     * another player's ship short: whatever it asks for counts as received, and the
-     * player's own game decides what an empty battery means. */
+    /* What the systems use comes out of the batteries. The host never leaves another
+     * player's ship short: whatever it asks for counts as received, and the player's
+     * own game decides what an empty battery means. */
     for (int i = 0; i < sl->count; i++) {
         const bc_ss_entry_t *e = &sl->entries[i];
         if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) {
@@ -488,11 +532,54 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             continue;
         }
         bool on = ship->subsys_enabled[i] && e->normal_power > 0.0f;
-        ship->efficiency[i] = on || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
-        if (on && !idle(ship, e) && !entry_disabled(ship, cls, e))
-            use_power(ship, e->power_mode,
-                      e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt);
+        f32 had = ship->efficiency[i];
+        /* A disabled system wants no power and so has none: a cloaking device
+         * then drops the cloak. */
+        bool wants = on && !entry_disabled(ship, cls, e);
+        ship->efficiency[i] = wants || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
+        if (!wants || idle(ship, e)) continue;
+        f32 span = dt;
+        if (own) {
+            /* The player's game asks for all its systems together, three times a
+             * second, in the order they are listed, and a system goes by what it got
+             * until the next time. On a ship short of power that decides who is
+             * served. */
+            ship->since_drawn[i] += dt;
+            if (ship->since_drawn[i] < BC_DRAW_INTERVAL) {
+                ship->efficiency[i] = had;
+                continue;
+            }
+            span = ship->since_drawn[i] - fmodf(ship->since_drawn[i], BC_DRAW_INTERVAL);
+            ship->since_drawn[i] -= span;
+        }
+        /* The phaser group asks for one frame's worth only: 6 of its 400 in the
+         * original's own readings. Its banks charge in full on that. */
+        if (own && strcmp(entry_type(cls, e), "phaser") == 0) span = BC_DRAW_FRAME;
+        f32 asked = e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * span;
+        f32 got = use_power(ship, e->power_mode, asked);
+        if (own && asked > 0.0f) ship->efficiency[i] = got / asked;
     }
+}
+
+void bc_ship_power_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt)
+{
+    power_tick(ship, cls, dt, false);
+}
+
+void bc_ship_power_own_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt)
+{
+    power_tick(ship, cls, dt, true);
+}
+
+bool bc_ship_engines_starved(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (strcmp(entry_type(cls, e), "impulse_engine") != 0) continue;
+        return ship->subsys_enabled[i] && ship->power_pct[i] > 0 &&
+               ship->efficiency[i] <= 0.0f && !entry_disabled(ship, cls, e);
+    }
+    return false;
 }
 
 f32 bc_ship_power_to(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -515,15 +602,20 @@ f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls
     for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
         const bc_subsystem_def_t *ss = &cls->subsystems[i];
         if (strcmp(ss->type, "impulse_engine") != 0) continue;
-        if (ship->subsystem_hp[i] <= ss->max_condition * ss->disabled_pct) return 0.0f;
+        if (part_disabled(ship, cls, i)) return 0.0f;
         f32 whole = 0.0f;
         int engines = 0;
-        for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
-            const bc_subsystem_def_t *engine = &cls->subsystems[j];
-            if (engine->parent_idx != i || engine->max_condition <= 0.0f) continue;
-            engines++;
-            if (ship->subsystem_hp[j] > engine->max_condition * engine->disabled_pct)
-                whole += ship->subsystem_hp[j] / engine->max_condition;
+        for (int k = 0; k < cls->ser_list.count; k++) {
+            const bc_ss_entry_t *e = &cls->ser_list.entries[k];
+            if (e->hp_index != i) continue;
+            for (int c = 0; c < e->child_count; c++) {
+                int j = e->child_hp_index[c];
+                const bc_subsystem_def_t *engine = bc_ship_own_part(cls, j);
+                if (!engine || engine->max_condition <= 0.0f) continue;
+                engines++;
+                if (!slot_disabled(ship, cls, j))
+                    whole += ship->subsystem_hp[j] / engine->max_condition;
+            }
         }
         return bc_ship_power_to(ship, cls, i) *
                (engines > 0 ? whole / (f32)engines : 1.0f);
@@ -566,6 +658,9 @@ int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
         if (e->format != BC_SS_FORMAT_POWERED && strcmp(entry_type(cls, e), "shield") != 0)
             return -1;
         if (strcmp(entry_type(cls, e), "cloak") == 0) return -1;
+        /* Shields stay off from the start of a cloak to the end of the decloak. */
+        if (on && strcmp(entry_type(cls, e), "shield") == 0 &&
+            ship->cloak_state != BC_CLOAK_DECLOAKED) return -1;
         ship->subsys_enabled[i] = on;
         return i;
     }

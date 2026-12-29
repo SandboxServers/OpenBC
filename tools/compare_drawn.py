@@ -2,7 +2,8 @@
 """Do games that draw nothing play as drawn ones do? Grades each run without drawing
 against the drawn runs of the same scene on the same server, with the rules that compare
 two servers (stock_controls.py --compare), and each drawn run against the other drawn
-ones, for how much runs differ by themselves. Also the rates from the .frames files.
+ones, for how much runs differ by themselves. Then all runs of a kind as one group
+(group_judge.py), which is what judges the clock or the machine. Also the rates from the .frames files.
 
     python tools/compare_drawn.py FOLDER
 
@@ -18,6 +19,7 @@ import os
 import re
 import sys
 
+import group_judge
 import stock_controls
 
 NAME = re.compile(r"(?P<scene>[a-z]+)-(?P<server>stock|ours)-(?P<draw>drawn|nodraw|x\d+)-client$")
@@ -91,6 +93,11 @@ def main():
                        and "(unclear)" not in line]
             print(f"  {kind:6} {os.path.basename(run)}: {verdict}")
             for line in differs:
+                print("      " + line.strip())
+        for kind in others:     # the runs of a kind as one group
+            verdict, report = group_judge.judge(reference_runs, runs[scene, server, kind])
+            print(f"  {kind:6} all runs: {verdict}")
+            for line in report:
                 print("      " + line.strip())
         for kind in kinds:
             group = runs[scene, server, kind]
