@@ -196,7 +196,7 @@ function handoverPanel() {
   const flown = S.flights?.on_record ? S.flights.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : '–';
   const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
   const list = l => l.map(x => `<p>${esc(x)}</p>`).join('');
-  const checks = l => l.map(c => `<div class="row"><span class="grow"><a href="${toCheck(c.id)}">${esc(c.id)}</a> <span class="dim">${esc(c.why)}</span></span></div>`).join('');
+  const checks = l => l.map(c => `<div class="row"><span class="grow">${checkLink(c.id)} <span class="dim">${esc(c.why)}</span></span></div>`).join('');
   const back = a.withdrawn.length + a.again.length;
   return panel('p-since', a.known ? `Since you last looked, ${ago(a.since)} ago` : 'Last six hours', null, `<div class="sum">${stat(flown, `flights ended${hours === 24 ? ', last 24 h' : ''}`)}${stat(a.closed.length, 'checks closed')}${stat(a.merged.length, 'merged into main')}</div>
     ${shut('merged', 'What entered main', a.merged.length, list(a.merged))}

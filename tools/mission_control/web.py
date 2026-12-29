@@ -57,6 +57,9 @@ def public(snap):
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
     if out.get('findings') is not None:
         out['findings'] = []
+    report = (out.get('battles') or {}).get('report')
+    if report:                                      # the sentences that name no player
+        out['battles'] = dict(out['battles'], report=dict(report, findings=report['plain']))
     out['alarms'] = []
     for a in snap.get('alarms', []):
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',

@@ -50,19 +50,20 @@ function battleMount() {
   const bare = opts.replace(/· [^·]* ago/g, '');
   if (pick.dataset.of !== bare) { pick.innerHTML = opts; pick.dataset.of = bare; pick.value = want; }
   if (!box.dataset.on) { box.dataset.on = 1; battleHands(box); if (B.d && B.run === want) battleFill(); }
-  if (B.run !== want) battleLoad(want);
+  if (B.run !== want || B.as !== me.signed_in) battleLoad(want);         // names need a sign-in: asked anew after one
   if (!bframe) bframe = requestAnimationFrame(battleLoop);
 }
 async function battleLoad(run) {
-  Object.assign(B, {run, d: null, error: '', follow: null, asked: Date.now()});
+  const as = me.signed_in;
+  Object.assign(B, {run, as, whole: 0, d: null, error: '', follow: null, asked: Date.now()});
   $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = '';
   $('#bpick').value = run;
   try {
     const d = await api('api/battle?run=' + encodeURIComponent(run));
-    if (B.run !== run) return;
+    if (B.run !== run || B.as !== as) return;
     battleTake(d); B.live = d.live; B.t = d.live ? B.end : B.start; B.play = d.live || !still();
     battleView3(); battleFill();
-  } catch (e) { if (B.run === run && $('#bsay')) { B.error = e.message; $('#bsay').textContent = 'This flight cannot be shown: ' + e.message; } }
+  } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; $('#bsay').textContent = 'This flight cannot be shown: ' + e.message; } }
 }
 function battleTake(d) {
   B.d = d; B.shot = new Map();
@@ -81,12 +82,13 @@ function battleEnds() {
 }
 // More of a flight that still sends: added to what is here.
 async function battleMoreRows() {
-  const run = B.run, whole = Date.now() - B.whole > 20000 || !B.whole;
+  const run = B.run, as = B.as, other = () => B.run !== run || B.as !== as || !B.d, whole = Date.now() - B.whole > 20000 || !B.whole;
   B.asked = Date.now();
   try {
-    if (whole) { const d = await api('api/battle?run=' + encodeURIComponent(run)); if (B.run !== run) return; B.whole = Date.now(); battleTake(d); battleFill(); return; }
+    if (whole) { const d = await api('api/battle?run=' + encodeURIComponent(run)); if (other()) return; B.whole = Date.now(); battleTake(d); if (!d.live) B.live = false; battleFill(); return; }
     const from = Math.max(0, B.end - B.d.step), m = await api(`api/battle?run=${encodeURIComponent(run)}&since=${from.toFixed(1)}`);
-    if (B.run !== run) return;
+    if (other()) return;
+    if (!m.live) { B.whole = B.asked = 0; return; }         // over: once more the whole of it, with its sums
     if (m.step !== B.d.step) { B.whole = 0; return; }
     m.ships.forEach(n => {
       let s = byKey(n.key); const full = B.d.full[n.key];
@@ -96,7 +98,7 @@ async function battleMoreRows() {
     });
     for (const k of ['hits', 'marks', 'shots', 'landed']) { const have = new Set(B.d[k].slice(-300).map(String)), more = m[k].filter(r => !have.has(String(r))); B.d[k].push(...more); m[k] = more; }
     m.shots.forEach(s => B.shot.set(s[1], {from: s[2], path: [[s[0], s[4], s[5], s[6]]], end: null}));
-    battlePaths(m); battleEnds(); B.d.live = m.live; battleLine();
+    battlePaths(m); battleEnds(); battleLine();
   } catch { /* the next turn asks again; the age on the page tells how old this is */ }
 }
 
@@ -236,7 +238,7 @@ function battleFill() {
   const stock = d.server !== 'ours';
   let h = said('What stands out', d.findings.length ? `<ul class="bfind">${d.findings.map(([t, from]) => `<li>${esc(t)} <span class="faint">${esc(from)}</span></li>`).join('')}</ul>` : none(stock ? 'The original’s flights tell where the ships were and how whole, but no hits yet.' : 'Nothing to count yet.'));
   if (d.tally.pairs.length) {
-    const ks = d.players.map(p => p.key).filter(k => d.tally.pairs.some(p => p[0] === k || p[1] === k)), most = Math.max(...d.tally.pairs.map(p => p[3]));
+    const ks = d.players.map(p => p.key).filter(k => d.tally.pairs.some(p => p[0] === k || p[1] === k)), most = Math.max(1, ...d.tally.pairs.map(p => p[3]));
     const cell = (a, b) => { const p = d.tally.pairs.find(x => x[0] === a && x[1] === b); return p ? `<td class="num" style="background:color-mix(in srgb, var(--blue) ${Math.round(8 + 62 * p[3] / most)}%, var(--card))" title="${p[2]} hits: ${big(p[4])} on shields, ${big(p[5])} on the hull">${big(p[3])}</td>` : '<td class="faint num">·</td>'; };
     h += said('Who hurt whom', `<div class="scroll"><table class="bmat"><thead><tr><th>damage by ↓ to →</th>${ks.map(k => `<th>${esc(nameOf(k))}</th>`).join('')}</tr></thead><tbody>${ks.map(a => `<tr><th><i style="background:${hueOf(a)}"></i>${esc(nameOf(a))}</th>${ks.map(b => cell(a, b)).join('')}</tr>`).join('')}</tbody></table></div>`);
     const f = Object.entries(d.tally.faces), top = Math.max(1, ...f.flatMap(x => x[1]));

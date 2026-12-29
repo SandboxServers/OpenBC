@@ -651,7 +651,27 @@ class Pulls(unittest.TestCase):
 
     def test_a_hunks_lines_without_white_space(self):
         patch = 'diff --git a/x.c b/x.c\n--- a/x.c\n+++ b/x.c\n@@ -1,2 +1 @@\n-  a  b;\r\n-\n+\tc d;\n@@ -9 +8,0 @@\n--- x;\n'
-        self.assertEqual(clashes.blocks(patch), [('x.c', ['ab;'], ['cd;']), ('x.c', ['--x;'], [])])
+        self.assertEqual(clashes.blocks(patch), [('x.c', ['a b;'], ['c d;']), ('x.c', ['--x;'], [])])
+        only = 'diff --git a/x.%s b/x.%s\n@@ -1 +1 @@\n-  a = 1;\n+      a  =  1;\n'
+        self.assertEqual(clashes.blocks(only % ('c', 'c')), [])
+        self.assertEqual(len(clashes.blocks(only % ('py', 'py'))), 1)       # there it means something
+
+    def test_what_stands_in_quotes_keeps_its_spaces(self):
+        self.assertEqual(clashes.bare('  x = a +  b;', 'x.c'), clashes.bare('x=a+b;', 'x.c'))
+        self.assertNotEqual(clashes.bare('return "a b";', 'x.c'), clashes.bare('return "ab";', 'x.c'))
+
+    def test_a_change_counts_as_taken_only_at_its_place(self):
+        old = ['int fly()', '{', 'return 1;', '}']
+        new = ['int fly()', '{', 'return 2;', '}']
+        land = '\nint land()\n{\nreturn 2;\n}\n'
+        self.assertFalse(clashes.taken(land + '\n'.join(old) + '\n', old, new))
+        self.assertTrue(clashes.taken(land + '\n'.join(new) + '\n', old, new))
+        same = ['{', 'return 1;', '}'], ['{', 'return 2;', '}']             # neighbours that are alike everywhere
+        self.assertFalse(clashes.taken(land + '\n'.join(old) + '\n', *same))
+        self.assertTrue(clashes.taken('\na\nb\nc\n', ['a', 'b'], ['a', 'b', 'c']))      # put in at the end
+        self.assertFalse(clashes.taken('\na\nb\n', ['a', 'b'], ['a', 'b', 'c']))
+        self.assertFalse(clashes.taken('\na\nb\n', ['a', 'b'], ['a']))    # taken out, but still there
+        self.assertTrue(clashes.taken('\na\n', ['a', 'b'], ['a']))
 
     def test_the_function_a_change_is_in(self):
         patch = ('diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1,0 +2 @@\n+import os\n'
@@ -903,7 +923,8 @@ class Battle(unittest.TestCase):
     """A store that answers each kind of question with what is written here."""
 
     def setUp(self):
-        self.asked, self.last = [], 1000.0
+        self.asked, self.last, self.ended, self.name, self.hits = [], 1000.0, 1, '', None
+        self.akiras = (2, 2)                # the connection of each of the two
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         self.path = os.path.join(self.dir, 'reader.json')
@@ -913,15 +934,16 @@ class Battle(unittest.TestCase):
     def ask(self, request, timeout):
         q = request.data.decode()
         self.asked.append(q)
-        ship = [1, 0, 1, 'Galaxy', '', 2] + [0.0] * 9
-        akira = [2, 'Akira', '', 3] + [0.0] * 9 + [80.0] * 8
+        ship = [1, 0, 1, 'Galaxy', self.name, 2, 1] + [0.0] * 9
+        akira = [[2, 'Akira', '', 3, conn] + [0.0] * 9 + [80.0] * 8 for conn in self.akiras]
         found = (
             ('max(game_time) AS game', [{'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b',
                                          'first': 900.0, 'last': self.last, 'game': 100.0}]),
             ("argMin(n['x'], ts) AS x", [ship + [500.0] + [100.0] * 6 + [50.0],
                                          [1, 5] + ship[2:] + [250.0, 0.0] + [100.0] * 5 + [50.0],
-                                         [2, 0] + akira, [3, 5] + akira]),
-            ("s['weapon']", [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
+                                         [2, 0] + akira[0], [3, 5] + akira[1]]),
+            ('producer_health', [{'run': 'run-1', 'last': self.last, 'ended': self.ended}]),
+            ("s['weapon']", self.hits or [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
                              [2.0, 1, 3, 'torpedo', 70.0, 20.0, 50.0, 0, 0, 0, 0, 9]]),
             ("event = 'shot.end'", [[2.0, 9, 1.0, 0, 0, 0], [3.0, 10, 0.0, 0, 0, 0]]),
             ("'player.leave', 'round.start'", [[50.0, 'ship.lost', 2, 1, '', 0, 'Akira'],
@@ -952,7 +974,7 @@ class Battle(unittest.TestCase):
         n = len(self.asked)
         b.get('run-1')
         self.assertEqual(len(self.asked), n)
-        self.last = time.time()
+        self.last, self.ended = time.time(), 0
         self.assertTrue(b.get('run-2')['live'])
         n = len(self.asked)
         self.assertNotIn('tally', b.get('run-2', 40.0))
@@ -965,9 +987,37 @@ class Battle(unittest.TestCase):
         self.assertEqual(self.asked, [])
         self.assertEqual(battle.quoted(['good-1', "b'ad"]), "'good-1'")
 
+    def test_a_flight_that_only_went_silent_is_asked_for_again(self):
+        self.last, self.ended = time.time() - 300, 0
+        b = battle.Battles(self.path, self.ask)
+        self.assertEqual([b.get('run-1')[k] for k in ('live', 'over')], [False, False])
+        b.kept = type(b.kept)((k, (at - 20, d)) for k, (at, d) in b.kept.items())
+        n, self.ended = len(self.asked), 1
+        self.assertTrue(b.get('run-1')['over'])
+        self.assertGreater(len(self.asked), n)
+
+    def test_a_seat_taken_by_somebody_else_is_another_player(self):
+        self.akiras = (2, 7)
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['key'] for p in d['players']], [1, 2, 3])
+        self.assertEqual({(p[0], p[1]) for p in d['tally']['pairs']}, {(1, 2), (1, 3)})
+
+    def test_hits_too_small_to_count(self):
+        self.hits = [[1.0, 1, 2, 'phasers', 0.25, 0.25, 0.0, 4, 0, 0, 0, 0]]
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertNotIn('most damage', json.dumps(d['findings']))
+
     def test_names_of_players_need_a_sign_in(self):
-        d = battle.public({'ships': [{'name': 'Someone', 'class': 'Akira'}], 'players': [{'name': 'Someone'}]})
-        self.assertNotIn('Someone', json.dumps(d))
+        self.name = 'Someone'
+        b = battle.Battles(self.path, self.ask)
+        d = b.get('run-1')
+        self.assertIn('Someone 1 did the most damage', d['findings'][0][0])
+        self.assertIn('Galaxy 1 did the most damage', battle.public(d)['findings'][0][0])
+        self.assertNotIn('Someone', json.dumps(battle.public(d)))
+        report = {'run': 'run-1', 'findings': d['findings'], 'plain': battle.public(d)['findings']}
+        snap = {'battles': {'runs': [], 'report': report}}
+        self.assertNotIn('Someone', json.dumps(web.public(snap)))
+        self.assertIn('Someone', json.dumps(snap))                          # the board's own copy is left alone
 
 
 class Files(unittest.TestCase):
@@ -1050,6 +1100,10 @@ class Dolls(unittest.TestCase):
         self.assertNotIn('folders', got)
         self.assertEqual(web.scrub(self.of.check('END-1'))['rules'][0]['remark'], 'n')
         self.assertIsNone(self.of.check('nobody'))
+
+    def test_what_the_recording_could_not_see_is_empty(self):
+        got = evidence.seen_by({'ships': {'a': {'hull': None, 'shields': None, 'gear': None, 'dead': None, 'at': None}}, 'scores': None, 'state': None})
+        self.assertEqual(set(got.values()), {''})
 
     def test_the_plain_sentence_where_there_is_one(self):
         self.assertEqual(self.of.check('END-1')['summary'], '')         # records from before the column
