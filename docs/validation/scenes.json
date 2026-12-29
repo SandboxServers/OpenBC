@@ -15888,5 +15888,20 @@
       {"do": "beside Beta 0 -1300 0", "watch": 12, "answer": "done", "look": "", "events": []},
       {"do": "beside Beta 0 -1100 0", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "nebula4": [{
+    "version": 1,
+    "about": "Map 5, the watcher inside the nebula, the target first seen at 1300 in open space (never nearer), then 2700, 2200 and 1300 again: the control for nebula3, so that nothing rests on the target having been identified up close.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2700 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2200 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2700 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1300 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
