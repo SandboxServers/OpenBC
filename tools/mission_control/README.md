@@ -30,9 +30,24 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
 | `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
+| `public` | `{"command": [...], "every": 10}`: the command that takes what everybody may see (below) | nothing leaves |
 | `views` | `view.py` files of views not merged yet | none |
 | `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
 | `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
+
+## The page for everybody
+
+`public.py` is a second, small server that can stand on the internet: no sign-in, no action, no way
+back to this PC. The board starts the configured command and writes to its input what a viewer
+without a sign-in sees at home, less the machines' systems and what waits for the owner; the other
+end is `python -m mission_control.public receive --data DIR`. Battles it reads itself from the
+telemetry store beside it. Nothing a session or a person wrote leaves, and no recordings.
+
+    docker build -t openbc-mission -f mission_control/deploy/Dockerfile .      # from tools/
+
+Run it read-only with a volume on `/data` and the store's read-only account on `/run/store.json`,
+publish port 8795 on the loopback only, and put a proxy with https before it that lets through GET
+and HEAD and sets `X-Client-Ip`, which the limit on requests goes by.
 
 ## What it reads
 

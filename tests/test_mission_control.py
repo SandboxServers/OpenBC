@@ -27,7 +27,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -1366,6 +1366,90 @@ class Dolls(unittest.TestCase):
         self.of.data['rows']['END-1']['summary'] = 'Kills score alike.'
         got = self.of.check('END-1')
         self.assertEqual((got['summary'], got['known']), ('Kills score alike.', 'Known. To do: more'))
+
+
+class Public(unittest.TestCase):
+    """The page for everybody: nothing to sign in to, nothing to do, nothing anybody wrote."""
+
+    SNAP = {'now': 5, 'starting': [], 'sources': {'farm': {'label': 'f', 'at': 1, 'error': 'C:\\Users\\x broke'}},
+            'sessions': [{'id': 'long-id', 'name': 'OpenBC a', 'short': 'a', 'stream': 'a', 'alive': True, 'said': 'SECRET', 'now': 'SECRET', 'file': {'waits': ['SECRET']}}],
+            'findings': [{'text': 'SECRET'}], 'decisions': {'open': [{'id': 'D-1', 'since': 'x', 'question': 'SECRET'}], 'off': [], 'answered': [], 'at': 1},
+            'farm': {'machines': [{'name': 'big', 'system': 'SECRET 10', 'waits': 'asked 192.168.7.9, mail a.b@c.org'}]},
+            'flights': {'loose': [{'pid': 77, 'name': 'game.exe'}]},
+            'alarms': [{'kind': 'you', 'key': 'ask:a', 'title': 'a asks', 'detail': 'SECRET', 'since': 0, 'view': 'now'}]}
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.of = public.Everybody(self.dir.name, hosts=['open.example'])
+        self.server = public.Server(('127.0.0.1', 0), self.of)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def ask(self, path, method='GET', host='open.example', who='1'):
+        c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+        self.addCleanup(c.close)
+        c.request(method, path, headers={'Host': host, 'X-Client-Ip': who})
+        r = c.getresponse()
+        return r.status, r.read()
+
+    def send(self, *frames):
+        public.receive(self.dir.name, io.BytesIO(b''.join(json.dumps(f).encode() + b'\n' for f in frames)))
+
+    def test_what_leaves_holds_nothing_anybody_wrote(self):
+        got = public.outside(self.SNAP, [{'kind': 'session', 'text': 'SECRET'}, {'kind': 'code', 'text': 'merged'}])
+        text = json.dumps(got)
+        for word in ('SECRET', 'long-id', '192.168', 'a.b@c', 'Users', '77', 'sign in'):
+            self.assertNotIn(word, text)
+        self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
+        self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
+
+    def test_what_the_board_sent_is_shown_with_its_age(self):
+        self.assertEqual(json.loads(self.ask('/api/state')[1])['heard'], 0)
+        self.send({'kind': 'state', 'body': {'now': 5, 'alarms': [], 'events': [{'text': 'x'}]}},
+                  {'kind': 'evidence', 'body': {'outline': {'goal': 'g'}, 'checks': {'A-1': {'id': 'A-1'}}}},
+                  {'kind': '../out', 'body': {}}, {'kind': 'state', 'body': 'no object'})
+        self.of.made.clear()
+        got = json.loads(self.ask('/api/state')[1])
+        self.assertEqual(got['heard'], 5)
+        self.assertGreater(got['now'], 1e9)
+        self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+        self.assertEqual(json.loads(self.ask('/api/evidence')[1]), {'goal': 'g'})
+        self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1'})
+        self.assertEqual(self.ask('/api/evidence?check=A-1&run=x')[0], 404)
+        self.assertEqual(sorted(os.listdir(self.dir.name)), ['evidence.json', 'state.json'])
+
+    def test_nothing_can_be_done_there(self):
+        for path in ('/api/act', '/api/signin'):
+            self.assertEqual(self.ask(path, 'POST')[0], 501)
+            self.assertEqual(self.ask(path)[0], 404)
+        self.assertEqual(self.ask('/../config.py')[0], 404)
+        self.assertEqual(self.ask('/', host='other.example')[0], 421)
+        self.assertEqual(self.ask('/')[0], 200)
+        self.assertIs(json.loads(self.ask('/api/me')[1])['signed_in'], False)
+
+    def test_who_asks_too_much_waits_and_others_do_not(self):
+        rate = public.Rate(2, 1)
+        self.assertEqual([rate.allows('a', 0), rate.allows('a', 0), rate.allows('a', 0), rate.allows('b', 0), rate.allows('a', 1.5)], [True, True, False, True, True])
+
+    def test_only_flights_of_the_list_are_asked_of_the_store(self):
+        asked = []
+        of = public.Everybody(self.dir.name, 'store.json', ask=lambda *a, **k: asked.append(a) or [])
+        of.own['battles'] = (0, {'runs': [{'run': 'a/try1'}]}, None)
+        self.assertTrue(of.listed('a/try1'))
+        self.server.of = of
+        self.assertEqual(self.ask('/api/battle?run=other')[0], 404)
+        self.assertEqual(asked, [])
+
+    def test_the_board_sends_the_tables_once_and_the_state_each_time(self):
+        class Board:
+            history = type('H', (), {'events': staticmethod(lambda n: [])})
+            evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
+            snapshot = staticmethod(lambda: Public.SNAP)
+        sender, state = public.Sender(Board, {'command': []}), {}
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state', 'evidence'])
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
 
 
 if __name__ == '__main__':

@@ -34,7 +34,7 @@ function panel(cls, title, source, body) {
   return `<section class="${cls}"><h2><span>${title}</span>${a}</h2>${body}</section>`;
 }
 const det = (key, cls, summary, body) => `<details class="${cls}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
-const signText = what => `<p class="quiet">Sign in to read ${what}.</p>`;
+const signText = what => me.public ? `<p class="quiet">Not shown here: ${what}.</p>` : `<p class="quiet">Sign in to read ${what}.</p>`;
 const btn = (label, action, args, ask, cls) => me.signed_in
   ? `<button type="button" class="${cls || ''}" data-f="${esc(action + JSON.stringify(args))}" data-act="${esc(JSON.stringify([action, args, ask || '']))}">${esc(label)}</button>` : '';
 
@@ -66,7 +66,7 @@ function needPanel(all) {
   if (!all && watch.length) body += det('watch', 'alarm watch', `<span class="k">○ watch</span><span class="t">${watch.length} thing${watch.length > 1 ? 's' : ''} worth a look</span><span></span>`, watch.map(alarmRow).join(''));
   const noted = (S.decisions?.open || []).filter(d => d.note);
   if (noted.length) body += noted.map(d => `<p class="quiet">✓ ${esc(d.id)}: you answered “${esc(d.note.answer)}”, not yet taken over</p>`).join('');
-  return panel('p-need', 'Needs you', 'decisions', body);
+  return panel('p-need', me.public ? 'Broken or worth a look' : 'Needs you', 'decisions', body);
 }
 
 /* ---------- capacity: who flies, what waits, why a seat is empty ---------- */
@@ -511,7 +511,7 @@ function headline() {
   const parts = [];
   if (you) parts.push(`<span class="you">◆ ${you} wait${you > 1 ? '' : 's'} for you</span>`);
   if (broken) parts.push(`<span class="broken">▲ ${broken} broken</span>`);
-  return parts.join(' · ') || 'Nothing needs you, nothing broken';
+  return parts.join(' · ') || (me.public ? 'Nothing broken' : 'Nothing needs you, nothing broken');
 }
 
 // The page is drawn anew with each reading; what was open, focused and scrolled stays.
@@ -538,7 +538,7 @@ function draw() {
 function after(focus) {
   if (typeof sheetDraw !== 'undefined') sheetDraw();
   if (focus && document.activeElement?.dataset?.f !== focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
-  $('#sign').hidden = false;
+  $('#sign').hidden = !!me.public;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
 }
 function tabs() {
@@ -549,10 +549,11 @@ function tick() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = ago(+e.dataset.t); });
   const old = got ? (Date.now() - got) / 1000 : 0;
   $('#fresh').textContent = got ? `read ${dur(old)} ago` : '';
-  const lost = got && old > 20;
-  $('#lost').hidden = !lost;
+  const lost = got && old > 20, away_ = !lost && me.public && S && S.now - (S.heard || 0) > 90;       // the page is there, the board behind it silent
+  $('#lost').hidden = !lost && !away_;
+  if (away_) $('#lost').textContent = `The board at home has sent nothing ${S.heard ? `for ${dur(now() - S.heard)}` : 'yet'}. Battles are still up to date.`;
   document.body.classList.toggle('is-lost', !!lost);
-  if (lost) $('#lost').textContent = `No word from this PC for ${dur(old)}. Everything below is old.`;
+  if (lost) $('#lost').textContent = `No word from ${me.public ? 'the server' : 'this PC'} for ${dur(old)}. Everything below is old.`;
 }
 
 async function api(path, body) {
