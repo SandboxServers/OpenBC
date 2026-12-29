@@ -22,7 +22,7 @@ def main():
     code, said, _ = run_tests.run([sys.executable, "-c", "print('hello'); raise SystemExit(5)"])
     assert code == 5 and "hello" in said
     assert run_tests.run(["/no/such/program"])[0] != 0
-    print("=== 9 passed, 0 failed ===")
+    print("9/9 passed")
 
 
 if __name__ == "__main__":
