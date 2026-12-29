@@ -230,6 +230,17 @@ def test_capture():
     assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
 
 
+def test_player_name():
+    """A menu join takes the name from options.cfg: it has to be there, and be ours."""
+    name = stock_controls.stock_lab.with_player_name
+    ours = b"Player Name-" + "Beta".encode("utf-16-le") + b"\r\n"
+    head = b"[Multiplayer Options]\r\n"
+    assert name(head + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
+    old = b"Player Name-" + "Ace".encode("utf-16-le") + b"\r\n"
+    assert name(head + old + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
+    assert name(b"[General Options]\r\n", "Beta").endswith(head + ours)
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -1054,6 +1065,7 @@ def main():
     test_confirm()
     test_what_stops()
     test_capture()
+    test_player_name()
     test_confirm_readings()
     results.append(True)
 
