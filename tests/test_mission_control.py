@@ -1370,6 +1370,31 @@ class Battle(unittest.TestCase):
         self.assertNotIn('tally', b.get('run-2', 40.0))
         self.assertTrue(any('game_time > 40.0' in q for q in self.asked[n:]))
 
+    def test_the_days_totals_leave_modded_flights_out(self):
+        asked, old, none = [], [], []
+
+        def ask(request, timeout):
+            q = request.data.decode()
+            asked.append(q)
+            if old and ('openbc.modded' in q or 'openbc.unmodded' in q):
+                raise urllib.error.HTTPError('http://store.invalid', 404, 'no', {}, None)
+            some = 'unmodded' in q
+            found = ((battle.RUNS, [{'run': r, 'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b', 'started': 5} for r in ('a', 'b')]),
+                     (battle.MODDED % "'a', 'b'", [{'run': 'b'}]), ('uniqIf(slot', [{'run': r, 'event': 'ship.state', 'n': 9, 'slots': 2} for r in ('a', 'b')]),
+                     ('uniqExact(run, ship)', [{'n': 3 if some else 5}]), ('sum(ticks)', [{'ticks': 10 if some else 20, 'took': 0, 'worst': 0, 'late': 0}]),
+                     ('SELECT event, server', [{'event': 'hit', 'server': 'ours', 'n': 7 if some else 8}][:0 if some and none else 1]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        got = battle.look(self.path, ask)
+        self.assertEqual([(r['run'], r['modded']) for r in got['runs']], [('a', False), ('b', True)])
+        self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (3, 10, {'ours': {'hit': 7}}))
+        self.assertTrue(any('openbc.event_minute' in q and 'GROUP BY minute' in q for q in asked))      # what comes in is counted whole
+        none.append(1)                                                     # a day of nothing but modded flights
+        self.assertEqual(battle.look(self.path, ask)['day'], {})
+        old.append(1)                                                      # a store from before it could tell
+        got = battle.look(self.path, ask)
+        self.assertEqual([r['modded'] for r in got['runs']], [False, False])
+        self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (5, 20, {'ours': {'hit': 8}}))
+
     def test_no_name_from_a_page_gets_into_a_question(self):
         b = battle.Battles(self.path, self.ask)
         for bad in ("x' OR 1=1", '', None, 'a b', 'a;b', "a'"):
