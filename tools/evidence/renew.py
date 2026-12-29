@@ -217,6 +217,16 @@ def read_table(path):
         return []
 
 
+def standing(rows):
+    """The rows that still say something: a machine may be judged untrusted, or a run found
+    modded, after its row was written. A recording that is not here is taken as it was."""
+    def refused(folder):
+        about = about_of(folder)
+        return bool(about) and bool(stock_controls.untrusted(about, folder)
+                                    or getattr(stock_controls, 'modded', lambda a: None)(about))
+    return [r for r in rows if not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
+
+
 def canon(path):
     """One name for one recording, however its folder was written."""
     return os.path.normcase(os.path.realpath(path))
