@@ -87,6 +87,8 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     if (ss->damage_radius_factor <= 0.0f) ss->damage_radius_factor = BC_PHASER_HIT_RADIUS;
     ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
     copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
+    const json_value_t *cooldown = json_get(obj, "cooldown_time");
+    ss->cooldown_time = cooldown ? (f32)json_number(cooldown) : BC_DEFAULT_COOLDOWN;
 
     /* Orientation */
     ss->forward = read_vec3(json_get(obj, "forward"));
@@ -101,6 +103,7 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->max_ready = json_int(json_get(obj, "max_ready"));
     ss->immediate_delay = (f32)json_number(json_get(obj, "immediate_delay"));
     ss->direction = read_vec3(json_get(obj, "direction"));
+    ss->right = read_vec3(json_get(obj, "right"));
 
     /* Tractor */
     ss->normal_power = (f32)json_number(json_get(obj, "normal_power"));
@@ -472,6 +475,13 @@ static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "torpedo_types"), types, BC_MAX_AMMO_TYPES);
     for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
         ship->torpedo_types[i] = (u8)types[i];
+
+    /* A slot the list leaves out holds none; without a list nothing is known. */
+    const json_value_t *store = json_get(obj, "torpedo_store");
+    f32 carried[BC_MAX_AMMO_TYPES] = { 0.0f };
+    read_float_array(store, carried, BC_MAX_AMMO_TYPES);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
+        ship->torpedo_store[i] = store ? (i32)carried[i] : -1;
 }
 
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
@@ -494,6 +504,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
@@ -637,6 +648,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));

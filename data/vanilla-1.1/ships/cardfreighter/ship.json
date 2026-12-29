@@ -26,6 +26,7 @@
     2.0
   ],
   "phasers_single": false,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 0,
@@ -34,5 +35,6 @@
   "tractor_beams": 1,
   "max_repair_points": 6.0,
   "num_repair_teams": 1,
+  "torpedo_store": [],
   "sensor_range": 2000.0
 }

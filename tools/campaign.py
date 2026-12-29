@@ -320,8 +320,9 @@ class Campaign:
         attempt, refused = 1, 0
         while True:
             while not free(labs):
-                if self.stopping():
-                    break
+                why = self.stopping()
+                if why:         # not flown over the games that hold the lab
+                    raise RuntimeError(f"not flown: {why}")
                 time.sleep(10)
             out = os.path.join(self.a.out, f"{name}-{server}-client"
                                + (f"-again{attempt - 1}" if attempt > 1 else "")

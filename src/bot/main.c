@@ -393,13 +393,18 @@ static void spawn(bot_t *b, u32 now)
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
     }
-    b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    for (u8 kind = 0; kind < BC_MAX_AMMO_TYPES; kind++)
+        b->ship.kinds[kind] = bc_registry_get_torpedo(&g_reg, cls, kind);
+    b->ship.torpedo = b->ship.kinds[0];
     memset(b->touching, 0, sizeof(b->touching));
     for (int i = 0; i < cls->subsystem_count; i++) {
         if (strcmp(cls->subsystems[i].type, "pulse_weapon") != 0) continue;
         const bc_projectile_def_t *bolt =
             bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
-        if (bolt) b->ship.pulse_speed = bolt->launch_speed;
+        if (bolt) {
+            b->ship.pulse_speed = bolt->launch_speed;
+            b->ship.pulse_lifetime = bolt->lifetime;
+        }
     }
     bot_mind_new_ship(&b->mind);
     b->cloak_told = false;

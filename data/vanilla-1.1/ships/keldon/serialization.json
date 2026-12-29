@@ -69,7 +69,7 @@
     "normal_power": 70,
     "children": [
       {
-        "name": "Impulse 1",
+        "name": "Engine 1",
         "max_condition": 1400.0,
         "part": 12,
         "position": [
@@ -88,7 +88,7 @@
         ]
       },
       {
-        "name": "Impulse 2",
+        "name": "Engine 2",
         "max_condition": 1400.0,
         "part": 13,
         "position": [
@@ -107,7 +107,7 @@
         ]
       },
       {
-        "name": "Impulse 3",
+        "name": "Engine 3",
         "max_condition": 1400.0,
         "part": 14,
         "position": [
@@ -126,7 +126,7 @@
         ]
       },
       {
-        "name": "Impulse 4",
+        "name": "Engine 4",
         "max_condition": 1400.0,
         "part": 15,
         "position": [
