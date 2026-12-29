@@ -135,6 +135,19 @@ def base_seen(log):
     return at
 
 
+def station_start(station, seat, siege, chance):
+    """Where a captain appears about a starbase at station: outside its sphere (139)
+    and its own, spread round it so that captains do not meet; it flies in by itself."""
+    if siege:
+        # Some 45 off the rim of the saucer, which reaches 102 from the middle.
+        turn, out, up = chance.uniform(0, 2 * math.pi), 150, chance.uniform(-10, 40)
+    else:       # a place a seat, the defenders' further out
+        turn = 2 * math.pi * seat / 8 + chance.uniform(-0.2, 0.2)
+        out, up = 220 if seat % 4 == 3 else 160, chance.uniform(-10, 10)
+    return (round(station[0] + out * math.cos(turn)), round(station[1] + out * math.sin(turn)),
+            round(station[2] + up))
+
+
 class Tail:
     """The whole lines that a growing file has gained since the last look."""
 
@@ -622,26 +635,19 @@ def run(a):
             return ("--team", str(int(seat % 4 == 3 and not a.siege)))
         return () if a.mission == "Mission1" else ("--team", str(seat % 2))
 
-    base = []                   # where the starbase is, once a client has said
+    base = None                 # where the starbase last was, as a client said
 
     def start_at(seat):
-        """Where a captain appears.  In Mission5 around the starbase, which is far from
+        """Where a captain appears.  In Mission5 about the starbase, which is far from
         everybody: from elsewhere there is always somebody nearer to fight."""
-        x, y = chance.randint(-35, 35), chance.randint(-35, 35)
-        z = chance.randint(-10, 10)
-        if a.mission == "Mission5" and not base:
-            seen = base_seen(path("watcher.log"))
-            base.extend([seen] if seen else [])
-        if base and a.siege:
-            # Some 45 off the rim of the saucer, which reaches 102 from the middle.
-            turn = chance.uniform(0, 2 * math.pi)
-            x, y, z = (round(base[0][0] + 150 * math.cos(turn)),
-                       round(base[0][1] + 150 * math.sin(turn)),
-                       round(base[0][2] + chance.uniform(-10, 40)))
-        elif base:
-            out = 2 if seat % 4 == 3 else 1          # the defenders further out
-            x, y, z = (round(at + d * out) for at, d in
-                       zip(base[0], (x + (30 if x >= 0 else -30), y, z)))
+        nonlocal base
+        if a.mission == "Mission5":     # it stands elsewhere after a restart
+            base = base_seen(watcher.log if watcher else path("watcher.log")) or base
+        if base:
+            x, y, z = station_start(base, seat, a.siege, chance)
+        else:       # the middle: no starbase stands within 381 of it
+            x, y = chance.randint(-35, 35), chance.randint(-35, 35)
+            z = chance.randint(-10, 10)
         return f"{x},{y},{z}"
 
     def seat_quiet():
