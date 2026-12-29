@@ -41,7 +41,8 @@ import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
-BOT_SHIPS = {3: "galaxy", 5: "sovereign"}
+BOT_SHIPS = {3: "galaxy", 5: "sovereign", 7: "vorcha", 8: "warbird", 12: "cardhybrid",
+             13: "kessokheavy"}
 
 # The game never sets whether a system tells the others that it goes on or off, except
 # for the phasers (docs/validation/original-defects.md), so for all others that is by
