@@ -795,6 +795,70 @@ TEST(a_client_fires_only_what_is_its_own)
     p->has_ship = false;
 }
 
+/* The room for a mod's ships lets a stock player claim no more than its ship has. */
+TEST(a_client_fires_no_weapon_its_ship_does_not_have)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    const i32 mine = bc_make_ship_id(0);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = false;
+    p->object_id = -1;
+    bc_ship_state_t ship;
+    u8 create[512];
+    bc_ship_init(&ship, cls, idx, mine, 0, 0);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                   g_system_table[g_system_index].key, create, sizeof(create));
+    ASSERT(len > 0);
+    bc_handle_payload(1, create, len);
+    ASSERT(p->has_ship);
+
+    /* A Vor'cha has three tubes and two cannons: every other number is refused. */
+    for (int k = 0; k < 2; k++) {
+        const char *type = k ? "pulse_weapon" : "torpedo_tube";
+        int has = 0, passed = 0;
+        for (int i = 0; i < cls->subsystem_count; i++)
+            has += strcmp(cls->subsystems[i].type, type) == 0;
+        for (i32 n = 0; n <= BC_MAX_SUBSYSTEMS + 1; n++) {
+            u8 msg[64] = { k ? BC_OP_PULSE_FIRE : BC_OP_TORPEDO_FIRE };
+            i32 id = mine + n;
+            memcpy(msg + 1, &id, 4);
+            bc_reliable_clear(heard);
+            bc_handle_payload(1, msg, k ? 14 : 18);
+            passed += told_of(2, msg[0]);
+        }
+        ASSERT(has > 0);
+        ASSERT_EQ(passed, has);
+    }
+
+    /* With stock data a system is at most 63 above its ship. Only data with a ship of
+     * more systems moves that. */
+    bc_reliable_clear(heard);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x3f);
+    ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x40);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+    ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
+    int count = g_registry.ships[0].subsystem_count;
+    g_registry.ships[0].subsystem_count = 0x40;
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+    ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+    ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
+    g_registry.ships[0].subsystem_count = count;
+
+    bc_reliable_clear(heard);
+    p->has_ship = false;
+}
+
 /* Create object 0x02, and a 0x03 too short to say what ship it is, are not passed on
  * and leave the sender's ship as it was. */
 TEST(a_client_creates_nothing_but_its_ship)
@@ -2142,6 +2206,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
+    RUN(a_client_fires_no_weapon_its_ship_does_not_have);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
