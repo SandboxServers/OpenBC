@@ -152,6 +152,7 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     bc_tel_cause(first, 0);
     bc_tel_shot(5, 2, fired_by);
     TEL("late", 2, TEL_N("x", 3));
+    TEL("struck", 3, TEL_OTHER(2));       /* the shooter named as the other party */
     bc_tel_shot(0, -1, 0);
     TEL("new", 2, TEL_N("x", 4));
     bc_tel_cause(0, 0);
@@ -162,6 +163,10 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     const char *ship = strstr(late, "\"ship\":10,"), *parent = strstr(late, "\"parent\":");
     ASSERT(ship != NULL && ship < strchr(late, '\n'));
     ASSERT(parent != NULL && parent < strchr(late, '\n'));
+    const char *struck = strstr(t, "\"event\":\"struck\""), *theirs;
+    ASSERT(struck != NULL);
+    theirs = strstr(struck, "\"ship_other\":10,");
+    ASSERT(theirs != NULL && theirs < strchr(struck, '\n'));
     ship = strstr(now, "\"ship\":11,");
     ASSERT(ship != NULL && ship < strchr(now, '\n'));
     remove(FILE_OUT);

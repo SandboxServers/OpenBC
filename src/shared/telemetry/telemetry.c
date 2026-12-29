@@ -83,6 +83,7 @@ static atomic_size_t  g_ring_peak;      /* most bytes waiting, since the last he
 /* Which process this is: (proc, seq) names one event. Below 2^52, so that it survives
  * a reader that keeps numbers as doubles. */
 static u64    g_proc;
+static u64    g_batch;      /* the sender's: one number a batch, the same when sent again */
 static u64    g_root_pending;
 /* The event each recent trace began with: a shot resumes its trace for up to a minute. */
 #define ROOTS 65536
@@ -224,7 +225,8 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
         const bc_tel_field_t *f = &fields[i];
         if (f->kind == BC_TEL_OTHER) {
             h.other = (i32)f->num;
-            if (h.other >= 0 && h.other < SLOTS) h.ship_other = g_ship_of[h.other];
+            if (h.other >= 0 && h.other < SLOTS)
+                h.ship_other = h.other == g_shot_slot ? g_shot_ship : g_ship_of[h.other];
             continue;
         }
         if (f->kind == BC_TEL_SHIP) {
@@ -608,10 +610,13 @@ static bool http_post(const buf_t *b)
     char head[1024];
     int n = snprintf(head, sizeof(head),
         "POST /?query=INSERT%%20INTO%%20openbc.events%%20FORMAT%%20JSONEachRow"
-        "&input_format_skip_unknown_fields=1&async_insert=1&wait_for_async_insert=1 HTTP/1.1\r\n"
+        "&input_format_skip_unknown_fields=1&async_insert=1&wait_for_async_insert=1"
+        "&async_insert_deduplicate=1&deduplicate_blocks_in_dependent_materialized_views=1"
+        "&insert_deduplication_token=%llu-%llu HTTP/1.1\r\n"
         "Host: %s:%s\r\nX-ClickHouse-User: %s\r\nX-ClickHouse-Key: %s\r\n"
         "Content-Type: application/x-ndjson\r\nContent-Length: %lu\r\n"
         "Connection: close\r\n\r\n",
+        (unsigned long long)g_proc, (unsigned long long)g_batch,
         g_host, g_port, g_user[0] ? g_user : "default", g_password,
         (unsigned long)b->len);
     bool ok = n > 0 && (size_t)n < sizeof(head) && send_all(s, head, (size_t)n) &&
@@ -661,6 +666,7 @@ static void *sender(void *unused)
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
     bool said_end = false;
+    g_batch = 0;
     u32 beat = bc_ms_now();
     u64 sent_rows = 0, sent_bytes = 0, lag_us = 0;
 
@@ -715,6 +721,7 @@ static void *sender(void *unused)
             said_end = true;
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
+            if (!tries) g_batch++;
             if (deliver(&b)) {
                 sent_rows += b.rows;
                 atomic_fetch_add(&g_delivered, b.own);

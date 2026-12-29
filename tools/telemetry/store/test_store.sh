@@ -30,6 +30,22 @@ fill() {    # days ago, run
 fill 10 old; fill 10 evidence; fill 3 recent; fill 0 today
 ask "INSERT INTO openbc.keep (run, why) VALUES ('evidence', 'test')"
 
+# A batch as the server sends it, and again, as when the answer was lost.
+send() {
+    printf '%s\n' '{"ts":"2026-01-01 00:00:00.000001","proc":99,"run":"twice","source":"server","event":"producer.start","seq":1}' \
+        '{"ts":"2026-01-01 00:00:00.000002","proc":99,"run":"twice","source":"server","event":"tick","seq":2,"n":{"took_us":5}}' |
+    { { printf 'X-ClickHouse-User: writer\nX-ClickHouse-Key: '; cat secrets/writer; echo; } > head.tmp
+      curl -sS --fail-with-body -H @head.tmp --data-binary @- "http://127.0.0.1:$PORT/?query=INSERT%20INTO%20openbc.events%20FORMAT%20JSONEachRow&input_format_skip_unknown_fields=1&async_insert=1&wait_for_async_insert=1&async_insert_deduplicate=1&deduplicate_blocks_in_dependent_materialized_views=1&insert_deduplication_token=99-1"
+      rm head.tmp; }
+}
+send; send
+check "a batch sent twice is stored once" 2 "SELECT count() FROM openbc.events WHERE run = 'twice'"
+check "and summed once by minute" 1 "SELECT sum(ticks) FROM openbc.tick_minute WHERE run = 'twice'"
+check "and by event" 2 "SELECT sum(rows) FROM openbc.event_minute WHERE run = 'twice'"
+check "and for its producer" 2 "SELECT sum(rows) FROM openbc.producer_minute WHERE run = 'twice'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'twice' SETTINGS mutations_sync = 1"
+for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'twice'"; done
+
 sh cap.sh
 check "old detail is gone" 0 "SELECT count() FROM openbc.events WHERE run = 'old' AND event IN ('tick', 'ship.state')"
 check "old events stay" 20000 "SELECT count() FROM openbc.events WHERE run = 'old'"
@@ -50,6 +66,12 @@ CAP_BYTES=1 sh cap.sh >/dev/null
 check "a hard ceiling leaves only what is kept" 0 "SELECT count() FROM openbc.events WHERE tier < 2"
 check "and says it can drop no more" 1 "SELECT over_cap FROM openbc.store_health ORDER BY ts DESC, over_cap DESC LIMIT 1"
 check "nothing is left in the dropping table" 0 "SELECT count() FROM openbc.dropping"
+# As a run cut short between saving and emptying leaves it: the saved rows still there.
+ask "INSERT INTO openbc.dropping SELECT * REPLACE (toUInt8(tier - 2) AS tier) FROM (
+         SELECT * FROM openbc.events WHERE tier >= 2)"
+saved=$(ask "SELECT count() FROM openbc.events WHERE tier >= 2")
+sh cap.sh >/dev/null
+check "a cut-short run saves nothing twice" "$saved" "SELECT count() FROM openbc.events WHERE tier >= 2"
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"

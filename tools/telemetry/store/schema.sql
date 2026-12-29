@@ -351,3 +351,11 @@ ORDER BY (ts, state);
 -- Where cap.sh puts a day it is about to drop: moved in one step, so that no row can
 -- arrive between the saving of the kept flights' rows and the dropping.
 CREATE TABLE IF NOT EXISTS openbc.dropping AS openbc.events;
+
+-- A batch sent again after a lost answer is taken once, by the table and by the sums
+-- filled from it: the sender names each batch. Changes settings only; rows stay.
+ALTER TABLE openbc.events MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.producers MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.producer_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.tick_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.event_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
