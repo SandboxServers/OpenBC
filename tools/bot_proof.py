@@ -20,13 +20,20 @@ LEAST = 12
 
 
 def values(folder):
-    steps, about = grader.load(folder)
+    """(values, run.json, scene) of one run, None if there is no record of it or it
+    counts neither way (outside_limit: spoiled, halted, too slow)."""
+    try:
+        steps, about = grader.load(folder)
+    except (OSError, ValueError):
+        return None
+    if not about or not steps or grader.outside_limit(about):
+        return None
     scene = scenes.find(about["scene"])
     wide = dict(scene, steps=[dict(rule, look=LOOK) for rule in scene["steps"]])
     bot = about.get("other") == "bot"
     if not bot:     # so that both are asked the same of the run, without Beta's screen
         steps = [{**step, "beta": None} for step in steps]
-    out = group.values_of(steps, dict(about, other="bot"), wide)
+    out = group.values_of(steps, dict(about, other="bot"), wide, folder)
     return out, about, scene
 
 
@@ -35,7 +42,22 @@ def judge(client, bot):
     if same:
         return group.NO_COMPARISON, ["NO COMPARISON: one recording given twice: "
                                      + " and ".join(same)]
-    groups = [[values(f) for f in folders] for folders in (client, bot)]
+    # A run with no record, or a client run that is not valid, shows nothing a bot could
+    # be held to. A bot run that is not valid where the clients' are is a difference.
+    lines, groups = [], []
+    for number, folders in enumerate((client, bot)):
+        group_ = []
+        for folder in folders:
+            found = values(folder)
+            if not found:
+                lines.append(f"left out: {folder}: no record, or it counts neither way")
+            elif number == 0 and found[0]["the run is valid"][1] != "yes":
+                lines.append(f"left out: {folder}: not a valid run")
+            else:
+                group_.append(found)
+        groups.append(group_)
+    if not all(groups):
+        return group.NO_COMPARISON, lines + ["NO COMPARISON: a group has no run to judge"]
     every = groups[0] + groups[1]
     for key in ("scene", "server", "pilot", "helper", "client_scripts", "client_build",
                 "reference_build", "openbc_build", "speed"):
@@ -49,10 +71,14 @@ def judge(client, bot):
     reference, judged = ([v for v, _, _ in g] for g in groups)
     counts = f"{len(judged)} runs with a bot against {len(reference)} with a client"
     if min(len(judged), len(reference)) < LEAST:
-        return group.TOO_FEW, [f"TOO FEW: {counts}, {LEAST} are the least of each"]
+        return group.TOO_FEW, lines + [f"TOO FEW: {counts}, {LEAST} are the least of each"]
     family, found = group.compare_groups(reference, judged, every[0][2].get("tolerance", {}))
     verdict = group.DIFFERENT if family <= group.ALPHA else group.MATCHED
-    lines = [f"  {name}: p {p:.4f}: {group.shown(column[:len(reference)])} | "
+    valid = sum(v["the run is valid"][1] == "yes" for v in judged)
+    counts += f" ({len(reference)} and {valid} valid)"
+    if verdict == group.MATCHED and valid < LEAST:
+        return group.NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
+    lines += [f"  {name}: p {p:.4f}: {group.shown(column[:len(reference)])} | "
              f"{group.shown(column[len(reference):])}"
              for p, name, column in found[:12] if p <= 0.05]
     lines.append(f"{verdict}: {counts}, seen from "

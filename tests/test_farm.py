@@ -1461,6 +1461,28 @@ def test_seat_used_again():
         assert everything() == fresh
 
 
+def test_stall_stack_takes_only_a_name():
+    """What is not an open's arguments, or not a file's name, is left out."""
+    def asked(text, length=24, room=None, short=0):
+        data = text.encode("utf-16-le", "surrogatepass")
+        memory = {100: struct.pack("<3I", length, 0, 200),
+                  200: struct.pack("<2I", len(data) | (room or len(data)) << 16, 300),
+                  300: data[:len(data) - short]}
+
+        class System:
+            def read(self, process, address, size):
+                return memory.get(address, b"")[:size]
+
+        return stall_stack.file_of(System(), None, [1, 2, 3, 4, 100])
+
+    assert asked("\\??\\C:\\game\\pilot.cfg") == "\\??\\C:\\game\\pilot.cfg"
+    assert asked("sub\\a b.cfg") == "sub\\a b.cfg"
+    for bad in (asked("a.cfg", length=7), asked("a.cfg", room=4), asked("a.cfg", short=2),
+                asked("a\x01b"), asked("\udc00x"), asked("\uffff\u0378"), asked("<|>"),
+                asked("")):
+        assert bad is None, bad
+
+
 def test_stall_stack_names_the_file():
     if os.name != "nt" or sys.maxsize > 2 ** 32:
         return
@@ -1740,6 +1762,38 @@ def test_other_pilot_refused():
             assert again == ["failed", "queued"], again
         finally:
             scheduler.REFERENCE_PILOT = real
+
+
+def test_fight_gives_port_back():
+    """However a fight ends, its port is no longer taken; a try whose runner writes no
+    run.json gets one that says how it ended."""
+    for ends in (0, OSError("broke")):
+        with tempfile.TemporaryDirectory() as tmp:
+            who = worker.Worker.__new__(worker.Worker)
+            who.folder, who.counting, who.gate = tmp, threading.Lock(), None
+            who.ports, who.held, who.aloft = {}, set(), {}
+            who.log = lambda _: None
+            who.turn = lambda draw: None
+            who.unpack = lambda *_: tmp
+            who.check_mark = who.clear = lambda *_: None
+            who.lab = lambda *_: tmp
+            who.command = lambda job, tools, programs, lab, number, out: out
+            who.environment = lambda job: {}
+
+            def run_once(out, env, tools, console, stop, seconds, ends=ends):
+                assert who.ports == {40: 22640}, who.ports
+                open(console, "w").close()
+                if ends != 0:
+                    raise ends
+                return ends
+
+            who.run_once = run_once
+            who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+            assert who.ports == {}, who.ports
+            about = wire.read_json(os.path.join(tmp, "results", "j", "try1", "run.json"))
+            assert about["began"], about
+            assert (about.get("rc"), "ended" in about) == \
+                ((0, True) if ends == 0 else (None, False)), about
 
 
 def test_renew_round():

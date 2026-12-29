@@ -21,7 +21,7 @@ def line(when, way, number, body):
     return f"{int(when * 1000)} Cap1 {way} 0101{(head + body).hex().upper()}\n"
 
 
-def session(root, name, server, received):
+def session(root, name, server, received, extra=None):
     folder = os.path.join(root, name)
     os.makedirs(folder)
     with open(os.path.join(folder, "session.json"), "w", encoding="utf-8") as f:
@@ -30,6 +30,8 @@ def session(root, name, server, received):
     for i, body in enumerate(received):
         text += line(10.0 + i, "{", i, body)
     text += line(100.0, "}", 2, CHAT)
+    if extra:
+        text += line(101.0, "}", 3, extra)
     with zipfile.ZipFile(os.path.join(folder, "records.zip"), "w") as z:
         z.writestr("seat1-0001.cap", text)
 
@@ -80,6 +82,16 @@ def test_sessions_of_one_name_and_size_are_told_apart():
         campaign.main([one, two, "--state", state])
         with open(os.path.join(state, "findings.json"), encoding="utf-8") as f:
             assert json.load(f)["sessions"] == {"original": ["a"], "ours": ["a"]}
+
+
+def test_what_only_a_client_sent_is_no_difference_between_the_servers():
+    with tempfile.TemporaryDirectory() as tmp:
+        root, state = os.path.join(tmp, "c"), os.path.join(tmp, "s")
+        session(root, "a", "original", [CHAT, GONE])
+        session(root, "b", "ours", [CHAT, GONE], extra=bytes([0x13, 0]))
+        status, said = run(root, state)
+        assert status == 0 and said["findings"] == [], said["findings"]
+        assert said["sent by one side's clients only"] == {"original": [], "ours": ["13"]}, said
 
 
 def test_the_same_on_both_sides_is_no_finding():

@@ -11,6 +11,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "server_ships.h"
+#include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
 #include "openbc/transport.h"
@@ -126,6 +127,8 @@ static void usage(const char *prog)
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
+        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
         "  --no-log-file      Disable disk logging entirely\n"
@@ -226,6 +229,7 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -356,6 +360,8 @@ int main(int argc, char **argv)
                 user_masters[user_master_count++] = argv[++i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
+        } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
+            lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
@@ -440,6 +446,15 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+
+    /* A lab's server is never one that players are sent to. */
+    if (lab_orders && !no_master) {
+        fprintf(stderr, "openbc-server: --lab-orders needs --no-master\n");
+        LOG_ERROR("lab", "--lab-orders needs --no-master: not starting");
+        bc_log_shutdown();
+        return 1;
+    }
+    bc_lab_orders_start(lab_orders);
 
     /* Places to come back at, and the clocks of the phasers */
     srand((unsigned)bc_ms_now());
@@ -1009,6 +1024,7 @@ int main(int argc, char **argv)
                     bc_tractor_hold_step(i, dt);
                 }
 
+                bc_lab_orders_tick(now);
                 bc_server_ships_tick(dt);
                 bc_updates_wrecks_tick(dt);
                 bc_wrecks_tick();

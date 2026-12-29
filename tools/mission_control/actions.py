@@ -169,5 +169,5 @@ class Actions:
 
     def cancel(self, what):
         n = len(self.jobs_of(what))
-        self.inbox('.cancel', {'what': what})
+        self.inbox('.cancel', what)         # the bare text, as farm.py hands it in
         return f'cancelling {n} jobs of {what}'

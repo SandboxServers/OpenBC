@@ -208,6 +208,23 @@ TEST(lines_meet_the_hulls_where_the_original_says)
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
+/* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
+ * left it out, and a level shot went through the ship and struck its stern. The
+ * original meets these lines between 0.1162 and 0.1166. */
+TEST(a_level_shot_meets_the_shuttles_nose)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (g_reg.ships[i].species_id == 15) cls = &g_reg.ships[i];
+    ASSERT(cls != NULL);
+    for (int i = -2; i <= 2; i++) {
+        bc_vec3_t from = { 0.005f, 25.0f, 0.001f * (f32)i };
+        bc_vec3_t to = { 0.005f, -10.0f, 0.001f * (f32)i }, at;
+        ASSERT(bc_hull_trace(cls, from, to, &at));
+        ASSERT(at.y > 0.113f && at.y < 0.119f);
+    }
+}
+
 /* === Systems outside the hull === */
 
 TEST(a_system_outside_the_hull_is_hurt_on_it)
@@ -678,6 +695,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
+    RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);

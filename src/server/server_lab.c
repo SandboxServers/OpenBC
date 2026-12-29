@@ -1,0 +1,100 @@
+#include "server_lab.h"
+
+#include "openbc/log.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_state.h"
+#include "openbc/ship_state.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define ORDERS_MS 1000u          /* as often as the stock client's pilot looks */
+
+static const char *g_file = NULL;
+static long        g_done_no = 0;
+static u32         g_read_ms = 0;
+
+void bc_lab_orders_start(const char *path)
+{
+    g_file = path;
+    g_done_no = 0;
+    if (path)
+        LOG_WARN("lab", "lab orders are read from %s: they change ships' health", path);
+}
+
+/* The player or starbase of this name who has a ship that lives, or -1. */
+static int slot_of(const char *name)
+{
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->has_ship && p->ship.alive && strcmp(p->name, name) == 0) return i;
+    }
+    return -1;
+}
+
+/* A scene names systems as the game does, which says "Star Impulse" where our ship
+ * data have "Starboard Impulse". */
+static bool named(const char *name, const char *word)
+{
+    if (strncmp(name, "Starboard ", 10) == 0 && strncmp(word, "Star_", 5) == 0) {
+        name += 10;
+        word += 5;
+    }
+    while (*name && (*name == ' ' ? '_' : *name) == *word) { name++; word++; }
+    return !*name && !*word;
+}
+
+static bool number(const char *word, f32 *out)
+{
+    char *end;
+    *out = strtof(word, &end);
+    return end != word && *end == '\0' && isfinite(*out) && *out >= 0.0f;
+}
+
+static bool do_order(const char *words)
+{
+    char what[16], ship[32], value[24], system[48], more[2];
+    int n = sscanf(words, "%15s %31s %23s %47s %1s", what, ship, value, system, more);
+    bool hull = n == 3 && strcmp(what, "hull") == 0;
+    f32 to;
+    if (!hull && (n != 4 || strcmp(what, "condition") != 0)) return false;
+    int slot = slot_of(ship);
+    if (slot < 0 || !number(value, &to)) return false;
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
+    if (!cls) return false;
+    int part = hull ? bc_ship_hull_index(cls) : -1;
+    for (int i = 0; !hull && i < BC_MAX_SUBSYSTEMS && part < 0; i++) {
+        const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+        if (ss && named(ss->name, system)) part = i;
+    }
+    if (part < 0) return false;
+    bc_set_condition(slot, part, to);
+    return true;
+}
+
+void bc_lab_orders_tick(u32 now_ms)
+{
+    if (!g_file || now_ms - g_read_ms < ORDERS_MS) return;
+    g_read_ms = now_ms;
+    FILE *f = fopen(g_file, "r");
+    if (!f) return;
+    char line[160];
+    while (fgets(line, sizeof(line), f)) {
+        char *end = strchr(line, '\n'), *words;
+        if (!end) break;                        /* not all written yet */
+        *end = '\0';
+        if (end > line && end[-1] == '\r') end[-1] = '\0';
+        long n = strtol(line, &words, 10);
+        if (words == line || n <= g_done_no) continue;
+        g_done_no = n;
+        while (*words == ' ') words++;
+        bool done = do_order(words);
+        LOG_WARN("lab", "order %ld \"%s\" %s", n, words, done ? "done" : "failed");
+        printf("order %ld %s\n", n, done ? "done" : "failed");
+        fflush(stdout);
+    }
+    fclose(f);
+}

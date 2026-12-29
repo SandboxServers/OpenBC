@@ -71,6 +71,8 @@ void bot_mind_new_ship(bot_mind_t *m)
     m->powered = false;
     m->throttle = 1.0f;
     m->shields_were = 6.0f;
+    memset(m->known, 0, sizeof(m->known));
+    m->known_next = 0;
 }
 
 void bot_mind_threat(bot_mind_t *m, bc_vec3_t from)

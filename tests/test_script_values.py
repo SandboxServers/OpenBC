@@ -44,6 +44,28 @@ def LoadPropertySet(pObj):
 '''
 
 
+def system(var, name, kind, *lines):
+    return "".join([f'{var} = App.{kind}_Create("{name}")\n'] + [f"{var}.{x}\n" for x in lines])
+
+
+ARMED = (
+    system("Beams", "Beams", "WeaponSystemProperty", "SetWeaponSystemType(Beams.WST_PHASER)",
+           "SetSingleFire(0)")
+    + system("Cannons", "Cannons", "WeaponSystemProperty",
+             "SetWeaponSystemType(Cannons.WST_PULSE)", "SetSingleFire(0)")
+    + system("Tubes", "Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 8)",
+             'SetTorpedoScript(0, "Tactical.Projectiles.Right")')
+    + system("OldBeams", "Old Beams", "WeaponSystemProperty",
+             "SetWeaponSystemType(OldBeams.WST_PHASER)", "SetSingleFire(1)")
+    + system("OldCannons", "Old Cannons", "WeaponSystemProperty",
+             "SetWeaponSystemType(OldCannons.WST_PULSE)", "SetSingleFire(1)")
+    + system("OldTubes", "Old Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 99)",
+             "SetMaxTorpedoes(1, 9)", 'SetTorpedoScript(0, "Tactical.Projectiles.Wrong")')
+    + "\ndef LoadPropertySet(pObj):\n"
+    + "".join(f'    App.g_kModelPropertyManager.FindByName("{n}", 0)\n'
+              for n in ("Beams", "Cannons", "Tubes")))
+
+
 def part(name, kind, condition, **more):
     return dict(name=name, type=kind, max_condition=condition, is_critical=False,
                 is_targetable=False, repair_complexity=0.0, disabled_pct=0.0, radius=0.0, **more)
@@ -55,7 +77,7 @@ def write(folder, name, content):
         f.write(content if isinstance(content, str) else json.dumps(content))
 
 
-def data(root, engines_draw, spare, star=True):
+def data(root, engines_draw, spare, star=True, star_condition=150):
     ship = os.path.join(root, "ships", "toy")
     write(root, "manifest.json", {"ships": ["toy"]})
     write(ship, "ship.json", {"hull_hp": 1000, "shield_hp": [0] * 6, "shield_recharge": [0] * 6,
@@ -69,7 +91,8 @@ def data(root, engines_draw, spare, star=True):
     write(ship, "subsystems.json", parts)
     write(ship, "serialization.json",
           [{"name": "Impulse Engines", "normal_power": engines_draw,
-            "children": [{"name": "Starboard Impulse"}] if star else []},
+            "children": [{"name": "Starboard Impulse",
+                          "max_condition": star_condition}] if star else []},
            {"name": "Sensors", "normal_power": 20}])
 
 
@@ -82,9 +105,12 @@ def main():
                 ("right data", 10, False, []),
                 ("a draw typed wrong", 50, False, ["Impulse Engines normal_power (serialization)"]),
                 ("a system never registered", 10, True, ["Spare Repair"]),
-                ("a system we lack", 10, False, ["Star Impulse"])):
+                ("a system we lack", 10, False, ["Star Impulse"]),
+                ("an engine typed wrong", 10, False,
+                 ["Starboard Impulse max_condition (serialization)"])):
             folder = os.path.join(root, case.replace(" ", "_"))
-            data(folder, draw, spare, star=case != "a system we lack")
+            data(folder, draw, spare, star=case != "a system we lack",
+                 star_condition=151 if case == "an engine typed wrong" else 150)
             checked, bad, _ = script_values.compare(scripts, folder)
             found = [row[1] for row in bad]
             results.append(checked > 0 and found == wanted)
@@ -97,6 +123,17 @@ def main():
                        and scraped["max_repair_points"] == 2.0)
         if not results[-1]:
             print("scraped", names, scraped["max_repair_points"])
+        # Weapon systems and a torpedo store the ship never takes must not count,
+        # though the script defines them after its own.
+        write(os.path.join(scripts, "ships", "Hardpoints"), "armed.py", ARMED)
+        scraped = scrape_bc.scrape_hardpoint(
+            os.path.join(scripts, "ships", "Hardpoints", "armed.py"))
+        wanted = (False, False, [8], ["Right"])
+        found = tuple(scraped[k] for k in ("phasers_single", "pulses_single",
+                                           "torpedo_store", "torpedo_scripts"))
+        results.append(found == wanted)
+        if not results[-1]:
+            print("an unused definition counted", found)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

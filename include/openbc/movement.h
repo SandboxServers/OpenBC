@@ -21,6 +21,9 @@ void bc_ship_move_tick(bc_ship_state_t *ship, f32 engine_efficiency, f32 dt);
  * (ship->told). engine_power, from bc_ship_engine_power(), scales the limits of
  * the class. The original host does the same, so that its copy trails a turning
  * ship by several units and tens of degrees. */
+/* How fast a living ship without engines slows, units a second squared. */
+#define BC_DRIFT_SLOWING 0.1f
+
 void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                          f32 engine_power, f32 dt);
 
