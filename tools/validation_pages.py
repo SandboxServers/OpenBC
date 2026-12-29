@@ -126,15 +126,22 @@ def refresh(target='HEAD'):
     return True
 
 
+def experiment(run):
+    """What makes a run the experiment it is, not when or by whom it was flown."""
+    keys = ['variant', 'tolerance', 'scene', 'mission', 'system', 'ships', 'network']
+    if not run.get('scene'):        # a scene says its own inputs and what is expected
+        keys += ['inputs', 'expected']
+    return tuple((k, ' '.join(run.get(k, '').split())) for k in keys)
+
+
 def claim(check, runs, closure=None):
     """What a release confirmed, as 12 hex: the check's status, lane, action, grade and source,
-    what its matching runs were flown as and may differ by, and the way it was closed. A check
-    that keeps its number and changes any of these has not been confirmed. Its summary, its
-    evidence and which runs they were may change without the claim changing."""
+    the experiments its matching runs were and what they may differ by, and the way it was
+    closed. A check that keeps its number and changes any of these has not been confirmed. Its
+    summary, its evidence and which runs they were may change without the claim changing."""
     def plain(text):
         return ' '.join(str(text).split())
-    flown = sorted({(plain(r.get('variant', '')), plain(r.get('tolerance', '')))
-                    for r in runs if r['case_id'] == check['id'] and r['status'] == 'Matched'})
+    flown = sorted({experiment(r) for r in runs if r['case_id'] == check['id'] and r['status'] == 'Matched'})
     said = [plain(check.get(k, '')) for k in ('status', 'lane', 'action', 'grade', 'source')]
     said += [plain(closure['way']) if closure else '', json.dumps(flown)]
     return hashlib.sha256('\n'.join(said).encode('utf-8')).hexdigest()[:12]
@@ -371,14 +378,24 @@ def release_rows(name, commit, date, checks, runs, closures, held):
     return rows
 
 
+# everything a verdict rests on: a release refuses uncommitted changes to any of it
+RESTS_ON = ['src', 'include', 'data', 'manifests', 'tools', 'tests', 'Makefile'] + \
+    [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json')]
+
+
+def sound():
+    """The ordinary check of the records, as everybody runs it."""
+    return subprocess.run([sys.executable, '-B', os.path.join(ROOT, 'tools', 'validation.py'), 'check'],
+                          cwd=ROOT).returncode == 0
+
+
 def release(name, drop=()):
     releases = table('releases.csv')
     if any(r['release'] == name for r in releases):
         raise SystemExit(f'release {name} is already recorded')
-    # everything a verdict rests on
-    rests_on = ['src', 'include', 'data', 'manifests', 'tools', 'Makefile'] + \
-        [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json')]
-    changed = subprocess.run(['git', 'status', '--porcelain', '--', *rests_on], check=True, cwd=ROOT,
+    if not sound():
+        raise SystemExit('the records do not pass `tools/validation.py check`: no release from them')
+    changed = subprocess.run(['git', 'status', '--porcelain', '--', *RESTS_ON], check=True, cwd=ROOT,
                              capture_output=True, text=True).stdout
     if changed:
         raise SystemExit('uncommitted changes: a release names the commit it was checked at\n'

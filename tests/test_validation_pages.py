@@ -106,6 +106,54 @@ def test_the_same_records_make_the_same_pages():
     assert pages.build([one], [], [], [], []) == pages.build([dict(one)], [], [], [], [])
 
 
+def test_another_experiment_is_another_claim():
+    was = check('Matched')
+    run = {'case_id': 'A-1', 'run_id': 'r1', 'status': 'Matched', 'variant': 'v', 'tolerance': '', 'scene': 's 1 aaaa',
+           'mission': 'Mission1', 'system': '1', 'ships': 'x', 'network': 'lan', 'inputs': 'i', 'expected': 'e'}
+    before = pages.claim(was, [run])
+    for key in ('scene', 'mission', 'system', 'ships', 'network'):
+        assert pages.claim(was, [dict(run, **{key: 'other'})]) != before, key
+    # with a scene, its inputs are the scene's; without one they are the run's own
+    assert pages.claim(was, [dict(run, inputs='j', expected='f')]) == before
+    bare = dict(run, scene='')
+    for key in ('inputs', 'expected'):
+        assert pages.claim(was, [dict(bare, **{key: 'other'})]) != pages.claim(was, [bare]), key
+
+
+def test_no_release_from_records_that_fail_their_check():
+    kept = pages.sound, pages.table, pages.save
+    saved = []
+    pages.sound, pages.table, pages.save = lambda: False, lambda name: [], lambda *a: saved.append(a)
+    try:
+        pages.release('v1')
+    except SystemExit as stop:
+        assert 'validation.py check' in str(stop)
+    else:
+        raise AssertionError('released')
+    finally:
+        pages.sound, pages.table, pages.save = kept
+    assert not saved
+
+
+def test_no_release_with_a_changed_test():
+    kept = pages.sound, pages.table, pages.subprocess.run
+    asked = []
+
+    def run(command, **how):
+        asked.append(command)
+        return type('Done', (), {'stdout': ' M tests/test_x.c\n'})()
+    pages.sound, pages.table, pages.subprocess.run = lambda: True, lambda name: [], run
+    try:
+        pages.release('v1')
+    except SystemExit as stop:
+        assert 'uncommitted' in str(stop)
+    else:
+        raise AssertionError('released')
+    finally:
+        pages.sound, pages.table, pages.subprocess.run = kept
+    assert 'tests' in asked[0]
+
+
 if __name__ == '__main__':
     test_states()
     test_release_gate()
@@ -117,4 +165,7 @@ if __name__ == '__main__':
     test_alike_runs_keep_their_names()
     test_final_is_bound_to_the_claim()
     test_the_same_records_make_the_same_pages()
-    print('10/10 passed')
+    test_another_experiment_is_another_claim()
+    test_no_release_from_records_that_fail_their_check()
+    test_no_release_with_a_changed_test()
+    print('13/13 passed')
