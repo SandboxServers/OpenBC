@@ -10,8 +10,8 @@ defaults starts the server with nothing set (no clients, no operator) and watche
 takes, and what it tells the master server of this PC (the original only: ours runs with
 --no-master). ports starts it on a given port, ends it and starts it again at once, and
 starts it with that port taken. states asks the browser and lets a newcomer try while
-the first player chooses a ship, flies, fills the server, at the round's end (a limit of
-one minute), after the restart and when all have left. Everything goes to host.json.
+the first player chooses a ship, flies, fills the server, after the second's respawn, at the
+round's end (--limit minutes), after the restart and when all have left. Everything goes to host.json.
 --compare holds the answers and who got in against each other. Loopback only.
 """
 
@@ -240,6 +240,13 @@ def states(host, a):
     found["Beta flies"] = bool(beta.state("flying", 60))
     host.watch(3)
     note("full")
+    seen = len(beta.lines)          # its ship dies and it takes another
+    beta.act("selfdestruct")
+    found["Beta flies again"] = bool(beta.wait(
+        lambda f: f[2] == "state" and f[3].startswith("flying") and f in beta.lines[seen:],
+        60, clock=time.time))
+    host.watch(3)
+    note("respawned")
     newcomer("full")
     ended = alpha.state("round over", max(10.0, flying + 60 * a.limit + 60 - time.time()))
     found["the round ended"] = bool(ended)
@@ -300,6 +307,7 @@ HELD = {"defaults": ("answered", "at the start", "at the end"),
         "ports": ("answered", "answers after it ended",
                   "answered when started again at once", "answered with the port taken"),
         "states": ("empty", "choosing", "flying", "Beta flies", "full",
+                   "Beta flies again", "respawned",
                    "full: a newcomer", "the round ended", "round over",
                    "round over: questions", "restarted: questions",
                    "round over, one gone", "round over: a newcomer", "restarted",
@@ -375,7 +383,7 @@ def main(argv=None):
     ap.add_argument("--alter", choices=("shields", "engine", "battery"),
                     help="what is changed of the second ship (altered)")
     ap.add_argument("--ships", type=int, nargs=2, help="the two ships' kinds (altered)")
-    ap.add_argument("--limit", type=int, default=2, help="minutes of the states round")
+    ap.add_argument("--limit", type=int, default=3, help="minutes of the states round")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.compare:
