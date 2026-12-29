@@ -53,6 +53,55 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
     "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
 
 
+class BotSeat:
+    """openbc-bot in a captain's seat, told what the scene tells that seat. It reads the
+    orders file as the pilot reads orders.cfg, and answers each on its output:
+    "order N done" or "order N failed"."""
+
+    def __init__(self, process, orders, output):
+        self.process, self.orders, self.output = process, orders, output
+        self.lines = []
+
+    def act(self, what, seconds=8):
+        """"done", "failed" or "no answer"."""
+        self.lines.append(f"{len(self.lines) + 1} {what}")
+        with open(self.orders + ".new", "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(line + "\n" for line in self.lines))
+        for _ in range(50):
+            try:
+                os.replace(self.orders + ".new", self.orders)
+                break
+            except PermissionError:     # the bot is reading it
+                time.sleep(0.02)
+        else:
+            raise RuntimeError(f"cannot write {self.orders}")
+        answer = f"order {len(self.lines)} "
+        until = game_clock.now() + seconds
+        while True:
+            with open(self.output, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith(answer) and line.endswith("\n"):
+                        return line[len(answer):].strip()
+            if game_clock.now() >= until or self.process.poll() is not None:
+                return "no answer"
+            game_clock.sleep(0.1)
+
+    def quit(self):
+        """Leave as a player does; False if it did not go by itself."""
+        self.act("quit", 3)
+        try:
+            self.process.wait(20)
+            return True
+        except subprocess.TimeoutExpired:
+            self.drop()
+            return False
+
+    def drop(self):
+        """Gone without a word, as on a dead line."""
+        self.process.kill()
+        self.process.wait(20)
+
+
 def fight(alpha, ended, until):
     """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
     end up close by with its torpedoes spent, and take minutes to a kill."""
