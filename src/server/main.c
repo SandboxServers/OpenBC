@@ -433,7 +433,14 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--no-lan") == 0) {
             no_lan = true;
         } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
-            lan_port = (u16)atoi(argv[++i]);
+            char *end;
+            const long n = strtol(argv[++i], &end, 10);    /* too big saturates */
+            if (end == argv[i] || *end != '\0' || n < 1 || n > 65535) {
+                fprintf(stderr, "--lan-port wants a port from 1 to 65535, not %s\n",
+                        argv[i]);
+                return 1;
+            }
+            lan_port = (u16)n;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -520,6 +527,15 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+
+    /* The game's own port answers LAN queries too. */
+    if (no_lan && port == lan_port) {
+        fprintf(stderr, "openbc-server: --no-lan leaves port %u alone, -p %u takes it\n",
+                lan_port, port);
+        LOG_ERROR("init", "--no-lan with -p %u: not starting", port);
+        bc_log_shutdown();
+        return 1;
+    }
 
     /* A lab's server is never one that players are sent to. */
     if (lab_orders && !no_master) {

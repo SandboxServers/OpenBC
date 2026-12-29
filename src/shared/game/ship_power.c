@@ -452,6 +452,21 @@ static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *c
     return e->child_count > 0;
 }
 
+f32 bc_ship_power_made(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    const bc_ss_list_t *sl = &cls->ser_list;
+    f32 condition = 1.0f;
+    if (sl->reactor_entry_idx >= 0) {
+        const bc_ss_entry_t *reactor = &sl->entries[sl->reactor_entry_idx];
+        if (entry_disabled(ship, cls, reactor)) return 0.0f;
+        if (reactor->max_condition > 0.0f)
+            condition = ship->subsystem_hp[reactor->hp_index] / reactor->max_condition;
+        if (condition < 0.0f) condition = 0.0f;
+        if (condition > 1.0f) condition = 1.0f;
+    }
+    return cls->power_output * condition;
+}
+
 void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
                         f32 dt)
@@ -476,9 +491,7 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             if (condition_pct > 1.0f) condition_pct = 1.0f;
         }
 
-        bool working = sl->reactor_entry_idx < 0 ||
-                       !entry_disabled(ship, cls, &sl->entries[sl->reactor_entry_idx]);
-        f32 generated = working ? cls->power_output * condition_pct : 0.0f;
+        f32 generated = bc_ship_power_made(ship, cls);
 
         /* Fill main battery first, overflow to backup */
         f32 main_before = ship->main_battery;

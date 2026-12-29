@@ -389,6 +389,9 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
  * BC_REPAIR_EVT_COMPLETED entry is emitted and the entry is removed; when a
  * queued subsystem is found at 0 HP a BC_REPAIR_EVT_CANNOT entry is emitted and
  * the entry is removed. Pass out_events=NULL / out_count=NULL to ignore. */
+/* Whether the teams work at all: alive, a repair system there, on and not destroyed. */
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,

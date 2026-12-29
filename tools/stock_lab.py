@@ -264,6 +264,8 @@ class StockGame:
                 try:
                     if os.path.exists(path):
                         os.replace(path, path + ".kept")
+                    # also what an earlier try renamed and could not move
+                    if os.path.exists(path + ".kept"):
                         shutil.move(path + ".kept", os.path.splitext(self.log.name)[0] + kind)
                     break
                 except PermissionError:

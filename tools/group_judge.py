@@ -308,6 +308,21 @@ def judge(reference, runs):
             else:
                 group.append((folder, steps, about))
         groups.append(group)
+    # What stopped is counted in runs left out for being unfinished too, but a run that is
+    # spoiled, too slow or outside its limit counts neither way (stock_controls.py).
+    abouts = tuple([(f, a) for f, a in x
+                    if a and not grader.behind(a) and not grader.outside_limit(a)] for x in abouts)
+    # ...and only runs that compare at all can say that ours differs
+    flown_alike = [a for x in abouts for _, a in x]
+    for key in grader.ALIKE_RUNS:
+        if key in ("speed", "server"):      # what is judged may be the speed
+            continue
+        values = {str(a.get(key)) for a in flown_alike}
+        if len(values) > 1:
+            return NO_COMPARISON, lines + [f"NO COMPARISON: not the same {key}: "
+                                           + " | ".join(sorted(values))]
+    if any(len({a.get("server") for _, a in x}) > 1 for x in abouts):
+        return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
     stopped = [f for f, a in abouts[1]
                if a.get("server") == "ours" and a.get("server stopped")]
     if stopped:     # no chance in that, whatever the others did
@@ -322,16 +337,6 @@ def judge(reference, runs):
     if not all(groups):
         return NO_COMPARISON, lines + ["NO COMPARISON: a group has no run to judge"]
     every = groups[0] + groups[1]
-    for key in grader.ALIKE_RUNS:
-        if key in ("speed", "server"):      # what is judged may be the speed
-            continue
-        values = {str(a.get(key)) for _, _, a in every}
-        if len(values) > 1:
-            return NO_COMPARISON, lines + [f"NO COMPARISON: not the same {key}: "
-                                           + " | ".join(sorted(values))]
-    if len({a.get("server") for _, _, a in groups[1]}) > 1 or \
-            len({a.get("server") for _, _, a in groups[0]}) > 1:
-        return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
     scene = scenes.find(every[0][2]["scene"])
     reference, judged = ([values_of(s, a, scene, f) for f, s, a in g] for g in groups)
     blind = without_base([[(f, v) for (f, _, _), v in zip(g, values)]
@@ -359,7 +364,7 @@ def judge(reference, runs):
     said = (f"no difference found that {len(judged)} runs would show from "
             f"{shows(len(judged), len(reference))} of {len(judged)} on; "
             if verdict == MATCHED else "")
-    if verdict == MATCHED and ours and abouts[1][0][1].get("server") == "ours":
+    if verdict == MATCHED and ours and groups[1][0][2].get("server") == "ours":
         verdict, said = grader.TO_CONFIRM, "a game crashed; "
     lines.append(f"{verdict}: {said}{counts} from {flown} sittings, {len(found)} values "
                  f"that are not the same in every run, family p {family:.4f}")

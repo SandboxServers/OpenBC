@@ -276,6 +276,17 @@ def test_what_stops():
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
         == NO_COMPARISON
+    # nothing that counts neither way says that ours differs
+    for more in ({"spoiled": "ended by hand"}, {"kept up": False}):
+        assert compare("shields", SHIELDS, cut,
+                       about=about(**{"server stopped": True}, **more)) == NO_COMPARISON, more
+    ran = {"openbc_build": "a", "games crashed": 1, "server": "ours"}
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(record()(1), **ran, **{"kept up": False}), f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke([record()(0), dict(record()(1), **ran)], [folder],
+                                        "a", "b") == stock_controls.TO_CONFIRM
     # a further run of another build that crashed confirms nothing
     ours = {"openbc_build": "a", "games crashed": 1}
     with tempfile.TemporaryDirectory() as folder:

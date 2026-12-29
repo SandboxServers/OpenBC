@@ -58,11 +58,12 @@ def post(store, query, body=b"", encoding=None, **settings):
                     return int(told.get("written_rows", 0))
                 return said
         except urllib.error.HTTPError as error:
-            if error.code == 503 and again:     # a paced relay (tunnel.py) says: not yet
+            why = error.read().decode("utf-8", "replace")
+            # 503: a paced relay (tunnel.py) says not yet. 202: the store has too much at once.
+            if (error.code == 503 or "Code: 202." in why) and again:
                 time.sleep(2)
                 continue
-            raise SystemExit(f"the store refused ({error.code}): "
-                             f"{error.read().decode('utf-8', 'replace')[:800]}")
+            raise SystemExit(f"the store refused ({error.code}): {why[:800]}")
 
 
 def lz4_block(data):

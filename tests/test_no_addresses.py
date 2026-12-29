@@ -55,7 +55,7 @@ def test_the_tree():
     wrong, read = [], 0
     for name in files():
         path = os.path.join(ROOT, name)
-        if name == VENDORED:
+        if name.replace(os.sep, "/") == VENDORED:
             continue
         if not os.path.isfile(path):
             continue
