@@ -34,6 +34,9 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
+# No window minimized, the host's neither: a drawn game that is, does not get on at the
+# main menu (no tick, so no press) and a drawn host does not answer the search for it.
+SHOWN = False
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -144,7 +147,7 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
-                             minimize=self.role == "dedi" or MINIMIZE)
+                             minimize=not SHOWN and (self.role == "dedi" or MINIMIZE))
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
@@ -243,8 +246,17 @@ class StockGame:
         """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
         for name, kind in TRACES.items():
             path = os.path.join(self.folder, name)
-            if os.path.exists(path):
-                shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
+            for wait in range(100):     # the game may not have let go of it yet
+                try:
+                    if os.path.exists(path):
+                        os.replace(path, path + ".kept")
+                        shutil.move(path + ".kept", os.path.splitext(self.log.name)[0] + kind)
+                    break
+                except PermissionError:
+                    if wait == 99:
+                        print(f"kept in the game's folder, still held: {path}")
+                        break
+                    time.sleep(0.2)
 
     def put_back(self):
         """The lines set for this game, as they were; the rest is the game's to write."""
