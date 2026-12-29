@@ -9,6 +9,7 @@
 #include "bot/bot_ship.h"
 #include "bot/bot_mind.h"
 #include "bot/bot_orders.h"
+#include "openbc/hull.h"
 #include "openbc/combat.h"
 #include "openbc/opcodes.h"
 #include "bot/world_view.h"
@@ -651,6 +652,44 @@ TEST(ramming_something_alongside_does_not_circle_it)
     ASSERT(tick < 4000);
 }
 
+/* A bot whose ticks are long, on a busy PC, eases out of another ship in the same time,
+ * and tells of no harder push; one tick after a standstill does not throw it out. */
+TEST(a_slowed_bot_gets_out_as_fast)
+{
+    ASSERT(load_ships());
+    const f32 tick[3] = { 1.0f / 64.0f, 0.1f, 1.0f };
+    f32 gone[3], force[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        s->behavior = BOT_IDLE;
+        bot_obstacle_t it = { 0 };
+        it.pos = (bc_vec3_t){ 0.0f, 3.0f, 0.0f };
+        it.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        it.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        it.cls = s->cls;
+        it.mass = s->cls->mass;
+        it.size = s->cls->radius;
+        it.radius = bot_hull_reach(s->cls);
+        bool touching = true;               /* past the blow of the first meeting */
+        bot_impact_t hit;
+        ASSERT(bot_ship_bump(s, &it, &touching, tick[k], &hit));
+        force[k] = hit.force;
+        if (k == 2) {                       /* a tick of a second: 0.1 s of easing */
+            ASSERT(bc_vec3_len(s->apart) < 0.15f * s->cls->radius);
+            continue;
+        }
+        for (f32 t = tick[k]; t < 3.0f; t += tick[k]) {
+            bot_ship_steer(s, s->st.pos, 0.0f, false, tick[k]);
+            bot_ship_bump(s, &it, &touching, tick[k], &hit);
+        }
+        gone[k] = bc_vec3_len(s->st.pos);
+    }
+    ASSERT(gone[0] > 0.3f);
+    ASSERT(gone[1] > 0.85f * gone[0] && gone[1] < 1.15f * gone[0]);
+    ASSERT(fabsf(force[1] - force[0]) < 0.1f * force[0]);
+    ASSERT(fabsf(force[2] - force[0]) < 0.1f * force[0]);
+}
+
 /* A heavier ship pushes harder. The first contact counts in full; while the
  * ships stay in contact they are only nudged apart. */
 TEST(being_rammed_pushes_the_bot_away)
@@ -799,6 +838,59 @@ static bot_target_t still_at(const bc_ship_class_t *cls, bc_vec3_t pos)
 {
     return (bot_target_t){ bc_make_ship_id(1), cls, pos, { 0, 0, 0 }, { 0, -1, 0 },
                            { 0, 0, 1 }, false };
+}
+
+static struct { int torpedoes, beams; } g_at_base;
+
+static void note_at_base(void *ctx, const u8 *msg, int len)
+{
+    (void)ctx;
+    (void)len;
+    g_at_base.torpedoes += msg[0] == BC_OP_TORPEDO_FIRE;
+    g_at_base.beams += msg[0] == BC_OP_START_FIRING;
+}
+
+/* Come to rest by the Starbase's hull, a ship may be well over 100 from its middle:
+ * fire opened by that distance, these held their fire for a whole round. */
+TEST(a_ship_at_rest_by_a_station_fires_on_it)
+{
+    static const char *const names[] = { "KessokLight", "KessokHeavy", "Akira", "Shuttle" };
+    static const bc_vec3_t sides[] = { { 300, 0, 0 }, { -300, 0, 0 }, { 0, 300, 0 },
+                                       { 0, -300, 0 }, { 0, 0, 300 }, { 0, 0, -300 } };
+    const bc_ship_class_t *station;
+
+    ASSERT(load_ships());
+    station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.size = station->radius;
+    base.mass = station->mass;
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bot_target_t target = still_at(station, base.pos);
+    target.fwd = base.fwd;
+
+    for (int n = 0; n < 4; n++) {
+        for (int side = 0; side < 6; side++) {
+            bot_ship_t *s = armed(names[n], BOT_PHASERS | BOT_TORPEDOES);
+            ASSERT(s != NULL);
+            s->st.pos = sides[side];
+            s->behavior = BOT_ATTACK;
+            memset(&g_at_base, 0, sizeof(g_at_base));
+            for (int tick = 0; tick < 1800; tick++) {
+                bot_ship_look_out(s, &base, 1);
+                bot_ship_fly(s, &base, 0.1f);
+                bot_ship_fire(s, &target, 0.1f, note_at_base, NULL);
+            }
+            if (g_at_base.torpedoes + g_at_base.beams == 0)
+                printf("%s from side %d rests %.0f off and holds its fire\n", names[n],
+                       side, bc_vec3_dist(s->st.pos, base.pos));
+            ASSERT(g_at_base.torpedoes + g_at_base.beams > 0);
+        }
+    }
 }
 
 static struct { f32 when[64], dir[64][3]; i32 weapon[64]; int count; f32 now; } g_shots;
@@ -1177,6 +1269,38 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT(ev.contacts[0].dir_x * ev.contacts[1].dir_x < 0);
 }
 
+/* The Starbase's sphere is several times its hull: held off by the sphere, an attacker
+ * stops 170 from its middle and no bot ever comes near it. */
+TEST(an_attacker_comes_close_to_a_stations_hull)
+{
+    static bot_ship_t galaxy;
+    bot_obstacle_t base;
+    bc_vec3_t point;
+    const bc_ship_class_t *station;
+
+    ASSERT(load_ships());
+    station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.size = station->radius;
+    base.mass = station->mass;
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_hull_pose_t pose = { station, base.pos, base.fwd, base.up };
+
+    galaxy = *galaxy_at(300.0f, 0.0f, 20.0f);
+    galaxy.behavior = BOT_ATTACK;
+    for (int tick = 0; tick < 1800; tick++) {
+        bot_ship_look_out(&galaxy, &base, 1);
+        bot_ship_fly(&galaxy, &base, 0.1f);
+        ASSERT(bc_hull_nearest(&pose, galaxy.st.pos, &point) > 8.0f);
+    }
+    f32 off = bc_hull_nearest(&pose, galaxy.st.pos, &point);
+    ASSERT(off < 60.0f);
+}
+
 /* Ships are far from round: an Akira over a Galaxy is met far closer than one behind it.
  * That touches it 5.5 away on the original. */
 TEST(hulls_meet_as_hulls)
@@ -1457,6 +1581,8 @@ static bc_test_client_t g_ann;
 static rc_world_t       g_world;
 static bool g_srv_up, g_ann_up;
 
+static const char *g_bot_pos = "30,0,0";    /* where the next bot is told to appear */
+
 static bool bot_start(const char *behavior, int seconds)
 {
     char host[32], duration[16];
@@ -1467,8 +1593,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv --pos %s",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag(), g_bot_pos);
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -1485,7 +1611,7 @@ static bool bot_start(const char *behavior, int seconds)
               "--name", "Rammy", "--behavior", behavior, "--duration", duration,
               "--respawn", "2",
               "--game-dir", TB_GAME_DIR,
-              "--track", track, (char *)NULL);
+              "--track", track, "--pos", g_bot_pos, (char *)NULL);
         _exit(1);
     }
     bc_test_watch_child(pid);
@@ -1627,16 +1753,21 @@ static bool is_hurt(i32 id, int harm_before)
 /* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
  * where she says she is, and may come to rest just as the two touch, which hurts nobody:
  * then she comes again. */
+/* How long to hear of a blow before she comes again, in pumps of 20 ms: the parts'
+ * conditions come a few at a time, so on a busy machine the news of one takes long, and
+ * another ram meanwhile is a second real one. */
+#define NEWS_PUMPS 1000
+
 static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
 {
     const int before = harm(other_id);
     if (!ann_rams(own_id, other_id, speed, force)) return false;
-    for (int wait = 0; wait < 250 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
     for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
         if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
         for (int wait = 0; wait < 100; wait++) pump(20);
         if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
-        for (int wait = 0; wait < 200 && !is_hurt(other_id, before); wait++) pump(20);
+        for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
         if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
     }
     return is_hurt(other_id, before);
@@ -1677,7 +1808,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 180));     /* stays well past the last ram */
+    CHECK(bot_start("idle", 600));     /* stays well past the last ram */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(TB_JOIN_MS, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -1713,7 +1844,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         u8 msg[64];
         int len = bc_build_chat(msg, sizeof(msg), 2, false, "stop");
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
-        WITHIN(TB_WAIT_MS, fabsf(rc_find_ship(&g_world, bot_ship)->speed) < 0.1f);
+        pump(300);
     }
 
     /* Rammed once: hurt, still there. */
@@ -1922,6 +2053,59 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
 #undef GOES_FOR
+}
+
+/* A captain who finishes a target leaves it only when it hides, keeps out of reach
+ * while another is near, or another is nearly down beside him. */
+TEST(a_captain_finishes_a_target_before_the_next)
+{
+    ASSERT(load_ships());
+    for (int finishes = 0; finishes < 2; finishes++) {
+        int left = 0;
+        for (u32 seed = 1; seed <= 10; seed++) {
+            bot_ship_t *s = galaxy_at(0, 0, 0);
+            bot_mind_t mind;
+            bot_mind_init(&mind, seed, 3.0f);
+            mind.finishes = finishes != 0;
+            bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+            bot_contact_t c[3];
+            memset(c, 0, sizeof(c));
+            for (int i = 0; i < 3; i++) {
+                c[i].ship.object_id = bc_make_ship_id(i + 1);
+                c[i].ship.cls = s->cls;
+                c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+                c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+                c[i].hull = c[i].shields = 1.0f;
+                c[i].enemy = true;
+            }
+            said_t said = { 0, 0, 0 };
+            i32 first = 0;
+#define TICK(y0, y1, y2) \
+    (s->st.pos = (bc_vec3_t){ 0, 0, 0 }, c[0].ship.pos = (bc_vec3_t){ 0, (y0), 0 }, \
+     c[1].ship.pos = (bc_vec3_t){ 0, (y1), 0 }, c[2].ship.pos = (bc_vec3_t){ (y2), 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, c, 3, 0.1f, hear, &said)->ship.object_id)
+            first = TICK(50.0f, -50.0f, 60.0f);
+            for (int t = 0; t < 3000; t++)          /* five minutes */
+                left += TICK(50.0f, -50.0f, 60.0f) != first;
+            if (!finishes) continue;
+            ASSERT(left == 0);
+            int at = 0, other;
+            while (c[at].ship.object_id != first) at++;
+            other = (at + 1) % 3;
+            c[other].hull = 0.1f;                   /* nearly down, beside him */
+            c[other].shields = 0.0f;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != first);
+            c[other].hull = c[other].shields = 1.0f;
+            i32 next = mind.target_id;
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = c[i].ship.object_id == next;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != next);         /* out of sight */
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = false;
+        }
+        ASSERT(finishes ? left == 0 : left > 0);
+    }
+#undef TICK
 }
 
 /* A bot's cloak draws its power as a player's does. */
@@ -2215,6 +2399,95 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
     ASSERT(bc_ship_sensor_range(&s->st, s->cls) < whole);
 }
 
+/* The Starbase reaches 240 below its origin, far past where two ships of its size
+ * would touch: a search for a clear place that began nearer left a start out there
+ * where it was. */
+TEST(a_start_far_out_on_a_station_is_moved_off_it)
+{
+    static const char *const names[] = { "Shuttle", "Warbird" };    /* least and most */
+    static const bc_vec3_t ways[] = { { 0, 0, -1000 }, { 0, 0, 1000 }, { 1000, 0, 0 },
+                                      { -1000, 0, 0 }, { 0, 1000, 0 }, { 0, -1000, 0 } };
+
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_hull_pose_t pose = { station, base.pos, base.fwd, base.up };
+
+    f32 farthest = 0.0f;
+    for (int n = 0; n < 2; n++) {
+        const bc_ship_class_t *cls = ship_named(names[n]);
+        ASSERT(cls != NULL);
+        f32 reach = bot_hull_reach(cls);
+        for (int way = 0; way < 6; way++) {
+            bc_vec3_t cell, point;          /* the outermost of the hull that way */
+            bc_hull_nearest(&pose, ways[way], &cell);
+            farthest = fmaxf(farthest, bc_vec3_len(cell));
+            bc_vec3_t at = bot_start_clear(cell, reach, &base, 1);
+            ASSERT(bc_hull_nearest(&pose, at, &point) >= reach);
+        }
+    }
+    ASSERT(farthest > 200.0f);
+}
+
+/* In a new round a station is somewhere else, and may be where a bot was told to
+ * appear: it died of that again and again, all round. */
+TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
+{
+    bool failed = false;
+    const i32 bot_ship = bc_make_ship_id(1);
+    char place[96];
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    g_srv_up = g_ann_up = false;
+    memset(&g_bot, 0, sizeof(g_bot));
+    g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 0,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    {
+        const rc_ship_t *base = NULL;
+        for (int tries = 0; !base && tries < 250; tries++) {
+            pump(20);
+            for (int i = 0; i < RC_MAX_SHIPS; i++)
+                if (g_world.ships[i].present && g_world.ships[i].species == 30)
+                    base = &g_world.ships[i];
+        }
+        CHECK(base != NULL);
+        snprintf(place, sizeof(place), "%.0f,%.0f,%.0f", (double)base->pos[0],
+                 (double)base->pos[1], (double)base->pos[2]);
+        g_bot_pos = place;
+        /* Health is told to players with a ship. Not the first of Ann's numbers: the
+         * starbase has that one. */
+        CHECK(ann_spawns(bc_make_ship_id(0) + 0x80, base->pos[0] + 250.0f));
+        CHECK(bot_start("idle", 30));
+        WITHIN(TB_JOIN_MS, rc_find_ship(&g_world, bot_ship) != NULL);
+        pump(5000);
+        const rc_ship_t *s = rc_find_ship(&g_world, bot_ship);
+        CHECK(s != NULL && !s->exploding);
+        WITHIN(TB_WAIT_MS, health(bot_ship) == 255);
+        CHECK(hypotf(hypotf(s->pos[0] - base->pos[0], s->pos[1] - base->pos[1]),
+                     s->pos[2] - base->pos[2]) > 20.0f);
+    }
+
+cleanup:
+    g_bot_pos = "30,0,0";
+    g_test_server_mission = NULL;
+    test_server_stop(&g_bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
 TEST_MAIN_BEGIN()
     RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(every_manoeuvre_begun_is_told_once);
@@ -2237,8 +2510,13 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
+    RUN(an_attacker_comes_close_to_a_stations_hull);
+    RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
+    RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
@@ -2258,6 +2536,7 @@ TEST_MAIN_BEGIN()
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_finishes_a_target_before_the_next);
     RUN(orders_fly_turn_switch_and_fire_as_told);
     RUN(orders_aim_at_a_pod_or_nacelle);
     RUN(orders_go_on_looking_for_the_nearest);

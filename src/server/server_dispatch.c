@@ -1417,8 +1417,9 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
     if (!cls) return;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
         if (hits[bank] <= 0.0f) continue;
-        bc_vec3_t from = bc_combat_bank_position(shooter, cls, bank);
         bc_vec3_t aim = shooter->phaser_aim;
+        bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank, bc_combat_ship_to_world(
+            &g_peers.peers[target_slot].ship, aim));
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
         TEL("phaser.damage", shooter_slot, TEL_OTHER(slot), TEL_N("bank", bank),
             TEL_N("wanted", target_slot), TEL_N("damage", hits[bank]),
@@ -2050,18 +2051,18 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     if (!cls->can_cloak || !ship->alive) return;
 
     if (su->cloaked != ship->cloak_said) {
+        bool never_began = false;
         if (!su->cloaked) {
-            bc_cloak_stop(ship);
-            ship->cloak_waiting = false;
+            never_began = !bc_cloak_cancel(ship);
         } else if (bc_cloak_disabled(ship, cls)) {
             /* The owner's bit is the device's switch, which goes on whatever its state.
              * As on the original: the others are told, the shields stay as they are,
              * and the ship cloaks once the device is repaired (bc_cloak_resume). */
             ship->cloak_requested = ship->cloak_said = ship->cloak_waiting = true;
+            ship->cloak_began = false;
             announce_switch(system_of_type(ship, cls, "cloak"), true);
             return;
-        } else if (!bc_cloak_start(ship, cls)) {
-            /* Still decloaking. */
+        } else if (!bc_cloak_ask(ship, cls)) {
             LOG_DEBUG("game", "slot=%d cloak refused (state=%d)",
                       peer_slot, ship->cloak_state);
             return;
@@ -2069,7 +2070,9 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
         ship->cloak_requested = ship->cloak_said = su->cloaked;
         announce_switch(system_of_type(ship, cls, "cloak"), su->cloaked);
         /* Back already if the server saw the cloak end before the owner said so. */
-        if (su->cloaked || bc_cloak_shields_active(ship))
+        /* A cloak still to start switches them off when it does (main loop). */
+        if (su->cloaked ? !ship->cloak_pending
+                        : !never_began && bc_cloak_shields_active(ship))
             bc_cloak_switches_shields(ship, cls, !su->cloaked);
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");

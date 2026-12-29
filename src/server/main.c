@@ -1156,6 +1156,8 @@ int main(int argc, char **argv)
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
                     bool shielded = bc_cloak_shields_active(&p->ship);
+                    if (bc_cloak_device_tick(&p->ship, cls, dt))
+                        bc_cloak_switches_shields(&p->ship, cls, false);
                     bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
                                  /* dt */ dt);
                     if (bc_cloak_resume(&p->ship, cls))
@@ -1322,6 +1324,9 @@ int main(int argc, char **argv)
             bc_stel_part("us.tell");
             u32 gap = now - last_tick;
             last_tick = now;
+            /* That the server stood still, whatever it then sent: tests read this. */
+            if (gap > 3u * BC_TICK_MS)
+                LOG_DEBUG("tick", "Late tick: %u ms after the one before", (unsigned)gap);
 
             u64 took = bc_us_now() - began;
             /* Waiting on the disk, on another program, or working? */

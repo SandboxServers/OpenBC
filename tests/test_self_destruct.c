@@ -7,6 +7,7 @@
 #include "bot/world_view.h"
 #include "ship_systems.h"
 
+#include <stdlib.h>
 #include <math.h>
 #include <string.h>
 
@@ -692,7 +693,9 @@ static int leavers_kill(u16 port, int back)
     CHECK(score > 0);
     /* All they did counts, the last hit too, though who is back has no ship yet. */
     if (back == STAYS_AWAY) g_whole_score = score;
-    CHECK(score == g_whole_score);
+    /* A server held up between two hits gives the shields a little longer to charge, and
+     * the score a few points more or less; a hit that did not count is a tenth of it. */
+    CHECK(abs((int)(score - g_whole_score)) <= g_whole_score * 3 / 100);
     CHECK(extra == 0);
     if (back == BACK_AFTERWARDS) {
         static i32 told[16];

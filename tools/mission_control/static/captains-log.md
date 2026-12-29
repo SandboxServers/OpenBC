@@ -677,15 +677,32 @@ If you run a server: a wrong setting is now refused with a message that says whi
 
 > Known and still open: a ship that's rammed and then shot at is lost later here than on the original in 11 of 16 fights; there it's 3 of 12. The finer hulls brought us closer, not all the way. And in one scene with a ship that has just decloaked, a tractor beam takes less harm here than it should.
 
-## pr 245 | open | 2026-12-29T13:37Z | Parting shots
+## pr 245 | merged | 2026-12-29T15:40Z | Parting shots
 = Hits reach the systems behind the hull as in the original, and a torpedo still earns you the kill if you leave before it lands.
 
-Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands and the kill is yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
+Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands, even with no new ship yet, and the kill and its points are yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
 
 Last time we admitted that a tractor beam got off too lightly on a ship that had just decloaked. Our finer hulls were to blame: hits were ending at a point too deep inside the ship. Now a hit ends where we measured the hull, and that tractor beam suffers exactly as much as it does in the original.
 
-The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you.
+The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you. Their cloak runs on real power now, too. When that runs out they appear in front of everybody, and fight on.
+
+If you run a server on a busy Windows machine: when it stops, it no longer loses the last lines of its black box.
+
+> A near miss, for honesty's sake: the first version of the new hit point could put a hit beside the hull, and about one torpedo in forty would have flown through the starbase without a scratch. The review caught it before anybody had to play it.
 
 > The night watch compared 79 scenes with the original. 50 matched. Six came out different, and in two of those the culprit was our own test. It's humbling to put the exam on trial and find it guilty.
 
 > Known and still open: phasers here fire from the middle of their arc, not from the point that faces the target. We found it while testing this one, and the fix comes next. And a ship that's rammed and then shot at is still lost later here: in 9 of 12 fights with this change, against 3 of 12 on the original.
+
+## pr 246 | open | 2026-12-29T17:21Z | Shields linger
+= Phaser beams start at the point of the bank that faces the target, and a cloaking ship's shields hold for a moment longer.
+
+Look closely the next time you fire. A phaser bank is a long strip, and the beam should leave it at the spot nearest your target. Ours always left from the middle, like a gunner who refuses to walk. The gunner now walks. How hard a phaser hits depends on the distance, so the damage changes a little with it.
+
+Then there's the oldest trick in the book: catch them as they cloak. Until now the shields were gone the instant somebody touched the switch. As we read the original, the shield generator works in beats, and weapons only notice at the next one. So shields that go down, by cloaking, at green alert or by hand, hold for a moment, on our server never more than about two thirds of a second. Shields that come up need that moment as well. Raise them early.
+
+The computer pilots had a rough week. Some would bump into another ship on a busy PC and grind against it until nothing was left. Some reached the starbase and just hung there without firing a shot, like tourists. And now and then one could appear inside the station. All three are cured. They let go, they attack, and they arrive outside.
+
+> We flew the cloak against the original, and we're about halfway there. From the switch to the first damage on the hull takes 0.97 seconds on the original, on average. Here it was 0.24 before this change, and it's 0.54 now. So shields do linger, but not yet long enough. We're still looking for the rest.
+
+> Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.

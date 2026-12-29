@@ -36,8 +36,11 @@ HELPER = ("openbc-play.exe", "openbc-clock.dll")
 PRIORITY = -10
 
 
-def wanted(plan):
-    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper}."""
+def wanted(plan, starts=()):
+    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper, capture,
+    system, starts}. system: what a machine's system has to begin with, ours and originals
+    alike.  starts: the scene is one of those named, whose every game is to begin its clock
+    at a place of its own (stock_lab.clock_start): flown with the built helper, which can."""
     out = []
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
@@ -45,7 +48,8 @@ def wanted(plan):
             out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
                      "drawn": bool(job["drawn"]),
                      "pilot": with_.get("pilot") or REFERENCE_PILOT,
-                     "helper": with_.get("helper"),
+                     "helper": None if job["scene"] in starts else with_.get("helper"),
+                     "starts": job["scene"] in starts, "system": job.get("system"),
                      # originals flown with the packet capture: ours has to be, too
                      "capture": str(with_.get("capture")) == "True"} for _ in range(count)]
     return out
@@ -69,6 +73,19 @@ def found(store, names, mark, digest):
             if all(map(os.path.exists, paths)) and digest(*paths) == mark:
                 return paths
     return None
+
+
+def helper_line(job, starts, has):
+    """What a dry run says of the helper a scene of the plan would fly; has(mark): the farm
+    has the helper of that mark."""
+    mark = (job.get("fly with") or {}).get("helper")
+    if job["scene"] in starts:
+        return "the built one, each game's clock starting at a place of its own"
+    if not mark:
+        return "the built one"
+    if has(mark):
+        return f"{mark}, which the farm has"
+    return f"{mark} NOT ON THE FARM: the built one, unless it is that one, and originals added"
 
 
 def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
@@ -206,9 +223,18 @@ def round_of(a, commit):
                    cwd=a.evidence, check=True)
     with open(plan_file, encoding="utf-8") as f:
         plan = json.load(f)
-    runs = wanted(plan)
+    starts = set(filter(None, a.starts.split(",")))
+    unknown = starts - {job["scene"] for job in plan["jobs"]}
+    if unknown:
+        raise SystemExit(f"--starts: the plan has no {', '.join(sorted(unknown))}")
+    runs = wanted(plan, starts)
     if a.plan:
+        sys.path.insert(0, os.path.dirname(HERE))
+        digest = importlib.import_module("stock_controls").digest
+        store = wire.Store(os.path.join(a.state, "store"))
         for job in plan["jobs"]:
+            print(job["scene"], "helper:", helper_line(
+                job, starts, lambda mark: found(store, HELPER, mark, digest)))
             print(job["scene"], job["ours"], "ours", job["originals"], "original, speed",
                   job["speed"], "drawn" if job["drawn"] else "", job.get("fly with"))
         print(len(runs), "runs, before originals for helpers the farm does not have")
@@ -258,24 +284,32 @@ def round_of(a, commit):
                 text = f.read()
         with open(pilot_file, "wb") as f:
             f.write(text)
-        folder = os.path.join(kept, f"bin-{n}")
-        shutil.rmtree(folder, ignore_errors=True)
-        shutil.copytree(programs, folder)
-        for source, name in zip(helper_of(helper) if helper else [], HELPER):
-            shutil.copyfile(source, os.path.join(folder, name))
-        if capture:     # stock_lab's switch: a file among the programs
-            os.makedirs(os.path.join(folder, "data"), exist_ok=True)
-            open(os.path.join(folder, "data", "capture.on"), "w").close()
-        marks = farm.register(a.state, argparse.Namespace(bin=folder))
-        for speed, drawn in sorted({(x["speed"], x["drawn"]) for x in some}):
-            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(
-                (x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)), 1)]
-            made = farm.make_jobs(f"r-{c7}-{n}-x{speed}{'d' if drawn else ''}-", words, out,
-                                  marks, f"main {c7}", speed, draw=drawn, owner="renew",
-                                  priority=a.priority)
-            for record in made:
-                record["new_pilot"] = True      # held against runs flown with this pilot
-            records += made
+        for drawn_starts in sorted({x["starts"] for x in some}):
+            part = [x for x in some if x["starts"] == drawn_starts]
+            tag = f"{n}s" if drawn_starts else str(n)
+            folder = os.path.join(kept, f"bin-{tag}")
+            shutil.rmtree(folder, ignore_errors=True)
+            shutil.copytree(programs, folder)
+            for source, name in zip(helper_of(helper) if helper else [], HELPER):
+                shutil.copyfile(source, os.path.join(folder, name))
+            if capture:     # stock_lab's switch: a file among the programs
+                os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+                open(os.path.join(folder, "data", "capture.on"), "w").close()
+            if drawn_starts:    # another of its switches
+                os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+                open(os.path.join(folder, "data", "start.draw"), "w").close()
+            marks = farm.register(a.state, argparse.Namespace(bin=folder))
+            for speed, drawn in sorted({(x["speed"], x["drawn"]) for x in part}):
+                alike = [x for x in part if (x["speed"], x["drawn"]) == (speed, drawn)]
+                words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(alike, 1)]
+                made = farm.make_jobs(f"r-{c7}-{tag}-x{speed}{'d' if drawn else ''}-", words, out,
+                                      marks, f"main {c7}", speed, draw=drawn, owner="renew",
+                                      priority=a.priority)
+                for record, run in zip(made, alike, strict=True):
+                    record["new_pilot"] = True      # held against runs flown with this pilot
+                    if run.get("system"):
+                        record["system"] = run["system"]
+                records += made
     if a.tapped:        # not under out: these are no evidence for the judge
         one = found(store, (PILOT,), REFERENCE_PILOT, stock_controls.digest)
         with open(one[0], "rb") as f:
@@ -318,6 +352,8 @@ def main(argv=None):
     ap.add_argument("--slots", type=int, default=8)
     ap.add_argument("--priority", type=int, default=PRIORITY, help="of the round's jobs")
     ap.add_argument("--tools", help="a commit whose tools/ and scenes fly it, not COMMIT's")
+    ap.add_argument("--starts", default="", metavar="SCENE,...",
+                    help="scenes whose every game begins its clock at a place of its own")
     ap.add_argument("--add", action="append", default=[], metavar="SCENE:OURS[:ORIGINALS]",
                     help="a scene to fly besides those the evidence tool names")
     ap.add_argument("--records", help="the commit whose records the evidence tool reads")

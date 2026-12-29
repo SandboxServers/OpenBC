@@ -18,6 +18,15 @@ are on disk already. In mission control it is the tab "Still true?" (`view.py`).
 | old | code in an area the check judges differs. Not wrong: not confirmed on this build |
 | unknown | the record names no build that can be told |
 
+## Many originals, many runs of ours
+
+A run of ours is held against every like original on disk. Each run can pass while ours as a
+whole lie elsewhere than the original: where 12 originals or more are like it, the `note`
+column of `renewals.tsv` names the numbers in which all runs of ours of the round lie at one
+end of them (by chance about one reading in thirty; no verdict). Where 12 runs of ours of
+builds as good as the renewed one are on file, `judge` also runs `set_judge.py` over both
+sets, prints its word and keeps what it said in `set-SCENE.txt` beside the runs.
+
 ## How fine a match can see
 
 A match by n pairs of runs has seen n games. A difference that shows in a share p of games

@@ -796,6 +796,8 @@ def run(a):
                 print(f"OUTSIDE ITS LIMIT: {why}")
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
+        if stock_lab.STARTS:    # what repeats the run, see stock_lab.clock_start
+            about["game start ms"] = stock_lab.STARTS
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:
@@ -2163,10 +2165,14 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
               "judge this scene with group_judge.py")
     # What each screen saw over the whole run, not only at the end of a step. It can
     # only take a match away.
+    left = []
     unlike = world_check.against_originals(names[:-1], names[-1],
                                            list(present(scene, True)),
                                            about[0].get("other") == "bot",
-                                           world_check.kinds_of(scene))
+                                           world_check.kinds_of(scene), left)
+    if left:
+        print(f"note: left out of the world check: {len(left)} of {len(names) - 1} runs of "
+              "the original, whose records have a gap: " + "; ".join(why[0] for _, why in left))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE

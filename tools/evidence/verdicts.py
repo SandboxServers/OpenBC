@@ -62,7 +62,8 @@ def fineness(pairs):
 
 
 def judged_areas(check):
-    return areas.GROUPS.get(check['group'], ['*'])
+    group = areas.GROUPS.get(check['group'], ['*'])
+    return group + [a for a in areas.CHECKS.get(check.get('id'), []) if a not in group]
 
 
 def brief(changes, subjects):

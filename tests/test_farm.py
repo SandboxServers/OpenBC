@@ -1138,6 +1138,8 @@ def test_lab_roots():
         for _ in range(3):
             w.space_starts(stop)
         assert time.monotonic() - began >= 0.55
+        w.config["lab_roots"] = ["drive"]       # a runner works from another folder
+        assert w.home(40) == w.path("drive") and os.path.isabs(w.homes()[1])
         w.config["lab_roots"] = []
         assert w.lab_folder(40) == w.path("labs", "stock-lab40")
 
@@ -1198,6 +1200,95 @@ def test_weighted_seats_and_caps():
         r.farm.machines["attic"] = {"info": {"system": "Windows-2019Server"}}
         assert r.farm.cannot_start("attic", {"programs": mark})
         assert not r.farm.cannot_start("attic", {"programs": mark, "runner": "bots"})
+
+
+def test_small_machine_flies_fast():
+    """One seat, or a cap of one, still takes a fight at speed when nothing else flies."""
+    for caps in ({}, {"kitchen": {"undrawn": 1}}):
+        with Round() as r:
+            folder, _ = r.join()
+            r.submit({"speed": 2}, {"speed": 2, "scene": "arcs"})
+            wire.write_json(os.path.join(r.state, "caps.json"), caps)
+            said = {"fields": wire.FIELDS, "free": 2 if not caps else 8, "running": []}
+            first = r.farm.poll("kitchen", said)["jobs"]
+            assert len(first) == 1, (caps, first)
+            said["running"] = [first[0]["id"]]
+            r.submit({"draw": True, "scene": "ram"}, tag="d")
+            said["free drawn"] = 2
+            assert not r.farm.poll("kitchen", said)["jobs"], "nothing beside it, drawn either"
+
+
+def test_no_seat_by_caps_or_pause_is_told():
+    """A job only kept from flying by a cap of 0, or by a machine that says it is paused,
+    says so."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        assert not r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {"paused": "cannot fly: no game"}
+        assert "paused" in r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {}
+        wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 0}})
+        assert "caps.json" in r.farm.stuck(record)
+
+
+def test_stuck_jobs_are_told():
+    """A job no machine will take says why: in the status, and to whoever hands it in. A
+    wish for a system is one such reason, and full seats are none."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={"system": "Windows-11-10"})
+        r.submit({}, {"scene": "arcs"}, tag="a")
+        r.submit({"scene": "ram"}, tag="b")
+        r.farm.take_in()
+        assert not r.farm.status()["stuck"]
+        records = list(r.farm.queue.values())
+        farm.wish_system(records[2:], "Windows-10")
+        assert not r.farm.next_for("kitchen", fields=wire.FIELDS) is records[2]
+        old = r.farm.store.add({"openbc-clock.dll": b"MZ old"})
+        for record in records[:2]:
+            record["job"]["programs"] = old
+        status = r.farm.status()
+        said = {(s["owner"], s["jobs"]): s["why"] for s in status["stuck"]}
+        assert "1079ac0" in said["a", 2] and "wants Windows-10" in said["b", 1], said
+        wire.write_json(os.path.join(r.state, "status.json"), status)
+        found = farm.never_flown(r.state, {x["job"]["id"] for x in records}, patience=0)
+        assert sorted(found.values()) == [1, 2], found
+        r.farm.machines["kitchen"]["info"] = {"system": "Windows-10-10"}
+        assert [s["owner"] for s in r.farm.status()["stuck"]] == ["a"]
+        r.farm.machines["kitchen"]["heard"] = 0
+        r.farm.started = 0
+        assert "not heard from" in r.farm.stuck(records[2])
+
+
+def test_renewal_names_the_system():
+    """A scene whose plan names a system has that on each of its runs."""
+    job = {"scene": "ram", "speed": 1, "drawn": False, "ours": 1, "originals": 1}
+    assert [x["system"] for x in renew.wanted({"jobs": [{**job, "system": "Windows-10-"}]})] \
+        == ["Windows-10-"] * 2
+    assert renew.wanted({"jobs": [job]})[0]["system"] is None
+
+
+def test_renewal_draws_starts():
+    """A scene named for drawn clock starts flies the built helper, the others theirs."""
+    job = {"speed": 1, "drawn": False, "ours": 1, "originals": 1,
+           "fly with": {"helper": "had"}}
+    runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
+                        {"mates"})
+    assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
+        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+
+
+def test_dry_run_names_each_helper():
+    """A dry run says which helper a scene flies, and where the farm lacks it."""
+    job = {"scene": "ram", "fly with": {"helper": "had"}}
+    assert renew.helper_line(job, set(), lambda mark: True) == "had, which the farm has"
+    assert "NOT ON THE FARM" in renew.helper_line(job, set(), lambda mark: False)
+    assert renew.helper_line(job, {"ram"}, lambda mark: True).startswith("the built one")
+    assert renew.helper_line({"scene": "mates", "fly with": {}}, set(), None) == "the built one"
 
 
 def test_desktop_script_order():

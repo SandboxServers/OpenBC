@@ -104,6 +104,16 @@ function seatsOf(m) {
 const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
 // A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
 const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
+// Waiting fights that no machine takes as things are, by cause; the scheduler's own words are folded below.
+const STUCK = [[/^waits: /, 'waiting for proof that their scene comes out the same without a picture'], [/^only .* could take it/, 'waiting for a machine that is paused or silent'],
+  [/^(no machine takes it|for .* not joined)/, 'no machine takes them as things are', 'bad'], [/^/, 'held back']];
+function stuckLines(list) {
+  if (!list.length) return '';
+  const n = l => l.reduce((sum, s) => sum + s.jobs, 0), by = STUCK.map(() => []), why = {};
+  for (const s of list) { by[STUCK.findIndex(k => k[0].test(s.why))].push(s); (why[s.why] ||= []).push(s); }
+  return det('cap-stuck', 'note', `${n(list)} waiting fight${n(list) === 1 ? '' : 's'} can't start right now`, by.map((l, i) => l.length ? `<p class="${STUCK[i][2] || ''}"><b class="num">${n(l)}</b> ${STUCK[i][1]}</p>` : '').join('')
+    + Object.entries(why).map(([w, l]) => `<p class="dim">${esc(w)}: ${l.map(s => `${esc(s.jobs)} of ${esc(s.owner)}`).join(', ')}</p>`).join(''));
+}
 function capPanel() {
   const f = S.flights;
   if (!f) return panel('p-cap', 'Test capacity', 'flights', '<p class="quiet">Not read yet.</p>');
@@ -129,6 +139,7 @@ function capPanel() {
     body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
   }
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
+  body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
   if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
