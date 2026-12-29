@@ -79,11 +79,16 @@ def answering():
                 "browser again": {"numplayers": "1", "player_0": "Alpha"}})
     check("two answered runs alike", differences(dict(run), dict(run)) == [])
     check("one wrote the file", differences(run, {**run, "file written": True}))
-    for what in ("dialog", "file written", "again said"):
+    for what in ("change", "dialog", "file written", "again said"):
         less = {k: v for k, v in run.items() if k != what}
         check(f"{what} gone from both is not passed", differences(less, dict(less)))
     none = {**run, "shown": False}
     check("no box on either side is not passed", differences(none, dict(none)))
+    gone = {**run, "shown again": False, "again said": []}
+    check("nothing on either side of coming again is not passed",
+          differences(gone, dict(gone)))
+    flew = {**gone, "again said": [[1.0, "state", "flying"]]}
+    check("one who came again and flew is", differences(flew, dict(flew)) == [])
 
 
 def sending():
