@@ -802,6 +802,59 @@ static bot_target_t still_at(const bc_ship_class_t *cls, bc_vec3_t pos)
                            { 0, 0, 1 }, false };
 }
 
+static struct { int torpedoes, beams; } g_at_base;
+
+static void note_at_base(void *ctx, const u8 *msg, int len)
+{
+    (void)ctx;
+    (void)len;
+    g_at_base.torpedoes += msg[0] == BC_OP_TORPEDO_FIRE;
+    g_at_base.beams += msg[0] == BC_OP_START_FIRING;
+}
+
+/* Come to rest by the Starbase's hull, a ship may be well over 100 from its middle:
+ * fire opened by that distance, these held their fire for a whole round. */
+TEST(a_ship_at_rest_by_a_station_fires_on_it)
+{
+    static const char *const names[] = { "KessokLight", "KessokHeavy", "Akira", "Shuttle" };
+    static const bc_vec3_t sides[] = { { 300, 0, 0 }, { -300, 0, 0 }, { 0, 300, 0 },
+                                       { 0, -300, 0 }, { 0, 0, 300 }, { 0, 0, -300 } };
+    const bc_ship_class_t *station;
+
+    ASSERT(load_ships());
+    station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.size = station->radius;
+    base.mass = station->mass;
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bot_target_t target = still_at(station, base.pos);
+    target.fwd = base.fwd;
+
+    for (int n = 0; n < 4; n++) {
+        for (int side = 0; side < 6; side++) {
+            bot_ship_t *s = armed(names[n], BOT_PHASERS | BOT_TORPEDOES);
+            ASSERT(s != NULL);
+            s->st.pos = sides[side];
+            s->behavior = BOT_ATTACK;
+            memset(&g_at_base, 0, sizeof(g_at_base));
+            for (int tick = 0; tick < 1800; tick++) {
+                bot_ship_look_out(s, &base, 1);
+                bot_ship_fly(s, &base, 0.1f);
+                bot_ship_fire(s, &target, 0.1f, note_at_base, NULL);
+            }
+            if (g_at_base.torpedoes + g_at_base.beams == 0)
+                printf("%s from side %d rests %.0f off and holds its fire\n", names[n],
+                       side, bc_vec3_dist(s->st.pos, base.pos));
+            ASSERT(g_at_base.torpedoes + g_at_base.beams > 0);
+        }
+    }
+}
+
 static struct { f32 when[64], dir[64][3]; i32 weapon[64]; int count; f32 now; } g_shots;
 
 static void note_shot(void *ctx, const u8 *msg, int len)
@@ -2273,6 +2326,7 @@ TEST_MAIN_BEGIN()
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
+    RUN(a_ship_at_rest_by_a_station_fires_on_it);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);

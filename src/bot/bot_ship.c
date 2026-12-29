@@ -595,6 +595,16 @@ static void emit_firing(i32 group, const bot_target_t *target, int sub,
     if (ok) emit(ctx, msg, (int)b.pos);
 }
 
+/* How far off the target is for opening fire. A station is come up to by its hull
+ * (way_to), so its range is to the hull too: by its middle, a ship at rest beside it
+ * may never be near enough. Whether a shot arrives is the weapon's own range and arc. */
+static f32 range_to(const bot_ship_t *s, const bot_target_t *target)
+{
+    bool station_found = target->cls && target->cls->max_speed <= 0.0f && s->near_known &&
+                         bc_vec3_dist(s->near_station, target->pos) <= 0.0f;
+    return bc_vec3_dist(s->st.pos, station_found ? s->near_point : target->pos);
+}
+
 static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
                          bot_emit_fn emit, void *ctx)
 {
@@ -615,7 +625,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     s->st.phaser_aim = hull >= 0 ? target->cls->subsystems[hull].position
                                  : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     bool lit = false;
-    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < s->phaser_range) {
+    if (s->holding || range_to(s, target) < s->phaser_range) {
         bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
@@ -723,7 +733,7 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
-    if (!s->torpedo || bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+    if (!s->torpedo || range_to(s, target) > s->torpedo_range)
         return;
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
