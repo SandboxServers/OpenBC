@@ -231,6 +231,34 @@ def case_references_the_grader_takes():
         assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
 
 
+def case_modded_runs_are_no_stock_evidence():
+    """By the mod a run names, else by a game file that is not the stock one."""
+    stock = dict(renew.stock_controls.STOCK_MARKS)
+    assert renew.stock_controls.modded(stock) is None
+    assert renew.stock_controls.modded({"client_scripts": "None"}) is None
+    assert renew.stock_controls.modded({**stock, "mod": "bcr"}) == "bcr"
+    assert "client_build" in renew.stock_controls.modded({**stock, "client_build": "0123456789ab"})
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, "fights-x", name))
+            with open(os.path.join(folder, "fights-x", name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": "ours", "scene": "s v", **stock, **about}, f)
+            return os.path.join(folder, "fights-x", name)
+        good, named = run("good"), run("named", mod="bcr")
+        unnamed = run("unnamed", client_scripts="0123456789ab")
+        assert [renew.gradable(x) for x in (good, named, unnamed)] == [True, False, False]
+        found = recordings.Recordings([folder])
+        assert sorted(found.runs) == ["fights-x/good"] and sorted(found.modded) == [
+            "fights-x/named", "fights-x/unnamed"], (found.runs, found.modded)
+        jobs = os.path.join(folder, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        lines = renew.judge_runs(jobs, os.path.join(folder, "fights-x"), os.path.join(folder, "t.tsv"), str,
+                                 compared=lambda *a: "MATCHED", takes=lambda run: True,
+                                 built=lambda label: "")
+        assert [os.path.basename(x["ours"]) for x in lines] == ["good"], lines
+
+
 def case_references_without_capture():
     """Originals flown with the packet capture are used only when too few were flown
     without it, and what they share then says so."""
@@ -502,12 +530,12 @@ def case_what_the_grader_parts_is_not_put_together():
             with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
                 json.dump(dict({"server": server, "scene": "s v", "openbc_build": "b"}, **about), f)
             return os.path.join(tmp, name)
-        near, far = run("r1", "stock", client_build="x"), run("r2", "stock", client_build="y")
+        near, far = run("r1", "stock", menus=True), run("r2", "stock", menus=None)
         rounds_ = os.path.join(tmp, "round")
         os.mkdir(rounds_)
         os.mkdir(os.path.join(rounds_, "o"))
         with open(os.path.join(rounds_, "o", "run.json"), "w", encoding="utf-8") as f:
-            json.dump({"server": "ours", "scene": "s v", "client_build": "x", "link": [0, 0]}, f)
+            json.dump({"server": "ours", "scene": "s v", "menus": True, "link": [0, 0]}, f)
         jobs = os.path.join(tmp, "plan.json")
         with open(jobs, "w", encoding="utf-8") as f:
             json.dump({"jobs": [{"version": "s v", "references": [near, far]}]}, f)
@@ -516,8 +544,8 @@ def case_what_the_grader_parts_is_not_put_together():
                          compared=lambda stock, ours, scatter, again: seen.append([stock, *scatter]) or "MATCHED",
                          takes=lambda run: True, built=lambda label: "")
         assert seen == [[near]], seen
-        slow = run("slow", "ours", client_build="x", link=[40, 90])
-        fast = run("fast", "ours", client_build="x", link=[0, 0])
+        slow = run("slow", "ours", menus=True, link=[40, 90])
+        fast = run("fast", "ours", menus=True, link=[0, 0])
         originals, ours = renew.set_of({"version": "s v", "references": [near, far]}, "b",
                                        [os.path.join(rounds_, "o"), slow, fast], [],
                                        lambda label, build: True, str, takes=lambda f: True)
@@ -758,6 +786,7 @@ def main():
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
                  (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                  (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)

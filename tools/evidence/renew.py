@@ -96,7 +96,7 @@ def gradable(folder):
     """Whether the grader will take this run: at speed it has to have kept up and stayed
     inside its scene's limit, as that limit stands today."""
     about = history.recording(folder) if folder else None
-    if about and stock_controls.untrusted(about, folder):
+    if about and (stock_controls.modded(about) or stock_controls.untrusted(about, folder)):
         return False
     if not about or str(about.get('speed') or 1) == '1':
         return about is not None and not stock_controls.spoiled(about)
@@ -356,6 +356,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             path = os.path.realpath(top).replace(os.sep, '/')
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
+            if stock_controls.modded(about):
+                print(f"left out: {path}: flown with a mod, {stock_controls.modded(about)}")
+                continue
             marks[path] = marks_of(about)
             machines[path] = stock_controls.silent_at_alert_0(about)
             if about.get('server') == 'stock':
