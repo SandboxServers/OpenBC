@@ -358,17 +358,17 @@ weighted alike:
 
 | Told | Original | OpenBC |
 |---|---|---|
-| straight | 0.47 / 1.12 / 5 | 0.31 / 1.06 / 3 |
-| turning | 1.40 / 3.01 / 5 | 1.25 / 2.68 / 4 |
-| changing speed | 0.82 / 1.48 / 21 | 0.78 / 1.35 / 16 |
+| straight | 0.47 / 1.11 / 5 | 0.31 / 1.05 / 3 |
+| turning | 1.41 / 3.01 / 5 | 1.25 / 2.68 / 4 |
+| changing speed | 0.83 / 1.45 / 4 | 0.78 / 1.34 / 4 |
 | just stopped | 0.62 / 1.22 / 2 | 0.50 / 0.93 / 1 |
 | in contact | 0.50 / 0.88 / 2 | 0.49 / 0.84 / 1 |
 
 | Seen | Original | OpenBC |
 |---|---|---|
-| straight | 0.89 / 2.52 / 600 | 0.79 / 2.44 / 286 |
+| straight | 0.89 / 2.52 / 600 | 0.79 / 2.45 / 286 |
 | turning | 1.65 / 2.86 / 51 | 1.65 / 2.63 / 49 |
-| changing speed | 1.25 / 3.45 / 152 | 1.25 / 3.41 / 80 |
+| changing speed | 1.25 / 3.36 / 32 | 1.25 / 3.34 / 32 |
 | just stopped | 1.94 / 3.65 / 21 | 1.88 / 3.72 / 1359 |
 | in contact | 0.82 / 2.58 / 11 | 0.77 / 2.46 / 1364 |
 
@@ -388,5 +388,24 @@ Told while turning, by ship (median / 95):
 - Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
   tapped, so they are in "seen" only. Alone, three runs a server, turning: original 1.50 /
   2.29, ours 1.21 / 1.54.
-- The runs of ours are of many builds. Not covered: a slow line, and where a shot lands on
-  a turning ship.
+- The runs of ours are of many builds. Not covered by these two tables: a slow line.
+
+### Where a shot lands on a turning ship
+
+Scene turnhits: a Galaxy flies full-rate circles (16 degrees a second), one way and then
+the other, while a standing Sovereign holds low phasers and then torpedoes on it.
+`tools/turn_hits.py` holds where on the hull the server counted each hit against where the
+shooter lay from the ship by the ship's own pose. The difference in the direction of the
+turn, in seconds of the turn:
+
+| 40 to 90 ms late each way, not drawn, 3 runs a server | Original | OpenBC |
+|---|---|---|
+| Phaser hits | 277 | 260 |
+| Lands on the nose of so long ago (median) | 4.1 s | 4.2 s |
+| On the face the ship's own pose gives | 31% | 27% |
+| Torpedo hits, and the same | 15, 4.1 s | 17, 4.3 s |
+
+A shot at a hard-turning ship lands about 66 degrees round the hull from where the ship
+itself has it, on both servers alike: the host's copy turns that late. On still ships the
+same measure gives 2.8 degrees on both. The drawn flights on a normal line are not flown
+yet, and an undrawn result counts once they agree.
