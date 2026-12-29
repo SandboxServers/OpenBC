@@ -263,3 +263,20 @@ leaves and joins again; Alpha decloaks. Three runs on each server, original clie
   what every screen saw).
 - Not covered: an observer far away, a join while the damage is still coming in, how old
   the oldest part of the health cycle is.
+
+## Lost packets in bursts, damage and cloak (VIEW-06, 2026-12-28)
+
+Scene cloakdamage, 2 to 10 ms late, 10% lost in bursts of about 8, three runs a server
+(fights-world x1*, x2*).
+
+| Alpha's front shield after the torpedo volley | Original | Ours |
+|---|---|---|
+| on Alpha's screen | 58.8, 58.9, 86.3 | 72.7, 72.6, 72.6 |
+| on Beta's screen | 72.6, 58.9, 72.6 | 72.7, 100, 58.9 |
+
+- That volley is the one step graded as different: it counts the torpedoes whose launch
+  arrived, and ours lie inside the original's own range. Every run used the same seed of
+  the loss, so the three runs of a server are not independent draws.
+- Every other step, and what every screen saw over the whole run, matched: hull, systems,
+  cloak and position came right again after each loss.
+- Not flown: loss of one kind of update only, a silence of seconds, the recovery time.
