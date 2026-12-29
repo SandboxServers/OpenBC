@@ -875,7 +875,8 @@ int main(int argc, char **argv)
             bc_log_shutdown();
             return 1;
         }
-        if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index))
+        bool damaged = false;
+        if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index, &damaged))
         {
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
@@ -883,7 +884,13 @@ int main(int argc, char **argv)
             if (!map->key || strcmp(map->key, g_world.name) != 0)
                 map->key = map->name = g_world.name;
         }
-        else
+        else if (damaged) {
+            LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
+                      "choose another map with --system, or make the data again",
+                      g_system_index);
+            bc_log_shutdown();
+            return 1;
+        } else
             LOG_WARN("init", "No data for map %d: ships and shots pass through "
                      "whatever is on it", g_system_index);
     }

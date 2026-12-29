@@ -374,7 +374,8 @@ static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
     static int loaded;
     if (loaded != system) {
         loaded = system;
-        if (!bc_world_load(&g_map, g_data, system)) memset(&g_map, 0, sizeof(g_map));
+        bool damaged;                   /* it is empty then, as without data */
+        bc_world_load(&g_map, g_data, system, &damaged);
     }
     if (b->placed) return;
     for (int i = 0; i < 100 && !bc_world_is_free(&g_map, b->start, cls->radius); i++)

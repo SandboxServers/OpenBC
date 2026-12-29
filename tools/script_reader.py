@@ -70,7 +70,10 @@ class Files:
             with open(path, encoding="latin-1") as f:
                 return f.read()
         try:
-            return named_imports(pyc15.source(path))
+            text = pyc15.source(path)
+            if len(text) > MOST_TEXT:
+                raise ValueError("it is too large")
+            return named_imports(text)
         except (ValueError, KeyError, IndexError, TypeError, struct.error,
                 RecursionError, OverflowError) as e:
             raise Unreadable(f"{os.path.basename(path)} cannot be read: {e}") from None

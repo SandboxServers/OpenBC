@@ -202,6 +202,29 @@ def test_a_value_with_several_names_is_made_once():
     said([make, dup, op(92, 2), a, b, c], "a, b = c = Go()\n")
 
 
+def test_a_small_file_does_not_become_endless_text():
+    """Each is a few hundred bytes, and doubles what it has again and again."""
+    import time
+    twice = [op(4), op(102, 2)]
+    dicts = [op(104, 0)] * 30
+    for i in range(29):         # {0: d, 1: d} of the next, the innermost first empty
+        dicts += [op(4), op(3), op(4), op(3)]
+    for ops in ([op(101, 0)] + twice * 60 + [op(90, 1)],
+                [op(101, 0)] + [op(4), op(23)] * 60 + [op(1)],
+                [op(101, 0)] + [op(4), op(104, 0), op(4), op(3), op(3), op(100, 0), op(60)] * 60
+                + [op(90, 1)],
+                [op(101, 0)] + [op(4), op(131, 1)] * 60 + [op(1)],
+                [op(101, 0)] + [op(92, 65535), op(103, 65535)] * 9 + [op(90, 1)],
+                [op(101, 0)] + [op(143, 30000), op(102, 65535)] + [op(90, 1)]):
+        began = time.monotonic()
+        try:
+            text = read(pyc(ops, ("k", None), ("x" * 50, "a")))
+        except (ValueError, RecursionError):
+            text = ""
+        assert len(text) <= pyc15.MOST_WRITTEN, len(text)
+        assert time.monotonic() - began < 20
+
+
 def test_names_out_of_a_module():
     said([op(107, 0), op(108, 1), op(108, 2), POP, GO], "from a import b, c\nGo()\n")
     said([op(107, 0), op(90, 0), GO], "import a\nGo()\n")

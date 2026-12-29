@@ -61,6 +61,9 @@ HASHED = (("scripts", "App.pyc", False), ("scripts", "Autoexec.pyc", False),
           ("scripts/Multiplayer", "*.pyc", True))
 
 
+MOST_CARRIED = 1_000_000        # torpedoes of one kind
+
+
 def server_room(header, name):
     """How many of something the server of this repository takes, or None."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "include",
@@ -333,6 +336,19 @@ class ShipFile:
         names = [n for n in self.loads if kinds.get(n) and kinds[n] not in NO_SYSTEM]
         return {name: number for number, name in reversed(list(enumerate(names, 1)))}
 
+    def check_counts(self):
+        """Lists are made as long as these say, so they are looked at first."""
+        slots = server_room("ship_data.h", "BC_MAX_AMMO_TYPES") or 4
+        for thing in self.made:
+            for method, values in thing["set"].values():
+                if method in ("SetTorpedoScript", "SetMaxTorpedoes") and values and not (
+                        isinstance(values[0], int) and 0 <= values[0] < slots):
+                    raise Unreadable(f"it has torpedoes in slot {values[0]}, and there are slots "
+                                     f"0 to {slots - 1}")
+                if method in ("SetMaxTorpedoes", "SetMaxReady") and values and not (
+                        isinstance(values[-1], int) and 0 <= values[-1] <= MOST_CARRIED):
+                    raise Unreadable(f"{thing['name']} holds {values[-1]} torpedoes")
+
     def ammunition(self):
         """Slot -> projectile script."""
         return {values[0]: json.loads(values[1]).split(".")[-1]
@@ -365,6 +381,7 @@ def ship_figures(files, script):
         raise Unreadable("its script names no hardpoint file" if not named else
                          "its script names several hardpoint files")
     ship = ShipFile(files.tree("ships", "Hardpoints", named.pop()))
+    ship.check_counts()
     warned = io.StringIO()
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
@@ -595,14 +612,27 @@ def read_map(files, script, asteroid):
         raise Unreadable("its menu names no region to start in")
     region = start.split(".")
     reader.ask(*region, call="Initialize")
-    found = game.maps.get(reader.ask(*region, call="GetSetName"))
+    name = reader.ask(*region, call="GetSetName")
+    found = game.maps.get(name) if isinstance(name, str) else None
     if found is None:
         raise Unreadable("it makes no map of the name it gives")
+    # Every player's game is sent the name as it is.
+    if not re.fullmatch(f"[ -~]{{1,{(server_room('world.h', 'BC_MAP_NAME') or 64) - 1}}}", name):
+        raise Unreadable("its name is too long, or has more than plain letters in it")
+    nebulae = [o.data() for o in found.objects if o.kind == "nebula"]
+    for what, count, most in (
+            ("planets, suns and asteroids", len(found.objects) - len(nebulae), "BC_MAX_BODIES"),
+            ("nebulae", len(nebulae), "BC_MAX_NEBULAE"),
+            ("parts in a nebula", max((len(n["spheres"]) for n in nebulae), default=0),
+             "BC_MAX_NEBULA_SPHERES")):
+        room = server_room("world.h", most)
+        if room and count > room:
+            raise Unreadable(f"it has {count} {what}, and the server takes {room}")
     # The numbers a map file holds may come from anywhere in the script.
     if not all(sound(o.data()) for o in found.objects):
         raise Unreadable("it places something at no number")
     more = [f"{count} {kind}" for kind, count in collections.Counter(game.ships).items()]
-    return region[-1], found, sorted(more), list(game.fields), game.generator.chance
+    return name, found, sorted(more), list(game.fields), game.generator.chance
 
 
 def contents(found):

@@ -1141,7 +1141,9 @@ TEST(a_mission_is_what_its_data_says)
         { ITS "\"starbase\":12}", "teams" },
         { ITS "\"teams\":\"yes\"}", "teams" },
         { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
-        { ITS "\"teams\":true,\"starbase\":999}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":7.9}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":-0.5}", "no number of a ship" },
         { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
         { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
     };
