@@ -325,18 +325,24 @@ int main(int argc, char **argv)
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
+    bool config_asked_for = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             config_path = argv[i + 1];
+            config_asked_for = true;
             break;
         }
     }
 
     /* Load config file (optional).
      * Layering: hardcoded defaults → config file → CLI args.
-     * Missing file is silently ignored; CLI always wins. */
+     * Without --config a missing server.toml is fine; CLI always wins. */
     obc_config_defaults(&g_server_cfg);
-    obc_config_load(config_path, &g_server_cfg);
+    bool config_read = obc_config_load(config_path, &g_server_cfg);
+    if (config_asked_for && !config_read && !g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: there is no file %s\n", config_path);
+        return 1;
+    }
     if (g_server_cfg.refused) {
         fprintf(stderr, "openbc-server: not starting with %s as it is\n", config_path);
         return 1;

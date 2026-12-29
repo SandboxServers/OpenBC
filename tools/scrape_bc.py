@@ -8,7 +8,7 @@ they depend on App/GlobalPropertyTemplates modules we don't have.
 
 Usage:
     # Scrape from BC installation:
-    python3 tools/scrape_bc.py <scripts_dir> -o data/vanilla-1.1/
+    python3 tools/scrape_bc.py <scripts_dir> --stock -o data/vanilla-1.1/
 
     # Migrate existing monolith to directory format (no BC installation needed):
     python3 tools/scrape_bc.py --from-monolith legacy/vanilla-1.1.json -o data/vanilla-1.1/
@@ -651,7 +651,14 @@ def scrape_hardpoint(filepath):
     }
 
 
-def scrape_ships(scripts_dir):
+def stock_checksum(species_id, stock):
+    """The measured value holds for the stock ships only: a mod's ship with it would have
+    its own players put out."""
+    return ({"data_checksum": DATA_CHECKSUMS[species_id]}
+            if stock and species_id in DATA_CHECKSUMS else {})
+
+
+def scrape_ships(scripts_dir, stock=False):
     """Scrape all 16 flyable ships."""
     ships = []
     hardpoints_dir = os.path.join(scripts_dir, "ships", "Hardpoints")
@@ -676,8 +683,7 @@ def scrape_ships(scripts_dir):
         ship = {
             "name": name,
             "species_id": species_id,
-            **({"data_checksum": DATA_CHECKSUMS[species_id]}
-               if species_id in DATA_CHECKSUMS else {}),
+            **stock_checksum(species_id, stock),
             "faction": faction,
             **({"flyable": False} if species_id > 16 else {}),
             "hull_hp": data["hull_hp"],
@@ -1244,6 +1250,9 @@ def main():
                              "(no BC installation required)")
     parser.add_argument("--game-dir", default=None,
                         help="Path to BC game directory for manifest scanning")
+    parser.add_argument("--stock", action="store_true",
+                        help="The scripts are the unchanged game's: write the measured ship "
+                             "checksums, by which the server puts out altered ships")
     args = parser.parse_args()
 
     # --- Migration mode: split existing monolith ---
@@ -1268,7 +1277,7 @@ def main():
         sys.exit(1)
 
     print("Scraping ships...", file=sys.stderr)
-    ships = scrape_ships(args.scripts_dir)
+    ships = scrape_ships(args.scripts_dir, args.stock)
     print(f"Found {len(ships)} ships", file=sys.stderr)
 
     print("\nScraping projectiles...", file=sys.stderr)

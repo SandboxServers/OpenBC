@@ -53,7 +53,7 @@ Extracts ship stats and projectile data from Bridge Commander reference scripts.
 
 ```
 # Extract from reference scripts directory
-python3 tools/scrape_bc.py <bc-scripts-dir> -o data/vanilla-1.1/
+python3 tools/scrape_bc.py <bc-scripts-dir> --stock -o data/vanilla-1.1/   # leave --stock out for a mod
 ```
 
 **Check the diff before committing regenerated data:** the `part` numbers in `ships/*/serialization.json` come from packet captures of stock clients, not from the scripts. The scraper does not know them and drops them.

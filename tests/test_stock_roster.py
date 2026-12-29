@@ -4,6 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from sense_table import blind                                     # noqa: E402
 from stock_roster import about_players, rows                      # noqa: E402
 from wire_view import decrypt                               # noqa: E402
 
@@ -42,6 +43,11 @@ def main():
           {"players": ["2:Rook,3:rook1"], "scores": ["2:0,3:0 3:1"]})
     check("and says when none was told", rows(said[:1]),
           {"players": ["2:Rook,3:rook1"], "scores": None})
+    check("a run without sensor readings is no evidence",
+          [blind([("wait", (None, "", False), None)] * 2),
+           blind([("wait", (2000, "", False), None)]),
+           blind([("wait", (None, "", False), None), ("near", (2000, "1100", True), 40)])],
+          [True, True, False])
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

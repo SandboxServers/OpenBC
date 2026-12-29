@@ -5,7 +5,7 @@
 A RUN is a client folder with steps.json and alpha.log. Each cell: Alpha's sensor
 range, the other ship's distance, whether it is visible, near, far and known, and
 T while Alpha has it targeted. Exit 1 if any run of ours differs from all of the
-original's in the range, a flag or the target.
+original's in the range, a flag or the target, 2 if a run holds no readings.
 """
 import argparse
 import json
@@ -59,6 +59,12 @@ def differing(original, ours):
     return out
 
 
+def blind(run):
+    """Whether a run lacks sensor readings: two such would be alike without a comparison."""
+    return (all(reach is None for _, (reach, _, _), _ in run)
+            or not any(flags for _, (_, flags, _), _ in run))
+
+
 def cell(row):
     _, (reach, flags, target), distance = row
     return f"{reach} d={distance} {flags or '----'}{'T' if target else '-'}"
@@ -70,6 +76,10 @@ def main():
     p.add_argument("--ours", nargs="+", required=True)
     a = p.parse_args()
     original, ours = [read(x) for x in a.original], [read(x) for x in a.ours]
+    unread = [x for x, run in zip(a.original + a.ours, original + ours) if blind(run)]
+    if unread:
+        print("no sensor readings, so nothing to compare:", *unread)
+        return 2
     bad = differing(original, ours)
     for i, row in enumerate(original[0]):
         print("%2d %-28s original %-20s ours %-20s %s" % (

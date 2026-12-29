@@ -343,6 +343,7 @@ TEST(test_load_nonexistent_returns_false)
     /* Non-existent file must return false without crashing or modifying cfg */
     bool ok = obc_config_load("/this/path/does/not/exist.toml", &cfg);
     ASSERT(ok == false);
+    ASSERT(!cfg.refused);
 
     /* Defaults untouched */
     ASSERT_EQ_INT(22101, (int)cfg.port);
