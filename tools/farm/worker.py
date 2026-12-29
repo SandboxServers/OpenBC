@@ -150,6 +150,12 @@ def port_free(port):
     return True
 
 
+def free_seat(first, taken):
+    """The lowest seat from first on that no fight has, never one of the campaign's."""
+    return next((n for n in range(first, first + 2 * MOST)
+                 if n not in taken and n not in lane.LABS), None)
+
+
 def idle_seconds():
     """How long nobody has touched this machine; None where that cannot be told."""
     if os.name != "nt":
@@ -743,6 +749,10 @@ class Worker(lane.WorkerLane):
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
                 if self.take_port(number) is None:
+                    if slot:
+                        self.gate.give(slot)
+                    if turn:
+                        turn.release()
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
                 self.takes_off(ident, True)
@@ -954,9 +964,7 @@ class Worker(lane.WorkerLane):
                 thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
-            first = self.config["first_lab"]
-            number = next((n for n in range(first, first + 2 * MOST)
-                           if n not in taken), None)
+            number = free_seat(self.config["first_lab"], taken)
             if number is None:
                 self.log(f"{job['id']}: no seat is free; the job's lease will run out")
                 continue
