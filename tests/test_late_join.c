@@ -617,6 +617,7 @@ TEST(a_client_fires_only_what_is_its_own)
         }
     }
     bc_reliable_clear(heard);
+    g_peers.peers[2].object_id = theirs;        /* the other has a ship */
     player_sends_event(BC_OP_SUBSYS_STATUS, theirs + 1);
     player_sends_event(BC_OP_STOP_FIRING, theirs + 1);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);

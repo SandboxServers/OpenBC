@@ -2144,6 +2144,42 @@ static bool names_anothers(int peer_slot, const u8 *payload, int len)
     return true;
 }
 
+/* The ship a player had before the present one: a late message may still name it. */
+static u32 g_earlier_ship[BC_MAX_PLAYERS];
+
+/* Every ship there is or was just now: players', the ones before, wrecks, the server's. */
+static bool a_ships_number(u32 id)
+{
+    if (!id) return false;
+    if (bc_server_ship_slot((i32)id) >= 0) return true;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (id == (u32)g_peers.peers[i].object_id ||
+            id == (u32)g_peers.peers[i].ship.object_id || id == g_earlier_ship[i])
+            return true;
+    for (int i = 0; i < BC_SHIP_SLOTS; i++)
+        if (id == (u32)g_wrecks[i].object_id) return true;
+    return false;
+}
+
+/* A ship's systems are numbered close above it. A range rather than the data's list, so
+ * that a ship whose numbering the data does not say is not refused. */
+#define SYSTEM_NUMBERS 0x40u
+
+/* A state message must name a system of a ship, the sender's or another's. */
+static bool states_no_system(int peer_slot, const u8 *payload, int len)
+{
+    if (payload[0] != BC_OP_SUBSYS_STATUS || len < 17) return false;
+    u32 id = (u32)payload[13] | (u32)payload[14] << 8 |
+             (u32)payload[15] << 16 | (u32)payload[16] << 24;
+    if (!a_ships_number(id))
+        for (u32 below = 1; below < SYSTEM_NUMBERS && below < id; below++)
+            if (a_ships_number(id - below)) return false;
+    if (first_drop(peer_slot, payload[0]))
+        LOG_WARN("cheat", "slot=%d sent 0x%02X naming no system of a ship, "
+                 "dropped (said once)", peer_slot, payload[0]);
+    return true;
+}
+
 static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
@@ -2178,6 +2214,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (names_anothers(peer_slot, payload, payload_len)) return;
+    if (states_no_system(peer_slot, payload, payload_len)) return;
     /* A shot names its firer's player, who is scored for it: the sender, as every
      * stock client says. */
     if ((opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE) && payload_len > 5)
@@ -2674,6 +2711,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 /* Clients tell their team by a message of its own (0x41) before the
                  * ship; the byte in the create is their player number. */
                 u8 team_id = own_number;
+                g_earlier_ship[peer_slot] = (u32)peer->ship.object_id;
                 bc_ship_init(&peer->ship, cls, cidx,
                              bhdr.object_id,
                              (u8)peer_slot, team_id);
