@@ -65,6 +65,19 @@ something has the whole screen or a presentation runs, or on battery; running fi
 finish (0 minutes: always work). The games run at below-normal priority (`priority`),
 silent and with their windows minimized; the windows are still there to be seen.
 
+`lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
+copies and what their fights write among several drives, and `start_gap` keeps fight starts
+that many seconds apart.
+
+`caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
+machine to fewer flights at once without touching it; it is read at every poll.
+
+`slots` is read again while the worker runs: raise or lower it in `worker.json` and no
+restart is needed. Not from or to 0: that takes a restart. An undrawn fight at speed counts as three. What flies with more beside
+it than the machine was qualified with is marked as not from a trusted machine. When the
+machine is then judged good with more, `farm.py release NAME --state S` (`--dry-run`
+first) trusts what flew below that count, run by run, where its halts are within the limit.
+
 ## A server reached over ssh
 
 No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC

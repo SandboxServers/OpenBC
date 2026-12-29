@@ -23,10 +23,10 @@ import io
 import collections
 import json
 import locale
+import math
 import os
 import re
 import socket
-import shutil
 import subprocess
 import sys
 import time
@@ -206,25 +206,6 @@ def count_down(what, ready, pause):
     for left in range(ready, 0, -1):
         print(f" {left}", end="", flush=True)
         pause(1)
-
-
-def lowered_starbase(data, copy, hull):
-    """A copy of the data in which the starbase has only this much hull, so that a test
-    can see it die. The original's host is told to lower its starbase instead."""
-    shutil.rmtree(copy, ignore_errors=True)
-    shutil.copytree(data, copy)
-    base = os.path.join(copy, "ships", "fedstarbase")
-    for name in ("ship.json", "subsystems.json", "serialization.json"):
-        with open(os.path.join(base, name), encoding="utf-8") as f:
-            value = json.load(f)
-        if name == "ship.json":
-            value["hull_hp"] = hull
-        for entry in value if isinstance(value, list) else []:
-            if entry["name"] == "Hull":
-                entry["max_condition"] = hull
-        with open(os.path.join(base, name), "w", encoding="utf-8") as f:
-            json.dump(value, f, indent=2)
-    return copy
 
 
 def link_faults(a):
@@ -453,8 +434,6 @@ def run(a):
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
-    if a.server == "ours" and "starbase_hull" in setup:
-        data = lowered_starbase(data, path("data"), setup["starbase_hull"])
 
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
@@ -568,6 +547,7 @@ def run(a):
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                    *server_rounds(scene),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
@@ -1011,11 +991,21 @@ def needed(event, side):
     return [(name, "at", True) if what == "moves" else (name, "gear", False)]
 
 
+SHIP_LOOKS = ("gear", "hurt", "lost", "place")     # what of a look is read off a ship
+
+
+def round_over(runs, i, side):
+    """Is the round over on this screen after this step, in every run?"""
+    return all((run[i].get(side) or {}).get("state") == "round over" for run in runs)
+
+
 def missing(rules, there, runs, i):
     """What a step needs and a run does not have: {(side, name, field): run numbers}."""
     out = {}
     look = rules[i]["look"].split()
     for side in [x for x in SCREENS if runs[0][i].get(x)]:
+        if round_over(runs, i, side):
+            continue
         want = [(name, field, False) for name in there[i] for field, needs in
                 (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
                  ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
@@ -1286,12 +1276,34 @@ def with_systems(steps, folder):
     return steps
 
 
+def moved_over(folder, name, when):
+    """How far the pilot set this player's new ship back of its place, when it appeared:
+    it does that where the place is taken, as by the ghost of the ship before."""
+    path = os.path.join(folder, name.lower() + ".log")
+    if not os.path.exists(path):
+        return 0.0
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for x in (line.rstrip("\r\n").split("\t") for line in f):
+            if len(x) > 3 and x[2] == "moved over" and abs(float(x[1]) - when) < 2.0:
+                return float(x[3])
+    return 0.0
+
+
+def server_rounds(scene):
+    """How our server is to start the next round: never by itself in a scene, as the
+    original's host does not. Where the pilot restarts, a second restart put every ship
+    back on the pilot's other place; where it does not, a round that ended began again
+    under ours only."""
+    return ["--restart-after", "0"]
+
+
 def past_ghosts(steps, scene, about, folder):
     """The known difference "restart ghost". At a round's restart an original's game
     passes over ships while it removes them (original-defects.md), so a player's old ship
     can stay on a screen under the player's name, with the new one beside it as NAME1.
     Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
-    ship is read as the player's. Nothing is changed in a run on ours: a ghost there is
+    ship is read as the player's, and at the place it would have had with the ghost's
+    free: the pilot sets it back from a taken one. Nothing is changed in a run on ours: a ghost there is
     a difference. Gives the steps, changed in place, and what was read otherwise."""
     at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
     found = []
@@ -1315,9 +1327,12 @@ def past_ghosts(steps, scene, about, folder):
                 if not new or step["ended"] - float(new[-1][1]) > FRESH:
                     continue
                 row = new[-1]
+                born = next(float(x[1]) for x in new if x[4] == row[4])
+                place = [float(x) for x in row[6:9]]
+                place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],
-                             "at": [float(x) for x in row[6:9]], "player": row[5],
+                             "at": place, "player": row[5],
                              "dead": row[14], "age": step["ended"] - float(row[1]),
                              "as": row[3]})
                 note = f"{side} reads {name}'s new ship {row[3]}, the old one left as a ghost"
@@ -1329,65 +1344,149 @@ def past_ghosts(steps, scene, about, folder):
 OWN_SCORES = SCORES[:3]       # kills, deaths, points: by player number
 
 
-def past_returns(ours, originals):
+SCORE_CHANGE, END_GAME = "54", "56"         # message kinds: a ship destroyed, the round over
+
+
+def short_of(theirs, ours, kind):
+    """How many fewer of a kind our score table holds than an original's."""
+    return sum(tally(theirs)[kind].values()) - sum(tally(ours)[kind].values())
+
+
+def past_early_end(ours, originals, side, kept, limits):
+    """A kept score counts toward the round's limit, so our round can end sooner and say
+    less (JOIN-22). Read past only in the step where the round ends, only if the returner
+    is over the limit with the kept score and under it without, our kills fall short of
+    every original's by as many as that score is worth, and only as many score messages
+    are missing as ships were not destroyed: a spared kill is its victim, and at most one
+    death of the killer's own with it. kept: step -> (number, kills, points) kept at it.
+    ours already has the kept score taken off, and is changed in place; gives what was
+    read otherwise."""
+    found = []
+    limit = (limits or {}).get("frags")
+    if not limit:
+        return found
+    scored = limits.get("points") != 0              # ten thousands of points, or kills
+    kind, limit = ("points", limit * 10000) if scored else ("kills", limit)
+    for i in range(1, len(ours)):
+        s, was = ours[i].get(side), ours[i - 1].get(side)
+        if not kept.get(i) or not s or not was or s.get("state") != "round over" \
+                or was.get("state") == "round over" or any(i >= len(r) for r in originals):
+            continue
+        theirs = [(r[i - 1].get(side), r[i].get(side)) for r in originals]
+        if not theirs or not all(before and now for before, now in theirs):
+            continue
+        ends = [(tally(s)[kind].get(who, 0), k if kind == "kills" else p)
+                for who, k, p in kept[i]]
+        ends = [(left, had) for left, had in ends if left < limit <= left + had]
+        spared = {(short_of(now, s, "kills"), short_of(now, s, "deaths")) for _, now in theirs}
+        kills, missing = spared.pop()
+        if len(ends) != 1 or spared or kills < 1 or not kills <= missing <= 2 * kills:
+            continue
+        left = ends[0][0]
+        said = sum(m[0] == SCORE_CHANGE for m in s["messages"])
+        if not all(
+                now.get("state") == "round over"
+                and short_of(before, was, "kills") == short_of(before, was, "deaths") == 0
+                and sum(m[0] == SCORE_CHANGE for m in now["messages"]) - said == missing
+                # what was still to go, in kills of this original's size
+                and kills == (math.ceil((limit - left) * sum(tally(now)["kills"].values())
+                                        / sum(tally(now)["points"].values()))
+                              if scored else limit - left)
+                for before, now in theirs):
+            continue
+        at = next((k for k, m in enumerate(s["messages"]) if m[0] in (SCORE_CHANGE, END_GAME)),
+                  len(s["messages"]))
+        s["messages"] = s["messages"][:at] + [[SCORE_CHANGE, ""]] * missing + s["messages"][at:]
+        found.append(f"{side}: the limit is reached {kills} kill(s) sooner for the kept "
+                     f"score: {missing} score messages fewer")
+    return found
+
+
+def past_returns(ours, originals, limits=None):
     """The known difference "returner's score" (DIFF-01, JOIN-22): a player who comes back
     under the same name gets the old kills, deaths and points on ours and starts at zero on
     the original. Read past only where exactly that is seen at the return: ours under the
     new number equals the old row, which is not empty, and every original has nothing
-    there. From then on that old row, and no more, is taken off ours, so that anything
-    else is compared as before. ours is changed in place; gives what was read otherwise."""
+    there. From then on that old row, and no more, is taken off ours, after the player has
+    gone again too, so that anything else is compared as before. A new round empties the
+    table, and nothing is left to take off. ours is changed in place; gives what was read
+    otherwise."""
     found = []
     for side in SCREENS:
-        for name in ("Alpha", "Beta"):
-            last, old, row = None, None, {}     # number; returner's number and old row
+        # Any name can come back, a bot's too.
+        names = dict.fromkeys(
+            who for step in ours if step.get(side)
+            for who in (x.partition(":")[2] for x in (step[side]["players"] or "").split(","))
+            if who and who != "Unknown")
+        kept = collections.defaultdict(list)        # step -> what is kept at it
+        for name in names:
+            last, old = None, {}            # number; returner's number -> old row, theirs
+            numbers = [None] * len(originals)       # the number each original last showed
+            left = {}                       # earlier number -> its row when the next took over
+            over = False                    # whether the round was over when last seen
             for i, step in enumerate(ours):
                 s = step.get(side)
-                n = s and number(s, name)
-                if not n:
+                if not s:
                     continue
-                if last and n != last:
-                    now = tally(s)          # the old number's row stays in the table
-                    had = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
-                    zero = []
-                    for run in originals:
-                        theirs = run[i].get(side) if i < len(run) else None
-                        m = theirs and number(theirs, name)
-                        zero.append(bool(m) and not any(tally(theirs)[kind].get(m, 0)
-                                                        for kind in OWN_SCORES))
-                    if (any(had.values()) and all(zero) and zero
+                screens = [run[i].get(side) if i < len(run) else None for run in originals]
+                here = [x and number(x, name) for x in screens]
+                numbers = [m or was for m, was in zip(here, numbers)]
+                now = tally(s)                      # the old number's row stays in the table
+                n = number(s, name)
+                # A new round empties the table, and there is nothing left to take off.
+                # The first look may already show what was earned since: the round was
+                # over before, or a kill or death count is below what is carried.
+                again = over and s.get("state") != "round over"
+                over = s.get("state") == "round over"
+                if again:
+                    left.clear()
+                for who, (row, theirs) in list(old.items()):
+                    listed = any(who in now[kind] for kind in OWN_SCORES)
+                    if again or listed and (
+                            not any(now[kind].get(who, 0) for kind in OWN_SCORES)
+                            or any(who in now[kind] and now[kind][who] < row[kind]
+                                   for kind in ("kills", "deaths"))):
+                        old[who] = dict.fromkeys(OWN_SCORES, 0), theirs
+                        left.clear()
+                if n and last and n != last:
+                    # The last row, and what reached an earlier number since: a payment
+                    # for damage can come after its player has gone and come back.
+                    had = {kind: now[kind].get(last, 0)
+                           + sum(now[kind].get(k, 0) - was[kind] for k, was in left.items())
+                           for kind in OWN_SCORES}
+                    zero = [bool(m) and not any(tally(x)[kind].get(m, 0) for kind in OWN_SCORES)
+                            for x, m in zip(screens, here)]
+                    if (any(had.values()) and zero and all(zero)
                             and all(now[kind].get(n, 0) == had[kind] for kind in OWN_SCORES)):
-                        old, row = n, had
+                        old[n] = had, numbers      # and the originals' for it
+                        left[last] = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
                         found.append(f"{side}: {name} is back with the old "
                                      + ", ".join(f"{v} {k}" for k, v in had.items()))
                     else:
-                        old = None
-                last = n
-                if n != old:
-                    continue
-                # A kind with nothing left is dropped where no original lists the number
-                drop = set()
-                for kind in OWN_SCORES:
-                    listed = False
-                    for run in originals:
-                        theirs = run[i].get(side) if i < len(run) else None
-                        m = theirs and number(theirs, name)
-                        listed = listed or bool(m) and m in tally(theirs)[kind]
-                    if not listed:
-                        drop.add(kind)
-                parts = (s["scores"] or "").split(" ")
-                for k, kind in enumerate(SCORES):
-                    if kind not in OWN_SCORES or k >= len(parts):
-                        continue
-                    entries = []
-                    for entry in filter(None, parts[k].split(",")):
-                        who, _, value = entry.partition(":")
-                        if int(who) == n:
-                            value = int(value) - row[kind]
-                            if not value and kind in drop:
-                                continue
-                        entries.append(f"{who}:{value}")
-                    parts[k] = ",".join(entries)
-                s["scores"] = " ".join(parts)
+                        old.pop(n, None)
+                last = n or last
+                for who, (row, theirs) in old.items():
+                    # A kind with nothing left is dropped where no original lists the number
+                    drop = {kind for kind in OWN_SCORES
+                            if not any(x and m in tally(x)[kind]
+                                       for x, m in zip(screens, theirs))}
+                    parts = (s["scores"] or "").split(" ")
+                    for k, kind in enumerate(SCORES):
+                        if kind not in OWN_SCORES or k >= len(parts):
+                            continue
+                        entries = []
+                        for entry in filter(None, parts[k].split(",")):
+                            num, _, value = entry.partition(":")
+                            if int(num) == who:
+                                value = int(value) - row[kind]
+                                if not value and kind in drop:
+                                    continue
+                            entries.append(f"{num}:{value}")
+                        parts[k] = ",".join(entries)
+                    s["scores"] = " ".join(parts)
+                kept[i] += [(who, row["kills"], row["points"]) for who, (row, _) in old.items()
+                            if any(row.values())]
+        found += past_early_end(ours, originals, side, kept, limits)
     return found
 
 
@@ -1468,22 +1567,48 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
             evidence[1].append(f"insufficient evidence: {side} has no {name}'s {field} in "
                                + ", ".join(names[n] for n in sorted(who)))
         for side in [x for x in SCREENS if steps[0].get(x)]:
-            for name in sorted(players[i]):
+            # A game whose round is over lists no ships: nothing is asked of one then, on
+            # either side. Over for one side only is a difference, whatever is looked at.
+            over, look = round_over(runs, i, side), rule["look"]
+            if over:
+                look = " ".join(w for w in look.split() if w not in SHIP_LOOKS)
+            else:
+                *known, mine = [(run[i].get(side) or {}).get("state") == "round over"
+                                for run in runs]
+                if mine not in known:
+                    numbers[0].append(f"{side}: the round is {'over' if mine else 'on'} on "
+                                      f"ours, {'on' if mine else 'over'} on the original")
+            for name in [] if over else sorted(players[i]):
                 if (side, name, "at") not in lacking \
                         and not run_has_it_on_its_way(steps, side, name):
                     found = paths(runs, i, side, name)
                     if found:
                         path[0 if found[1] else 1].append(found[0])
             for event in rule["events"]:
-                if any((side, n, f) in lacking for n, f, _ in needed(event, side)):
+                if any((side, n, f) in lacking for n, f, _ in needed(event, side)) \
+                        or over and needed(event, side):
                     continue
                 there = [happened(event, run[i - 1].get(side) if i else None, run[i][side],
                                   side) for run in runs]
-                if not all(there[:-1]):
-                    events[1].append(f"{side}: '{event}' did not happen on the original")
-                elif not there[-1]:
-                    events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [known_of(seen(without(run, i, side, rule), side, rule["look"],
+                *known, mine = there
+                if all(known):
+                    if not mine:
+                        events[0].append(f"{side}: '{event}' did not happen on ours")
+                elif not any(known):
+                    if mine:
+                        events[0].append(f"{side}: '{event}' happened on ours, never on "
+                                         "the original")
+                    else:
+                        events[1].append(f"{side}: '{event}' did not happen on the original")
+                # Only some of the original's runs show it: one run of ours is judged as
+                # a number is. How often each side shows it is set_judge.py's question.
+                elif known.count(mine) >= SPREAD:
+                    within[f"{side}: '{event}'"] += 1
+                else:
+                    events[1].append(f"{side}: '{event}' "
+                                     f"{'happened' if mine else 'did not happen'} on ours, "
+                                     "as on only one run of the original")
+            values = [known_of(seen(without(run, i, side, rule), side, look,
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
@@ -1500,7 +1625,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
                     numbers[0].append(line)
-            values = [known_of(measured(without(run, i, side, rule), side, rule["look"]),
+            values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
             for key in dict.fromkeys(k for v in values for k in v):
                 have = [key in v for v in values]
@@ -1589,6 +1714,120 @@ def outside_limit(about):
     return None
 
 
+PICTURES = 55       # a drawn game below this in its middle second did not keep up
+# The longest halt a run may show for a scene speed-limits.json says nothing of, wherever
+# a run is let in by its own halts: the drawn baseline here, farm.py's release.
+HALT_MS = 500
+
+
+# The rule for drawn runs on this PC, fixed on 29 December 2026 at 06:50 after a trial of
+# five drawn flights with two at once: under the old load (up to nine games beside) 87 of
+# 208 halted over 500 ms in mid-scene, under two at once 2 of 5, each a single game or both
+# clients at a heavy moment (a ship blowing up, the round's end), which a player's drawn
+# game has too. Throwing those out would leave only flights in which nothing happened.
+QUIET_BESIDE = 2    # fights beside it on a quiet PC: one drawn and one undrawn
+DRAWN_HALT_MS = 1000    # in the scene's steps, on a quiet PC; 500 to this is named
+
+
+def step_halts(folder):
+    """The longest halt of each game from the scene's first step to its last, from the
+    .frames files; None if they cannot tell. A game's first log line is written as its
+    first line of frames ends."""
+    steps, _ = load(folder)
+    if not steps or not steps[0].get("began") or not steps[-1].get("ended"):
+        return None
+    began, ended = steps[0]["began"], steps[-1]["ended"]
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".frames"):
+            continue
+        game = name[:-len(".frames")]
+        with open(os.path.join(folder, name), encoding="ascii") as f:
+            lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
+        try:
+            with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
+                first = f.readline()
+                at = float(first.split("\t")[1]) - lines[0][0] / 1000
+                # A game the scene tells to leave has nothing to tell from then on.
+                until = ended
+                for row in (x.rstrip("\r\n").split("\t") for x in f):
+                    if row[2:4] == ["act", "quit"]:
+                        until = min(ended, float(row[1]))
+        except (OSError, IndexError, ValueError):
+            return None
+        worst, last = None, at
+        for i, line in enumerate(lines):
+            end = at + line[0] / 1000
+            if i >= LOADING and len(line) > 6 and end > began and at < ended:
+                worst = line[6] if worst is None else max(worst, line[6])
+            at = last = end
+        # A log that stops before the scene does says nothing of the rest of it.
+        if worst is None or last < until - 1.0:
+            return None
+        found[game] = worst
+    return found or None
+
+
+def joining_measured(scene):
+    """Is how a player joins what the scene measures? Then the whole flight counts."""
+    versions = scenes.SCENES.get(scene)
+    return bool(versions and versions[-1].get("menus")) \
+        or scene.startswith(("late", "takeover", "rejoin"))
+
+
+def drawn_baseline(about, folder=None):
+    """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
+    everything else is judged against: no machine stands above this one to judge it, so
+    each run shows for itself that it kept up, by its frame rate and its halts. On a
+    quiet PC no halt in the scene's steps (the whole flight where joining is measured)
+    may be over DRAWN_HALT_MS; under more load, or where that cannot be told, no halt of
+    the whole flight may be over the scene's limit or HALT_MS."""
+    if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
+            or about.get("speed") or spoiled(about):
+        return None
+    pictures = [n for game, n in (about.get("pictures") or {}).items()
+                if game != "server" and isinstance(n, (int, float))]
+    if not pictures or min(pictures) < PICTURES:
+        return None
+    reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
+    scene = str(about.get("scene", "")).split(" ")[0]
+    whole = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    beside = about.get("fights beside")
+    quiet = isinstance(beside, int) and beside <= QUIET_BESIDE
+    if quiet:
+        halts, where = whole, "the whole flight"
+        if folder and not joining_measured(scene):
+            inside = step_halts(folder) or {}
+            timed = {g for g, h in (about.get("halt ms") or {}).items() if h is not None}
+            if not inside or not timed <= set(inside):
+                return None         # a game's steps cannot be told of
+            halts, where = list(inside.values()), "the scene's steps"
+        if halts and max(halts) <= DRAWN_HALT_MS:
+            named = ", over 500: name it with the proof" if max(halts) > HALT_MS else ""
+            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}"
+        if halts:
+            return None
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene, {}).get("halt_ms", HALT_MS)
+    if not whole or max(whole) > limit:
+        return None
+    return reason + f", halts up to {max(whole)} of {limit} ms"
+
+
+def untrusted(about, folder=None):
+    """Why a run counts for nothing because of who flew it, None if it counts."""
+    if about.get("machine trusted") is False and not drawn_baseline(about, folder):
+        return "flown by a machine not judged for this many fights at once"
+    return None
+
+
+def silent_at_alert_0(about):
+    """Whether a run's games ran on the Windows where the client never tells that its
+    shields went off at alert 0; on every other it sometimes does (original-defects.md).
+    Scenes with an alert order are compared within one kind."""
+    return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
+
+
 def known(value):
     """Whether a fact of run.json is there: "None" is a digest of nothing."""
     return value not in (None, "") and "None" not in str(value).split()
@@ -1657,7 +1896,7 @@ def broke(about, again, one, two):
             x = load(run)[1]
         except (OSError, ValueError):
             x = {}
-        if x and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
+        if x and not behind(x) and not outside_limit(x) and not untrusted(x, run) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
             like.append(x)
         else:
@@ -1714,7 +1953,7 @@ def other_maps(runs, scene):
     return maps if maps != {map_name(scene["setup"]["map"])} else set()
 
 
-def unfit(steps, about, scene):
+def unfit(steps, about, scene, folder=None):
     """Why a run cannot be held to the scene, None if it can: what compare() asks of
     every run it judges, asked of one that is to confirm."""
     if not about or not steps:
@@ -1725,7 +1964,8 @@ def unfit(steps, about, scene):
             return "it does not say its " + ", ".join(lacking)
     if behind(about):
         return "it could not keep up with its speed, or nothing shows that it did"
-    why = outside_limit(about) or invalid(steps, scene, about.get("other") == "bot")
+    why = untrusted(about, folder) or outside_limit(about) \
+        or invalid(steps, scene, about.get("other") == "bot")
     if why:
         return why
     maps = other_maps([steps], scene)
@@ -1750,6 +1990,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     same = twice(names + others)    # a copy under another name is no second flight
     if same:
         return refuse(f"a run is given twice: {same[0]} | {same[1]}")
+    for run, x in zip(names, about):
+        if x and (why := untrusted(x, run)):
+            return refuse(f"{why} in {run}")
     for key in ALIKE_RUNS:
         values = {said(x, key) for x in about}
         if len(values) > 1:
@@ -1813,7 +2056,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
             for (steps, _), folder in zip(ghosts, names)]
     if about[-1].get("server") == "ours":
-        for note in past_returns(runs[-1], runs[:-1]):
+        for note in past_returns(runs[-1], runs[:-1], scene["setup"].get("limits")):
             print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
@@ -1863,7 +2106,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
                        if said(x, k) != said(about[-1], k)] if about[0] else []
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
-               unfit(steps, x, scene) if about[0] else
+               unfit(steps, x, scene, run) if about[0] else
                invalid(steps, scene, x.get("other") == "bot"))
         if not why:
             steps, _ = past_ghosts(steps, scene, x, run)

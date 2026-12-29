@@ -10,7 +10,8 @@
 #include <math.h>
 #include <string.h>
 
-#define SD_PORT       29881
+#define SD_PORT       29881     /* to 29889; test_stock_checksums has the next */
+#define SD_LEAVER_PORT 29920
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 #define GAME_DIR      "tests/fixtures/"
 
@@ -579,6 +580,163 @@ cleanup:
 #undef CHECK
 }
 
+static bool spawn_ship(bc_test_client_t *c, int owner, int team, i32 object_id,
+                       u8 species, f32 x)
+{
+    u8 blob[256], pkt[320];
+    memcpy(blob, TEST_SHIP_DATA, sizeof(TEST_SHIP_DATA));
+    write_i32_le(blob + 4, object_id);
+    blob[8] = species;
+    write_f32_le(blob + 9, x);
+    write_f32_le(blob + 13, 0.0f);
+    write_f32_le(blob + 17, 0.0f);
+    int len = bc_build_object_create_team(pkt, sizeof(pkt), (u8)owner, (u8)team, blob,
+                                          test_ship_systems(blob, (int)sizeof(blob)));
+    return len > 0 && test_client_send_reliable(c, pkt, len);
+}
+
+/* The next score change that says this one was lost, within so many milliseconds. */
+static bool wait_loss(bc_test_client_t *c, i32 victim_id, int ms, i32 *killer_id,
+                      i32 *kills, i32 *score, u8 *extra)
+{
+    const u32 start = bc_ms_now();
+    while ((int)(bc_ms_now() - start) < ms) {
+        int len = 0;
+        const u8 *msg = test_client_recv_msg(c, &len, 100);
+        i32 killed, deaths;
+        if (msg && len > 0 && msg[0] == BC_MSG_SCORE_CHANGE &&
+            parse_score_change(msg, len, killer_id, kills, score, &killed, &deaths,
+                               extra) &&
+            killed == victim_id)
+            return true;
+    }
+    return false;
+}
+
+/* A torpedo that arrives after its player has left is still theirs: the original names
+ * their number, counts the kill and gives the points (JOIN-21). */
+enum { STAYS_AWAY, BACK_IN_FLIGHT, BACK_AFTERWARDS };
+
+/* The score rows a joiner is told: the kills of each player number. */
+static void on_row(void *ctx, const u8 *p, int len)
+{
+    const i32 id = len >= 17 && p[0] == BC_MSG_SCORE ? read_i32_le(p + 1) : -1;
+    if (id >= 0 && id < 16) ((i32 *)ctx)[id] = read_i32_le(p + 5);
+}
+
+static i32 g_whole_score;      /* what the kill brings who stays away */
+
+static int leavers_kill(u16 port, int back)
+{
+    bool net_ok = false, srv_ok = false, killer_ok = false, victim_ok = false;
+    int fail = 0;
+    const i32 killer_ship = bc_make_ship_id(0), victim_ship = bc_make_ship_id(1);
+    const i32 killer_number = bc_player_id_from_game_slot(0);
+    const i32 victim_number = bc_player_id_from_game_slot(1);
+    bc_test_server_t srv;
+    bc_test_client_t killer, victim, again;
+    bool again_ok = false;
+    i32 by = 0, kills = 0, score = 0;
+    u8 extra = 0;
+
+    memset(&srv, 0, sizeof(srv));
+    memset(&killer, 0, sizeof(killer));
+    memset(&victim, 0, sizeof(victim));
+    memset(&again, 0, sizeof(again));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, port, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&killer, port, "Gone", 0, GAME_DIR));
+    killer_ok = true;
+    CHECK(test_client_connect(&victim, port, "Stays", 1, GAME_DIR));
+    victim_ok = true;
+    CHECK(spawn_ship(&killer, 0, 2, killer_ship, 0x07, -200.0f));    /* Vor'cha */
+    CHECK(spawn_ship(&victim, 1, 4, victim_ship, 0x0F, 0.0f));      /* Shuttle */
+    Sleep(250);
+    test_client_drain(&killer, 200);
+    test_client_drain(&victim, 200);
+
+    /* The ninth volley is the one that kills: leave as soon as it is off. */
+    for (int volley = 0; volley < 9; volley++) {
+        u8 pulse[64];
+        int len = bc_build_pulse_fire(pulse, sizeof(pulse), killer_ship + 7, 0x01,
+                                      1.0f, 0.0f, 0.0f, true, victim_ship);
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&killer, pulse, len));
+        if (volley < 8)
+            CHECK(!wait_loss(&victim, victim_number, 700, &by, &kills, &score, &extra));
+    }
+    test_client_disconnect(&killer);
+    killer_ok = false;
+
+    if (back == BACK_IN_FLIGHT) {
+        Sleep(2300);        /* one may not come back sooner; the torpedo flies on */
+        CHECK(test_client_connect(&again, port, "Gone", 0, GAME_DIR));
+        again_ok = true;
+    }
+    CHECK(wait_loss(&victim, victim_number, 8000, &by, &kills, &score, &extra));
+    /* Back in time, it is the number they have now; else the one they had. */
+    CHECK(back == BACK_IN_FLIGHT ? by != killer_number && by != victim_number
+                                 : by == killer_number);
+    CHECK(kills == 1);
+    CHECK(score > 0);
+    /* All they did counts, the last hit too, though who is back has no ship yet. */
+    if (back == STAYS_AWAY) g_whole_score = score;
+    CHECK(score == g_whole_score);
+    CHECK(extra == 0);
+    if (back == BACK_AFTERWARDS) {
+        static i32 told[16];
+        memset(told, 0, sizeof(told));
+        Sleep(2300);
+        CHECK(test_client_connect_observed(&again, port, "Gone", 0, GAME_DIR, on_row,
+                                           told));
+        again_ok = true;
+        test_client_drain(&again, 500);
+        CHECK(again.number > 0 && again.number < 16);
+        CHECK(told[again.number] == 1);     /* kept by name (JOIN-22) */
+    }
+
+cleanup:
+    if (again_ok) test_client_disconnect(&again);
+    if (victim_ok) test_client_disconnect(&victim);
+    if (killer_ok) test_client_disconnect(&killer);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    return fail;
+
+#undef CHECK
+}
+
+/* A torpedo that arrives after its player has left is still theirs: the original names
+ * their number, counts the kill and gives the points (JOIN-21). */
+TEST(leavers_torpedo_kill_is_theirs)
+{
+    ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
+}
+
+TEST(leavers_torpedo_kill_follows_them_back_in_flight)
+{
+    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
+    ASSERT(leavers_kill(SD_LEAVER_PORT + 1, BACK_IN_FLIGHT) == 0);
+}
+
+TEST(leavers_torpedo_kill_is_theirs_when_they_come_back)
+{
+    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
+    ASSERT(leavers_kill(SD_LEAVER_PORT + 2, BACK_AFTERWARDS) == 0);
+}
+
 TEST(mission_init_total_slots_matches_server_limit)
 {
     bool net_ok = false;
@@ -826,6 +984,9 @@ TEST_MAIN_BEGIN()
     RUN(self_destruct_pipeline_matches_stock);
     RUN(collision_death_no_auto_respawn_and_repair_events_bounded);
     RUN(weapon_kill_emits_score_change);
+    RUN(leavers_torpedo_kill_is_theirs);
+    RUN(leavers_torpedo_kill_follows_them_back_in_flight);
+    RUN(leavers_torpedo_kill_is_theirs_when_they_come_back);
     RUN(mission_init_total_slots_matches_server_limit);
     RUN(respawn_collision_uses_new_object_id);
 TEST_MAIN_END()

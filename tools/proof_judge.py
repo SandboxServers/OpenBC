@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Is a scene the same undrawn? Three drawn originals against three undrawn ones.
+
+    python tools/proof_judge.py DRAWN_AND_UNDRAWN_ROOT --book verdicts.tsv
+        [--list undrawn-scenes] [--skip SCENE ...] [SCENE ...]
+
+Under ROOT the run folders are named p[de]-*-SCENE-stock-client* (drawn) and
+pu-*-SCENE-stock-client* (undrawn). The first three of each that count are taken: not
+spoiled, flown by a machine that may be believed (stock_controls.untrusted), within the
+limits and valid; a drawn one on this PC also under the drawn rule. Each undrawn run is
+held against the three drawn ones. PROVEN takes all three MATCHED; a difference another
+undrawn run repeats makes the scene NOT PROVEN, anything else leaves it UNDECIDED. The
+verdict is added to --book, a scene already there is not judged again, and a PROVEN one
+is added to --list.
+"""
+import argparse
+import contextlib
+import glob
+import io
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenes
+import stock_controls as grader
+
+EACH = 3
+
+
+def outside_drawn_rule(about, folder):
+    """Why a drawn run on this PC does not count, whatever its trust says."""
+    if about.get("machine") == "this-pc" and about.get("no_draw") is None \
+            and not about.get("speed") and not grader.drawn_baseline(about, folder):
+        return "outside the drawn rule (pictures, or a halt)"
+    return None
+
+
+def not_of_the_scene(steps, about):
+    """Why the record itself does not count: none, another version's, or invalid."""
+    if not steps:
+        return "no steps"
+    try:
+        flown = scenes.find(about["scene"])
+    except ValueError as error:
+        return str(error)
+    return grader.invalid(steps, flown, False)
+
+
+def counted(root, pattern, scene):
+    """The first runs of a kind that count, and why the others do not."""
+    good, bad = [], []
+    for folder in sorted(glob.glob(os.path.join(root, f"{pattern}-*-{scene}-stock-client*"))):
+        steps, about = grader.load(folder)
+        if str(about.get("scene", "")).split(" ")[0] != scene:
+            continue
+        why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
+            or outside_drawn_rule(about, folder) or not_of_the_scene(steps, about)
+        if why:
+            bad.append(f"{os.path.basename(folder)}: {why}")
+        else:
+            good.append(folder)
+    return good[:EACH], bad
+
+
+def judge(drawn, undrawn):
+    verdicts, text = [], ""
+    for i in range(len(undrawn)):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdicts.append(grader.compare(drawn[0], undrawn[i], drawn[1:], None, True,
+                                           [x for j, x in enumerate(undrawn) if j != i]))
+        text += out.getvalue()
+    if grader.DIFFERENT in verdicts:
+        first = next((x.strip() for x in text.splitlines()
+                      if x.startswith("          ") and "(unclear)" not in x), "")
+        return "NOT PROVEN", f"{verdicts.count(grader.DIFFERENT)} of {len(undrawn)}: {first}"
+    if grader.NO_COMPARISON in verdicts:
+        return "NO COMPARISON", next((x.strip() for x in text.splitlines()
+                                      if "NO COMPARISON" in x), "")
+    if set(verdicts) != {grader.MATCHED}:
+        return "UNDECIDED", " ".join(verdicts)
+    return "PROVEN", " ".join(verdicts)
+
+
+def add_to_list(path, scene):
+    with open(path, "rb") as f:
+        have = f.read()
+    if scene.encode() in have.split():
+        return
+    end = b"\r\n" if b"\r\n" in have else b"\n"
+    with open(path, "ab") as f:
+        f.write((b"" if have.endswith(b"\n") else end) + scene.encode() + end)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root")
+    ap.add_argument("scenes", nargs="*")
+    ap.add_argument("--book", required=True)
+    ap.add_argument("--list")
+    ap.add_argument("--skip", nargs="*", default=[])
+    a = ap.parse_args(argv)
+    done = set()
+    if os.path.exists(a.book):
+        with open(a.book, encoding="utf-8") as f:
+            done = {x.split("\t")[0] for x in f if x.strip()}
+    for scene in a.scenes or sorted(scenes.SCENES):
+        if scene in done or scene in a.skip:
+            continue
+        drawn, bad_drawn = counted(a.root, "p[de]", scene)
+        undrawn, bad_undrawn = counted(a.root, "pu", scene)
+        if len(drawn) < EACH or len(undrawn) < EACH:
+            if drawn or undrawn or bad_drawn or bad_undrawn:
+                print(f"{scene} waiting: {len(drawn)} drawn, {len(undrawn)} undrawn count; "
+                      + "; ".join((bad_drawn + bad_undrawn)[:2]))
+            continue
+        verdict, why = judge(drawn, undrawn)
+        # asked anew: nothing writes the reason into a run's record
+        halted = [os.path.basename(x) for x in drawn
+                  if "over 500" in str(grader.drawn_baseline(grader.load(x)[1], x))]
+        if halted:
+            why = why[:200] + "; drawn with a halt over 500 ms: " + " ".join(halted)
+        with open(a.book, "a", encoding="utf-8") as f:
+            f.write("\t".join([scene, time.strftime("%H:%M"), verdict, why[:400],
+                               " ".join(os.path.basename(x) for x in drawn + undrawn)]) + "\n")
+        if verdict == "PROVEN" and a.list:
+            add_to_list(a.list, scene)
+        print(scene, verdict, why[:160], flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

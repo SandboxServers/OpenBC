@@ -219,14 +219,22 @@ f32 bot_ship_engines(const bot_ship_t *s)
     return bc_ship_engine_power(&s->st, s->cls);
 }
 
+/* How much the speed can change in `dt`. */
+static f32 engine_step(const bot_ship_t *s, f32 engines, f32 dt)
+{
+    if (engines > 0.0f) return s->cls->max_accel * engines * dt;
+    return bc_ship_engines_starved(&s->st, s->cls) ? 0.0f : BC_DRIFT_SLOWING * dt;
+}
+
 /* `wanted` is what the helm asks of whole engines at the normal setting; damage and
  * the engine slider scale what they give, and how fast they get there. */
 static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
     f32 engines = bot_ship_engines(s);
     wanted *= engines;
-    /* Without engines it drifts to a stop, as the server has it follow. */
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    /* Without engines it drifts to a stop, as the server has it follow. Engines that
+     * are only out of power for the moment change nothing: the speed stays. */
+    f32 step = engine_step(s, engines, dt);
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
@@ -312,6 +320,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
 
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
+    /* Each tick is steered once: what the systems get of it is settled here. */
+    s->st.cloak_requested = s->cloak_on;
+    bc_ship_power_own_tick(&s->st, s->cls, dt);
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
@@ -327,7 +338,7 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_add(s->push, s->apart), dt));
     s->apart = bc_vec3_scale(s->apart, powf(0.5f, dt));
     f32 engines = bot_ship_engines(s);
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    f32 step = engine_step(s, engines, dt);
     f32 size = bc_vec3_len(s->push);
     s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
                           : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
@@ -645,7 +656,12 @@ static bc_vec3_t tube_out(const bc_subsystem_def_t *tube)
 
 /* Is the point aimed at, where it is now, ahead of the tube and within its arc,
  * sideways and up or down each by itself? A tube does not ask where the target
- * will be: the torpedo steers there. */
+ * will be: the torpedo steers there.
+ *
+ * Tried and left out: also holding a shot that a tube could only launch more than
+ * 30 degrees off the target. Four-bot fights, 48 a side: hits per torpedo 0.469 to
+ * 0.485 (p=0.43), hits a fight 22.9 both. 96 mixed fights: 0.412 to 0.433 (p=0.19),
+ * 7 % fewer fired. */
 static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
                        bc_vec3_t point)
 {

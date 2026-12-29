@@ -81,6 +81,8 @@ void bc_tel_message(const char *event, int slot, const bc_transport_msg_t *m);
 /* Events told and events lost since the start. */
 u64 bc_tel_told(void);
 u64 bc_tel_dropped(void);
+/* How many sending threads this program has started: none while telemetry is off. */
+u32 bc_tel_senders(void);
 
 #define TEL_N(k, v)       { (k), BC_TEL_NUM, (double)(v), NULL, 0 }
 #define TEL_S(k, v)       { (k), BC_TEL_STR, 0.0, (v), -1 }

@@ -664,15 +664,28 @@ Our long exercises, up to three hours with teams and the starbase, now run alike
 
 > Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
 
-## pr 243 | open | 2026-12-29T10:44Z | Papers, please
-= Still being tested. Shots land closer to where the original has them, on every ship, and a player with an altered ship is put out, as in the original.
+## pr 243 | merged | 2026-12-29T11:36Z | Papers, please
+= Shots land closer to where the original has them, on every ship, and a player with an altered ship is put out, as in the original.
 
 Four ships got finer hull shapes last time, and the other eleven were jealous. Now all fifteen have them. The Keldon gained the most.
 
-The dockmaster checks papers now, too. If your ship isn't the stock one, you're shown the airlock, just as the original does. We held the check against about 356,000 recorded positions of stock ships, and it would have turned none of them away.
+The dockmaster checks papers now, too. If your ship isn't the stock one, you're shown the airlock, just as the original does. Phasers and tractor beam let go the moment you leave. We held the check against about 356,000 recorded positions of stock ships, and it would have turned none of them away.
 
-If you run a server: a wrong setting is now refused with a message that says which one and what's allowed. A settings file that can't be read stops the start. Before, the server shrugged and opened its doors without your password. A file that used to work may be refused now, because we no longer quietly correct odd values.
+If you run a server: a wrong setting is now refused with a message that says which one and what's allowed. A settings file that can't be read, or that you name and isn't there, stops the start. Before, the server shrugged and opened its doors without your password. A file that used to work may be refused now, because we no longer quietly correct odd values.
 
 > Ever stood still for half a minute in a starbase game with the original? It wasn't your connection. It was the game's own music script. We found the cause, but it's in the original, so it stays there.
 
 > Known and still open: a ship that's rammed and then shot at is lost later here than on the original in 11 of 16 fights; there it's 3 of 12. The finer hulls brought us closer, not all the way. And in one scene with a ship that has just decloaked, a tractor beam takes less harm here than it should.
+
+## pr 245 | open | 2026-12-29T13:37Z | Parting shots
+= Hits reach the systems behind the hull as in the original, and a torpedo still earns you the kill if you leave before it lands.
+
+Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands and the kill is yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
+
+Last time we admitted that a tractor beam got off too lightly on a ship that had just decloaked. Our finer hulls were to blame: hits were ending at a point too deep inside the ship. Now a hit ends where we measured the hull, and that tractor beam suffers exactly as much as it does in the original.
+
+The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you.
+
+> The night watch compared 79 scenes with the original. 50 matched. Six came out different, and in two of those the culprit was our own test. It's humbling to put the exam on trial and find it guilty.
+
+> Known and still open: phasers here fire from the middle of their arc, not from the point that faces the target. We found it while testing this one, and the fix comes next. And a ship that's rammed and then shot at is still lost later here: in 9 of 12 fights with this change, against 3 of 12 on the original.
