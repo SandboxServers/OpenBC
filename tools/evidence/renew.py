@@ -126,13 +126,14 @@ def read_table(path):
 
 
 def verdict_of(text):
-    return next((w for w in ('NO COMPARISON', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
+    return next((w for w in ('NO COMPARISON', 'TO BE CONFIRMED', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
                  if any(line.startswith(w) for line in reversed(text.splitlines()))), 'NO VERDICT')
 
 
-def compare(stock, ours, scatter):
+def compare(stock, ours, scatter, again=()):
     done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'stock_controls.py'), '--compare', stock, ours,
-                           '--scatter', *scatter], capture_output=True, text=True, errors='replace', check=False,
+                           '--scatter', *scatter, *(['--again', *again] if again else [])],
+                          capture_output=True, text=True, errors='replace', check=False,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     with open(os.path.join(ours, 'compared-renewal.txt'), 'w', encoding='utf-8') as f:
         f.write(done.stdout + done.stderr)
@@ -148,6 +149,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     # Its old line stays; only MATCHED and DIFFERENT count.
     done = {row['ours'] for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
+    ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
@@ -155,8 +157,10 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             path = top.replace(os.sep, '/')
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
-            elif path not in done:
-                runs[about.get('scene')].append(path)
+            else:
+                ours[about.get('scene'), about.get('openbc_build')].append(path)
+                if path not in done:
+                    runs[about.get('scene')].append(path)
     lines = []
     for job in plan_['jobs']:
         # originals flown in the same round go before older ones: same machine, pilot and helper
@@ -168,7 +172,11 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
         stock = usable
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
             first = stock[i % len(stock)] if stock else None
-            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1]) if first else none
+            # the grader confirms a difference only with another run of ours of the same build
+            again = sorted(next((same for (scene, _), same in ours.items()
+                                 if scene == job['version'] and path in same), []))
+            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1],
+                               [p for p in again if p != path]) if first else none
             lines.append({'time': int(time.time()), 'build': plan_['target'], 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
     if lines:

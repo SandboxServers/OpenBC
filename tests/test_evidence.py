@@ -183,9 +183,10 @@ def case_judging(repo, base):
         jobs, table = os.path.join(folder, "jobs.json"), os.path.join(folder, "renewals.tsv")
         with open(jobs, "w", encoding="utf-8") as f:
             f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["a", "b", "c"]}]}')
-        asked = []
+        asked, confirm = [], []
 
-        def compared(first, path, more):
+        def compared(first, path, more, again):
+            confirm.append(list(again))
             asked.append((first, sorted(more)))
             return "MATCHED"
 
@@ -206,6 +207,14 @@ def case_judging(repo, base):
         os.remove(table)
         refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
         assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+        os.makedirs(os.path.join(folder, "b2"))
+        with open(os.path.join(folder, "b2", "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v"}')
+        os.remove(table)
+        confirm.clear()
+        renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
+        assert sorted(len(a) for a in confirm) == [1, 1], confirm
+        assert renew.verdict_of("x\nTO BE CONFIRMED: give 2 more") == "TO BE CONFIRMED"
 
 
 def case_references_the_grader_takes():
