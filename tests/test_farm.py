@@ -1195,9 +1195,9 @@ def test_weighted_seats_and_caps():
             record["stop"].set()
             record["thread"].join(30)
         mark = r.farm.store.add({"openbc-clock.dll": b"MZ old"})
-        r.farm.machines["mars"] = {"info": {"system": "Windows-2019Server"}}
-        assert r.farm.cannot_start("mars", {"programs": mark})
-        assert not r.farm.cannot_start("mars", {"programs": mark, "runner": "bots"})
+        r.farm.machines["attic"] = {"info": {"system": "Windows-2019Server"}}
+        assert r.farm.cannot_start("attic", {"programs": mark})
+        assert not r.farm.cannot_start("attic", {"programs": mark, "runner": "bots"})
 
 
 def test_desktop_script_order():
