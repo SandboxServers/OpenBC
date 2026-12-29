@@ -1043,6 +1043,13 @@ int main(int argc, char **argv)
     struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
     minute.since = last_tick;
 
+    /* While the game runs, nothing it writes may hold it up. */
+    bc_log_threaded(true);
+    bc_track_threaded(true);
+    bc_record_threaded(true);
+    unsigned long dropped_said = 0;
+    u32 dropped_said_at = 0;
+
     while (g_running) {
         /* Receive all pending packets on game port */
         bc_addr_t from;
@@ -1086,6 +1093,17 @@ int main(int argc, char **argv)
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
+                unsigned long console, file;
+                bc_log_dropped(&console, &file);
+                unsigned long tracked = bc_track_dropped(), recorded = bc_record_dropped();
+                if (console + file + tracked + recorded != dropped_said &&
+                    (dropped_said == 0 || bc_ms_now() - dropped_said_at >= 60000)) {
+                    dropped_said_at = bc_ms_now();
+                    dropped_said = console + file + tracked + recorded;
+                    LOG_WARN("log", "Lines dropped because their writer fell behind: "
+                             "console %lu, log %lu, track %lu, recording %lu",
+                             console, file, tracked, recorded);
+                }
                 bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
@@ -1371,6 +1389,16 @@ int main(int argc, char **argv)
         /* Don't burn CPU -- sleep 1ms between polls */
         loop_wait();
     }
+
+    /* What is queued gets written; from here each line is written at once again. */
+    bc_record_threaded(false);
+    bc_track_threaded(false);
+    bc_log_threaded(false);
+    unsigned long console_lost, file_lost;
+    bc_log_dropped(&console_lost, &file_lost);
+    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
+        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
+                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
 
     LOG_INFO("shutdown", "Shutting down...");
 
