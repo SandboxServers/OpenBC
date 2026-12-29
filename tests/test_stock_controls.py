@@ -24,6 +24,12 @@ from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # no
 NUMBERS = {"Alpha": 2, "Beta": 3}
 
 
+def test_spoiled():
+    """A run something outside it may have hit counts as not flown, at any speed."""
+    assert stock_controls.outside_limit({"speed": None}) is None
+    assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -819,6 +825,9 @@ def main():
         write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
+
+    test_spoiled()
+    results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
