@@ -44,6 +44,28 @@ def LoadPropertySet(pObj):
 '''
 
 
+def system(var, name, kind, *lines):
+    return "".join([f'{var} = App.{kind}_Create("{name}")\n'] + [f"{var}.{x}\n" for x in lines])
+
+
+ARMED = (
+    system("Beams", "Beams", "WeaponSystemProperty", "SetWeaponSystemType(Beams.WST_PHASER)",
+           "SetSingleFire(0)")
+    + system("Cannons", "Cannons", "WeaponSystemProperty",
+             "SetWeaponSystemType(Cannons.WST_PULSE)", "SetSingleFire(0)")
+    + system("Tubes", "Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 8)",
+             'SetTorpedoScript(0, "Tactical.Projectiles.Right")')
+    + system("OldBeams", "Old Beams", "WeaponSystemProperty",
+             "SetWeaponSystemType(OldBeams.WST_PHASER)", "SetSingleFire(1)")
+    + system("OldCannons", "Old Cannons", "WeaponSystemProperty",
+             "SetWeaponSystemType(OldCannons.WST_PULSE)", "SetSingleFire(1)")
+    + system("OldTubes", "Old Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 99)",
+             "SetMaxTorpedoes(1, 9)", 'SetTorpedoScript(0, "Tactical.Projectiles.Wrong")')
+    + "\ndef LoadPropertySet(pObj):\n"
+    + "".join(f'    App.g_kModelPropertyManager.FindByName("{n}", 0)\n'
+              for n in ("Beams", "Cannons", "Tubes")))
+
+
 def part(name, kind, condition, **more):
     return dict(name=name, type=kind, max_condition=condition, is_critical=False,
                 is_targetable=False, repair_complexity=0.0, disabled_pct=0.0, radius=0.0, **more)
@@ -101,6 +123,17 @@ def main():
                        and scraped["max_repair_points"] == 2.0)
         if not results[-1]:
             print("scraped", names, scraped["max_repair_points"])
+        # Weapon systems and a torpedo store the ship never takes must not count,
+        # though the script defines them after its own.
+        write(os.path.join(scripts, "ships", "Hardpoints"), "armed.py", ARMED)
+        scraped = scrape_bc.scrape_hardpoint(
+            os.path.join(scripts, "ships", "Hardpoints", "armed.py"))
+        wanted = (False, False, [8], ["Right"])
+        found = tuple(scraped[k] for k in ("phasers_single", "pulses_single",
+                                           "torpedo_store", "torpedo_scripts"))
+        results.append(found == wanted)
+        if not results[-1]:
+            print("an unused definition counted", found)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

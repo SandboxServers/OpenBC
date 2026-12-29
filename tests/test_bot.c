@@ -17,6 +17,7 @@
 #include "openbc/game_events.h"
 #include "openbc/handshake.h"
 #include "openbc/movement.h"
+#include "openbc/tractor.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -1677,6 +1678,55 @@ TEST(a_cloak_switched_off_runs_to_its_end)
     ASSERT(s.st.shield_delay_timer <= 0.0f);
 }
 
+/* What the review of #234 found: no engines, the last torpedo, a new ship's memory
+ * and a slider of one's own. */
+TEST(a_ship_without_engines_drifts_to_a_stop)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    s->st.speed = s->cls->max_speed;
+    for (int i = 0; i < s->cls->subsystem_count; i++)
+        if (strstr(s->cls->subsystems[i].type, "engine")) s->st.subsystem_hp[i] = 0.0f;
+    ASSERT(bot_ship_engines(s) == 0.0f);
+    for (int i = 0; i < 100; i++) bot_ship_steer(s, s->st.pos, s->cls->max_speed,
+                                                 false, 0.1f);
+    ASSERT(s->st.speed > s->cls->max_speed - 1.1f &&
+           s->st.speed < s->cls->max_speed - 0.9f);
+}
+
+TEST(the_last_torpedo_goes_though_a_volley_is_two)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    s->volley = 2;
+    ASSERT(bot_ship_volley_ready(s));
+    s->store[s->st.torpedo_type] = 1;
+    for (int i = 1; i < BC_MAX_TORPEDO_TUBES; i++) s->tube[i].ready = 0;
+    s->tube[0].ready = 1;
+    ASSERT(bot_ship_volley_ready(s));
+    s->store[s->st.torpedo_type] = 50;          /* more are coming: wait for them */
+    ASSERT(!bot_ship_volley_ready(s));
+}
+
+TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
+{
+    static bot_mind_t m;
+    bot_mind_init(&m, 7, 1.0f);
+    m.known[0].id = 5;
+    m.known[0].sec = 30.0f;
+    m.known_next = 1;
+    bot_mind_new_ship(&m);
+    ASSERT_EQ_INT(m.known[0].id, 0);
+    ASSERT_EQ_INT(m.known_next, 0);
+
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    f32 whole = bc_ship_sensor_range(&s->st, s->cls);
+    u8 msg[128];
+    ASSERT(bot_build_power(s, 1.0f, 50, msg, sizeof(msg)) > 0);
+    ASSERT(bc_ship_sensor_range(&s->st, s->cls) < whole);
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
@@ -1713,4 +1763,7 @@ TEST_MAIN_BEGIN()
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(a_bot_leaves_when_its_time_is_up);
+    RUN(a_ship_without_engines_drifts_to_a_stop);
+    RUN(the_last_torpedo_goes_though_a_volley_is_two);
+    RUN(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own);
 TEST_MAIN_END()

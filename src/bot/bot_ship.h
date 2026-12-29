@@ -88,7 +88,7 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
                    i32 object_id, u8 slot, u8 team, bc_vec3_t pos);
 
 /* Tells the server that all power sliders stand at so many percent, 0-125. */
-int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
+int bot_build_power(bot_ship_t *s, f32 game_time, int percent, u8 *buf,
                     int size);
 
 /* 0x03 message creating the ship in star system `system` ("Multi1"). */

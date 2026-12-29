@@ -115,7 +115,6 @@ static bc_vec3_t turn_accel(bc_vec3_t turn, bc_vec3_t spin, f32 limit)
 #define FOLLOW_AHEAD   5.0f    /* steers for where the ship will be, seconds */
 #define FOLLOW_STILL   0.5f    /* slower than this it just takes the attitude */
 #define FOLLOW_CLOSE   0.5f    /* no pull within this distance, unless it has stopped */
-#define DRIFT_SLOWING  0.1f    /* without engines, units a second squared */
 
 static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                         f32 engine_power, f32 dt)
@@ -133,7 +132,7 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     f32 top = cls->max_speed * engine_power;
     f32 want = told_speed > top ? top : told_speed < -top ? -top : told_speed;
     f32 most = engine_power > 0.0f ? cls->max_accel * engine_power
-             : ship->alive ? DRIFT_SLOWING : 0.0f;      /* a burning ship drifts on */
+             : ship->alive ? BC_DRIFT_SLOWING : 0.0f;      /* a burning ship drifts on */
     bc_vec3_t accel = bc_vec3_sub(bc_vec3_scale(ship->fwd, want), ship->vel);
     f32 size = bc_vec3_len(accel);
     if (size > most) accel = bc_vec3_scale(accel, most / size);
