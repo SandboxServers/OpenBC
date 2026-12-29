@@ -1585,8 +1585,12 @@ g_iStep = 0
 def OpenSteps():
     import sys
     import nt
-    Log("steps", "cwd", nt.getcwd(), string.join(sys.builtin_module_names, ","))
-    for sWay in ("open", "nt", "nt whole path", "nt new"):
+    # What there is to do it with: the game's Python is cut down.
+    for sWhat, pOf in (("builtins", sys.builtin_module_names), ("nt", dir(nt))):
+        sAll = string.join(map(str, pOf), ",")
+        for i in range(0, len(sAll), 160):
+            Log("steps", sWhat, sAll[i:i + 160])
+    for sWay in ("open", "nt", "nt scripts", "nt new"):
         try:
             if sWay == "open":
                 pFile = open("steps.log", "a")
@@ -1595,8 +1599,8 @@ def OpenSteps():
             else:
                 sPath = "steps.log"
                 iFlags = nt.O_WRONLY | nt.O_APPEND | nt.O_CREAT
-                if sWay == "nt whole path":
-                    sPath = nt.getcwd() + "\\steps.log"
+                if sWay == "nt scripts":
+                    sPath = ".\\scripts\\steps.log"
                 if sWay == "nt new":
                     iFlags = nt.O_WRONLY | nt.O_CREAT | nt.O_TRUNC
                 fWrite = lambda s, f=nt.open(sPath, iFlags, 0666), w=nt.write: w(f, s)

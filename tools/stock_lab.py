@@ -31,7 +31,8 @@ from game_windows import Window
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 # Files a traced game writes into its own folder, and what each is kept as.
-TRACES = {"steps.log": ".steps.trace", "packets.log": ".packets.trace"}
+TRACES = {"steps.log": ".steps.trace", "scripts/steps.log": ".steps.trace",
+          "packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
