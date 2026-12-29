@@ -115,6 +115,14 @@ class BotSeat:
         self.process.wait(20)
 
 
+def heard(game):
+    """Whether the game still takes an order: its pilot logs the orders when they
+    change. "rays" is read by the survey of shapes alone, so it changes nothing."""
+    seen = len(game.lines)
+    game.order(rays=str(100 + seen))
+    return game.wait(lambda f: f[2] == "orders" and f in game.lines[seen:], SILENCE) is not None
+
+
 def fight(alpha, ended, until):
     """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
     end up close by with its torpedoes spent, and take minutes to a kill."""
@@ -769,6 +777,8 @@ def run(a):
                            "players": players[3] if players else None,
                            "messages": [f[3:] for f in new if f[2] == "message"],
                            "errors": [f[3] for f in new if f[2] == "error"]}
+                if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
+                    step[n]["heard"] = heard(g)
             done.append(step)
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)
@@ -1221,7 +1231,10 @@ def invalid(steps, scene, bot=False):
             if s["errors"]:
                 return f"{side}'s pilot failed at '{what}': {s['errors'][0]}"
             # What is known of it then is old. Older runs only show the former.
-            if s["state"] is None or (s.get("silent") or 0.0) > SILENCE:
+            # A finished round has nothing new to say: then the pilot was asked whether
+            # it still takes orders (see heard), and only its yes forgives the silence.
+            quiet = s["state"] == "round over" and s.get("heard") is True
+            if s["state"] is None or (not quiet and (s.get("silent") or 0.0) > SILENCE):
                 return f"{side} wrote nothing at '{what}'"
             if not s.get("map") or not s["players"] or s["scores"] is None:
                 return f"{side} has no map, players or scores at '{what}'"
