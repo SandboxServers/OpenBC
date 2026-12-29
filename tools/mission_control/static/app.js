@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
-  ['progress', 'Progress'], ['log', 'Log']];
+  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log']];
 let S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
 const now = () => Date.now() / 1000 + skew;
@@ -274,8 +274,35 @@ function campaignView() {
       ${panel('', 'Sessions that have ended', null, table(['session', 'flown', 'destroyed', 'result'], ended))}</div></div></div>`;
 }
 
+/* ---------- builds ---------- */
+const BAD = ['failure', 'timed_out', 'cancelled'];
+function buildsView() {
+  const b = S.builds, main = S.main?.commits || [];
+  const tag = c => c === null ? '<span class="faint">not asked</span>' : !c.length ? '<span class="faint">no builds</span>'
+    : c.some(x => BAD.includes(x.state)) ? `<span class="tag bad" title="${esc(c.filter(x => BAD.includes(x.state)).map(x => x.name).join(', '))}">▲ ${c.filter(x => BAD.includes(x.state)).length} of ${c.length} failed</span>`
+    : c.every(x => ['success', 'skipped', 'neutral'].includes(x.state)) ? `<span class="tag">✓ ${c.length} good</span>` : '<span class="tag warn">running</span>';
+  const mainRows = main.map(c => `<div class="row"><span class="num faint">${esc(c.sha)}</span><span class="grow two">${esc(c.title)}</span>${tag(c.checks)}<span class="num dim">${age(c.at)}</span></div>`).join('') || '<p class="quiet">Not read yet.</p>';
+  const pulls = (S.pulls?.pulls || []).filter(p => p.state === 'open').map(prRow).join('') || '<p class="quiet">No open pull request.</p>';
+  if (!b) return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}</div>${panel('', 'Builds', 'builds', '<p class="quiet">Not read yet.</p>')}</div>`;
+  const lanes = (S.lanes?.held || []).map((h, i) => `<div class="row dim"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b> for ${ago(h.since)}` : 'free'}</span></div>`).join('')
+    + (S.lanes?.waiting || []).map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)} for ${ago(w.since)}</span></div>`).join('');
+  // The store's records of builds, once something writes them, beside those seen in the sessions.
+  const all = [...(b.checks || []), ...(S.telemetry?.builds || []).map(t => ({at: t.at, ok: t.ok, what: `${t.build} ${t.name}`, session: t.machine, suites: t.kind, windows: '', lines: t.ok || !t.said ? [] : [t.said]}))].sort((a, z) => z.at - a.at).slice(0, 40);
+  const good = all.filter(c => c.ok).length;
+  const checks = all.map(c => det(`chk:${c.session}:${c.at}`, `sess ${c.ok ? '' : 'stuck'}`, `<span class="g">${c.ok ? '✓' : '▲'}</span><span class="name one">${esc(c.what || 'a check')}</span><span class="strip faint">${esc(c.session.replace('OpenBC ', ''))}</span><span class="now dim">${c.ok ? 'good' : '<span class="bad">not good</span>'}${c.suites ? ' · ' + esc(c.suites) : ''}${c.windows ? ' · ' + esc(c.windows) : ''}</span><span class="age num">${age(c.at)}</span>`,
+    c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed'))).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
+  const used = table(['build of our server', 'scheduler jobs', 'recorded here', 'last'], b.used.map(u => [
+    `${esc(u.build)}${u.machines.length ? `<div class="faint">on ${esc(u.machines.join(', '))}</div>` : ''}`,
+    [u.flying && `${u.flying} flying`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
+    u.recorded + (u.recorded_broke ? ` <span class="faint">(${u.recorded_broke} broke)</span>` : ''), u.last ? age(u.last) : '–']));
+  const machines = table(['machine', 'flying now', 'last flown'], Object.entries(b.machines).sort().map(([k, v]) => [esc(k), esc(v.now.join(', ')) || '–', esc(v.last) || '–']));
+  return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on this PC · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
+    <div class="stack">${panel('', 'Build on each machine', 'builds', machines)}${panel('', 'Test flights by build', 'builds', used + '<p class="note faint">Recorded here: recordings on this PC, which include some of the scheduler’s jobs.</p>')}</div></div>`;
+}
+
 /* ---------- views ---------- */
 const VIEW = {
+  builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
     return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
@@ -288,7 +315,7 @@ const VIEW = {
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
     const queues = f.queues.map(q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
-      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc(j.about || '')}</div></td>
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
         <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : esc(j.note || '')}</td></tr>`).join('');
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';

@@ -42,6 +42,14 @@ recordings' `console.txt`, the scheduler's `status.json`, `git` and `gh pr list`
 own clock; each panel says how old its numbers are, and a source that fails or grows old is
 an alarm.
 
+## Builds
+
+The Builds view shows main's GitHub results, the open pull requests, the checks run on this PC and
+which build of our server each machine and flight used. A check on this PC is known only from the
+output of `check.sh` as a session saw it (its `CHECK GOOD` or `CHECK NOT GOOD` line); a build made
+another way, or by hand in a terminal, is not listed. What the telemetry store's `builds` table
+holds is shown beside them.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only

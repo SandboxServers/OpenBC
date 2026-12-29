@@ -154,6 +154,11 @@ def of_code(snap, now):
         if p['state'] == 'open' and p['failed'] and not p['draft']:
             yield alarm('broken', f'pr:{p["number"]}', f'PR #{p["number"]} has a failed build',
                         ', '.join(p['failed'][:3]), 0, 'code')
+    for c in (snap.get('main') or {}).get('commits', [])[:1]:
+        failed = [x['name'] for x in c['checks'] or () if x['state'] in ('failure', 'timed_out', 'cancelled')]
+        if failed:
+            yield alarm('broken', f'main:{c["sha"]}', f'main is broken at {c["sha"]}',
+                        ', '.join(failed[:3]), c['at'], 'builds')
     lanes = snap.get('lanes') or {}
     for h in lanes.get('held', []):
         if h['who'] and now - h['since'] > 2400:
