@@ -1417,7 +1417,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
             for steps, folder in zip(runs, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
-    if kind:
+    if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
         told = [announced(steps, kind) for steps in runs]
         if told[-1] is None:
             print(f"insufficient evidence: whether '{kind['do']}' was announced on ours")
