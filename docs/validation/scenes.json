@@ -10433,5 +10433,36 @@
     }
    ]
   }
- ]
+ ],
+  "sense1": [{
+    "version": 1,
+    "about": "SENSE-01/02: a Sovereign (sensor range 2400, identification within 1200 after 4 s) is put at distances from a Sovereign at rest; then its sensors are switched off, run above 120 percent and at half power. Predicted from the source.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 -3000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2450 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2350 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1300 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -3000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1100 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -3000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 50", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1300 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1100 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -500 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }]
 }
