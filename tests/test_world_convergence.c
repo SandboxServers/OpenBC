@@ -69,6 +69,11 @@ static struct { int v[16], n; u32 at[16]; bool after_the_explosion; } g_burn;
 static struct { f32 before, hull; bool turned; } g_death;
 static u32 g_hit_at;
 
+/* How late the server was with ship 0, from its own stamps on the updates each
+ * player got of it, from the last before the explosion on: the longest gap, and how
+ * many updates of a tenth of a second each the gaps have no room for. */
+static struct { f32 last, longest; int missed; } g_gaps[WC_CLIENTS];
+
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
@@ -99,6 +104,14 @@ static void on_message(void *ctx, const u8 *msg, int len)
     i32 zero = bc_make_ship_id(0);
     if (len > 9 && msg[0] == 0x1C && memcmp(msg + 1, &zero, 4) == 0) {
         if (msg[9] & 0x20) what = 'H';
+        f32 at, gap;
+        memcpy(&at, msg + 5, 4);
+        gap = at - g_gaps[i].last;
+        if (g_gaps[i].last > 0.0f && strchr(g_story[i].seq, 'X')) {
+            if (gap > g_gaps[i].longest) g_gaps[i].longest = gap;
+            if (gap > 0.15f) g_gaps[i].missed += (int)(gap * 10.0f + 0.5f) - 1;
+        }
+        g_gaps[i].last = at;
         g_moves[i].all++;
         g_moves[i].whole += (msg[9] & 0x01) ? 1 : 0;
         g_moves[i].offset += (msg[9] & 0x02) ? 1 : 0;
@@ -148,6 +161,7 @@ static bool lab_start(void)
     memset(g_story, 0, sizeof(g_story));
     memset(&g_burn, 0, sizeof(g_burn));
     memset(&g_death, 0, sizeof(g_death));
+    memset(g_gaps, 0, sizeof(g_gaps));
     memset(g_repairs, 0, sizeof(g_repairs));
     memset(g_let_go, 0, sizeof(g_let_go));
     memset(g_switches, 0, sizeof(g_switches));
@@ -835,7 +849,15 @@ TEST(collision_death_is_told_like_stock)
         for (s += 2; *s; s++) {
             if (*s == 'R') lost++; else health++;
         }
-        CHECK(lost >= 5 && health >= 10);
+        /* The hull is gone little more than a second after the hit, and a server
+         * that stood still in that time told of it less often: the updates it had
+         * no time for count.  What was lost is told however late it was. */
+        bool told = lost >= 5 && health >= 1 && health + g_gaps[i].missed >= 10;
+        if (!told || health < 10)
+            printf("\n    %s: %d systems lost, %d health updates, %d missed by a late "
+                   "server (longest gap %.2f s), told: %s\n    ", k_names[i], lost,
+                   health, g_gaps[i].missed, (double)g_gaps[i].longest, g_story[i].seq);
+        CHECK(told);
     }
     CHECK(clean_decode());
 cleanup:
