@@ -101,6 +101,7 @@ static sendto_fn   g_sendto;
 static recvfrom_fn g_recvfrom;
 static u_short     g_theirs, g_ours;      /* as they go over the wire */
 static u_long      g_own;                 /* the address to use; 0 = every one */
+static u_long      g_search;              /* where a search for games goes */
 
 /* The address with one port in place of another */
 static struct sockaddr_in other_port(const struct sockaddr *addr, int len,
@@ -134,7 +135,7 @@ static int WINAPI sendto_there(SOCKET s, const char *data, int size, int flags,
     }
     struct sockaddr_in in = other_port(addr, len, g_theirs, g_ours);
     if (g_own && in.sin_family == AF_INET && in.sin_addr.s_addr == INADDR_BROADCAST)
-        in.sin_addr.s_addr = g_own;
+        in.sin_addr.s_addr = g_search;
     return g_sendto(s, data, size, flags, (const struct sockaddr *)&in, sizeof(in));
 }
 
@@ -252,6 +253,14 @@ static BOOL use_other_port(void)
     if (len) {
         g_own = inet_addr(text);
         if (g_own == INADDR_NONE) return FALSE;
+    }
+    /* OPENBC_GAME_SEARCH: a server at another address of this PC than the game's own. */
+    g_search = g_own;
+    len = GetEnvironmentVariableA("OPENBC_GAME_SEARCH", text, sizeof(text));
+    if (len >= sizeof(text)) return FALSE;
+    if (len) {
+        g_search = inet_addr(text);
+        if (g_search == INADDR_NONE) return FALSE;
     }
     len = GetEnvironmentVariableA("OPENBC_GAME_PORT", text, sizeof(text));
     if (len == 0 && !g_own) return TRUE;
