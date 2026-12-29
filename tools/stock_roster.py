@@ -7,7 +7,8 @@
 
 Three original clients, the third under the first one's name, come one after another.
 Then the second quits from the menu, the third's program is ended, and the second comes
-again. With --names the three are called so and nobody leaves before the end. Their
+again. With --names the three are called so and nobody leaves before the end; the third's ship
+destroys itself, and steps.json has the score table as each is told it. Their
 packets go through a relay into wire.tsv. --read lists, for each receiver,
 every transport message about players: 0 (who is who), 4 (boot), 5 (gone). steps.json
 has what the server browser is told in between. With --waiting the first comes and takes
@@ -68,6 +69,12 @@ def browser(port):
             if k == "numplayers" or k.startswith("player_")}
 
 
+def rows(lines):
+    """The last score table a pilot reported: the players and what each has."""
+    last = {f[2]: f[3:] for f in lines if len(f) > 3 and f[2] in ("players", "scores")}
+    return {"players": last.get("players"), "scores": last.get("scores")}
+
+
 def scene(table, a):
     def come(name, own, lab, copy, ship, at):
         game = table.start(stock_lab.client(
@@ -84,11 +91,15 @@ def scene(table, a):
     with slow_link.Link(a.port + 500, a.port, 0, 0, record=table.path("wire.tsv")):
         os.environ["OPENBC_GAME_PORT"] = str(a.port + 500)
         first, second, third = a.names.split(",") if a.names else ("Alpha", "Beta", "Alpha")
-        come(first, "127.0.0.1", a.lab, "client", VORCHA, "0 0 0")
+        first_game = come(first, "127.0.0.1", a.lab, "client", VORCHA, "0 0 0")
         beta = come(second, "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
         gamma = come(third, "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
         note("all three")
         if a.names:
+            gamma.act("selfdestruct")   # a death on the renamed player's row
+            table.watch(10)
+            for game in (first_game, beta, gamma):
+                table.found[f"score rows as {game.what} is told"] = rows(game.lines)
             end(table)
             return
         beta.act("quit", 3)
