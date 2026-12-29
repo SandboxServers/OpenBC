@@ -159,6 +159,8 @@ developers' note. What it claims has to be true; only the scenery is made up. No
 
     The log itself, one line a paragraph.
 
+    ! before.svg after.svg | What the pictures show. They lie in static/log.
+
     > A developers' note, where there is something to say.
 
 A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. For a pull request that

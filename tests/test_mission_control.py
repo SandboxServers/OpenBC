@@ -1581,6 +1581,12 @@ class Designs(unittest.TestCase):
                 self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
                 self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
                 self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
+                for x in lines:
+                    if x.startswith('! '):
+                        files, says = x[2:].split(' | ')
+                        self.assertTrue(says)
+                        for name in files.split(' '):
+                            self.assertEqual(web.FILES['/log/' + name], ('log/' + name, 'image/svg+xml'))
         self.assertEqual(len(set(names)), len(names))
         self.assertEqual(len(set(prs)), len(prs))
         self.assertGreater(len(prs), 90)

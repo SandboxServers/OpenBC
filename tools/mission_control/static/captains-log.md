@@ -1,7 +1,7 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
      ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
-     = what it means for somebody who plays          the log itself: plain paragraphs          > a developers' note -->
+     = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
 
@@ -765,3 +765,24 @@ That may look like a poor report card for a server you can already play on. It's
 > Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
 
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
+
+## pr 250 | open | 2026-12-29T23:17Z | Room to maneuver
+= Computer captains keep their distance like people do, a burning ship can still be hit, and a nebula hides you as it should. If you run a server, there's a first, experimental step toward modded games.
+
+Our computer captains had a bad habit. They'd pick a fight, close in, and then all of them would sit in one big knot, bumping elbows. Two people in a real fight don't do that. They choose a distance that suits the ship and its guns, and when it gets too cozy, they open out again. So now the computer captains do the same.
+
+! spacing-before.svg spacing-after.svg | Six computer captains, 90 seconds seen from above. The dot is where each one ended. Both pictures have the same scale.
+
+They used to have another ship within 10 kilometers 34 percent of the time. Now it's 16. They land about 12 percent fewer torpedoes a minute, and yet their targets go down a little sooner. Dogfights still happen. They're just not a group hug any more.
+
+Next, the ship that's already on fire. In the original, a dying ship is still a ship: beams burn her, and torpedoes chase her until she blows. Ours wrote her off the moment her hull gave out: beams let go of her, and torpedoes lost her. We flew it three times on each server, and she takes her hits now.
+
+And if you like to lurk in a nebula: a ship inside one is seen at only half the usual range, by the computer captains and by the starbase. You still see out as far as ever. That's how the original does it, and it's exactly as unfair as it sounds.
+
+Now for the people who fly with mods. A server can only host what it knows, and ours knew only the original game. There's a tool now that reads the modded game you have installed and writes down what the server needs: the ships, the weapons, the maps. It also tells you what it had to leave out. This is experimental, and no complete modded round has been shown yet. The server only knows a mod's ships roughly by shape, so it isn't exact about where a hit lands or when two ships touch.
+
+If your mod has a mission our server can't make sense of, it says why and won't start it. Before, it quietly gave you a deathmatch instead.
+
+> Nothing of any mod is in our project. The tool reads what's on your own disk, and the server runs none of the mod's scripts.
+
+> We've also taken back some of our own results. A few sensor tests moved ships around by hand and looked too soon, and the original's sensors don't always keep up with that. Those checks are open again.
