@@ -170,14 +170,14 @@ static bool is_wreck(const bc_peer_t *p)
     return !p->has_ship && p->ship.dying_time > 0.0f;
 }
 
-/* Whose ship something has hit: one in play, or a wreck still burning. -1 if neither. */
-static int find_hit_ship(i32 object_id)
+/* The number must be the very ship's: a seat's next ship has another from the same
+ * range, and what was meant for the old one is not the new one's. */
+int find_hit_ship(i32 object_id)
 {
-    int slot = find_peer_by_object(object_id);
-    if (slot >= 0) return slot;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (is_wreck(&g_peers.peers[i]) && g_peers.peers[i].ship.object_id == object_id)
-            return i;
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->ship.object_id == object_id && (p->has_ship || is_wreck(p))) return i;
+    }
     return -1;
 }
 
