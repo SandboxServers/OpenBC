@@ -47,6 +47,23 @@ def test_known_differences():
     assert not stock_controls.known_differences("controls")
 
 
+def test_telemetry_is_asked_for_by_a_file():
+    with tempfile.TemporaryDirectory() as folder:
+        a = argparse.Namespace(bin=folder, out=os.path.join(folder, "run7"), build="abc",
+                               scene="controls")
+        ask = stock_controls.telemetry_options
+        assert ask(a, "openbc-server.exe", 0) == []
+        os.makedirs(os.path.join(folder, "data"))
+        with open(os.path.join(folder, "data", "telemetry.on"), "w", encoding="utf-8"):
+            pass
+        first, second = ask(a, "openbc-server.exe", 0), ask(a, "openbc-bot.exe", 1)
+        assert first[:2] == ["--telemetry",
+                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl")]
+        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl"
+        assert first[first.index("--telemetry-run") + 1] == "run7"
+        assert ask(a, "openbc-replay.exe", 0) == []
+
+
 def test_systems():
     """What steps.json leaves out: each system, as the screen had it when the step was read."""
     with tempfile.TemporaryDirectory() as folder:
@@ -907,6 +924,7 @@ def main():
         check("and neither without a third", of(None), without)
 
     test_spoiled()
+    test_telemetry_is_asked_for_by_a_file()
     test_systems()
     test_bot_seat()
     test_known_differences()

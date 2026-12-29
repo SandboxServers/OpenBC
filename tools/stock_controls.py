@@ -349,6 +349,23 @@ def close_all(closers, every=False):
     return stopped or (failed if every else None)
 
 
+def telemetry_options(a, name, before):
+    """What makes our server or a bot tell telemetry into the run's folder: asked for by a
+    file data/telemetry.on among the programs, which are the same either way, for pairs.
+    before: how many of this run's programs tell already."""
+    if name not in ("openbc-server.exe", "openbc-bot.exe") or \
+            not os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
+        return []
+    out = os.path.abspath(a.out)
+    return ["--telemetry", "file:" + os.path.join(out, f"telemetry-{name[7:-4]}-{before}.jsonl"),
+            "--telemetry-run", os.path.basename(out),
+            "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+            "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
+            # which text of the scenes this was flown by
+            "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
+            "--telemetry-tag", "records=%s" % RECORDS]
+
+
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -377,24 +394,14 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
-    told = []
+    telling = []
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
-        # A file data/telemetry.on among the programs has our server and bots tell telemetry
-        # into the run's folder. The programs are the same either way, for pairs.
-        if name in ("openbc-server.exe", "openbc-bot.exe") and \
-                os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
-            who = name[7:-4]
-            options = (*options, "--telemetry",
-                       "file:" + path(f"telemetry-{who}-{len(told)}.jsonl"),
-                       "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
-                       "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
-                       "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
-                       # which text of the scenes this was flown by
-                       "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
-                       "--telemetry-tag", "records=%s" % RECORDS)
-            told.append(who)
+        extra = telemetry_options(a, name, len(telling))
+        if extra:
+            telling.append(name)
+            options = (*options, *extra)
         out = open(path(output or name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
@@ -500,15 +507,15 @@ def run(a):
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
-            told = any(rule["do"].startswith("host ") for rule in scene["steps"])
-            if told:
+            host_orders = any(rule["do"].startswith("host ") for rule in scene["steps"])
+            if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
             process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
-                    *(["--lab-orders", path("host.orders")] if told else []),
+                    *(["--lab-orders", path("host.orders")] if host_orders else []),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
