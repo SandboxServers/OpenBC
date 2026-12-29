@@ -2199,6 +2199,14 @@ def test_client_checks():
                                                           ["--names", "x,y,z"])
         assert wire.check_words("roster waiting") == ("stock_roster.py", ["--waiting"])
         assert wire.check_words("host states") == ("stock_host.py", ["--scene", "states"])
+        assert wire.check_words("seats halfway after 20") == (
+            "stock_seats.py", ["--scene", "halfway", "--after", "20"])
+        assert wire.check_words("join 2") == ("stock_join.py",
+                                              ["--mission", "2", "--minimize"])
+        for mark in ("seats middle", "seats twice after 0", "seats race after 120"):
+            wire.check_job({**job, "mark": mark})
+        for mark in ("seats race after 121", "join 4", "join"):
+            assert raises(wire.check_job, {**job, "mark": mark}), mark
         s = scheduler.Farm(os.path.join(t, "s"))
         for n, record in enumerate(records):
             s.queue[str(n)] = {**record, "state": "queued", "priority": 0, "worker": None,

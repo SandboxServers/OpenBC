@@ -522,7 +522,8 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
                 records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
                                 "out": os.path.abspath(out),
                                 "pin": pin or ("this-pc" if word == "host ports" else None),
-                                "owner": owner or tag, "priority": priority, "third": True,
+                                "owner": owner or tag, "priority": priority,
+                                "third": not word.startswith("join "),
                                 "new_pilot": True, "group": f"{stamp}-{i}-{n}"})
     return records
 

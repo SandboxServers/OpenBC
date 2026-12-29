@@ -33,10 +33,12 @@ OTHERS = ("client", "bot")
 RUNNERS = ("scene", "world", "campaign", "bots", "check")
 # "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
 BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
-# "seats race", "roster names a b c", "host states": a client check and the words it takes
-# (tools/stock_seats.py, stock_roster.py, stock_host.py). Nothing else is run.
-CHECK = re.compile(r"seats (race|halfway)|roster( waiting| names( [a-z0-9]{1,20}){3})?"
-                   r"|host (states|altered|defaults|ports)")
+# "seats race", "seats halfway after 20", "roster names a b c", "host states", "join 2": a
+# client check and the words it takes (tools/stock_seats.py, stock_roster.py,
+# stock_host.py, stock_join.py). Nothing else is run.
+CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
+                   r"|roster( waiting| names( [a-z0-9]{1,20}){3})?"
+                   r"|host (states|altered|defaults|ports)|join [1235]")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
@@ -513,7 +515,10 @@ def check_words(mark):
         if words[:1] == ["names"]:
             return "stock_roster.py", ["--names", ",".join(words[1:])]
         return "stock_roster.py", ["--waiting"] if words else []
-    return f"stock_{tool}.py", ["--scene", *words]
+    if tool == "join":
+        return "stock_join.py", ["--mission", words[0], "--minimize"]
+    after = ["--after", words[2]] if words[1:2] == ["after"] else []
+    return f"stock_{tool}.py", ["--scene", words[0], *after]
 
 
 def needs_third(setup):

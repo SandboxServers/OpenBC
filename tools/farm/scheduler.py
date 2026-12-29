@@ -455,9 +455,13 @@ class Farm(lane.SchedulerLane):
         """(whether job may start here now, whether the machine waits for it). beside.json:
         {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
         a drawn one, and beside one of a scene, as that machine has shown it can."""
-        if job["mark"] == "host defaults" and any(   # its master server has one port
+        def one_port(mark):     # its master server, or the LAN search, has one a machine
+            return "join" if mark.startswith("join ") else \
+                mark if mark == "host defaults" else None
+        if job["runner"] == "check" and one_port(job["mark"]) and any(
                 r["state"] == "leased" and r["worker"] == worker
-                and r["job"]["mark"] == job["mark"] for r in self.queue.values()):
+                and one_port(r["job"]["mark"]) == one_port(job["mark"])
+                for r in self.queue.values()):
             return False, False
         limits = wire.read_json(self.path("beside.json"), {}).get(worker)
         if not limits:

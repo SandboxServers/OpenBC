@@ -723,7 +723,7 @@ class Worker(lane.WorkerLane):
 
     def takes_third(self, job, tools):
         if job["runner"] == "check":
-            return True
+            return not job["mark"].startswith("join ")
         if job["runner"] != "scene" or job["other"] != "client":
             return False
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
