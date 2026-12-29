@@ -47,6 +47,13 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
                         f32 dt);
 
+/* The same for a ship the caller flies, as a player's own game has it: a system gets
+ * the part of its demand the conduits and batteries can still meet, and works at that. */
+void bc_ship_power_own_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
+
+/* Engines that are whole and switched on, but got no power this tick. */
+bool bc_ship_engines_starved(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 /* Apply remote power allocation values from an incoming StateUpdate (0x1C)
  * subsystem block (dirty flag 0x20) to server ship state.
  *

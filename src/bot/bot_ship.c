@@ -219,14 +219,22 @@ f32 bot_ship_engines(const bot_ship_t *s)
     return bc_ship_engine_power(&s->st, s->cls);
 }
 
+/* How much the speed can change in `dt`. */
+static f32 engine_step(const bot_ship_t *s, f32 engines, f32 dt)
+{
+    if (engines > 0.0f) return s->cls->max_accel * engines * dt;
+    return bc_ship_engines_starved(&s->st, s->cls) ? 0.0f : BC_DRIFT_SLOWING * dt;
+}
+
 /* `wanted` is what the helm asks of whole engines at the normal setting; damage and
  * the engine slider scale what they give, and how fast they get there. */
 static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
     f32 engines = bot_ship_engines(s);
     wanted *= engines;
-    /* Without engines it drifts to a stop, as the server has it follow. */
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    /* Without engines it drifts to a stop, as the server has it follow. Engines that
+     * are only out of power for the moment change nothing: the speed stays. */
+    f32 step = engine_step(s, engines, dt);
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
@@ -312,6 +320,8 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
 
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
+    /* Each tick is steered once: what the systems get of it is settled here. */
+    bc_ship_power_own_tick(&s->st, s->cls, dt);
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
@@ -327,7 +337,7 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_add(s->push, s->apart), dt));
     s->apart = bc_vec3_scale(s->apart, powf(0.5f, dt));
     f32 engines = bot_ship_engines(s);
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    f32 step = engine_step(s, engines, dt);
     f32 size = bc_vec3_len(s->push);
     s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
                           : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };

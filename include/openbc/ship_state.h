@@ -22,6 +22,9 @@
 #define BC_SHIELD_LEFT    4
 #define BC_SHIELD_RIGHT   5
 
+/* How often a game asks for the power of each system of the ship it flies, seconds. */
+#define BC_DRAW_INTERVAL 0.33f
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
@@ -121,6 +124,7 @@ typedef struct {
 
     /* Power efficiency (computed per-frame by reactor tick) */
     f32        efficiency[BC_SS_MAX_ENTRIES];  /* 0.0-1.0 per powered entry */
+    f32 since_drawn[BC_SS_MAX_ENTRIES];  /* own ship: since each system asked */
 
     /* Systems */
     bool       alive;
