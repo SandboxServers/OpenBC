@@ -25,18 +25,19 @@ unsigned long bc_record_dropped(void)
            (g_record_writer ? bc_writer_dropped(g_record_writer) : 0);
 }
 
-void bc_record_threaded(bool on)
+bool bc_record_threaded(bool on)
 {
     if (on) {
         if (!g_record_writer && g_record)
             g_record_writer = bc_writer_file(g_record, RECORD_QUEUE);
-        return;
+        return g_record_writer || !g_record;
     }
-    if (!g_record_writer) return;
+    if (!g_record_writer) return true;
     g_record_dropped = bc_record_dropped();
     if (!bc_writer_stop(g_record_writer, STOP_WAIT_MS))
         g_record = NULL;                /* still in its writer's hands */
     g_record_writer = NULL;
+    return true;
 }
 
 bool bc_record_open(const char *path)

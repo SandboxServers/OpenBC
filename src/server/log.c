@@ -31,6 +31,7 @@ static bc_log_level_t g_hook_level = LOG_QUIET;
 static bc_writer_t  *g_console_writer = NULL, *g_file_writer = NULL;
 static unsigned long g_console_dropped = 0, g_file_dropped = 0;
 static bool          g_console_stuck = false;
+static bool          g_console_off = false;     /* no writer for it: left out */
 
 void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level)
 {
@@ -121,8 +122,18 @@ void bc_log_threaded(bool on)
             g_console_writer = bc_writer_console(CONSOLE_QUEUE);
         if (!g_file_writer && g_log_file)
             g_file_writer = bc_writer_file(g_log_file, FILE_QUEUE);
+        /* The choice where a writer cannot be had: the console, which anyone can hold
+         * up, is left out; the file is written directly, and said to be. */
+        g_console_off = !g_console_writer && !g_console_stuck;
+        if (g_console_off)
+            LOG_WARN("log", "No thread to write the console: nothing goes there "
+                     "while the game runs");
+        if (!g_file_writer && g_log_file)
+            LOG_WARN("log", "No thread to write the log file: it is written directly, "
+                     "and a slow disk can hold up the game");
         return;
     }
+    g_console_off = false;
     bc_log_dropped(&g_console_dropped, &g_file_dropped);
     /* The file first: a closing console leaves the program only seconds. */
     if (g_file_writer && !bc_writer_stop(g_file_writer, STOP_WAIT_MS))
@@ -197,7 +208,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
 
     if (g_console_writer) {
         bc_writer_put(g_console_writer, line, len);
-    } else if (!g_console_stuck) {
+    } else if (!g_console_stuck && !g_console_off) {
         fwrite(line, 1, len, stdout);
         fflush(stdout);
     }

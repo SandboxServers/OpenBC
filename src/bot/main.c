@@ -1103,7 +1103,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot start writing %s\n", capture);
         goto done;
     }
-    bc_track_threaded(true);
+    if (!bc_track_threaded(true))
+        LOG_WARN("bot", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the bots");
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 

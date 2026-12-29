@@ -29,6 +29,7 @@
 #include "openbc/buffer.h"
 #include "openbc/config.h"
 #include "openbc/log.h"
+#include "openbc/writer.h"
 #include "openbc/track.h"
 #include "server_track.h"
 #include "server_updates.h"
@@ -70,6 +71,8 @@ static obc_module_loader_t g_module_loader;
 /* How long to wait for the players' goodbyes. A second Ctrl+C ends it at once, and
  * Windows gives a closing window 5 seconds. */
 #define CLOSING_WINDOW_LIMIT_MS 4000
+/* Of the 5 s a closing window gives, what goodbyes and writers may take together. */
+#define CLOSING_DRAIN_MS 4700u
 static volatile u32 g_leave_limit_ms = BC_LEAVE_LIMIT_MS;
 
 #ifdef _WIN32
@@ -1045,8 +1048,12 @@ int main(int argc, char **argv)
 
     /* While the game runs, nothing it writes may hold it up. */
     bc_log_threaded(true);
-    bc_track_threaded(true);
-    bc_record_threaded(true);
+    if (!bc_track_threaded(true))
+        LOG_WARN("track", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the game");
+    if (!bc_record_threaded(true))
+        LOG_WARN("record", "No thread to write the recording: it is written directly, "
+                 "and a slow disk can hold up the game");
     unsigned long dropped_said = 0;
     u32 dropped_said_at = 0;
 
@@ -1382,25 +1389,14 @@ int main(int argc, char **argv)
         loop_wait();
     }
 
-    /* What is queued gets written; from here each line is written at once again. */
-    bc_record_threaded(false);
-    bc_track_threaded(false);
-    bc_log_threaded(false);
-    unsigned long console_lost, file_lost;
-    bc_log_dropped(&console_lost, &file_lost);
-    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
-        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
-                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
-
+    /* What is written stays queued until the players have been told: they come first. */
+    u32 leaving = bc_ms_now();
     LOG_INFO("shutdown", "Shutting down...");
 
     /* Shut down modules before network teardown (shutdown callbacks may
      * fire events or send messages that need the network layer alive). */
     obc_module_loader_shutdown(&g_module_loader);
     obc_event_bus_shutdown();
-
-    bc_track_close();
-    bc_record_close();
 
     /* Log session summary before tearing down */
     bc_log_session_summary();
@@ -1443,6 +1439,20 @@ int main(int argc, char **argv)
     /* Unregister console handler */
     SetConsoleCtrlHandler(console_handler, FALSE);
 #endif
+
+    /* The players are gone; now what is queued gets written. A closing window gives 5 s
+     * in all, and the writers share what is left of them. */
+    if (g_leave_limit_ms == CLOSING_WINDOW_LIMIT_MS) {
+        u32 gone = bc_ms_now() - leaving;
+        bc_writer_leave_within(gone < CLOSING_DRAIN_MS ? CLOSING_DRAIN_MS - gone : 0);
+    }
+    bc_record_close();
+    bc_track_close();
+    unsigned long console_lost, file_lost;
+    bc_log_dropped(&console_lost, &file_lost);
+    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
+        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
+                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
 
     LOG_INFO("shutdown", "Server stopped.");
     TEL("server.stop", -1, TEL_N("game_time", g_game_time));
