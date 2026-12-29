@@ -18,9 +18,10 @@
  * manifest with only four leaves that last check unjudged. */
 #define BC_MANIFEST_MAX_DIRS       5
 #define BC_MANIFEST_MULTIPLAYER    4
-#define BC_MANIFEST_MAX_FILES    256
-#define BC_MANIFEST_MAX_SUBDIRS    8
-#define BC_MANIFEST_MAX_SUB_FILES 128
+/* The original has 51 ships; Orion 451, and 28 folders of missions. */
+#define BC_MANIFEST_MAX_FILES    512
+#define BC_MANIFEST_MAX_SUBDIRS   64
+#define BC_MANIFEST_MAX_SUB_FILES 512
 
 #define BC_MANIFEST_MAX_NAME      64
 
@@ -36,7 +37,7 @@ typedef struct {
 typedef struct {
     char                name[BC_MANIFEST_MAX_NAME];
     u32                 name_hash;
-    bc_manifest_file_t  files[BC_MANIFEST_MAX_SUB_FILES];
+    bc_manifest_file_t *files;          /* file_count of them, allocated */
     int                 file_count;
 } bc_manifest_subdir_t;
 
@@ -58,6 +59,10 @@ typedef struct {
     bc_manifest_dir_t dirs[BC_MANIFEST_MAX_DIRS];
     int               dir_count;
 } bc_manifest_t;
+
+/* Give back what a manifest holds. Loading does so first, so a manifest has to be all
+ * zero or loaded before it is loaded into. */
+void bc_manifest_free(bc_manifest_t *manifest);
 
 /* Load a manifest from a JSON file on disk.
  * Returns true on success, fills 'manifest'.

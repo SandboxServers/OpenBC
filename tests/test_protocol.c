@@ -1329,6 +1329,49 @@ TEST(inbox_holds_what_piles_up_behind_a_lost_message)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
+/* A client with Orion lists 895 ship files: 7 KB, in 18 parts of the original's size. */
+TEST(a_large_mods_list_of_files_comes_through)
+{
+    static bc_inbox_t in;
+    static bc_checksum_resp_t resp;
+    static u8 list[8000], part[18][420];
+    int n = 0, len;
+#define LIST_U32(v) do { u32 v_ = (v); memcpy(list + n, &v_, 4); n += 4; } while (0)
+    list[n++] = BC_OP_CHECKSUM_RESP;
+    list[n++] = 2;
+    LIST_U32(0x1234);
+    for (int folder = 0; folder < 2; folder++) {
+        u16 files = folder ? 444 : 451;
+        memcpy(list + n, &files, 2);
+        n += 2;
+        for (u32 i = 0; i < files; i++) { LIST_U32(i + 1); LIST_U32(i * 3); }
+        list[n++] = folder ? 0 : 1;
+        if (!folder) LIST_U32(0x77);
+    }
+#undef LIST_U32
+    memset(&in, 0, sizeof(in));
+    for (int i = 0, at = 0; i < 18; i++) {
+        int head = i ? 1 : 2, room = 411 - head;
+        if (room > n - at) room = n - at;
+        bc_transport_msg_t m = numbered(part[i], 0, i);
+        part[i][0] = (u8)i;
+        if (!i) part[i][1] = 18;
+        memcpy(part[i] + head, list + at, (size_t)room);
+        at += room;
+        m.payload_len = head + room;
+        ASSERT(bc_inbox_put(&in, &m));
+        ASSERT(i < 17 || at == n);
+    }
+    const u8 *got = bc_inbox_next(&in, &len);
+    ASSERT(got != NULL);
+    ASSERT_EQ_INT(len, n);
+    ASSERT(memcmp(got, list, (size_t)n) == 0);
+    ASSERT(bc_checksum_response_parse(&resp, got, len));
+    ASSERT_EQ_INT(resp.file_count, 451);
+    ASSERT_EQ_INT(resp.subdirs[0].data.file_count, 444);
+    ASSERT_EQ(resp.subdirs[0].data.files[443].content_hash, 443 * 3);
+}
+
 TEST(inbox_of_a_sender_of_nonsense_stays_small_and_recovers)
 {
     static bc_inbox_t in;
@@ -1777,6 +1820,7 @@ TEST_MAIN_BEGIN()
     RUN(inbox_puts_parts_together);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
     RUN(inbox_holds_what_piles_up_behind_a_lost_message);
+    RUN(a_large_mods_list_of_files_comes_through);
     RUN(inbox_of_a_sender_of_nonsense_stays_small_and_recovers);
 
     /* UICollisionSetting */
