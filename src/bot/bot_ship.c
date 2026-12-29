@@ -245,14 +245,23 @@ static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
  * met as. A station's sphere is far larger than the station, which hangs in the middle
  * of it (the Starbase: 139 across the radius, its hull as near as 22), so there it is
  * the way to the nearest of its hull. */
-static bc_vec3_t way_to(const bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
+/* Looking through a station's hull costs some 250 microseconds, so the place found is
+ * kept until the ship has gone this far from where it looked, or the station moved. */
+#define LOOK_AGAIN  2.0f
+
+static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
 {
     if (o->cls && o->cls->max_speed <= 0.0f && o->cls->hull.known) {
-        bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
-        bc_vec3_t point;
-        bc_hull_nearest(&its, s->st.pos, &point);
+        if (!s->near_known || bc_vec3_dist(s->near_from, s->st.pos) > LOOK_AGAIN ||
+            bc_vec3_dist(s->near_station, o->pos) > 0.0f) {
+            bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+            bc_hull_nearest(&its, s->st.pos, &s->near_point);
+            s->near_from = s->st.pos;
+            s->near_station = o->pos;
+            s->near_known = true;
+        }
         *body = 0.0f;
-        return bc_vec3_sub(point, s->st.pos);
+        return bc_vec3_sub(s->near_point, s->st.pos);
     }
     *body = o->radius;
     return bc_vec3_sub(o->pos, s->st.pos);
