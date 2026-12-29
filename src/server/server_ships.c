@@ -1,4 +1,5 @@
 #include "server_ships.h"
+#include "server_tel.h"
 #include "server_gunnery.h"
 #include "server_updates.h"
 
@@ -129,7 +130,11 @@ void bc_server_ships_tell_all(void)
     if (!g_peers.peers[BC_BASE_SLOT].has_ship) return;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME)
+        {
+            bc_stel_why("server's own ship");
             bc_send_ship_as_it_is(i, BC_BASE_SLOT);
+            bc_stel_why(NULL);
+        }
 }
 
 /* The attackers are team 0's ships. One already fired at stays a target whatever team its

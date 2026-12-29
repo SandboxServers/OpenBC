@@ -4,6 +4,7 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 Python's standard library only. Nothing here opens a socket.
 """
 import contextlib
+import errno
 import glob
 import tempfile
 import hashlib
@@ -29,12 +30,19 @@ HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
 # tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
-RUNNERS = ("scene", "world", "campaign", "bots")
+RUNNERS = ("scene", "world", "campaign", "bots", "check")
 # "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
 BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
+# "seats race", "seats halfway after 20", "roster names a b c", "host states", "join 2": a
+# client check and the words it takes (tools/stock_seats.py, stock_roster.py,
+# stock_host.py, stock_join.py). Nothing else is run.
+CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
+                   r"|roster( waiting| names( [a-z0-9]{1,20}){3})?"
+                   r"|host (states|altered|defaults|ports)|join [1235]")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
-SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
+            "packet-log": "OPENBC_PACKET_LOG"}      # tracing: set to 1 for the runner
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
@@ -365,7 +373,15 @@ def place(store, files, folder, shared=lambda rel: False):
                     continue
                 remove(target)
             os.chmod(source, 0o444)
-            os.link(source, target)
+            try:
+                os.link(source, target)
+            except OSError as error:
+                # NTFS gives one file 1023 names, and a game has many files alike:
+                # past that, and only then, a copy.
+                if error.errno != errno.EMLINK and getattr(error, "winerror", 0) != 1142:
+                    raise
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o444)
             continue
         if os.path.exists(target) and sha_file(target) == mark:
             continue            # it may be running, and cannot be written then
@@ -492,6 +508,19 @@ def kind_of(job):
     return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
 
 
+def check_words(mark):
+    """(the tool, what it is told) for a client check's mark."""
+    tool, *words = mark.split()
+    if tool == "roster":
+        if words[:1] == ["names"]:
+            return "stock_roster.py", ["--names", ",".join(words[1:])]
+        return "stock_roster.py", ["--waiting"] if words else []
+    if tool == "join":
+        return "stock_join.py", ["--mission", words[0], "--minimize"]
+    after = ["--after", words[2]] if words[1:2] == ["after"] else []
+    return f"stock_{tool}.py", ["--scene", words[0], *after]
+
+
 def needs_third(setup):
     """Whether somebody joins while Beta's client is still there, which takes a third copy
     of the game: a lab has two, so a second lab is made for the seat."""
@@ -505,13 +534,16 @@ def needs_third(setup):
     return False
 
 
+BUILD = re.compile(r"[A-Za-z0-9 ._()+-]{0,80}")     # a build's name in a job
+
+
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
             "mark": re.compile(r"[a-z0-9 _-]{0,200}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
-            "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
+            "build": BUILD,
             "programs": HASH, "tools": HASH, "game": HASH, "session": int}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
@@ -545,6 +577,10 @@ def check_job(job):
         if job["scene"] != "bots" or not BOTS.fullmatch(job["mark"]) or job["server"] != "ours" \
                 or job["speed"] != 1 or job["draw"] or job["tap"] or job["link"] or job["switches"]:
             raise ValueError("not a job for bot_fight.py")
+    elif job["runner"] == "check":
+        if job["scene"] != "check" or not CHECK.fullmatch(job["mark"]) or job["speed"] != 1 \
+                or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+            raise ValueError("not a job for a client check")
     elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:

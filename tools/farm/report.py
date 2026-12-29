@@ -292,6 +292,14 @@ def write(state, folder, since):
     return paths
 
 
+def alarm_line(state):
+    try:
+        with open(os.path.join(state, "ALARM.txt"), encoding="utf-8") as f:
+            return "<h2 style=color:#d33>ALARM: " + html.escape(f.read().strip()) + "</h2>"
+    except OSError:
+        return ""
+
+
 def page(state, since=6 * 3600):
     """The fleet as one page: now, the last hours, and halts against fights at once."""
     data = gather(state, since)
@@ -316,7 +324,8 @@ def page(state, since=6 * 3600):
             "<title>Fleet</title><style>body{font:14px system-ui;margin:24px;"
             "color-scheme:light dark}table{border-collapse:collapse;margin-bottom:24px}"
             "td,th{border:1px solid #8886;padding:4px 8px;text-align:left}</style>"
-            f"<h2>Fleet</h2><p><a href=/>Board</a> · written "
+            + alarm_line(state)
+            + f"<h2>Fleet</h2><p><a href=/>Board</a> · written "
             f"{time.strftime('%H:%M:%S', time.localtime(data['now']))}</p>"
             f"<p>Last {since // 3600} h. {html.escape(usable(data))}</p>"
             + table(head, now) + "<h2>Campaign</h2>"
