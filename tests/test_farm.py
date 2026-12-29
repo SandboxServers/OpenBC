@@ -20,6 +20,7 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
 import farm         # noqa: E402
+import renew                    # noqa: E402
 import report       # noqa: E402
 import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
@@ -1721,6 +1722,38 @@ def test_other_pilot_refused():
             assert again == ["failed", "queued"], again
         finally:
             scheduler.REFERENCE_PILOT = real
+
+
+def test_renew_round():
+    """Originals are added where the farm has no helper like the references', and no more
+    than the round's share is ever unfinished."""
+    plan = {"jobs": [{"scene": "ram", "ours": 2, "originals": 0, "speed": 4, "drawn": False,
+                      "fly with": {"pilot": "p", "helper": "had"}},
+                     {"scene": "time", "ours": 1, "originals": 0, "speed": 1, "drawn": True,
+                      "fly with": {"pilot": "p", "helper": "gone"}}]}
+    sets = renew.sets_of(renew.wanted(plan), lambda mark: mark == "had", "built")
+    assert sorted((k, sorted((x["scene"], x["server"]) for x in v)) for k, v in
+                  sets.items() if k[1]) == [(("p", "had"), [("ram", "ours")] * 2)]
+    assert sorted((x["scene"], x["server"]) for x in sets["p", None]) == \
+        [("time", "ours")] + [("time", "stock")] * 3
+
+    held, most = {}, []
+
+    def hand_in(records):
+        held[records[0]["job"]["id"]] = records[0]
+        most.append(sum(x["state"] == "queued" for x in held.values()))
+
+    def queue():
+        ident = next(k for k, x in held.items() if x["state"] == "queued")
+        held[ident].update(state="done", worker="box", rc=0, note="")
+        return held
+
+    for record in held.values():
+        record["state"] = "queued"
+    records = [{"job": {"id": str(i)}, "name": str(i), "state": "queued"} for i in range(5)]
+    ended = renew.fly(records, 2, hand_in, queue, sleep=lambda _: None,
+                      say=lambda *a, **k: None)
+    assert len(ended) == 5 and max(most) == 2, most
 
 
 def test_server_kit():
