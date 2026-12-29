@@ -20,6 +20,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -617,9 +618,9 @@ def campaign(args):
             if "tools/campaign_session.py" not in files:
                 raise ValueError(f"{args.tools} has no tools/campaign_session.py")
             marks["tools"] = wire.Store(os.path.join(args.state, "store")).add(files)
-        files = {**programs_files(args.bin),
-                 **under(ROOT, "data/vanilla-1.1/**", "manifests/*.json",
-                         "manifests/vanilla-1.1-answers.txt")}
+        wanted = ("data/vanilla-1.1/**", "manifests/*.json", "manifests/vanilla-1.1-answers.txt")
+        # What lies with the programs is what they were tried with: it goes before ours.
+        files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
         marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
         config["build"] = {"name": args.build, **marks}
         config["out"] = os.path.abspath(args.out or config["out"])
@@ -645,6 +646,11 @@ def fleet_report(args):
     return 0
 
 
+def first_try(folders):
+    """The folder of a job's first try among those that came home (later ones are -againN)."""
+    return next((x for x in folders if not re.search(r"-again\d+(-r\d+)?$", x)), folders[0])
+
+
 def qualify(args):
     out = os.path.abspath(args.out)
     marks = register(args.state, args)
@@ -668,9 +674,11 @@ def qualify(args):
         runs = {}
         for r in records:
             done = queue[r["job"]["id"]]
-            if done["state"] == "done":
+            # A run that did not fly the first time is what the machine did: a later try
+            # that did is not put in its place.
+            if done.get("folders"):
                 runs.setdefault((r["job"]["scene"], r["job"]["server"]), []).append(
-                    done["folders"][-1])
+                    first_try(done["folders"]))
         return runs
 
     keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS

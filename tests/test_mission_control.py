@@ -4,10 +4,12 @@ Each alarm is shown both ways: the trouble raises it, and the same state without
 does not."""
 import copy
 import http.client
+import io
 import ipaddress
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -16,7 +18,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, config, flights, history, records, repo, sessions, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -386,5 +388,108 @@ class Reading(unittest.TestCase):
         self.assertIsNone(records.stage(dict(row, finding=''), {}))
 
 
+class VanishedBranch(unittest.TestCase):
+    def test_a_branch_deleted_meanwhile_is_left_out(self):
+        def gone(*args, **kwargs):
+            raise subprocess.CalledProcessError(128, 'git')
+        kept, repo.run = repo.run, gone
+        try:
+            branch = {'name': 'work/gone', 'ahead': 1, 'at': time.time(), 'unpushed': 0}
+            self.assertEqual(repo.unshipped(type('C', (), {'repo': '.'}), [branch], []), [])
+        finally:
+            repo.run = kept
+
+
+class Waiting(unittest.TestCase):
+    def test_waiting_for_another_source_is_not_a_fault(self):
+        def not_yet():
+            raise board.NotYet()
+        source = board.Source('x', 'x', 90, not_yet)
+        source.turn()
+        self.assertIsNone(source.error)
+        self.assertEqual(source.at, 0.0)
+        self.assertLess(source.every - source.took, 5)
+
+
+class Telemetry(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.path = os.path.join(self.dir, 'reader.json')
+        with open(self.path, 'w', encoding='utf-8') as f:
+            json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'hidden-word'}, f)
+
+    def test_a_full_store_is_an_alarm(self):
+        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1}
+        got = telemetry.look(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': [row]}).encode()))
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
+        self.assertTrue(web.public({'telemetry': got, 'alarms': []})['telemetry']['full'])    # also signed out
+        got['full'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
+        got['ours_bytes'] = 1
+        self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_a_failure_names_neither_address_nor_password(self):
+        def down(request, timeout):
+            raise OSError('cannot reach store.invalid with hidden-word')
+        with self.assertRaises(RuntimeError) as caught:
+            telemetry.look(self.path, down)
+        self.assertNotIn('store.invalid', str(caught.exception))
+        self.assertNotIn('hidden-word', str(caught.exception))
+
+
+class Build(unittest.TestCase):
+    def test_what_a_check_said(self):
+        good = 'build rc=0\nsuites: 20 ok: 20\non Windows: 3 of 3 run, ok: 3\nCHECK GOOD\n'
+        got = builds.check_result(good, 'bash shared/check.sh /x/OBC-wt-combat')
+        self.assertEqual((got['ok'], got['what'], got['lines']), (True, 'combat', []))
+        bad = 'a.c:3: error: no\nsuites: 20 ok: 19\nCHECK NOT GOOD (see above)\n'
+        got = builds.check_result(bad)
+        self.assertFalse(got['ok'])
+        self.assertEqual(got['lines'], ['a.c:3: error: no'])
+        source = '[ $good = 1 ] && { echo "CHECK GOOD"; exit 0; }'
+        self.assertIsNone(builds.check_result(source, 'cat check.sh'))
+        self.assertIsNone(builds.check_result('CHECK GOOD', 'echo'))
+
+    def test_the_recorded_checks_and_what_a_session_saw(self):
+        text = ('1000\tOBC-wt-combat\tabc1234\tnot good\t57 ok: 56\t36 of 36 run, ok: 36\t90\tall\n'
+                '2000\tOBC-wt-m0\tabc1234+\tgood\t1 ok: 1\t0 of 0 run, ok: 0\t20\ttest_x\nhalf a li')
+        written = builds.recorded_checks(text)
+        self.assertEqual([(c['what'], c['ok'], c['full']) for c in written], [('combat', False, True), ('m0', True, False)])
+        seen = [{'at': 1010, 'ok': False, 'suites': 'suites: 57 ok: 56', 'session': 's', 'lines': ['FAIL'], 'windows': ''},
+                {'at': 10, 'ok': True, 'suites': '', 'session': 'old', 'lines': [], 'windows': ''}]
+        got = builds.joined(written, seen)
+        self.assertEqual([(c['at'], c['session'], c['lines']) for c in got], [(2000, '', []), (1000, 's', ['FAIL']), (10, 'old', [])])
+
+    def test_flights_and_machines_by_build(self):
+        state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, state)
+        os.makedirs(os.path.join(state, 'f'))
+        with open(os.path.join(state, 'f', 'run.json'), 'w', encoding='utf-8') as f:
+            json.dump({'server': 'ours', 'openbc_build': 'next 8f663ba 4933502ab806'}, f)
+        b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
+        ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
+        jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
+                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
+        check = {'name': 's', 'checks': [{'at': time.time(), 'ok': True}]}
+        got = b.look([check], ends, jobs, {'beta': 'camp-1'})
+        one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
+        self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
+        self.assertEqual(got['machines']['beta']['now'], ['camp-1'])
+        self.assertEqual(len(builds.Builds(type('C', (), {'state': state, 'shared': state})).checks), 1)    # kept
+
+    def test_a_broken_main_is_an_alarm(self):
+        snap = {'main': {'commits': [{'sha': 'abc', 'at': 1, 'checks': [{'name': 'Linux', 'state': 'failure'}]}]}}
+        self.assertIn('main:abc', [a['key'] for a in alarms.of_code(snap, time.time())])
+
+    def test_why_a_check_failed_is_not_told_without_sign_in(self):
+        snap = {'alarms': [], 'builds': {'checks': [{'ok': False, 'lines': ['secret words']}]},
+                'telemetry': {'builds': [{'said': 'secret words'}]}}
+        self.assertNotIn('secret', json.dumps(web.public(snap)))
+
+
 if __name__ == '__main__':
-    unittest.main()
+    done = unittest.main(exit=False).result
+    good = done.testsRun - len(done.failures) - len(done.errors) - len(done.skipped)
+    print(f'{good}/{done.testsRun} passed')
+    sys.exit(good != done.testsRun)

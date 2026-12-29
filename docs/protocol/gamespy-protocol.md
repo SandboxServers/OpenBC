@@ -60,7 +60,7 @@ The server responds with a single unfragmented UDP packet containing backslash-d
 |-------|--------|-------|
 | gamename | `bcommander` | Hardcoded, never changes |
 | gamever (status response) | `60` | Numeric version used in `\status\` LAN/QR responses |
-| gamever (validate response) | `1.6` | String version used in `\validate\` master-auth response (literal at .rdata `0x0095a668`) |
+| gamever (validate response) | `1.6` | String version used in `\validate\` master-auth response (a literal in .rdata) |
 | location | `1` | Region code; the original always says 1 (GameSpy basic query, and three lab runs) |
 | hostname | string | Prefixed with `*` if password-protected |
 | missionscript | string | e.g. `Multiplayer.Episode.Mission1.Mission1` |
@@ -117,10 +117,10 @@ BC uses GameSpy master servers for internet server discovery. The original Activ
 
 The original binary uses a two-symbol mutable/immutable design to support runtime master server replacement (e.g. for 333networks):
 
-| Symbol | Mutability | Role |
-|--------|------------|------|
-| `.rdata 0x0095a4fc` | **Mutable** destination buffer | Active master hostname at runtime. `_strncpy` from `masterserver.txt` (or fallback) writes here. All heartbeat/validate code reads from this address. |
-| `.rdata 0x0095a594` | **Immutable** canonical source | Hardcoded `stbridgecmnd01.activision.com` (offline since ~2012). Used as the fallback source when `masterserver.txt` is missing — the boot path `_strncpy`s from 0x0095a594 to 0x0095a4fc. |
+| Mutability | Role |
+|------------|------|
+| **Mutable** destination buffer | Active master hostname at runtime. `_strncpy` from `masterserver.txt` (or fallback) writes here. All heartbeat/validate code reads from this address. |
+| **Immutable** canonical source | Hardcoded `stbridgecmnd01.activision.com` (offline since ~2012). Used as the fallback source when `masterserver.txt` is missing — the boot path `_strncpy`s from the immutable source to the mutable buffer. |
 
 An implementation MAY use a single mutable string and skip the immutable canonical copy entirely. The two-symbol split exists only because the original binary preserved the hardcoded hostname as a recovery fallback.
 
@@ -153,7 +153,7 @@ The original writes port 0, because its game socket is shared with the query cod
 4. Master registers the server (may also send \status\ queries)
 ```
 
-Note the gamever asymmetry: the `\status\` LAN response uses `gamever\60` (numeric), while the `\validate\` master-auth response uses `gamever\1.6` (string literal at .rdata `0x0095a668`).
+Note the gamever asymmetry: the `\status\` LAN response uses `gamever\60` (numeric), while the `\validate\` master-auth response uses `gamever\1.6` (string literal in .rdata).
 
 ### Heartbeat Timing
 
@@ -227,7 +227,7 @@ Master → Server:  \secure\ABCDEF
 Server → Master:  \gamename\bcommander\gamever\1.6\location\0\validate\XyZ12345\final\\queryid\1.1
 ```
 
-The validate response is embedded in a full GameSpy response packet including gamename, gamever, and location fields. Note: `\gamever\1.6\` on the validate path (string literal at .rdata `0x0095a668`), NOT `60` as used in the `\status\` response. See Section 2 field table.
+The validate response is embedded in a full GameSpy response packet including gamename, gamever, and location fields. Note: `\gamever\1.6\` on the validate path (string literal in .rdata), NOT `60` as used in the `\status\` response. See Section 2 field table.
 
 ---
 

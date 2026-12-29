@@ -8,7 +8,7 @@ import os
 import re
 import time
 
-from . import procs
+from . import builds, procs
 
 WANTED = ('"type":"assistant"', '"type":"user"')
 
@@ -33,6 +33,8 @@ class Transcript:
         self.usage = {}                     # message id -> (time, in, out, cache read, cache written)
         self.said = self.report = self.prompt = self.doing = None
         self.asks = {}                      # open questions: tool use id -> (time, text)
+        self.commands = {}                  # tool use id -> a command that runs the check script
+        self.checks = []                    # what those runs said
         self.model = ''
         self.last = 0.0
 
@@ -63,6 +65,18 @@ class Transcript:
         content = m.get('content')
         self.last = max(self.last, at)
         side = d.get('isSidechain')
+        for b in content if isinstance(content, list) else ():
+            if not isinstance(b, dict):
+                continue
+            if b.get('type') == 'tool_use' and 'check.sh' in str((b.get('input') or {}).get('command', '')):
+                self.commands[b['id']] = str(b['input']['command'])
+            elif b.get('type') == 'tool_result':
+                got = b.get('content')
+                if isinstance(got, list):
+                    got = '\n'.join(x.get('text', '') for x in got if isinstance(x, dict))
+                result = builds.check_result(str(got or ''), self.commands.get(b.get('tool_use_id'), ''))
+                if result:
+                    self.checks = (self.checks + [dict(result, at=at)])[-40:]
         if kind == 'assistant':
             u = m.get('usage')
             if u:
@@ -220,4 +234,5 @@ class Sessions:
             'ask': {'at': ask[0], 'text': ask[1]} if ask else None,
             'tokens': tokens, 'tokens_hour': hour,
             'activity': activity([t] + subs, now),
+            'checks': [c for one in [t] + subs for c in one.checks],
         }

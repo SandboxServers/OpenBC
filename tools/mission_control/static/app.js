@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
-  ['progress', 'Progress'], ['log', 'Log']];
+  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log']];
 let S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
 const now = () => Date.now() / 1000 + skew;
@@ -176,6 +176,28 @@ function burnup(history) {
     <path d="${d}H300" fill="none" stroke="var(--good)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
 }
+/* one square per check: colour AND shape say where it stands */
+const CLOSED = ['Matched', 'Proven', 'Excluded', 'Deviation'];
+const stands = c => c[3] === 'seen' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? 'done' : c[2] === 'Open' ? 'open' : 'doing';
+const RANK = {seen: 0, fixed: 1, done: 2, doing: 3, open: 4};
+const KEY = [['done', 'closed'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
+function checkGrid(r) {
+  const key = `<div class="grid-key">${KEY.map(([k, t]) => `<span><i class="sq ${k}"></i>${t}</span>`).join('')}</div>`;
+  return key + r.milestones.map(m => {
+    const own = (r.cells || []).filter(c => c[1] === m.id).sort((a, b) => RANK[stands(a)] - RANK[stands(b)]);
+    return `<div class="mile"><div><b>${esc(m.id)}</b> ${esc(m.title)}<div class="dim num">${m.closed} of ${m.checks} closed</div></div>
+      <div class="squares" role="img" aria-label="${KEY.map(([k, t]) => `${own.filter(c => stands(c) === k).length} ${t}`).join(', ')}">${own.map(c => `<i class="sq ${stands(c)}" title="${esc(c[0] + ' ' + c[4])}"></i>`).join('')}</div></div>`;
+  }).join('');
+}
+/* what changed while you were away */
+function sincePanel() {
+  const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
+  const flown = f?.on_record ? f.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : null;
+  const before = r?.history?.filter(h => h[0] < from).pop() || r?.history?.[0];
+  const merged = (S.pulls?.pulls || []).filter(p => p.merged && Date.parse(p.merged) / 1000 > from);
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  return panel('p-since', 'Last six hours', null, `<div class="sum">${stat(flown ?? '–', 'test flights ended')}${stat(before ? '+' + (r.closed - before[1]) : '–', 'checks closed')}${stat(S.pulls ? merged.length : '–', 'merged into main')}</div>`);
+}
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
@@ -252,11 +274,38 @@ function campaignView() {
       ${panel('', 'Sessions that have ended', null, table(['session', 'flown', 'destroyed', 'result'], ended))}</div></div></div>`;
 }
 
+/* ---------- builds ---------- */
+const BAD = ['failure', 'timed_out', 'cancelled'];
+function buildsView() {
+  const b = S.builds, main = S.main?.commits || [];
+  const tag = c => c === null ? '<span class="faint">not asked</span>' : !c.length ? '<span class="faint">no builds</span>'
+    : c.some(x => BAD.includes(x.state)) ? `<span class="tag bad" title="${esc(c.filter(x => BAD.includes(x.state)).map(x => x.name).join(', '))}">▲ ${c.filter(x => BAD.includes(x.state)).length} of ${c.length} failed</span>`
+    : c.every(x => ['success', 'skipped', 'neutral'].includes(x.state)) ? `<span class="tag">✓ ${c.length} good</span>` : '<span class="tag warn">running</span>';
+  const mainRows = main.map(c => `<div class="row"><span class="num faint">${esc(c.sha)}</span><span class="grow two">${esc(c.title)}</span>${tag(c.checks)}<span class="num dim">${age(c.at)}</span></div>`).join('') || '<p class="quiet">Not read yet.</p>';
+  const pulls = (S.pulls?.pulls || []).filter(p => p.state === 'open').map(prRow).join('') || '<p class="quiet">No open pull request.</p>';
+  if (!b) return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}</div>${panel('', 'Builds', 'builds', '<p class="quiet">Not read yet.</p>')}</div>`;
+  const lanes = (S.lanes?.held || []).map((h, i) => `<div class="row dim"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b> for ${ago(h.since)}` : 'free'}</span></div>`).join('')
+    + (S.lanes?.waiting || []).map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)} for ${ago(w.since)}</span></div>`).join('');
+  // The store's records of builds, once something writes them, beside those seen in the sessions.
+  const all = [...(b.checks || []), ...(S.telemetry?.builds || []).map(t => ({at: t.at, ok: t.ok, what: `${t.build} ${t.name}`, session: t.machine, suites: t.kind, windows: '', lines: t.ok || !t.said ? [] : [t.said]}))].sort((a, z) => z.at - a.at).slice(0, 40);
+  const good = all.filter(c => c.ok).length;
+  const checks = all.map(c => det(`chk:${c.session}:${c.at}`, `sess ${c.ok ? '' : 'stuck'}`, `<span class="g">${c.ok ? '✓' : '▲'}</span><span class="name one">${esc(c.what || 'a check')}${c.commit ? ` <span class="faint">${esc(c.commit)}</span>` : ''}</span><span class="strip faint">${esc(c.session.replace('OpenBC ', ''))}</span><span class="now dim">${c.ok ? 'good' : '<span class="bad">not good</span>'}${c.suites ? ' · ' + esc(c.suites) : ''}${c.windows ? ' · ' + esc(c.windows) : ''}${c.commit ? (c.full ? ' · full check' : ' · partial or uncommitted') : ''}${c.seconds ? ' · ' + dur(c.seconds) : ''}</span><span class="age num">${age(c.at)}</span>`,
+    c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed'))).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
+  const used = table(['build of our server', 'scheduler jobs', 'recorded here', 'last'], b.used.map(u => [
+    `${esc(u.build)}${u.machines.length ? `<div class="faint">on ${esc(u.machines.join(', '))}</div>` : ''}`,
+    [u.flying && `${u.flying} flying`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
+    u.recorded + (u.recorded_broke ? ` <span class="faint">(${u.recorded_broke} broke)</span>` : ''), u.last ? age(u.last) : '–']));
+  const machines = table(['machine', 'flying now', 'last flown'], Object.entries(b.machines).sort().map(([k, v]) => [esc(k), esc(v.now.join(', ')) || '–', esc(v.last) || '–']));
+  return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on this PC · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
+    <div class="stack">${panel('', 'Build on each machine', 'builds', machines)}${panel('', 'Test flights by build', 'builds', used + '<p class="note faint">Recorded here: recordings on this PC, which include some of the scheduler’s jobs.</p>')}</div></div>`;
+}
+
 /* ---------- views ---------- */
 const VIEW = {
+  builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
@@ -266,7 +315,7 @@ const VIEW = {
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
     const queues = f.queues.map(q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
-      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc(j.about || '')}</div></td>
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
         <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : esc(j.note || '')}</td></tr>`).join('');
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
@@ -297,6 +346,7 @@ const VIEW = {
       <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length} times</span><span class="now dim">${l.length} times, last ${ago(l[0].at)} ago, first in this list ${ago(l[l.length - 1].at)} ago</span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
     const h = S.host || {};
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
+      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
     return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
@@ -318,13 +368,11 @@ const VIEW = {
   progress: () => {
     const r = S.records;
     if (!r) return panel('', 'Progress', 'records', 'Not read yet.');
-    const miles = r.milestones.map(m => `<div class="row"><span style="width:34px">${esc(m.id)}</span><span class="grow"><div>${esc(m.title)} <span class="dim num">${m.closed} of ${m.checks} closed, ${m.doing} under way${m.different ? `, <span class="bad">${m.different} different</span>` : ''}</span></div>
-      <div class="bar"><i style="width:${100 * m.closed / m.checks}%"></i><i class="doing" style="width:${100 * m.doing / m.checks}%"></i></div></span></div>`).join('');
     const list = staged(stageShown).map(d => det('d:' + d.id, 'sess', `<span class="g">○</span><span class="name">${esc(d.id)}</span><span class="strip faint">${esc(d.build)}</span><span class="now two">${esc(d.title)}</span><span class="age">${d.issue ? esc(d.issue) : ''}</span>`, `<div class="full">${esc(d.what)}</div>`)).join('') || '<p class="quiet">None.</p>';
     const d = S.decisions || {open: [], answered: [], off: []};
     const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
       + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
-    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Milestones (green closed, blue under way)', 'records', miles)}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Every check, by milestone', 'records', checkGrid(r))}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
   log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),

@@ -29,6 +29,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `campaign_hosts` | `{machine: [ssh name or null, results folder]}`: the campaign scoreboard | none: no scoreboard |
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
+| `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
 | `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
 | `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
 
@@ -40,6 +41,15 @@ recordings' `console.txt`, the scheduler's `status.json`, `git` and `gh pr list`
 `docs/validation/checks.csv` from the newest pull-request branch. Every source is read on its
 own clock; each panel says how old its numbers are, and a source that fails or grows old is
 an alarm.
+
+## Builds
+
+The Builds view shows main's GitHub results, the open pull requests, the checks run on this PC and
+which build of our server each machine and flight used. Checks on this PC come from `checks.tsv` in the shared folder, one line a run of
+`check.sh`; only a run of all suites on a committed tree counts as a full check. Who ran it and the
+lines that failed are added when a session saw the run's output. A build made by hand in a
+terminal is not listed. What the telemetry store's `builds` table
+holds is shown beside them.
 
 ## Who may do what
 

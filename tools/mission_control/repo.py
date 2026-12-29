@@ -115,7 +115,10 @@ def unshipped(config, branches, pulls_list, days=4):
             ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main', *heads],
                       config.repo).split()
         except subprocess.CalledProcessError:       # a head that has not been fetched
-            ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main'], config.repo).split()
+            try:
+                ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main'], config.repo).split()
+            except subprocess.CalledProcessError:   # the branch was deleted since it was listed
+                continue
         if ids:
             # Never more unpushed than are listed: what a pull request holds is on the server.
             found.append((dict(b, commits=len(ids), unpushed=min(b['unpushed'], len(ids)), holds=[]), set(ids)))

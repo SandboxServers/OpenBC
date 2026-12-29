@@ -43,8 +43,9 @@ def exports(path):
         table = struct.unpack_from("<I", data, pe + 24 + 96)[0]
         if not table:
             return []
-        _, names, functions, addresses, pointers, ordinals = \
-            struct.unpack_from("<6I", data, at(table) + 16)[:6]
+        # Base, NumberOfFunctions, NumberOfNames, then where the three lists lie.
+        _, _, names, addresses, pointers, ordinals = \
+            struct.unpack_from("<6I", data, at(table) + 16)
         found = []
         for i in range(names):
             text = data[at(struct.unpack_from("<I", data, at(pointers) + 4 * i)[0]):]

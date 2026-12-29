@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 import tarfile
+import struct
 import sys
 import tempfile
 import threading
@@ -23,6 +24,7 @@ import report       # noqa: E402
 import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
 import telemetry    # noqa: E402
+import lane                     # noqa: E402
 import wire         # noqa: E402
 import worker       # noqa: E402
 
@@ -1272,6 +1274,9 @@ def campaign_state(tmp):
     for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll", "openbc-bot.exe"):
         with open(os.path.join(programs, name), "wb") as f:
             f.write(b"x")
+    os.makedirs(os.path.join(programs, "manifests"))
+    with open(os.path.join(programs, "manifests", "vanilla-1.1.json"), "wb") as f:
+        f.write(b"tried with")
     os.makedirs(state)
     wire.write_json(os.path.join(state, "game.id"), "a" * 64)
     farm.main(["campaign", "build", "--state", state, "--bin", programs, "--build", "b1",
@@ -1293,6 +1298,7 @@ def test_campaign_scheduler():
             files = wire.manifest(f.read(), build["programs"])
         assert any(x.startswith("data/") for x in files) and \
             "manifests/vanilla-1.1.json" in files and "openbc-bot.exe" in files
+        assert files["manifests/vanilla-1.1.json"][0] == wire.sha(b"tried with")
 
         def ask(worker="barn", now=1000, running=(), free=1, **more):
             return sched.poll(worker, {"fields": wire.FIELDS, "free": 0, "free campaign": free,
@@ -1586,6 +1592,75 @@ def test_kit_imports():
              "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, telemetry",
              os.path.join(tmp, "farm")], capture_output=True, text=True, cwd=tmp, check=False)
         assert done.returncode == 0, done.stderr
+
+
+def test_no_port_gives_seat_back():
+    """A try that gets no port gives its turn and slot back."""
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.counting = tmp, threading.Lock()
+        who.log = lambda _: None
+        turn, given = threading.BoundedSemaphore(1), []
+
+        class Gate:
+            def take(self, undrawn):
+                return "slot"
+
+            def give(self, slot):
+                given.append(slot)
+
+        who.gate = Gate()
+        who.turn = lambda draw: turn
+        who.unpack = lambda *_: tmp
+        who.check_mark = lambda *_: None
+        who.lab = lambda *_: tmp
+        who.take_port = lambda number: None
+        who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+        assert given == ["slot"] and turn.acquire(blocking=False)
+        assert "no free port" in wire.read_json(
+            os.path.join(tmp, "results", "j", "pending.json"))["note"]
+
+
+def test_seats_leave_the_campaigns():
+    assert worker.free_seat(40, {40}) == 41
+    assert worker.free_seat(89, set()) == 89 and worker.free_seat(89, {89}) == 92
+
+
+def test_session_ids():
+    """A long machine name costs letters of the name, never the session's number."""
+    name = "a" * 32
+    ids = {lane.session_id(x, n) for x in (name, name[:-1] + "b") for n in (0, 1, 12345)}
+    assert len(ids) == 6 and all(wire.NAME.fullmatch(x) for x in ids), ids
+    assert lane.session_id("box", 7) == "c-box-7"
+
+
+def test_first_try_judged():
+    assert farm.first_try(["a/j-again1", "a/j-r2", "a/j-again2"]) == "a/j-r2"
+    assert farm.first_try(["a/j", "a/j-again1"]) == "a/j"
+    assert farm.first_try(["a/j-again1"]) == "a/j-again1"
+
+
+def test_export_names():
+    """A DLL with more functions than names: as many are read as there are names."""
+    def put(data, at, form, *values):
+        struct.pack_into(form, data, at, *values)
+
+    data = bytearray(0x600)
+    put(data, 0x3c, "<I", 0x80)
+    put(data, 0x86, "<H", 1)                    # sections
+    put(data, 0x94, "<H", 0xE0)                 # the optional header's length
+    put(data, 0x80 + 24 + 96, "<I", 0x1000)     # where the exports are
+    put(data, 0x80 + 24 + 0xE0, "<8sIIII", b".edata", 0x400, 0x1000, 0x400, 0x200)
+    put(data, 0x210, "<6I", 1, 3, 2, 0x1100, 0x1120, 0x1140)
+    put(data, 0x300, "<3I", 0x30, 0x20, 0x10)   # addresses
+    put(data, 0x320, "<2I", 0x1160, 0x1170)     # names
+    put(data, 0x340, "<2H", 0, 1)               # which address each has
+    data[0x360:0x366], data[0x370:0x375] = b"alpha\0", b"beta\0"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "x.dll")
+        with open(path, "wb") as f:
+            f.write(data)
+        assert stall_stack.exports(path) == [(0x20, "beta"), (0x30, "alpha")]
 
 
 def test_server_kit():
