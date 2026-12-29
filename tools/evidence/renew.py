@@ -166,8 +166,9 @@ def plan(judge, renew, shared):
             speed, drawn = how_to_fly(name, shared)
             found, same = references(judge.recorded, current, speed, drawn=drawn)
             # an alert order: on Windows 10 the client told every time with drawn starts
-            # (24 of 24), on the others there is next to nothing to say yet
-            system = 'Windows-10-' if alerts(current) else None
+            # (24 of 24), on the others there is next to nothing to say yet. Not where the
+            # screen is drawn: no machine on that Windows is judged for such flights
+            system = 'Windows-10-' if alerts(current) and not drawn else None
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
                                 'references': found[:MOST], 'fly with': same, 'checks': [], 'ships': set(),
