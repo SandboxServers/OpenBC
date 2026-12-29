@@ -12,6 +12,8 @@ static CRITICAL_SECTION g_lock;
 #  define LOCK()   EnterCriticalSection(&g_lock)
 #  define UNLOCK() LeaveCriticalSection(&g_lock)
 #else
+#  include <errno.h>
+#  include <fcntl.h>
 #  include <pthread.h>
 #  include <signal.h>
 #  include <unistd.h>
@@ -35,7 +37,11 @@ static int read_some(char *buf, int size)
     if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), buf, (DWORD)size, &got, NULL)) return 0;
     return (int)got;
 #else
-    return (int)read(STDIN_FILENO, buf, (size_t)size);
+    for (;;) {
+        int got = (int)read(STDIN_FILENO, buf, (size_t)size);
+        if (got >= 0 || (errno != EINTR && errno != EIO)) return got;
+        sleep(1);                   /* in the background: until brought forward */
+    }
 #endif
 }
 
@@ -65,6 +71,10 @@ static void read_lines(void)
             }
         }
     }
+    if (at && !too_long) {          /* the input ended without a newline */
+        line[at] = '\0';
+        take(line);
+    }
 }
 
 #ifdef _WIN32
@@ -82,6 +92,16 @@ static void *run(void *unused)
     return NULL;
 }
 #endif
+
+void bc_console_hold_streams(void)
+{
+#ifndef _WIN32
+    int fd;
+    do fd = open("/dev/null", O_RDWR);
+    while (fd >= 0 && fd <= STDERR_FILENO);
+    if (fd > STDERR_FILENO) close(fd);
+#endif
+}
 
 bool bc_console_start(void)
 {

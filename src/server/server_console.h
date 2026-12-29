@@ -9,6 +9,10 @@
  * what was typed.
  */
 
+/* First thing in main: a standard stream that was closed is given /dev/null, or the
+ * next socket would take its number and the console would read the players' packets. */
+void bc_console_hold_streams(void);
+
 /* Begin to read standard input. False if no thread can be had. */
 bool bc_console_start(void);
 

@@ -703,6 +703,16 @@ TEST(a_player_put_out_holds_no_beams)
     ASSERT(bc_console_do("players"));
     ASSERT(bc_console_do("  kick Beta Two \r"));
     ASSERT(!bc_boot_by_name("Beta_Two"));      /* already on the way out */
+
+    /* a player still loading is put out as one who plays */
+    const int loading[] = { PEER_WAITING, PEER_CHECKSUMMING, PEER_CHECKSUMMING_FINAL, PEER_LOBBY };
+    for (int i = 0; i < 4; i++) {
+        g_peers.peers[3].state = loading[i];
+        snprintf(g_peers.peers[3].name, sizeof(g_peers.peers[3].name), "Gamma");
+        ASSERT(bc_boot_by_name("Gamma"));
+        ASSERT_EQ(g_peers.peers[3].state, PEER_REFUSED);
+    }
+    g_peers.peers[3].state = PEER_EMPTY;
     ASSERT_EQ(g_peers.peers[2].state, PEER_IN_GAME);
     ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);
     ASSERT(phasers_do(30) == 0.0f);

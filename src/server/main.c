@@ -298,6 +298,7 @@ static void stop_telemetry(void)
 
 int main(int argc, char **argv)
 {
+    bc_console_hold_streams();
     /* Defaults */
     u16 port = BC_DEFAULT_PORT;
     const char *name = "OpenBC Server";
