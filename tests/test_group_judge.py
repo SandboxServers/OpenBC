@@ -128,6 +128,24 @@ class GroupJudge(unittest.TestCase):
                     verdict, lines = group_judge.judge(folders[:36], folders[36:])
                 self.assertEqual(verdict, expect, (more, lines))
 
+    def test_runs_that_drew_their_own_starts_compare(self):
+        name = next(iter(group_judge.scenes.SCENES))
+        about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]), "began": 0}
+        began = iter(range(0, 10 ** 9, 7200))
+        with tempfile.TemporaryDirectory() as top:
+            folders = [os.path.join(top, str(i)) for i in range(48)]
+            for folder in folders:
+                os.mkdir(folder)
+            load = lambda f: ([False], dict(about, began=next(began),
+                                            server="ours" if folders.index(f) >= 36 else "stock",
+                                            **{"game start ms": {"Host": [90000 + folders.index(f)]}}))
+            with mock.patch.object(group_judge.grader, "load", load), \
+                    mock.patch.object(group_judge.grader, "invalid", lambda steps, *a: None), \
+                    mock.patch.object(group_judge, "values_of", lambda *a: {"the run is valid": ("", "yes")}), \
+                    mock.patch.object(group_judge, "recording", lambda f: f):
+                verdict, lines = group_judge.judge(folders[:36], folders[36:])
+            self.assertEqual(verdict, group_judge.MATCHED, lines)
+
     def test_what_stops_is_counted_though_the_run_is_left_out(self):
         name = next(iter(group_judge.scenes.SCENES))
         about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]),
