@@ -277,6 +277,21 @@ def every_stay_has_a_name_of_its_own():
             and name("Second", 6500, {}) == "Second")
 
 
+def a_seat_that_never_got_in_is_seen():
+    class Done:
+        def poll(self):
+            return 1
+
+    with tempfile.TemporaryDirectory() as folder:
+        said = os.path.join(folder, "seat.out")
+        with open(said, "w", encoding="ascii") as f:
+            f.write("Cap8: refused\n")
+        refused = long_run.in_game(Done(), said)
+        with open(said, "a", encoding="ascii") as f:
+            f.write("Cap8: in game\n")
+        return not refused and long_run.in_game(Done(), said)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -322,7 +337,8 @@ def main():
              only_a_shut_in_machine_runs_without_the_launcher()),
             ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
             ("no freeze watch without the launcher",
-             a_server_nobody_can_watch_is_not_called_frozen())]
+             a_server_nobody_can_watch_is_not_called_frozen()),
+            ("a seat that never got in", a_seat_that_never_got_in_is_seen())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

@@ -146,8 +146,10 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
-            self.put_back()
-            self.lock.close()
+            try:
+                self.put_back()
+            finally:
+                self.lock.close()
             raise
         return self
 
@@ -217,7 +219,7 @@ class StockGame:
     def put_back(self):
         """The lines set for this game, as they were; the rest is the game's to write."""
         if self.were:
-            set_options(os.path.join(self.folder, "options.cfg"), self.were)
+            set_options(os.path.join(self.folder, "options.cfg"), self.were, self.settings)
             self.were = {}
 
     def keep_device(self):
@@ -360,9 +362,11 @@ def write_whole(path, data):
     os.replace(path + ".new", path)
 
 
-def set_options(path, settings):
+def set_options(path, settings, wrote=None):
     """Set lines of a game's options file, each named by what it begins with, and say what
-    they held. Every line has to be there once; else the file is left as it was."""
+    they held. Every line has to be there once; else the file is left as it was.
+    With wrote, what was set before: a line still holding exactly that is replaced as a
+    whole, even where a byte of it is that of a line's end."""
     with open(path, "rb") as f:
         data = f.read()
     were = {}
@@ -372,6 +376,12 @@ def set_options(path, settings):
         if len(found) != 1:
             raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
         were[start] = found[0][1]
+        if wrote and start in wrote:
+            exact = rb"(?m)^(" + re.escape(start) + rb")" + re.escape(wrote[start]) \
+                    + rb"(?=\r\n|\n|\Z)"
+            if len(re.findall(exact, data)) == 1:
+                data = re.sub(exact, lambda m, value=value: m.group(1) + value, data)
+                continue
         data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
     write_whole(path, data)
     return were
