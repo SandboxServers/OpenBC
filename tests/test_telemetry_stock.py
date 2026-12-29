@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+from unittest import mock
 import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -113,6 +114,44 @@ def main():
         done.append(check("a traced game's file is kept beside its log, and is not there twice",
                           sorted(os.listdir(folder)) == ["alpha.log", "alpha.packets.trace", "game"]
                           and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as folder:
+        order = []
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
+        game.process = type("Ended", (), {"pid": 0, "kill": lambda s: None, "wait": lambda s: None})()
+        game.lock = type("Lock", (), {"close": lambda s: order.append("folder let go")})()
+        game.keep_device = game.put_back = lambda: None
+        game.keep_traces = lambda: order.append("traces kept")
+        game.log = game.track = io.StringIO()
+        with mock.patch.object(stock_lab.subprocess, "run"):
+            game.end()
+        done.append(check("the trace is kept before the folder is another runner's",
+                          order == ["traces kept", "folder let go"]))
+    # A store that takes one batch and then fails, as a load broken off.
+    taken, fail = [], [True]
+
+    def post(_, query, body=b"", **__):
+        if query.startswith("SELECT"):
+            return "".join("%d\t%d\n" % (r["proc"], r["seq"]) for r in taken)
+        if taken and fail[0]:
+            raise OSError("broken off")
+        taken.extend(json.loads(line) for line in body.splitlines())
+        return 0
+    many = [{"proc": 7, "run": "it's", "seq": i} for i in range(1, 45001)]
+    with mock.patch.object(stock.store, "post", post), \
+            mock.patch.object(stock.store, "config", lambda *_: None), \
+            mock.patch.object(stock, "rows", lambda *_: iter(many)), \
+            mock.patch.object(stock, "classes", dict), \
+            tempfile.TemporaryDirectory() as folder, \
+            contextlib.redirect_stdout(io.StringIO()):
+        try:
+            stock.main([folder])
+        except OSError:
+            pass
+        broken, fail[0] = len(taken), False
+        stock.main([folder])
+        stock.main([folder])
+    done.append(check("a load broken off is finished by the next, and nothing is there twice",
+                      broken == 20000 and [r["seq"] for r in taken] == list(range(1, 45001))))
     with tempfile.TemporaryDirectory() as bins:
         plain = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
         os.mkdir(os.path.join(bins, "data"))

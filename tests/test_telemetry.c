@@ -243,6 +243,45 @@ TEST(a_long_silent_store_loses_no_row)
     remove("telemetry_long.jsonl.zst");
 }
 
+static bool logged(const char *path, const char *what)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    const size_t n = fread(g_text, 1, sizeof(g_text) - 1, f);
+    fclose(f);
+    g_text[n] = '\0';
+    return strstr(g_text, what) != NULL;
+}
+
+/* The sending thread writes no log line: what it has to say waits for the telling thread. */
+TEST(the_sender_speaks_through_the_telling_thread)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "said" };
+    remove("telemetry_said.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_said.jsonl.zst");
+    bc_log_init(LOG_WARN, "telemetry_said.log");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bool spooled = false;
+    for (int i = 0; i < 3000 && !spooled; i++) {
+        pause_ms(10);
+        FILE *f = fopen("telemetry_said.jsonl.zst", "rb");
+        spooled = f && fgetc(f) == 0x28;
+        if (f) fclose(f);
+    }
+    ASSERT(spooled);
+    pause_ms(100);                              /* long after the sender had it to say */
+    ASSERT(!logged("telemetry_said.log", "does not answer"));
+    TEL("two", -1, TEL_N("x", 2));
+    ASSERT(logged("telemetry_said.log", "does not answer"));
+    bc_tel_stop(20000);
+    bc_log_shutdown();
+    bc_log_init(LOG_QUIET, NULL);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    remove("telemetry_said.jsonl.zst");
+    remove("telemetry_said.log");
+}
+
 TEST(a_password_stays_on_this_machine)
 {
     const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
@@ -321,6 +360,7 @@ TEST_MAIN_BEGIN()
     RUN(a_full_disk_stops_the_file);
     RUN(a_silent_store_fills_the_spool);
     RUN(a_long_silent_store_loses_no_row);
+    RUN(the_sender_speaks_through_the_telling_thread);
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);

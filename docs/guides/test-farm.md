@@ -157,7 +157,9 @@ python tools/farm/farm.py campaign status --state S
 
 `build` pins the programs (with `data/` and `manifests/`), the tools of this worktree (or of
 the one `--tools DIR` names) and the
-game copy; a running session keeps what it began with, the next takes the new one. The next
+game copy; a running session keeps what it began with, the next takes the new one. A host that
+was given a build of its own with `campaign keep` stays on it until `campaign build` names
+that host. The next
 session of a host starts by itself; its number counts up per host, and the session works out
 its own length and server from host and number. A break in the line does not end a session.
 A worker stopped or restarted ends its session as broken off and sends home what there is;

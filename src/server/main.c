@@ -144,6 +144,7 @@ static void usage(const char *prog)
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
+        "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
         "  --lab-orders <path>  For tests: set ships' health as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -276,6 +277,7 @@ int main(int argc, char **argv)
     bool cli_master_seen = false;
     bool no_master = false;
     bool no_lan = false;
+    u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
@@ -430,6 +432,8 @@ int main(int argc, char **argv)
             no_master = true;
         } else if (strcmp(argv[i], "--no-lan") == 0) {
             no_lan = true;
+        } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
+            lan_port = (u16)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -798,16 +802,16 @@ int main(int argc, char **argv)
      * --no-lan leaves it to another server on this machine. */
     if (no_lan) {
         LOG_INFO("init", "LAN query port %u left alone (--no-lan)",
-                 BC_GAMESPY_QUERY_PORT);
-    } else if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
+                 lan_port);
+    } else if (port != lan_port) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, lan_port)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         } else {
             LOG_WARN("init", "Could not bind LAN query port %u "
                      "(LAN browser discovery may not work)",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         }
     }
 

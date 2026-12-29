@@ -36,7 +36,7 @@ def main():
         before = [run(root, "b%d" % n, ("*", "70.00")) for n in range(3)]
         after = [run(root, "a%d" % n, ("98.00", "90.20")) for n in range(3)]
         rows = roster_table.table(original, before, after)
-        found = [(ship, word, was, now) for ship, word, was, now, _, _ in rows]
+        found = [(ship, word, was, now) for ship, word, was, now, *_ in rows]
         wanted = [("akira", "worse", 0, 1), ("ambassador", "better", 1, 0)]
         results.append(found == wanted)
         if not results[-1]:
@@ -61,6 +61,28 @@ def main():
             results.append(found == wanted_words)
             if not results[-1]:
                 print(runs_hurt, "of eight", found)
+        # One look in two rows, the last saying 1: the first row's systems stay in place.
+        split = run(root, "s0", ("99.60", "90.00"))
+        with open(os.path.join(split["folder"], "alpha.log"), "w") as f:
+            f.write("x\t5.0\tparts\t7\t0\t92.00|\nx\t5.0\tparts\t7\t1\t*|\n")
+        health = roster_table.load(split["folder"])["health"]["Alpha"]
+        results.append(health == ["92.00|*|"] * 2)
+        if not results[-1]:
+            print("split rows", health)
+        # A run that broke off is not agreement.
+        short = [run(root, "t%d" % n, ("*",)) for n in range(3)]
+        try:
+            roster_table.table(original, before, short)
+            results.append(False)
+            print("a run that broke off was taken")
+        except SystemExit:
+            results.append(True)
+        # Nor is a reading that cannot be had any more.
+        gone = [run(root, "g%d" % n, ("99.60", "?")) for n in range(3)]
+        word = [r[1] for r in roster_table.table(original, before, gone)][1]
+        results.append(word == "same")
+        if not results[-1]:
+            print("unread reading counted as", word)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
