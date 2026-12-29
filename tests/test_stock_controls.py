@@ -140,7 +140,7 @@ def test_confirm():
         found = compare("shields", SHIELDS, ammo(2), again=again)
         assert found == expect, (len(again), found, expect)
     def way(ours):
-        line = f"alpha sees Beta's hull: 50.0 | {ours}"
+        line = f"alpha sees Beta's hull: original 50.0 | ours {ours}"
         return stock_controls.readings([(([line], []),)])[0, "alpha sees Beta's hull"][0]
 
     assert way(40.0) != way(60.0) and way(60.0) == way(70.0)
@@ -155,6 +155,27 @@ def test_confirm():
         assert [s for _, s in found.values()] == [sure], line
     # originals against originals: nothing to say but that
     assert compare("shields", SHIELDS, SHIELDS, again=[]) == MATCHED
+
+
+def test_confirm_readings():
+    """Two runs off the same way confirm each other, whatever the two numbers are; a
+    difference already recorded as known confirms nothing else."""
+    def hull(**of):
+        steps = SHIELDS
+        for name, value in of.items():
+            steps = changed(steps, ship(name, hull=value))
+        return steps
+
+    assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
+    real = stock_controls.recorded
+    stock_controls.recorded = lambda d, step, do, key, *a: \
+        {"check": "KNOWN-01"} if d and key == "Alpha's hull" else None
+    try:
+        both = hull(Alpha=40.0, Beta=40.0)
+        found = compare("shields", SHIELDS, both, again=[hull(Alpha=40.0)])
+        assert found == stock_controls.TO_CONFIRM, found
+    finally:
+        stock_controls.recorded = real
 
 
 def play(name):
@@ -978,6 +999,7 @@ def main():
     results.append(True)
 
     test_confirm()
+    test_confirm_readings()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
