@@ -24,6 +24,7 @@ FILES = {
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],

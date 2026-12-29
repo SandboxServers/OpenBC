@@ -9,6 +9,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "server_console.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
@@ -697,7 +698,10 @@ TEST(a_player_put_out_holds_no_beams)
     snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
     ASSERT(!bc_boot_by_name("Beta_Tw"));
     ASSERT(!bc_boot_by_name("Gamma"));
-    ASSERT(bc_boot_by_name("Beta_Two"));
+    ASSERT(!bc_console_do("kick"));
+    ASSERT(!bc_console_do("kick Gamma"));
+    ASSERT(bc_console_do("players"));
+    ASSERT(bc_console_do("  kick Beta Two \r"));
     ASSERT(!bc_boot_by_name("Beta_Two"));      /* already on the way out */
     ASSERT_EQ(g_peers.peers[2].state, PEER_IN_GAME);
     ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);

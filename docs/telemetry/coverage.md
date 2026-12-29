@@ -36,6 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
+| src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
 | src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
