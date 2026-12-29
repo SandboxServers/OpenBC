@@ -40,8 +40,8 @@ rescue() {
         ask "INSERT INTO openbc.events SELECT * REPLACE (toUInt8($t + 2) AS tier) FROM (
                  SELECT * FROM openbc.dropping
                  WHERE tier = $t AND run IN (SELECT run FROM openbc.keep)
-                   AND (proc, seq, ts, event) NOT IN (   -- saved by a run that was cut short
-                       SELECT proc, seq, ts, event FROM openbc.events
+                   AND (run, proc, seq, ts, event) NOT IN (   -- saved by a run that was cut short
+                       SELECT run, proc, seq, ts, event FROM openbc.events
                        WHERE tier = $t + 2 AND run IN (SELECT run FROM openbc.keep)))" ||
             return 1
     done

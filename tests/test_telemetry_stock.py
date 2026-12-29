@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""The stock pilot's log becomes the rows our own programs tell (tools/telemetry/stock.py)."""
+
+import contextlib
+import http.client
+import http.server
+import io
+import json
+import os
+import sys
+import tempfile
+import threading
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "tools", "telemetry"))
+
+import stock                                                      # noqa: E402
+import tunnel                                                     # noqa: E402
+import stock_lab                                                  # noqa: E402
+import store                                                      # noqa: E402
+import bot_fight                                                  # noqa: E402
+import campaign_session                                           # noqa: E402
+
+
+def check(name, good):
+    print("  %s %s" % ("ok  " if good else "FAIL", name))
+    return bool(good)
+
+
+def paced():
+    """The relay hands on what is within the rate and turns away what is over it."""
+    class Store(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(self.rfile.read(int(self.headers["Content-Length"])))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    got, now = [], [0.0]
+    budget = tunnel.Budget(100, clock=lambda: now[0])
+    store_end = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Store)
+    relay = tunnel.pace(0, store_end.server_port, budget)
+    for server in (store_end, relay):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def post(body):
+        to = http.client.HTTPConnection("127.0.0.1", relay.server_port, timeout=10)
+        to.request("POST", "/", body)
+        status = to.getresponse().status
+        to.close()
+        return status
+
+    seen = [post(b"a" * 500), post(b"b" * 500)]
+    now[0] = 10.0
+    seen.append(post(b"c"))
+    for server in (relay, store_end):
+        server.shutdown()
+        server.server_close()
+    return check("the relay holds what goes to the store under its rate",
+                 seen == [200, 503, 200] and got == [b"a" * 500, b"c"])
+
+
+def main():
+    species = {9: ("Testship", ["Hull", "Impulse Engines", "Port Impulse"])}
+    log = ["0\t100.000\tstate\tship 9 chosen",
+           "1\t101.000\tship\tAlpha\t1073741823\t2\t1\t2\t3\t0\t3\t4\t*\t100,50,*,*,*,*\t0\t0 1 0",
+           "2\t101.000\tparts\t1073741823\t0\t*|",
+           "3\t101.000\tparts\t1073741823\t1\t80,40",
+           "4\t102.000\tshot\t7.5\t1073741843\tPhoton\t150\t1 2 3",
+           "5\t103.000\tgear\tAlpha\talert=2",
+           "cut off"]
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("\n".join(log))
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            f.write('{"scene": "controls 2 d438f5d5"}')
+        rows = list(stock.rows(folder, species))
+    by = {r["event"]: r for r in rows}
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("0\t104.000\tpower\t8.0\tAlpha\t100.0\t50.0\t900.0\t400.0\n")
+        power = [r for r in stock.rows(folder, species) if r["event"] == "ship.power"]
+    done = [
+        check("the flight's record names the scene", rows[0]["scene"] == "controls"),
+        check("a power line is told as ours is",
+              len(power) == 1 and power[0]["n"]["main"] == 100.0
+              and power[0]["n"]["dispensed"] == 400.0 and power[0]["s"]["name"] == "Alpha"),
+        check("every whole line is a row, between a start and an end",
+              [r["event"] for r in rows] == ["producer.start", "pilot.state", "ship.state",
+                                             "ship.systems", "shot.launch", "pilot.gear",
+                                             "telemetry.end"]),
+        check("no hole in the numbers, and the end says how many",
+              [r["seq"] for r in rows] == list(range(1, 8)) and by["telemetry.end"]["n"]["told"] == 7),
+        check("a ship's place, speed and shields",
+              by["ship.state"]["n"]["speed"] == 5.0 and by["ship.state"]["n"]["hull_pct"] == 100.0
+              and by["ship.state"]["n"]["shield_pct.rear"] == 50.0),
+        check("its systems, named as ours are",
+              by["ship.systems"]["n"] == {"object": 1073741823, "Hull": 100.0,
+                                          "Impulse Engines": 80.0, "Port Impulse": 40.0}),
+        check("a stock host would make it server=stock; without one it is ours",
+              rows[0]["server"] == "ours"),
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
+        game.folder = os.path.join(folder, "game")
+        os.mkdir(game.folder)
+        with open(os.path.join(game.folder, "packets.log"), "w") as f:
+            f.write("0")
+        with open(os.path.join(folder, "alpha.log"), "w") as game.log:
+            game.keep_traces()
+        done.append(check("a traced game's file is kept beside its log, and is not there twice",
+                          sorted(os.listdir(folder)) == ["alpha.log", "alpha.packets.trace", "game"]
+                          and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as bins:
+        plain = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
+        os.mkdir(os.path.join(bins, "data"))
+        open(os.path.join(bins, "data", "telemetry.on"), "w").close()
+        told = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
+        done.append(check("a bot fight tells telemetry only with data/telemetry.on",
+                          all("--telemetry" not in a for a in plain)
+                          and all("--telemetry" in a for a in told)))
+        named = os.path.join(bins, "writer.json")
+        with open(named, "w") as f:
+            f.write('{"url": "http://127.0.0.1:1", "user": "writer", "password": "pw"}')
+        with open(os.path.join(bins, "data", "telemetry.on"), "w") as f:
+            f.write(named + "\n")
+        sink, secret = bot_fight.telemetry_sink(bins, "unused")
+        done.append(check("a named settings file sends to a store, its password not an argument",
+                          sink == ["--telemetry", "http://127.0.0.1:1", "--telemetry-user", "writer"]
+                          and secret == {"OPENBC_TELEMETRY_PASSWORD": "pw",
+                                     "OPENBC_TELEMETRY_SPOOL": "unused"}))
+        with open(os.path.join(bins, "data", "telemetry.on"), "w") as f:
+            f.write(os.path.join(bins, "absent.json") + "\n" + named + "\n")
+        second = bot_fight.telemetry_sink(bins, "unused")[0][1]
+        done.append(check("a farm's run is called by its job and try",
+                          bot_fight.run_name(os.path.join(bins, "c-x-1", "try2")) == "c-x-1/try2"
+                          and bot_fight.run_name(os.path.join(bins, "mine")) == "mine"))
+        os.remove(named)
+        done.append(check("the first settings file there counts, and a file without any",
+                          second == "http://127.0.0.1:1" and
+                          bot_fight.telemetry_sink(bins, "here")[0] == ["--telemetry", "file:here"]))
+    with tempfile.TemporaryDirectory() as bins:
+        def planned():
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                campaign_session.main(["--host", "a", "--session", "2", "--bin", bins, "--plan"])
+            return json.loads(said.getvalue())
+        before = planned()
+        os.mkdir(os.path.join(bins, "data"))
+        open(os.path.join(bins, "data", "telemetry.on"), "w").close()
+        after = planned()
+        done.append(check("a campaign session that tells telemetry is one hour and says so",
+                          "telemetry" not in before and after["telemetry"] is True
+                          and after["hours"] == 1))
+    # "ab" as literals, then 9 bytes from 2 back, which runs into what it writes, then "z"
+    block = bytes([0x25]) + b"ab" + bytes([2, 0]) + bytes([0x10]) + b"z"
+    frame = b"\x04\x22\x4d\x18\x60\x70\x73" + len(block).to_bytes(4, "little") + block + bytes(4)
+    whole = store.lz4_block(block)
+    cut = list(store.lz4_frames(io.BytesIO(frame + frame[:9])))
+    done.append(check("the loader unpacks a block, and stops at a frame cut off",
+                      whole == b"ab" + b"ababababa" + b"z" and cut == [whole]))
+    done.append(paced())
+    # two zstd frames of one raw block each, then one cut off
+    one = b"\x28\xb5\x2f\xfd\x20\x03" + (1 | 3 << 3).to_bytes(3, "little") + b"abc"
+    two = b"\x28\xb5\x2f\xfd\x20\x02" + (1 | 2 << 3).to_bytes(3, "little") + b"de"
+    done.append(check("the loader finds each whole zstd frame",
+                      list(store.zstd_frames(io.BytesIO(one + two + one[:8]))) == [one, two]))
+    print("%d/%d passed" % (sum(done), len(done)))
+    return 0 if all(done) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

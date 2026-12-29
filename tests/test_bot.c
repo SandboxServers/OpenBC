@@ -19,6 +19,7 @@
 #include "openbc/handshake.h"
 #include "openbc/movement.h"
 #include "openbc/tractor.h"
+#include "openbc/telemetry.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -198,6 +199,32 @@ TEST(no_manoeuvre_flips_from_tick_to_tick)
     printf("(runs %d, passes %d, quick %d) ", runs, passes, quick);
     ASSERT(passes > 20 && runs > 20);
     ASSERT_EQ_INT(quick, 0);
+}
+
+TEST(every_manoeuvre_begun_is_told_once)
+{
+    const bc_tel_config_t c = { .sink = "file:bot_moves.jsonl", .run = "r", .source = "bot" };
+    static char text[32768];
+    bot_mind_t m;
+    memset(&m, 0, sizeof(m));
+    remove("bot_moves.jsonl");
+    ASSERT(bc_tel_start(&c));
+    bot_mind_tell(&m, 1, "one", 0);             /* nothing begun yet */
+    m.move = 0;                                 /* the first, whatever its kind */
+    m.move_count = 1;
+    bot_mind_tell(&m, 1, "one", 0);
+    bot_mind_tell(&m, 1, "one", 1);             /* still the same one */
+    m.move_count = 2;                           /* the same kind again */
+    bot_mind_tell(&m, 1, "one", 1);
+    bc_tel_stop(3000);
+    FILE *f = fopen("bot_moves.jsonl", "rb");
+    ASSERT(f != NULL);
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    remove("bot_moves.jsonl");
+    int told = 0;
+    for (const char *p = text; (p = strstr(p, "\"event\":\"bot.move\"")) != NULL; p++) told++;
+    ASSERT_EQ_INT(told, 2);
 }
 
 /* With no torpedoes to fire, loaded tubes keep nobody on an attack run. */
@@ -2015,6 +2042,7 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 
 TEST_MAIN_BEGIN()
     RUN(no_manoeuvre_flips_from_tick_to_tick);
+    RUN(every_manoeuvre_begun_is_told_once);
     RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);

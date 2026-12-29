@@ -79,6 +79,9 @@ int bot_mind_roll(bot_mind_t *m, int n);
 
 const char *bot_move_name(bot_move_t move);
 
+/* Tells telemetry of a manoeuvre begun since the count was `before`. */
+void bot_mind_tell(const bot_mind_t *m, int slot, const char *who, int before);
+
 /* Decide, fly and fire for dt seconds. Returns the ship gone for, or NULL. */
 const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
                                    const bot_contact_t *others, int count, f32 dt,

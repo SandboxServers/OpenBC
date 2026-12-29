@@ -31,6 +31,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
@@ -353,20 +354,22 @@ def close_all(closers, every=False):
 
 
 def telemetry_options(a, name, before):
-    """What makes our server or a bot tell telemetry into the run's folder: asked for by a
-    file data/telemetry.on among the programs, which are the same either way, for pairs.
-    before: how many of this run's programs tell already."""
-    if name not in ("openbc-server.exe", "openbc-bot.exe") or \
-            not os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
-        return []
+    """(options, environment) that make our server or a bot tell telemetry: asked for by a
+    file data/telemetry.on among the programs (bot_fight.telemetry_sink), which are the
+    same either way. before: how many of this run's programs tell already."""
+    if name not in ("openbc-server.exe", "openbc-bot.exe"):
+        return [], {}
     out = os.path.abspath(a.out)
-    return ["--telemetry", "file:" + os.path.join(out, f"telemetry-{name[7:-4]}-{before}.jsonl"),
-            "--telemetry-run", os.path.basename(out),
+    sink, secret = bot_fight.telemetry_sink(
+        a.bin, os.path.join(out, f"telemetry-{name[7:-4]}-{before}.jsonl.zst"))
+    if not sink:
+        return [], {}
+    return [*sink, "--telemetry-run", bot_fight.run_name(out),
             "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
             # which text of the scenes this was flown by
             "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
-            "--telemetry-tag", "records=%s" % RECORDS]
+            "--telemetry-tag", "records=%s" % RECORDS], secret
 
 
 def run(a):
@@ -397,11 +400,11 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
-    telling = []
+    telling = []        # the programs started with telemetry, for their files' names
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
-        extra = telemetry_options(a, name, len(telling))
+        extra, secret = telemetry_options(a, name, len(telling))
         if extra:
             telling.append(name)
             options = (*options, *extra)
@@ -412,6 +415,8 @@ def run(a):
             own = {k: v for k, v in os.environ.items() if k not in
                    ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
                     "OPENBC_FRAME_LOG")}
+        if secret:
+            own = dict(os.environ if own is None else own, **secret)
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
@@ -431,6 +436,8 @@ def run(a):
     done = []
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
+    if scenes.SCENES[a.scene][-1].get("menus"):
+        about["menus"] = True
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
@@ -447,10 +454,24 @@ def run(a):
         joins[name] += 1
         return path(name.lower() + (str(joins[name]) if joins[name] > 1 else "") + ".log")
 
+    # A scene in which somebody comes back joins through the menus: a game started with
+    # -Client sends the same connect key every time, a player a new one.
+    menus = bool(scene.get("menus"))
+    os.environ.pop("OPENBC_GAME_SEARCH", None)
+    if menus:
+        os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
+    patience = 90 if menus else 40      # the way through the menus takes longer
+
+    def client(lab, log, copy="client", **orders):
+        if not menus:
+            return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
+        name = orders.pop("name")
+        return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
+                                   a.launcher, join="1", **orders)
+
     def join_alpha():
-        alpha = start(stock_lab.client(a.lab, log_of("Alpha"), a.launcher,
-                                       copy=a.copy, **pilot("Alpha")))
-        if not alpha.state("flying", 40):
+        alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
+        if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
         return alpha
 
@@ -459,9 +480,9 @@ def run(a):
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
-            beta = start(stock_lab.client(a.lab, log_of("Beta"), a.launcher,
-                                          copy="client2", **orders), "127.0.0.2")
-            if not beta.state("choosing" if choosing else "flying", 40):
+            beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
+                         "127.0.0.2")
+            if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             return beta
         bots.append(None)
@@ -500,9 +521,8 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
-                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
-        if not gamma.state("flying", 40):
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
         return gamma
 
@@ -653,9 +673,8 @@ def run(a):
                 answer = "ordered"
             elif words[0] == "knock":       # knock NAME: try to come in, and go again
                 name = words[1]
-                game = start(stock_lab.client(
-                    a.lab, log_of(name), a.launcher, copy="client2", **pilot(name)),
-                    "127.0.0.2")
+                game = start(client(a.lab, log_of(name), copy="client2", **pilot(name)),
+                             "127.0.0.2")
                 since = game_clock.now()
                 step["got in"] = bool(game.state("flying", 30))
                 step["heard"] = [f[2:4] for f in game.lines
@@ -793,7 +812,7 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed")
+              "client_build", "link", "speed", "menus")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")

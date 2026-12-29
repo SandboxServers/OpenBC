@@ -74,16 +74,16 @@ def test_telemetry_is_asked_for_by_a_file():
         a = argparse.Namespace(bin=folder, out=os.path.join(folder, "run7"), build="abc",
                                scene="controls")
         ask = stock_controls.telemetry_options
-        assert ask(a, "openbc-server.exe", 0) == []
+        assert ask(a, "openbc-server.exe", 0) == ([], {})
         os.makedirs(os.path.join(folder, "data"))
         with open(os.path.join(folder, "data", "telemetry.on"), "w", encoding="utf-8"):
             pass
-        first, second = ask(a, "openbc-server.exe", 0), ask(a, "openbc-bot.exe", 1)
+        first, second = (ask(a, "openbc-server.exe", 0)[0], ask(a, "openbc-bot.exe", 1)[0])
         assert first[:2] == ["--telemetry",
-                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl")]
-        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl"
+                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl.zst")]
+        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl.zst"
         assert first[first.index("--telemetry-run") + 1] == "run7"
-        assert ask(a, "openbc-replay.exe", 0) == []
+        assert ask(a, "openbc-replay.exe", 0) == ([], {})
 
 
 def test_systems():

@@ -205,6 +205,7 @@ TEST(telemetry_knows_the_starbase_by_its_seat)
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
     g_map_name = "Multiplayer.Episode.Mission5.Mission5";
     g_system_index = 3;
+    remove("late_join_tel.jsonl");      /* one left by a broken run would be added to */
     ASSERT(bc_tel_start(&c));
     bc_server_ships_start();
     TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
