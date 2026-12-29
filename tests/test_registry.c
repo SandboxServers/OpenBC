@@ -1301,6 +1301,54 @@ TEST(data_that_does_not_fit_is_refused)
     }
 }
 
+/* A ship with `n` of one thing, the rest of it empty. */
+static bool loads_with(const char *head, const char *item, int n, const char *tail)
+{
+    static bc_game_registry_t reg;
+    const char *path = "test_registry_over.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fputs(head, f);
+    for (int i = 0; i < n; i++) {
+        if (i) fputc(',', f);
+        fprintf(f, item, i);
+    }
+    fputs(tail, f);
+    fclose(f);
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    return loaded;
+}
+
+/* As much as there is room for loads; one more refuses the whole registry. */
+TEST(a_ship_that_does_not_fit_is_refused_not_cut)
+{
+#define SHIP "{\"ships\":[{\"name\":\"Big\","
+    static const struct { const char *head, *item; int room; const char *tail; } c[] = {
+        { SHIP "\"subsystems\":[", "{\"name\":\"s%d\",\"type\":\"hull\"}",
+          BC_MAX_SUBSYSTEMS, "]}]}" },
+        { SHIP "\"subsystems\":[", "{\"name\":\"s%d\",\"type\":\"torpedo_tube\"}",
+          BC_MAX_TORPEDO_TUBES, "]}]}" },
+        { SHIP "\"subsystems\":[", "{\"name\":\"s%d\",\"type\":\"pulse_weapon\"}",
+          BC_MAX_PHASER_BANKS, "]}]}" },
+        { SHIP "\"serialization_list\":[", "{\"name\":\"e%d\"}",
+          BC_SS_MAX_ENTRIES, "]}]}" },
+        { SHIP "\"serialization_list\":[{\"name\":\"e\",\"children\":[",
+          "{\"name\":\"c%d\"}", BC_SS_MAX_CHILDREN, "]}]}]}" },
+        { SHIP "\"torpedo_types\":[", "1", BC_MAX_AMMO_TYPES, "]}]}" },
+    };
+    for (int i = 0; i < (int)(sizeof(c) / sizeof(c[0])); i++) {
+        ASSERT(loads_with(c[i].head, c[i].item, c[i].room, c[i].tail));
+        ASSERT(!loads_with(c[i].head, c[i].item, c[i].room + 1, c[i].tail));
+    }
+    /* A name cut short would be taken for another system's. */
+    ASSERT(loads_with(SHIP "\"faction\":\"abc", "", 0, "\"}]}"));
+    ASSERT(!loads_with(SHIP "\"faction\":\"0123456789012345678901234567890123",
+                       "", 0, "\"}]}"));
+    ASSERT(!loads_with("{\"projectiles\":[{\"net_type_id\":256", "", 0, "}]}"));
+#undef SHIP
+}
+
 TEST(repair_auto_queue_takes_anything_damaged)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -1513,6 +1561,7 @@ TEST_MAIN_BEGIN()
     RUN(repair_removes_when_full);
     RUN(repair_clicks_reorder_the_queue);
     RUN(data_that_does_not_fit_is_refused);
+    RUN(a_ship_that_does_not_fit_is_refused_not_cut);
     RUN(repair_auto_queue_takes_anything_damaged);
     RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);
