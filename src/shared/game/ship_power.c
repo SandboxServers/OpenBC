@@ -540,9 +540,10 @@ static void power_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt
         if (!wants || idle(ship, e)) continue;
         f32 span = dt;
         if (own) {
-            /* The player's game asks for each system three times a second, each at a
-             * moment of its own, and the system goes by what it got until the next.
-             * On a ship short of power that decides who is served. */
+            /* The player's game asks for all its systems together, three times a
+             * second, in the order they are listed, and a system goes by what it got
+             * until the next time. On a ship short of power that decides who is
+             * served. */
             ship->since_drawn[i] += dt;
             if (ship->since_drawn[i] < BC_DRAW_INTERVAL) {
                 ship->efficiency[i] = had;
@@ -551,6 +552,9 @@ static void power_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt
             span = ship->since_drawn[i] - fmodf(ship->since_drawn[i], BC_DRAW_INTERVAL);
             ship->since_drawn[i] -= span;
         }
+        /* The phaser group asks for one frame's worth only: 6 of its 400 in the
+         * original's own readings. Its banks charge in full on that. */
+        if (own && strcmp(entry_type(cls, e), "phaser") == 0) span = BC_DRAW_FRAME;
         f32 asked = e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * span;
         f32 got = use_power(ship, e->power_mode, asked);
         if (own && asked > 0.0f) ship->efficiency[i] = got / asked;

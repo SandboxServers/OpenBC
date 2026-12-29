@@ -536,8 +536,10 @@ TEST(orders_name_players_with_spaces)
 
 /* A ship short of power is short in the bot as in a player's game. The original's
  * Sovereign with its warp core at 30 % came to speed at 1.02 to 1.05 units a second
- * squared, three runs, against 1.6 when whole (scene ramstall); it kept its top speed. */
-static f32 quickening(f32 core, f32 *top)
+ * squared, three runs, against 1.6 when whole (scene ramstall), and it kept its top
+ * speed; with the core at 50 % it lost nothing, and at 17 % its phaser banks charged
+ * at a third of their rate (scenes powerhalf and powerbattery). */
+static f32 quickening(f32 core, f32 *top, f32 *phasers)
 {
     static bot_ship_t s;
     const bc_ship_class_t *cls = NULL;
@@ -558,18 +560,31 @@ static f32 quickening(f32 core, f32 *top)
         if (at6 <= 0.0f && s.st.speed >= 6.0f) at6 = t;
     }
     *top = s.st.speed;
+    int bank = 0;
+    while (bank < cls->subsystem_count &&
+           strcmp(cls->subsystems[bank].type, "phaser") != 0) bank++;
+    *phasers = 0.0f;
+    for (int i = 0; i < 1800; i++) {
+        bot_ship_steer(&s, aim, 0.0f, false, dt);
+        *phasers += bc_ship_power_to(&s.st, cls, bank) / 1800.0f;
+    }
     return at6 > at2 ? 4.0f / (at6 - at2) : 0.0f;
 }
 
 TEST(a_starved_ship_comes_to_speed_as_a_players_does)
 {
     ASSERT(load_ships());
-    f32 top = 0.0f;
-    f32 whole = quickening(1.0f, &top);
+    f32 top = 0.0f, phasers = 0.0f;
+    f32 whole = quickening(1.0f, &top, &phasers);
     ASSERT(whole > 1.55f && whole < 1.65f);
-    f32 hurt = quickening(0.3f, &top);
+    f32 half = quickening(0.5f, &top, &phasers);
+    ASSERT(half > 1.55f && half < 1.65f);
+    ASSERT(phasers > 0.95f);
+    f32 hurt = quickening(0.3f, &top, &phasers);
     ASSERT(hurt > 0.95f && hurt < 1.15f);
     ASSERT(top > 7.45f);
+    quickening(0.17f, &top, &phasers);
+    ASSERT(phasers > 0.25f && phasers < 0.42f);
 }
 
 /* A ship that another has been put into gets out again, engines and all. */
