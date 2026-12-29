@@ -561,8 +561,13 @@ class Worker(lane.WorkerLane):
         self.checking.join(wait)        # most are over at once
 
     def waiting_mb(self):
-        return sum(os.path.getsize(x) for x in
-                   glob.glob(self.path("results", "*", "*.zip"))) / 1e6
+        size = 0
+        for path in glob.glob(self.path("results", "*", "*.zip")):
+            try:
+                size += os.path.getsize(path)
+            except FileNotFoundError:       # just handed over and cleared away
+                pass
+        return size / 1e6
 
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold

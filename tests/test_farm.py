@@ -333,6 +333,24 @@ def test_a_file_being_replaced_is_read_again():
         assert wire.read_json(os.path.join(folder, "none.json"), 7) == 7
 
 
+def test_a_result_handed_over_while_counting():
+    with tempfile.TemporaryDirectory() as folder:
+        w = worker.Worker.__new__(worker.Worker)
+        w.folder = folder
+        for name, size in (("t-0", 3000000), ("t-1", 1000000)):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(bytes(size))
+        there = os.path.join(folder, "results", "t-1", "try1.zip")
+        gone = os.path.join(folder, "results", "t-2", "try1.zip")
+        real = worker.glob.glob
+        worker.glob.glob = lambda *args, **kwargs: [*real(*args, **kwargs), gone]
+        try:
+            assert os.path.exists(there) and w.waiting_mb() == 4
+        finally:
+            worker.glob.glob = real
+
+
 def test_round():
     with Round() as r:
         folder, _ = r.join()
