@@ -136,7 +136,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),
-    (r'hurtable', 'hits collision damage wrecks'),
+    (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
