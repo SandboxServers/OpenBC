@@ -647,6 +647,520 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "ramfast": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship at rest, every copy writing down its collisions: whether both ships still report one then.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfar": [{
+    "version": 1,
+    "about": "As ramfast from farther off, so that the rammer is at its top speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfastbot": [{
+    "version": 1,
+    "about": "As ramfast with a bot as the ship that is rammed: whether it reports as the game does.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfarbot": [{
+    "version": 1,
+    "about": "As ramfar with a bot as the ship that is rammed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramhead": [{
+    "version": 1,
+    "about": "A head-on ram at full speed, both ships under way.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramheadbot": [{
+    "version": 1,
+    "about": "A head-on ram at full speed, both ships under way, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramchase": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship that flies away at a third of its speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramchasebot": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship that flies away at a third of its speed, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramglance": [{
+    "version": 1,
+    "about": "A ram at full speed past the side of a ship at rest, so that the hulls only graze.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "3 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramglancebot": [{
+    "version": 1,
+    "about": "A ram at full speed past the side of a ship at rest, so that the hulls only graze, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "3 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramdown": [{
+    "version": 1,
+    "about": "Beta rams Alpha, which lies still, at full speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 18, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramdownbot": [{
+    "version": 1,
+    "about": "Beta rams Alpha, which lies still, at full speed, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 18, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze": [{
+    "version": 1,
+    "about": "A ram at full speed two units past the side of a ship at rest.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "2 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgrazebot": [{
+    "version": 1,
+    "about": "A ram at full speed two units past the side of a ship at rest, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "2 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze1": [{
+    "version": 1,
+    "about": "A ram at full speed one unit past the side of a ship at rest.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "1 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze1bot": [{
+    "version": 1,
+    "about": "A ram at full speed one unit past the side of a ship at rest, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "1 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
   "drain": [{
     "version": 1,
     "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",
