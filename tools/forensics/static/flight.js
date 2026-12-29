@@ -43,7 +43,12 @@
     out.querySelectorAll('[data-t0]').forEach(b => b.onclick = () => jump(+b.dataset.t0));
   }
 
-  function build(box, data, first) {
+  // What the grader saw differ, in a line: at that moment the picture may show nothing.
+  const differs = i => [i.ship && i.ship + "'s", i.quantity].filter(Boolean).join(' ') + (i.off !== undefined ? `, ${i.off} from the original's`
+    : i.original !== undefined ? `: ${i.ours.slice(0, 60)} on ours, ${i.original.slice(0, 80)} on the original` : ' did not happen on ours')
+    + (i.screen ? ` (${i.screen}'s screen)` : '');
+
+  function build(box, data, first, items) {
     const runs = {original: data.original, ours: data.ours};
     const ships = [...new Set(Object.values(runs).filter(Boolean).flatMap(r => Object.values(r.seen).flatMap(Object.keys)))].sort();
     const observers = [...new Set(Object.values(runs).filter(Boolean).flatMap(r => Object.keys(r.seen)))];
@@ -61,6 +66,7 @@
       <div class="fx-bar"><label>Seen by <select data-do="observer"><option value="own">each ship's own game</option>${observers.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>
         ${fromBase ? '<label>Picture from <select data-do="frame"><option value="base">the starbase</option><option value="map">the map</option></select></label>' : ''}
         ${first !== null ? '<button type="button" data-do="mark">⚑ where they part</button>' : ''}<span class="dim" data-out="step"></span></div>
+      ${items?.length ? `<p>⚑ First difference: ${esc(differs(items[0]))}${items.length > 1 ? `, and ${items.length - 1} more` : ''}.</p>` : ''}
       <canvas class="fx-canvas"></canvas>
       <div class="scroll"><table><thead><tr><th>Ship</th><th>Apart</th><th>Hull, original · ours</th><th>Shields, original</th><th>Shields, ours</th></tr></thead><tbody data-out="ships"></tbody></table></div>
       <div data-out="ghosts"></div>`;
@@ -149,6 +155,6 @@
     if (!box.isConnected) return;
     if (kept[run].error) { box.innerHTML = `<p class="quiet">${esc(kept[run].error)}</p>`; return; }
     const first = judged?.found?.first;
-    build(box, kept[run], first ? first.step : null);
+    build(box, kept[run], first ? first.step : null, first?.items);
   };
 }
