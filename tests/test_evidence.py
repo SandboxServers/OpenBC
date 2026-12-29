@@ -197,6 +197,11 @@ def case_judging(repo, base):
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
         assert renew.judge_runs(jobs, folder, table, str, compared) == []
         assert renew.read_table(table)[0]["build"] == "abc"
+        with open(table, encoding="utf-8") as f:
+            text = f.read().replace("MATCHED", "INCONCLUSIVE")
+        with open(table, "w", encoding="utf-8") as f:
+            f.write(text)
+        assert len(renew.judge_runs(jobs, folder, table, str, compared)) == 1
 
 
 def case_variation():
