@@ -11970,5 +11970,8 @@
     }
    ]
   }
- ]
+ ],
+  "modem": [
+   {"version": 1, "about": "JOIN-07: the original host is told it is on a dial-up connection (the helper's stand-in). What the two players are sent on joining says so; one line of chat and nothing else. Ours has no such setting.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}, "modem": ["server"]}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}, {"do": "chat on a slow line", "watch": 3, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}]}
+  ]
 }
