@@ -33,7 +33,7 @@ def counted(root, pattern, scene):
         steps, about = grader.load(folder)
         if str(about.get("scene", "")).split(" ")[0] != scene:
             continue
-        why = grader.spoiled(about) or grader.untrusted(about) or grader.outside_limit(about) \
+        why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
             or (grader.invalid(steps, scenes.find(about["scene"]), False) if steps else "no steps")
         if why:
             bad.append(f"{os.path.basename(folder)}: {why}")
@@ -93,8 +93,12 @@ def main(argv=None):
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
             continue
         verdict, why = judge(drawn, undrawn)
+        halted = [os.path.basename(x) for x in drawn
+                  if "over 500" in str(grader.load(x)[1].get("trust reason"))]
+        if halted:
+            why = why[:200] + "; drawn with a halt over 500 ms: " + " ".join(halted)
         with open(a.book, "a", encoding="utf-8") as f:
-            f.write("\t".join([scene, time.strftime("%H:%M"), verdict, why[:200],
+            f.write("\t".join([scene, time.strftime("%H:%M"), verdict, why[:400],
                                " ".join(os.path.basename(x) for x in drawn + undrawn)]) + "\n")
         if verdict == "PROVEN" and a.list:
             add_to_list(a.list, scene)

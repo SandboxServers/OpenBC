@@ -32,6 +32,31 @@ def test_drawn_baseline():
     assert grader.untrusted({"machine trusted": True}) is None
 
 
+def test_quiet_drawn():
+    with tempfile.TemporaryDirectory() as run:
+        def put(name, text):
+            with open(os.path.join(run, name), "w", encoding="ascii") as f:
+                f.write(text)
+        put("steps.json", json.dumps([{"began": 120.0, "ended": 130.0}]))
+        # 9 s of loading, then a line a second: halts of 3000 before the steps, 800 in them.
+        halts = [0, 0, 3000] + [16] * 12 + [800] + [16] * 20
+        put("alpha.frames", "".join(f"{9000 if i == 0 else 1000}\t60\t0\t0\t0\t0\t{h}\n"
+                                    for i, h in enumerate(halts)))
+        put("alpha.log", "0\t109.0\tstate\tstarted\n")
+        assert grader.step_halts(run) == {"alpha": 800}, grader.step_halts(run)
+        about = {"machine": "this-pc", "no_draw": None, "speed": None, "scene": "nosuch 1 0",
+                 "pictures": {"alpha": 64.0}, "halt ms": {"alpha": 3000}, "fights beside": 2,
+                 "machine trusted": False}
+        assert "over 500: name it" in grader.drawn_baseline(about, run)
+        assert grader.drawn_baseline(about) is None             # no files to tell from
+        assert grader.drawn_baseline({**about, "fights beside": 3}, run) is None
+        assert grader.drawn_baseline({**about, "scene": "late 1 0"}, run) is None
+        assert grader.drawn_baseline({**about, "scene": "late 1 0",
+                                      "halt ms": {"alpha": 900}}, run)
+        put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t1001\n" * 40)
+        assert grader.drawn_baseline(about, run) is None
+
+
 def test_untrusted_runs_do_not_count():
     with tempfile.TemporaryDirectory() as root:
         for n, trusted in enumerate((False, True)):
@@ -57,7 +82,7 @@ def test_list():
 
 
 def main():
-    tests = [test_drawn_baseline, test_untrusted_runs_do_not_count, test_list]
+    tests = [test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count, test_list]
     for test in tests:
         test()
         print("ok  ", test.__name__)

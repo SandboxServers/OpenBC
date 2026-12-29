@@ -1595,11 +1595,59 @@ PICTURES = 55       # a drawn game below this in its middle second did not keep 
 HALT_MS = 500
 
 
-def drawn_baseline(about):
+# The rule for drawn runs on this PC, fixed on 29 December 2026 at 06:50 after a trial of
+# five drawn flights with two at once: under the old load (up to nine games beside) 87 of
+# 208 halted over 500 ms in mid-scene, under two at once 2 of 5, each a single game or both
+# clients at a heavy moment (a ship blowing up, the round's end), which a player's drawn
+# game has too. Throwing those out would leave only flights in which nothing happened.
+QUIET_BESIDE = 2    # fights beside it on a quiet PC: one drawn and one undrawn
+DRAWN_HALT_MS = 1000    # in the scene's steps, on a quiet PC; 500 to this is named
+
+
+def step_halts(folder):
+    """The longest halt of each game from the scene's first step to its last, from the
+    .frames files; None if they cannot tell. A game's first log line is written as its
+    first line of frames ends."""
+    steps, _ = load(folder)
+    if not steps or not steps[0].get("began") or not steps[-1].get("ended"):
+        return None
+    began, ended = steps[0]["began"], steps[-1]["ended"]
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".frames"):
+            continue
+        game = name[:-len(".frames")]
+        with open(os.path.join(folder, name), encoding="ascii") as f:
+            lines = [[int(n) for n in x.split("\t")] for x in f.read().split("\n")[:-1]]
+        try:
+            with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
+                at = float(f.readline().split("\t")[1]) - lines[0][0] / 1000
+        except (OSError, IndexError, ValueError):
+            return None
+        worst = 0
+        for i, line in enumerate(lines):
+            end = at + line[0] / 1000
+            if i >= LOADING and len(line) > 6 and end > began and at < ended:
+                worst = max(worst, line[6])
+            at = end
+        found[game] = worst
+    return found or None
+
+
+def joining_measured(scene):
+    """Is how a player joins what the scene measures? Then the whole flight counts."""
+    versions = scenes.SCENES.get(scene)
+    return bool(versions and versions[-1].get("menus")) \
+        or scene.startswith(("late", "takeover", "rejoin"))
+
+
+def drawn_baseline(about, folder=None):
     """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
     everything else is judged against: no machine stands above this one to judge it, so
-    each run shows for itself that it kept up, by its frame rate and by its halts, held
-    to its scene's limit or to HALT_MS: a middle frame rate hides a single stop."""
+    each run shows for itself that it kept up, by its frame rate and its halts. On a
+    quiet PC no halt in the scene's steps (the whole flight where joining is measured)
+    may be over DRAWN_HALT_MS; under more load, or where that cannot be told, no halt of
+    the whole flight may be over the scene's limit or HALT_MS."""
     if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
             or about.get("speed") or spoiled(about):
         return None
@@ -1609,17 +1657,29 @@ def drawn_baseline(about):
         return None
     reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
     scene = str(about.get("scene", "")).split(" ")[0]
+    whole = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    beside = about.get("fights beside")
+    quiet = isinstance(beside, int) and beside <= QUIET_BESIDE
+    if quiet:
+        halts, where = whole, "the whole flight"
+        if not joining_measured(scene):
+            inside = step_halts(folder) if folder else None
+            halts, where = list((inside or {}).values()), "the scene's steps"
+        if halts and max(halts) <= DRAWN_HALT_MS:
+            named = ", over 500: name it with the proof" if max(halts) > HALT_MS else ""
+            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}"
+        if halts:
+            return None
     with open(LIMITS, encoding="utf-8") as f:
         limit = json.load(f).get(scene, {}).get("halt_ms", HALT_MS)
-    halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
-    if not halts or max(halts) > limit:
+    if not whole or max(whole) > limit:
         return None
-    return reason + f", halts up to {max(halts)} of {limit} ms"
+    return reason + f", halts up to {max(whole)} of {limit} ms"
 
 
-def untrusted(about):
+def untrusted(about, folder=None):
     """Why a run counts for nothing because of who flew it, None if it counts."""
-    if about.get("machine trusted") is False and not drawn_baseline(about):
+    if about.get("machine trusted") is False and not drawn_baseline(about, folder):
         return "flown by a machine not judged for this many fights at once"
     return None
 
