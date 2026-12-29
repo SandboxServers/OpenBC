@@ -316,7 +316,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("no hull damage on ours", "shields", SHIELDS, changed(SHIELDS, ship(hull="*")), (),
      DIFFERENT),
     ("kills 1, 2, 1 against 3", "deaths", kills(1), kills(3), (kills(2), kills(1)),
-     INCONCLUSIVE),
+     DIFFERENT),                    # a value no run of the original showed is a flag
     ("a returning player with another number", "late", LATE,
      changed(LATE, lambda s: s.update(players=s["players"].replace("4:", "3:"))), (),
      DIFFERENT),
@@ -414,6 +414,10 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
      MATCHED),
     ("a setting no run of the original has, and they differ", "shields", SHIELDS,
      changed(SHIELDS, ship("Alpha", gear="ammo=2"), sides=("alpha",)),
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     DIFFERENT),
+    ("a setting one original showed once, and they differ", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",)),
      (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
      INCONCLUSIVE),
 ]

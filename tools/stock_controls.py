@@ -1113,6 +1113,15 @@ def grouped(amounts, room):
     return groups
 
 
+# Where the original's own runs differ on a reading, the original has no one value and ours
+# is not held to one. A value at least this many of its runs showed is within its own
+# spread. One that a single run showed is undecided, "seen once on the original": it
+# neither excuses ours nor accuses it, and more runs of the original settle it. One that
+# none showed is a flag. How often each value comes is for group_judge.py, which holds
+# groups of runs against each other and may alone say MATCHED for a scene.
+SPREAD = 2
+
+
 def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
@@ -1148,12 +1157,12 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: {either(known)} | {ours}"
                 if any(k != known[0] for k in known):
-                    # One of the original's own values is within what it does; how often
-                    # each comes is for group_judge.py. A value it never showed is not.
-                    if ours in known:
+                    if known.count(ours) >= SPREAD:
                         within[key] += 1
+                    elif ours in known:
+                        numbers[1].append("seen once on the original: " + line)
                     else:
-                        numbers[1].append("the original's own runs differ: " + line)
+                        numbers[0].append("never on the original, whose runs differ: " + line)
                 elif SAME_PLACE in key and not known[0]:
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
@@ -1180,11 +1189,14 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                     seen_in_groups[key] = f"{key} in groups: " + ", ".join(
                         f"{g[0]} to {g[-1]} (original {len(g)}, ours "
                         f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
-                if not any(near(ours, x, untouched, room) for x, untouched in known):
+                alike = sum(near(ours, x, untouched, room) for x, untouched in known)
+                if not alike:
                     numbers[0].append(line)
                 elif not settled and max(amounts) - min(amounts) > room:
-                    # Like one of them, and which one it is, is by chance: within.
-                    within[key] += 1
+                    if alike >= SPREAD:
+                        within[key] += 1
+                    else:
+                        numbers[1].append("seen once on the original: " + line)
         yield events, numbers, path, evidence
 
 

@@ -31,6 +31,11 @@ runs hang together and do not show how far the original's runs lie apart. A refe
 run in which a game halted longer than the scene's limit for speed allows is left out,
 at any speed. MATCHED never says the two are the same: it says from how many odd runs on
 a difference would have shown.
+
+A single run is held against the original's runs by stock_controls.py. Where those differ
+among themselves, a value at least two of them showed is within their spread, one that a
+single run showed is undecided, one that none showed is a flag. How often each comes is
+asked here, and only here.
 """
 import bisect
 import glob
