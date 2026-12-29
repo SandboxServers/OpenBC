@@ -653,13 +653,13 @@ It also answers the other classic: why didn't it fire? Out of its arc, out of ch
 
 Until now, whatever got past a shield did its damage on the spot. In the original the torpedo keeps flying and strikes what's really behind the hole, a moment later. It's a small thing, until it's your warp core.
 
+The Ambassador, the Galaxy and both Kessok ships also get finer hull shapes, so shots land closer to where the original puts them. And our computer pilots now find their way into the next round when one ends.
+
 Our long exercises, up to three hours with teams and the starbase, now run alike on both servers.
 
 > Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
 
-## pr 241 | open | 2026-12-29T08:59Z | A question for one macOS machine
-= A trial that will never go into the server. It looks for one odd message on macOS.
+## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
+= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
 
-On one of our three docks, and only there, a single message comes out differently while the flight recorder is running. This change exists to catch it in the act. When it has, it will be thrown away.
-
-> Not every experiment is meant to come home.
+Not every experiment is meant to come home.
