@@ -291,6 +291,14 @@ static bool same_team_slots(int a_slot, int b_slot)
     return a == b;
 }
 
+/* Whether a team is the one of the ship in a seat. Nobody shares no team, and the
+ * starbase's seat, past the players', is on none: whoever hurts it scores. */
+static bool on_ships_team(u8 team, int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && team != BC_TEAM_NONE &&
+           g_player_teams[slot] == team;
+}
+
 static f32 class_damage_modifier(const bc_ship_class_t *attacker_cls,
                                  const bc_ship_class_t *target_cls)
 {
@@ -346,7 +354,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
 static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hull)
 {
     if (target_slot <= 0 || target_slot >= BC_SHIP_SLOTS) return;
-    if (g_team_mode && g_gone_scores[number].team_id == g_player_teams[target_slot]) {
+    if (g_team_mode && on_ships_team(g_gone_scores[number].team_id, target_slot)) {
         bc_ff_record(shields + hull);
         shields = -shields;
         hull = -hull;
@@ -596,7 +604,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     sync_peer_score_slot(victim_slot);
 
     if (gone) {
-        if (!g_team_mode || gone->team_id != g_player_teams[victim_slot]) {
+        if (!g_team_mode || !on_ships_team(gone->team_id, victim_slot)) {
             gone->kills++;
             if (g_team_mode && gone->team_id < 2) g_team_kills[gone->team_id]++;
             for (int i = 0; i < BC_MAX_PLAYERS; i++) {
@@ -1830,8 +1838,9 @@ static void scuttle(int slot)
     lose_ship(slot, cls, hp_snap, -1, 0, g_losing_a_leaver ? "player left" : "self-destruct");
 }
 
-/* The torpedoes of who leaves fly on and hurt, but earn nobody anything: the seat may
- * have somebody else in it when they arrive. */
+/* The torpedoes of who leaves fly on, and are taken off the seat, which may have
+ * somebody else in it when they arrive: each keeps its player's number, and what it
+ * does is that number's (bc_torpedo_hit). */
 void bc_lose_leaving_ship(int slot)
 {
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
