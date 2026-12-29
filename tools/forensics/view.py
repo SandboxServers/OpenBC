@@ -44,7 +44,8 @@ def short(path):
     return path
 
 
-QUANTITY = (("path", "A ship is not where the original had it"),
+QUANTITY = (("system", "A system is damaged differently"),
+            ("path", "A ship is not where the original had it"),
             ("shield", "A shield is at another strength"),
             ("fallen shields", "Other shields were hit"),
             ("hull", "A hull took other damage"),
