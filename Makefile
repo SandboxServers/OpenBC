@@ -60,6 +60,7 @@ LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
 TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
+SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
@@ -117,6 +118,7 @@ TELEMETRY_OBJ := $(TELEMETRY_SRC:%.c=$(BUILD)/%.o)
 EVENT_BUS_OBJ := $(EVENT_BUS_SRC:%.c=$(BUILD)/%.o)
 MODULE_LOADER_OBJ := $(MODULE_LOADER_SRC:%.c=$(BUILD)/%.o)
 SERVER_OBJ   := $(SERVER_SRC:%.c=$(BUILD)/%.o)
+SCRIPT_OBJ   := $(SCRIPT_SRC:%.c=$(BUILD)/%.o)
 CLIENT_OBJ   := $(CLIENT_SRC:%.c=$(BUILD)/%.o)
 BOT_LIB_OBJ  := $(BOT_LIB_SRC:%.c=$(BUILD)/%.o)
 BOT_OBJ      := $(BOT_SRC:%.c=$(BUILD)/%.o)
@@ -291,6 +293,11 @@ $(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/n
 $(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(TICKS)/net.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
+
+# The script runner stands by itself; no part of the server uses it yet.
+$(BUILD)/tests/test_script$(EXE): tests/test_script.c $(SCRIPT_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS)
 
 # Each test binary links against all library objects.
 # Tests use -O1 to avoid i686-w64-mingw32-gcc -O2 dead-store bugs that occur
