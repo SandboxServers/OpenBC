@@ -34,8 +34,14 @@ static int slot_of(const char *name)
     return -1;
 }
 
+/* A scene names systems as the game does, which says "Star Impulse" where our ship
+ * data have "Starboard Impulse". */
 static bool named(const char *name, const char *word)
 {
+    if (strncmp(name, "Starboard ", 10) == 0 && strncmp(word, "Star_", 5) == 0) {
+        name += 10;
+        word += 5;
+    }
     while (*name && (*name == ' ' ? '_' : *name) == *word) { name++; word++; }
     return !*name && !*word;
 }

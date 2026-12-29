@@ -8431,5 +8431,667 @@
     }
    ]
   }
+ ],
+ "pods": [
+  {
+   "version": 1,
+   "about": "Original server only (the host pilot sets the conditions). A Galaxy at full speed and full yaw with its impulse pods whole, one, two and all three below their threshold (50 %), and one worn to 75 %. Not graded: speed, acceleration and turn rate are read against the pods' condition at the time.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 3,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2600 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1950 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "Original server only (the host pilot sets the conditions). A Galaxy at full speed and full yaw with its impulse pods whole, one, two and all three below their threshold (50 %), and one worn to 75 %. Not graded: speed, acceleration and turn rate are read against the pods' condition at the time. Version 2: the right-hand pod by the game's name, and the pods to be below stay below (300 of 2600).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 3,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2600 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1950 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "podsingle": [
+  {
+   "version": 1,
+   "about": "The control for \"pods\": a Bird of Prey, with one impulse engine, whole, worn to 75 % and below its threshold. Original server only. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2400 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1800 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 900 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
