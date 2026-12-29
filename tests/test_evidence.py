@@ -370,6 +370,10 @@ def case_the_set_is_of_like_runs():
         originals, ours = renew.set_of(job, "x", folders, lambda label, build: label == "good", str,
                                        takes=lambda f: True)
         assert originals == ["r"] and [os.path.basename(f) for f in ours] == ["a"], ours
+        # a round with originals of its own: those, not the ones on disk
+        originals, ours = renew.set_of(dict(job, originals=12), "x", folders, lambda label, build: label == "good",
+                                       str, takes=lambda f: True)
+        assert [os.path.basename(f) for f in originals] == ["d"], originals
 
 
 def case_a_round_that_flies_a_set_is_judged_alone():
@@ -381,7 +385,10 @@ def case_a_round_that_flies_a_set_is_judged_alone():
     spec.loader.exec_module(command)
     with tempfile.TemporaryDirectory() as tmp:
         round_ = os.path.join(tmp, "round")
-        os.makedirs(round_)
+        for run in (os.path.join(round_, "a"), os.path.join(tmp, "b")):
+            os.makedirs(run)
+            with open(os.path.join(run, "run.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
         jobs = os.path.join(round_, "plan.json")
         with open(jobs, "w", encoding="utf-8") as f:
             json.dump({"jobs": [{"version": "s v", "ours": 12, "references": [], "checks": []}]}, f)
