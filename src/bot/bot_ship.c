@@ -638,7 +638,12 @@ static bc_vec3_t tube_out(const bc_subsystem_def_t *tube)
 
 /* Is the point aimed at, where it is now, ahead of the tube and within its arc,
  * sideways and up or down each by itself? A tube does not ask where the target
- * will be: the torpedo steers there. */
+ * will be: the torpedo steers there.
+ *
+ * Tried and left out: also holding a shot that a tube could only launch more than
+ * 30 degrees off the target. Four-bot fights, 48 a side: hits per torpedo 0.469 to
+ * 0.485 (p=0.43), hits a fight 22.9 both. 96 mixed fights: 0.412 to 0.433 (p=0.19),
+ * 7 % fewer fired. */
 static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
                        bc_vec3_t point)
 {
