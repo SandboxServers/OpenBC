@@ -224,7 +224,8 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
     }
     if (strcmp(what, "do") == 0 && n == 3 &&
         (strcmp(a, "attack") == 0 || strcmp(a, "phasers") == 0 ||
-         strcmp(a, "torpedoes") == 0 || strcmp(a, "pulse") == 0)) {
+         strcmp(a, "torpedoes") == 0 || strcmp(a, "pulse") == 0 ||
+         strcmp(a, "ram") == 0)) {
         /* It stands until there is such a ship, and "nearest" is whoever is nearest
          * at the time, as the pilot looks each tick. */
         snprintf(o->doing, sizeof(o->doing), "%s", a);
@@ -255,6 +256,8 @@ void bot_orders_tick(bot_orders_t *o, bot_ship_t *s, const bot_seen_t *seen, int
         bc_ship_turn_toward(&s->st, s->cls, t->pos, dt * engines);
         if (strcmp(doing, "attack") == 0 && bc_vec3_dist(s->st.pos, t->pos) > 40.0f)
             throttle = 0.5f;
+        /* All the engines give, as the pilot's "ram" does. */
+        if (strcmp(doing, "ram") == 0) throttle = 1.0f;
         o->yaw = 0.0f;
     } else {
         f32 wanted = o->turn * s->cls->max_angular_velocity * engines;
