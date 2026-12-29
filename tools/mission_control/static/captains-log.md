@@ -699,10 +699,10 @@ If you run a server on a busy Windows machine: when it stops, it no longer loses
 
 Look closely the next time you fire. A phaser bank is a long strip, and the beam should leave it at the spot nearest your target. Ours always left from the middle, like a gunner who refuses to walk. The gunner now walks. How hard a phaser hits depends on the distance, so the damage changes a little with it.
 
-Then there's the oldest trick in the book: catch them as they cloak. Until now the shields were gone the instant somebody touched the switch. As we read the original, the shield generator works in beats, and weapons only notice at the next one. So shields that go down, by cloaking, at green alert or by hand, hold for a moment, never more than about two thirds of a second. Shields that come up need that moment as well. Raise them early.
+Then there's the oldest trick in the book: catch them as they cloak. Until now the shields were gone the instant somebody touched the switch. As we read the original, the shield generator works in beats, and weapons only notice at the next one. So shields that go down, by cloaking, at green alert or by hand, hold for a moment, on our server never more than about two thirds of a second. Shields that come up need that moment as well. Raise them early.
 
 The computer pilots had a rough week. Some would bump into another ship on a busy PC and grind against it until nothing was left. Some reached the starbase and just hung there without firing a shot, like tourists. And now and then one could appear inside the station. All three are cured. They let go, they attack, and they arrive outside.
 
-> The cloak and shield part is built, not yet confirmed. 24 comparison flights against the original are out as we write this. If they come back with a different story, so will this entry.
+> We flew the cloak against the original, and we're about halfway there. From the switch to the first damage on the hull takes 0.97 seconds on the original, on average. Here it was 0.24 before this change, and it's 0.54 now. So shields do linger, but not yet long enough. We're still looking for the rest.
 
 > Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.
