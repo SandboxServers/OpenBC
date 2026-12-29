@@ -15979,5 +15979,31 @@
       {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "rangeinfar": [{
+    "version": 1,
+    "about": "rangeopen on map 5 with the watcher inside the nebula: lost at 2400 if a watcher inside keeps the full range, never seen if it is halved.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 2200 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangeopennear": [{
+    "version": 1,
+    "about": "rangetarget in open space (map 3): whether near breaks at 1200 there, so that its not breaking for a watcher inside a nebula says something.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 900 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
