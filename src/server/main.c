@@ -1264,16 +1264,17 @@ int main(int argc, char **argv)
                      * Fixed-step accumulator, mirroring the power 1 Hz gate;
                      * power_level is sampled per fixed step so charge rate
                      * stays correct while value updates happen at 3 Hz. */
+                    f32 cannons_dt = 0.0f;
                     p->ship.weapon_tick_accum += dt;
                     while (p->ship.weapon_tick_accum >= BC_WEAPON_TICK_INTERVAL) {
                         p->ship.weapon_tick_accum -= BC_WEAPON_TICK_INTERVAL;
-                        bc_combat_charge_tick(&p->ship, cls, 1.0f,
-                                              BC_WEAPON_TICK_INTERVAL);
+                        cannons_dt += BC_WEAPON_TICK_INTERVAL;
                         bc_combat_torpedo_tick(&p->ship, cls,
                                                BC_WEAPON_TICK_INTERVAL);
                     }
 
                     bc_phaser_hold_step(i, dt);
+                    bc_combat_charge_step(&p->ship, cls, 1.0f, cannons_dt);
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");

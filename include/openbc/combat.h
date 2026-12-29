@@ -25,6 +25,12 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
 /* The same for the ship a client flies itself, as the bot does: no quarter. */
+/* As a server charges them, after the hold or idle tick of the same frame: a phaser bank
+ * is charged by the clock that discharges it, so its first step comes a whole one after its
+ * beam ends. The cannons get cannons_dt, which may be 0. */
+void bc_combat_charge_step(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 cannons_dt);
 void bc_combat_charge_own_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                f32 power_level, f32 dt);

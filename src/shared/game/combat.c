@@ -85,10 +85,11 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
 
 /* --- Charge / Cooldown ticks --- */
 
+/* steps: phasers are charged for the time they have rested, and dt is for cannons only */
 static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                         f32 power_level, f32 dt, f32 phaser_factor)
+                         f32 power_level, f32 dt, f32 phaser_factor, bool steps)
 {
-    if (!ship->alive || dt <= 0.0f) return;
+    if (!ship->alive || (dt <= 0.0f && !steps)) return;
 
     int bank_idx = 0;
     for (int i = 0; i < cls->subsystem_count; i++) {
@@ -97,14 +98,21 @@ static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
             strcmp(ss->type, "pulse_weapon") != 0) continue;
         if (bank_idx >= BC_MAX_PHASER_BANKS) break;
 
+        bool phaser = strcmp(ss->type, "phaser") == 0;
+        f32 time = dt;
+        if (steps && phaser) {
+            time = ship->phaser_rested[bank_idx];
+            ship->phaser_rested[bank_idx] = 0.0f;
+        }
+
         /* The group has to work; the bank itself only charges more slowly. */
         f32 group = ss->parent_idx >= 0
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
         if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
                        power_level * bc_ship_power_to(ship, cls, i);
-            if (strcmp(ss->type, "phaser") == 0) rate *= phaser_factor;
-            ship->phaser_charge[bank_idx] += rate * dt;
+            if (phaser) rate *= phaser_factor;
+            ship->phaser_charge[bank_idx] += rate * time;
             if (ship->phaser_charge[bank_idx] > ss->max_charge) {
                 ship->phaser_charge[bank_idx] = ss->max_charge;
             }
@@ -117,14 +125,21 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt)
 {
-    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR);
+    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR, false);
+}
+
+void bc_combat_charge_step(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 cannons_dt)
+{
+    charge_banks(ship, cls, power_level, cannons_dt, BC_RECHARGE_FACTOR, true);
 }
 
 void bc_combat_charge_own_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                f32 power_level, f32 dt)
 {
-    charge_banks(ship, cls, power_level, dt, 1.0f);
+    charge_banks(ship, cls, power_level, dt, 1.0f, false);
 }
 
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
@@ -520,8 +535,11 @@ bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t 
 
 void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt)
 {
-    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
-        ship->phaser_drain[i] = fmodf(ship->phaser_drain[i] + dt, BC_BEAM_STEP_SEC);
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+        f32 now = ship->phaser_drain[i] + dt;
+        ship->phaser_drain[i] = fmodf(now, BC_BEAM_STEP_SEC);
+        ship->phaser_rested[i] += now - ship->phaser_drain[i];
+    }
 }
 
 /* A bank that fires goes on while it can. One that does not looks only once in a
@@ -587,6 +605,7 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
         while (*drain > BC_BEAM_STEP_SEC) {
             *drain -= BC_BEAM_STEP_SEC;
             f32 at = was + dt - *drain;         /* when, in this beam's time */
+            if (!*firing) ship->phaser_rested[bank] += BC_BEAM_STEP_SEC;
             if (!*firing || at <= BC_BEAM_CHARGE_SEC) continue;
             /* Not by the bank's own discharge rate, which the original never asks for */
             *charge -= BC_BEAM_STEP_SEC * (ship->phaser_level == 0 ? 0.35f : 1.0f);
