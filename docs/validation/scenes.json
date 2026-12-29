@@ -16036,5 +16036,46 @@
       {"do": "beta turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
       {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
     ]
+  }],
+  "approach": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 2400, near at 1200, identified 4 s after that.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -2600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 230, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approach50": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 1200, near at 600.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -1600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 50", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approach125": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 3000.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -3300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 125", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
