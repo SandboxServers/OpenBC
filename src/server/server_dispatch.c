@@ -2043,7 +2043,8 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                                       const u8 *payload, int payload_len)
 {
     /* A burning ship still drifts, and its client still says where. */
-    if (g_registry_loaded && (peer->has_ship || peer->ship.dying_time > 0.0f)) {
+    if (peer->state != PEER_REFUSED && g_registry_loaded &&
+        (peer->has_ship || peer->ship.dying_time > 0.0f)) {
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, peer->class_index);
         bc_state_update_t su;
@@ -2076,6 +2077,25 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                           "slot=%d StateUpdate non-finite float dropped",
                           peer_slot);
                 return;
+            }
+            /* Every whole position a client sends carries a checksum of its ship's
+             * figures, and the original's host throws out a player whose does not fit
+             * its own. Ours knows the figure per class; a class without one, as of a
+             * mod, is not checked. */
+            if (su.has_data_checksum && cls) {
+                if (su.data_checksum != peer->data_checksum_seen) {
+                    peer->data_checksum_seen = su.data_checksum;
+                    LOG_DEBUG("state", "slot=%d ship data checksum 0x%04x, species %u",
+                              peer_slot, (unsigned)su.data_checksum,
+                              (unsigned)cls->species_id);
+                }
+                if (cls->data_checksum && su.data_checksum != cls->data_checksum) {
+                    LOG_WARN("state", "slot=%d flies a %s with changed figures "
+                             "(0x%04x, not 0x%04x): thrown out", peer_slot, cls->name,
+                             (unsigned)su.data_checksum, (unsigned)cls->data_checksum);
+                    bc_throw_out(peer_slot);
+                    return;
+                }
             }
             /* The server's copy flies after this, see bc_ship_follow_tick() */
             f32 time = su.game_time;
@@ -2864,6 +2884,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
                 peer->class_index = cidx;
                 peer->has_ship = true;
+                peer->data_checksum_seen = 0;
                 bc_updates_new_ship(peer_slot);
                 memset(peer->last_fire_time, 0, sizeof(peer->last_fire_time));
                 memset(peer->last_torpedo_time, 0, sizeof(peer->last_torpedo_time));

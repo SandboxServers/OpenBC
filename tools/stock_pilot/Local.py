@@ -52,7 +52,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots")
+         "shots", "alter")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -556,6 +556,9 @@ def Pilot():
     if pShip.IsDead() or pShip.IsDying():
         State("dead")
         return
+    if Order("alter", "") and not g_bPlaced > 1:
+        g_bPlaced = 2
+        Alter(pShip, Order("alter", ""))
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
@@ -1167,6 +1170,24 @@ def Banks(pShip):
         "%.4f %.4f %.4f" % (vAhead.x, vAhead.y, vAhead.z), string.join(lLine, " "),
         "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage(),
         "up %.4f %.4f %.4f" % (vUp.x, vUp.y, vUp.z))
+
+
+# With the order "alter", one figure of this copy's ship is changed once it flies, as a
+# changed data file would have it, after the host has checked the files.
+def Alter(pShip, sWhat):
+    if sWhat == "shields":
+        pKind = pShip.GetShields().GetProperty()
+        fWas = pKind.GetMaxShields(0)
+        pKind.SetMaxShields(0, fWas * 2.0)
+    elif sWhat == "engine":
+        pKind = pShip.GetImpulseEngineSubsystem().GetProperty()
+        fWas = pKind.GetMaxSpeed()
+        pKind.SetMaxSpeed(fWas * 2.0)
+    else:
+        pKind = pShip.GetPowerSubsystem().GetProperty()
+        fWas = pKind.GetMainBatteryLimit()
+        pKind.SetMainBatteryLimit(fWas * 2.0)
+    Log("altered", sWhat, "%.2f" % fWas)
 
 
 def Distance(pA, pB):

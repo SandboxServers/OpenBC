@@ -246,9 +246,40 @@ def states(host, a):
     note("all gone")
 
 
-SCENES = {"defaults": defaults, "ports": ports, "states": states}
+def altered(host, a):
+    """One stock ship, and one of which a figure is changed once it flies."""
+    found = host.found
+
+    def client(name, own, copy, ship, at, **orders):
+        return host.start(stock_lab.client(
+            a.lab, host.path(f"{name}.log"), a.launcher, "127.0.0.1", name, copy,
+            ship=ship, at=at, do="hold", team=0, **orders), own)
+
+    if not host.up():
+        raise SystemExit("the server did not start")
+    first, second = a.ships or (VORCHA, SOVEREIGN)
+    alpha = client("Alpha", "127.0.0.1", "client", first, "0 0 0")
+    if not alpha.state("flying", 90):
+        raise SystemExit("Alpha did not fly")
+    change = {"alter": a.alter} if a.alter else {}
+    beta = client("Beta", "127.0.0.2", "client2", second, "0 40 0", **change)
+    found["Beta flies"] = bool(beta.state("flying", 90))
+    host.watch(30)
+    beta.poll()
+    alpha.poll()
+    found["Beta changed"] = next((f[3] for f in beta.lines if f[2] == "altered"), "")
+    found["Beta told"] = [f[3] for f in beta.lines
+                          if f[2] in ("told", "dialog", "link")]
+    found["players after"] = fields(status(a.port)).get("numplayers")
+    found["Alpha told"] = [f[3] for f in alpha.lines if f[2] == "told"][1:]
+
+
+SCENES = {"defaults": defaults, "ports": ports, "states": states, "altered": altered}
 # What the two servers are held to; the rest of a record is for reading.
 HELD = {"defaults": ("answered", "at the start", "at the end"),
+        "altered": ("Beta flies", "Beta changed", "Beta told", "Beta put out",
+                    "players after",
+                    "Alpha told"),
         "ports": ("answered", "answers after it ended",
                   "answered when started again at once", "answered with the port taken"),
         "states": ("empty", "choosing", "flying", "Beta flies", "full",
@@ -284,7 +315,16 @@ def differences(stock, ours):
 
 def read(folder):
     with open(os.path.join(folder, "host.json"), encoding="utf-8") as f:
-        return json.load(f)
+        found = json.load(f)
+    if found.get("scene") == "altered":
+        # Why the second was put out is in its own log, as the network's state.
+        with open(os.path.join(folder, "Beta.log"), encoding="latin-1") as f:
+            network = [x.rstrip("\n").split("\t")[3] for x in f if "\tnetwork\t" in x]
+        found["Beta put out"] = network[-1] if network else None
+        # Whether the pilot saw the file check going by is a matter of when it looked.
+        found["Beta told"] = [x for x in found.get("Beta told", [])
+                              if not x.startswith("Server found")]
+    return found
 
 
 def main(argv=None):
@@ -301,6 +341,9 @@ def main(argv=None):
     ap.add_argument("--system", type=int, default=3)
     ap.add_argument("--seconds", type=float, default=660,
                     help="how long the defaults scene watches")
+    ap.add_argument("--alter", choices=("shields", "engine", "battery"),
+                    help="what is changed of the second ship (altered)")
+    ap.add_argument("--ships", type=int, nargs=2, help="the two ships' kinds (altered)")
     ap.add_argument("--limit", type=int, default=2, help="minutes of the states round")
     ap.add_argument("--out")
     a = ap.parse_args(argv)

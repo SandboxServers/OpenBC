@@ -444,15 +444,12 @@ bool bc_parse_state_update(const u8 *payload, int len,
 
     /* Parse fields in order of dirty flag bits */
     if (out->dirty & 0x01) {
-        bool has_hash = false;
-        u16 hash16;
         if (!bc_buf_read_f32(&buf, &out->pos_x)) return false;
         if (!bc_buf_read_f32(&buf, &out->pos_y)) return false;
         if (!bc_buf_read_f32(&buf, &out->pos_z)) return false;
-        if (!bc_buf_read_bit(&buf, &has_hash)) return false;
-        if (has_hash) {
-            if (!bc_buf_read_u16(&buf, &hash16)) return false;
-            (void)hash16;
+        if (!bc_buf_read_bit(&buf, &out->has_data_checksum)) return false;
+        if (out->has_data_checksum) {
+            if (!bc_buf_read_u16(&buf, &out->data_checksum)) return false;
         }
     }
     if (out->dirty & 0x02) {
