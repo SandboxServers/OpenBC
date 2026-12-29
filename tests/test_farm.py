@@ -1122,6 +1122,35 @@ def test_damaged_list_and_shared_room():
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
 
 
+def test_drawn_games_are_counted():
+    """beside.json's "games" holds the games drawn at once, not the flights."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": True, "server": "stock", "other": "client"}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        wire.write_json(os.path.join(r.state, "beside.json"), {"kitchen": {"games": 5}})
+        assert r.farm.drawn_games({"job": job, "third": True}) == 4
+        assert r.farm.room("kitchen", {**job, "server": "ours"})[0]          # 3 + 2
+        assert not r.farm.room("kitchen", job)[0]                             # 3 + 3
+        assert r.farm.room("kitchen", {**job, "draw": False})[0]
+
+
+def test_sped_fights_stay_within_the_judged_number():
+    """A sped-up job waits rather than fly beside more than the machine was judged with."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": False, "speed": 4}
+        wire.write_json(wire.trust_path(r.state, "kitchen", "4"),
+                        {"good": True, "game": job["game"], "at once": 2})
+        r.farm.trusted = lambda worker: {"4": {"game": job["game"], "at once": 2}}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert r.farm.room("kitchen", job) == (True, True)
+        r.farm.queue["b"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert not r.farm.room("kitchen", job)[0]
+        assert not r.farm.room("kitchen", {**job, "speed": 1})[0]   # it would crowd them
+        assert r.farm.room("kitchen", job, pinned=True)[0]
+
+
 def test_modded_jobs_stay_apart():
     """A modded job goes only to a machine that holds the mod, into folders of its own,
     and its runner is told; the others say why it waits."""

@@ -556,17 +556,28 @@ class Farm(lane.SchedulerLane):
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
             wanted.append((key, record))
         for _, record in sorted(wanted, key=lambda x: x[0]):
-            room, hold = self.room(worker, record["job"])
+            room, hold = self.room(worker, record["job"], record.get("third"),
+                                   record.get("pin") == worker)
             if room:
                 return record
             if hold:        # nothing less urgent takes its place, or it never gets one
                 break
         return None
 
-    def room(self, worker, job):
+    @staticmethod
+    def drawn_games(record):
+        """The games a flight draws: the original's server, its clients, a third."""
+        job = record["job"]
+        if not job.get("draw"):
+            return 0
+        return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
+            + bool(record.get("third"))
+
+    def room(self, worker, job, third=False, pinned=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
-        {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
-        a drawn one, and beside one of a scene, as that machine has shown it can."""
+        {machine: {"drawn": N, "scenes": {scene: N}, "games": N}}, the most fights that may
+        fly beside a drawn one, and beside one of a scene, as that machine has shown it
+        can; games: the most drawn games at once, counted game by game, not flight."""
         def one_port(mark):     # its master server, or the LAN search, has one a machine
             return mark.split()[0] if mark.split()[0] in ("join", "host") else None
         if job["runner"] == "check" and one_port(job["mark"]) and any(
@@ -574,16 +585,27 @@ class Farm(lane.SchedulerLane):
                 and one_port(r["job"]["mark"]) == one_port(job["mark"])
                 for r in self.queue.values()):
             return False, False
-        limits = wire.read_json(self.path("beside.json"), {}).get(worker)
-        if not limits:
-            return True, False
-        flying = [r["job"] for r in self.queue.values()
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker) or {}
+        leased = [r for r in self.queue.values()
                   if r["state"] == "leased" and r["worker"] == worker]
+        flying = [r["job"] for r in leased]
+        if "games" in limits and job["draw"] and sum(map(self.drawn_games, leased)) \
+                + self.drawn_games({"job": job, "third": third}) > limits["games"]:
+            return False, False     # a smaller one may still fit
         scenes = limits.get("scenes", {})
-        most = [scenes[j["scene"]] for j in [job, *flying] if j["scene"] in scenes]
+        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
         if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
             most.append(limits["drawn"])
-        return not most or len(flying) <= min(most), job["draw"] or job["scene"] in scenes
+        # A sped-up fight is evidence only beside as many as the machine was judged with.
+        # A pinned one is how more gets shown, so it goes as it was asked.
+        sped = []
+        if not pinned:
+            for j in [job, *flying]:
+                said = not j.get("draw") and j.get("speed", 1) != 1 and self.trusts(worker, j)
+                if said and said.get("at once"):
+                    sped.append(said["at once"] - 1)
+        return not most + sped or len(flying) <= min(most + sped), \
+            job["draw"] or job["scene"] in scenes or bool(sped)
 
     def watch(self, now=None):
         """Nothing is handed out and nobody is told: say so, in ALARM.txt (there only

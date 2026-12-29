@@ -68,6 +68,11 @@ silent and with their windows minimized; the windows are still there to be seen.
 `lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
 copies and what their fights write among several drives, and `start_gap` keeps fight starts
 that many seconds apart. A relative root is one under the worker's folder.
+`beside.json` in the scheduler's folder, `{"NAME": {"games": 9}}`, holds a machine to so
+many drawn games at once, counted game by game (a flight draws up to four).
+A sped-up job is never started beside more fights than the machine's trust record for
+that speed says it was judged with, unless it is pinned there: such runs would count for
+nothing.
 While a root's drive has less than `min_free_lab_gb` free (`min_free_disk_gb` if unsaid),
 the worker takes no new flight or session and says so; what flies ends as planned.
 
