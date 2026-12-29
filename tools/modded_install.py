@@ -111,6 +111,9 @@ def share(dedi, client):
 def make(clean, remastered, out, orion=None):
     if os.path.exists(out):
         raise FileExistsError(f"{out} is there already")
+    seat = os.path.normcase(os.path.join(os.path.realpath(clean), ""))
+    if os.path.normcase(os.path.join(os.path.realpath(out), "")).startswith(seat):
+        raise ValueError(f"{out} is inside the seat that is to be copied")
     for archive, known in ((remastered, REMASTERED), (orion, ORION)):
         if archive and not sha256(archive).startswith(known):
             raise ValueError(f"{archive}: not the archive this was written for")

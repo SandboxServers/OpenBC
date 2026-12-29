@@ -545,10 +545,14 @@ def main():
     checks, runs = load("checks.csv"), load("runs.csv")
     closures = load("closures.csv")
     rules = rule_files()
-    wrong = problems(checks, runs, closures=closures)
-    wrong += rule_problems(rules, checks, runs, closures)
+    wrong = []
     for name, rows in (("checks.csv", checks), ("runs.csv", runs), ("closures.csv", closures)):
         wrong += misshapen(name, rows)
+    if wrong:       # nothing else can be read from such rows
+        print("\n".join(wrong))
+        return 1
+    wrong = problems(checks, runs, closures=closures)
+    wrong += rule_problems(rules, checks, runs, closures)
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():
