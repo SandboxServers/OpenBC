@@ -340,6 +340,10 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         if lists:
             undrawn, speeds = lists
             drawn = draw or scene not in undrawn
+            if draw and scene in undrawn and i == next(
+                    k for k, w in enumerate(words) if w.split(":")[1] == scene):
+                print(f"note: {scene} is trusted without pictures (undrawn-scenes): flown drawn "
+                      "as asked, it waits for this PC's screen", file=sys.stderr)
             if speed > 1 and (drawn or speed > speeds.get(scene, 1)):
                 raise ValueError(f"{scene} is not listed for speed {speed}")
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
