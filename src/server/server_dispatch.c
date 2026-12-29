@@ -4,6 +4,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -480,7 +481,7 @@ static void broadcast_team_scores(void)
 
 bool bc_mission_limit_rules(void)
 {
-    if (!strstr(g_map_name, "Mission5") || !g_use_score_limit) return false;
+    if (!bc_mode()->starbase || !g_use_score_limit) return false;
     g_use_score_limit = false;
     return true;
 }
@@ -491,7 +492,7 @@ static void check_limit_after_kill(void)
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
-    if (strstr(g_map_name, "Mission5")) {
+    if (bc_mode()->starbase) {
         if (g_team_kills[1] >= g_frag_limit)
             end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
         return;
@@ -661,7 +662,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
             u8 team = g_player_teams[killer_slot];
             if (g_team_mode && team < 2) g_team_kills[team]++;
         }
-    } else if (!base && strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
+    } else if (!base && bc_mode()->starbase && g_player_teams[victim_slot] == 0) {
         /* Only where team 1 defends the starbase: an attacker lost to nobody, by its own
          * hand or a collision, counts for the defenders. Elsewhere it counts for nobody. */
         g_team_kills[1]++;
@@ -3134,6 +3135,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                             g_system_index,
                                             total_slots,
                                             g_time_limit, end_time, g_frag_limit);
+        if (mi_len > 0 && bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
