@@ -42,6 +42,17 @@ def number(path, default=0):
         return default
 
 
+def began(folder):
+    """When a recording's folder was made. Linux does not tell Python; there it is the oldest
+    file in it, which the runner writes at the start."""
+    s = os.stat(folder)
+    if hasattr(s, 'st_birthtime'):
+        return s.st_birthtime
+    if os.name == 'nt':
+        return s.st_ctime
+    return min((e.stat().st_mtime for e in os.scandir(folder) if e.is_file()), default=s.st_mtime)
+
+
 class Recordings:
     """Every fight that has ended: folder -> (end, seconds, failed)."""
 
@@ -59,7 +70,7 @@ class Recordings:
                         now[d] = self.ends[d]
                         continue
                     text = read_text(f)
-                    now[d] = (end, max(0.0, end - os.path.getctime(d)), 'Traceback' in text or 'Error:' in text)
+                    now[d] = (end, max(0.0, end - began(d)), 'Traceback' in text or 'Error:' in text)
                 except OSError:
                     pass
         self.ends = now

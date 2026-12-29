@@ -18,6 +18,15 @@ def digest(code, salt):
     return hashlib.pbkdf2_hmac('sha256', code.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
+def private(path):
+    """path opened for writing, readable by its owner alone, also if it was there before.
+    (On Windows the folder's own rights decide; the mode changes nothing there.)"""
+    f = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600), 'w', encoding='utf-8')
+    os.chmod(path, 0o600)           # before anything is written into it
+    f.truncate(0)
+    return f
+
+
 class Auth:
     def __init__(self, state):
         os.makedirs(state, exist_ok=True)
@@ -42,7 +51,7 @@ class Auth:
         """A new passcode, made up if none is given. Signs everybody out."""
         code = code or '-'.join(secrets.token_hex(2) for _ in range(3))
         salt = secrets.token_hex(16)
-        with open(self.code_path, 'w', encoding='utf-8') as f:
+        with private(self.code_path) as f:
             json.dump({'salt': salt, 'hash': digest(code, salt)}, f)
         with self.lock:
             self.signed = {}
@@ -62,7 +71,7 @@ class Auth:
 
     def save(self):
         tmp = self.sessions_path + '.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
+        with private(tmp) as f:
             json.dump(self.signed, f)
         os.replace(tmp, self.sessions_path)
         self.read_at = os.stat(self.sessions_path).st_mtime_ns
