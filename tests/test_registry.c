@@ -545,6 +545,37 @@ static f32 angle_between(bc_vec3_t a, bc_vec3_t b)
     return acosf(c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c);
 }
 
+/* One step from rest: the way and the angle are those of an acceleration that held
+ * through the whole step, a*t*t/2, not of its end speed. */
+TEST(a_follow_step_is_exact_for_a_held_acceleration)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    const f32 dt = 0.05f;
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    bc_ship_place(&ship, 0.0f, 0.0f, 0.0f);
+
+    /* Slow enough that the pull does not take hold within the step */
+    ship.told.speed = 2.0f;
+    ship.told.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.fwd = ship.told.fwd;
+    ship.up = ship.told.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_ship_follow_tick(&ship, cls, 1.0f, dt);
+    f32 a = cls->max_accel < 2.0f ? cls->max_accel : 2.0f;
+    ASSERT(fabsf(ship.pos.y - 0.5f * a * dt * dt) < 1e-6f);
+    ASSERT(fabsf(ship.speed - a * dt) < 1e-5f);
+
+    /* Told to head elsewhere: the first step turns half of what its end spin would */
+    ship.told.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+    bc_vec3_t before = ship.fwd;
+    ship.spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    bc_ship_follow_tick(&ship, cls, 1.0f, dt);
+    /* the cross product: acos cannot tell so small an angle */
+    f32 turned = bc_vec3_len(bc_vec3_cross(before, ship.fwd)), spin = bc_vec3_len(ship.spin);
+    ASSERT(spin > 0.0f);
+    ASSERT(fabsf(turned - 0.5f * spin * dt) < 0.1f * spin * dt);
+}
+
 TEST(copy_trails_a_turning_ship)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -1346,6 +1377,7 @@ TEST_MAIN_BEGIN()
     RUN(ship_serialize_galaxy);
     RUN(ship_create_packet);
     RUN(move_tick_advances_position);
+    RUN(a_follow_step_is_exact_for_a_held_acceleration);
     RUN(copy_trails_a_turning_ship);
     RUN(copies_that_meet_bounce);
     RUN(engine_power_follows_damage_and_settings);

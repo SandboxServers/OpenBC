@@ -347,8 +347,8 @@ An OpenBC server implementation SHALL:
 | STATE_DECLOAKING | 5 | Transition to visible (timer counting down) |
 | GHOST_STATE_CLOAKING | 1 | Checked in IsCloaking, never assigned |
 | GHOST_STATE_DECLOAKING | 4 | Checked in IsDecloaking, never assigned |
-| DEFAULT_CLOAK_TIME | **5.0** | Default CloakTime in seconds (binary-confirmed at `DAT_008E4E1C`, bytes `00 00 A0 40`) |
-| DEFAULT_SHIELD_DELAY | 1.0 | Default ShieldDelay in seconds (binary-confirmed at `DAT_008E4E20`, bytes `00 00 80 3F`) |
+| DEFAULT_CLOAK_TIME | **5.0** | Default CloakTime in seconds (binary-confirmed, bytes `00 00 A0 40`) |
+| DEFAULT_SHIELD_DELAY | 1.0 | Default ShieldDelay in seconds (binary-confirmed, bytes `00 00 80 3F`) |
 | ENERGY_THRESHOLD | (configurable) | Efficiency ratio below which auto-decloak triggers |
 
 > **OpenBC implementation note**: The OpenBC `BC_CLOAK_TRANSITION_TIME` constant is being updated from 3.0f to 5.0f via the parallel Cascade A code-fix task to match the stock binary value.
@@ -367,8 +367,8 @@ An OpenBC server implementation SHALL:
 | ET_START_CLOAKING_NOTIFY | (+1 from above) | Forwarded | Subsystem receives cloak command |
 | ET_STOP_CLOAKING | `0x008000E4` (MultiplayerGame) / `0x008000E5` (subsystem) | Request | Player deactivates cloak (MP opcode 0x0F NOT used; see below) |
 | ET_STOP_CLOAKING_NOTIFY | (+1 from above) | Forwarded | Subsystem receives decloak command |
-| **ET_CLOAK_BEGINNING** | **`0x00800077`** | Notification | BeginCloaking: state → CLOAKING(2); fires once at start of cloak transition (string at `.rdata 0x009106B4`) |
-| **ET_CLOAK_COMPLETED** | **`0x00800078`** | Notification | CloakComplete: state → CLOAKED(3); fires when CloakTime elapses (string at `.rdata 0x009106A0`) |
+| **ET_CLOAK_BEGINNING** | **`0x00800077`** | Notification | BeginCloaking: state → CLOAKING(2); fires once at start of cloak transition |
+| **ET_CLOAK_COMPLETED** | **`0x00800078`** | Notification | CloakComplete: state → CLOAKED(3); fires when CloakTime elapses |
 | ET_DECLOAK_BEGINNING | `0x00800079` | Notification | BeginDecloaking: state → DECLOAKING(5) |
 | ET_DECLOAK_COMPLETED | `0x0080007A` | Notification | DecloakComplete: state → DECLOAKED(0) |
 | ET_SHIELD_REENABLE_DELAYED | `0x0080007B` | Notification | Delayed shield enable scheduled by cloak/decloak transitions |

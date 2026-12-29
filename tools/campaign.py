@@ -436,7 +436,8 @@ class Campaign:
 
     def work(self, lab, scenes):
         while not self.stopping():
-            if not (self.room() and free(os.path.join(self.a.labs_root, f"stock-lab{lab}"))):
+            if not (self.room() and (self.a.farm or free(
+                    os.path.join(self.a.labs_root, f"stock-lab{lab}")))):
                 time.sleep(10)
                 continue
             with self.lock:
@@ -485,7 +486,8 @@ def main():
                           capture_output=True, text=True, check=False).stdout.strip()
     a.code = f"{os.path.basename(a.bin)} {head}"
     try:
-        held = take(a.labs_root, a.labs.split(","))     # until this process ends
+        # With --farm the labs are the workers': LABS only says how many fly at once.
+        held = [] if a.farm else take(a.labs_root, a.labs.split(","))   # until it ends
     except RuntimeError as refusal:
         print("not begun:", refusal)
         return 2

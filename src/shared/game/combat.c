@@ -343,6 +343,18 @@ static bc_vec3_t aim_from(const bc_ship_state_t *ship, const bc_ship_state_t *ta
     return world_to_ship(ship, bc_vec3_sub(at, ship->pos));
 }
 
+u32 bc_combat_release_past_shields(const bc_ship_state_t *ship)
+{
+    u32 past = 0;
+    bool taken = false;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+        if (!ship->phaser_firing[bank]) continue;
+        if (taken) past |= 1u << bank;
+        taken = true;
+    }
+    return past;
+}
+
 f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                              const bc_ship_state_t *target, f32 *hits)
 {
@@ -771,8 +783,10 @@ static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls
                          int facing, bool going_out)
 {
     if (!shields_up(ship, cls)) return false;
-    f32 level = shield_level(ship, cls, facing);
-    return going_out ? level > 0.1f : level >= 0.1f;
+    /* Both as stored floats: 32-bit Windows holds a bare 0.1f to more digits, and there
+     * a facing at exactly a tenth would count as above it. */
+    const volatile f32 level = shield_level(ship, cls, facing), tenth = 0.1f;
+    return going_out ? level > tenth : level >= tenth;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
@@ -800,7 +814,14 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 damage = shot->damage, radius = shot->damage_radius;
     if (!target->alive || damage <= 0.0f) return false;
 
-    bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    bc_strike_t strike;
+    if (shot->past_shields) {
+        strike = bc_hull_trace(cls, world_to_ship(target, bc_vec3_sub(shot->from, target->pos)),
+                               world_to_ship(target, bc_vec3_sub(shot->to, target->pos)), &at)
+               ? BC_STRIKE_HULL : BC_STRIKE_NONE;
+    } else {
+        strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    }
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;

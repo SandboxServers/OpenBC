@@ -322,19 +322,23 @@ def rule_section(files):
     return lines
 
 
+LITERAL = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+
+
 def plain(text):
-    """Source without its comments, and literals emptied so their braces do not count."""
-    return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
-                  lambda m: m[0][0] * 2 if m[0][0] in "\"'" else " ", text, flags=re.S)
+    """Source without its comments. What stands in quotes stays as it is."""
+    return re.sub(r'//[^\n]*|/\*.*?\*/|' + LITERAL,
+                  lambda m: m[0] if m[0][0] in "\"'" else " ", text, flags=re.S)
 
 
 def block(text, start):
-    """From start to the brace that closes the first one after it."""
+    """From start to the brace that closes the first one after it, none in quotes counted."""
     depth, at = 1, text.index("{", start) + 1
-    while depth and at < len(text):
-        depth += {"{": 1, "}": -1}.get(text[at], 0)
-        at += 1
-    return text[start:at]
+    for m in re.compile(LITERAL + "|[{}]").finditer(text, at):
+        depth += {"{": 1, "}": -1}.get(m[0], 0)
+        if not depth:
+            return text[start:m.end()]
+    return text[start:]
 
 
 def definitions(reference, name):

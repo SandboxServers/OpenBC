@@ -248,6 +248,8 @@ TEST(our_client_answers_for_folders_inside_folders)
         snprintf(path, sizeof(path), "%s/x.pyc", name);
         ASSERT(write_tree_file(path, i));
     }
+    static bc_client_dir_scan_t scan;       /* the scan says so, not the answer's size */
+    ASSERT(!bc_client_scan_tree(TREE, "Scripts/Multiplayer", "*.pyc", &scan));
     ASSERT_EQ_INT(answer_tree(answer, sizeof(answer)), -1);
     for (int i = 0; i < BC_CLIENT_MAX_FOLDERS + 1; i++) {
         snprintf(path, sizeof(path), "%sscripts/Multiplayer/x%d/x.pyc", TREE, i);
