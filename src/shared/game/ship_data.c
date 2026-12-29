@@ -735,6 +735,11 @@ static void load_timings(bc_game_registry_t *reg, json_value_t *obj)
     for (int i = 0; obj && i < 4; i++) {
         const json_value_t *v = json_get(obj, NAMES[i]);
         if (!v) continue;
+        if (v->type != JSON_NUMBER) {
+            fprintf(stderr, "ship_data: '%s' in the timings is not a number\n", NAMES[i]);
+            s_over = true;
+            continue;
+        }
         f32 seconds = (f32)json_number(v);
         if (!(seconds >= 0.0f && seconds <= 60.0f)) {
             over("seconds", NAMES[i], (long)json_number(v), 60);
