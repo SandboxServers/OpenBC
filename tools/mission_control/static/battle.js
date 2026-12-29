@@ -14,7 +14,7 @@ const byKey = k => B.d.ships.find(s => s.key === k);
 const playerOf = k => B.d.players.find(p => p.key === (byKey(k)?.player ?? k));
 const nameOf = k => { const p = playerOf(k); return p ? (p.name || p.classes.join('/') || 'ship ' + p.key) + (p.slot != null ? ' ' + p.slot : '') : 'nobody'; };
 const hueOf = k => HUE[Math.max(0, B.d.players.indexOf(playerOf(k))) % HUE.length];      // a player keeps the colour from ship to ship
-const runWord = r => `${r.scene || r.run}`;
+const runWord = r => `${r.scene || r.run}${r.modded ? ' (modded)' : ''}`;
 const serverWord = s => s === 'ours' ? 'our server' : 'the original';
 const battleRuns = () => S.battles?.runs || [];
 const latest = () => battleRuns().find(r => r.live) || battleRuns().find(r => r.hits) || battleRuns()[0];
@@ -47,7 +47,7 @@ let bframe = 0, blast = 0;
 function battleMount() {
   const box = $('#battle'); if (!box) return;
   const runs = battleRuns(), want = runOf() || latest()?.run;
-  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'} · ${dur(now() - r.started)} ago</option>`).join('');
+  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'}${r.modded ? ' · modded' : ''} · ${dur(now() - r.started)} ago</option>`).join('');
   const bare = opts.replace(/· [^·]* ago/g, '');
   if (pick.dataset.of !== bare) { pick.innerHTML = opts; pick.dataset.of = bare; pick.value = want; }
   if (!box.dataset.on) { box.dataset.on = 1; battleHands(box); seenHands(box); if (B.d && B.run === want) { battleFill(); seenFill(); } }

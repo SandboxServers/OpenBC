@@ -750,6 +750,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
         { "8,4,2", "runs",   "\"BAQXAQ\",\"!!\"",         false },
         { "8,4,2", "runs",   "\"BAQXAQ\",\"/////////w\"", false },  /* past a number */
         { "2000000,2000000,2", "runs", "\"IA\",\"IA\"",   false },
+        { "8,4,2", "filled", "\"00000000\",\"00000000\"", false },  /* nothing in it */
     };
     enum { HULL_COUNT = (int)(sizeof(HULLS) / sizeof(HULLS[0])) };
     folder("build");

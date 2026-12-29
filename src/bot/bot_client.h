@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "openbc/types.h"
+#include "openbc/writer.h"
 #include "openbc/net.h"
 #include "openbc/transport.h"
 #include "openbc/inbox.h"
@@ -57,7 +58,7 @@ typedef struct {
     const char *game_dir;             /* folder to hash instead, or NULL */
     u32 from_ip;                      /* own address to use, 0 = any */
     u32 say_key;                      /* for connect_key, 0 = one of its own */
-    FILE *capture;                    /* log of every message, or NULL */
+    bc_writer_t *capture;             /* log of every message, or NULL */
     bot_message_fn on_message;
     bool        came_reliably;        /* how the message now with on_message came */
     bool hold_ready;                  /* do not say "ready" (0x2A) when the game is set up */

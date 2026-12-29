@@ -260,6 +260,29 @@ TEST(a_long_silent_store_loses_no_row)
     remove("telemetry_long.jsonl.zst");
 }
 
+/* Tagged with a mod, a process tells the mod's name and the numbers: no text out of the
+ * game's data, and no names or message bytes even where those were asked for. */
+TEST(a_modded_process_tells_none_of_the_mods_texts)
+{
+    static const u8 bytes[] = { 'J', 'e' };
+    bc_tel_config_t c = { .sink = "file:" FILE_OUT, .run = "test-run", .personal = true,
+                          .tags = "pair=1,mod=A Mod 1.0" };
+    for (int stock = 0; stock < 2; stock++) {
+        if (stock) c.tags = "mod=,pair=1";          /* empty: the stock game */
+        remove(FILE_OUT);
+        ASSERT(bc_tel_start(&c));
+        TEL("hit", 1, TEL_DATA("weapon", "Their Gun"), TEL_S("why", "ours"),
+            TEL_BYTES("bytes", bytes, 2), TEL_N("damage", 7));
+        bc_tel_stop(PATIENT);
+        const char *t = read_out();
+        ASSERT(strstr(t, "\"why\":\"ours\"") != NULL && strstr(t, "\"damage\":7") != NULL);
+        ASSERT((strstr(t, "Their Gun") != NULL) == (stock == 1));
+        ASSERT((strstr(t, "4a65") != NULL) == (stock == 1));
+        if (!stock) ASSERT(strstr(t, "\"mod\":\"A Mod 1.0\"") != NULL);
+    }
+    remove(FILE_OUT);
+}
+
 static bool holds(const char *path, const char *what)
 {
     FILE *f = fopen(path, "rb");
@@ -407,4 +430,5 @@ TEST_MAIN_BEGIN()
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
+    RUN(a_modded_process_tells_none_of_the_mods_texts);
 TEST_MAIN_END()

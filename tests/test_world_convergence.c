@@ -74,6 +74,60 @@ static u32 g_hit_at;
  * many updates of a tenth of a second each the gaps have no room for. */
 static struct { f32 last, longest; int missed; } g_gaps[WC_CLIENTS];
 
+/* The stamps run on when the server leaves an update out, so they alone excuse
+ * nothing.  That it stood still is what its own tick loop logged: how many tenths
+ * of a second its late ticks took, and the longest of them in milliseconds. */
+typedef struct { int tenths; unsigned longest; } late_t;
+
+/* The server writes of a late tick after that tick's updates have gone out, so a
+ * reading that does not explain what the updates show may be too early: it is read
+ * once more when the record has had time to arrive. */
+#define RECORD_WAIT_MS 500
+
+static late_t late_ticks(const char *path, long from)
+{
+    late_t late = { 0, 0 };
+    char line[512];
+    FILE *f = fopen(path, "rb");
+    if (!f) return late;
+    if (from > 0 && fseek(f, from, SEEK_SET) != 0) from = 0;
+    while (fgets(line, sizeof(line), f)) {
+        const char *said = strstr(line, "Late tick: ");
+        unsigned ms = 0;
+        if (!said || sscanf(said, "Late tick: %u ms", &ms) != 1) continue;
+        late.tenths += (int)(ms / 100u);
+        if (ms > late.longest) late.longest = ms;
+    }
+    fclose(f);
+    return late;
+}
+
+static void server_log_path(char *path, size_t size)
+{
+    snprintf(path, size, "server_test_%u%s.log", (unsigned)WC_PORT, test_part_tag());
+}
+
+static long size_of(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    long size = 0;
+    if (!f) return 0;
+    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
+    fclose(f);
+    return size;
+}
+
+/* What was lost is told however late the server was.  Holes in the stamps must be
+ * time it stood still, with three to spare for hiccups too short to be logged: a
+ * server that leaves updates out has far more.  Of the ten health updates, those it
+ * had no time for are excused. */
+static bool told_of_a_death(int lost, int health, int by_stamps, int by_ticks)
+{
+    int excused = by_stamps < by_ticks ? by_stamps : by_ticks;
+    return lost >= 5 && health >= 1 && by_stamps <= by_ticks + 3 &&
+           health + excused >= 10;
+}
+
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
@@ -797,6 +851,34 @@ cleanup:
     FINISH();
 }
 
+/* A server that keeps time but tells of the ship only every second tick has the
+ * same holes in its stamps as a late one, and is not excused. */
+TEST(only_a_server_that_stood_still_is_excused)
+{
+    ASSERT(told_of_a_death(9, 12, 0, 0));
+    ASSERT(told_of_a_death(9, 12, 3, 0));           /* short hiccups */
+    ASSERT(!told_of_a_death(9, 13, 13, 0));         /* enough arrive, over twice the time */
+    ASSERT(!told_of_a_death(9, 6, 6, 0));           /* every second update left out */
+    ASSERT(!told_of_a_death(9, 6, 6, 1));
+    ASSERT(!told_of_a_death(9, 6, 0, 13));          /* late, but it left nothing out */
+    ASSERT(told_of_a_death(9, 8, 12, 13));          /* 1.3 s standing still */
+    ASSERT(!told_of_a_death(4, 12, 0, 0));
+    ASSERT(!told_of_a_death(9, 0, 13, 13));
+
+    FILE *f = fopen("late_ticks_test.log", "wb");
+    ASSERT(f != NULL);
+    fputs("[x] [DEBUG] [tick] Late tick: 900 ms after the one before\n", f);
+    long from = ftell(f);
+    fputs("[x] [DEBUG] [tick] Late tick: 1330 ms after the one before\n"
+          "[x] [INFO] [tick] Long tick: 1300000 us, 0 of them writing the log\n"
+          "[x] [DEBUG] [tick] Late tick: 101 ms after the one before\n", f);
+    fclose(f);
+    late_t late = late_ticks("late_ticks_test.log", from);
+    remove("late_ticks_test.log");
+    ASSERT_EQ_INT(late.tenths, 14);
+    ASSERT_EQ_INT((int)late.longest, 1330);
+}
+
 /* The captured hit that destroyed a Nebula through its bridge. Everyone is told
  * in the stock order, and then watches the rest of the hull burn away. */
 TEST(collision_death_is_told_like_stock)
@@ -806,6 +888,8 @@ TEST(collision_death_is_told_like_stock)
         0xFF, 0xFF, 0xFF, 0x3F, 0x01, 0xE9, 0x7C, 0x05, 0xAD, 0x78, 0xCE, 0x84, 0x44
     };
     bool failed = false;
+    char server_log[64];
+    long log_from = 0;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
     CHECK(send_onlooker(1));
@@ -814,12 +898,19 @@ TEST(collision_death_is_told_like_stock)
     lab_pump(WC_HEALTH_CYCLE_MS);
     memset(g_story, 0, sizeof(g_story));
 
+    server_log_path(server_log, sizeof(server_log));
+    log_from = size_of(server_log);
     g_hit_at = bc_ms_now();
     CHECK(test_client_send_reliable(&g_lab.c[0], hit, (int)sizeof(hit)));
     EVENTUALLY(g_burn.n > 0 && g_burn.v[g_burn.n - 1] == 0);
     {
         f32 gap = g_death.hull - g_death.before;
+        /* A gap of a burn step between two updates a tenth of a second apart:
+         * the server stood still for nearly the rest of it. */
         bool late = g_death.turned && gap > BC_DYING_STEP_SEC - 0.001f;
+        if (late && late_ticks(server_log, log_from).longest < 450)
+            lab_pump(RECORD_WAIT_MS);
+        late = late && late_ticks(server_log, log_from).longest >= 450;
         bool skipped = late && (g_burn.v[0] == 0x0F || g_burn.v[0] == 0x02);
         if (skipped)
             printf("\n    late server, %.2f s without the hull: 0x1C never told, "
@@ -850,13 +941,20 @@ TEST(collision_death_is_told_like_stock)
             if (*s == 'R') lost++; else health++;
         }
         /* The hull is gone little more than a second after the hit, and a server
-         * that stood still in that time told of it less often: the updates it had
-         * no time for count.  What was lost is told however late it was. */
-        bool told = lost >= 5 && health >= 1 && health + g_gaps[i].missed >= 10;
-        if (!told || health < 10)
-            printf("\n    %s: %d systems lost, %d health updates, %d missed by a late "
-                   "server (longest gap %.2f s), told: %s\n    ", k_names[i], lost,
-                   health, g_gaps[i].missed, (double)g_gaps[i].longest, g_story[i].seq);
+         * that stood still in that time told of it less often. */
+        late_t stood = late_ticks(server_log, log_from);
+        bool told = told_of_a_death(lost, health, g_gaps[i].missed, stood.tenths);
+        if (!told) {
+            lab_pump(RECORD_WAIT_MS);
+            stood = late_ticks(server_log, log_from);
+            told = told_of_a_death(lost, health, g_gaps[i].missed, stood.tenths);
+        }
+        if (!told || health < 10 || g_gaps[i].missed > 0)
+            printf("\n    %s: %d systems lost, %d health updates; its stamps leave room "
+                   "for %d more (longest gap %.2f s), it stood still for %d tenths (longest "
+                   "tick %u ms), told: %s\n    ", k_names[i], lost, health,
+                   g_gaps[i].missed, (double)g_gaps[i].longest, stood.tenths,
+                   stood.longest, g_story[i].seq);
         CHECK(told);
     }
     CHECK(clean_decode());
@@ -1406,6 +1504,7 @@ TEST_MAIN_BEGIN()
     RUN(rejoining_player_is_seen_once);
     RUN(a_report_hurts_only_its_own_ship);
     RUN(every_report_counts);
+    RUN(only_a_server_that_stood_still_is_excused);
     RUN(collision_death_is_told_like_stock);
     RUN(damaged_systems_go_on_the_repair_list);
     RUN(held_phasers_hurt_until_released);

@@ -145,7 +145,7 @@ static void usage(const char *prog)
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
@@ -678,7 +678,7 @@ int main(int argc, char **argv)
         g_no_checksum = true;
     }
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
         TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
         TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
@@ -1043,6 +1043,13 @@ int main(int argc, char **argv)
     struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
     minute.since = last_tick;
 
+    /* While the game runs, nothing it writes may hold it up. */
+    bc_log_threaded(true);
+    bc_track_threaded(true);
+    bc_record_threaded(true);
+    unsigned long dropped_said = 0;
+    u32 dropped_said_at = 0;
+
     while (g_running) {
         /* Receive all pending packets on game port */
         bc_addr_t from;
@@ -1086,6 +1093,17 @@ int main(int argc, char **argv)
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
+                unsigned long console, file;
+                bc_log_dropped(&console, &file);
+                unsigned long tracked = bc_track_dropped(), recorded = bc_record_dropped();
+                if (console + file + tracked + recorded != dropped_said &&
+                    (dropped_said == 0 || bc_ms_now() - dropped_said_at >= 60000)) {
+                    dropped_said_at = bc_ms_now();
+                    dropped_said = console + file + tracked + recorded;
+                    LOG_WARN("log", "Lines dropped because their writer fell behind: "
+                             "console %lu, log %lu, track %lu, recording %lu",
+                             console, file, tracked, recorded);
+                }
                 bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
@@ -1155,16 +1173,8 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    bool shielded = bc_cloak_shields_active(&p->ship);
-                    if (bc_cloak_device_tick(&p->ship, cls, dt))
-                        bc_cloak_switches_shields(&p->ship, cls, false);
-                    bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
-                                 /* dt */ dt);
-                    if (bc_cloak_resume(&p->ship, cls))
-                        bc_cloak_switches_shields(&p->ship, cls, false);
-                    /* Not under a ship whose owner still says it is cloaked. */
-                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
-                        bc_cloak_switches_shields(&p->ship, cls, true);
+                    int shields = bc_cloak_step(&p->ship, cls, clk_eff, dt);
+                    if (shields) bc_cloak_switches_shields(&p->ship, cls, shields > 0);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -1324,6 +1334,9 @@ int main(int argc, char **argv)
             bc_stel_part("us.tell");
             u32 gap = now - last_tick;
             last_tick = now;
+            /* That the server stood still, whatever it then sent: tests read this. */
+            if (gap > 3u * BC_TICK_MS)
+                LOG_DEBUG("tick", "Late tick: %u ms after the one before", (unsigned)gap);
 
             u64 took = bc_us_now() - began;
             /* Waiting on the disk, on another program, or working? */
@@ -1368,6 +1381,16 @@ int main(int argc, char **argv)
         /* Don't burn CPU -- sleep 1ms between polls */
         loop_wait();
     }
+
+    /* What is queued gets written; from here each line is written at once again. */
+    bc_record_threaded(false);
+    bc_track_threaded(false);
+    bc_log_threaded(false);
+    unsigned long console_lost, file_lost;
+    bc_log_dropped(&console_lost, &file_lost);
+    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
+        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
+                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
 
     LOG_INFO("shutdown", "Shutting down...");
 

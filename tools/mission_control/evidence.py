@@ -12,7 +12,7 @@ import re
 import subprocess
 import threading
 
-from .flights import read_json
+from .flights import modded, read_json
 from .repo import run
 
 FOLDER = 'docs/validation/'
@@ -281,6 +281,8 @@ class Evidence:
         out, parts = [], re.split(r'(fights-[\w-]+)', evidence or '')
         for name, rest in zip(parts[1::2], parts[2::2]):
             for base in glob.glob(os.path.join(glob.escape(self.config.trees), 'OBC-wt-*', 'build-win', name)):
+                if modded(base):                               # says nothing about the stock game
+                    continue
                 before = ''
                 for token in re.findall(r'[\w.*-]+', rest):
                     token = token.rstrip('.')

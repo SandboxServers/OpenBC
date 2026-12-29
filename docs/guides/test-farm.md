@@ -68,6 +68,8 @@ silent and with their windows minimized; the windows are still there to be seen.
 `lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
 copies and what their fights write among several drives, and `start_gap` keeps fight starts
 that many seconds apart. A relative root is one under the worker's folder.
+While a root's drive has less than `min_free_lab_gb` free (`min_free_disk_gb` if unsaid),
+the worker takes no new flight or session and says so; what flies ends as planned.
 
 `caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
 machine to fewer flights at once without touching it; it is read at every poll.
@@ -275,7 +277,9 @@ and the queue.
     python tools/farm/farm.py status --state S
 
 A queued job that no joined machine will take says why: `submit` and `pool` warn of it,
-`status` counts such jobs by owner and reason, and mission control shows them. `--system
+`status` counts such jobs by owner and reason, and mission control shows them.
+The warning comes only while the scheduler runs; with none, look at `status` after one has
+started. `--system
 Windows-10` (`FARM_SYSTEM` for `pool`) keeps jobs to machines whose system begins so
 (`Windows-11`, `Windows-2022Server`, `Linux`), for runs that are only compared with
 originals of the same kind.
