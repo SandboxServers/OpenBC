@@ -1461,6 +1461,28 @@ def test_seat_used_again():
         assert everything() == fresh
 
 
+def test_stall_stack_takes_only_a_name():
+    """What is not an open's arguments, or not a file's name, is left out."""
+    def asked(text, length=24, room=None, short=0):
+        data = text.encode("utf-16-le", "surrogatepass")
+        memory = {100: struct.pack("<3I", length, 0, 200),
+                  200: struct.pack("<2I", len(data) | (room or len(data)) << 16, 300),
+                  300: data[:len(data) - short]}
+
+        class System:
+            def read(self, process, address, size):
+                return memory.get(address, b"")[:size]
+
+        return stall_stack.file_of(System(), None, [1, 2, 3, 4, 100])
+
+    assert asked("\\??\\C:\\game\\pilot.cfg") == "\\??\\C:\\game\\pilot.cfg"
+    assert asked("sub\\a b.cfg") == "sub\\a b.cfg"
+    for bad in (asked("a.cfg", length=7), asked("a.cfg", room=4), asked("a.cfg", short=2),
+                asked("a\x01b"), asked("\udc00x"), asked("\uffff\u0378"), asked("<|>"),
+                asked("")):
+        assert bad is None, bad
+
+
 def test_stall_stack_names_the_file():
     if os.name != "nt" or sys.maxsize > 2 ** 32:
         return
