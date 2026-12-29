@@ -61,9 +61,19 @@ QUANTITY = (("path", "A ship is not where the original had it"),
             ("cloak", "A cloak is in another state"),
             ("round", "The round stands differently"))
 
-# What repeats and is known to be wanted: (cause, scene) -> why.
-WANTED = {("a server decision: deaths", "late"):
-          "wanted: a player who comes back keeps the old score (JOIN-22)"}
+# What repeats and has been looked into by the stream that owns it: (cause, scene) -> what
+# they found. The grader's verdict stands; this only says it is no lead.
+TIMING = ("read timing: the scene reads the shield while beams still drain it; on both "
+          "servers it follows the same course (combat, 2026-12-28)")
+EXPLAINED = {
+    ("a server decision: deaths", "late"):
+        "wanted: a player who comes back keeps the old score (JOIN-22)",
+    ("a number: shield N as the other sees it", "contribdies"): TIMING,
+    ("a number: shield N on its own screen", "contribleaves"): TIMING,
+    ("a number: shield N on its own screen", "contribreturns"): TIMING,
+    ("order of events: shield N", "nolock"):
+        "torpedo flight time from 400 units; the original's runs vary too (combat, 2026-12-28)",
+}
 
 
 def sentence(cause):
@@ -94,7 +104,7 @@ def repeats(cause, newest):
         return []
     return sorted(s for s, n in newest.items()
                   if n["showing"] >= 2 and n["flown"] >= 3 and 2 * n["showing"] > n["flown"]
-                  and n.get("originals", 0) >= 3 and (cause, s) not in WANTED)
+                  and n.get("originals", 0) >= 3 and (cause, s) not in EXPLAINED)
 
 
 def causes(query, signed):
@@ -108,7 +118,7 @@ def causes(query, signed):
                     "runs": len(runs), "still": cause["still"],
                     "scenes": cause["scenes"],
                     "newest": cause["newest"], "repeats": repeats(name, cause["newest"]),
-                    "wanted": next((why for (c, s), why in WANTED.items()
+                    "explained": next((why for (c, s), why in EXPLAINED.items()
                                     if c == name and s in cause["scenes"]), None),
                     "list": [{"run": short(f), "step": x["step"], "do": x["do"]} for f, x in runs]})
     return {"made": data["made"], "age": time.time() - at, "causes": out,
