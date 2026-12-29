@@ -81,7 +81,11 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
     if not groups:
         return [], {}
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
-    key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
+
+    def worth(group):   # enough flown as ours will be, drawn or not, goes before a larger set
+        alike = sum(bool(recorded.runs[n].get('no_draw')) != drawn for n in group[1])
+        return alike >= PAIRS, len(group[1])
+    key, names = max(plain or groups.items(), key=worth)
     # those flown as ours will be, drawn or not, go first, and alone where there are enough:
     # a drawn original that is silent at a join makes an otherwise equal pair inconclusive
     names = sorted(names, key=lambda n: bool(recorded.runs[n].get('no_draw')) == drawn)
