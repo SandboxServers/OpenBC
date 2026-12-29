@@ -20,6 +20,7 @@ FILES = {
     'src/server/event_bus.c': [NOTHING],
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
+    'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
     'src/server/server_track.c': [NOTHING],
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
@@ -112,6 +113,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open', 'round'),
+    (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
@@ -131,7 +133,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
-    (r'lose_health|check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
+    (r'lose_health|bc_combat_check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
     (r'generator_.*', 'shields power'),
     (r'bc_combat_beam_reaches', 'weapons'),
     (r'find_subsys_by_type|find_ser_entry_by_hp_index|condition', 'damage power'),
