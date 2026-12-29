@@ -17,6 +17,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button:hover { border-color: var(--ink3); }
 button.danger { border-color: var(--bad); }
+#skip { position: absolute; top: -100px; left: 8px; z-index: 9; background: var(--bg); padding: 10px; } #skip:focus { top: 6px; }
+#content:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 a { color: var(--blue); }
 
@@ -223,3 +225,5 @@ dl.setup dd { overflow-wrap: anywhere; }
 .holds { padding: 6px 4px; border-top: 1px solid var(--line); }
 .waits { list-style: none; margin: 2px 0 0 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .waits li { padding: 3px 0; }
+
+[data-open] { cursor: pointer; }

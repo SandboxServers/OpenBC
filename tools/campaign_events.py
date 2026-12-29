@@ -41,6 +41,7 @@ class Count:
     def client(self, lines):
         """One stay of the client that watches, from its joining to its end."""
         n = self.n
+        partial = {}        # ship id -> the rows so far of one look at it
         dead = {}           # ship id -> is it
         lost = {}           # name -> (ship id, size) of the ship it was destroyed in
         names = {}          # ship id -> name
@@ -100,8 +101,12 @@ class Count:
                     n["new_class"] += lost.pop(name)[1] not in (None, size)
                 dead[ship] = is_dead
             elif kind == "parts" and len(p) > 5:
-                ship, piece = p[3], p[4]
-                new = [float(x) for x in re.split(r"[|,]", p[5]) if x not in ("", "*")]
+                ship, piece = p[3], "all"
+                partial[ship] = partial.get(ship, "") + p[5]
+                if p[4] != "1":     # one look comes in several rows; the last says 1
+                    continue
+                new = [100.0 if x == "*" else float(x)      # "*": whole
+                       for x in re.split(r"[|,]", partial.pop(ship)) if x]
                 was = low.get((ship, piece))
                 name = names.get(ship)
                 if was is None or len(was) != len(new) or dead.get(ship):

@@ -73,7 +73,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
     bc_test_take_children_with_us();
 #ifdef _WIN32
     snprintf(cmd, sizeof(cmd),
-             "%s --config %s --log-file %s --no-master --bind 127.0.0.1 -p %d -vv",
+             "%s --config %s --log-file %s --no-master --no-lan --bind 127.0.0.1 -p %d -vv",
              SERVER_BIN, config, log, port);
 
     STARTUPINFOA si;
@@ -90,7 +90,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
     proc->hThread  = pi.hThread;
 #else
     snprintf(cmd, sizeof(cmd),
-             "exec %s --config %s --log-file %s --no-master --bind 127.0.0.1 -p %d -vv",
+             "exec %s --config %s --log-file %s --no-master --no-lan --bind 127.0.0.1 -p %d -vv",
              SERVER_BIN, config, log, port);
 
     pid_t pid = fork();

@@ -144,6 +144,12 @@ def of_telemetry(snap, now):
     if t['full']:
         yield alarm('broken', 'telemetry:stopped', 'The telemetry store takes no more rows',
                     'flights run on, but what they tell is lost', 0, 'fleet')
+    elif t['over_cap']:
+        yield alarm('broken', 'telemetry:cap', 'The telemetry store is over its ceiling',
+                    'and has no old detail left to drop', 0, 'telemetry')
+    elif t['hours_left'] is not None and t['hours_left'] < 24:
+        yield alarm('broken', 'telemetry:room', f'The telemetry store is full in {t["hours_left"]:.0f} hours',
+                    'at the pace of the last six hours', 0, 'telemetry')
     elif t['cap_bytes'] and t['ours_bytes'] > 0.9 * t['cap_bytes']:
         yield alarm('watch', 'telemetry:full', f'The telemetry store is {100 * t["ours_bytes"] / t["cap_bytes"]:.0f} % full',
                     'at the ceiling it stops taking rows', 0, 'fleet')
@@ -159,6 +165,16 @@ def of_sending(snap, now):
     if silent:
         yield alarm('watch', 'sending:silent', f'{len(silent)} programs stopped sending without an end',
                     ', '.join(sorted({p['run'] for p in silent})[:3]), min(p['last'] for p in silent), 'telemetry')
+    late = {r['run'] for r in t.get('runs', []) if now - r['last'] < 3600}
+    losing = [x for x in t.get('lost', []) if x['run'] in late and (x['share'] or 0) > 0.05]    # less may be on its way
+    if losing:
+        runs = sorted({x['run'] for x in losing})
+        yield alarm('watch', 'sending:lost', f'Telemetry of {len(runs)} flight{"s" if len(runs) > 1 else ""} of the last hour is not all in the store',
+                    f'up to {100 * max(x["share"] for x in losing):.0f} % of the rows wait in a file or are lost: ' + ', '.join(runs[:3]), 0, 'telemetry')
+    ahead = [p for p in senders if p['state'] == 'clock']
+    if ahead:
+        yield alarm('watch', 'sending:clock', f'A clock runs {ago(max(p["ahead"] for p in ahead))} ahead of the store',
+                    ', '.join(sorted({p['run'] for p in ahead})[:3]) + ': its times cannot be set beside the others', 0, 'telemetry')
     full = [p for p in senders if p['state'] == 'sending' and p['buffer'] > 0.8]
     if full:
         yield alarm('watch', 'sending:buffer', f'{len(full)} programs are about to lose telemetry',

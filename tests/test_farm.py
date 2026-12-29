@@ -2144,6 +2144,42 @@ def test_review_points():
         assert config["hosts"]["barn"]["once"] == {"name": "b", "programs": "p"}
 
 
+def test_drawing_rule():
+    """A proven scene is not drawn without a reason; one not proven is drawn three times
+    a server, and the rest waits until it is."""
+    with tempfile.TemporaryDirectory() as t:
+        s = scheduler.Farm(os.path.join(t, "s"))
+        wire.write_json(s.path("lists.json"), t)
+        with open(os.path.join(t, "undrawn-scenes"), "w", encoding="utf-8") as f:
+            f.write("drain\n")
+
+        def rec(name, scene, server="ours", **more):
+            job = {**JOB, "id": name, "draw": True, "scene": scene, "server": server}
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "a", "owner": "o",
+                             "priority": 0, "group": None, "state": "queued",
+                             "worker": None, "rc": None, "note": "", "submitted": 0, **more}
+
+        rec("p", "drain")
+        rec("w", "drain", **{"drawn why": "proof"})
+        for n in range(5):
+            rec(f"u{n}", "controls")
+        rec("o", "controls", "stock")
+        assert s.drawing_rule()
+        drawn = {k: (v["job"]["draw"], bool(v.get("held"))) for k, v in s.queue.items()}
+        assert drawn["p"] == (False, False) and s.queue["p"]["pin"] is None
+        assert drawn["w"] == (True, False) and drawn["o"] == (True, False)
+        assert [drawn[f"u{n}"] for n in range(5)] == [(True, False)] * 3 + [(False, True)] * 2
+        assert s.next_for("a", (False,))["job"]["id"] == "p", "what waits is not given out"
+        s.queue["u0"]["state"] = "failed"       # its flight is another's to take
+        s.drawing_rule()
+        assert s.queue["u3"]["job"]["draw"] and not s.queue["u3"]["held"]
+        with open(os.path.join(t, "undrawn-scenes"), "a", encoding="utf-8") as f:
+            f.write("controls\n")
+        s.drawing_rule()
+        assert all(not v["job"]["draw"] and not v.get("held") for k, v in s.queue.items()
+                   if k[0] == "u" and v["state"] == "queued")
+
+
 def test_third_client():
     """A scene whose third player joins while the second is there gets a second lab for
     the seat, and goes only to a machine that says it can."""

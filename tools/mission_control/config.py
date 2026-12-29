@@ -44,6 +44,8 @@ class Config:
         self.views = list(d.get('views', []))
         # The file with the telemetry store's read-only account; none: the store is not watched.
         self.telemetry = d.get('telemetry')
+        # The page for everybody (public.py): {"command": [...], "every": seconds}; none: nothing leaves.
+        self.public = d.get('public')
         self.python = d.get('python', '')                           # for the farm's commands
         self.farm_tools = d.get('farm_tools', '')                   # the tools/farm to call
 

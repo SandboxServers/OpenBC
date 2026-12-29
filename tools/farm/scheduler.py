@@ -58,6 +58,7 @@ ORDERS = (".pause", ".priority", ".again")
 
 
 SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
+DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
 
@@ -191,6 +192,60 @@ class Farm(lane.SchedulerLane):
                 self.log(f"set aside {name}: {error!r}")
                 os.replace(path, path + ".bad")
             self.save_queue()
+        if self.drawing_rule():     # the list grows while the scheduler runs
+            self.save_queue()
+
+    def proven(self):
+        """The scenes shown to come out the same undrawn; None if nobody said where the
+        list is (farm.py lists)."""
+        shared = wire.read_json(self.path("lists.json"))
+        if not shared:
+            return None
+        try:
+            with open(os.path.join(shared, "undrawn-scenes"), encoding="utf-8") as f:
+                return {x.split()[0] for x in f if x.split()}
+        except OSError:
+            return None
+
+    def drawing_rule(self):
+        """Undrawn is the rule. A scene on the list is not drawn for a job that does not
+        say why it must be. One not on it is drawn DRAWN times for the same scene, server,
+        tools and, of ours, programs; what else asks to be drawn waits, undrawn, until
+        the scene is on the list. Whether anything changed."""
+        listed = self.proven()
+        if listed is None:
+            return False
+
+        def key(job):
+            return (job["scene"], job["mark"], job["server"], job["tools"],
+                    job["programs"] if job["server"] == "ours" else "")
+
+        used, waiting, changed = {}, [], False
+        for order, record in enumerate(self.queue.values()):
+            job = record["job"]
+            if job["runner"] != "scene" or record.get("drawn why") \
+                    or not (job["draw"] or record.get("held")):
+                continue
+            if record["state"] in ("leased", "done") and job["draw"]:
+                used[key(job)] = used.get(key(job), 0) + 1
+            elif record["state"] == "queued":
+                waiting.append(((-record.get("priority", 0), order), record))
+        for _, record in sorted(waiting, key=lambda x: x[0]):
+            job = record["job"]
+            if job["scene"] in listed:
+                draw, held = False, False
+                record["pin"] = None        # it was kept where the screen is
+            else:
+                used[key(job)] = used.get(key(job), 0) + 1
+                draw = used[key(job)] <= DRAWN
+                held = not draw
+            if (job["draw"], bool(record.get("held"))) != (draw, held):
+                record["job"] = {**job, "draw": draw}
+                record["held"] = held
+                record["note"] = f"waits: {job['scene']} is not proven undrawn, and has " \
+                    f"its {DRAWN} drawn flights" if held else ""
+                changed = True
+        return changed
 
     def pilot_of(self, mark):
         """The mark of the pilot a tools bundle holds, as a recording names it; None if it
@@ -376,7 +431,7 @@ class Farm(lane.SchedulerLane):
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
         wanted = []
         for order, (ident, record) in enumerate(self.queue.items()):
-            if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
+            if ident in has or record["state"] != "queued" or record.get("held") or record.get("pin") not in (None, worker) \
                     or wire.kind_of(record["job"]) not in kinds \
                     or (record.get("third") and not self.machines.get(worker, {}).get("third")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
