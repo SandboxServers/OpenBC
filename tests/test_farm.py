@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
 with a stand-in for the fight runner."""
+import argparse
 import glob
 import json
 import os
@@ -18,8 +19,10 @@ import zipfile
 import urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
+sys.path[:0] = [os.path.join(ROOT, "tools", "farm"), os.path.join(ROOT, "tools")]
+import bot_fight                # noqa: E402
 import farm         # noqa: E402
+import renew                    # noqa: E402
 import report       # noqa: E402
 import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
@@ -203,9 +206,10 @@ with open(os.path.join(out, "run.json"), "w") as f:
     json.dump({"argv": a, "no_draw": os.environ.get("OPENBC_NO_DRAW"),
                "speed": os.environ.get("OPENBC_GAME_SPEED")}, f)
 print("flown")
-if get("--scene") == "deaths":
+scene = get("--scene") if "--scene" in a else ""
+if scene == "deaths":
     time.sleep(60)
-sys.exit({"ram": 3, "arcs": 1}.get(get("--scene"), 0))
+sys.exit({"ram": 3, "arcs": 1}.get(scene, 0))
 '''
 
 
@@ -308,6 +312,45 @@ def test_pairing():
             assert b"used----" in f.read()
         with open(os.path.join(folder, "worker.key"), encoding="ascii") as f:
             assert bytes.fromhex(f.read()) == r.farm.key("kitchen")
+
+
+def test_a_file_being_replaced_is_read_again():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "queue.json")
+        wire.write_json(path, {"a": 1})
+        refused = []
+
+        def busy(*args, **kwargs):
+            if len(refused) < 2:
+                refused.append(args)
+                raise PermissionError(13, "Permission denied", path)
+            return open(*args, **kwargs)
+
+        wire.open = busy
+        try:
+            assert wire.read_json(path) == {"a": 1}
+        finally:
+            del wire.open
+        assert len(refused) == 2
+        assert wire.read_json(os.path.join(folder, "none.json"), 7) == 7
+
+
+def test_a_result_handed_over_while_counting():
+    with tempfile.TemporaryDirectory() as folder:
+        w = worker.Worker.__new__(worker.Worker)
+        w.folder = folder
+        for name, size in (("t-0", 3000000), ("t-1", 1000000)):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(bytes(size))
+        there = os.path.join(folder, "results", "t-1", "try1.zip")
+        gone = os.path.join(folder, "results", "t-2", "try1.zip")
+        real = worker.glob.glob
+        worker.glob.glob = lambda *args, **kwargs: [*real(*args, **kwargs), gone]
+        try:
+            assert os.path.exists(there) and w.waiting_mb() == 4
+        finally:
+            worker.glob.glob = real
 
 
 def test_round():
@@ -727,11 +770,11 @@ def test_review_231():
         assert not failed and wire.read_json(path) == {"x": 1}, failed
 
         with_third = {"steps": [{"do": "join Gamma"}]}
-        assert farm.needs_third(with_third)
-        assert not farm.needs_third({"steps": [{"do": "leave Beta"}, {"do": "join Gamma"}]})
+        assert wire.needs_third(with_third)
+        assert not wire.needs_third({"steps": [{"do": "leave Beta"}, {"do": "join Gamma"}]})
         words = ["1:ffa3:ours"]
-        assert raises(farm.make_jobs, "t", words, tmp, {"programs": "a" * 64,
-                      "tools": "b" * 64, "game": "c" * 64}, "x")
+        assert farm.make_jobs("t", words, tmp, {"programs": "a" * 64,
+                              "tools": "b" * 64, "game": "c" * 64}, "x")[0]["third"] is True
 
 
 def test_two_uploads_two_folders():
@@ -1200,7 +1243,7 @@ def test_telemetry():
         out = os.path.join(tmp, "fight")
         wire.write_json(os.path.join(out, "run.json"), {
             "machine": "barn", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
-            "began": 900})
+            "began": 900, "rc": 1, "ended": 960})
         wire.write_json(os.path.join(state, "machines.json"), {
             "barn": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
         wire.write_json(os.path.join(state, "queue.json"), {"a-0": {
@@ -1328,6 +1371,14 @@ def test_campaign_scheduler():
         assert sched.queue["c-barn-1"]["state"] == "failed"
         assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
 
+        config = sched.campaign_config()        # another build for one host's next session
+        config["hosts"]["barn"]["once"] = {**config["build"], "name": "apart"}
+        wire.write_json(os.path.join(state, "campaign.json"), config)
+        job, = ask(now=20000)["jobs"]
+        assert job["build"] == "apart" and "once" not in sched.campaign_config()["hosts"]["barn"]
+        sched.queue[job["id"]].update(state="done", ended=20100, rc=0)
+        assert ask(now=21000)["jobs"][0]["build"] == config["build"]["name"]
+
 
 FAKE_SESSION = """import json, os, sys, time
 args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
@@ -1357,6 +1408,7 @@ def test_campaign_worker():
             f.write(FAKE_SESSION)
         who = worker.Worker.__new__(worker.Worker)
         who.folder, who.running, who.live = tmp, {}, {}
+        who.ports, who.counting = {}, threading.Lock()
         who.python, who.config = sys.executable, {"name": "barn", "priority": "below",
                                                   "campaign": None, "slots": 2}
         who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
@@ -1449,6 +1501,28 @@ def test_seat_used_again():
             f.write(b"left behind")
         who.lab(40, mark)
         assert everything() == fresh
+
+
+def test_stall_stack_takes_only_a_name():
+    """What is not an open's arguments, or not a file's name, is left out."""
+    def asked(text, length=24, room=None, short=0):
+        data = text.encode("utf-16-le", "surrogatepass")
+        memory = {100: struct.pack("<3I", length, 0, 200),
+                  200: struct.pack("<2I", len(data) | (room or len(data)) << 16, 300),
+                  300: data[:len(data) - short]}
+
+        class System:
+            def read(self, process, address, size):
+                return memory.get(address, b"")[:size]
+
+        return stall_stack.file_of(System(), None, [1, 2, 3, 4, 100])
+
+    assert asked("\\??\\C:\\game\\pilot.cfg") == "\\??\\C:\\game\\pilot.cfg"
+    assert asked("sub\\a b.cfg") == "sub\\a b.cfg"
+    for bad in (asked("a.cfg", length=7), asked("a.cfg", room=4), asked("a.cfg", short=2),
+                asked("a\x01b"), asked("\udc00x"), asked("\uffff\u0378"), asked("<|>"),
+                asked("")):
+        assert bad is None, bad
 
 
 def test_stall_stack_names_the_file():
@@ -1663,6 +1737,186 @@ def test_export_names():
         assert stall_stack.exports(path) == [(0x20, "beta"), (0x30, "alpha")]
 
 
+def test_campaign_port_is_the_fights_table():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.held, who.counting = tmp, set(), threading.Lock()
+        who.log = lambda _: None
+        who.ports = {92: 22690}             # seat 92's own port is the lane's first
+        assert who.campaign_port() == 22691 == who.ports["campaign"]
+        assert who.take_port(91) != 22691
+        who.ports = {n: 22690 + n for n in range(10)}       # all the fights'
+        try:
+            assert not who.campaign_port()
+        except OSError as error:
+            assert "no port" in str(error) and "campaign" not in who.ports
+        else:
+            raise AssertionError("a port of the fights' was given away")
+
+
+def test_report_per_try():
+    """Each try has its own end and exit code; a recording without them says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folders = [os.path.join(tmp, x) for x in ("j", "j-again1", "old")]
+        for folder, about in zip(folders, ({"rc": 1, "ended": 100, "began": 60},
+                                           {"rc": 0, "ended": 200, "began": 150}, {})):
+            wire.write_json(os.path.join(folder, "run.json"), about)
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 0)
+        assert [(r["rc"], r["ended"], r["seconds"]) for r in rows] == \
+            [(1, 100, 40), (0, 200, 50), ("not known", "not known", None)], rows
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 150)
+        assert [r["ended"] for r in rows] == [200, "not known"], rows
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder = tmp
+        out = os.path.join(tmp, "try1")
+        wire.write_json(os.path.join(out, "run.json"), {})
+        open(out + ".console", "w").close()
+        who.pack(out, time.time(), 0, (3,))
+        about = wire.read_json(os.path.join(out, "run.json"))
+        assert about["rc"] == 3 and about["ended"] >= about["began"]
+
+
+def test_other_pilot_refused():
+    """A job flown with another pilot than the references' is queued only if it says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm_ = scheduler.Farm(tmp, lambda _: None)
+        old = farm_.store.add({scheduler.PILOT: b"references'\r\n"})
+        new = farm_.store.add({scheduler.PILOT: b"another\n"})
+        none = farm_.store.add({"tools/x.py": b"x"})
+        real = scheduler.REFERENCE_PILOT
+        scheduler.REFERENCE_PILOT = farm_.pilot_of(old)
+        try:
+            for ident, tools, said in (("a", old, {}), ("b", new, {}), ("c", none, {}),
+                                       ("d", new, {"new_pilot": True})):
+                farm_.add({"name": ident, "out": tmp, "pin": None, "owner": "o", "group": None,
+                           "job": {**JOB, "id": ident, "tools": tools, "programs": old,
+                                   "game": old, "mark": mark(JOB["scene"])}, **said})
+            states = {k: v["state"] for k, v in farm_.queue.items()}
+            assert states == {"a": "queued", "b": "failed", "c": "queued", "d": "queued"}, \
+                [(k, v["note"]) for k, v in farm_.queue.items()]
+            assert "not for the tables" in farm_.queue["b"]["note"]
+            for ident in ("b", "d"):    # handed in again, each as it was
+                farm_.queue[ident]["state"] = "failed"
+                farm_.order_again(ident)
+            again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
+            assert again == ["failed", "queued"], again
+        finally:
+            scheduler.REFERENCE_PILOT = real
+
+
+def test_fight_gives_port_back():
+    """However a fight ends, its port is no longer taken; a try whose runner writes no
+    run.json gets one that says how it ended."""
+    for ends in (0, OSError("broke")):
+        with tempfile.TemporaryDirectory() as tmp:
+            who = worker.Worker.__new__(worker.Worker)
+            who.folder, who.counting, who.gate = tmp, threading.Lock(), None
+            who.ports, who.held, who.aloft = {}, set(), {}
+            who.log = lambda _: None
+            who.turn = lambda draw: None
+            who.unpack = lambda *_: tmp
+            who.check_mark = who.clear = lambda *_: None
+            who.lab = lambda *_: tmp
+            who.command = lambda job, tools, programs, lab, number, out: out
+            who.environment = lambda job: {}
+
+            def run_once(out, env, tools, console, stop, seconds, ends=ends):
+                assert who.ports == {40: 22640}, who.ports
+                open(console, "w").close()
+                if ends != 0:
+                    raise ends
+                return ends
+
+            who.run_once = run_once
+            who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+            assert who.ports == {}, who.ports
+            about = wire.read_json(os.path.join(tmp, "results", "j", "try1", "run.json"))
+            assert about["began"], about
+            assert (about.get("rc"), "ended" in about) == \
+                ((0, True) if ends == 0 else (None, False)), about
+
+
+def test_renew_round():
+    """Originals are added where the farm has no helper like the references', and no more
+    than the round's share is ever unfinished."""
+    plan = {"jobs": [{"scene": "ram", "ours": 2, "originals": 0, "speed": 4, "drawn": False,
+                      "fly with": {"pilot": "p", "helper": "had"}},
+                     {"scene": "time", "ours": 1, "originals": 0, "speed": 1, "drawn": True,
+                      "fly with": {"pilot": "p", "helper": "gone"}}]}
+    sets = renew.sets_of(renew.wanted(plan), lambda mark: mark == "had", "built")
+    assert sorted((k, sorted((x["scene"], x["server"]) for x in v)) for k, v in
+                  sets.items() if k[1]) == [(("p", "had"), [("ram", "ours")] * 2)]
+    assert sorted((x["scene"], x["server"]) for x in sets["p", None]) == \
+        [("time", "ours")] + [("time", "stock")] * 3
+
+    old = [{"scene": "rammed", "server": "ours", "speed": 1, "drawn": True, "pilot": "lost",
+            "helper": "had"}]
+    sets = renew.sets_of(old, lambda mark: True, "built", lambda mark: False)
+    assert list(sets) == [(renew.REFERENCE_PILOT, None)] and \
+        sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None]) == \
+        ["ours"] + ["stock"] * 3, sets
+
+    some = {"jobs": [{"scene": "time", "ours": 1, "originals": 1, "speed": 1, "drawn": True,
+                      "fly with": {"pilot": "p", "helper": "gone"}}]}
+    sets = renew.sets_of(renew.wanted(some), lambda mark: False, "built")
+    assert sum(x["server"] == "stock" for v in sets.values() for x in v) == 3, sets
+
+    held, most = {}, []
+
+    def hand_in(records):
+        held[records[0]["job"]["id"]] = records[0]
+        most.append(sum(x["state"] == "queued" for x in held.values()))
+
+    def queue():
+        ident = next(k for k, x in held.items() if x["state"] == "queued")
+        held[ident].update(state="done", worker="box", rc=0, note="")
+        return held
+
+    for record in held.values():
+        record["state"] = "queued"
+    records = [{"job": {"id": str(i)}, "name": str(i), "state": "queued"} for i in range(5)]
+    ended = renew.fly(records, 2, hand_in, queue, sleep=lambda _: None,
+                      say=lambda *a, **k: None)
+    assert len(ended) == 5 and max(most) == 2, most
+
+
+def test_no_leftovers_ended_under_wine():
+    """Wine names a hard-linked program's path for another seat's process: end none."""
+    real = worker.under_wine
+    try:
+        worker.under_wine = lambda: True
+        with tempfile.TemporaryDirectory() as tmp:
+            lab = os.path.join(tmp, "stock-lab40")
+            os.makedirs(lab)
+            program = os.path.join(lab, os.path.basename(sys.executable))
+            if os.name == "nt":
+                asked = []
+                real_dll, worker.ctypes.WinDLL = worker.ctypes.WinDLL, \
+                    lambda *a, **k: asked.append(a)
+                try:
+                    assert worker.end_leftovers(lab) == [] and not asked, asked
+                finally:
+                    worker.ctypes.WinDLL = real_dll
+            else:
+                assert not os.path.exists(program) and worker.end_leftovers(lab) == []
+    finally:
+        worker.under_wine = real
+
+
+def test_withdrawn_trust_holds_for_reference():
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        sched.machines["here"] = {"paired": 7, "newcomer": True}
+        open(sched.path("keys", "here.local"), "w").close()
+        fast, slow = ({"pin": None, "job": {**JOB, "speed": s}} for s in (4, 1))
+        assert sched.may_take("here", fast)
+        wire.write_json(wire.trust_path(tmp, "here", "4"), {"good": False, "paired": 7})
+        assert not sched.may_take("here", fast) and sched.may_take("here", slow)
+        assert sched.may_take("here", {**fast, "pin": "here"})
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
@@ -1765,6 +2019,256 @@ def test_show():
             w.config["show"] = show
             argv = w.command({**JOB, "draw": draw}, "t", "p", "lab", 60, "out")
             assert ("--minimize" in argv) is small, (show, draw)
+
+
+def test_bot_fights():
+    """A fight of bots takes no lab, game seat or pictures, goes to a machine nobody has
+    tried, and only as many at once as it offers."""
+    with Round() as r:
+        out = os.path.join(r.tmp, "out")
+        marks = {"tools": r.farm.store.add({"tools/bot_fight.py": RUNNER.encode(),
+                                            "tools/stock_pilot/Local.py": b"any pilot"}),
+                 "game": r.marks["game"]}
+        builds = [("a", r.marks["programs"], "one"), ("b", r.marks["programs"], "two")]
+        records = farm.make_bot_jobs("p", range(1, 4), out, marks, builds)
+        assert [x["name"] for x in records[:3]] == ["p1-bots-a", "p1-bots-b", "p2-bots-a"]
+        assert records[0]["group"] == records[1]["group"] != records[2]["group"]
+        folder, _ = r.join(newcomer=True)
+        w = worker.Worker(folder)
+        farm.hand_in(r.state, records)
+        w.once()
+        leased = [x for x in r.farm.queue.values() if x["state"] == "leased"]
+        assert len(leased) == worker.BOTS, "its own limit, though it has game seats"
+        assert all(x["bots"] and x["lab"] >= worker.BOT_SEATS for x in w.running.values())
+        assert r.until(w, lambda q: len(q) == 6 and
+                       all(x["state"] == "done" for x in q.values())), r.queue()
+        assert not os.path.exists(os.path.join(folder, "labs")), "no game copy"
+        argv = wire.read_json(os.path.join(out, "p1-bots-a", "run.json"))["argv"]
+        assert argv[argv.index("--seed") + 1] == "1"
+        assert argv[argv.index("--ships") + 1] == "galaxy,warbird,sovereign,vorcha"
+        job = records[0]["job"]
+        for wrong in ({"mark": "bots 1 4 170 ../x"}, {"mark": "bots 1 4 170"},
+                      {"mark": "bots 1 99 170 galaxy"},
+                      {"mark": "bots 1 9 170 galaxy"}, {"server": "stock"}, {"draw": True}):
+            assert raises(wire.check_job, {**job, **wrong}), wrong
+
+
+def test_bot_fight_limits():
+    """No more bots than a server has seats; and no game copy is needed to hand them in."""
+    with Round() as r:
+        said = subprocess.run(
+            [sys.executable, "-B", os.path.join(farm.ROOT, "tools", "bot_fight.py"), "--bin",
+             r.tmp, "--out", r.tmp, "--port", "1", "--seed", "1", "--count", "9"],
+            capture_output=True, text=True, check=False)
+        assert said.returncode == 2 and "1 to 8" in said.stderr, said.stderr
+        binaries = os.path.join(r.tmp, "bin")
+        os.makedirs(binaries, exist_ok=True)
+        for name in ("openbc-server.exe", "openbc-bot.exe"):
+            with open(os.path.join(binaries, name), "wb") as f:
+                f.write(b"program")
+        assert not os.path.exists(os.path.join(r.state, "game.id"))
+        assert farm.bot_fights(argparse.Namespace(
+            state=r.state, bin=binaries, build="one", against="", against_build="", tag="p",
+            seeds="1", out=os.path.join(r.tmp, "out"), count=8, ships="galaxy", seconds=170,
+            owner="", priority=0, machine="", wait=False)) in (None, 0)
+
+
+def test_load_limits():
+    """A drawn job starts beside no more than the machine has shown, and a run it was too
+    slow for is marked and flown again, twice at most."""
+    with tempfile.TemporaryDirectory() as t:
+        s = scheduler.Farm(os.path.join(t, "s"))
+
+        def rec(name, state="queued", draw=False, scene="controls", priority=0):
+            job = {**JOB, "id": name, "draw": draw, "scene": scene}
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "a", "owner": "o",
+                             "priority": priority, "group": None, "state": state,
+                             "worker": "a" if state == "leased" else None, "rc": None,
+                             "note": "", "submitted": 0}
+            return s.queue[name]
+
+        for n in range(4):
+            rec(f"f{n}", "leased")
+        wire.write_json(s.path("beside.json"), {"a": {"drawn": 5, "scenes": {"drain": 3}}})
+        rec("small")
+        assert s.next_for("a", (False, True))["job"]["id"] == "small"
+        rec("heavy", scene="drain", priority=1)
+        assert s.next_for("a", (False, True)) is None, "it waits, nothing takes its place"
+        del s.queue["heavy"]
+        rec("drawn", draw=True, priority=1)
+        assert s.next_for("a", (False, True))["job"]["id"] == "drawn", "4 beside"
+        rec("f4", "leased"), rec("f5", "leased")
+        assert s.next_for("a", (False, True)) is None
+        job = {**JOB, "draw": True, "speed": 1}
+        assert scheduler.too_slow(job, {"pictures": {"alpha": 59.0, "beta": 50.0}})
+        assert not scheduler.too_slow(job, {"pictures": {"alpha": 65.0, "server": 3.0}})
+        assert not scheduler.too_slow({**job, "draw": False}, {"pictures": {"alpha": 3.0}})
+        assert scheduler.too_slow({**job, "speed": 4}, {"kept up": False})
+        record = rec("x", "done")
+        for n in (1, 2, 3):
+            s.again_slow(record["job"]["id"], record)
+            record = s.queue.get(f"x-s{n}", record)
+        assert sorted(k for k in s.queue if k.startswith("x")) == ["x", "x-s1", "x-s2"]
+        assert s.queue["x-s2"]["state"] == "queued" and s.queue["x-s2"]["name"] == "x-slow1-slow2" \
+            or s.queue["x-s2"]["name"].endswith("-slow2")
+
+
+def test_review_points():
+    """A bot that was left outside or dropped out fails its fight; campaign once keeps
+    where records go; two writers of the campaign's settings lose nothing."""
+    said = "[bot] Bot: in game\n[bot] Bot2: in game\n"
+    assert bot_fight.flew(said, 2) == 2 and bot_fight.flew(said, 4) == 2
+    assert bot_fight.flew(said + "[bot] Bot2: closed: server full\n", 2) == 1
+    with tempfile.TemporaryDirectory() as t:
+        path = os.path.join(t, "campaign.json")
+        wire.write_json(path, {"n": 0})
+
+        def add():
+            for _ in range(20):
+                with wire.locked(path):
+                    n = wire.read_json(path)["n"]
+                    time.sleep(0.001)
+                    wire.write_json(path, {"n": n + 1})
+
+        threads = [threading.Thread(target=add) for _ in range(4)]
+        for x in threads:
+            x.start()
+        for x in threads:
+            x.join()
+        assert wire.read_json(path) == {"n": 80} and not os.path.exists(path + ".lock")
+        config = {}
+        args = argparse.Namespace(what="once", out=os.path.join(t, "records"), build="b",
+                                  hosts=["barn"])
+        farm.set_campaign(args, config, {"programs": "p"})
+        assert config["out"] == os.path.abspath(args.out)
+        assert config["hosts"]["barn"]["once"] == {"name": "b", "programs": "p"}
+
+
+def test_drawing_rule():
+    """A proven scene is not drawn without a reason; one not proven is drawn three times
+    a server, and the rest waits until it is."""
+    with tempfile.TemporaryDirectory() as t:
+        s = scheduler.Farm(os.path.join(t, "s"))
+        wire.write_json(s.path("lists.json"), t)
+        with open(os.path.join(t, "undrawn-scenes"), "w", encoding="utf-8") as f:
+            f.write("drain\n")
+
+        def rec(name, scene, server="ours", **more):
+            job = {**JOB, "id": name, "draw": True, "scene": scene, "server": server}
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "a", "owner": "o",
+                             "priority": 0, "group": None, "state": "queued",
+                             "worker": None, "rc": None, "note": "", "submitted": 0, **more}
+
+        rec("p", "drain")
+        rec("w", "drain", **{"drawn why": "proof"})
+        for n in range(5):
+            rec(f"u{n}", "controls")
+        rec("o", "controls", "stock")
+        assert s.drawing_rule()
+        drawn = {k: (v["job"]["draw"], bool(v.get("held"))) for k, v in s.queue.items()}
+        assert drawn["p"] == (False, False) and s.queue["p"]["pin"] is None
+        assert drawn["w"] == (True, False) and drawn["o"] == (True, False)
+        assert [drawn[f"u{n}"] for n in range(5)] == [(True, False)] * 3 + [(False, True)] * 2
+        assert s.next_for("a", (False,))["job"]["id"] == "p", "what waits is not given out"
+        s.queue["u0"]["state"] = "failed"       # its flight is another's to take
+        s.drawing_rule()
+        assert s.queue["u3"]["job"]["draw"] and not s.queue["u3"]["held"]
+        with open(os.path.join(t, "undrawn-scenes"), "a", encoding="utf-8") as f:
+            f.write("controls\n")
+        s.drawing_rule()
+        assert all(not v["job"]["draw"] and not v.get("held") for k, v in s.queue.items()
+                   if k[0] == "u" and v["state"] == "queued")
+
+
+def test_client_checks():
+    """A client check is data: a tool and its words from a list, flown undrawn by a
+    worker that knows them, with a second lab for the third client."""
+    with tempfile.TemporaryDirectory() as t:
+        marks = {"programs": "a" * 64, "tools": "b" * 64, "game": "c" * 64}
+        records = farm.make_check_jobs("p", ["seats race", "roster names x y z",
+                                             "host ports"], 1, t, marks, "one")
+        assert [x["name"] for x in records[:2]] == ["p1-seats-race-stock",
+                                                    "p1-seats-race-ours"]
+        assert records[0]["group"] == records[1]["group"] and records[0]["third"]
+        assert records[-1]["pin"] == "this-pc" and records[0]["pin"] is None
+        job = records[0]["job"]
+        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"draw": True},
+                      {"scene": "seats"}, {"mark": "roster names x y"}):
+            assert raises(wire.check_job, {**job, **wrong}), wrong
+        assert wire.check_words("roster names x y z") == ("stock_roster.py",
+                                                          ["--names", "x,y,z"])
+        assert wire.check_words("roster waiting") == ("stock_roster.py", ["--waiting"])
+        assert wire.check_words("host states") == ("stock_host.py", ["--scene", "states"])
+        assert wire.check_words("seats halfway after 20") == (
+            "stock_seats.py", ["--scene", "halfway", "--after", "20"])
+        assert wire.check_words("join 2") == ("stock_join.py",
+                                              ["--mission", "2", "--minimize"])
+        for mark in ("seats middle", "seats twice after 0", "seats race after 120"):
+            wire.check_job({**job, "mark": mark})
+        for mark in ("seats race after 121", "join 4", "join"):
+            assert raises(wire.check_job, {**job, "mark": mark}), mark
+        s = scheduler.Farm(os.path.join(t, "s"))
+        for n, record in enumerate(records):
+            s.queue[str(n)] = {**record, "state": "queued", "priority": 0, "worker": None,
+                               "job": {**record["job"], "id": str(n)}}
+        s.machines["a"] = {"third": True}
+        assert s.next_for("a", (False,)) is None, "a worker that does not know them"
+        s.machines["a"]["checks"] = True
+        assert s.next_for("a", (False,))["job"]["mark"] == "seats race"
+
+
+def test_old_queue_and_alarm():
+    """An old queue's jobs have no runner and are still polled past; a poll that fails for
+    everybody, or nothing answered while work waits, is an alarm that goes again."""
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, "s"))
+        old = {k: v for k, v in {**JOB, "draw": True}.items() if k != "runner"}
+        wire.write_json(os.path.join(t, "s", "queue.json"), {
+            name: {"job": {**old, "id": name}, "name": name, "out": t, "pin": None,
+                   "owner": "o", "priority": 0, "group": None, "state": state,
+                   "worker": None, "rc": None, "note": "", "submitted": 0}
+            for name, state in (("d", "done"), ("q", "queued"))})
+        wire.write_json(os.path.join(t, "s", "lists.json"), t)
+        with open(os.path.join(t, "undrawn-scenes"), "w", encoding="utf-8") as f:
+            f.write("drain\n")
+        s = scheduler.Farm(os.path.join(t, "s"), lambda x: None)
+        s.take_in()
+        s.status()
+        assert s.queue["q"]["job"]["runner"] == "scene"
+        s.watch()
+        path = s.path("ALARM.txt")
+        assert not os.path.exists(path)
+        s.watch(s.answered + scheduler.QUIET + 1)
+        assert os.path.exists(path) and s.status()["alarm"]
+        s.watch()
+        assert not os.path.exists(path)
+        s.broken, s.fault = scheduler.BROKEN, "a: KeyError('runner')"
+        s.watch()
+        assert "KeyError" in s.alarm and "ALARM" in report.alarm_line(s.folder)
+
+
+def test_third_client():
+    """A scene whose third player joins while the second is there gets a second lab for
+    the seat, and goes only to a machine that says it can."""
+    with Round() as r:
+        scenes = {"three": [{"version": 1, "steps": [{"do": "join Gamma"}]}]}
+        r.marks["tools"] = r.farm.store.add({"tools/stock_controls.py": RUNNER.encode(),
+                                             "docs/validation/scenes.json":
+                                             wire.canonical(scenes)})
+        out = os.path.join(r.tmp, "out")
+        text = json.dumps(scenes["three"][0], sort_keys=True).encode()
+        job = {**JOB, **r.marks, "id": "g-0", "scene": "three", "server": "ours",
+               "other": "client", "mark": f"three 1 {wire.sha(text)[:8]}"}
+        farm.hand_in(r.state, [{"job": job, "name": "g0", "out": out, "pin": None,
+                                "owner": "g", "priority": 0, "group": None, "third": True}])
+        folder, _ = r.join()
+        r.farm.poll("kitchen", {"free": 1, "running": []})
+        assert r.farm.queue["g-0"]["state"] == "queued", "it says nothing of a third client"
+        w = worker.Worker(folder)
+        assert r.until(w, lambda q: q.get("g-0", {}).get("state") == "done"), r.queue()
+        argv = wire.read_json(os.path.join(out, "g0", "run.json"))["argv"]
+        lab = argv[argv.index("--third") + 1]
+        assert lab.endswith("stock-lab140") and os.path.isdir(os.path.join(lab, "client"))
 
 
 def main():

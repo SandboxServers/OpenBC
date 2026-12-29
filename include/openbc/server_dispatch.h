@@ -28,6 +28,10 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           const char *child_type);
 
+/* Set what is left of a system of a player's ship, as the original's scripts can,
+ * and tell the clients as of damage. For the lab's orders. */
+void bc_set_condition(int slot, int hp_index, f32 value);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
@@ -74,8 +78,8 @@ void bc_tractor_hold_step(int slot, f32 dt);
 
 /* Torpedo callbacks for bc_torpedo_tick() -- defined in server_dispatch.c,
  * called from the main loop's simulation tick. */
-void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
-                    void *user_data);
+f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                   void *user_data);
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,

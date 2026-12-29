@@ -87,6 +87,8 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     if (ss->damage_radius_factor <= 0.0f) ss->damage_radius_factor = BC_PHASER_HIT_RADIUS;
     ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
     copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
+    const json_value_t *cooldown = json_get(obj, "cooldown_time");
+    ss->cooldown_time = cooldown ? (f32)json_number(cooldown) : BC_DEFAULT_COOLDOWN;
 
     /* Orientation */
     ss->forward = read_vec3(json_get(obj, "forward"));
@@ -101,6 +103,7 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->max_ready = json_int(json_get(obj, "max_ready"));
     ss->immediate_delay = (f32)json_number(json_get(obj, "immediate_delay"));
     ss->direction = read_vec3(json_get(obj, "direction"));
+    ss->right = read_vec3(json_get(obj, "right"));
 
     /* Tractor */
     ss->normal_power = (f32)json_number(json_get(obj, "normal_power"));
@@ -149,7 +152,7 @@ static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
         size_t at = 0, len = strlen(text);
         for (int i = 0; i < layer; i++) {
             int cell = z * layer + i;
-            if (cell % 64 == 0) h->points_before[cell / 64] = (u16)n;
+            if (cell % 64 == 0) h->points_before[cell / 64] = (u32)n;
             if (!((h->filled[cell / 8] >> (cell % 8)) & 1)) continue;
             if (at + 3 > len || n >= BC_HULL_MAX_POINTS) return false;
             int across = hex_digit(text[at]), forward = hex_digit(text[at + 1]);
@@ -339,6 +342,24 @@ static void load_engine(bc_ship_class_t *ship, const json_value_t *obj, int slot
  * list from start_index, and start_index counts top-level systems only, so an
  * extra or missing entry here shifts every later value onto the wrong system.
  * Checked against captured stock packets in tests/test_stock_vectors.c. */
+/* Does a part end up among its own parts? A mod can write that; what goes through
+ * a part's parts would then never end. */
+static bool parts_loop(const bc_ship_class_t *ship)
+{
+    for (int i = 0; i < ship->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+        int at = i, steps = 0;
+        while (at >= 0 && at < ship->subsystem_count && at < BC_MAX_SUBSYSTEMS) {
+            if (steps++ >= ship->subsystem_count) {
+                fprintf(stderr, "ship_data: '%s' system '%s' is a part of itself\n",
+                        ship->name, ship->subsystems[i].name);
+                return true;
+            }
+            at = ship->subsystems[at].parent_idx;
+        }
+    }
+    return false;
+}
+
 static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *arr)
 {
     bc_ss_list_t *sl = &ship->ser_list;
@@ -472,6 +493,13 @@ static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "torpedo_types"), types, BC_MAX_AMMO_TYPES);
     for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
         ship->torpedo_types[i] = (u8)types[i];
+
+    /* A slot the list leaves out holds none; without a list nothing is known. */
+    const json_value_t *store = json_get(obj, "torpedo_store");
+    f32 carried[BC_MAX_AMMO_TYPES] = { 0.0f };
+    read_float_array(store, carried, BC_MAX_AMMO_TYPES);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
+        ship->torpedo_store[i] = store ? (i32)carried[i] : -1;
 }
 
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
@@ -479,6 +507,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
@@ -486,6 +515,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
+    ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
     ship->max_accel = (f32)json_number(json_get(obj, "max_accel"));
     ship->max_angular_accel = (f32)json_number(json_get(obj, "max_angular_accel"));
@@ -493,6 +523,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
@@ -528,7 +559,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->main_conduit_capacity = (f32)json_number(json_get(obj, "main_conduit_capacity"));
     ship->backup_conduit_capacity = (f32)json_number(json_get(obj, "backup_conduit_capacity"));
 
-    return true;
+    return !parts_loop(ship);
 }
 
 static bool load_projectile(bc_projectile_def_t *proj, const json_value_t *obj)
@@ -595,7 +626,10 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
         if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(root); return false; }
         reg->ship_count = (int)n;
         for (size_t i = 0; i < n; i++) {
-            load_ship(&reg->ships[i], json_array_get(ships, i));
+            if (!load_ship(&reg->ships[i], json_array_get(ships, i))) {
+                json_free(root);
+                return false;
+            }
         }
     }
 
@@ -621,6 +655,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
@@ -628,6 +663,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
+    ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
     ship->max_accel = (f32)json_number(json_get(obj, "max_accel"));
     ship->max_angular_accel = (f32)json_number(json_get(obj, "max_angular_accel"));
@@ -635,6 +671,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_hp"), ship->shield_hp, BC_MAX_SHIELD_FACINGS);
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
+    ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
@@ -703,6 +740,11 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             } else {
                 ship->ser_list.total_hp_slots = ship->subsystem_count;
                 ship->ser_list.reactor_entry_idx = -1;
+            }
+
+            if (parts_loop(ship)) {
+                json_free(manifest);
+                return false;
             }
 
             /* hull.json */

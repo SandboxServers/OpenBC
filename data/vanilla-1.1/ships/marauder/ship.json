@@ -1,6 +1,7 @@
 {
   "name": "Marauder",
   "species_id": 9,
+  "data_checksum": 59454,
   "faction": "Ferengi",
   "hull_hp": 9000.0,
   "radius": 2.5753,
@@ -27,6 +28,7 @@
     4.0
   ],
   "phasers_single": true,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 0,
@@ -35,5 +37,6 @@
   "tractor_beams": 2,
   "max_repair_points": 36.0,
   "num_repair_teams": 4,
+  "torpedo_store": [],
   "sensor_range": 2000.0
 }

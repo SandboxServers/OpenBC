@@ -27,10 +27,12 @@ Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
 import csv
+import functools
 import glob
 import hashlib
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -137,7 +139,54 @@ def closure_problems(checks, closures, exists):
     return out
 
 
-def problems(checks, runs, exists=os.path.exists, closures=()):
+# What a reader who does not know the project cannot use: file and folder names
+JARGON = re.compile(r"\.(py|c|h|cpp|md|csv|tsv|json|log|exe|txt|cfg|ini)\b|\\|fights-|\w/\w+\.")
+SUMMARY_LENGTH = 200
+
+
+def summary_problems(check, ids):
+    """What is wrong with a check's summary: the plain words a person reads first."""
+    name, summary = check["id"], field(check, "summary").strip()
+    if not summary:
+        return [] if check["status"] == "Open" else [f"{name}: {check['status']} needs a summary"]
+    out = []
+    if len(summary) > SUMMARY_LENGTH:
+        out.append(f"{name}: a summary is at most {SUMMARY_LENGTH} letters")
+    if JARGON.search(summary) or any(re.search(rf"\b{re.escape(i)}\b", summary) for i in ids):
+        out.append(f"{name}: a summary names no check, file or folder")
+    return out
+
+
+# Runs from this day on say which commit of ours they were flown with
+COMMIT_FROM = "2026-12-29"
+
+
+def git(*words):
+    try:
+        return subprocess.run(["git", "-C", ROOT, *words], capture_output=True, text=True)
+    except OSError:
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def is_commit(word):
+    """Is this a commit here? A copy without git or without its history cannot say,
+    and takes the word for it."""
+    shallow = git("rev-parse", "--is-shallow-repository")
+    if not shallow or shallow.returncode or shallow.stdout.strip() != "false":
+        return True
+    return git("cat-file", "-e", word + "^{commit}").returncode == 0
+
+
+def names_no_commit(run, commit):
+    """Does a run that has to name our commit fail to? One of the original alone says
+    "none" for our build."""
+    build = field(run, "openbc_build").strip()
+    return (field(run, "date") >= COMMIT_FROM and not build.startswith("none")
+            and not any(commit(w) for w in re.findall(r"\b[0-9a-f]{7,40}\b", build)))
+
+
+def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit):
     """What is wrong with the records, one line each."""
     out = []
     ids = collections.Counter(c["id"] for c in checks)
@@ -155,6 +204,8 @@ def problems(checks, runs, exists=os.path.exists, closures=()):
             out.append(f"{name}: unknown status {r['status']!r}")
         if not r["evidence"].strip() or not r["openbc_build"].strip():
             out.append(f"{name}: needs its evidence and the build it was made with")
+        if names_no_commit(r, commit):
+            out.append(f"{name}: its openbc_build names no commit of ours")
         if not r["mission"].strip() or not r["system"].strip():
             out.append(f"{name}: needs its mission and map")
         elif "," in r["system"] and r["status"] in ("Matched", "Different"):
@@ -195,6 +246,7 @@ def problems(checks, runs, exists=os.path.exists, closures=()):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
+        out += summary_problems(c, {other["id"] for other in checks})
         # A pair that differed counts against the others like it.
         most = max((len(pairs) for alike, pairs in matched[c["id"]].items()
                     if alike not in differed[c["id"]]
@@ -380,7 +432,9 @@ def source_digest(reference, source):
         if not some:
             return None
         texts += some
-    squeezed = " ".join(" ".join(texts).split())
+    # White space counts only inside quotes.
+    squeezed = "".join(part if i % 2 else re.sub(r"\s+", " ", part)
+                       for i, part in enumerate(re.split(f"({LITERAL})", " ".join(texts)))).strip()
     return hashlib.sha256(squeezed.encode("latin-1")).hexdigest()[:12]
 
 

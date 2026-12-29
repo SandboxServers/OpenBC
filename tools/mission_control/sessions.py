@@ -134,9 +134,26 @@ def status_file(path):
         out = {'at': os.path.getmtime(path)}
     except OSError:
         return None
-    for key in ('now', 'next', 'waiting for'):
+    for key in ('now', 'next'):
         m = re.search(r'(?im)^\W*' + key + r'\s*:\s*(.*)$', text)
-        out[key.replace(' ', '_')] = short(m[1], 300) if m else ''
+        out[key] = short(m[1], 300) if m else ''
+    out['waits'] = waits_of(re.findall(r'(?im)^\W*waiting for\s*:[ \t]*(.*)$', text),
+                            [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(os.path.dirname(path), '*.md'))])
+    out['waiting_for'] = short('; '.join(f'{w["on"]}: {w["what"]}' if w['on'] else w['what'] for w in out['waits']), 300)
+    return out
+
+
+def waits_of(said, streams):
+    """The "waiting for" lines -> [{on, what}]; on is a stream, "owner", or "" where the
+    line names nobody in the agreed form, which is then not guessed at."""
+    out = []
+    for line in said:
+        line = line.strip()
+        if re.fullmatch(r'(?i)(nothing|nobody|none|-)?\.?', line):
+            continue
+        m = re.match(r'([\w-]+)\s*:\s*(.+)', line)
+        known = m and m[1].lower() in {s.lower() for s in streams} | {'owner'}
+        out.append({'on': m[1].lower() if known else '', 'what': short(m[2] if known else line, 200)})
     return out
 
 
@@ -229,7 +246,8 @@ class Sessions:
             'started': (d.get('startedAt') or 0) / 1000,
             'last': max(t.last, wrote, *[s.last for s in subs], 0), 'agents': agents, 'model': t.model,
             'file': note,
-            'for_owner': bool(note and re.search(rf'(?i)\b({owner})\b', note['waiting_for'])),
+            'for_owner': bool(note and any(w['on'] == 'owner' or not w['on'] and re.search(rf'(?i)\b({owner})\b', w['what'])
+                                           for w in note['waits'])),
             'doing': t.doing, 'said': t.said, 'report': t.report, 'prompt': t.prompt,
             'ask': {'at': ask[0], 'text': ask[1]} if ask else None,
             'tokens': tokens, 'tokens_hour': hour,

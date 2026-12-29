@@ -4,6 +4,18 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "openbc/opcodes.h"
+
+/* What a number may be, on the command line and in server.toml alike. The original
+ * offers fixed choices for these, so a wrong one is refused and not rounded. A round's
+ * limit is -1 for none, else what fits the byte clients are told it in, 255 meaning
+ * none there. */
+#define OBC_PORT_MAX        65535
+#define OBC_SEATS_MAX       BC_MAX_PLAYERS      /* one of them the server's own */
+#define OBC_SYSTEM_MAX      9
+#define OBC_ROUND_LIMIT_MAX 254
+#define OBC_RESTART_MAX     86400
+
 /* Maximum counts for array fields in obc_server_cfg_t. */
 #define OBC_CFG_MODULES_MAX    16
 #define OBC_CFG_MASTERS_MAX    16
@@ -75,6 +87,17 @@ typedef struct {
     char mod_packs[OBC_CFG_MOD_PACKS_MAX][256];
     int  mod_pack_count;
 
+    /* [telemetry]: off while address is empty, see docs/telemetry/README.md */
+    char telemetry_address[256];  /* file:<path> or http://<host>:<port> */
+    char telemetry_user[64];
+    char telemetry_password[256];
+    char telemetry_key[128];      /* names and addresses are hashed with it */
+    char telemetry_run[128];
+    char telemetry_machine[64];
+    char telemetry_scene[64];
+    char telemetry_build[64];
+    bool telemetry_personal;      /* names, addresses and message bytes as they are */
+
     /* [gamespy] */
     bool gamespy_enabled;
     bool lan_discovery;
@@ -87,6 +110,8 @@ typedef struct {
     /* [[modules]] */
     obc_module_cfg_t modules[OBC_CFG_MODULES_MAX];
     int              module_count;
+
+    bool refused;             /* a file was given that may not be run with */
 } obc_server_cfg_t;
 
 /*
@@ -102,7 +127,8 @@ void obc_config_defaults(obc_server_cfg_t *cfg);
  * Returns true on success.
  * Returns false (silently) if the file cannot be opened — the file is
  * optional; a missing server.toml is not an error.
- * Returns false (with stderr message) if TOML parsing fails.
+ * Returns false (with stderr message) if the file cannot be read or parsed, or holds
+ * a number that is not allowed; cfg->refused is then set and nothing should start.
  */
 bool obc_config_load(const char *path, obc_server_cfg_t *cfg);
 
@@ -111,7 +137,7 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg);
  * Useful for unit tests and embedded configuration.
  * Fields present in src override cfg; absent fields are left untouched.
  *
- * Returns true on success, false on parse failure.
+ * Returns true on success, false on parse failure or a number that is not allowed.
  */
 bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg);
 

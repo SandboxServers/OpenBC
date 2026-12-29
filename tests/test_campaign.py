@@ -136,6 +136,28 @@ def refused_left_out():
         return [r["pair"] for r in rows(path)] == ["b"]
 
 
+def a_stop_ends_the_wait_without_flying():
+    """Stopped while a lab is taken: nothing is flown over the games there."""
+    import campaign as module
+
+    class Args:
+        farm, labs_root = None, "nowhere"
+
+    who = Campaign.__new__(Campaign)
+    who.a, who.stopping = Args(), lambda: "campaign.stop is there"
+    flew = []
+    real = module.free, module.subprocess.run
+    module.free = lambda lab: False
+    module.subprocess.run = lambda *a, **k: flew.append(a)
+    try:
+        who.fly(3, "ram", 1, "ours", "c1-ram")
+        return False
+    except RuntimeError as refusal:
+        return "not flown" in str(refusal) and not flew
+    finally:
+        module.free, module.subprocess.run = real
+
+
 def farm_needs_no_labs():
     """With --farm a flight's lab is its worker's: no lab of this PC is looked at."""
     import campaign as module
@@ -240,6 +262,13 @@ def breaking_off_is_at_full_speed():
     return deeds == ["tow 1"] * long_run.TOW + ["tow 0"] and not watcher.towing
 
 
+def a_server_nobody_can_watch_is_not_called_frozen():
+    long_ago, now = 0.0, stock_fight.FROZEN + 1.0
+    return (stock_fight.stalled(True, now, long_ago)
+            and not stock_fight.stalled(True, stock_fight.FROZEN, long_ago)
+            and not stock_fight.stalled(False, 3600.0, long_ago))
+
+
 def only_a_shut_in_machine_runs_without_the_launcher():
     """A route out, or routes that cannot be read, and the answer is no."""
     head = "Iface\tDestination\tGateway\n"
@@ -299,7 +328,13 @@ def a_slow_repair_is_seen():
                   row(0, "gear", "Cap1", "tractor=1/1 target=Cap2")]
                  + [row(t, "parts", "100", "1", f"*|{40 + 0.3 * t:.2f},*|") for t in range(9)]
                  + [row(9, "gear", "Cap1", "tractor=1/0")])
-    return count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    ok = count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    # up to whole ("*") is a repair too, and a look may come in several rows
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0")]
+                 + [row(t, "parts", "100", last, text) for t, value in ((0, "98.00"), (1, "*"))
+                    for last, text in (("0", "*,*|"), ("0", f"{value}|"), ("1", "*|"))])
+    return ok and count.n["repairs"] == 1
 
 
 def a_battery_is_run_empty_under_the_cloak():
@@ -361,6 +396,21 @@ def a_change_of_sides_is_seen():
     return count.n["team_changes"] == 1
 
 
+def a_seat_that_never_got_in_is_seen():
+    class Done:
+        def poll(self):
+            return 1
+
+    with tempfile.TemporaryDirectory() as folder:
+        said = os.path.join(folder, "seat.out")
+        with open(said, "w", encoding="ascii") as f:
+            f.write("Cap8: refused\n")
+        refused = long_run.in_game(Done(), said)
+        with open(said, "a", encoding="ascii") as f:
+            f.write("Cap8: in game\n")
+        return not refused and long_run.in_game(Done(), said)
+
+
 def every_kind_of_session_comes_up_and_pairs():
     host = "somebody"
     seen, pairs = set(), {}
@@ -412,16 +462,20 @@ def main():
             ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
             ("refused pairs are left out", refused_left_out()),
             ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
+            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
             ("a client that fails to start gives its fight slot back",
              failed_start_gives_back_its_slot()),
             ("breaking off is at full speed", breaking_off_is_at_full_speed()),
             ("no launcher only where nothing gets out",
              only_a_shut_in_machine_runs_without_the_launcher()),
             ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
+            ("no freeze watch without the launcher",
+             a_server_nobody_can_watch_is_not_called_frozen()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)

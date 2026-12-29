@@ -48,6 +48,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                          # noqa: E402
 import stock_lab                                          # noqa: E402
 from soak import ROOT, SEATS, memory, players               # noqa: E402
 from stock_controls import close_all                        # noqa: E402
@@ -89,6 +90,19 @@ def run_out(said):
     cloak with a little left, and it then stays there."""
     levels = said.split()
     return len(levels) == 2 and levels[1].isdigit() and int(levels[1]) < EMPTY
+
+
+def in_game(process, out, seconds=60.0):
+    """Whether a bot said it got in, before it ended or the time was up."""
+    until = time.time() + seconds
+    while True:
+        ended = process.poll() is not None      # read after: its last words count
+        with open(out, encoding="utf-8", errors="replace") as f:
+            if ": in game" in f.read():
+                return True
+        if ended or time.time() >= until:
+            return False
+        time.sleep(0.2)
 
 
 def base_seen(log):
@@ -228,7 +242,7 @@ class Original:
                       frags=-1, survey=0)
         orders["mission"] = getattr(a, "mission", "Mission1")
         kept = dict(os.environ)
-        if a.bare:
+        if getattr(a, "bare", False):     # wreck_rejoin.py has no such option
             # Drawn, the clocks its own, the pilot only as far as starting the game. The
             # launcher stays: its DLL then only keeps the game's packets on this PC.
             os.environ.pop("OPENBC_NO_DRAW", None)
@@ -486,8 +500,16 @@ def run(a):
     chance = random.Random(a.seed)
 
     def program(name, out, *options):
+        # data/telemetry.on among the programs: see bot_fight.telemetry_sink
+        sink, secret = bot_fight.telemetry_sink(
+            a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl.zst"))
+        if sink:
+            options = (*options, *sink, "--telemetry-run", bot_fight.run_name(a.out),
+                       "--telemetry-scene", "campaign", "--telemetry-build",
+                       os.path.basename(os.path.normpath(a.bin)), "--telemetry-personal")
         with open(path(out), "w", encoding="utf-8") as f:
             return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
+                                    env=dict(os.environ, **secret),
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
     if a.original:
@@ -611,12 +633,9 @@ def run(a):
     try:
         if a.quiet:
             seat_quiet()
-            until = time.time() + 60
-            while time.time() < until and quiet[0].poll() is None:
-                with open(quiet[1], encoding="utf-8", errors="replace") as f:
-                    if ": in game" in f.read():
-                        break
-                time.sleep(0.2)
+            if not in_game(*quiet):     # the seat order is the point: no run without it
+                raise RuntimeError("the quiet seat did not get in")
+            due = [time.time() + 1 + a.apart * i for i in range(captains)]
         if a.watch:
             watcher = Watcher(a, path)
             if a.original:

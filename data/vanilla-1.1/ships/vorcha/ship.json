@@ -1,6 +1,7 @@
 {
   "name": "Vorcha",
   "species_id": 7,
+  "data_checksum": 3855,
   "faction": "Klingon",
   "hull_hp": 18000.0,
   "radius": 3.2368,
@@ -27,6 +28,7 @@
     2.0
   ],
   "phasers_single": true,
+  "pulses_single": false,
   "can_cloak": true,
   "has_tractor": true,
   "torpedo_tubes": 3,
@@ -39,5 +41,9 @@
   "torpedo_types": [
     6,
     2
+  ],
+  "torpedo_store": [
+    200,
+    80
   ]
 }

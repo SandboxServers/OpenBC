@@ -46,6 +46,7 @@ typedef struct {
                                      * their projectile's */
     u8      weapon_id;
     char    projectile[32]; /* what a pulse weapon fires, by script name */
+    f32     cooldown_time;  /* seconds between a pulse weapon's shots */
 
     /* Phaser/pulse orientation */
     bc_vec3_t forward;
@@ -61,6 +62,7 @@ typedef struct {
     i32     max_ready;
     f32     immediate_delay;
     bc_vec3_t direction;
+    bc_vec3_t right;        /* its arc's sideways axis; zero = the data names none */
 
     /* Tractor beam */
     f32     normal_power;
@@ -106,13 +108,15 @@ typedef struct {
     int reactor_entry_idx;                    /* which entry is the reactor (-1 if none) */
 } bc_ss_list_t;
 
+#define BC_DEFAULT_COOLDOWN 0.3f   /* the game's, for a cannon that names none */
+
 #define BC_PULSE_DAMAGE 0.5f    /* a pulse does half its script's damage in a game */
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
 #define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
-#define BC_HULL_MAX_POINTS (1 << 15)
+#define BC_HULL_MAX_POINTS (1 << 17)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -123,7 +127,7 @@ typedef struct {
      * cells before each 64. None if points is 0. */
     int       points;
     u16       point[BC_HULL_MAX_POINTS];
-    u16       points_before[BC_HULL_MAX_CELLS / 64 + 1];
+    u32       points_before[BC_HULL_MAX_CELLS / 64 + 1];
     /* The box the shield bubble is made from, the collision model's on the original:
      * measured apart, as parts too thin for the survey of the hull reach past it */
     bool      has_shield_box;
@@ -139,11 +143,13 @@ typedef struct {
 typedef struct {
     char    name[32];
     u16     species_id;
+    u16     data_checksum;     /* what a stock client sends of these figures; 0: unknown */
     bool    server_only;       /* no player may choose it: the server flies it */
     char    faction[32];
     f32     hull_hp;
     f32     mass;
     f32     rotational_inertia;
+    f32     sensor_range;      /* the hardpoints' BaseSensorRange; 0 if not known */
     f32     max_speed;
     f32     max_accel;
     f32     max_angular_accel;
@@ -151,6 +157,7 @@ typedef struct {
     f32     shield_hp[BC_MAX_SHIELD_FACINGS];
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
     bool    phasers_single;         /* one bank fires at a time */
+    bool    pulses_single;          /* one cannon a weapon update */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;
@@ -158,6 +165,7 @@ typedef struct {
     u8      pulse_weapons;
     u8      tractor_beams;
     u8      torpedo_types[BC_MAX_AMMO_TYPES]; /* net_type_id per slot, 0 = not known */
+    i32     torpedo_store[BC_MAX_AMMO_TYPES]; /* carried per slot, -1 = not known */
     f32     max_repair_points;
     i32     num_repair_teams;
     f32     damage_radius_multiplier;  /* 1.0 = normal, 0.0 = immune */

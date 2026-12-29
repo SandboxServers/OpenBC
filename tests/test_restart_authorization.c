@@ -7,7 +7,7 @@
 
 #include <string.h>
 
-#define RESTART_PORT   29882
+#define RESTART_PORT   29832
 #define MANIFEST_PATH  "tests/fixtures/manifest.json"
 #define GAME_DIR       "tests/fixtures/"
 

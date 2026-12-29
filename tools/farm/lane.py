@@ -92,7 +92,8 @@ class SchedulerLane:
                 self.save_queue()
             else:
                 mine = True
-        build = config.get("build")
+        # once: for its next session only; a host's own build goes before the campaign's
+        build = host.get("once") or host.get("build") or config.get("build")
         if mine or not said.get("free campaign") or not host.get("on") or not build \
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
@@ -113,7 +114,15 @@ class SchedulerLane:
             "state": "leased", "worker": worker, "heard": now, "started": int(now),
             "lost": 0, "had": [worker], "rc": None, "note": "", "submitted": int(now)}
         self.save_queue()
-        self.log(f"{job['id']}: session {number} goes to {worker}")
+        if "once" in host:      # read anew: farm.py may have written it since
+            path = self.path("campaign.json")
+            with wire.locked(path):
+                now_set = wire.read_json(path, {})
+                theirs = now_set.get("hosts", {}).get(worker, {})
+                if theirs.get("once") == host["once"]:
+                    del theirs["once"]
+                    wire.write_json(path, now_set)
+        self.log(f"{job['id']}: session {number} of {build['name']} goes to {worker}")
         return [wire.for_worker(job, said["fields"])], end
 
     def campaign_may(self, worker, now):
@@ -183,10 +192,18 @@ class WorkerLane:
                         {"rc": rc, "note": note, "tries": tries})
 
     def campaign_port(self):
-        """The lane's own port, or the next one up that nothing holds: see Worker.take_port."""
+        """The lane's own port, or the next one up that nothing holds and no fight was given:
+        noted in the fights' table, under their lock, see Worker.take_port. None free: no
+        session."""
         from worker import port_free
-        return next((p for p in range(PORT, PORT + 10) if port_free(p) and port_free(p + 500)),
-                    PORT)
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != "campaign"}
+            port = next((p for p in range(PORT, PORT + 10)
+                         if p not in taken and port_free(p) and port_free(p + 500)), None)
+            if port is None:
+                raise OSError(f"no port from {PORT} to {PORT + 9} is free")
+            self.ports["campaign"] = port
+            return port
 
     def fly_campaign(self, job, stop, end):
         """One session, for hours. stop: the worker ends; end: the session is to."""
@@ -222,6 +239,8 @@ class WorkerLane:
             note = f"{type(error).__name__}: {error}"[:300]
         finally:
             self.live.pop(ident, None)
+            with self.counting:
+                self.ports.pop("campaign", None)
         if rc != 0:
             note = f"broken off: {note or 'it ended with ' + str(rc)}"[:400]
         self.campaign_close(ident, rc, note, began)

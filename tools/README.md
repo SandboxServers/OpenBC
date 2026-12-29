@@ -31,11 +31,21 @@ Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 
 **Known limitation:** files whose length is not a multiple of 4 get a wrong low byte, because how a stock client hashes the last 1-3 bytes is not known yet. `generate` warns when that happens; a server using such a manifest refuses players. `verify` lists differences of that kind as `UNSURE` and does not count them as mismatches. `manifests/vanilla-1.1.json` is correct because its values come from a stock client's own answers. Do not regenerate it with this tool.
 
+## roster_table.py
+
+The standing sweep over all ships: `python tools/roster_table.py --original RUN... --before
+RUN... --after RUN...` takes runs of the scenes roster1 to roster4 (the original's, ours
+on the last batch, ours on the new one, three of each) and says for every ship whether
+the new build is better, the same, worse or mixed. It exits 1 if any is worse or mixed.
+`-v` lists the new differences.
+
 ## script_values.py
 
 `python tools/script_values.py <bc-scripts-dir>` runs each hardpoint script against a
 stand-in App and holds our ship data against every value the script set on a system it
-registers. It exits 1 if anything differs. Run it after changing ship data.
+registers. A system a script registers that our data lacks is a difference too (ship-level
+properties and places aside; names must be the game's own). It exits 1 if
+anything differs. Run it after changing ship data.
 
 ## scrape_bc.py
 
@@ -120,6 +130,16 @@ messages arrive in the order sent. Recipients that are not who was in the game a
 counted with the runs they are in. `--since` leaves out recordings of ours older than a
 fix, `--skip` a scene by name. A recording can lack a packet its reader got, so a few
 misses on both sides are the tap's.
+Over the campaign's sessions (those that kept packet captures), as data:
+
+```bash
+python tools/campaign_audit.py B:/openbc/farm/campaign --state B:/openbc/message-audit/campaign
+```
+
+Each session is read once; `findings.json` in the state folder says where the messages of
+the two servers differ and which of that is new (exit 1 then). With sessions of one server
+only there is nothing to compare and it says so.
+
 ## Ship and weapon sweeps
 
 Scenes `roster1` to `roster4` take the fifteen ships the original's menu offers, one after

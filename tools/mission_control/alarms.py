@@ -74,8 +74,17 @@ def of_machines(snap, now):
         yield alarm('broken', 'scheduler', 'The scheduler has stopped writing',
                     f'its status is {ago(now - farm["written"])} old; no machine gets work', farm['written'], 'fleet')
         return                  # what it says of the machines is as old
+    silent = [now - m['heard'] for m in farm['machines']]
+    hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
+    if hush:
+        said = farm.get('refused')
+        said = f'; its last error: {said["said"]}' if said and now - said['at'] < 300 else ''
+        yield alarm('broken', 'handsout', 'The scheduler hands out nothing',
+                    f'it runs, but no machine has had an answer for {ago(min(silent))}{said}', now - min(silent), 'fleet')
     for m in farm['machines']:
         name = m['name']
+        if hush:
+            continue
         if now - m['heard'] > 180:
             yield alarm('broken', f'lost:{name}', f'{name} is not heard from',
                         f'last word {ago(now - m["heard"])} ago', m['heard'], 'fleet')
@@ -144,9 +153,41 @@ def of_telemetry(snap, now):
     if t['full']:
         yield alarm('broken', 'telemetry:stopped', 'The telemetry store takes no more rows',
                     'flights run on, but what they tell is lost', 0, 'fleet')
+    elif t['over_cap']:
+        yield alarm('broken', 'telemetry:cap', 'The telemetry store is over its ceiling',
+                    'and has no old detail left to drop', 0, 'telemetry')
+    elif t['hours_left'] is not None and t['hours_left'] < 24:
+        yield alarm('broken', 'telemetry:room', f'The telemetry store is full in {t["hours_left"]:.0f} hours',
+                    'at the pace of the last six hours', 0, 'telemetry')
     elif t['cap_bytes'] and t['ours_bytes'] > 0.9 * t['cap_bytes']:
         yield alarm('watch', 'telemetry:full', f'The telemetry store is {100 * t["ours_bytes"] / t["cap_bytes"]:.0f} % full',
                     'at the ceiling it stops taking rows', 0, 'fleet')
+
+
+def of_sending(snap, now):
+    t = snap.get('sending') or {}
+    if t.get('damaged'):
+        yield alarm('broken', 'sending:kept', f'{t["damaged"]} of {t["kept"]} kept flights have lost rows in the store',
+                    'they were kept as evidence', 0, 'telemetry')
+    senders = [p for r in t.get('runs', []) for p in r['senders']]
+    silent = [p for p in senders if p['state'] == 'silent' and now - p['last'] < 3600]
+    if silent:
+        yield alarm('watch', 'sending:silent', f'{len(silent)} programs stopped sending without an end',
+                    ', '.join(sorted({p['run'] for p in silent})[:3]), min(p['last'] for p in silent), 'telemetry')
+    late = {r['run'] for r in t.get('runs', []) if now - r['last'] < 3600}
+    losing = [x for x in t.get('lost', []) if x['run'] in late and (x['share'] or 0) > 0.05]    # less may be on its way
+    if losing:
+        runs = sorted({x['run'] for x in losing})
+        yield alarm('watch', 'sending:lost', f'Telemetry of {len(runs)} flight{"s" if len(runs) > 1 else ""} of the last hour is not all in the store',
+                    f'up to {100 * max(x["share"] for x in losing):.0f} % of the rows wait in a file or are lost: ' + ', '.join(runs[:3]), 0, 'telemetry')
+    ahead = [p for p in senders if p['state'] == 'clock']
+    if ahead:
+        yield alarm('watch', 'sending:clock', f'A clock runs {ago(max(p["ahead"] for p in ahead))} ahead of the store',
+                    ', '.join(sorted({p['run'] for p in ahead})[:3]) + ': its times cannot be set beside the others', 0, 'telemetry')
+    full = [p for p in senders if p['state'] == 'sending' and p['buffer'] > 0.8]
+    if full:
+        yield alarm('watch', 'sending:buffer', f'{len(full)} programs are about to lose telemetry',
+                    'their buffers are over 80 % full', 0, 'telemetry')
 
 
 def of_code(snap, now):
@@ -159,6 +200,13 @@ def of_code(snap, now):
         if failed:
             yield alarm('broken', f'main:{c["sha"]}', f'main is broken at {c["sha"]}',
                         ', '.join(failed[:3]), c['at'], 'builds')
+    for c in (snap.get('clashes') or {}).get('pairs', []):
+        if c['live']:
+            a, b = c['branches']
+            names = [f['name'] for f in c['functions']]
+            yield alarm('watch', f'clash:{a}:{b}', f'{a} and {b} change the same '
+                        + ('function' if len(names) == 1 else f'{len(names)} functions'),
+                        ', '.join(names[:4]) + (' and more' if len(names) > 4 else ''), 0, 'code')
     lanes = snap.get('lanes') or {}
     for h in lanes.get('held', []):
         if h['who'] and now - h['since'] > 2400:
@@ -173,7 +221,7 @@ def of_code(snap, now):
 def look(snap, now=None):
     now = now or time.time()
     out = []
-    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_code):
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_sending, of_code):
         try:
             out.extend(part(snap, now))
         except Exception as e:          # one part wrong must not silence the others

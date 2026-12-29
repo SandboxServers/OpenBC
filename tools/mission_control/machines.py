@@ -3,10 +3,11 @@ load."""
 import glob
 import json
 import os
+import re
 import shutil
 import time
 
-from .flights import number, read_json, read_text
+from .flights import ended_jobs, next_up, read_json, read_text
 
 
 def counted(live):
@@ -16,6 +17,22 @@ def counted(live):
         if key in out and not isinstance(out[key], (int, float)):
             del out[key]
     return out
+
+
+def refusal(folder):
+    """The last thing the scheduler refused, from the end of its log: when, and the error. None if the
+    last lines tell of none."""
+    try:
+        with open(os.path.join(folder, 'scheduler.log'), 'rb') as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 8000))
+            lines = f.read().decode('utf-8', 'replace').splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        m = re.match(r'(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?:refused|will try again)[^:]*: (.+)', line)
+        if m:
+            return {'at': time.mktime(time.strptime(m[1], '%Y-%m-%d %H:%M:%S')), 'said': m[2][:200]}
+    return None
 
 
 def farm(config):
@@ -32,18 +49,19 @@ def farm(config):
     for name, m in sorted(d.get('machines', {}).items()):
         info = m.get('info') or {}
         mine = [j for j in d.get('jobs', []) if j.get('machine') == name]
-        day = [j for j in mine if (j.get('ended') or 0) > now - 86400 and j.get('runner') != 'campaign']
+        day = [j for j in ended_jobs(mine) if j['ended'] > now - 86400]
         hour = [j for j in day if j['ended'] > now - 3600]
         sessions = [j for j in mine if j.get('runner') == 'campaign']
         live = next((j for j in sessions if j['state'] == 'leased'), None)
         ended = sorted((j for j in sessions if j.get('ended')), key=lambda j: j['ended'])
+        waiting = next_up(mine, info.get('slots'))
         machines.append({
             'name': name, 'heard': m.get('heard', 0), 'cpus': info.get('cpus'),
             'memory_mb': info.get('memory free mb'), 'disk_gb': info.get('disk free gb'),
             'slots': info.get('slots'), 'paused': info.get('paused'),
             'by_hand': m.get('paused by hand'), 'waits': m.get('waits', ''), 'system': info.get('system', ''),
             'uptime_h': info.get('uptime h'),
-            'flying': sum(j['state'] == 'leased' and j.get('runner') != 'campaign' for j in mine),
+            'flying': sum(j['state'] == 'leased' and j.get('runner') != 'campaign' for j in mine) - len(waiting), 'next': len(waiting),
             'done_hour': sum(j['state'] == 'done' for j in hour), 'failed_hour': sum(j['state'] == 'failed' for j in hour),
             'done_day': sum(j['state'] == 'done' for j in day), 'failed_day': sum(j['state'] == 'failed' for j in day),
             'trusted': sorted(k for k, v in (m.get('qualified') or {}).items() if v),
@@ -56,9 +74,24 @@ def farm(config):
     for j in jobs:
         if j.get('state') == 'queued':
             builds[j.get('owner') or '?'] = builds.get(j.get('owner') or '?', 0) + 1
-    return {'written': d.get('written', 0), 'machines': machines, 'queued_by': builds,
+    return {'written': d.get('written', 0), 'machines': machines, 'refused': refusal(config.farm), 'queued_by': builds,
             'queued': sum(j['state'] == 'queued' for j in jobs),
             'campaign_build': (campaign.get('build') or {}).get('name', '')}
+
+
+def pairs_of(text):
+    """(pairs, how many were refused) of campaign.tsv, as its own reader has them
+    (rows() of tools/campaign.py): each part of the file by the column names above it, and
+    without the pairs a "# refused" line takes back."""
+    said = [line.split('\t') for line in text.split('\n')]
+    refused = {p[1] for p in said if p[0] == '# refused' and len(p) > 1}
+    head, rows = [], []
+    for p in said:
+        if p[0] == 'start':
+            head = p
+        elif len(p) > 1 and not p[0].startswith('#'):
+            rows.append(dict(zip(head, p)))
+    return [r for r in rows if r.get('pair') not in refused], len(refused)
 
 
 def campaign(config, ps):
@@ -67,25 +100,24 @@ def campaign(config, ps):
     out = {'held': os.path.exists(os.path.join(config.shared, 'campaign.stop')),
            'alive': ps.get(state.get('pid'), {}).get('name', '').startswith('python'),
            'at': state.get('at', 0), 'pairs': state.get('pairs', 0), 'last': state.get('last', ''),
-           'stopped': state.get('stopped'), 'verdicts': {}, 'day': [], 'different': []}
-    try:
-        with open(os.path.join(config.shared, 'campaign.tsv'), encoding='utf-8', errors='replace') as f:
-            head = f.readline().rstrip('\n').split('\t')
-            rows = [dict(zip(head, line.rstrip('\n').split('\t'))) for line in f]
-    except OSError:
-        return out
-    now = time.time()
+           'stopped': state.get('stopped'), 'verdicts': {}, 'verdicts_all': {}, 'counted': 0, 'refused': 0,
+           'day': [], 'different': []}
+    rows, out['refused'] = pairs_of(read_text(os.path.join(config.shared, 'campaign.tsv')))
+    out['counted'], now = len(rows), time.time()
     for r in rows:
-        v = r.get('verdict', '')
-        out['verdicts'][v] = out['verdicts'].get(v, 0) + 1
-    for r in rows:
+        for key, column in (('verdicts', 'verdict'), ('verdicts_all', 'verdict_all')):
+            v = r.get(column) or ''
+            if v:
+                out[key][v] = out[key].get(v, 0) + 1
         try:
             start = float(r['start'])
         except (KeyError, ValueError):
             continue
+        # What all runs of the original say goes before what one of them said.
+        verdict = r.get('verdict_all') or r.get('verdict', '')
         if now - start < 86400:
-            out['day'].append([start, r.get('verdict', '')])
-        if r.get('verdict') == 'DIFFERENT':
+            out['day'].append([start, verdict])
+        if verdict == 'DIFFERENT':
             out['different'].append({'at': start, 'pair': r.get('pair'), 'scene': r.get('scene'),
                                      'code': r.get('code'), 'what': r.get('unusual', '')})
     out['different'] = sorted(out['different'], key=lambda r: -r['at'])[:40]

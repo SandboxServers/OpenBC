@@ -1,6 +1,7 @@
 {
   "name": "Ambassador",
   "species_id": 2,
+  "data_checksum": 62018,
   "faction": "Federation",
   "hull_hp": 13000.0,
   "radius": 3.3439,
@@ -27,6 +28,7 @@
     8.0
   ],
   "phasers_single": true,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 4,
@@ -38,5 +40,8 @@
   "sensor_range": 1500.0,
   "torpedo_types": [
     2
+  ],
+  "torpedo_store": [
+    300
   ]
 }

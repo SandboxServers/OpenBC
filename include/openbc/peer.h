@@ -18,6 +18,10 @@
  * to go is REFUSED until he does.
  */
 
+/* A game says up to 32 letters of a name, and a duplicate gets a digit more; the
+ * original passes all of them on. */
+#define BC_PLAYER_NAME_SIZE 34
+
 typedef enum {
     PEER_EMPTY,               /* Slot is available */
     PEER_CONNECTING,          /* Connection handshake in progress */
@@ -56,9 +60,11 @@ typedef struct {
     u32               connect_time;    /* GetTickCount() when peer connected */
     u32               connect_key;     /* The client's random number for this attempt */
     u32               state_time;      /* When it began to wait, or was refused */
-    char                name[32];        /* Player name */
+    char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
-    u8                  keepalive_data[64]; /* Cached client keepalive payload for echo */
+    /* The client's identity message, to tell the others: 8 bytes, then the name,
+     * two bytes a letter, with its end. */
+    u8                  keepalive_data[8 + 2 * BC_PLAYER_NAME_SIZE];
     int                 keepalive_len;     /* Length of cached keepalive (0 = none) */
     u8                  spawn_payload[512]; /* Cached ObjCreateTeam for late-join forwarding */
     int                 spawn_len;         /* 0 = no ship spawned yet */
@@ -82,6 +88,8 @@ typedef struct {
     /* Respawn */
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */
     int                 respawn_class;  /* Ship class for respawn (-1 = none) */
+    u32       state_sent_ms;        /* when the game's state was last sent */
+    u16       data_checksum_seen;   /* the last its ship sent, to log it once */
 } bc_peer_t;
 
 typedef struct {

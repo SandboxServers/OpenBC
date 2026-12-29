@@ -27,7 +27,7 @@
         "repair_complexity": 2.0
       },
       {
-        "name": "Starboard Impulse",
+        "name": "Star Impulse",
         "part": 11,
         "max_condition": 1400.0,
         "position": [
@@ -51,7 +51,7 @@
     "normal_power": 75,
     "children": [
       {
-        "name": "Warp Drive",
+        "name": "Warp",
         "part": 12,
         "max_condition": 3000.0,
         "position": [

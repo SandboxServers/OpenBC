@@ -5,8 +5,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_files import (CHANGES, EXTRA_FROM, changed, differences, sent,  # noqa: E402
-                         settled)
+from stock_files import (ANSWERED, CHANGES, EXTRA_FROM, changed, differences,  # noqa: E402
+                         sent, settled)
 
 done = []
 
@@ -70,6 +70,27 @@ def comparing():
           differences(run, {**run, "changed said": [[1.0, "told", "Other"]]}))
 
 
+def answering():
+    run = {what: [] for what in ANSWERED}
+    run.update({"change": "longer", "answer": "Cancel", "shown": True,
+                "dialog": [["shown", "OK/Cancel"]], "file written": False,
+                "shown again": True, "sent": {"kinds": {"0x25": 1}},
+                "browser": {"numplayers": "1", "player_0": "Alpha"},
+                "browser again": {"numplayers": "1", "player_0": "Alpha"}})
+    check("two answered runs alike", differences(dict(run), dict(run)) == [])
+    check("one wrote the file", differences(run, {**run, "file written": True}))
+    for what in ("change", "dialog", "file written", "again said"):
+        less = {k: v for k, v in run.items() if k != what}
+        check(f"{what} gone from both is not passed", differences(less, dict(less)))
+    none = {**run, "shown": False}
+    check("no box on either side is not passed", differences(none, dict(none)))
+    gone = {**run, "shown again": False, "again said": []}
+    check("nothing on either side of coming again is not passed",
+          differences(gone, dict(gone)))
+    flew = {**gone, "again said": [[1.0, "state", "flying"]]}
+    check("one who came again and flew is", differences(flew, dict(flew)) == [])
+
+
 def sending():
     wire = [(5.0, "S>C", "127.0.0.3", True, b"\x22\x01\x00a"),
             (6.0, "S>C", "127.0.0.3", True, b"\x22\x01\x00a"),
@@ -93,6 +114,7 @@ def ending():
 changes()
 ending()
 comparing()
+answering()
 sending()
 print(f"{sum(done)}/{len(done)} passed")
 sys.exit(0 if all(done) else 1)

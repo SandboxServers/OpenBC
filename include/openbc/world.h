@@ -58,6 +58,9 @@ int  bc_world_sources(const bc_world_t *world);
 bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *ship,
                    const bc_ship_class_t *cls, f32 *shields, f32 *hull);
 
+/* Does a ship of this radius at pos reach into a nebula? */
+bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+
 /* Is a planet or a sun in the way of a phaser? A bank does not fire then. */
 bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);
 

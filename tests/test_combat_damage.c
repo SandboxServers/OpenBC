@@ -322,7 +322,11 @@ TEST(hulls_can_be_traced)
         known++;
         const bc_hull_shape_t *h = &cls->hull;
         bc_vec3_t mid = bc_vec3_scale(bc_vec3_add(h->low, h->high), 0.5f), at;
-        /* Lines from well outside the ship: the starbase is some 300 units tall. */
+        /* Lines from well outside the ship: the starbase is some 300 units tall. They go
+         * a little ahead of the ship's origin and off the line between two cells: the
+         * Akira has openings in its middle, on the original too. */
+        mid = (bc_vec3_t){ 0.02f * (h->high.x - h->low.x), 0.1f * (h->high.y - h->low.y),
+                           0.0f };
         bc_vec3_t above = { mid.x, mid.y, h->high.z + 50.0f };
         bc_vec3_t below = { mid.x, mid.y, h->low.z - 50.0f };
         f32 wide = h->high.y - h->low.y + 50.0f;
@@ -388,7 +392,7 @@ TEST(shots_stop_at_the_hull)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, 60.0f }, { aim.x, aim.y, aim.z - 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));    /* from above */
     ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
     ASSERT(ship.subsystem_hp[sensors] == cls->subsystems[sensors].max_condition);
@@ -418,7 +422,7 @@ TEST(hits_count_with_their_full_strength)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
 
     /* No shields, hull and system hurt: the points count the hit once. */
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
@@ -472,7 +476,7 @@ TEST(damage_left_over_hits_again)
     ship.subsystem_hp[sensors] = 30.0f;
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] == 0.0f);
     ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
@@ -490,30 +494,46 @@ TEST(the_last_blow_counts_whole)
     ship.subsystem_hp[core] = 550.0f;
     bc_vec3_t aim = cls->subsystems[core].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       1400.0f, 0.2f, true };
+                       1400.0f, 0.2f, true, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(!ship.alive);
     ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
 }
 
-/* Through a weak shield, a torpedo still has its second hit at the hull; a beam not. */
+/* Through a weak shield, a torpedo that reaches the hull a step later still has its
+ * second hit there; one that reaches it in the same step has not, and a beam never. */
 TEST(damage_left_over_behind_a_shield)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
     int sensors = part_named(cls, "Sensor Array");
     bc_vec3_t aim = cls->subsystems[sensors].position;
-    for (int torpedo = 0; torpedo < 2; torpedo++) {
+    for (int torpedo = 0; torpedo < 3; torpedo++) {    /* beam, torpedo, one in two steps */
         bc_ship_state_t ship;
         bc_hits_t hits;
         bare_galaxy(&ship, cls);
         for (int i = 0; i < 6; i++) ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
         ship.subsystem_hp[sensors] = 30.0f;
         bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                           1000.0f, 0.6f, torpedo != 0 };
+                           1000.0f, 0.6f, torpedo != 0, false };
+        if (torpedo == 2) {
+            /* The step ends between the bubble and the hull */
+            bc_vec3_t at;
+            ASSERT(bc_shield_trace(cls, shot.from, shot.to, &at) >= 0);
+            shot.to = (bc_vec3_t){ at.x, at.y, at.z + 0.01f };
+            ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+            ASSERT(hits.shields == 1000.0f && hits.hull == 0.0f);
+            ASSERT(fabsf(hits.flies_on - 360.0f) < 0.5f);
+            ASSERT(ship.subsystem_hp[sensors] == 30.0f);
+            shot.from = shot.to;
+            shot.to = (bc_vec3_t){ aim.x, aim.y, 10.0f };
+            shot.damage_radius *= hits.flies_on / shot.damage;
+            shot.damage = hits.flies_on;
+        }
         ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
-        ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
-        printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);
-        ASSERT(fabsf(hits.hull - (torpedo ? 360.0f + 330.0f : 360.0f)) < 0.5f);
+        ASSERT(torpedo == 2 || hits.shields == 1000.0f);
+        ASSERT(ship.subsystem_hp[sensors] == 0.0f);
+        printf("    %d: hull %.0f\n", torpedo, hits.hull);
+        ASSERT(fabsf(hits.hull - (torpedo == 2 ? 360.0f + 330.0f : 360.0f)) < 0.5f);
     }
 }
 
@@ -539,6 +559,56 @@ TEST(hits_between_two_charges_bleed_alike)
 
 /* Where shots of a stock server met the shields of a Sovereign that sat still: points
  * in its own frame, from astern. */
+/* Letting go of several banks, only the first one's last damage meets the shields. */
+TEST(past_the_first_bank_a_release_goes_through_the_shields)
+{
+    bc_ship_state_t ship;
+    memset(&ship, 0, sizeof(ship));
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ship.phaser_firing[2] = true;
+    ship.phaser_lit[2] = 1.0f;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ship.phaser_firing[3] = ship.phaser_firing[5] = true;
+    ship.phaser_lit[3] = ship.phaser_lit[5] = 1.0f;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+
+    /* A beam still charging up is not the first: the one after it meets the shields. */
+    ship.phaser_lit[2] = 0.1f;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 1 << 5);
+
+    /* One gone past them hurts the hull and leaves every facing as it was. */
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    bc_hits_t hits;
+    for (int past = 0; past < 2; past++) {
+        bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+        bc_vec3_t aim = cls->subsystems[part_named(cls, "Warp Core")].position;
+        bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                           100.0f, 0.15f, false, past != 0 };
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT((ship.hull_hp < cls->hull_hp) == (past != 0));
+        ASSERT((hits.facing < 0) == (past != 0));
+        if (past) {   /* met at the bubble, so the system inside keeps its health */
+            int core = part_named(cls, "Warp Core");
+            ASSERT(hits.at.z < aim.z - 0.5f);     /* the shot comes from below */
+            ASSERT(ship.subsystem_hp[core] == cls->subsystems[core].max_condition);
+        }
+    }
+    /* It ends where the beam does: on the hull, if the facing is down or the beam
+     * starts inside the bubble, though the bubble's far side lies further on. */
+    bc_vec3_t core = cls->subsystems[part_named(cls, "Warp Core")].position, hull_at;
+    bc_vec3_t from = { core.x, core.y, -60.0f }, to = { core.x, core.y, 10.0f };
+    ASSERT(bc_hull_trace(cls, from, to, &hull_at));
+    for (int inside = 0; inside < 2; inside++) {
+        bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+        bc_shot_t shot = { from, to, 100.0f, 0.15f, false, true };
+        if (inside) shot.from.z = hull_at.z - 0.2f;
+        else ship.shield_hp[bc_shield_side((bc_vec3_t){ 0.0f, 0.0f, -1.0f })] = 0.0f;
+        ASSERT(!inside || bc_shield_encloses(cls, shot.from));
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT(hits.facing < 0 && bc_vec3_dist(hits.at, hull_at) < 0.01f);
+    }
+}
+
 TEST(shields_are_where_the_original_has_them)
 {
     static const bc_vec3_t SEEN[] = {
@@ -729,6 +799,7 @@ TEST_MAIN_BEGIN()
     RUN(damage_left_over_behind_a_shield);
     RUN(hits_between_two_charges_bleed_alike);
     RUN(shields_are_where_the_original_has_them);
+    RUN(past_the_first_bank_a_release_goes_through_the_shields);
     RUN(sides_as_near_as_each_other_are_taken_in_order);
     RUN(a_facing_at_a_tenth_stops_shots_in_and_not_out);
     RUN(a_freighters_systems_have_the_clients_numbers);

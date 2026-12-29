@@ -34,6 +34,8 @@
 #                 so that no new ship appears on the wreck of the last one
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
+#   senses=1      on a flying client: how far its sensors reach and what they see of
+#                 every other ship, once a second
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -50,9 +52,9 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws", "apart",
-         "shots")
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
+         "join", "collisions", "draws", "apart", "dialog",
+         "shots", "senses")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -158,17 +160,71 @@ def Told():
         Log("told", sNew)
 
 
+# What the file last said, apart from the orders in force: the pilot takes some back.
+g_dFile = {}
+g_sPressed = ""                         # the "dialog" already pressed
+
+
 def ReadOrders():
-    global g_dOrders
+    global g_dOrders, g_dFile, g_sPressed
     App.g_kConfigMapping.LoadConfigFile("orders.cfg")
     dNew = {}
     for sWord in WORDS:
         if App.g_kConfigMapping.HasValue("Pilot Orders", sWord):
             dNew[sWord] = App.g_kConfigMapping.GetStringValue("Pilot Orders", sWord)
-    if dNew != g_dOrders:
-        g_dOrders = dNew
+    if dNew != g_dFile:
+        g_dFile = dNew
+        g_dOrders = dNew.copy()
+        if dNew.get("dialog", "") != g_sPressed:
+            g_sPressed = ""             # changed or gone: it may be pressed again
+        else:
+            g_dOrders["dialog"] = ""
         Log("orders", dNew)
         TryAct()
+
+
+# A question in a box over the menus, as the one before a host's file is taken: report
+# its buttons, and press the one the order "dialog" names.
+g_sDialog = ""
+
+
+def Buttons(pPane, lFound):
+    for i in range(pPane.GetNumChildren()):
+        pChild = pPane.GetNthChild(i)
+        pButton = App.STButton_Cast(pChild)
+        if pButton is not None and not App.IsNull(pButton):
+            kName = App.TGString()
+            pButton.GetName(kName)
+            lFound.append((kName.GetCString(), pButton))
+            continue
+        pInner = App.TGPane_Cast(pChild)
+        if pInner is not None and not App.IsNull(pInner):
+            Buttons(pInner, lFound)
+
+
+def Dialog():
+    global g_sDialog, g_sPressed
+    pTop = App.TopWindow_GetTopWindow()
+    if pTop is None or App.IsNull(pTop):
+        return
+    pWindow = App.ModalDialogWindow_Cast(pTop.FindMainWindow(App.MWT_MODAL_DIALOG))
+    if pWindow is None or App.IsNull(pWindow) or not pWindow.IsVisible():
+        g_sDialog = ""
+        return
+    lFound = []
+    Buttons(pWindow, lFound)
+    sNew = string.join(map(lambda t: t[0], lFound), "/")
+    if sNew != g_sDialog:
+        g_sDialog = sNew
+        Log("dialog", "shown", sNew)
+    sWant = string.lower(Order("dialog", ""))
+    for sName, pButton in lFound:
+        if sWant and string.lower(sName) == sWant:
+            Log("dialog", "pressed", sName)
+            g_sPressed = g_dOrders["dialog"]
+            g_dOrders["dialog"] = ""
+            pButton.SendActivationEvent()
+            return
 
 
 def Order(sName, sDefault):
@@ -292,6 +348,7 @@ def Tick(pObject, pEvent):
 # searched unless LAN is chosen, or the game would ask a server on the internet.
 g_iJoin = 0
 g_iWait = 0
+g_iSettle = 20                          # ticks of a tenth of a second between presses
 
 
 def Joined(sStep, sWhat=""):
@@ -333,7 +390,7 @@ def Listed(pMenus):
 def Join():
     global g_iWait
     g_iWait = g_iWait + 1
-    if g_iWait < 20:                    # two seconds for the menu to settle
+    if g_iWait < g_iSettle:             # for the menu to settle
         return
     import MainMenu.mainmenu
     import Multiplayer.MultiplayerMenus
@@ -434,6 +491,7 @@ def Pilot():
     try:
         Link()
         Told()
+        Dialog()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()
@@ -514,6 +572,8 @@ def Pilot():
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
+    if Order("senses", "") == "1" and g_iTicks % 10 == 0:
+        Senses(pShip)
     if Order("shots", "") == "1":
         Shots(pShip)
     Fly(pShip)
@@ -638,6 +698,17 @@ def Hit(pObject, pEvent):
     except:
         Error()
     pObject.CallNextHandler(pEvent)
+
+
+# trace=1, with often=1: every step, what the lines above do not say often enough.
+# power: game-time name main-battery backup-battery power-output power-dispensed
+def Power(pShip):
+    pPower = pShip.GetPowerSubsystem()
+    if pPower is None or App.IsNull(pPower):
+        return
+    Log("power", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
+        "%.1f" % pPower.GetMainBatteryPower(), "%.1f" % pPower.GetBackupBatteryPower(),
+        "%.1f" % pPower.GetPowerOutput(), "%.1f" % pPower.GetPowerDispensed())
 
 
 # Make one of each ship, outside the game's world, and measure it. One a tick.
@@ -881,6 +952,9 @@ def Cells(pShip, lLow, lHigh, iZ, iPart, lFound):
     return string.join(lOut, "")
 
 
+MARGIN = 0.001             # around the box found for a ship
+
+
 def Shapes():
     global g_lShape, g_vFrom, g_vTo
     import Multiplayer.SpeciesToShip
@@ -917,6 +991,10 @@ def Shapes():
             if g_lShape[3] == RAYS:
                 g_lShape[2:4] = [iStep + 1, 0]
         elif iStep == 6:
+            # A flat face at the very edge would lie just outside the grid and be
+            # in no cell of it: the Shuttle's nose was lost so.
+            for i in range(6):
+                lBox[i] = lBox[i] + MARGIN
             Log("box", iShip, "%.4f %.4f %.4f" % (-lBox[1], -lBox[3], -lBox[5]),
                 "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
             g_lShape[2:4] = [7, 0]
@@ -1096,6 +1174,24 @@ def Ships(pShip):
     return lShips
 
 
+# With the order "senses": the sensors' range, then for each other ship in the set its
+# name, how far it is, and whether it is visible, near, far and known to them.
+def Senses(pShip):
+    pSensors = pShip.GetSensorSubsystem()
+    if pSensors is None or App.IsNull(pSensors):
+        return
+    Log("senses", pShip.GetName(), "%.1f" % pSensors.GetSensorRange())
+    vAt = pShip.GetWorldLocation()
+    for pOther in Ships(pShip):
+        if pOther.GetObjID() == pShip.GetObjID():
+            continue
+        v = pOther.GetWorldLocation()
+        x, y, z = v.x - vAt.x, v.y - vAt.y, v.z - vAt.z
+        Log("sensed", pOther.GetName(), "%.1f" % ((x * x + y * y + z * z) ** 0.5),
+            pSensors.IsObjectVisible(pOther), pSensors.IsObjectNear(pOther),
+            pSensors.IsObjectFar(pOther), pSensors.IsObjectKnown(pOther))
+
+
 # With the order "banks", what each phaser bank of a ship is doing: its charge,
 # and whether it can fire and does.
 def Banks(pShip):
@@ -1262,7 +1358,19 @@ def Face(pShip, pOther):
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "rejoin":
+        # Out to the main menu as the results screen's Okay button goes, and in again
+        # through the menus, in the same game, half a second a press: the server is to
+        # be asked again within a few seconds.
+        import Multiplayer.MultiplayerMenus
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 0
+        g_iWait = 0
+        if lArgs:                       # seconds more at the menu before the first press
+            g_iWait = -int(10 * string.atof(lArgs[0]))
+        g_iSettle = 5
+        return "sent"
     if sWhat in ("chat", "teamchat"):
         kStream = App.TGBufferStream()
         kStream.OpenBuffer(256)
@@ -1520,6 +1628,8 @@ def Report():
     Players()
     for pOther in Ships(pShip):
         Gear(pOther)
+        if Order("trace", "") == "1":
+            Power(pOther)
         if Order("banks", "0") == "1":
             Banks(pOther)
         if not g_dMeasured.has_key(pOther.GetObjID()):

@@ -147,12 +147,15 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
+    telling = bool(a.bin) and os.path.exists(os.path.join(a.bin, "data", "telemetry.on"))
     hours, server = a.hours or hours, a.server or server
     mission, seed = kind(a.host, a.session)
     mission = a.mission or mission
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed,
              "mission": mission}
+    if telling:
+        facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
     # compare. One of our sessions in three leaves it to whoever takes it, to try our
     # server with a first seat that fires; those are not for the comparison.

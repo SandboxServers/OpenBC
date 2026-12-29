@@ -251,3 +251,142 @@ Grade: Source. No flight was made for this.
   an acceleration that holds through the step. Ours does so now
   (`a_follow_step_is_exact_for_a_held_acceleration`). The effect is below 0.2 units a
   second and no player would see it.
+
+## A late joiner and a damaged, cloaked ship (VIEW-05, 2026-12-28)
+
+Scene latehealth 1: Alpha, a Bird of Prey, takes hull and system damage and cloaks; Beta
+leaves and joins again; Alpha decloaks. Three runs on each server, original clients.
+
+- Every run of both: the rejoined game shows Alpha's hull (83.5 to 84.3 across runs) and
+  the two damaged systems as Alpha's own game does.
+- Scene version 1 compares nothing by step, so its MATCHED only said that every screen saw
+  the same over the whole run. The same flights were judged by version 2, which compares
+  hull, shields, systems and settings after the damage, the cloak and the return, and
+  demands the damage and the cloak: each of ours MATCHED the three of the original. A
+  newcomer's screen altered to another hull, or to no cloak, is reported.
+- Version 2 was changed once after a first judging: a reading 2 s after the torpedoes left
+  showed one hit or two on a screen, on either server, so values are compared only from
+  the end of the firing on.
+- The grader read a returner's systems from the game that had left, not from the one that
+  joined. Fixed in `stock_controls.py`.
+- Not covered: an observer far away, a join while the damage is still coming in, how old
+  the oldest part of the health cycle is.
+
+## Lost packets in bursts, damage and cloak (VIEW-06, 2026-12-28)
+
+Scene cloakdamage, 2 to 10 ms late, 10% lost in bursts of about 8, three runs a server
+(fights-world x1*, x2*).
+
+| Alpha's front shield after the torpedo volley | Original | Ours |
+|---|---|---|
+| on Alpha's screen | 58.8, 58.9, 86.3 | 72.7, 72.6, 72.6 |
+| on Beta's screen | 72.6, 58.9, 72.6 | 72.7, 100, 58.9 |
+
+- That volley is the one step graded as different: it counts the torpedoes whose launch
+  arrived, and ours lie inside the original's own range. Every run used the same seed of
+  the loss, so the three runs of a server are not independent draws.
+- Every other step, and what every screen saw over the whole run, matched: hull, systems,
+  cloak and position came right again after each loss.
+- Not flown: loss of one kind of update only, a silence of seconds, the recovery time.
+
+## Ships in wrong places over an hour (2026-12-28)
+
+`long_run_check.py` and `world_check.py` on two hour-long captain runs: ours w6-fix-r3
+(004b8b7, three-minute rounds) and the original o4 (no restarts). Episodes longer than 6 s
+that do not merely run into the record's end:
+
+| Seen | Ours | Original |
+|---|---|---|
+| position off, watcher against captain | 4 | 13 |
+| speed off, watcher against captain | 0 | 44 |
+| hull, shields, systems off, watcher against server | 0 | 14 |
+| two live ships of one player on the watcher | 18 | 0 |
+
+- The last row is the ship the stock restart leaves on a screen: each begins at a round
+  boundary (every 190 s), and 004b8b7 did not yet send the restart deletes. A 15-minute run
+  on f7a1955 with 4 restarts has none (long-restart).
+- The runs differ in restarts and captains' luck, so the other rows are not a measured
+  comparison; they show no kind of error ours has and the original lacks.
+
+## How often health is told to others (2026-12-28)
+
+- The original's host sets the health flag on every state update it sends
+  (`ShipClass::CreateUpdateMessage`), so health has the pace of the update itself
+  (`IsUpdateDue`): distance, the target of the viewer's ship, and over modems the number
+  of players. Ours does the same but for the target, and that is no difference: the
+  original's host does not learn a client's target either (only a client reports a change,
+  `MultiplayerGame::ChangedTargetHandler`, and names the one it had before; in a recorded
+  battle ships under fire from afar came as rarely as all others).
+- Tapped runs, per second and by distance apart (below 170, 228, 343 units, beyond): the
+  original told a viewer of another ship 10, 5.1, 2.0 and about 1.1 times (turns, bt1 and
+  bt2), of the own ship always 10, health on every one. Ramming runs, close all along: 10 on
+  both servers, own and other alike. A rate counted over a whole run is lower for a ship
+  that was not there all of it.
+- `a_server_keeps_these_rates` holds every update about another ship to carry health.
+- In close ramming the original sends a position offset with 65 % of its updates about
+  another ship and the speed with 79 %, ours 18 % and 22 %. A watcher's copy is no worse
+  for it: in contact (centres under 9 apart on the owners' screens) and the second after,
+  its distance from the owner's own place was, original (6 runs) and ours (18 runs, build
+  ce1ba55): median 0.95 and 0.92, nine in ten within 1.36 and 1.33, worst 2.60 and 2.53
+  (fights-combat fh*-rammed; rows ten a second, the owner's place taken between two rows).
+  Each run has one contact of about 10 s; harder or longer contact was not flown.
+- Hull after shield on the Kessok Heavy owner's screen (roster4, six tapped runs a server,
+  r4t): health goes out alike, the hull every 0.30 s on both. On the wire the hull was first
+  told 0.39 to 0.70 s after the facing shield's value reached half on the original, 0.40 to
+  0.43 s on ours (once 0.50 s before): at most one turn of the hull apart. The owner's screen
+  is sampled once a second there, so a lag read from it moves in whole seconds. Ours told the
+  first hull loss with the facing at 128 of 255, the original after the next step to 125;
+  whether that is when the damage is dealt is a question of damage, not of updates.
+
+## How far off a ship is told and seen (MOTION-04, 2026-12-29)
+
+`tools/motion_gap.py`, over recordings, no new flights. Two measures, each against the rows
+of the game that flies the ship, on the PC's clock, the same way for both servers:
+
+- **Told:** the position in each update the server sent a player about another ship, at the
+  moment it passed the tap. 81 runs of the original and 169 of ours with a moving ship.
+- **Seen:** where the watching player's game had the ship. 2,502 and 2,040 runs.
+
+The method itself is good to about 0.005 units: an owner's own reports lie on their rows
+to 0.003 (median), and the curve through rows a second apart misses rows ten times finer
+by 0.01 (95 of 100 under 0.21). No slowed line or clock is counted, nor the 6 s after a
+ship appears or the lab's pilot puts it somewhere else (both servers are still gliding
+there about 3 s later, which no game does).
+
+Units, median / 95 of 100 / worst, only scene and ship types that both servers flew, each
+weighted alike:
+
+| Told | Original | OpenBC |
+|---|---|---|
+| straight | 0.47 / 1.12 / 5 | 0.31 / 1.06 / 3 |
+| turning | 1.40 / 3.01 / 5 | 1.25 / 2.68 / 4 |
+| changing speed | 0.82 / 1.48 / 21 | 0.78 / 1.35 / 16 |
+| just stopped | 0.62 / 1.22 / 2 | 0.50 / 0.93 / 1 |
+| in contact | 0.50 / 0.88 / 2 | 0.49 / 0.84 / 1 |
+
+| Seen | Original | OpenBC |
+|---|---|---|
+| straight | 0.89 / 2.52 / 600 | 0.79 / 2.44 / 286 |
+| turning | 1.65 / 2.86 / 51 | 1.65 / 2.63 / 49 |
+| changing speed | 1.25 / 3.45 / 152 | 1.25 / 3.41 / 80 |
+| just stopped | 1.94 / 3.65 / 21 | 1.88 / 3.72 / 1359 |
+| in contact | 0.82 / 2.58 / 11 | 0.77 / 2.46 / 1364 |
+
+Told while turning, by ship (median / 95):
+
+| Ship | Original | OpenBC |
+|---|---|---|
+| Galaxy | 1.94 / 4.50 | 1.80 / 2.66 |
+| Sovereign | 1.48 / 3.29 | 1.35 / 3.05 |
+| Vor'cha | 1.22 / 1.96 | 0.96 / 1.84 |
+| Cardassian freighter | 0.51 / 0.61 | 0.48 / 0.57 |
+
+- A position is told 0.09 s behind the ship on the original and 0.07 s on ours (median,
+  moving; 95 of 100 within 0.36 and 0.35), and seen 0.24 s behind on both.
+- The largest "seen" numbers were not looked into one by one. A thrown new ship (above)
+  is one known source of them.
+- Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
+  tapped, so they are in "seen" only. Alone, three runs a server, turning: original 1.50 /
+  2.29, ours 1.21 / 1.54.
+- The runs of ours are of many builds. Not covered: a slow line, and where a shot lands on
+  a turning ship.
