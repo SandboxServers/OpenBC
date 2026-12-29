@@ -1538,7 +1538,7 @@ TEST(a_new_ship_reaches_a_player_who_is_not_ready)
     bot.hold_ready = true;
     bot.on_message = count_new_ships;
     CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
-    CHECK(bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr));
+    CHECK(at_server(&addr));
     CHECK(bot_client_open(&bot, &addr));
     for (u32 start = bc_ms_now(); !bot.set_up && bc_ms_now() - start < 5000; Sleep(5))
         bot_client_update(&bot, bc_ms_now());
