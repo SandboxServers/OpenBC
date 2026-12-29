@@ -335,6 +335,8 @@ def place(store, files, folder, shared=lambda rel: False):
             os.chmod(source, 0o444)
             os.link(source, target)
             continue
+        if os.path.exists(target) and sha_file(target) == mark:
+            continue            # it may be running, and cannot be written then
         shutil.copyfile(source, target)
 
 
