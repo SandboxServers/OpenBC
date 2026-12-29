@@ -15,6 +15,15 @@
 
 static char g_text[4 * 1024 * 1024];
 
+static void pause_ms(int ms)
+{
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    usleep((useconds_t)ms * 1000u);
+#endif
+}
+
 static void set_env(const char *name, const char *value)
 {
 #ifdef _WIN32
@@ -216,6 +225,24 @@ TEST(a_silent_store_fills_the_spool)
     remove("telemetry_spool.jsonl.zst");
 }
 
+/* A store that refuses for longer than it rests between tries, while rows keep coming:
+ * the ring does not fill, and every row is handed on, none dropped. */
+TEST(a_long_silent_store_loses_no_row)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "long" };
+    remove("telemetry_long.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_long.jsonl.zst");
+    ASSERT(bc_tel_start(&c));
+    for (int i = 0; i < 700; i++) {             /* 20,000 rows a second for 7 s and more */
+        for (int j = 0; j < 200; j++) TEL("row", -1, TEL_N("i", j));
+        pause_ms(10);
+    }
+    bc_tel_stop(30000);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    ASSERT_EQ_INT((int)bc_tel_dropped(), 0);
+    remove("telemetry_long.jsonl.zst");
+}
+
 TEST(a_password_stays_on_this_machine)
 {
     const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
@@ -293,6 +320,7 @@ TEST_MAIN_BEGIN()
     RUN(a_packed_file_is_whole_zstd_frames);
     RUN(a_full_disk_stops_the_file);
     RUN(a_silent_store_fills_the_spool);
+    RUN(a_long_silent_store_loses_no_row);
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);

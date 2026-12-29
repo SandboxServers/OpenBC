@@ -122,6 +122,8 @@ static u64  g_keep_free;        /* bytes the file's disk is left with */
 static FILE *g_spool;
 static bool g_spooling;         /* the store did not answer last time */
 static u32  g_spool_asked;
+static bool g_spool_said;       /* the warning was given: a paced store is often silent */
+static u64  g_spooled;          /* rows written to the spool in all */
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -741,10 +743,11 @@ static bool spool(const buf_t *b)
     if (g_file || !g_file_path[0]) return false;
     if (!g_spool) g_spool = fopen(g_file_path, "ab");
     if (!g_spool || !write_batch(g_spool, b, true)) return false;
-    if (!g_spooling) {
-        LOG_WARN("telemetry", "The store does not answer: telemetry goes to %s", g_file_path);
-        g_spooling = true;
-    }
+    if (!g_spool_said)
+        LOG_WARN("telemetry", "The store does not answer: until it does, telemetry goes to %s "
+                              "(said once)", g_file_path);
+    g_spool_said = g_spooling = true;
+    g_spooled += b->rows;
     g_spool_asked = bc_ms_now();
     return true;
 }
@@ -753,7 +756,7 @@ static bool deliver(const buf_t *b)
 {
     if (g_file) return write_batch(g_file, b, g_file_packed);
     if (!http_post(b)) return false;
-    if (g_spooling) LOG_INFO("telemetry", "The store answers again");
+    if (g_spooling) LOG_DEBUG("telemetry", "The store answers again");
     g_spooling = false;
     return true;
 }
@@ -819,12 +822,13 @@ static void *sender(void *unused)
             put_row_start(&b, bc_us_now(), 0, "telemetry.heartbeat");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu,\"ring\":%llu,\"ring_peak\":%llu,"
                      "\"ring_size\":%u,\"lag_ms\":%.3f,\"sent_rows\":%llu,\"sent_bytes\":%llu,"
-                     "\"seconds\":%.3f}}\n",
+                     "\"spooled_in_all\":%llu,\"seconds\":%.3f}}\n",
                  (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported,
                  (unsigned long long)(atomic_load(&g_head) - atomic_load(&g_tail)),
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
-                 (unsigned long long)sent_bytes, (now - beat) / 1000.0);
+                 (unsigned long long)sent_bytes, (unsigned long long)g_spooled,
+                 (now - beat) / 1000.0);
             if (whole(&b, at)) b.rows++;
             beat = now;
             lag_us = 0;
@@ -910,7 +914,8 @@ static bool this_machine(const char *host)
 
 static bool open_sink(const char *sink)
 {
-    g_file_broken = g_spooling = false;
+    g_file_broken = g_spooling = g_spool_said = false;
+    g_spooled = 0;
     const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
     g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
