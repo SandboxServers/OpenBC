@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node build.mjs && node courier.mjs && node licences.mjs",
-    "wasm": "clang --target=wasm32 -O2 -nostdlib -fvisibility=hidden -Wall -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o reef/sea.wasm reef/sea.c"
+    "wasm": "clang --target=wasm32 -O2 -nostdlib -fvisibility=hidden -Wall -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o reef/sea.wasm reef/sea.c && node stamp.mjs"
   },
   "dependencies": {
     "elm": "0.19.3-0",

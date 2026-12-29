@@ -4,6 +4,7 @@ Each alarm is shown both ways: the trouble raises it, and the same state without
 does not."""
 import contextlib
 import copy
+import hashlib
 import http.client
 import http.server
 import io
@@ -975,6 +976,27 @@ class Designs(unittest.TestCase):
             self.assertRegex(flights.read_text(os.path.join(self.HERE, name + '.js')), r'Design\.add\(["\'`]' + name)
         for name, _ in web.FILES.values():
             self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
+
+    def test_built_files_fit_their_sources(self):
+        """designs/stamp.mjs notes at every build what went in and what came out. Needs no Node."""
+        base = os.path.join(os.path.dirname(os.path.dirname(self.HERE)), 'designs')
+
+        def total(name):
+            with open(os.path.join(base, *name.split('/')), 'rb') as f:
+                data = f.read()
+            return hashlib.sha256(data if name.endswith('.wasm') else data.replace(b'\r', b'')).hexdigest()
+        with open(os.path.join(base, 'built.json'), encoding='utf-8') as f:
+            notes = json.load(f)
+        self.assertEqual(set(notes), {'arcana', 'courier', 'departures', 'orrery', 'reef', 'sea', 'studio'})
+        for name, note in notes.items():
+            now = hashlib.sha256(''.join(f'{f} {total(f)}\n' for f in note['files']).encode()).hexdigest()
+            again = f'{name}: run "npm run build" in tools/mission_control/designs (for sea "npm run wasm")'
+            self.assertEqual(now, note['from'], again)
+            self.assertEqual(total(note['built']), note['sum'], again)
+            if name != 'sea':
+                there = {f'{name}/{os.path.relpath(os.path.join(d, x), os.path.join(base, name))}'.replace(os.sep, '/')
+                         for d, inner, files in os.walk(os.path.join(base, name)) if 'elm-stuff' not in d for x in files}
+                self.assertEqual(there, {f for f in note['files'] if f.startswith(name + '/')}, again)
 
     def test_nothing_is_fetched_from_outside(self):
         for name in os.listdir(self.HERE):

@@ -210,7 +210,7 @@ story; `d` goes to the next one, and the browser remembers it. `?design=reef` op
 | The Courier | the front page of a newspaper, set anew every five seconds | Elm |
 | Orrery | sessions as worlds round a sun, flights as sparks, trouble as comets | Three.js, GLSL |
 | Reef | sessions as fish, machines as corals; trouble is a jellyfish | C in WebAssembly |
-| Arcana | nine cards drawn from the numbers; the one that wants most speaks | Lit |
+| Arcana | ten cards drawn from the numbers; the one that wants most speaks | Lit |
 | Studio | twelve hours as an arrangement, a track for each session | Solid, TypeScript |
 | in a terminal | a radar of the sessions, with flights and machines | Rust, ratatui |
 
@@ -218,6 +218,7 @@ Every design draws from the same `digest()` in `static/designs/frame.js`, which 
 what is not known is null and is said to be unknown. What it draws opens the sheet, with the
 same panels and buttons as the plain page.
 
+`designs/built.json` notes what each built file was made from; a test fails when one is out of date.
 The page needs no tools: what is built lies in `static/designs`, with the licences of the
 libraries in it. To change a design, change its source in `designs/`, then there:
 
