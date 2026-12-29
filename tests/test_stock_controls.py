@@ -53,6 +53,38 @@ def test_past_ghosts():
     assert "systems" not in ships[1]
 
 
+def test_past_returns():
+    """A returner's old row is read past; nothing else about a score is."""
+    def step(scores, players):
+        return {"alpha": {"scores": scores, "players": players}}
+
+    was = step("2:0,3:0 2:1,3:1 ", "2:Alpha,3:Beta")
+    gone = step("2:0,3:0 2:1,3:1 ", "2:Alpha")
+
+    def run(back, later=None):
+        return [copy.deepcopy(was), copy.deepcopy(gone), step(back, "2:Alpha,4:Beta"),
+                step(later or back, "2:Alpha,4:Beta")]
+
+    theirs = run("2:0,3:0,4:0 2:1,3:1,4:0 ", "2:0,3:0,4:0 2:1,3:1,4:1 ")
+    ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0", "2:0,3:0,4:0 2:1,3:1,4:2 4:0")
+    assert stock_controls.past_returns(ours, [theirs, theirs])
+    assert [s["alpha"]["scores"] for s in ours[2:]] == [s["alpha"]["scores"] for s in theirs[2:]]
+
+    # Another number of deaths, a newcomer who never played, an original that kept it too:
+    for back, originals in (("2:0,3:0,4:0 2:1,3:1,4:2 4:0", [theirs]),
+                            ("2:0,3:0,4:0 2:1,3:1,4:1 4:0", [run("2:0,3:0,4:0 2:1,3:1,4:1 ")])):
+        ours = run(back)
+        assert not stock_controls.past_returns(ours, originals)
+        assert ours == run(back)
+    new = [step("2:0 2:1 ", "2:Alpha"), step("2:0,4:0 2:1,4:1 ", "2:Alpha,4:Beta")]
+    assert not stock_controls.past_returns(copy.deepcopy(new), [new])
+    # and another name under the new number is not the one who left
+    other = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0")
+    for s in other[2:]:
+        s["alpha"]["players"] = "2:Alpha,4:Gamma"
+    assert not stock_controls.past_returns(other, [theirs])
+
+
 def test_known_differences():
     """A recorded difference is named, and only that step, reading and pair of values."""
     one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
@@ -837,6 +869,7 @@ def main():
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
     test_past_ghosts()
+    test_past_returns()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
