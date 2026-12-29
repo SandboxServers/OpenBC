@@ -2,6 +2,7 @@
 """set_judge.py on made-up sets."""
 import json
 import os
+import shutil
 import sys
 import tempfile
 from unittest import mock
@@ -78,6 +79,15 @@ def test_unlike():
         assert "given twice" in set_judge.unlike([a, a], [b])
         assert "given twice" in set_judge.unlike([a], [a])
         assert "not the same pilot" in set_judge.unlike([a, other], [b])
+        # a second set holds nothing of the first, under no name
+        d, e = run("d"), run("e")
+        assert set_judge.repeated([a, b], [d, e]) is None
+        assert set_judge.repeated([], [a]) is None
+        assert "not a second set" in set_judge.repeated([a, b], [b, d])
+        copy = os.path.join(top, "copy")
+        shutil.copytree(a, copy)
+        assert "not a second set" in set_judge.repeated([a], [d, copy])
+        assert set_judge.judge([e], [a, d], first=[a])[0] == set_judge.NO_COMPARISON
 
 
 def test_returner():

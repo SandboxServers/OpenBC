@@ -2,6 +2,7 @@
 """Ours against the original, one scene, as two sets of runs.
 
     python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
+                             [--first OUR_RUN...]
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -9,7 +10,9 @@ some of its runs and ours in none, since each run of ours looks like some origin
 over the whole set it is also asked how often: of every event, and of every number whose
 originals fall into two clear groups (Fisher's exact test, both counts written out).
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
-many readings a few fall under it by chance. Else, where the original itself does both
+many readings a few fall under it by chance. A second
+set is new runs of ours: with --first naming the first ones, one that holds any of them is
+NO COMPARISON. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
 Whether a client at alert 0 tells the others that its shields went down goes by the
@@ -96,11 +99,11 @@ def word_of(verdicts, differs, open_):
     return MATCHED if n[MATCHED] >= len(verdicts) / 2 else UNDECIDED
 
 
-def judge(originals, ours, one_run=12):
+def judge(originals, ours, one_run=12, first=()):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""
-    why = unlike(originals, ours)
+    why = unlike(originals, ours) or repeated(first, ours)
     if why:
         return (NO_COMPARISON, [NO_COMPARISON] * len(ours), [(why, len(ours))], [], [])
     verdicts, seen = [], collections.Counter()
@@ -155,6 +158,15 @@ def unlike(originals, ours):
     return None
 
 
+def repeated(first, ours):
+    """Why ours are no second set beside the first set of ours, None if they are one. A set
+    that only grew repeats nothing: it has to hold up on recordings the first did not."""
+    same = first and grader.twice(list(first) + list(ours))
+    if same and same[0] in first and same[1] in ours:
+        return f"not a second set, it holds a run of the first: {same[0]} | {same[1]}"
+    return None
+
+
 def mixed_machines(scene, theirs, ours):
     """Why the two sets cannot be told apart by this scene, None if they can. theirs and
     ours are the runs' run.json."""
@@ -189,10 +201,15 @@ def main():
     if "--against" not in args:
         sys.exit(__doc__)
     cut = args.index("--against")
-    originals, ours = good(args[:cut]), good(args[cut + 1:])
+    rest, first = args[cut + 1:], []
+    if "--first" in rest:       # ours are to confirm what these, ours as well, showed
+        rest, first = rest[:rest.index("--first")], rest[rest.index("--first") + 1:]
+        if not first:
+            sys.exit(__doc__)
+    originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:
         sys.exit("no good runs on one side")
-    word, verdicts, seen, differs, open_ = judge(originals, ours)
+    word, verdicts, seen, differs, open_ = judge(originals, ours, first=first)
     for line, n in seen:
         print(f"{n}x {line}")
     for line in differs:
