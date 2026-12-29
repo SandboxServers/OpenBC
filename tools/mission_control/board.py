@@ -19,7 +19,10 @@ class Source:
             data = self.read()
             self.data, self.at, self.error = data, time.time(), None
         except Exception as e:      # shown on the page; what was read before stays, with its age
-            self.error = f'{type(e).__name__}: {e}'[:300]
+            said = f'{type(e).__name__}: {e} {getattr(e, "stderr", "") or ""}'.strip()[:300]
+            if said != self.error:  # the log keeps what the page forgets once it reads again
+                print(time.strftime('%Y-%m-%d %H:%M:%S'), 'cannot read', self.label, '-', said, flush=True)
+            self.error = said
         self.took = time.time() - began
 
     def state(self):

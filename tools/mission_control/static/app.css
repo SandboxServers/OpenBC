@@ -51,8 +51,8 @@ h3 { font-size: 13px; margin: 10px 0 4px; }
 /* The home view: one screen on a wide desk, two columns on a laptop, one on a phone. */
 .home { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .home > .col { display: contents; }
-.home .p-need { order: 1; } .home .p-cap { order: 2; } .home .p-sess { order: 3; } .home .p-code { order: 4; }
-.home .p-prog { order: 5; } .home .p-log { order: 6; }
+.home .p-need { order: 1; } .home .p-since { order: 2; } .home .p-cap { order: 3; } .home .p-sess { order: 4; }
+.home .p-code { order: 5; } .home .p-prog { order: 6; } .home .p-log { order: 7; }
 @media (min-width: 1000px) {
   .home { grid-template-columns: minmax(360px, 2fr) minmax(0, 3fr); }
   .home > .col { display: flex; }
