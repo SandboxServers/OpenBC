@@ -28,7 +28,7 @@ Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the o
 ## What changed since
 
 - 96cd0e3 Mission5: the starbase's death scores and ends the round
-- 937becd Server: after the starbase's death nothing counts, the clock's end before it or not
-- 48dae8e Telemetry: why a bank may not fire, a beam missed, a shot ended, a ship was lost
+- 539641b Review: the starbase's loss ends the count for good, players are told first when the server closes, no modded run counts as stock
+- 15991ae Live telemetry, torpedoes that fly on, joining through the menus, and the grader's last rules
 - 4752018 Remove a wreck that keeps others from seeing the next ship right
 - --keep-wrecks leaves it

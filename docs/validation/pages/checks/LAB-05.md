@@ -30,8 +30,8 @@ compare_battles.py --cut writes the recording up to the first lasting difference
 
 ## What changed since
 
-- 8670b65 Telemetry is packed with zstd (level 1) instead of LZ4: half the size
+- 15991ae Live telemetry, torpedoes that fly on, joining through the menus, and the grader's last rules
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
 - 2ee18d5 Second review of #228: no packet that cannot be read in the log, bans outlive a failed lookup, tests and tools clean up after an interrupt
 - 4752018 Remove a wreck that keeps others from seeing the next ship right
 - --keep-wrecks leaves it
-- 0af0f25 Wreck trial: a removal once begun reaches a viewer who had no room for it

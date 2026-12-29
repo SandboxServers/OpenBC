@@ -29,6 +29,6 @@ Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-j
 
 - e138b9e The FedStarbase's data, as a ship no player may choose
 - c7d3d8c Server: a changed multiplayer script is refused like any other file (JOIN-20)
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
 - fd123d7 A ban list of any length is read whole
 - LAB-10 is proven on Windows and Linux
-- 68214f1 A password and a ban list, read as the original reads them

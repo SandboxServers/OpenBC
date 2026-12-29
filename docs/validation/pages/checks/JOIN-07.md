@@ -31,8 +31,7 @@ The settings message (0x00) byte for byte but for the game time: collisions on (
 
 ## What changed since
 
-- b0de579 server.toml is held to the command line's ranges, and a wrong file starts nothing
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
+- 1f03eb8 Finer hulls for every ship, odd ships put out, wrong settings refused
 - 9d1766b A newcomer is not started in a seat whose wreck still burns
-- 2c001f8 Host removal: the order "boot NAME" on both hosts, and the scene hostboot (HOST-12)
-- fd9d7f9 Console: answers go through the log's queue at every level
-- no control characters in any log line
+- e33fe30 Review: modules of the older interface refused, 96 banks past the shields, settings' lines, farm limits, pyc15

@@ -31,7 +31,7 @@ tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, M
 
 ## What changed since
 
-- c30d4f0 Weapons meet the shields as of their last charge
-- 6ddb7df A bot's damaged plant slows its ship as it slows a player's
-- 33308c3 Telemetry: PR 240's other ten, and one line in the log at the end
-- c777764 A ship whose figures were changed is thrown out, as on the original (JOIN-14)
+- 908c36a Phasers start at the arc's near point, a cloaking ship's shields hold a moment, bots fight at the starbase
+- 7b80210 Hits end at the measured hull, a leaver's torpedo stays theirs, bots short of power
+- 7a7bbd5 The review's 39 points
+- 1f03eb8 Finer hulls for every ship, odd ships put out, wrong settings refused

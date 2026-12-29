@@ -38,6 +38,6 @@ A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene dra
 ## What changed since
 
 - 8391fcc Hull shapes four times finer, packed
-- 68d837d Hulls measured again, for the eleven ships that got better or stayed the same
 - 0fb96c0 Hits, engines, bots and joining as in the original, with the runs that show it
-- 845093e Sovereign hull: a measured point in each filled cell of the fine grid
+- 1f03eb8 Finer hulls for every ship, odd ships put out, wrong settings refused
+- 3679cd8 Ship data: each ship's sensor base range, from its hardpoint script

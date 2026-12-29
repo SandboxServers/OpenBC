@@ -35,6 +35,6 @@ One player in, a second with one change under its scripts (tools/stock_files.py,
 ## What changed since
 
 - c7d3d8c Server: a changed multiplayer script is refused like any other file (JOIN-20)
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
 - e0e4c86 Who did damage and then left is still credited when the ship dies
-- b0de579 server.toml is held to the command line's ranges, and a wrong file starts nothing
-- 9d1766b A newcomer is not started in a seat whose wreck still burns
+- 1f03eb8 Finer hulls for every ship, odd ships put out, wrong settings refused
