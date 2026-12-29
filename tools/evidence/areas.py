@@ -75,6 +75,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
     (r'launch_pulse', 'torpedo weapons'),
+    (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
     (r'.*phaser.*|note_start_firing|note_stop_firing|show_who_fires', 'weapons'),
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
