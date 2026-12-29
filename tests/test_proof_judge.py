@@ -70,6 +70,14 @@ def test_quiet_drawn():
         put("alpha.log", "0\t109.0\tstate\tstarted\n1\t123.0\tact\tquit\tdone\n")
         assert grader.step_halts(run) == {"alpha": 16}
         put("alpha.log", "0\t109.0\tstate\tstarted\n")
+        # nor has a game the scene drops, which is killed; another's drop excuses nothing
+        put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
+                                      {"what": "drop Alpha", "began": 123.0, "ended": 130.0}]))
+        assert grader.step_halts(run) == {"alpha": 16}
+        put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
+                                      {"what": "drop Beta", "began": 123.0, "ended": 130.0}]))
+        assert grader.step_halts(run) is None
+        put("steps.json", json.dumps([{"began": 120.0, "ended": 130.0}]))
         # nor does one game's log for two games
         put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 40)
         assert grader.drawn_baseline(low, run)
