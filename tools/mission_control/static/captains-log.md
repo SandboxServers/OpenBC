@@ -703,6 +703,6 @@ Then there's the oldest trick in the book: catch them as they cloak. Until now t
 
 The computer pilots had a rough week. Some would bump into another ship on a busy PC and grind against it until nothing was left. Some reached the starbase and just hung there without firing a shot, like tourists. And now and then one could appear inside the station. All three are cured. They let go, they attack, and they arrive outside. If you run some yourself, `--finish` makes them stay on one target until it's down, unless it hides or gets away.
 
-> We flew the cloak against the original, and we're about halfway there. From the switch to the first damage on the hull takes 0.97 seconds on the original, on average. Here it was 0.24 before this change, and it's 0.54 now. So shields do linger, but not yet long enough. We're still looking for the rest.
+> We flew the cloak against the original. From the switch to the first damage on the hull takes 1.23 seconds on the original, on average. Here it was 0.87 before this change, and it's 1.15 now. What's left could still be real, or just luck. An earlier version of this entry said we were only halfway there. We'd timed the two ships with two different stopwatches. The stopwatches have been spoken to.
 
 > Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.
