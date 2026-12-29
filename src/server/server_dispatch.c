@@ -2590,90 +2590,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     /* --- Python events (reliable) --- */
-    case BC_OP_PYTHON_EVENT: {
-        /* Inbound 0x06 is consumed locally and NOT relayed verbatim (#189).
-         * Relaying inbound 0x06 produced duplicate events on bystander clients
-         * (Engineering / repair-queue UI desync); the events bystanders need
-         * (ADD_TO_REPAIR_LIST, OBJECT_EXPLODING, REPAIR_COMPLETED,
-         * REPAIR_CANNOT_BE_COMPLETED) are emitted from the server's own
-         * simulation, not relayed from client input.
-         *
-         * The inbound ObjectExplodingEvent (factory 0x8129) is still parsed
-         * here as a FALLBACK kill detector (#188): weapon kills are sometimes
-         * delivered to the victim purely via per-tick health replication
-         * (StateUpdate), so the server-side combat paths
-         * (beam/torpedo/collision/self-destruct) do not always observe the
-         * killing blow.  We score the inbound event only when the server has
-         * not already retired the victim's ship, so the two paths never
-         * double-count; if the client never sends 0x06 this block simply does
-         * not fire (no regression).
-         *
-         * A stock client never sends it: only the host raises the event and tells
-         * the others (read from the original's source). The original's host takes
-         * one that arrives as it is, and its script gives the named player the kill.
-         * We do so only where our own record has a hit of theirs on that ship. */
-        bc_exploding_event_t expl_ev;
-        if (!g_game_ended &&
-            bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
-            int victim_slot = -1;
-            int vgs = bc_object_id_to_slot(expl_ev.dest_object_id);
-            if (vgs >= 0 && vgs + 1 < BC_MAX_PLAYERS) victim_slot = vgs + 1;
-
-            /* Anti-spoof: a client may only report the death of ITS OWN ship.
-             * The victim's object id must map back to the sending peer. Without
-             * this, any peer could send a 0x06 ObjectExplodingEvent naming an
-             * arbitrary victim and instantly kill them / manufacture scoring. */
-            if (victim_slot > 0 && victim_slot == peer_slot &&
-                g_peers.peers[victim_slot].has_ship &&
-                g_peers.peers[victim_slot].ship.alive) {
-                /* Resolve the killer. killer_id is a player's number on the
-                 * wire and stock leaves the source at 0; a source that is set
-                 * is the killer's ship. Neither => self-destruct /
-                 * environmental / AI (no kill credit). */
-                bool self_destruct = expl_ev.killer_id == 0 &&
-                                     expl_ev.source_object_id == 0;
-                int killer_slot = -1;
-                if (!self_destruct) {
-                    int kgs = bc_object_id_to_slot(expl_ev.source_object_id);
-                    if (bc_is_valid_player_id(expl_ev.killer_id))
-                        killer_slot = bc_player_slot_of(&g_player_ids, expl_ev.killer_id);
-                    else if (kgs >= 0 && kgs + 1 < BC_MAX_PLAYERS)
-                        killer_slot = kgs + 1;
-                    /* A killer slot that is not an active player ship yields
-                     * no kill credit (e.g. AI / departed peer). */
-                    if (killer_slot > 0 &&
-                        g_peers.peers[killer_slot].state < PEER_LOBBY)
-                        killer_slot = -1;
-                    /* Nor to one who never touched it: two players could hand
-                     * each other a round by saying they died. */
-                    if (killer_slot > 0) {
-                        const bc_damage_ledger_entry_t *did =
-                            &g_damage_ledger[victim_slot][killer_slot];
-                        if (did->shield_damage + did->hull_damage <= 0.0f)
-                            killer_slot = -1;
-                    }
-                }
-
-                /* Retire the victim ship before scoring so the server-side
-                 * combat path cannot re-score the same death. */
-                g_peers.peers[victim_slot].ship.alive = false;
-                g_peers.peers[victim_slot].has_ship = false;
-                g_peers.peers[victim_slot].respawn_timer = 0.0f;
-                g_peers.peers[victim_slot].respawn_class = -1;
-
-                LOG_INFO("combat",
-                         "client-reported kill: victim=%s killer=%s%s",
-                         peer_name(victim_slot),
-                         self_destruct ? "(none)"
-                                       : killer_slot > 0 ? peer_name(killer_slot)
-                                                         : "someone gone",
-                         self_destruct ? " [self-destruct]" : "");
-
-                process_ship_kill(killer_slot, 0, victim_slot);
-            }
-        }
+    case BC_OP_PYTHON_EVENT:
+        /* Not passed on: what the others need of these (repair list, explosions, repairs
+         * done) comes from the server's own simulation, and a relayed one showed twice
+         * (#189). A report of an explosion does not get this far. */
         break;
-    }
 
     case BC_OP_PYTHON_EVENT2:
         /* C->S only; server absorbs locally, does NOT relay (0 S->C in stock trace) */

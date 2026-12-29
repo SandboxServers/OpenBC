@@ -130,6 +130,12 @@ TEST(kinds_no_client_sends_reach_nobody)
     ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
     msg[0] = BC_OP_EXPLOSION;
     ASSERT_EQ_INT(reaches(msg, 14), 0);
+    /* A report that a ship exploded: a 0x06 of that class and no other (none is passed on
+     * either way) */
+    u8 report[25] = { BC_OP_PYTHON_EVENT, 0x29, 0x81, 0, 0, 0x4E, 0, 0x80, 0 };
+    ASSERT(!bc_event_message_is_stock(report, (int)sizeof(report)));
+    report[1] = 0x01; report[2] = 0x01;
+    ASSERT(bc_event_message_is_stock(report, (int)sizeof(report)));
     /* What only a host says. The original's host takes these from a player, and with them
      * its game time, its collision setting and its player number. */
     static const u8 host_only[] = { BC_OP_SETTINGS, BC_OP_GAME_INIT, BC_OP_UI_SETTINGS };

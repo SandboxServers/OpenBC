@@ -331,6 +331,11 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     case BC_OP_ADD_REPAIR_LIST:
     case BC_OP_CLIENT_EVENT:
     case BC_OP_EXPLOSION:        return false;
+    /* That a ship exploded, and who did it, is the host's to say. No stock client sends
+     * that report, or any 0x06 at all; taken from one it would hand out kills. */
+    case BC_OP_PYTHON_EVENT:
+        return len < 5 || payload[1] != 0x29 || payload[2] != 0x81 ||
+               payload[3] != 0 || payload[4] != 0;
     default:                     return true;
     }
     if (len != size) return false;

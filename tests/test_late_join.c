@@ -2129,9 +2129,9 @@ TEST(who_comes_back_has_what_was_earned_meanwhile)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
-/* A game that says it has died and names a killer (no stock one does): the named player
- * has the kill only with a hit of theirs on that ship in our own record. */
-static int reported_kill(f32 hit)
+/* A game that says it has died and names a killer (no stock one does) is not listened
+ * to, though the one named did hit that ship. */
+TEST(a_clients_report_of_a_death_counts_for_nothing)
 {
     one_ship();
     teams();
@@ -2141,21 +2141,16 @@ static int reported_kill(f32 hit)
     const i32 other = bc_player_id_take(&g_player_ids, 2, 0);
     p->ship.object_id = bc_make_ship_id(0);
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
-    g_damage_ledger[1][2].hull_damage = hit;
+    g_damage_ledger[1][2].hull_damage = 100.0f;
     g_player_kills[2] = g_player_deaths[1] = 0;
     u8 msg[64];
     const int len = bc_build_python_exploding_event(msg, sizeof(msg), 0,
                                                     p->ship.object_id, other, 1.0f);
     bc_handle_payload(1, msg, len);
-    return g_player_deaths[1] * 10 + g_player_kills[2];
-}
-
-TEST(a_reported_death_gives_a_kill_only_for_a_hit_we_saw)
-{
-    const int untouched = reported_kill(0.0f), hit = reported_kill(100.0f);
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
-    ASSERT_EQ_INT(untouched, 10);
-    ASSERT_EQ_INT(hit, 11);
+    ASSERT_EQ_INT(g_player_deaths[1], 0);
+    ASSERT_EQ_INT(g_player_kills[2], 0);
+    ASSERT(p->ship.alive);
 }
 
 /* A score is kept under the name as it was written. Nothing else says who is back, so
@@ -2555,7 +2550,7 @@ TEST(a_leavers_points_count_for_one_team)
 }
 
 TEST_MAIN_BEGIN()
-    RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
+    RUN(a_clients_report_of_a_death_counts_for_nothing);
     RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(starbase_picks_only_targets_its_sensors_show);
