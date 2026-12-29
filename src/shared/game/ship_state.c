@@ -32,6 +32,8 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->shields_seen = 1;
     ship->shield_delay_pending = 1;
     ship->shield_delay_timer = 0.0f;
+    ship->cloak_time = cls->cloak_time;
+    ship->cloak_shield_delay = cls->cloak_shield_delay;
 
     /* Full HP */
     ship->hull_hp = cls->hull_hp;

@@ -77,6 +77,8 @@ typedef struct {
     bool       cloak_waiting;    /* asked to cloak with a disabled device */
     bool       cloak_began;      /* the cloak last asked for has started */
     f32        cloak_timer;
+    f32        cloak_time;             /* its class's; 0 = as in the stock game */
+    f32        cloak_shield_delay;
     bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
     f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 

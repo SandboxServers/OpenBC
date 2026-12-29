@@ -1456,6 +1456,54 @@ TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
     ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
 }
 
+TEST(a_mods_timings_come_from_its_data)
+{
+    /* Stock data has none: all as the original does it. */
+    bc_game_registry_t reg = { 0 };
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    ASSERT(reg.burn_least == 5.0f && reg.burn_more == 10.0f);
+    for (int i = 0; i < reg.ship_count; i++) {
+        ASSERT(reg.ships[i].cloak_time == 0.0f && reg.ships[i].cloak_shield_delay == 0.0f);
+        ASSERT_EQ(reg.ships[i].torpedo_ms, 300);
+        ASSERT_EQ(reg.ships[i].torpedo_burst, 8);
+    }
+    bc_registry_free(&reg);
+
+    const char *path = "test_registry_timings.json";
+    static const char *const TIMES[] = { "1.5", "61" };
+    for (int bad = 0; bad < 2; bad++) {
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"timings\":{\"cloak_seconds\":%s,\"shields_after_cloak_seconds\":0,"
+                   "\"wreck_burns_seconds\":3,\"wreck_burns_longer_seconds\":0},"
+                   "\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,"
+                   "\"subsystems\":[{\"name\":\"Many\",\"type\":\"torpedo_tube\","
+                   "\"max_condition\":10,\"max_ready\":12,\"reload_delay\":2}]}],"
+                   "\"projectiles\":[]}", TIMES[bad]);
+        fclose(f);
+        bool loaded = bc_registry_load(&reg, path);
+        remove(path);
+        ASSERT_EQ(loaded, !bad);
+        if (bad) break;
+        ASSERT(reg.burn_least == 3.0f && reg.burn_more == 0.0f);
+        ASSERT_EQ(reg.ships[0].torpedo_burst, 12);
+        ASSERT_EQ(reg.ships[0].torpedo_ms, 166);
+
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, &reg.ships[0], 0, 1, 0, 0);
+        ship.cloak_state = BC_CLOAK_DECLOAKING;
+        ship.cloak_timer = 0.1f;
+        ASSERT(ship.cloak_time == 1.5f);
+        bc_cloak_tick(&ship, 1.0f, 0.2f);
+        ASSERT_EQ(ship.cloak_state, BC_CLOAK_DECLOAKED);
+        ASSERT(ship.shield_delay_timer > 0.0f && ship.shield_delay_timer < 0.01f);
+        ship.cloak_state = BC_CLOAK_CLOAKED;
+        bc_cloak_tick(&ship, 0.0f, 0.1f);       /* no power: it comes out */
+        ASSERT(ship.cloak_timer == 1.5f);
+    }
+    bc_registry_free(&reg);
+}
+
 TEST(a_part_of_itself_is_refused)
 {
     static const char *const data =
@@ -1567,6 +1615,7 @@ TEST_MAIN_BEGIN()
     RUN(repair_no_duplicates);
     RUN(disabled_is_below_the_threshold_or_every_part);
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
+    RUN(a_mods_timings_come_from_its_data);
     RUN(a_part_of_itself_is_refused);
     RUN(engines_with_every_pod_gone_are_off);
 TEST_MAIN_END()

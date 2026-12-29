@@ -313,6 +313,26 @@ static void finish_geometry(bc_ship_class_t *ship)
         centre_phaser_bank(&ship->subsystems[i]);
 }
 
+/* 300 ms a torpedo and eight at once are more than any stock ship has. A mod's may have
+ * 27 tubes loaded, or tubes that load faster than that. */
+static void finish_tubes(bc_ship_class_t *ship)
+{
+    f32 a_second = 0.0f;
+    ship->torpedo_ms = 300;
+    ship->torpedo_burst = 0;
+    for (int i = 0; i < ship->subsystem_count; i++) {
+        const bc_subsystem_def_t *tube = &ship->subsystems[i];
+        if (strcmp(tube->type, "torpedo_tube") != 0) continue;
+        int ready = tube->max_ready > 1 ? tube->max_ready : 1;
+        ship->torpedo_burst += ready;
+        if (tube->reload_delay > 0.0f) a_second += (f32)ready / tube->reload_delay;
+    }
+    if (ship->torpedo_burst < 8) ship->torpedo_burst = 8;
+    if (ship->torpedo_burst > 255) ship->torpedo_burst = 255;
+    if (a_second * 300.0f > 1000.0f)
+        ship->torpedo_ms = a_second < 100.0f ? (u32)(1000.0f / a_second) : 10;
+}
+
 /* Find a subsystem in the flat array by name. Returns index or -1. */
 static int find_subsys_by_name(const bc_ship_class_t *ship, const char *name)
 {
@@ -605,6 +625,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     if (subs && subs->type == JSON_ARRAY) load_subsystems(ship, subs);
 
     finish_geometry(ship);
+    finish_tubes(ship);
 
     /* Serialization list (must be after subsystems are loaded) */
     load_serialization_list(ship, json_get(obj, "serialization_list"));
@@ -686,6 +707,31 @@ void bc_registry_free(bc_game_registry_t *reg)
     memset(reg, 0, sizeof(*reg));
 }
 
+/* What a mod's scripts change for all ships alike. Without it, or without one of them,
+ * the stock game's. */
+static void load_timings(bc_game_registry_t *reg, json_value_t *obj)
+{
+    static const char *const NAMES[] = { "cloak_seconds", "shields_after_cloak_seconds",
+                                         "wreck_burns_seconds", "wreck_burns_longer_seconds" };
+    f32 value[4] = { 0.0f, 0.0f, BC_BURN_LEAST, BC_BURN_MORE };
+    for (int i = 0; obj && i < 4; i++) {
+        const json_value_t *v = json_get(obj, NAMES[i]);
+        if (!v) continue;
+        f32 seconds = (f32)json_number(v);
+        if (!(seconds >= 0.0f && seconds <= 60.0f)) {
+            over("seconds", NAMES[i], (long)json_number(v), 60);
+            continue;
+        }
+        value[i] = seconds > 0.0f || i >= 2 ? seconds : 0.001f;    /* 0 would be stock's */
+    }
+    for (int i = 0; i < reg->ship_count; i++) {
+        reg->ships[i].cloak_time = value[0];
+        reg->ships[i].cloak_shield_delay = value[1];
+    }
+    reg->burn_least = value[2];
+    reg->burn_more = value[3];
+}
+
 bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 {
     bc_registry_free(reg);
@@ -728,6 +774,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
         }
     }
 
+    load_timings(reg, json_get(root, "timings"));
     json_free(root);
     if (s_over) return false;
     reg->loaded = true;
@@ -815,6 +862,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             }
 
             finish_geometry(ship);
+    finish_tubes(ship);
 
             /* serialization.json -- must come after subsystems are loaded */
             snprintf(path, sizeof(path), "%s/ships/%s/serialization.json", dir, folder);
@@ -891,6 +939,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
         }
     }
 
+    load_timings(reg, json_get(manifest, "timings"));
     json_free(manifest);
     if (s_over) return false;
     reg->loaded = true;

@@ -1028,7 +1028,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     bc_peer_t *peer = &g_peers.peers[slot];
 
     /* The game's own explosion script burns a ship for 5 to 14.9 seconds. */
-    f32 seconds = 5.0f + (f32)(rand() % 100) / 10.0f;
+    f32 seconds = g_registry.burn_least + (f32)(rand() % 100) * g_registry.burn_more / 100.0f;
 
     u8 expl[25];
     int len = bc_build_python_exploding_event(
@@ -1329,6 +1329,19 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     return hits.flies_on;
 }
 
+/* The pulse cannon a message names, or NULL if the ship has none such in one piece. */
+static const bc_subsystem_def_t *pulse_weapon(const bc_peer_t *shooter, i32 id)
+{
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, shooter->class_index);
+    const bc_subsystem_def_t *weapon = NULL;
+    for (int i = 0; cls && i < cls->subsystem_count; i++)
+        if (shooter->ship.subsys_obj_id[i] == id && shooter->ship.subsystem_hp[i] > 0.0f &&
+            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
+            weapon = &cls->subsystems[i];
+    return weapon;
+}
+
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
  * to where its target will be, as the original does on receiving it (CreateNetPulse): the
  * direction in the message only counts without a target. Says false if the ship cannot
@@ -1337,13 +1350,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     const bc_ship_state_t *ship = &shooter->ship;
-    const bc_ship_class_t *cls =
-        bc_registry_get_ship(&g_registry, shooter->class_index);
-    const bc_subsystem_def_t *weapon = NULL;
-    for (int i = 0; cls && i < cls->subsystem_count; i++)
-        if (ship->subsys_obj_id[i] == ev->shooter_id && ship->subsystem_hp[i] > 0.0f &&
-            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
-            weapon = &cls->subsystems[i];
+    const bc_subsystem_def_t *weapon = pulse_weapon(shooter, ev->shooter_id);
     const bc_projectile_def_t *kind =
         weapon ? bc_registry_find_projectile(&g_registry, weapon->projectile) : NULL;
     if (!kind) return false;
@@ -2751,11 +2758,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (g_registry_loaded && peer->has_ship) {
             show_who_fires(&peer->ship);
 
-            /* A ship may fire a torpedo every 0.3 s on average. Shots held up on
-             * the way arrive together, so up to eight may come at once: the time
-             * is that up to which the shots so far are paid for. */
+            /* A ship may fire a torpedo every 0.3 s on average, or as fast as its
+             * tubes load. Shots held up on the way arrive together, so up to eight,
+             * or all its tubes hold, may come at once: the time is that up to which
+             * the shots so far are paid for. */
             {
-                const u32 shot_ms = 300, saved_ms = 8 * shot_ms;
+                const bc_ship_class_t *cls =
+                    bc_registry_get_ship(&g_registry, peer->class_index);
+                const u32 shot_ms = cls ? cls->torpedo_ms : 300;
+                const u32 saved_ms = (cls ? (u32)cls->torpedo_burst : 8) * shot_ms;
                 u32 now = bc_ms_now();
                 u32 *paid = &peer->last_torpedo_time[0];
                 if (now - peer->violation_window_start >= 60000u) {
@@ -2827,10 +2838,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         show_who_fires(&peer->ship);
 
-        /* Each cannon may fire once in 0.25 s on average. Shots held up on the way
-         * arrive together: the time is that up to which they are paid for. */
+        /* Each cannon may fire once in 0.25 s on average, or in the time its own data
+         * gives if that is shorter. Shots held up on the way arrive together: the time
+         * is that up to which they are paid for. */
         {
-            const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
+            const bc_subsystem_def_t *cannon = pulse_weapon(peer, ev.shooter_id);
+            const f32 own_ms = cannon ? cannon->cooldown_time * 1000.0f : 250.0f;
+            const u32 shot_ms = own_ms >= 250.0f ? 250 : own_ms > 10.0f ? (u32)own_ms : 10;
+            const u32 saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
             u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
