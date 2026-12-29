@@ -27,9 +27,11 @@ ROOT = stock_controls.ROOT
 STEPS = ("menu", "join", "lan", "search", "found", "start", "in", "ship")
 SHIP = 3            # the species the player takes, unless --ship says another
 # What our server writes when it will not have a ship, or a player.
-REJECTED = re.compile(r"slot=1 .*(ship created|chose a) .*rejecting")
-ACCEPTED = re.compile(r"slot=1 ship initialized: (.+?) \(species=(\d+),")
-REFUSED = re.compile(r"slot=1 refused: (.*)")
+REJECTED = re.compile(r"slot=(\d+) .*(ship created|chose a) .*rejecting")
+ACCEPTED = re.compile(r"slot=(\d+) ship initialized: (.+?) \(species=(\d+),")
+REFUSED = re.compile(r"slot=(\d+) refused: (.*)")
+SLOT = re.compile(r"-> slot (\d+) ")
+WITNESS = re.compile(r"slot=(\d+) player name: Witness")
 
 
 def class_name(data, species):
@@ -44,20 +46,27 @@ def class_name(data, species):
 
 
 def proof(log, spawns=1, ship=SHIP, name=None):
-    """How far the first player got, by our server's own log: a client that says it flies
+    """How far the player got (the witness apart), by our server's own log: a client that says it flies
     is no join. "ship accepted" takes `spawns` ships of the species taken and no
     rejection after the first of them."""
-    said, ships = "never connected", []
+    said, ships, witness = "never connected", [], set()
     for line in log.splitlines():
-        if said == "never connected" and "-> slot 1 " in line:
-            said = "connected"
-        elif ACCEPTED.search(line):
-            got = ACCEPTED.search(line)
-            ships.append((got.group(1), int(got.group(2))))
-        elif REJECTED.search(line):
-            return "ship rejected"
-        elif REFUSED.search(line):
-            said = "refused: " + REFUSED.search(line).group(1).strip()
+        if SLOT.search(line):               # whoever had this seat is gone
+            witness.discard(SLOT.search(line).group(1))
+            said = "connected" if said == "never connected" else said
+            continue
+        if WITNESS.search(line):
+            witness.add(WITNESS.search(line).group(1))
+        for kind in (ACCEPTED, REJECTED, REFUSED):
+            got = kind.search(line)
+            if not got or got.group(1) in witness:
+                continue
+            if kind is ACCEPTED:
+                ships.append((got.group(2), int(got.group(3))))
+            elif kind is REJECTED:
+                return "ship rejected"
+            else:
+                said = "refused: " + got.group(2).strip()
     if any(species != ship or (name and called != name) for called, species in ships):
         return "another ship than taken"
     return "ship accepted" if len(ships) >= spawns else said

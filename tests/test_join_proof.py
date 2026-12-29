@@ -29,8 +29,13 @@ def test_the_servers_word():
     assert proof(CONNECT + UP.replace("species=3", "species=29")) == "another ship than taken"
     assert proof(CONNECT + UP, spawns=2) == "connected"         # back, and no second ship
     assert proof(CONNECT + UP + UP, spawns=2) == "ship accepted"
-    # the second player's lines are not the first one's
-    assert proof(CONNECT + UP + DOWN.replace("slot=1", "slot=2")) == "ship accepted"
+    # a player who comes back may sit elsewhere; the witness's lines are not the player's
+    second = lambda text: text.replace("slot=1", "slot=2").replace("-> slot 1", "-> slot 2")
+    assert proof(CONNECT + UP + second(CONNECT) + second(UP), spawns=2) == "ship accepted"
+    assert proof(CONNECT + UP + second(CONNECT) + second(DOWN), spawns=2) == "ship rejected"
+    witness = second(CONNECT) + "[INFO ] [net] slot=2 player name: Witness\n"
+    assert proof(CONNECT + UP + witness + second(DOWN)) == "ship accepted"
+    assert proof(CONNECT + DOWN + witness + second(UP)) == "ship rejected"
 
 
 def test_joined():
