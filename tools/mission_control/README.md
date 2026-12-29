@@ -118,6 +118,17 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## Two branches, one function
+
+The Code page names the branches that change the same function, before anybody merges them,
+and the front page lists those in work under "watch" (`clashes.py`). It reads the commits of
+the last three days that are neither in main nor in the newest `work/pr-N`, and tries each
+merge without writing to the repository. "git would merge this without asking" is the case to
+look at: nothing stops it, and the two changes may not fit together.
+
+A change both branches have word for word is no clash. Not seen: what is not committed, what
+stands outside every function, and changes in different functions that need each other.
+
 ## Telemetry health
 
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program

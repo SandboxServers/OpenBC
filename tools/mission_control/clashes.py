@@ -1,0 +1,131 @@
+"""Which branches change the same function, before anybody merges them. git is only read.
+
+Taken from each branch's own commits: those neither in main nor in the newest collecting
+branch (work/pr-N). A change that both have word for word is no clash. Not seen: what is not
+committed yet, and changes in different functions that need each other."""
+import hashlib
+import itertools
+import os
+import re
+import subprocess
+import tempfile
+import time
+
+from . import repo
+
+CODE = ('.py', '.c', '.h', '.js', '.sh')
+DAYS = 3
+ATTRIBUTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diff.attributes')
+HUNK = re.compile(r'@@ -\S+ \+\S+ @@ ?(.*)')
+NAMES = {'.py': re.compile(r'\s*(?:async\s+)?(?:def|class)\s+(\w+)'),
+         '.js': re.compile(r'(?:export\s+)?(?:async\s+)?(?:function\s*\*?\s*(\w+)|(?:const|let|class)\s+(\w+)\b(?=.*(?:=>|function|\{\s*$)))'),
+         '.sh': re.compile(r'(?:function\s+)?(\w+)\s*\(\)')}
+NAMES['.c'] = NAMES['.h'] = re.compile(r'(?!return\b|else\b)[A-Za-z_][\w\s*]*?\b(\w+)\s*\([^;]*$')
+
+
+def named(line, kind):
+    m = NAMES[kind].match(line)
+    return next((g for g in m.groups() if g), None) if m else None
+
+
+def changes(patch):
+    """A patch's changes: (file, function) -> the marks of what was changed there. What
+    stands outside every function (imports, lists) is left out."""
+    out, path, kind, where, texts = {}, None, None, None, {}
+
+    def close():
+        for name, lines in texts.items():
+            if name and path:
+                text = '\n'.join(lines).encode('utf-8', 'replace')
+                out.setdefault((path, name), set()).add(hashlib.sha1(text).hexdigest()[:16])
+        texts.clear()
+    for line in patch.splitlines():
+        if line.startswith('diff --git '):
+            close()
+            path = line.rsplit(' b/', 1)[-1]
+            kind = os.path.splitext(path)[1]
+            path, where, inside = path if kind in CODE else None, None, False
+        elif path and line.startswith('@@ '):
+            close()
+            m, inside = HUNK.match(line), True
+            where = named(m[1], kind) if m else None
+        elif path and inside and line[:1] in ('+', '-'):
+            where = named(line[1:], kind) or where       # a function that is new or renamed
+            if line[1:].strip():
+                texts.setdefault(where, []).append(line)
+    close()
+    return out
+
+
+def newest_collector(branches):
+    """The branch the next pull request is put together on."""
+    found = [(int(m[1]), b['name']) for b in branches for m in [re.fullmatch(r'work/pr-(\d+)', b['name'])] if m]
+    return max(found)[1] if found else None
+
+
+class Clashes:
+    def __init__(self, config):
+        self.config, self.own, self.pairs = config, {}, {}
+
+    def of(self, branch, base):
+        """A branch's own commits and what they change, kept until it or the base moves."""
+        key = (branch['commit'], base)
+        if key not in self.own:
+            patch = repo.run(
+                ['git', '-c', 'core.attributesFile=' + ATTRIBUTES, 'log', '--no-merges', '-p', '-U0', '--format=commit %H',
+                 '--no-color', '--no-ext-diff', '--no-renames', branch['commit'], '--not', *base], self.config.repo)
+            self.own[key] = frozenset(re.findall(r'^commit ([0-9a-f]{40,64})$', patch, re.M)), changes(patch)
+        return key, self.own[key]
+
+    def merges(self, a, b):
+        """The files git cannot merge by itself; None where it could not be tried."""
+        key = tuple(sorted((a, b)))
+        if key not in self.pairs:
+            objects = os.path.join(self.config.repo, repo.run(
+                ['git', 'rev-parse', '--git-path', 'objects'], self.config.repo).strip())
+            with tempfile.TemporaryDirectory() as aside:    # the trial's files stay out of the repository
+                done = subprocess.run(['git', 'merge-tree', '--write-tree', '--name-only', '--no-messages', *key],
+                                      cwd=self.config.repo, capture_output=True, text=True, encoding='utf-8',
+                                      errors='replace', timeout=60, creationflags=repo.NO_WINDOW,
+                                      env={**os.environ, 'GIT_OBJECT_DIRECTORY': aside,
+                                           'GIT_ALTERNATE_OBJECT_DIRECTORIES': os.path.abspath(objects)})
+            self.pairs[key] = (done.stdout.split('\n')[1:] if done.returncode == 1 else
+                               [] if done.returncode == 0 else None)
+        found = self.pairs[key]
+        return None if found is None else [f for f in found if f]
+
+    def look(self, branches):
+        now, collector = time.time(), newest_collector(branches)
+        base = ['origin/main'] + ([collector] if collector else [])
+        base = tuple(repo.run(['git', 'rev-parse', *base], self.config.repo).split())
+        mine, keys = [], set()
+        for b in branches:
+            if (not b['ahead'] or b['name'] == 'main' or b['name'].startswith(('scratch/', 'merge/', 'work/pr-'))
+                    or now - b['at'] > DAYS * 86400):
+                continue
+            try:
+                key, (ids, found) = self.of(b, base)
+            except subprocess.CalledProcessError:       # deleted since it was listed
+                continue
+            keys.add(key)
+            if found:
+                mine.append((b, ids, found))
+        self.own = {k: v for k, v in self.own.items() if k in keys}
+        out, asked = [], set()
+        # A branch that another holds whole speaks through that one, which is in work if either is.
+        mine = [(dict(b, tree=any(o.get('tree') for o, other, _ in mine if other <= ids)), found)
+                for i, (b, ids, found) in enumerate(mine) if not any(
+                    ids < other or ids == other and j < i for j, (_, other, _) in enumerate(mine) if j != i)]
+        for (a, x), (b, y) in itertools.combinations(mine, 2):
+            both = [w for w in x.keys() & y.keys() if x[w] - y[w] and y[w] - x[w]]
+            if not both:
+                continue
+            asked.add(tuple(sorted((a['commit'], b['commit']))))
+            stuck = self.merges(a['commit'], b['commit'])
+            out.append({'branches': [a['name'], b['name']], 'at': max(a['at'], b['at']),
+                        'stuck': stuck and [f for f in stuck if f in {w[0] for w in both}],
+                        'tried': stuck is not None, 'live': a['tree'] and b['tree'],
+                        'functions': [{'file': f, 'name': n} for f, n in sorted(both)]})
+        self.pairs = {k: v for k, v in self.pairs.items() if k in asked}
+        out.sort(key=lambda c: (not c['live'], not c['stuck'], -c['at']))
+        return {'pairs': out, 'looked': len(mine), 'since': collector or 'main', 'at': now}
