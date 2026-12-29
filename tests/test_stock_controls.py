@@ -169,7 +169,7 @@ def test_confirm_readings():
     assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
     real = stock_controls.recorded
     stock_controls.recorded = lambda d, step, do, key, *a: \
-        {"check": "KNOWN-01"} if key == "Alpha's hull" else None
+        {"check": "KNOWN-01"} if d and key == "Alpha's hull" else None
     try:
         both = hull(Alpha=40.0, Beta=40.0)
         found = compare("shields", SHIELDS, both, again=[hull(Alpha=40.0)])
