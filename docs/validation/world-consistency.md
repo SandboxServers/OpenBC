@@ -280,3 +280,22 @@ Scene cloakdamage, 2 to 10 ms late, 10% lost in bursts of about 8, three runs a 
 - Every other step, and what every screen saw over the whole run, matched: hull, systems,
   cloak and position came right again after each loss.
 - Not flown: loss of one kind of update only, a silence of seconds, the recovery time.
+
+## Ships in wrong places over an hour (2026-12-28)
+
+`long_run_check.py` and `world_check.py` on two hour-long captain runs: ours w6-fix-r3
+(004b8b7, three-minute rounds) and the original o4 (no restarts). Episodes longer than 6 s
+that do not merely run into the record's end:
+
+| Seen | Ours | Original |
+|---|---|---|
+| position off, watcher against captain | 4 | 13 |
+| speed off, watcher against captain | 0 | 44 |
+| hull, shields, systems off, watcher against server | 0 | 14 |
+| two live ships of one player on the watcher | 18 | 0 |
+
+- The last row is the ship the stock restart leaves on a screen: each begins at a round
+  boundary (every 190 s), and 004b8b7 did not yet send the restart deletes. A 15-minute run
+  on f7a1955 with 4 restarts has none (long-restart).
+- The runs differ in restarts and captains' luck, so the other rows are not a measured
+  comparison; they show no kind of error ours has and the original lacks.
