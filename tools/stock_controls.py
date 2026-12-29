@@ -56,6 +56,9 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
 # back, the hits go to the hull on both servers, else the rear shield drains.
 KINDS["repairs"] = KINDS["repairqueue"] = {"do": "alert 0", "screen": "beta", "of": "Alpha",
                                            "power": 1, "kept back": {}}
+# Fired on with its shields still down, so the same chance decides where the hits go.
+KINDS["holes"] = dict(KINDS["repairs"])
+KINDS["killtorpedo"] = KINDS["killphaser"] = dict(SHIELDS_OFF, **{"kept back": {}})
 
 
 class BotSeat:
