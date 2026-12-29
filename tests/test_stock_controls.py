@@ -7,6 +7,7 @@ import json
 import math
 import os
 import shutil
+import types
 import subprocess
 import sys
 import tempfile
@@ -118,6 +119,25 @@ def test_bot_seat():
         finally:
             if process.poll() is None:
                 process.kill()
+                process.wait(20)
+
+
+def test_systems_after_a_return():
+    """Who comes again writes beta2: the readings are from there, not from beta."""
+    def view(t, systems):
+        row = types.SimpleNamespace(t=t, systems=systems)
+        return types.SimpleNamespace(ships={(1, "Alpha"): [row]})
+
+    views = {"beta": view(10.0, "before"), "beta2": view(30.0, "after")}
+    real, stock_controls.world_check.views_of = stock_controls.world_check.views_of, \
+        lambda folder: views
+    try:
+        for ended, want in ((20.0, "before"), (40.0, "after")):
+            step = {"ended": ended, "beta": {"ships": {"Alpha": {"id": 1}}}}
+            stock_controls.with_systems([step], "")
+            assert step["beta"]["ships"]["Alpha"]["systems"] == want
+    finally:
+        stock_controls.world_check.views_of = real
 
 
 def test_confirm():
@@ -968,6 +988,7 @@ def main():
     test_known_differences()
     results.append(True)
 
+    test_systems_after_a_return()
     test_confirm()
     results.append(True)
 
