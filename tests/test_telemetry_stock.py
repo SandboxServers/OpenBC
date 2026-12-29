@@ -2,16 +2,20 @@
 """The stock pilot's log becomes the rows our own programs tell (tools/telemetry/stock.py)."""
 
 import contextlib
+import http.client
+import http.server
 import io
 import json
 import os
 import sys
 import tempfile
+import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "tools", "telemetry"))
 
 import stock                                                      # noqa: E402
+import tunnel                                                     # noqa: E402
 import stock_lab                                                  # noqa: E402
 import store                                                      # noqa: E402
 import bot_fight                                                  # noqa: E402
@@ -21,6 +25,41 @@ import campaign_session                                           # noqa: E402
 def check(name, good):
     print("  %s %s" % ("ok  " if good else "FAIL", name))
     return bool(good)
+
+
+def paced():
+    """The relay hands on what is within the rate and turns away what is over it."""
+    class Store(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(self.rfile.read(int(self.headers["Content-Length"])))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    got, now = [], [0.0]
+    budget = tunnel.Budget(100, clock=lambda: now[0])
+    store_end = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Store)
+    relay = tunnel.pace(0, store_end.server_port, budget)
+    for server in (store_end, relay):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def post(body):
+        to = http.client.HTTPConnection("127.0.0.1", relay.server_port, timeout=10)
+        to.request("POST", "/", body)
+        status = to.getresponse().status
+        to.close()
+        return status
+
+    seen = [post(b"a" * 500), post(b"b" * 500)]
+    now[0] = 10.0
+    seen.append(post(b"c"))
+    for server in (relay, store_end):
+        server.shutdown()
+        server.server_close()
+    return check("the relay holds what goes to the store under its rate",
+                 seen == [200, 503, 200] and got == [b"a" * 500, b"c"])
 
 
 def main():
@@ -122,6 +161,7 @@ def main():
     cut = list(store.lz4_frames(io.BytesIO(frame + frame[:9])))
     done.append(check("the loader unpacks a block, and stops at a frame cut off",
                       whole == b"ab" + b"ababababa" + b"z" and cut == [whole]))
+    done.append(paced())
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 
