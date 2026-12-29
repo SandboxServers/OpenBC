@@ -328,7 +328,13 @@ def a_slow_repair_is_seen():
                   row(0, "gear", "Cap1", "tractor=1/1 target=Cap2")]
                  + [row(t, "parts", "100", "1", f"*|{40 + 0.3 * t:.2f},*|") for t in range(9)]
                  + [row(9, "gear", "Cap1", "tractor=1/0")])
-    return count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    ok = count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    # up to whole ("*") is a repair too, and a look may come in several rows
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0")]
+                 + [row(t, "parts", "100", last, text) for t, value in ((0, "98.00"), (1, "*"))
+                    for last, text in (("0", "*,*|"), ("0", f"{value}|"), ("1", "*|"))])
+    return ok and count.n["repairs"] == 1
 
 
 def a_battery_is_run_empty_under_the_cloak():

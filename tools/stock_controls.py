@@ -1637,9 +1637,21 @@ def broke(about, again, one, two):
         return DIFFERENT
     if not ours.get("games crashed"):
         return None
-    more = sum(bool(load(run)[1].get("games crashed")) for run in again)
+    # only a run that could confirm anything else: ours, of the same build and set up alike
+    like = []
+    for run in again:
+        try:
+            x = load(run)[1]
+        except (OSError, ValueError):
+            x = {}
+        if x and not spoiled(x) and all(said(x, k) == said(ours, k)
+                                        for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
+            like.append(x)
+        else:
+            print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
+    more = sum(bool(x.get("games crashed")) for x in like)
     verdict = DIFFERENT if more else TO_CONFIRM
-    print(f"{verdict}: a game crashed on ours, and in {more} of {len(again)} further runs "
+    print(f"{verdict}: a game crashed on ours, and in {more} of {len(like)} further runs "
           f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
     return verdict
 
