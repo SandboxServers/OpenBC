@@ -1,11 +1,13 @@
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/telemetry.h"
+#include "openbc/writer.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
 #include <errno.h>
+#include <stdlib.h>
 
 #ifdef _WIN32
 #  include <windows.h>
@@ -19,6 +21,17 @@ static u32            g_start_time = 0;
 static u64            g_log_us = 0;
 static bc_log_hook_t  g_hook = NULL;
 static bc_log_level_t g_hook_level = LOG_QUIET;
+
+/* The queues of the console and the file while threaded, and what they have dropped
+ * before. A console that did not come free again is left alone for good. */
+#define CONSOLE_QUEUE (1u << 18)
+#define FILE_QUEUE    (1u << 23)
+#define STOP_WAIT_MS  5000u
+#define CONSOLE_WAIT_MS 2000u    /* a stuck one does not come free by waiting */
+static bc_writer_t  *g_console_writer = NULL, *g_file_writer = NULL;
+static unsigned long g_console_dropped = 0, g_file_dropped = 0;
+static bool          g_console_stuck = false;
+static bool          g_console_off = false;     /* no writer for it: left out */
 
 void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level)
 {
@@ -94,8 +107,45 @@ void bc_log_init(bc_log_level_t level, const char *log_file_path)
     }
 }
 
+void bc_log_dropped(unsigned long *console, unsigned long *file)
+{
+    *console = g_console_dropped +
+               (g_console_writer ? bc_writer_dropped(g_console_writer) : 0);
+    *file = g_file_dropped + (g_file_writer ? bc_writer_dropped(g_file_writer) : 0);
+}
+
+void bc_log_threaded(bool on)
+{
+    if (on) {
+        fflush(stdout);
+        if (!g_console_writer && !g_console_stuck)
+            g_console_writer = bc_writer_console(CONSOLE_QUEUE);
+        if (!g_file_writer && g_log_file)
+            g_file_writer = bc_writer_file(g_log_file, FILE_QUEUE);
+        /* The choice where a writer cannot be had: the console, which anyone can hold
+         * up, is left out; the file is written directly, and said to be. */
+        g_console_off = !g_console_writer && !g_console_stuck;
+        if (g_console_off)
+            LOG_WARN("log", "No thread to write the console: nothing goes there "
+                     "while the game runs");
+        if (!g_file_writer && g_log_file)
+            LOG_WARN("log", "No thread to write the log file: it is written directly, "
+                     "and a slow disk can hold up the game");
+        return;
+    }
+    g_console_off = false;
+    bc_log_dropped(&g_console_dropped, &g_file_dropped);
+    /* The file first: a closing console leaves the program only seconds. */
+    if (g_file_writer && !bc_writer_stop(g_file_writer, STOP_WAIT_MS))
+        g_log_file = NULL;              /* still in its writer's hands */
+    if (g_console_writer && !bc_writer_stop(g_console_writer, CONSOLE_WAIT_MS))
+        g_console_stuck = true;
+    g_console_writer = g_file_writer = NULL;
+}
+
 void bc_log_shutdown(void)
 {
+    bc_log_threaded(false);
     if (g_log_file) {
         fflush(g_log_file);
         fclose(g_log_file);
@@ -132,23 +182,43 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
     va_list args;
     u64 began = bc_us_now();
 
-    /* Write to stdout */
+    /* The line is put together once, here; where it goes then is another matter. */
+    static _Thread_local char fixed[8192];
+    size_t head = strlen(prefix);
+    memcpy(fixed, prefix, head);
     va_start(args, fmt);
-    fputs(prefix, stdout);
-    vfprintf(stdout, fmt, args);
-    fputc('\n', stdout);
-    fflush(stdout);
+    int body = vsnprintf(fixed + head, sizeof(fixed) - head - 1, fmt, args);
     va_end(args);
-
-    /* Write to log file if open */
-    if (g_log_file) {
-        va_start(args, fmt);
-        fputs(prefix, g_log_file);
-        vfprintf(g_log_file, fmt, args);
-        fputc('\n', g_log_file);
-        fflush(g_log_file);
-        va_end(args);
+    if (body < 0) return;
+    char *line = fixed;
+    size_t len = head + (size_t)body;
+    if (len > sizeof(fixed) - 2) {              /* a long one: a whole payload as hex */
+        line = malloc(len + 2);
+        if (line) {
+            memcpy(line, prefix, head);
+            va_start(args, fmt);
+            vsnprintf(line + head, (size_t)body + 1, fmt, args);
+            va_end(args);
+        } else {
+            line = fixed;
+            len = sizeof(fixed) - 2;
+        }
     }
+    line[len++] = '\n';
+
+    if (g_console_writer) {
+        bc_writer_put(g_console_writer, line, len);
+    } else if (!g_console_stuck && !g_console_off) {
+        fwrite(line, 1, len, stdout);
+        fflush(stdout);
+    }
+    if (g_file_writer) {
+        bc_writer_put(g_file_writer, line, len);
+    } else if (g_log_file) {
+        fwrite(line, 1, len, g_log_file);
+        fflush(g_log_file);
+    }
+    if (line != fixed) free(line);
     u64 took = bc_us_now() - began;
     g_log_us += took;
     /* A line that held the program up. Told through the hook, which writes nothing. */

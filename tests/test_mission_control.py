@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import zipfile
 
@@ -239,6 +240,8 @@ class Folders(unittest.TestCase):
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 2)
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': {k: v for k, v in record.items() if k != 'folders'}}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
     def test_how_long_a_flight_took(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
@@ -248,7 +251,7 @@ class Folders(unittest.TestCase):
             self.write(d, name, '')
             os.utime(os.path.join(d, name), (at, at))
         ends = flights.Recordings(self.config).look()
-        (_, seconds, _), = ends.values()
+        (_, seconds, _, _), = ends.values()
         if os.name == 'nt' or hasattr(os.stat(d), 'st_birthtime'):
             self.assertAlmostEqual(seconds, 100, delta=5)
             os.utime(d)                     # as when a file is added after it
@@ -256,6 +259,40 @@ class Folders(unittest.TestCase):
         else:
             self.assertIsNone(seconds)      # not known, rather than a wrong one
             self.assertEqual(flights.typical(ends), {})
+
+    def test_the_mod_a_recording_names_is_read_with_its_end(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
+        os.makedirs(d)
+        self.write(d, 'console.txt', '')
+        of = flights.Recordings(self.config)
+        mod = lambda: [e[3] for e in of.look().values()]
+        self.assertEqual(mod(), [False])                    # no run.json
+        self.write(d, 'run.json', json.dumps({'scene': 'ram 1'}))
+        os.utime(os.path.join(d, 'run.json'), (1000, 1000))
+        self.assertEqual(mod(), [False])
+        self.write(d, 'run.json', json.dumps({'scene': 'ram 1', 'mod': 'bcr-1.2.3'}))
+        os.utime(os.path.join(d, 'run.json'), (2000, 2000))
+        self.assertEqual(mod(), [True])                     # written to after the end
+        with unittest.mock.patch.object(flights, 'read_json', side_effect=AssertionError('read again')):
+            self.assertEqual(mod(), [True])
+
+    def test_a_queue_of_this_pc_keeps_the_mark_when_its_flight_is_over(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y')
+        for name, said in (('q1-ram-ours', {'mod': 'bcr'}), ('q2-ram-ours', {}), ('q3-ram-ours', {'mod': 'bcr'})):
+            os.makedirs(os.path.join(d, name))
+            self.write(os.path.join(d, name), 'run.json', json.dumps(said))
+            if name[1] != '3':
+                self.write(os.path.join(d, name), 'console.txt', '')
+
+        def process(pid, parent, cmd):
+            return {'pid': pid, 'parent': parent, 'name': 'python.exe', 'cmd': cmd, 'since': 1.0}
+        self.write(self.config.farm, 'status.json', '{}')
+        of = flights.Flights(self.config)
+        of.look_recordings()
+        got = of.look({7: process(7, 1, 'python pool.py q 1,2 1:ram:ours 2:ram:ours 3:ram:ours 4:ram:ours'),
+                       8: process(8, 7, f'python stock_controls.py --scene ram --server ours --out "{os.path.join(d, "q3-ram-ours")}"')}, [])
+        self.assertEqual([(j['state'], j['modded']) for j in got['queues'][0]['jobs']],
+                         [('done', True), ('done', False), ('run', True), ('wait', False)])
 
     def test_a_packed_session_counts_as_a_loose_one(self):
         ours = ('[00:00:01.000] [x] [net] slot=1 player name: Ann\n[00:00:02.000] [x] [net] slot=1 ship initialized: Vorcha\n'
@@ -641,6 +678,23 @@ class Reading(unittest.TestCase):
         self.assertEqual([flights.kind_of(*x) for x in ((True, 1), (False, None), (False, 4), (None, '4'), (None, 1))],
                          ['drawn', 'headless', 'accelerated', 'accelerated', ''])
 
+    def test_a_modded_fight_says_nothing_about_the_stock_game(self):
+        self.assertEqual([flights.modded(*x) for x in (('',), ('/t/OBC-wt-lab/build-win/fights-a/x',), ('C:\\t\\OBC-wt-modded\\build-win\\fights-a\\x',),
+                          ('X:/openbc/modded/fights-a/x',), ('/t/OBC-wt-modded2/x',), ('', {'owner': 'Modded'}), ('', {'owner': 'ops', 'mod': 'bcr'}), ('', {'owner': 'ops'}))],
+                         [False, False, True, True, False, True, True, False])
+        self.assertEqual(flights.typical({'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (5, 60, False, True)}), {})
+        with tempfile.TemporaryDirectory() as d:
+            now = time.time()
+            jobs = [{'id': f'a-{i}', 'name': f'x{i}-ram-ours', 'state': s, 'scene': 'ram', 'server': 'ours', 'started': now - 200, 'ended': now - 100 if s == 'done' else None, **more}
+                    for i, (s, more) in enumerate((('done', {'mod': 'bcr'}), ('done', {}), ('queued', {'owner': 'modded'})))]
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {}, 'jobs': jobs}, f)
+            of = flights.Flights(config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []}))
+            of.ends = {'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (now - 90, 60, False, True)}
+            got = of.look({}, [])
+            self.assertEqual((got['per_hour'][-1], got['hour_modded']), ([3, 0], 2))
+            self.assertEqual([j['modded'] for j in got['queues'][0]['jobs']], [True, False, True])
+
     def test_every_fight_that_ended_is_counted_once(self):
         """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
         with tempfile.TemporaryDirectory() as d:
@@ -660,7 +714,7 @@ class Reading(unittest.TestCase):
             with open(os.path.join(d, 'queue.json'), 'w') as f:
                 json.dump({j['id']: dict(j, job={'draw': j['id'] == 'a-1'}, folders=['/t/fights-a/' + j['name'], '/t/fights-a/' + j['name'] + '-r2']) for j in jobs}, f)
             of = flights.Flights(c)
-            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
+            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False, False), '/t/fights-a/by-hand': (now - 80, 60, False, False)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['on_record']), ([3, 1], 4))        # x2 of another folder is another fight
             self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
@@ -1061,7 +1115,7 @@ class Build(unittest.TestCase):
         with open(os.path.join(state, 'f', 'run.json'), 'w', encoding='utf-8') as f:
             json.dump({'server': 'ours', 'openbc_build': 'next 8f663ba 4933502ab806'}, f)
         b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
-        ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
+        ends = {os.path.join(state, 'f'): (100.0, 30.0, False, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
@@ -1353,6 +1407,31 @@ class Battle(unittest.TestCase):
         self.assertNotIn('tally', b.get('run-2', 40.0))
         self.assertTrue(any('game_time > 40.0' in q for q in self.asked[n:]))
 
+    def test_the_days_totals_leave_modded_flights_out(self):
+        asked, old, none = [], [], []
+
+        def ask(request, timeout):
+            q = request.data.decode()
+            asked.append(q)
+            if old and ('openbc.modded' in q or 'openbc.unmodded' in q):
+                raise urllib.error.HTTPError('http://store.invalid', 404, 'no', {}, None)
+            some = 'unmodded' in q
+            found = ((battle.RUNS, [{'run': r, 'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b', 'started': 5} for r in ('a', 'b')]),
+                     (battle.MODDED % "'a', 'b'", [{'run': 'b'}]), ('uniqIf(slot', [{'run': r, 'event': 'ship.state', 'n': 9, 'slots': 2} for r in ('a', 'b')]),
+                     ('uniqExact(run, ship)', [{'n': 3 if some else 5}]), ('sum(ticks)', [{'ticks': 10 if some else 20, 'took': 0, 'worst': 0, 'late': 0}]),
+                     ('SELECT event, server', [{'event': 'hit', 'server': 'ours', 'n': 7 if some else 8}][:0 if some and none else 1]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        got = battle.look(self.path, ask)
+        self.assertEqual([(r['run'], r['modded']) for r in got['runs']], [('a', False), ('b', True)])
+        self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (3, 10, {'ours': {'hit': 7}}))
+        self.assertTrue(any('openbc.event_minute' in q and 'GROUP BY minute' in q for q in asked))      # what comes in is counted whole
+        none.append(1)                                                     # a day of nothing but modded flights
+        self.assertEqual(battle.look(self.path, ask)['day'], {})
+        old.append(1)                                                      # a store from before it could tell
+        got = battle.look(self.path, ask)
+        self.assertEqual([r['modded'] for r in got['runs']], [False, False])
+        self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (5, 20, {'ours': {'hit': 8}}))
+
     def test_no_name_from_a_page_gets_into_a_question(self):
         b = battle.Battles(self.path, self.ask)
         for bad in ("x' OR 1=1", '', None, 'a b', 'a;b', "a'"):
@@ -1598,6 +1677,12 @@ class Dolls(unittest.TestCase):
     def test_a_star_names_several_and_nothing_outside_is_read(self):
         self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertEqual(self.of.folders('fights-x/../../../..'), [])
+        os.makedirs(os.path.join(self.trees, 'OBC-wt-modded', 'build-win', 'fights-x', 'a1-kill-ours-client'))      # a modded run of the same name
+        beside = os.path.join(self.trees, 'OBC-wt-lab', 'build-win', 'fights-x', 'a1-kill-0-ours-client')           # and one among the stock ones
+        os.makedirs(beside)
+        with open(os.path.join(beside, 'run.json'), 'w', encoding='utf-8') as f:
+            json.dump({'mod': 'bcr'}, f)
+        self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
         self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))
         self.assertIn('fire', self.of.file('END-1', 'a1', 0, 'steps.json')['text'])

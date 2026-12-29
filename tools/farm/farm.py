@@ -187,7 +187,7 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show", "campaign", "ahead")      # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "min_free_lab_gb", "show", "campaign", "ahead")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -973,7 +973,10 @@ def main(argv=None):
             arg("--slots", type=int), arg("--drawn", type=int),
             arg("--idle-minutes", type=int),
             arg("--first-lab", type=int, help="for a second worker on one machine"),
-            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"),
+            arg("--min-free-lab-gb", type=int,
+                help="no new flights while a seat drive has less free"),
+            arg("--campaign", type=int), arg("--ahead", type=int))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)

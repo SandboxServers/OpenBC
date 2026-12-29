@@ -103,6 +103,7 @@ extern bool        g_accept_new_players;
 extern bool        g_dedi_listed;        /* "Dedicated Server" in the query's players */
 
 extern bool             g_game_ended;
+extern bool             g_base_lost;
 
 #define BC_TEAM_NONE 0xFF
 

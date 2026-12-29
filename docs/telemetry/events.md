@@ -99,6 +99,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 `tools/telemetry/stock.py FOLDER` turns the stock pilot's logs of a recorded flight into rows:
 `ship.state`, `ship.systems`, `shot.launch` (the first sighting of a shot) and `shot.state` in the columns above, every other line as
 `pilot.<kind>` with its words in `s.text`. `source` is the log (server, alpha, beta),
-`server` is which server the flight was against, `build` is `original`. Hull and shields are
+a flight with `data/capture.on` also has, from each game's packet log, `net.packet.in`/`out`
+and `msg.in`/`out` as ours are (every sending, repeats too; `n.peer` is the lab player's
+number), its producer marked `capture` in `openbc.producers.tags`. `server` is which server the flight was against, `build` is `original`. Hull and shields are
 in per cent (`hull_pct`, `shield_pct.*`), not points. A folder still being written is left
 alone, and a flight loaded once is not loaded twice.

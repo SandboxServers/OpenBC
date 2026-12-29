@@ -265,14 +265,43 @@ def clock_starts(folder):
     os.mkdir(os.path.join(folder, "data"))
     asked = os.path.join(folder, "data", "start.draw")
     open(asked, "w").close()
-    drawn = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    chance = stock_lab.random.SystemRandom
+    draws = iter((70000, 80000, 90000))     # not the system's chance: it may repeat
+    stock_lab.random.SystemRandom = lambda: type("D", (), {"randint": lambda self, a, b: next(draws)})()
+    try:
+        drawn = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    finally:
+        stock_lab.random.SystemRandom = chance
     record = {k: list(v) for k, v in stock_lab.STARTS.items()}
     with open(asked, "w", encoding="utf-8") as f:
         json.dump(record, f)
     stock_lab.STARTS.clear()
     again = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
-    return again == drawn and len(set(drawn)) > 1 \
-        and all(60000 <= x <= 600000 for x in drawn)
+    return again == drawn == [70000, 80000, 90000]
+
+
+def clock_starts_as_applied(folder):
+    """What is recorded is what the helper does: its bounds, its fallback, or nothing."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    kept = {k: os.environ.pop(k, None) for k in ("OPENBC_GAME_START", "OPENBC_CLOCK_KEEP_ALL")}
+    stock_lab.STARTS.clear()
+    try:
+        got = []
+        for text in ("700000", "90000ms", "5", "600000", " 90000"):
+            os.environ["OPENBC_GAME_START"] = text
+            got.append(stock_lab.clock_start(launcher, "Host"))
+        if got != [60000, 60000, 60000, 600000, 60000] or stock_lab.STARTS != {"Host": got}:
+            return False
+        stock_lab.STARTS.clear()
+        os.environ["OPENBC_GAME_START"] = "90000"
+        os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
+        return stock_lab.clock_start(launcher, "Host") is None and not stock_lab.STARTS
+    finally:
+        stock_lab.STARTS.clear()
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
 
 
 def main():
@@ -285,7 +314,8 @@ def main():
              ("settings go back exactly", put_back_is_exact),
              ("a failed restore frees the folder", failed_restore_frees_the_folder),
              ("a killed runner takes its game along", ends_with_its_runner),
-             ("a game's clock start is drawn and repeated", clock_starts)]
+             ("a game's clock start is drawn and repeated", clock_starts),
+             ("the start recorded is the one applied", clock_starts_as_applied)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

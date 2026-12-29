@@ -12,8 +12,15 @@ held against the three drawn ones. PROVEN takes all three MATCHED; a difference 
 undrawn run repeats makes the scene NOT PROVEN, anything else leaves it UNDECIDED. The
 verdict is added to --book, a scene already there is not judged again, and a PROVEN one
 is added to --list.
+
+--six is for a scene three of each left UNDECIDED, the one extension there is (29 Dec):
+the first six of each that count, judged once, into a book of its own. A value is covered
+if at least two drawn runs showed it; PROVEN if every undrawn run matches, NOT PROVEN if
+the same difference shows in two or more undrawn runs; anything else stays UNDECIDED for
+good and the scene stays drawn. A scene proven on three is not judged again this way.
 """
 import argparse
+import collections
 import contextlib
 import glob
 import io
@@ -26,6 +33,7 @@ import scenes
 import stock_controls as grader
 
 EACH = 3
+EXTENDED = 6
 
 
 def outside_drawn_rule(about, folder):
@@ -47,31 +55,43 @@ def not_of_the_scene(steps, about):
     return grader.invalid(steps, flown, False)
 
 
-def counted(root, pattern, scene):
+def counted(root, pattern, scene, each=EACH):
     """The first runs of a kind that count, and why the others do not."""
     good, bad = [], []
     for folder in sorted(glob.glob(os.path.join(root, f"{pattern}-*-{scene}-stock-client*"))):
         steps, about = grader.load(folder)
         if str(about.get("scene", "")).split(" ")[0] != scene:
             continue
-        why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
+        mod = grader.modded(about)
+        why = (f"flown with a mod, {mod}" if mod else None) \
+            or grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
             or outside_drawn_rule(about, folder) or not_of_the_scene(steps, about)
         if why:
             bad.append(f"{os.path.basename(folder)}: {why}")
         else:
             good.append(folder)
-    return good[:EACH], bad
+    return good[:each], bad
 
 
-def judge(drawn, undrawn):
-    verdicts, text = [], ""
+def judge(drawn, undrawn, repeat=False):
+    """With repeat (--six), only a difference itself seen in two undrawn runs disproves:
+    one run the grader calls DIFFERENT on its own does not."""
+    verdicts, text, seen = [], "", collections.Counter()
     for i in range(len(undrawn)):
-        out = io.StringIO()
+        out, found = io.StringIO(), {}
         with contextlib.redirect_stdout(out):
             verdicts.append(grader.compare(drawn[0], undrawn[i], drawn[1:], None, True,
-                                           [x for j, x in enumerate(undrawn) if j != i]))
+                                           [x for j, x in enumerate(undrawn) if j != i],
+                                           found=found))
         text += out.getvalue()
-    if grader.DIFFERENT in verdicts:
+        seen.update((step, reading, way) for (step, reading), way in found.items())
+    if repeat:
+        twice = sorted((k for k, n in seen.items() if n >= 2), key=str)
+        if twice:
+            step, reading, way = twice[0]
+            return "NOT PROVEN", (f"in {seen[twice[0]]} of {len(undrawn)}: step {step + 1}, "
+                                  f"{reading} ({way}); {len(twice)} differences repeat")
+    elif grader.DIFFERENT in verdicts:
         first = next((x.strip() for x in text.splitlines()
                       if x.startswith("          ") and "(unclear)" not in x), "")
         return "NOT PROVEN", f"{verdicts.count(grader.DIFFERENT)} of {len(undrawn)}: {first}"
@@ -99,8 +119,12 @@ def main(argv=None):
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--book", required=True)
     ap.add_argument("--list")
+    ap.add_argument("--six", action="store_true")
     ap.add_argument("--skip", nargs="*", default=[])
     a = ap.parse_args(argv)
+    if a.six and not a.scenes:
+        ap.error("--six takes the scenes three of each left UNDECIDED, by name")
+    each = EXTENDED if a.six else EACH
     done = set()
     if os.path.exists(a.book):
         with open(a.book, encoding="utf-8") as f:
@@ -108,14 +132,14 @@ def main(argv=None):
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue
-        drawn, bad_drawn = counted(a.root, "p[de]", scene)
-        undrawn, bad_undrawn = counted(a.root, "pu", scene)
-        if len(drawn) < EACH or len(undrawn) < EACH:
+        drawn, bad_drawn = counted(a.root, "p[de]", scene, each)
+        undrawn, bad_undrawn = counted(a.root, "pu", scene, each)
+        if len(drawn) < each or len(undrawn) < each:
             if drawn or undrawn or bad_drawn or bad_undrawn:
                 print(f"{scene} waiting: {len(drawn)} drawn, {len(undrawn)} undrawn count; "
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
             continue
-        verdict, why = judge(drawn, undrawn)
+        verdict, why = judge(drawn, undrawn, a.six)
         # asked anew: nothing writes the reason into a run's record
         halted = [os.path.basename(x) for x in drawn
                   if "over 500" in str(grader.drawn_baseline(grader.load(x)[1], x))]

@@ -34,6 +34,7 @@
 
 #define MAX_BOTS          8
 #define TICK_MS           10
+#define CAPTURE_QUEUE (1u << 23)     /* bytes of capture that may wait for the disk */
 #define UPDATE_MS         125      /* a stock client sends 8 a second */
 #define FULL_UPDATE_MS    1000
 #define FIRST_SPAWN_MS    1500     /* after the mission starts */
@@ -949,8 +950,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
         else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
         else if (strcmp(opt, "--telemetry-tag") == 0) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", val);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), val);
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) name = val;
@@ -1077,6 +1077,9 @@ int main(int argc, char **argv)
     if (!bc_net_init()) return 1;
     int rc = 1;
     FILE *capture_file = NULL;
+    bc_writer_t *capture_writer = NULL;
+    unsigned long lost_said = 0;
+    u32 lost_said_at = 0;
     bc_addr_t host, own = {0};
     if (from && !bot_resolve(from, &own)) {
         fprintf(stderr, "openbc-bot: cannot find %s\n", from);
@@ -1094,6 +1097,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot write %s\n", capture);
         goto done;
     }
+    /* The recordings are written by threads of their own: a slow disk holds up no bot. */
+    if (capture_file && !(capture_writer = bc_writer_file(capture_file, CAPTURE_QUEUE))) {
+        fprintf(stderr, "openbc-bot: cannot start writing %s\n", capture);
+        goto done;
+    }
+    if (!bc_track_threaded(true))
+        LOG_WARN("bot", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the bots");
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 
@@ -1113,7 +1124,7 @@ int main(int argc, char **argv)
         /* One at a time, so slots follow the bots' order. */
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
-            g_bots[opened].net.capture = capture_file;
+            g_bots[opened].net.capture = capture_writer;
             if (!bot_client_open(&g_bots[opened].net, &host)) goto done;
             opened++;
         }
@@ -1132,7 +1143,14 @@ int main(int argc, char **argv)
         if (now - tracked >= BC_TRACK_INTERVAL_MS) {
             tracked = now;
             if (bc_track_active()) track_world();
-            if (capture_file) fflush(capture_file);
+            unsigned long lost = bc_track_dropped() +
+                                 (capture_writer ? bc_writer_dropped(capture_writer) : 0);
+            if (lost != lost_said && (lost_said == 0 || now - lost_said_at >= 60000)) {
+                lost_said = lost;
+                lost_said_at = now;
+                LOG_WARN("bot", "%lu lines of track or capture dropped so far: "
+                         "their writer fell behind", lost);
+            }
         }
         if (duration > 0 && now - started >= (u32)duration * 1000u) break;
         sleep_ms(TICK_MS);
@@ -1142,8 +1160,17 @@ int main(int argc, char **argv)
 done:
     for (int i = 0; i < g_bot_count; i++)
         if (g_bots[i].net.sock_open) bot_client_leave(&g_bots[i].net);
+    unsigned long track_lost = bc_track_dropped(), capture_lost = 0;
+    if (capture_writer) {
+        capture_lost = bc_writer_dropped(capture_writer);
+        for (int i = 0; i < g_bot_count; i++) g_bots[i].net.capture = NULL;
+        if (!bc_writer_stop(capture_writer, 5000))
+            capture_file = NULL;        /* still in its writer's hands */
+    }
     if (capture_file) fclose(capture_file);
     bc_track_close();
+    if (track_lost || capture_lost)
+        LOG_WARN("bot", "Dropped in all: track %lu, capture %lu", track_lost, capture_lost);
     bc_tel_stop(3000);
     if (bc_tel_dropped())
         LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",

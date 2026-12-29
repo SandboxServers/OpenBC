@@ -647,6 +647,752 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "ramfast": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship at rest, every copy writing down its collisions: whether both ships still report one then.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfar": [{
+    "version": 1,
+    "about": "As ramfast from farther off, so that the rammer is at its top speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfastbot": [{
+    "version": 1,
+    "about": "As ramfast with a bot as the ship that is rammed: whether it reports as the game does.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfarbot": [{
+    "version": 1,
+    "about": "As ramfar with a bot as the ship that is rammed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramhead": [{
+    "version": 1,
+    "about": "A head-on ram at full speed, both ships under way.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramheadbot": [{
+    "version": 1,
+    "about": "A head-on ram at full speed, both ships under way, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramchase": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship that flies away at a third of its speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramchasebot": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship that flies away at a third of its speed, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
+    ]
+  }],
+  "ramglance": [{
+    "version": 1,
+    "about": "A ram at full speed past the side of a ship at rest, so that the hulls only graze.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "3 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramglancebot": [{
+    "version": 1,
+    "about": "A ram at full speed past the side of a ship at rest, so that the hulls only graze, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "3 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramdown": [{
+    "version": 1,
+    "about": "Beta rams Alpha, which lies still, at full speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 18, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramdownbot": [{
+    "version": 1,
+    "about": "Beta rams Alpha, which lies still, at full speed, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 70 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 18, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze": [{
+    "version": 1,
+    "about": "A ram at full speed two units past the side of a ship at rest.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "2 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgrazebot": [{
+    "version": 1,
+    "about": "A ram at full speed two units past the side of a ship at rest, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "2 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze1": [{
+    "version": 1,
+    "about": "A ram at full speed one unit past the side of a ship at rest.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "1 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramgraze1bot": [{
+    "version": 1,
+    "about": "A ram at full speed one unit past the side of a ship at rest, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "1 45 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 16, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgevorcha6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 7, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgewarbird6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgecardhybrid6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 12, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy2": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy2bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 2 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy4": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy4bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 4 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "4 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy6": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "edgekessokheavy6bot": [{
+    "version": 1,
+    "about": "A ram at full speed, 6 units past the middle of a ship at rest of another class, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "6 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramcaptains": [{
+    "version": 1,
+    "about": "Six captains in one program fight as on a public game while a stock player flies at the nearest at full speed, ten minutes: how often a ram is reported by one side only. Our server only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "limits": {"often": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "captains 6 660", "watch": 40, "answer": "started", "look": "", "events": []},
+      {"do": "do ram nearest", "watch": 600, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramdiesgalaxy": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdiesgalaxybot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieswarbird": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieswarbirdbot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieskessok": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieskessokbot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieshead": [{
+    "version": 1,
+    "about": "A Bird of Prey and a heavy ship ram head-on at full speed, the Bird of Prey dies.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diesheadbot": [{
+    "version": 1,
+    "about": "A Bird of Prey and a heavy ship ram head-on at full speed, the Bird of Prey dies, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieschase": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavy ship flying away at a third of its speed and dies of it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 25, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieschasebot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavy ship flying away at a third of its speed and dies of it, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 25, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diescross": [{
+    "version": 1,
+    "about": "A heavy ship flies at a Bird of Prey that flies at it, two units off the line.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diescrossbot": [{
+    "version": 1,
+    "about": "A heavy ship flies at a Bird of Prey that flies at it, two units off the line, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "rammelee": [{
+    "version": 1,
+    "about": "Both ships fly at each other again and again for five minutes, turning as they go: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "order Beta ram Alpha", "watch": 2, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "rammeleebot": [{
+    "version": 1,
+    "about": "Both ships fly at each other again and again for five minutes, turning as they go: how often a ram is reported by one side only, Beta a bot. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "order Beta ram Alpha", "watch": 2, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramcircle": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramcirclebot": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes, Beta a bot: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "drain": [{
     "version": 1,
     "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",
@@ -3744,7 +4490,7 @@
     ]
   }],
   "torpedokill": [{"version": 1, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (leave); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 20, "answer": "left", "look": "", "events": []}, {"do": "wait", "watch": 10, "answer": "waited", "look": "scores lost", "events": []}, {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "scores lost", "events": []}]}, {"version": 2, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (leave); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 45, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 0, "answer": "left", "look": "", "events": []}, {"do": "join Gamma", "watch": 5, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 3, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (leave); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 0, "answer": "left", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 4, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (leave); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few. As 4: two salvos only; version 3 killed before the last one, with Beta still in.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 0, "answer": "left", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}],
-  "torpedokilldrop": [{"version": 1, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "wait", "watch": 10, "answer": "waited", "look": "scores lost", "events": []}, {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "scores lost", "events": []}]}, {"version": 2, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 45, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 5, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 3, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 4, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few. As 4: two salvos only; version 3 killed before the last one, with Beta still in.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}],
+  "torpedokilldrop": [{"version": 1, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "wait", "watch": 10, "answer": "waited", "look": "scores lost", "events": []}, {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "scores lost", "events": []}]}, {"version": 2, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 400 0", "team": 0}, "Gamma": {"ship": 3, "at": "0 -300 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 45, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 5, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 3, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 4, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few. As 4: two salvos only; version 3 killed before the last one, with Beta still in.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 5, "about": "JOIN-21: Beta's torpedoes kill Alpha after Beta has gone (drop); then Gamma takes the seat. Who gets the kill, what do the score rows say? Not graded: read the logs. As 1, with a first salvo to wear the shields down, a longer second one, and Gamma joining while the torpedoes fly: version 1 killed nobody. As 3: Beta behind Alpha, whose shield there is the weak one, and three salvos of two torpedoes, the last just before Beta goes; version 2 sent too few. As 4: two salvos only; version 3 killed before the last one, with Beta still in. As 5: version 4 with a limit for the points, judged with many flights of the original.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 0, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"points": 1}, "tolerance_from": "Points: a score is the damage done, over ten, cut to a whole number, on the original and on ours, so two sums a fraction apart differ by one. The original's own points vary far more (403, 473, 498 in td1 to td3 of version 4): that is not allowed for here, the grader judges it by how many of the original's flights are like ours.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 20, "answer": "gone", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}],
   "torpedokillteam": [{"version": 1, "about": "JOIN-21 in a team game: as torpedokill 4, in Mission2, Beta of team 0 shoots Alpha of team 1 and quits with the killing salvo in the air. Who gets the kill, what do the players' and the teams' scores say? Not graded: read the logs.", "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 1}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 1, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 0, "answer": "left", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}, {"version": 2, "about": "JOIN-21 in a team game: as torpedokill 4, in Mission2, Beta of team 0 shoots Alpha of team 1 and quits with the killing salvo in the air. Who gets the kill, what do the players' and the teams' scores say? Graded: version 1 with a limit for the points.", "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 1}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "Gamma": {"ship": 3, "at": "300 0 0", "team": 1, "apart": 10}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"points": 1}, "tolerance_from": "Points: a score is the damage done, over ten, cut to a whole number, on the original (int) and on ours, so two sums of damage a fraction apart can differ by one. The original itself gave 404 in all three flights of version 1 (tt1 to tt3): there is no spread of its own to add.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 0", "watch": 14, "answer": "done", "look": "", "events": []}, {"do": "beta fire secondary 1", "watch": 0, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 0, "answer": "left", "look": "", "events": []}, {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores lost", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "scores lost", "events": []}]}],
   "torpedoleave": [{
    "version": 1,
@@ -13554,6 +14300,46 @@
       {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []}
     ]
   }],
+  "nebula1": [{
+    "version": 1,
+    "about": "SENSE-03, the nebula half: a Sovereign (sensor range 2400 at 100 percent, scaled by the power setting) rests in the nebula of map 5 and another is put at distances from it in open space. Predicted from the source: seen within range; a known ship beyond range is not seen, because one of the two is in a nebula; at 125 percent the range is 3000 and no more (outside nebulae everything would be seen); seen again nearer.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 1100 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 2300 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 2600 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 2300 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 2600 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 3500 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 1100 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 150 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "SENSE-03, the nebula half, the limits: version 1 showed every reading as if a nebula halved the sensor range (Multi5's scripts give 0.5 as the sensors' factor) while the range shown stays. Predicted from that: at 100 percent seen at 1150 and not at 1250, near at 550 and not at 650; at 125 percent seen at 1450 and not at 1550.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 1100 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 1250 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 650 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 1450 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 1550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 150 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "sense2": [{
     "version": 1,
     "about": "SENSE-02: sensors above 120 percent on a ship never identified; an identification broken off; then the other Sovereign burns the sensor array with aimed phasers in bursts until it fails, and it is repaired. Reading: the sensed lines.",
@@ -14308,5 +15094,549 @@
      }
     ]
    }
-  ]
+  ],
+  "lastshot": [{
+    "version": 1,
+    "about": "A hit that lands after the round has ended: Alpha sends a torpedo to Gamma, far off, and ends the round by killing Beta with the phasers, one kill being the limit. Beta and Gamma have their shields down and 100 hull left. What the tables say afterwards is read from the logs.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "30 25 0"}, "Gamma": {"ship": 5, "at": "0 150 0"}, "limits": {"frags": 1, "points": 0}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 12,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma alert 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta hull Beta 100",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma hull Gamma 100",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "scores lost",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "As torpedokill 4 up to the second volley; then, with it in the air, the host ends the round as a limit does (its mission script's EndGame). Is the kill told after the end message, does the score change, what do the players' tables show? Read from the logs. Version 1 ended the round with a second kill, and killed nobody.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 3,
+   "about": "As 2, so that the kill comes after the end on both servers: in 2 the first volley could kill already. One volley at Alpha; the host ends the round, then leaves Alpha 100 hull while the torpedoes are in the air.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 4,
+   "about": "As 3, with two seconds after the host ends the round, so that both servers have told the end within that step.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastfrag": [{
+   "version": 1,
+   "about": "As lastshot 4, with a limit of one kill that nothing has reached when the host ends the round: the torpedo's kill then reaches it. The original's script would send the end a second time.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {"frags": 1, "points": 0}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastbeam": [{
+   "version": 1,
+   "about": "Phasers held on Alpha when the host ends the round; then Alpha is left next to no hull. Does the held beam still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -25 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastram": [{
+   "version": 1,
+   "about": "Beta flies into Alpha, and the host ends the round before they meet, then leaves Alpha next to no hull. Does the collision still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -30 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

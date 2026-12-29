@@ -456,6 +456,10 @@ class Farm(lane.SchedulerLane):
         fields = self.machines.get(worker, {}).get("fields")    # unsaid until it asks again
         if fields and wire.for_worker(job, fields) is None:
             return "its worker is too old for what the job asks"
+        # An older worker says no number of seats; drawn fights have seats of their own.
+        if wire.kind_of(job) is False \
+                and (self.machines.get(worker, {}).get("info") or {}).get("slots") == 0:
+            return "it has no seat for an undrawn flight"
         if not self.system_suits(worker, record):
             return f"the job wants {record['system']}"
         if not self.may_take(worker, record):

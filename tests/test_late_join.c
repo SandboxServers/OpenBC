@@ -33,6 +33,7 @@ static void one_ship(void)
     memset(g_holes, 0, sizeof(g_holes));
     for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_forget_seat_wrecks(i);  /* of earlier tests */
     bc_torpedo_mgr_init(&g_torpedoes);
+    g_base_lost = false;
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[1].has_ship = true;
     g_peers.peers[1].ship.alive = true;
@@ -272,6 +273,108 @@ TEST(a_leavers_torpedo_scores_on_the_starbase)
     ASSERT_EQ_INT(kills, 1);
     ASSERT_EQ_INT(team, 1);
     ASSERT(score > 0);
+}
+
+TEST(a_torpedo_still_in_the_air_at_the_end_kills_and_counts)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 0);
+    teams();
+    g_team_mode = false;
+    g_player_deaths[1] = 0;
+    g_game_ended = true;
+    bc_reliable_clear(heard);
+    leavers_torpedo(1, 1000000.0f);
+    const int deaths = g_player_deaths[1], told = told_of(2, BC_MSG_SCORE_CHANGE);
+    const int kills = g_gone_scores[GONE_NUMBER].kills;
+    g_game_ended = false;
+    g_player_deaths[1] = 0;
+    bc_reliable_clear(heard);
+    ASSERT_EQ_INT(deaths, 1);
+    ASSERT_EQ_INT(kills, 1);
+    ASSERT_EQ_INT(told, 1);
+}
+
+/* A second torpedo kill's worth of setup: player 1 alive, the round over. */
+static void after_the_end(i32 reason)
+{
+    one_ship();
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 0);
+    teams();
+    g_team_mode = false;
+    g_player_deaths[1] = 0;
+    g_use_score_limit = false;
+    g_frag_limit = 1;
+    bc_end_round(reason, "test");
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    leavers_torpedo(1, 1000000.0f);
+}
+
+TEST(a_kill_after_the_end_that_reaches_the_limit_says_the_end_again)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    after_the_end(BC_END_REASON_TIME_UP);
+    const int ends = told_of(2, BC_MSG_END_GAME), deaths = g_player_deaths[1];
+    const bool over = g_game_ended;
+    g_game_ended = false;
+    g_frag_limit = 0;
+    g_player_deaths[1] = 0;
+    ASSERT_EQ_INT(deaths, 1);
+    ASSERT_EQ_INT(ends, 1);
+    ASSERT(over);
+}
+
+/* The starbase dies after the clock has run out, of a torpedo still in the air: the end
+ * is said again once it has burnt out, and no loss counts from its death on. */
+TEST(nothing_counts_after_the_starbase_has_died)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    one_ship();
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT], *p = &g_peers.peers[1];
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 0);
+    teams();
+    g_team_mode = false;
+    g_player_deaths[1] = 0;
+    bc_end_round(BC_END_REASON_TIME_UP, "test");
+    bc_ship_set_hull_hp(&base->ship,
+                        bc_registry_get_ship(&g_registry, base->class_index), 1.0f);
+    leavers_torpedo(BC_BASE_SLOT, 1000000.0f);
+    const bool lost = g_base_lost;
+    bc_reliable_clear(heard);
+    leavers_torpedo(1, 1000000.0f);
+    const int shot = g_player_deaths[1];
+    p->has_ship = true;
+    p->ship.alive = true;
+    bc_lose_leaving_ship(1);
+    const int left = g_player_deaths[1], told = told_of(2, BC_MSG_SCORE_CHANGE);
+    base->ship.dying_time = 0.0f;
+    bc_reliable_clear(heard);
+    bc_server_ships_tick(0.1f);
+    bc_server_ships_tick(0.1f);
+    const int ends = told_of(2, BC_MSG_END_GAME);
+    g_game_ended = false;
+    g_base_lost = false;
+    mission1();
+    ASSERT(lost);
+    ASSERT_EQ_INT(shot, 0);
+    ASSERT_EQ_INT(left, 0);
+    ASSERT_EQ_INT(told, 0);
+    ASSERT_EQ_INT(ends, 1);
 }
 
 TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
@@ -2139,6 +2242,9 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_has_no_seat_to_take);
     RUN(telemetry_knows_the_starbase_by_its_seat);
     RUN(a_leavers_torpedo_scores_on_the_starbase);
+    RUN(a_torpedo_still_in_the_air_at_the_end_kills_and_counts);
+    RUN(a_kill_after_the_end_that_reaches_the_limit_says_the_end_again);
+    RUN(nothing_counts_after_the_starbase_has_died);
     RUN(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);

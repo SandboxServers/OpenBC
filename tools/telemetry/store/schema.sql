@@ -392,3 +392,21 @@ ALTER TABLE openbc.producers MODIFY SETTING non_replicated_deduplication_window 
 ALTER TABLE openbc.producer_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
 ALTER TABLE openbc.tick_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
 ALTER TABLE openbc.event_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
+
+-- A program flown with a mod says so in its tags (mod=<name version>); empty is the stock
+-- game. Rows from before the column read as empty.
+ALTER TABLE openbc.producers
+    ADD COLUMN IF NOT EXISTS mod LowCardinality(String) DEFAULT tags['mod'];
+
+-- The modded flights: one program saying so is enough for the whole flight.
+CREATE OR REPLACE VIEW openbc.modded DEFINER = admin SQL SECURITY DEFINER AS
+SELECT p.run AS run, max(p.mod) AS mod FROM openbc.producers AS p WHERE p.mod != '' GROUP BY p.run;
+
+-- What is compared with the original, or counted as how OpenBC behaves, leaves modded
+-- flights out: ask these. The tables behind them hold every flight.
+CREATE OR REPLACE VIEW openbc.unmodded_events DEFINER = admin SQL SECURITY DEFINER AS
+SELECT * FROM openbc.events WHERE run NOT IN (SELECT run FROM openbc.modded);
+CREATE OR REPLACE VIEW openbc.unmodded_event_minute DEFINER = admin SQL SECURITY DEFINER AS
+SELECT * FROM openbc.event_minute WHERE run NOT IN (SELECT run FROM openbc.modded);
+CREATE OR REPLACE VIEW openbc.unmodded_tick_minute DEFINER = admin SQL SECURITY DEFINER AS
+SELECT * FROM openbc.tick_minute WHERE run NOT IN (SELECT run FROM openbc.modded);

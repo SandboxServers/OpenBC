@@ -34,17 +34,23 @@ from scheduler import REFERENCE_PILOT  # noqa: E402
 PILOT = "tools/stock_pilot/Local.py"
 HELPER = ("openbc-play.exe", "openbc-clock.dll")
 PRIORITY = -10
+ORIGINALS = 3
 
 
 def wanted(plan, starts=()):
     """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper, capture,
     system, starts}. system: what a machine's system has to begin with, ours and originals
     alike.  starts: the scene is one of those named, whose every game is to begin its clock
-    at a place of its own (stock_lab.clock_start): flown with the built helper, which can."""
+    at a place of its own (stock_lab.clock_start): flown with the built helper, which can.
+    Originals of an older helper cannot stand beside those runs, so such a scene flies at
+    least ORIGINALS of its own."""
     out = []
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
-        for server, count in (("ours", job["ours"]), ("stock", job["originals"])):
+        originals = job["originals"]
+        if job["scene"] in starts:
+            originals = max(originals, ORIGINALS)
+        for server, count in (("ours", job["ours"]), ("stock", originals)):
             out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
                      "drawn": bool(job["drawn"]),
                      "pilot": with_.get("pilot") or REFERENCE_PILOT,

@@ -51,37 +51,56 @@ def began(folder):
     return getattr(s, 'st_birthtime', s.st_ctime if os.name == 'nt' else None)
 
 
+MODDED = re.compile(r'(?:^|[/\\])OBC-wt-modded(?:[/\\]|$)|[/\\]openbc[/\\]modded[/\\]', re.I)
+
+
+def modded(folder='', job=None):
+    """Whether a fight was flown with a mod. Those say nothing about the stock game: by the "mod" its
+    record names, whose it is, or where its recording lies."""
+    return bool(job and (job.get('mod') or (job.get('owner') or '').lower() == 'modded') or MODDED.search(folder or ''))
+
+
+def says_mod(folder):
+    """Whether the recording's own run.json names a mod. One without that file, or without the word, says nothing."""
+    run = read_json(os.path.join(folder, 'run.json'))
+    return bool(isinstance(run, dict) and run.get('mod'))
+
+
 class Recordings:
-    """Every fight that has ended: folder -> (end, seconds or None, failed)."""
+    """Every fight that has ended: folder -> (end, seconds or None, failed, flown with a mod)."""
 
     def __init__(self, config):
-        self.config, self.ends = config, {}
+        self.config, self.ends, self.told = config, {}, {}
 
     def look(self):
-        now = {}
+        now, told = {}, {}
         for pattern in ('OBC-wt-*/build-win/fights-*/*/console.txt', 'OBC-wt-*/build-win/fights-*/*/*/console.txt'):
             for f in glob.glob(os.path.join(self.config.trees, pattern)):
                 d = os.path.dirname(f).replace('\\', '/')
                 try:
                     end = os.path.getmtime(f)
-                    if d in self.ends and self.ends[d][0] == end:
+                    try:                                # it may be written to after the end
+                        told[d] = os.path.getmtime(os.path.join(d, 'run.json'))
+                    except OSError:
+                        told[d] = None
+                    if d in self.ends and self.ends[d][0] == end and self.told.get(d) == told[d]:
                         now[d] = self.ends[d]
                         continue
                     text = read_text(f)
                     start = began(d)
-                    now[d] = (end, None if start is None else max(0.0, end - start), 'Traceback' in text or 'Error:' in text)
+                    now[d] = (end, None if start is None else max(0.0, end - start), 'Traceback' in text or 'Error:' in text, modded(d) or says_mod(d))
                 except OSError:
                     pass
-        self.ends = now
+        self.ends, self.told = now, told
         return now
 
 
 def typical(ends):
     """(scene, server) -> the median time of the last nine such fights."""
     t = {}
-    for d, (end, sec, bad) in ends.items():
+    for d, (end, sec, bad, mod) in ends.items():
         m = re.match(r'[A-Za-z_]*\d+[a-z]*-([a-z0-9]+)-(stock|ours)\b', os.path.basename(d))
-        if m and not bad and sec is not None and 15 < sec < 3600:
+        if m and not mod and not bad and sec is not None and 15 < sec < 3600:
             t.setdefault(m.groups(), []).append((end, sec))
     return {k: statistics.median(s for _, s in sorted(v)[-9:]) for k, v in t.items()}
 
@@ -198,6 +217,8 @@ class Flights:
         if time.time() - self.about_at > 120:
             d = {}
             for f in glob.glob(os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/scenes.json')):
+                if modded(f):
+                    continue
                 for k, v in (read_json(f) or {}).items():
                     v = v[-1] if isinstance(v, list) else v
                     if isinstance(v, dict):
@@ -247,7 +268,7 @@ class Flights:
                               'session': session_of(ps, p, pids, [p['cmd'].replace('\\', '/')], sessions)})
 
         def job(name, scene, server, state, elapsed=0, **more):
-            return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed,
+            return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed, 'modded': False,
                          'typical': typ.get((scene, server), usual), 'about': about.get(scene, '')}, **more)
 
         undrawn = read_text(os.path.join(shared, 'undrawn-scenes')).split()
@@ -282,9 +303,9 @@ class Flights:
                           and (not base or os.path.dirname(d) in base)), None)
                 if f:
                     jobs.append(job(name, scene, server, 'run', now - f['proc']['since'], lab=f['lab'],
-                                    games=f['games'], out=f['out'], machine='this-pc', kind=slot_kind(f['proc'])))
+                                    games=f['games'], out=f['out'], modded=modded(f['out']) or says_mod(f['out']), machine='this-pc', kind=slot_kind(f['proc'])))
                 elif d:
-                    jobs.append(job(name, scene, server, 'bad' if d[2] else 'done', d[1]))
+                    jobs.append(job(name, scene, server, 'bad' if d[2] else 'done', d[1], modded=d[3]))
                 else:
                     jobs.append(job(name, scene, server, 'wait', kind=kind_of(scene not in undrawn, 1)))
             queues.append({'id': f'local-{p["pid"]}', 'where': 'this-pc', 'mark': tag, 'since': p['since'],
@@ -297,7 +318,7 @@ class Flights:
             queues.append({'id': f'single-{pid}', 'where': 'this-pc', 'mark': '', 'since': p['since'], 'lanes': 1,
                            'session': session_of(ps, p, pids, [f['out']], sessions),
                            'jobs': [job(f['name'], f['scene'], f['server'], 'run', now - p['since'], lab=f['lab'],
-                                        games=f['games'], out=f['out'], machine='this-pc', kind=slot_kind(p))]})
+                                        games=f['games'], out=f['out'], modded=modded(f['out']) or says_mod(f['out']), machine='this-pc', kind=slot_kind(p))]})
 
         slots = {}
         for kind, name, keys in (('drawn', 'slots-limit', lambda i: i < 20),
@@ -315,18 +336,23 @@ class Flights:
         # fights are counted from its own list, and one that is in both only once.
         over = ended_jobs(status.get('jobs', []))
         theirs = folders_of(self.config.farm, over)
+        marked = {place(d) for d, e in ends.items() if e[3]}
+
+        def with_mod(j):
+            return modded(job=j) or bool(marked & folders_of(self.config.farm, [j]) if marked else ())
         direct = {d: e for d, e in ends.items() if place(d) not in theirs}
         recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d, 'end': e[0], 'seconds': e[1], 'bad': e[2],
-                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else ''} for d, e in direct.items()]
+                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else '', 'modded': e[3]} for d, e in direct.items()]
         recent += [{'name': j['name'], 'folder': f'on {j.get("machine") or "no machine"}', 'path': '', 'end': j['ended'],
                     'seconds': j['ended'] - j['started'] if j.get('started') else None, 'bad': j['state'] == 'failed',
-                    'kind': kind_of(draws.get(j['id']), j.get('speed'))} for j in over]
+                    'kind': kind_of(draws.get(j['id']), j.get('speed')), 'modded': with_mod(j)} for j in over]
         hour = {}
         for r in recent:
             if not r['bad'] and 0 <= now - r['end'] < 3600:          # those the last number of per_hour counts
                 hour[r['kind']] = hour.get(r['kind'], 0) + 1
         return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': sorted(recent, key=lambda r: -r['end'])[:60],
-                'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour, 'on_record': len(recent)}
+                'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour,
+                'hour_modded': sum(r['modded'] and not r['bad'] and 0 <= now - r['end'] < 3600 for r in recent), 'on_record': len(recent)}
 
     def farm_queues(self, status, now, job, sessions, here, draws):
         groups, waits = {}, set()
@@ -350,7 +376,7 @@ class Flights:
                 shown.append(job(j['name'], j['scene'], j['server'], state,
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
                                  machine=j.get('machine') or '', speed=j.get('speed') or 1,
-                                 kind=kind_of(draws.get(j['id']), j.get('speed')),
+                                 kind=kind_of(draws.get(j['id']), j.get('speed')), modded=modded(job=j),
                                  note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
                         'since': min(j.get('submitted') or now for j in jobs), 'lanes': 64, 'jobs': shown})

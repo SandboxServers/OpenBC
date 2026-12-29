@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import proof_judge
@@ -70,6 +71,14 @@ def test_quiet_drawn():
         put("alpha.log", "0\t109.0\tstate\tstarted\n1\t123.0\tact\tquit\tdone\n")
         assert grader.step_halts(run) == {"alpha": 16}
         put("alpha.log", "0\t109.0\tstate\tstarted\n")
+        # nor has a game the scene drops, which is killed; another's drop excuses nothing
+        put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
+                                      {"what": "drop Alpha", "began": 123.0, "ended": 130.0}]))
+        assert grader.step_halts(run) == {"alpha": 16}
+        put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
+                                      {"what": "drop Beta", "began": 123.0, "ended": 130.0}]))
+        assert grader.step_halts(run) is None
+        put("steps.json", json.dumps([{"began": 120.0, "ended": 130.0}]))
         # nor does one game's log for two games
         put("alpha.frames", "9000\t1\t0\t0\t0\t0\t0\n" + "1000\t60\t0\t0\t0\t0\t16\n" * 40)
         assert grader.drawn_baseline(low, run)
@@ -147,10 +156,68 @@ def test_list():
             assert f.read() == b"ram\r\ncloaks\r\nhull\r\n"
 
 
+def test_six():
+    """Six of each, all of them; fewer is waiting, and the book says it once."""
+    runs = {k: [f"{k}{i}" for i in range(n)] for k, n in (("p[de]", 6), ("pu", 5))}
+    asked = []
+
+    def counted(root, pattern, scene, each=3):
+        return runs[pattern][:each], []
+
+    with tempfile.TemporaryDirectory() as top, \
+            mock.patch.object(proof_judge, "counted", counted), \
+            mock.patch.object(proof_judge, "judge",
+                              lambda d, u, repeat: asked.append((len(d), len(u), repeat)) or ("PROVEN", "")), \
+            mock.patch.object(grader, "load", lambda f: ([], {})), \
+            mock.patch.object(grader, "drawn_baseline", lambda *a: None):
+        book = os.path.join(top, "book")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+        assert "waiting: 6 drawn, 5 undrawn" in out.getvalue() and not asked
+        runs["pu"].append("pu5")
+        with contextlib.redirect_stdout(io.StringIO()):
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+        assert asked == [(6, 6, True)], asked
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            proof_judge.main([".", "--book", "x", "--six"])
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("--six without scenes")
+
+
+def test_repeat():
+    """--six: the same difference in two undrawn runs, not one run's DIFFERENT."""
+    speed, path = (3, "alpha sees points of 2"), (4, "beta sees Alpha's path")
+
+    def judged(each, repeat=True):
+        said = iter(each)
+
+        def compare(*a, found=None):
+            verdict, seen = next(said)
+            found.update(seen)
+            return verdict
+        with mock.patch.object(grader, "compare", compare):
+            return proof_judge.judge(["d"] * 6, ["u"] * len(each), repeat)[0]
+
+    ok = (grader.MATCHED, {})
+    one = (grader.DIFFERENT, {speed: "+"})
+    assert judged([one, ok, ok]) == "UNDECIDED"
+    assert judged([one, (grader.TO_CONFIRM, {speed: "+"}), ok]) == "NOT PROVEN"
+    assert judged([one, (grader.DIFFERENT, {path: "+x"}), ok]) == "UNDECIDED"
+    assert judged([one, (grader.DIFFERENT, {speed: "-"}), ok]) == "UNDECIDED"
+    assert judged([ok, ok, ok]) == "PROVEN"
+    # three of each as before: the grader's DIFFERENT is enough
+    assert judged([one, ok, ok], repeat=False) == "NOT PROVEN"
+
+
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
-             test_old_version_is_left_out, test_list]
+             test_old_version_is_left_out, test_list,
+             test_six, test_repeat]
     for test in tests:
         test()
         print("ok  ", test.__name__)

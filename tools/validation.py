@@ -90,6 +90,13 @@ def load(name):
         return list(csv.DictReader(f))
 
 
+def misshapen(name, rows):
+    """Lines with more or fewer columns than the table's first line: a comma in a text
+    that is not quoted."""
+    return [f"{name} line {n}: {'more' if None in row else 'fewer'} columns than the first line has"
+            for n, row in enumerate(rows, 2) if None in row or None in row.values()]
+
+
 def field(run, name):
     """Runs from before a column was there have nothing in it."""
     return (run.get(name) or "").strip()
@@ -540,6 +547,8 @@ def main():
     rules = rule_files()
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    for name, rows in (("checks.csv", checks), ("runs.csv", runs), ("closures.csv", closures)):
+        wrong += misshapen(name, rows)
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():

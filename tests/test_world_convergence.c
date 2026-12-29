@@ -79,6 +79,11 @@ static struct { f32 last, longest; int missed; } g_gaps[WC_CLIENTS];
  * of a second its late ticks took, and the longest of them in milliseconds. */
 typedef struct { int tenths; unsigned longest; } late_t;
 
+/* The server writes of a late tick after that tick's updates have gone out, so a
+ * reading that does not explain what the updates show may be too early: it is read
+ * once more when the record has had time to arrive. */
+#define RECORD_WAIT_MS 500
+
 static late_t late_ticks(const char *path, long from)
 {
     late_t late = { 0, 0 };
@@ -902,8 +907,10 @@ TEST(collision_death_is_told_like_stock)
         f32 gap = g_death.hull - g_death.before;
         /* A gap of a burn step between two updates a tenth of a second apart:
          * the server stood still for nearly the rest of it. */
-        bool late = g_death.turned && gap > BC_DYING_STEP_SEC - 0.001f &&
-                    late_ticks(server_log, log_from).longest >= 450;
+        bool late = g_death.turned && gap > BC_DYING_STEP_SEC - 0.001f;
+        if (late && late_ticks(server_log, log_from).longest < 450)
+            lab_pump(RECORD_WAIT_MS);
+        late = late && late_ticks(server_log, log_from).longest >= 450;
         bool skipped = late && (g_burn.v[0] == 0x0F || g_burn.v[0] == 0x02);
         if (skipped)
             printf("\n    late server, %.2f s without the hull: 0x1C never told, "
@@ -921,28 +928,43 @@ TEST(collision_death_is_told_like_stock)
     for (int i = 1; i < g_burn.n; i++) CHECK(g_burn.v[i] < g_burn.v[i - 1]);
     CHECK(seen(1, 0)->exploding && seen(1, 0)->present);
 
+    /* Both clients' stories as they are now: waiting for the log adds to them. */
+    static char story[2][sizeof(g_story[0].seq)];
+    int missed[2];
+    f32 longest[2];
     for (int i = 0; i < 2; i++) {
-        const char *s = strchr(g_story[i].seq, 'X');
+        memcpy(story[i], g_story[i].seq, sizeof(story[i]));
+        missed[i] = g_gaps[i].missed;
+        longest[i] = g_gaps[i].longest;
+    }
+
+    for (int i = 0; i < 2; i++) {
+        const char *s = strchr(story[i], 'X');
         int lost = 0, health = 0;
         if (!s || s[1] != 'S' || s[2] != 'R' || strchr(s + 1, 'X') ||
-            strchr(s + 2, 'S') || (s > g_story[i].seq && strchr("RS", s[-1])))
-            printf("\n    %s was told: %s\n    ", k_names[i], g_story[i].seq);
+            strchr(s + 2, 'S') || (s > story[i] && strchr("RS", s[-1])))
+            printf("\n    %s was told: %s\n    ", k_names[i], story[i]);
         CHECK(s && s[1] == 'S' && s[2] == 'R' && !strchr(s + 1, 'X'));
         CHECK(!strchr(s + 2, 'S'));
-        for (const char *q = g_story[i].seq; q < s; q++) CHECK(*q == 'H');
+        for (const char *q = story[i]; q < s; q++) CHECK(*q == 'H');
         for (s += 2; *s; s++) {
             if (*s == 'R') lost++; else health++;
         }
         /* The hull is gone little more than a second after the hit, and a server
          * that stood still in that time told of it less often. */
         late_t stood = late_ticks(server_log, log_from);
-        bool told = told_of_a_death(lost, health, g_gaps[i].missed, stood.tenths);
-        if (!told || health < 10 || g_gaps[i].missed > 0)
+        bool told = told_of_a_death(lost, health, missed[i], stood.tenths);
+        if (!told) {
+            lab_pump(RECORD_WAIT_MS);
+            stood = late_ticks(server_log, log_from);
+            told = told_of_a_death(lost, health, missed[i], stood.tenths);
+        }
+        if (!told || health < 10 || missed[i] > 0)
             printf("\n    %s: %d systems lost, %d health updates; its stamps leave room "
                    "for %d more (longest gap %.2f s), it stood still for %d tenths (longest "
                    "tick %u ms), told: %s\n    ", k_names[i], lost, health,
-                   g_gaps[i].missed, (double)g_gaps[i].longest, stood.tenths,
-                   stood.longest, g_story[i].seq);
+                   missed[i], (double)longest[i], stood.tenths,
+                   stood.longest, story[i]);
         CHECK(told);
     }
     CHECK(clean_decode());
