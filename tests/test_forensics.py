@@ -147,6 +147,17 @@ class Page(unittest.TestCase):
         found = {"originals": 3, "steps": [], "notes": ["a match takes 3 runs", "world:  yes"]}
         self.assertEqual(list(undecided.reasons("r", found)), [("few", "", "")])
 
+    @unittest.skipUnless(hasattr(divergence.grader, "with_systems"), "the grader reads none")
+    def test_the_sweep_still_lets_the_grader_read_systems(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "alpha.tsv"), "w", encoding="utf-8") as f:
+                f.write("header\n1000\tc\tship\t0x00000001\tBeta\t-\t0\t0\t0\t0\t100\t"
+                        "100,100,100,100,100,100\t100|40\t-\n")
+            steps = [{"ended": 3.0, "beta": None,
+                      "alpha": {"ships": {"Beta": {"id": "1"}}}}]
+            divergence.grader.with_systems(steps, folder)
+            self.assertEqual(steps[0]["alpha"]["ships"]["Beta"]["systems"], [100.0, 40.0])
+
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)
         self.assertEqual(list(said), ["error"])

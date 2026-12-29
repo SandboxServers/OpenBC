@@ -41,7 +41,7 @@ def test_systems():
                         f"100\t100,100,100,100,100,100\t{systems}\t-\n")
         step = {"ended": 3.0, "beta": None,
                 "alpha": {"ships": {"Beta": {"id": "1", "hull": "*", "shields": ""}}}}
-        stock_controls.with_systems([step], folder)
+        stock_controls.with_systems([{"alpha": step["alpha"]}, step], folder)
         assert step["alpha"]["ships"]["Beta"]["systems"] == [100.0, 40.0, 100.0]
         found = stock_controls.measured(step, "alpha", "hurt")
         assert found["Beta's system 1"] == ("system", 40.0, 100.0)

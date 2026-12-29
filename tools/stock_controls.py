@@ -1146,6 +1146,8 @@ def with_systems(steps, folder):
     from the pilot's rows of once a second: steps.json leaves them out."""
     views = world_check.views_of(folder)
     for step in steps:
+        if step.get("ended") is None:       # an older recording: no telling which row
+            continue
         for side in [x for x in SCREENS if step.get(x) and x in views]:
             for name, ship in step[side]["ships"].items():
                 try:
