@@ -1438,7 +1438,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     i32 id;
     int slot = target_slot;
     if (nearest_ship(shooter_slot, from, to, &id, &point))
-        slot = find_peer_by_object(id);
+        slot = find_hit_ship(id);
     g_beam_missed = "reached";
     if (bc_world_stops(&g_world, from, point, true, &rock)) {
         g_beam_missed = "a body is in the way";
@@ -1488,7 +1488,7 @@ static void release_phasers(int shooter_slot)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     i32 target_id = shooter->ship.phaser_target_id;
-    int target_slot = target_id >= 0 ? find_peer_by_object(target_id) : -1;
+    int target_slot = target_id >= 0 ? find_hit_ship(target_id) : -1;
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
     if (target && target->object_id != target_id) target = NULL;
@@ -1682,10 +1682,11 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
-    int target_slot = find_peer_by_object(shooter->ship.phaser_target_id);
+    int target_slot = find_hit_ship(shooter->ship.phaser_target_id);
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
-    if (!cls || !target || !target->alive ||
+    /* A dying ship is still held: the original's banks let go of what is gone, not dead. */
+    if (!cls || !target || (!target->alive && !is_wreck(&g_peers.peers[target_slot])) ||
         target->object_id != shooter->ship.phaser_target_id ||
         !bc_cloak_can_fire(&shooter->ship)) {
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
@@ -1749,12 +1750,13 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(target_id);
+    int slot = find_hit_ship(target_id);
     if (slot < 0) return false;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    /* A respawned ship is not the one that was fired at. */
-    if (!g_peers.peers[slot].has_ship || !ship->alive ||
-        ship->object_id != target_id)
+    /* A respawned ship is not the one that was fired at. A dying one is homed on. */
+    bool there = is_wreck(&g_peers.peers[slot]) ||
+                 (g_peers.peers[slot].has_ship && ship->alive);
+    if (!there || ship->object_id != target_id)
         return false;
     out->point = bc_combat_ship_to_world(ship, aim);
     out->vel = ship->vel;
