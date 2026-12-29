@@ -1197,19 +1197,16 @@ def with_systems(steps, folder):
     for step in steps:
         if step.get("ended") is None:       # an older recording: no telling which row
             continue
-        for side in [x for x in SCREENS if step.get(x)]:
-            # Somebody who came again writes beta2 and on; the latest row counts.
-            mine = [v for k, v in views.items() if k.rstrip("0123456789") == side]
+        for side in [x for x in SCREENS if step.get(x) and x in views]:
             for name, ship in step[side]["ships"].items():
                 try:
                     number = int(ship["id"]) & 0xFFFFFFFF
                 except (TypeError, ValueError):
                     continue
-                rows = [sample for view in mine
-                        for sample in view.ships.get((number, name), ())
-                        if sample.t <= step["ended"] and sample.systems is not None]
-                if rows:
-                    ship["systems"] = max(rows, key=lambda sample: sample.t).systems
+                for sample in reversed(views[side].ships.get((number, name), ())):
+                    if sample.t <= step["ended"] and sample.systems is not None:
+                        ship["systems"] = sample.systems
+                        break
     return steps
 
 
