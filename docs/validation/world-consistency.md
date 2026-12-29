@@ -299,3 +299,16 @@ that do not merely run into the record's end:
   on f7a1955 with 4 restarts has none (long-restart).
 - The runs differ in restarts and captains' luck, so the other rows are not a measured
   comparison; they show no kind of error ours has and the original lacks.
+
+## How often health is told to others (2026-12-28)
+
+- The original's host sets the health flag on every state update it sends
+  (`ShipClass::CreateUpdateMessage`), so health has the pace of the update itself
+  (`IsUpdateDue`): distance, the target of the viewer's ship, and over modems the number
+  of players. Ours does the same, except that no host learns a target.
+- Tapped runs, per second and by distance apart (below 170, 228, 343 units, beyond): the
+  original told a viewer of another ship 10, 5.1, 2.0 and about 1.1 times (turns, bt1 and
+  bt2), of the own ship always 10, health on every one. Ramming runs, close all along: 10 on
+  both servers, own and other alike. A rate counted over a whole run is lower for a ship
+  that was not there all of it.
+- `a_server_keeps_these_rates` holds every update about another ship to carry health.
