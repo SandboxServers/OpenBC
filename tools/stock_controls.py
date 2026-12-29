@@ -1748,11 +1748,13 @@ def step_halts(folder):
             with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
-                # A game the scene tells to leave has nothing to tell from then on.
-                until = ended
+                # A game the scene tells to leave has nothing to tell from then on, nor has
+                # one it drops, which is killed and writes no line about it.
+                until = min([ended] + [s["began"] for s in steps
+                                       if s.get("what", "").lower() == f"drop {game}"])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
-                        until = min(ended, float(row[1]))
+                        until = min(until, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
         worst, last = None, at
