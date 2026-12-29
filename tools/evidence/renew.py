@@ -128,7 +128,7 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
         # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
-                and (run.get('game start ms') or not switches(current)) and takes(recorded.path(name)):
+                and (stock_controls.starts_drawn(run) or not switches(current)) and takes(recorded.path(name)):
             # the grader holds drawn game-clock starts apart from fixed ones in every scene
             groups[tuple(str(run.get(k)) for k in ALIKE + ALSO)
                    + (stock_controls.said(run, 'game start ms'),)].append(name)
@@ -178,7 +178,7 @@ def plan(judge, renew, shared):
             if system:
                 job['system'] = system
             # ours is flown as its references started their clocks
-            if switches(current) or (found and judge.recorded.runs[found[0]].get('game start ms')):
+            if switches(current) or (found and stock_controls.starts_drawn(judge.recorded.runs[found[0]])):
                 job['starts'] = True
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]
