@@ -92,7 +92,7 @@ class SchedulerLane:
                 self.save_queue()
             else:
                 mine = True
-        build = config.get("build")
+        build = host.get("once") or config.get("build")   # once: for its next session only
         if mine or not said.get("free campaign") or not host.get("on") or not build \
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
@@ -113,7 +113,9 @@ class SchedulerLane:
             "state": "leased", "worker": worker, "heard": now, "started": int(now),
             "lost": 0, "had": [worker], "rc": None, "note": "", "submitted": int(now)}
         self.save_queue()
-        self.log(f"{job['id']}: session {number} goes to {worker}")
+        if host.pop("once", None):
+            wire.write_json(self.path("campaign.json"), config)
+        self.log(f"{job['id']}: session {number} of {build['name']} goes to {worker}")
         return [wire.for_worker(job, said["fields"])], end
 
     def campaign_may(self, worker, now):

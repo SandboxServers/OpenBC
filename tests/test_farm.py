@@ -1329,6 +1329,14 @@ def test_campaign_scheduler():
         assert sched.queue["c-barn-1"]["state"] == "failed"
         assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
 
+        config = sched.campaign_config()        # another build for one host's next session
+        config["hosts"]["barn"]["once"] = {**config["build"], "name": "apart"}
+        wire.write_json(os.path.join(state, "campaign.json"), config)
+        job, = ask(now=20000)["jobs"]
+        assert job["build"] == "apart" and "once" not in sched.campaign_config()["hosts"]["barn"]
+        sched.queue[job["id"]].update(state="done", ended=20100, rc=0)
+        assert ask(now=21000)["jobs"][0]["build"] == config["build"]["name"]
+
 
 FAKE_SESSION = """import json, os, sys, time
 args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
