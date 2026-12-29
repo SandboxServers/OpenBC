@@ -1113,7 +1113,7 @@ def test_damaged_list_and_shared_room():
         said = []
         w.scheduler.ask = lambda method, path, body=b"", **more: said.append(
             json.loads(body)) or b'{"jobs": [], "cancel": []}'
-        w.config.update(slots=20, drawn=2)
+        w.config.update(slots=worker.MOST, drawn=2)
         real, worker.can_draw_now = worker.can_draw_now, lambda: True
         try:
             w.once()
@@ -2247,6 +2247,31 @@ def test_old_queue_and_alarm():
         assert "KeyError" in s.alarm and "ALARM" in report.alarm_line(s.folder)
 
 
+def test_seats_change():
+    """The number of seats changes while fights hold some; a fight at speed counts as
+    three."""
+    s = worker.Seats(2)
+    assert s.acquire(0) and s.acquire(0) and not s.acquire(0)
+    s.limit = 3
+    assert s.acquire(0) and not s.acquire(0)
+    s.limit = 1
+    s.release()
+    s.release()
+    assert not s.acquire(0), "over the limit until enough have ended"
+    s.release()
+    assert s.acquire(0)
+    with tempfile.TemporaryDirectory() as t:
+        f = scheduler.Farm(os.path.join(t, "s"), lambda x: None)
+        for n in range(4):
+            job = {**JOB, "id": f"f{n}", "speed": 4, "draw": False}
+            f.queue[job["id"]] = {"job": job, "name": job["id"], "out": t, "pin": None,
+                                  "owner": "o", "priority": 0, "group": None,
+                                  "state": "queued", "worker": None, "rc": None,
+                                  "note": "", "submitted": 0}
+        out = f.poll("a", {"free": 7, "running": []})
+        assert len(out["jobs"]) == 2, "7 seats hold two fights at speed"
+
+
 def test_pr240_points():
     """A spoiled drawn flight does not use up the three; a pin that was asked for stays;
     a confirmation is not held; a tool is not told what it does not take."""
@@ -2282,6 +2307,40 @@ def test_pr240_points():
             f.write('ap.add_argument("--minimize")\n')
         assert raises(farm.client_checks, argparse.Namespace(
             state=s.folder, bin=t, words=["join 2"], tools=os.path.join(t, "tree")))
+
+
+def test_release():
+    """A machine judged good with more beside it: what it flew below that is released,
+    where its own halts allow; nothing else is touched."""
+    with tempfile.TemporaryDirectory() as t:
+        state = os.path.join(t, "s")
+        os.makedirs(os.path.join(state, "trust"))
+        wire.write_json(os.path.join(state, "machines.json"), {"a": {"paired": 7}})
+        wire.write_json(wire.trust_path(state, "a", "1"),
+                        {"good": True, "paired": 7, "at once": 24, "game": JOB["game"]})
+        queue = {}
+        runs = {"clean": (23, 100, 0), "beyond": (24, 100, 0), "halted": (20, 2000, 0),
+                "failed": (20, 100, 1)}
+        for name, (beside, halt, rc) in runs.items():
+            folder = os.path.join(t, name)
+            os.makedirs(folder)
+            wire.write_json(os.path.join(folder, "run.json"), {
+                "machine": "a", "machine trusted": False, "fights beside": beside,
+                "halt ms": {"server": halt}, "rc": rc})
+            queue[name] = {"worker": "a", "folders": [folder],
+                           "job": {**JOB, "runner": "scene", "scene": "drain", "speed": 1,
+                                   "draw": False}}
+        wire.write_json(os.path.join(state, "queue.json"), queue)
+        assert [os.path.basename(x) for x in farm.release(state, "a", False)["released"]] \
+            == ["clean"]
+        assert not wire.read_json(os.path.join(t, "clean", "run.json"))["machine trusted"]
+        found = farm.release(state, "a")
+        assert len(found["out"]) == 3 and len(found["released"]) == 1
+        about = wire.read_json(os.path.join(t, "clean", "run.json"))
+        assert about["machine trusted"] and about["trust released"]["judged at once"] == 24
+        assert not wire.read_json(os.path.join(t, "beyond", "run.json"))["machine trusted"]
+        wire.write_json(wire.trust_path(state, "a", "1"), {"good": False, "paired": 7})
+        assert raises(farm.release, state, "a")
 
 
 def test_third_client():
