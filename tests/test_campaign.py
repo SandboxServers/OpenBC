@@ -301,6 +301,52 @@ def a_slow_repair_is_seen():
     return count.n["repairs"] == 1 and count.n["tow_repair"] == 1
 
 
+def a_battery_is_run_empty_under_the_cloak():
+    class Game:
+        acts, said, deeds = 0, None, []
+
+        def last(self, kind):
+            return self.said
+
+        def order(self, **orders):
+            deed = orders["act"].split(" ", 1)[1]
+            self.deeds.append(deed)
+            self.said = ["0", "0", "act", deed,
+                         "75000 784" if len(self.deeds) == 14 else "75000 16471"
+                         if deed == "battery" else "done"]
+
+    class Chance:
+        what = 0.99
+
+        def random(self):
+            return self.what
+
+        def choice(self, of):
+            return of[0]
+
+        def choices(self, of, weights):
+            return ["attack"]
+
+        def randrange(self, start, stop=None, step=1):
+            return start
+
+        def randint(self, start, stop):
+            return start
+
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game, watcher.cloaked, watcher.towing = Game(), False, 0
+    for _ in range(14):
+        watcher.command(Chance(), [])
+        Chance.what = 0.9                   # an ordinary order from then on
+    watcher.command(Chance(), [])           # it has seen the battery empty
+    count = campaign_events.Count()
+    count.second(["\t".join(["1", "1", "act", "cloak 1", "done"]),
+                  "\t".join(["2", "2", "act", "battery", "75000 0"])])
+    deeds = watcher.game.deeds
+    return ("cloak 1" in deeds and deeds[13] == "battery" and not watcher.soak
+            and count.n["emptied"] == 1)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -345,7 +391,8 @@ def main():
              only_a_shut_in_machine_runs_without_the_launcher()),
             ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
-            ("a slow repair is seen", a_slow_repair_is_seen())]
+            ("a slow repair is seen", a_slow_repair_is_seen()),
+            ("a battery is run empty", a_battery_is_run_empty_under_the_cloak())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

@@ -14,11 +14,14 @@ import re
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from long_run import run_out  # noqa: E402
+
 BACK = 60       # seconds: a join this soon after a leave may get the seat just used
 BURN = 9        # seconds a destroyed ship is still exploding
 AT_ONCE = 1     # seconds apart for two deaths to count as at the same moment
 EVENTS = (("deaths", "1 deaths"), ("new_class", "2 respawn in another class"),
-          ("cloaks", "3 cloaks (battery empty: not seen)"),
+          ("cloaks", "3 cloaks"), ("emptied", "3 cloaks run until the battery was empty"),
           ("repairs", "4 systems repaired"), ("tow_repair", "5 tractor during repair"),
           ("leave_shooting", "6 left with torpedoes just fired"),
           ("seat_reused", "7 joins soon after a leave"),
@@ -135,6 +138,19 @@ class Count:
                         fresh.remove((number, when))
         n["tow_repair"] += sum(tow[1] for tow in towing.values())
 
+    def second(self, lines):
+        """The coming and going client's own log: only it says what its battery holds."""
+        cloaked = False
+        for line in lines:
+            p = line.rstrip("\n").split("\t")
+            if len(p) < 5:
+                continue
+            if p[2] == "act" and p[3].startswith("cloak "):
+                cloaked = p[3] == "cloak 1" and p[4] == "done"
+            elif p[2] == "act" and p[3] == "battery" and cloaked and run_out(p[4]):
+                self.n["emptied"] += 1
+                cloaked = False
+
     def server(self, lines):
         """Our server's log: who left just after firing a torpedo."""
         self.n["leave_shooting"] = self.n["leave_shooting"] or 0
@@ -158,7 +174,7 @@ class Count:
 
 def logs(session):
     """(name, its lines) of the watcher's logs and the server's, in order."""
-    wanted = re.compile(r"(watcher\d*|server)\.log$")
+    wanted = re.compile(r"(watcher\d*|second\d*|server)\.log$")
     if os.path.isdir(session) and os.path.exists(os.path.join(session, "records.zip")):
         session = os.path.join(session, "records.zip")
     if os.path.isdir(session):
@@ -177,6 +193,9 @@ def logs(session):
 def count(session):
     total = Count()
     for name, lines in logs(session):
+        if name.startswith("second"):
+            total.second(lines)
+            continue
         if name != "server.log":
             total.client(lines)
             continue
