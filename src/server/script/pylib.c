@@ -26,6 +26,7 @@
 py_val pyi_format(py_vm *vm, py_val fmt, py_val args)
 {
     const char *p = STR(fmt)->s, *end = p + STR(fmt)->len;
+    pyi_work(vm, STR(fmt)->len);
     py_seq *out = pyi_seq(vm, PY_LIST, NULL, 0);        /* its pieces */
     int next = 0;
     size_t total = 0;
@@ -733,7 +734,7 @@ py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last)
     vm->depth += 3;                                     /* a file in a file costs more */
     if (from) {
         py_val own = pyi_named(vm, from, "__name__");
-        if (own.kind == PY_STR) snprintf(package, sizeof(package), "%s", STR(own)->s);
+        if (own.kind == PY_STR) snprintf(package, sizeof(package), "%.219s", STR(own)->s);
         char *dot = strrchr(package, '.');
         if (!pyi_named(vm, from, "__path__").kind) { if (dot) *dot = '\0'; else package[0] = '\0'; }
     }
@@ -945,7 +946,7 @@ FN(nt_listdir)
     WANT(0, PY_STR);
     const char *path = STR(arg[0])->s;
     const char *names = NULL;
-    pyi_work(vm, ASKING);
+    pyi_work(vm, ASKING + STR(arg[0])->len);
     if (vm->host.list && strlen(path) == STR(arg[0])->len && path[0] != '/' && path[0] != '\\' &&
         !strstr(path, "..") && !strchr(path, ':'))
         names = vm->file[0] = vm->host.list(vm->host.ctx, path);

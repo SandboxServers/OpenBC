@@ -694,6 +694,8 @@ TEST(no_step_does_much_for_nothing)
         { "", "try: import nosuch\n\texcept ImportError: pass", 500 },
         { "", "math.fmod(1e300, 1e-300)", 30 },
         { "x = 1e300", "x % 1e-300", 30 },
+        { "s = '%' + 'l' * 1000000 + '%'", "try: s % ()\n\texcept: pass", 15000 },
+        { "import nt\ns = 'x' * 1000000", "try: nt.listdir(s)\n\texcept: pass", 15000 },
     };
     int right = 0, all = (int)(sizeof(WORK) / sizeof(WORK[0]));
     for (int i = 0; i < all; i++) {
