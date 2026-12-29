@@ -57,6 +57,23 @@ def discard(path):
 ORDERS = (".pause", ".priority", ".again")
 
 
+SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
+PICTURES = 0.95 * 64        # a drawn game below this in its middle second did not keep up
+
+
+def too_slow(job, about):
+    """Why the machine was too slow for this run, None if it kept up or does not say."""
+    if job["runner"] != "scene" or not isinstance(about, dict):
+        return None
+    if job["speed"] != 1:
+        return "machine too slow: did not keep up with the speed" \
+            if about.get("kept up") is False else None
+    pictures = about.get("pictures") if job["draw"] else None
+    low = [f"{game} {n}" for game, n in (pictures or {}).items()
+           if game != "server" and isinstance(n, (int, float)) and n < PICTURES]
+    return f"machine too slow: pictures a second {', '.join(sorted(low))}" if low else None
+
+
 class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
@@ -356,7 +373,7 @@ class Farm(lane.SchedulerLane):
         for r in self.queue.values():
             if r["state"] == "leased":
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
-        best = None
+        wanted = []
         for order, (ident, record) in enumerate(self.queue.items()):
             if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
                     or wire.kind_of(record["job"]) not in kinds \
@@ -367,9 +384,29 @@ class Farm(lane.SchedulerLane):
                         and self.alive(record["grouped"], now)):
                 continue
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
-            if best is None or key < best[0]:
-                best = (key, record)
-        return best and best[1]
+            wanted.append((key, record))
+        for _, record in sorted(wanted, key=lambda x: x[0]):
+            room, hold = self.room(worker, record["job"])
+            if room:
+                return record
+            if hold:        # nothing less urgent takes its place, or it never gets one
+                break
+        return None
+
+    def room(self, worker, job):
+        """(whether job may start here now, whether the machine waits for it). beside.json:
+        {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
+        a drawn one, and beside one of a scene, as that machine has shown it can."""
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker)
+        if not limits:
+            return True, False
+        flying = [r["job"] for r in self.queue.values()
+                  if r["state"] == "leased" and r["worker"] == worker]
+        scenes = limits.get("scenes", {})
+        most = [scenes[j["scene"]] for j in [job, *flying] if j["scene"] in scenes]
+        if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
+            most.append(limits["drawn"])
+        return not most or len(flying) <= min(most), job["draw"] or job["scene"] in scenes
 
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
@@ -522,6 +559,9 @@ class Farm(lane.SchedulerLane):
                     shutil.copyfileobj(packed, f)
         run = os.path.join(folder, "run.json")
         about = wire.read_json(run)
+        slow = too_slow(record["job"], about)
+        if slow:        # no grader takes it, and done() hands the job in again
+            about["spoiled"] = slow
         session = os.path.join(folder, "session.json")
         if lane.is_campaign(record) and isinstance(wire.read_json(session), dict):
             wire.write_json(session, {**wire.read_json(session), "machine": worker,
@@ -539,6 +579,7 @@ class Farm(lane.SchedulerLane):
             wire.write_json(run, about)
         with self.lock:
             record.setdefault("folders", []).append(folder)
+            record["slow"] = slow       # of the last try, which is the job's answer
             self.save_queue()
         return {"folder": os.path.basename(folder)}
 
@@ -554,9 +595,30 @@ class Farm(lane.SchedulerLane):
                 return {}
             record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
+            if record.get("slow"):
+                record["note"] = record["slow"]
+                self.again_slow(ident, record)
             self.save_queue()
         self.log(f"{ident} on {worker}: {record['state']}, rc={rc} {record['note']}")
         return {}
+
+    def again_slow(self, ident, record):
+        """The same job once more, the machine having been too slow for it: SLOW_AGAIN
+        times at most."""
+        times = record.get("slow again", 0) + 1
+        if times > SLOW_AGAIN:
+            return
+        base = record.get("slow of", ident)
+        new = f"{base}-s{times}"
+        if new in self.queue or not wire.NAME.fullmatch(new):
+            return
+        kept = {k: v for k, v in record.items() if k not in
+                ("worker", "heard", "started", "ended", "had", "folders", "slow", "grouped")}
+        self.queue[new] = {**kept, "job": {**record["job"], "id": new},
+                           "name": f"{record['name']}-slow{times}", "state": "queued",
+                           "rc": None, "note": "", "lost": 0, "slow again": times,
+                           "slow of": base, "submitted": int(time.time())}
+        self.log(f"{ident}: too slow there, handed in again as {new}")
 
     def tick(self):
         """What is done every few seconds, whether a worker asks or not."""

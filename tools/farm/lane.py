@@ -92,7 +92,8 @@ class SchedulerLane:
                 self.save_queue()
             else:
                 mine = True
-        build = host.get("once") or config.get("build")   # once: for its next session only
+        # once: for its next session only; a host's own build goes before the campaign's
+        build = host.get("once") or host.get("build") or config.get("build")
         if mine or not said.get("free campaign") or not host.get("on") or not build \
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):

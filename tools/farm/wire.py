@@ -3,6 +3,7 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import errno
 import glob
 import tempfile
 import hashlib
@@ -33,7 +34,8 @@ RUNNERS = ("scene", "world", "campaign", "bots")
 BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
-SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
+            "packet-log": "OPENBC_PACKET_LOG"}      # tracing: set to 1 for the runner
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
@@ -340,7 +342,15 @@ def place(store, files, folder, shared=lambda rel: False):
                     continue
                 remove(target)
             os.chmod(source, 0o444)
-            os.link(source, target)
+            try:
+                os.link(source, target)
+            except OSError as error:
+                # NTFS gives one file 1023 names, and a game has many files alike:
+                # past that, and only then, a copy.
+                if error.errno != errno.EMLINK and getattr(error, "winerror", 0) != 1142:
+                    raise
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o444)
             continue
         if os.path.exists(target) and sha_file(target) == mark:
             continue            # it may be running, and cannot be written then

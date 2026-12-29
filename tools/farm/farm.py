@@ -340,6 +340,10 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         if lists:
             undrawn, speeds = lists
             drawn = draw or scene not in undrawn
+            if draw and scene in undrawn and i == next(
+                    k for k, w in enumerate(words) if w.split(":")[1] == scene):
+                print(f"note: {scene} is trusted without pictures (undrawn-scenes): flown drawn "
+                      "as asked, it waits for this PC's screen", file=sys.stderr)
             if speed > 1 and (drawn or speed > speeds.get(scene, 1)):
                 raise ValueError(f"{scene} is not listed for speed {speed}")
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
@@ -400,7 +404,7 @@ def pool(tag, words, env=os.environ):
     records = make_jobs(tag, words, env["OUT"], register(state, args), env.get("BUILD", ""),
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
-                        switches=["clear-wreck"] if env.get("OPENBC_CLEAR_WRECK") else [],
+                        switches=[k for k, name in sorted(wire.SWITCHES.items()) if env.get(name)],
                         paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap,
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
@@ -648,10 +652,10 @@ def campaign(args):
     path = os.path.join(args.state, "campaign.json")
     config = wire.read_json(path, {})
     hosts = config.setdefault("hosts", {})
-    if args.what in ("build", "once"):
-        if args.what == "once" and not (args.hosts and args.tools
+    if args.what in ("build", "once", "keep"):
+        if args.what != "build" and not (args.hosts and args.tools
                                         and all(wire.NAME.fullmatch(x) for x in args.hosts)):
-            raise ValueError("campaign once takes HOSTS, --bin, --build and --tools")
+            raise ValueError(f"campaign {args.what} takes HOSTS, --bin, --build and --tools")
         if not args.bin or not args.build or not (args.out or config.get("out")):
             raise ValueError("campaign build takes --bin, --build and, the first time, --out")
         marks = register(args.state, args)
@@ -664,12 +668,15 @@ def campaign(args):
         # What lies with the programs is what they were tried with: it goes before ours.
         files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
         marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
-        if args.what == "once":
-            for name in args.hosts:
-                hosts.setdefault(name, {})["once"] = {"name": args.build, **marks}
+        if args.what != "build":
+            for name in args.hosts:     # keep: theirs until campaign build names them
+                hosts.setdefault(name, {})["build" if args.what == "keep" else "once"] = {
+                    "name": args.build, **marks}
         else:
             config["build"] = {"name": args.build, **marks}
             config["out"] = os.path.abspath(args.out or config["out"])
+            for name in args.hosts:
+                hosts.get(name, {}).pop("build", None)
     elif args.what in ("start", "stop"):
         if not args.hosts or not all(wire.NAME.fullmatch(x) for x in args.hosts):
             raise ValueError("name the hosts")
@@ -824,7 +831,7 @@ def main(argv=None):
     command("priority", arg("what", help="an owner, a mark, or how a name begins"),
             arg("priority", type=int), state)
     command("again", arg("id", help="a finished job"), state)
-    command("campaign", arg("what", choices=("build", "once", "start", "stop", "status")),
+    command("campaign", arg("what", choices=("build", "once", "keep", "start", "stop", "status")),
             arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
             arg("--out", help="where the sessions' records go"),
             arg("--now", action="store_true", help="end the sessions that run"),
