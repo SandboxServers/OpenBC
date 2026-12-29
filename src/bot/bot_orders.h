@@ -25,6 +25,7 @@ typedef struct {
     char target[32];            /* who is selected */
     char doing[12];             /* "attack", "phasers", "torpedoes", "pulse"; "" = hold */
     bool primary, secondary;    /* the fire keys held down */
+    bool nearest;               /* the "do" goes for whoever is nearest */
 } bot_orders_t;
 
 /* A new ship: no speed, no turn, nothing selected, no key held. */
