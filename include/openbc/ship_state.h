@@ -8,11 +8,11 @@
 #define BC_MAX_PHASER_BANKS   16
 #define BC_MAX_TORPEDO_TUBES   8
 
-/* Cloak states */
 /* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
  * in the original). */
 #define BC_CLOAK_TICK         0.33f
 
+/* Cloak states */
 #define BC_CLOAK_DECLOAKED    0
 #define BC_CLOAK_CLOAKING     1
 #define BC_CLOAK_CLOAKED      2
