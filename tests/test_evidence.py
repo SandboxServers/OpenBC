@@ -188,6 +188,11 @@ def case_judging(repo, base):
             asked.append((first, sorted(more)))
             return "MATCHED"
 
+        class Nothing:
+            recorded = recordings.Recordings([folder])
+            records = Records([], [])
+        more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
+        assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
         lines = renew.judge_runs(jobs, folder, table, str, compared)
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
         assert renew.judge_runs(jobs, folder, table, str, compared) == []

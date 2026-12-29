@@ -52,6 +52,8 @@ def main(argv=None):
                    help='a folder that holds recordings (fights-*), more than once for more; by default\n'
                         'build-win of OBC-wt-lab beside this tree and B:/openbc')
     p.add_argument('--state', default=os.path.join(os.path.expanduser('~'), '.openbc', 'evidence'))
+    p.add_argument('--add', action='append', default=[], metavar='SCENE[:OURS[:ORIGINALS]]',
+                   help='renew: fly this scene too')
     p.add_argument('--farm', default='B:/openbc/farm/scheduler', help="the scheduler's folder")
     p.add_argument('--json', help='holds: the report; renew: the job file; judge: the job file to judge')
     p.add_argument('--shared', default=os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win', 'shared'),
@@ -118,7 +120,7 @@ def main(argv=None):
         renew = judge.on_disk(verdicts.renewals(found))
         judge.changes.keep()
         if a.what == 'renew':
-            jobs = rounds.plan(judge, renew, a.shared)
+            jobs = rounds.extra(judge, rounds.plan(judge, renew, a.shared), a.add, a.shared)
             with open(a.json, 'w', encoding='utf-8') as f:
                 json.dump({'target': judge.target, 'made': time.time(), 'jobs': jobs}, f, indent=1)
             for job in jobs:
