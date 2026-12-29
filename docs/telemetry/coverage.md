@@ -11,7 +11,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | File | State | What is told | Still missing |
 |---|---|---|---|
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
-| src/bot/bot_mind.c | todo | | choices of something to do, targets, why (moves are told by main.c) |
+| src/bot/bot_mind.c | told | each manoeuvre begun | choices of targets, and why |
 | src/bot/bot_orders.c | todo | | a scene's orders as taken, and whether each was done |
 | src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
@@ -69,6 +69,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/protocol/handshake.c | todo | | messages that do not parse |
 | src/shared/protocol/opcodes.c | none | names | |
 | src/shared/telemetry/telemetry.c | told | what it lost and how much it told | |
+| src/shared/telemetry/zstd/zstdenc.c | none | | the sender's compressor, unchanged from zstd |
 | src/shared/telemetry/wire.c | told | one transport message | |
 
 ## Outside the program

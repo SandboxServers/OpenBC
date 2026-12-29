@@ -129,6 +129,7 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
         steer(t, dt, get_target, user_data);
         bc_vec3_t from = t->pos;
         t->pos = bc_vec3_add(from, bc_vec3_scale(t->dir, t->speed * dt));
+        t->from = from;
         t->lifetime -= dt;
 
         i32 ship_id = -1;
@@ -142,16 +143,28 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
                 TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
                 TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
                 TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
-            if (hit || t->lifetime <= 0.0f)
+        }
+        bool done = t->lifetime <= 0.0f;
+        if (hit) {
+            f32 left = on_hit ? on_hit(t, ship_id, point, user_data) : 0.0f;
+            /* A planet or a rock (no ship) uses it up. */
+            if (ship_id < 0 || left <= 0.0f) done = true;
+            else {
+                t->damage_radius *= left / t->damage;
+                t->damage = left;
+            }
+        }
+        if (bc_tel_on) {
+            if (done)
                 TEL("shot.end", t->shooter_slot, TEL_N("id", i), TEL_N("hit", hit),
+                    TEL_S("why", hit ? "hit" : "lifetime over"),
                     TEL_N("ship", hit ? ship_id : -1), TEL_N("x", point.x),
                     TEL_N("y", point.y), TEL_N("z", point.z));
         }
-        if (hit || t->lifetime <= 0.0f) {
+        if (done) {
             t->active = false;
             mgr->count--;
         }
-        if (hit && on_hit) on_hit(t, ship_id, point, user_data);
         if (bc_tel_on) {
             bc_tel_shot(0, -1, 0);
             bc_tel_cause(0, 0);

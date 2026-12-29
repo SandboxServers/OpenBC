@@ -2073,6 +2073,46 @@ def test_bot_fight_limits():
             owner="", priority=0, machine="", wait=False)) in (None, 0)
 
 
+def test_load_limits():
+    """A drawn job starts beside no more than the machine has shown, and a run it was too
+    slow for is marked and flown again, twice at most."""
+    with tempfile.TemporaryDirectory() as t:
+        s = scheduler.Farm(os.path.join(t, "s"))
+
+        def rec(name, state="queued", draw=False, scene="controls", priority=0):
+            job = {**JOB, "id": name, "draw": draw, "scene": scene}
+            s.queue[name] = {"job": job, "name": name, "out": t, "pin": "a", "owner": "o",
+                             "priority": priority, "group": None, "state": state,
+                             "worker": "a" if state == "leased" else None, "rc": None,
+                             "note": "", "submitted": 0}
+            return s.queue[name]
+
+        for n in range(4):
+            rec(f"f{n}", "leased")
+        wire.write_json(s.path("beside.json"), {"a": {"drawn": 5, "scenes": {"drain": 3}}})
+        rec("small")
+        assert s.next_for("a", (False, True))["job"]["id"] == "small"
+        rec("heavy", scene="drain", priority=1)
+        assert s.next_for("a", (False, True)) is None, "it waits, nothing takes its place"
+        del s.queue["heavy"]
+        rec("drawn", draw=True, priority=1)
+        assert s.next_for("a", (False, True))["job"]["id"] == "drawn", "4 beside"
+        rec("f4", "leased"), rec("f5", "leased")
+        assert s.next_for("a", (False, True)) is None
+        job = {**JOB, "draw": True, "speed": 1}
+        assert scheduler.too_slow(job, {"pictures": {"alpha": 59.0, "beta": 50.0}})
+        assert not scheduler.too_slow(job, {"pictures": {"alpha": 65.0, "server": 3.0}})
+        assert not scheduler.too_slow({**job, "draw": False}, {"pictures": {"alpha": 3.0}})
+        assert scheduler.too_slow({**job, "speed": 4}, {"kept up": False})
+        record = rec("x", "done")
+        for n in (1, 2, 3):
+            s.again_slow(record["job"]["id"], record)
+            record = s.queue.get(f"x-s{n}", record)
+        assert sorted(k for k in s.queue if k.startswith("x")) == ["x", "x-s1", "x-s2"]
+        assert s.queue["x-s2"]["state"] == "queued" and s.queue["x-s2"]["name"] == "x-slow1-slow2" \
+            or s.queue["x-s2"]["name"].endswith("-slow2")
+
+
 def test_review_points():
     """A bot that was left outside or dropped out fails its fight; campaign once keeps
     where records go; two writers of the campaign's settings lose nothing."""

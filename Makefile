@@ -58,7 +58,7 @@ TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
-TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c
+TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
@@ -250,15 +250,38 @@ $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
+# The bot's own program, compiled into the test
+$(BUILD)/tests/test_bot_round$(EXE): tests/test_bot_round.c src/bot/main.c $(LIB_OBJ) $(BOT_LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h src/bot/main.c,$^) $(LDLIBS) $(NET_LIBS)
+
 # Runs the server's own code in the test, all but its main()
 $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ)) $(BUILD)/openbc-server$(EXE)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_telemetry_wire$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# The server's own main loop, on the test's clock: its waits are the test's, and so is
+# the time the game goes by. Telemetry keeps the real one.
+TICKS := $(BUILD)/tests/ticks
+$(TICKS)/main.o: src/server/main.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dmain=server_main -DBC_LOOP_WAIT=test_loop_wait -c -o $@ $<
+$(TICKS)/log.o: src/server/log.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
+$(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
+-include $(wildcard $(TICKS)/*.d)
+
+$(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
 
 # Each test binary links against all library objects.
 # Tests use -O1 to avoid i686-w64-mingw32-gcc -O2 dead-store bugs that occur
@@ -272,6 +295,10 @@ $(TEST_BIN): $(wildcard tests/*.h)
 
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)
+
+# zstd's compressor is not our code: its warnings are its own (-w), and of its levels only
+# the one the sender uses (1, the "fast" strategy) is built.
+$(BUILD)/src/shared/telemetry/zstd/zstdenc.o: CFLAGS += -w -DZSTD_DISABLE_ASM $(foreach s,DFAST GREEDY LAZY LAZY2 BTLAZY2 BTOPT BTULTRA,-DZSTD_EXCLUDE_$(s)_BLOCK_COMPRESSOR)
 
 # --- Generic object compilation ---
 $(BUILD)/%.o: %.c
