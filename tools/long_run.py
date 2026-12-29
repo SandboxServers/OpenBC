@@ -135,18 +135,35 @@ def base_seen(log):
     return at
 
 
+# FedStarbase's hull reaches 242.3 from where it stands (data's hull.json), and it stands
+# turned any way; the widest ship's radius is 7.5.  Nearer starts have killed ships.
+STATION_CLEAR = 260
+
+
 def station_start(station, seat, siege, chance):
-    """Where a captain appears about a starbase at station: outside its sphere (139)
-    and its own, spread round it so that captains do not meet; it flies in by itself."""
+    """Where a captain appears about a starbase at station: beyond all of its hull
+    however it is turned, spread round it so that captains do not meet; it flies in by
+    itself."""
     if siege:
-        # 150 was not enough: the station stands rolled any way, and ships still died
-        # on it there.
-        turn, out, up = chance.uniform(0, 2 * math.pi), 200, chance.uniform(-10, 40)
+        turn = chance.uniform(0, 2 * math.pi)
+        out, up = STATION_CLEAR, chance.uniform(-10, 40)
     else:       # a place a seat, the defenders' further out
         turn = 2 * math.pi * seat / 8 + chance.uniform(-0.2, 0.2)
-        out, up = 260 if seat % 4 == 3 else 200, chance.uniform(-10, 10)
+        out = STATION_CLEAR + (40 if seat % 4 == 3 else 0)
+        up = chance.uniform(-10, 10)
     return (round(station[0] + out * math.cos(turn)), round(station[1] + out * math.sin(turn)),
             round(station[2] + up))
+
+
+def end_run(held, until, stop, ends):
+    """Wait while a hung watcher is being looked at, then close everything: ends and the
+    held one.  Returns what close_all does."""
+    try:
+        while held and time.time() < until and not os.path.exists(stop):
+            time.sleep(5)
+    finally:        # Ctrl+C in that wait ends the wait, not the closing
+        stopped = close_all(([held.leave] if held else []) + ends, every=True)
+    return stopped
 
 
 class Tail:
@@ -833,12 +850,10 @@ def run(a):
         sum_up(time.time())
     finally:
         procs = [s[0] for s in seats if s] + ([quiet[0]] if quiet else []) + [server]
-        while held and time.time() < held_until and not os.path.exists(path("stop")):
-            time.sleep(5)
-        stopped = close_all(([held.leave] if held else []) +
-                            ([second.leave] if second else []) +
-                            ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
-                            [lambda p=p: p.wait(30) for p in procs], every=True)
+        stopped = end_run(held, held_until, path("stop"),
+                          ([second.leave] if second else []) +
+                          ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
+                          [lambda p=p: p.wait(30) for p in procs])
         if stopped:
             raise stopped
     return why
