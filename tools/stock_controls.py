@@ -52,6 +52,13 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
     # The same announcement, but no step of these names what has to happen.
     "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
     "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
+# The same chance the other way round: Beta looks at Alpha, which is then shot at. Kept
+# back, the hits go to the hull on both servers, else the rear shield drains.
+KINDS["repairs"] = KINDS["repairqueue"] = {"do": "alert 0", "screen": "beta", "of": "Alpha",
+                                           "power": 1, "kept back": {}}
+# Fired on with its shields still down, so the same chance decides where the hits go.
+KINDS["holes"] = dict(KINDS["repairs"])
+KINDS["killtorpedo"] = KINDS["killphaser"] = dict(SHIELDS_OFF, **{"kept back": {}})
 
 
 class BotSeat:
@@ -1174,6 +1181,8 @@ def with_systems(steps, folder):
     from the pilot's rows of once a second: steps.json leaves them out."""
     views = world_check.views_of(folder)
     for step in steps:
+        if step.get("ended") is None:       # an older recording: no telling which row
+            continue
         for side in [x for x in SCREENS if step.get(x) and x in views]:
             for name, ship in step[side]["ships"].items():
                 try:
@@ -1436,7 +1445,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
             for steps, folder in zip(runs, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
-    if kind:
+    if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
         told = [announced(steps, kind) for steps in runs]
         if told[-1] is None:
             print(f"insufficient evidence: whether '{kind['do']}' was announced on ours")
