@@ -2503,6 +2503,48 @@ TEST(a_start_far_out_on_a_station_is_moved_off_it)
     ASSERT(farthest > 200.0f);
 }
 
+/* A station lies differently in every round. Its solid reaches well past the middles
+ * of its hull's cells, which the search outward measures from. */
+TEST(a_start_in_a_station_is_clear_of_it_however_it_lies)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    const bc_ship_class_t *cls = ship_named("Galaxy");
+    ASSERT(station != NULL && station->hull.known && cls != NULL);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+
+    u32 dice = 1;
+#define UNIT() ((dice = dice * 1103515245u + 12345u), \
+                (f32)(dice >> 16 & 0x7FFF) / 16383.5f - 1.0f)
+    int touching = 0;
+    for (int n = 0; n < 3000; n++) {
+        bc_vec3_t fwd, up, off;
+        do {
+            fwd.x = UNIT(); fwd.y = UNIT(); fwd.z = UNIT();
+        } while (bc_vec3_len(fwd) > 1.0f || bc_vec3_len(fwd) < 0.1f);
+        fwd = bc_vec3_normalize(fwd);
+        do {
+            up.x = UNIT(); up.y = UNIT(); up.z = UNIT();
+            up = bc_vec3_sub(up, bc_vec3_scale(fwd, bc_vec3_dot(up, fwd)));
+        } while (bc_vec3_len(up) < 0.1f);
+        base.fwd = fwd;
+        base.up = bc_vec3_normalize(up);
+        /* A place in whole units, as told, for a station that is not at one. */
+        off.x = UNIT() * 0.5f; off.y = UNIT() * 0.5f; off.z = UNIT() * 0.5f;
+
+        bc_vec3_t at = bot_start_clear(off, bot_hull_reach(cls), &base, 1);
+        /* As a new ship lies. */
+        bc_hull_pose_t own = { cls, at, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+        bc_hull_pose_t its = { station, base.pos, base.fwd, base.up };
+        if (bc_hulls_touch(&own, &its, NULL)) touching++;
+    }
+#undef UNIT
+    ASSERT(touching == 0);
+}
+
 /* In a new round a station is somewhere else, and may be where a bot was told to
  * appear: it died of that again and again, all round. */
 TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
@@ -2633,6 +2675,7 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_start_in_a_station_is_clear_of_it_however_it_lies);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);
