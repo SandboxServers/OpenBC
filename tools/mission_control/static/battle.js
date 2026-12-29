@@ -59,7 +59,7 @@ function battleMount() {
 async function battleLoad(run) {
   const as = me.signed_in;
   Object.assign(B, {run, as, whole: 0, d: null, error: '', follow: null, asked: Date.now()});
-  $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#bseen').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = ''; $('#bships').dataset.was = ''; $('#bstory').innerHTML = $('#bstory').dataset.was = '';
+  $('#bsay').textContent = 'Loading the battle…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#bseen').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = ''; $('#bships').dataset.was = ''; $('#bstory').innerHTML = $('#bstory').dataset.was = '';
   $('#bpick').value = run;
   try {
     const d = await api('api/battle?run=' + encodeURIComponent(run));
@@ -255,7 +255,7 @@ function battleWords() {
   if (!B.seek) $('#bseek').value = 1000 * (B.t - B.start) / Math.max(.1, B.end - B.start);
   $('#bseek').setAttribute('aria-valuetext', mmss(B.t - B.start));
   const last = B.d.marks.filter(m => ['ship.lost', 'cloak.state', 'player.leave'].includes(m[1]) && m[0] <= B.t && m[0] > B.t - 4 * Math.max(1, B.speed / 4)).pop();
-  const say = !last ? '' : last[1] === 'ship.lost' ? `${nameOf(last[2])} is lost` : last[1] === 'player.leave' ? 'A player left' : `${nameOf(last[2])}: cloak ${last[5] ? 'on' : 'off'}`; if ($('#bsay').textContent !== say) $('#bsay').textContent = say;
+  const say = !last ? '' : last[1] === 'ship.lost' ? `${nameThen(last[2], last[0])} is destroyed` : last[1] === 'player.leave' ? 'A player left' : `${nameThen(last[2], last[0])} ${last[5] ? 'cloaks' : 'decloaks'}`; if ($('#bsay').textContent !== say) $('#bsay').textContent = say;
   if (performance.now() - (B.cards || 0) > 250) { B.cards = performance.now(); battleCards(); battleStory(); seenWords(); }
 }
 const bar = (v, c) => `<span class="bbar"><i style="width:${v ?? 0}%;background:${c}"></i></span>`;
