@@ -208,6 +208,23 @@ TEST(lines_meet_the_hulls_where_the_original_says)
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
+/* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
+ * left it out, and a level shot went through the ship and struck its stern. The
+ * original meets these lines between 0.1162 and 0.1166. */
+TEST(a_level_shot_meets_the_shuttles_nose)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (g_reg.ships[i].species_id == 15) cls = &g_reg.ships[i];
+    ASSERT(cls != NULL);
+    for (int i = -2; i <= 2; i++) {
+        bc_vec3_t from = { 0.005f, 25.0f, 0.001f * (f32)i };
+        bc_vec3_t to = { 0.005f, -10.0f, 0.001f * (f32)i }, at;
+        ASSERT(bc_hull_trace(cls, from, to, &at));
+        ASSERT(at.y > 0.113f && at.y < 0.119f);
+    }
+}
+
 /* === Systems outside the hull === */
 
 TEST(a_system_outside_the_hull_is_hurt_on_it)
@@ -325,7 +342,7 @@ TEST(pods_and_nacelles_are_hit_at_their_place)
 {
     const bc_ship_class_t *cls = ship_named("Sovereign");
     static bc_ship_state_t ship;
-    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Starboard Warp");
+    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Star Warp");
     ASSERT(port >= cls->subsystem_count && star >= cls->subsystem_count);
 
     /* From above onto the port nacelle */
@@ -601,7 +618,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
             const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
             if (!bc_ship_part(cls, i, &max)) continue;
             bool hurt = i == hull || (ss && (strcmp(ss->name, "Port Warp") == 0 ||
-                                             strcmp(ss->name, "Starboard Warp") == 0 ||
+                                             strcmp(ss->name, "Star Warp") == 0 ||
                                              strcmp(ss->name, "Aft Tractor 2") == 0));
             ASSERT(fabsf(max - target.subsystem_hp[i] - (hurt ? lost : 0.0f)) < 0.1f);
         }
@@ -678,6 +695,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
+    RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);

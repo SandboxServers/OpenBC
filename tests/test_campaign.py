@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
+import argparse
 import json
 import os
 import sys
@@ -10,6 +11,8 @@ import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
+import long_run_check  # noqa: E402
+import stock_fight  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -175,6 +178,33 @@ def farm_needs_no_labs():
     return flown == [(3, "ram")]
 
 
+def failed_start_gives_back_its_slot():
+    """A long run's watcher whose game does not start leaves no fight slot taken."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "fightslots.py"), "w", encoding="utf-8") as f:
+            f.write("held = []\n\ndef take(undrawn=False):\n    held.append(1)\n"
+                    "    return 1\n\ndef give(slot):\n    held.remove(slot)\n")
+
+        def fails(*_, **__):
+            raise OSError("no game")
+
+        kept, before, stock_lab.client = dict(os.environ), stock_lab.client, fails
+        sys.modules.pop("fightslots", None)
+        try:
+            long_run.Watcher(argparse.Namespace(slots=folder, port=1, watch=folder, bin=folder,
+                                                original=None),
+                             lambda name: os.path.join(folder, name))
+        except OSError:
+            return sys.modules["fightslots"].held == []
+        finally:
+            stock_lab.client = before
+            os.environ.clear()
+            os.environ.update(kept)
+            sys.path.remove(folder)
+            sys.modules.pop("fightslots", None)
+        return False
+
+
 def breaking_off_is_at_full_speed():
     """An order to hold sends the full speed, whatever else might have been done."""
     class Chance:
@@ -211,6 +241,33 @@ def breaking_off_is_at_full_speed():
             watcher.command(Chance(what), [])
             sent.append(watcher.game.given["act"].split(" ", 1)[1])
     return set(sent) == {"fly 100"}
+
+
+def only_a_shut_in_machine_runs_without_the_launcher():
+    """A route out, or routes that cannot be read, and the answer is no."""
+    head = "Iface\tDestination\tGateway\n"
+    with tempfile.TemporaryDirectory() as folder:
+        def put(name, text):
+            with open(os.path.join(folder, name), "w", encoding="ascii") as f:
+                f.write(text)
+            return os.path.join(folder, name)
+
+        none, out = put("none", head), put("out", head + "eth0\t00000000\t0100000A\n")
+        lo, far = put("lo", "0" * 32 + " 00 lo\n"), put("far", "0" * 32 + " 00 eth0\n")
+        shut = stock_fight.shut_in
+        return (shut(none, lo) and not shut(out, lo) and not shut(none, far)
+                and not shut(os.path.join(folder, "missing"), lo))
+
+
+def every_stay_has_a_name_of_its_own():
+    """A captain and the second client come back under their names and ship numbers."""
+    begun = {1: [1000, 5000], "second": [2000, 6000]}
+    name = long_run_check.stay_name
+    return (name("Cap1", 1500, begun) != name("Cap1", 5500, begun)
+            and name("Second", 2500, begun) != name("Second", 6500, begun)
+            and name("Second1", 6500, begun) == name("Second", 6500, begun)
+            and name("Watcher", 6500, begun) == "Watcher"
+            and name("Second", 6500, {}) == "Second")
 
 
 def main():
@@ -251,7 +308,12 @@ def main():
             ("refused pairs are left out", refused_left_out()),
             ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
             ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
-            ("breaking off is at full speed", breaking_off_is_at_full_speed())]
+            ("a client that fails to start gives its fight slot back",
+             failed_start_gives_back_its_slot()),
+            ("breaking off is at full speed", breaking_off_is_at_full_speed()),
+            ("no launcher only where nothing gets out",
+             only_a_shut_in_machine_runs_without_the_launcher()),
+            ("every stay has a name of its own", every_stay_has_a_name_of_its_own())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

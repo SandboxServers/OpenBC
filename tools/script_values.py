@@ -161,10 +161,9 @@ def names(entries, out):
 
 
 def missing(made, subs, ser):
-    """Systems the script registers that neither of our two lists has. Our engine
-    lists write out "Starboard" where the scripts say "Star"."""
+    """Systems the script registers that neither of our two lists has, by the game's
+    own name for them."""
     ours = names(subs, set()) | names(ser, set())
-    ours |= {n.replace("Starboard ", "Star ", 1) for n in ours}
     return [t.name for t in made if t.kind not in NOT_SYSTEMS and t.name not in ours]
 
 
@@ -250,6 +249,21 @@ def compare(scripts, data):
         ser = json.load(open(os.path.join(data, "ships", ship, "serialization.json")))
         for name in missing(made, subs, ser):
             bad.append((ship, name, "registered by its script", "not in our data"))
+        # The list the health goes out in repeats the groups' and engines' own values.
+        # (Its damage_point is surveyed from the hull, not set by a script.)
+        def listed(entries):
+            for s in entries:
+                t = by_name.get(s["name"])
+                if t is None:
+                    bad.append((ship, s["name"] + " (serialization)",
+                                "not registered by its script", "listed"))
+                    continue
+                for field, setter in FIELDS.items():
+                    if field in s and field != "normal_power":
+                        check(ship, s["name"] + " " + field + " (serialization)",
+                              s[field], one(t, setter))
+                listed(s.get("children", []))
+        listed(ser)
         # The power a system draws is kept with the list the health goes out in.
         for entry in ser:
             theirs = one(by_name.get(entry["name"]), "SetNormalPowerPerSecond")

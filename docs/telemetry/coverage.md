@@ -12,6 +12,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 |---|---|---|---|
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
 | src/bot/bot_mind.c | todo | | choices of something to do, targets, why (moves are told by main.c) |
+| src/bot/bot_orders.c | todo | | a scene's orders as taken, and whether each was done |
 | src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
 | src/bot/replay.c | todo | | start the telemetry; what was played when |
@@ -35,6 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
+| src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
 | src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
 | src/server/server_state.c | none | holds the values; who changes them tells | |

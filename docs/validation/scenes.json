@@ -1005,7 +1005,26 @@
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
       {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": []}
     ]
-  }],
+  },
+  {"version": 5, "about": "The cloak asked for again while the ship is still appearing, and reversed several times in a row: what is taken and where it ends, on both screens. Version 5: nothing is compared one second after an order, where the change may or may not have arrived at the reading, on the original too; what was taken shows at the next long watch.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 0", "watch": 15, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear", "events": []},
+      {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear", "events": []}
+    ]}],
   "takeover": [{
    "version": 1,
    "about": "Somebody new comes as soon as a player has left, while the wreck still burns: can those already there see them, and does it end with their next ship (SPAWN-08, SPAWN-09).",
@@ -2183,6 +2202,76 @@
       {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+   "version": 3,
+   "about": "As 2, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 8,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
   }],
   "contribdies": [{
     "version": 1,
@@ -2214,6 +2303,76 @@
       {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+   "version": 3,
+   "about": "As 2, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
   }],
   "takeoverfire": [{
    "version": 1,
@@ -8095,5 +8254,863 @@
      "events": []
     }
    ]
-  }]
+  }, {
+   "version": 2,
+   "about": "As 1, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 16,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }],
+ "latehealth": [
+  {
+   "version": 1,
+   "about": "Beta damages many of Alpha's parts, Alpha cloaks, Beta leaves and joins again: does the newcomer see the cloak and the same health of every part as the others, on both servers?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "apart": 10,
+     "ship": 6,
+     "at": "0 0 0",
+     "team": 0,
+     "draws": 1
+    },
+    "Beta": {
+     "apart": 10,
+     "ship": 5,
+     "at": "0 -15 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 8.0,
+    "shield": 8.0
+   },
+   "tolerance_from": "Bursts take a little more or less each time.",
+   "steps": [
+    {
+     "do": "power Shield_Generator 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta aim Cloaking_Device",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cloak 1",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 16,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 12,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cloak 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "pods": [
+  {
+   "version": 1,
+   "about": "Original server only (the host pilot sets the conditions). A Galaxy at full speed and full yaw with its impulse pods whole, one, two and all three below their threshold (50 %), and one worn to 75 %. Not graded: speed, acceleration and turn rate are read against the pods' condition at the time.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 3,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2600 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1000 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1950 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Starboard_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "Original server only (the host pilot sets the conditions). A Galaxy at full speed and full yaw with its impulse pods whole, one, two and all three below their threshold (50 %), and one worn to 75 %. Not graded: speed, acceleration and turn rate are read against the pods' condition at the time. Version 2: the right-hand pod by the game's name, and the pods to be below stay below (300 of 2600).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 3,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2600 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 300 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1950 Port_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Star_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 2600 Center_Impulse",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "podsingle": [
+  {
+   "version": 1,
+   "about": "The control for \"pods\": a Bird of Prey, with one impulse engine, whole, worn to 75 % and below its threshold. Original server only. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "host condition Alpha 2400 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 1800 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host condition Alpha 900 Impulse_Engine",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 100",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "turn 0 0 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

@@ -126,6 +126,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int)
     ap.add_argument("--out")
     ap.add_argument("--floor", type=float, default=10.0, metavar="GB")
+    ap.add_argument("--bare", action="store_true",
+                    help="see long_run.py; such a session is not one for the comparison")
+    ap.add_argument("--first-seat-fires", action="store_true",
+                    help="no quiet captain in the first seat, whatever the number says")
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
@@ -133,6 +137,23 @@ def main(argv=None):
     seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+    # A quiet captain holds the first seat (long_run.py), on both servers so that they
+    # compare. One of our sessions in three leaves it to whoever takes it, to try our
+    # server with a first seat that fires; those are not for the comparison.
+    quiet = server != "ours" or (a.session // 3 + a.session) % 3 != 0
+    quiet = quiet and not a.first_seat_fires
+    facts["seating"] = "quiet first" if quiet else "first seat fires"
+    # What the captains sent and got is large, so one session in three keeps it even
+    # with nothing found: each host then has some for both servers.
+    keep_traffic = a.session % 3 == 0
+    facts["traffic kept"] = keep_traffic
+    # Back within seconds is what the original's server does not survive: one of our
+    # sessions in four tries it, the rest wait as the original's must (long_run.RETURN).
+    quick = server == "ours" and a.session % 4 == 1
+    facts["returns"] = "quick" if quick else "after 20 s or more"
+    # A real server also fills at once, after a round: another one in four of ours tries it.
+    rush = server == "ours" and a.session % 4 == 3
+    facts["first joins"] = "at once" if rush else "apart"
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -161,8 +182,20 @@ def main(argv=None):
     second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
     if second:
         options += ["--second", labs[1]]
+    if quiet:
+        options += ["--quiet"]
+    if quick:
+        options += ["--quick-returns"]
+    if rush:
+        options += ["--apart", "0"]
+    if a.bare:
+        if server != "original":
+            print("cannot start: --bare is of the original's server")
+            return 2
+        options += ["--bare"]
+        facts["bare"] = True
     facts.update({"build": build, "undrawn": True, "speed": 1,
-                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1),
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet,
                   "round minutes": int(options[options.index("--round") + 1]),
                   "began": int(time.time())})
 
@@ -224,9 +257,10 @@ def main(argv=None):
         json.dump(now, f)
     facts.update({"flown seconds": round(time.time() - began), "ended": why,
                   "exit": status, "counts": total, "findings": findings})
+    facts["traffic kept"] = keep_traffic or bool(findings)
     say()
     try:
-        pack(a.out, bool(findings))
+        pack(a.out, facts["traffic kept"])
     except (OSError, RuntimeError, zipfile.BadZipFile) as error:
         facts["not packed"] = plain(str(error))
         say()

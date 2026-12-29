@@ -101,6 +101,15 @@ class GroupJudge(unittest.TestCase):
                     verdict, lines = group_judge.judge(folders[:36], folders[36:])
                 self.assertNotEqual(verdict, group_judge.MATCHED, (list(bad)[:3], lines))
 
+    def test_empty_folders_are_not_one_recording(self):
+        with tempfile.TemporaryDirectory() as top:
+            folders = [os.path.join(top, x) for x in ("a", "b", "c")]
+            for folder in folders:
+                os.mkdir(folder)
+            open(os.path.join(folders[2], "run.json"), "w").close()
+            self.assertIsNone(group_judge.twice(folders))
+            self.assertIsNotNone(group_judge.twice(folders + folders[:1]))
+
     def test_the_reference_split_passes(self):
         draw = random.Random(3)
         pool = runs(27, hull=("hull", lambda i: draw.uniform(80, 100)),

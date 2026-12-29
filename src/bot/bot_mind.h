@@ -49,6 +49,7 @@ typedef struct {
     f32 look_sec;                 /* until it looks again for the best target */
     bot_move_t move;
     f32 move_sec;                 /* left of this move */
+    f32 age_sec;                  /* and how long it has been going */
     f32 choice_sec;               /* until the next thing of choice */
     f32 threat_sec;               /* left of the alarm over incoming torpedoes */
     f32 broke_off_sec;            /* until it may break off again */

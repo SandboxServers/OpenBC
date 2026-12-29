@@ -19,6 +19,7 @@ acting together were added when it came into the repo.
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
+| [deliberate-differences.md](deliberate-differences.md) | What we do differently on purpose, who decided it and why; what is still open |
 | [STATUS.md](STATUS.md), [CHECKLIST.md](CHECKLIST.md) | Written from the two tables; never edited by hand |
 
 After a change to a table:
@@ -34,10 +35,15 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 
 ## Working on a check
 
-1. Set it to `In progress` and say in `evidence` what is known.
+1. Set it to `In progress` and say in `evidence` what is known. Say in `summary`, in one
+   plain sentence or two, what was found and what is still open, for a reader who does not
+   know the project: no check ids, file or folder names, at most 200 letters. Every check
+   that is not `Open` needs one. Keep `evidence` as full as before.
 2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
+   From 2026-12-29 `openbc_build` names the commit flown with (`none` for a run of the
+   original alone), so commit before flying.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
    `pair` and, from its `run.json`, `scene`, `data`, `pilot`, `helper` and `records`.
    `reference_build` and `client_build` name the original server and client, with the
