@@ -101,7 +101,7 @@ function intro() {
   const v = view(), path = dollPath();
   const head = (title, text, extra) => `<div class="lc-intro"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div>${extra || ''}</div>`;
   if (v === 'now') {
-    if (seen.met) return head('Bridge overview', me.public ? 'What the test lab is doing, and how close OpenBC is to the original game. <button type="button" class="link" data-guide>What is OpenBC?</button>' : gist(), me.public ? tourButton : '');
+    if (seen.met || me.signed_in) return head('Bridge overview', me.public ? 'What the test lab is doing, and how close OpenBC is to the original game. <button type="button" class="link" data-guide>What is OpenBC?</button>' : gist(), me.public ? tourButton : '');
     return head('Welcome aboard', 'OpenBC is rebuilding multiplayer for Star Trek: Bridge Commander. Watch automated ships fight and see how closely the new server matches the original game.', tourButton);
   }
   if (v === 'battle') {

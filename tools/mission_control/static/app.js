@@ -412,7 +412,7 @@ const VIEW = {
   tests: () => {
     const f = S.flights;
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
-    const queues = f.queues.map(q => {
+    const queueRow = q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
       const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
@@ -420,7 +420,10 @@ const VIEW = {
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
       return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
         `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
-    }).join('');
+    };
+    // What flies or broke stands open; what only waits is one line, however many queues it is.
+    const calm = f.queues.filter(q => !q.jobs.some(j => j.state === 'run' || j.state === 'bad')), few = calm.length < 6 ? [] : calm;
+    const queues = f.queues.filter(q => !few.includes(q)).map(queueRow).join('') + (few.length ? det('q:calm', 'fold', `<span>${few.length} queues only wait, ${plural(few.reduce((n, q) => n + q.jobs.filter(j => j.state === 'wait').length, 0), 'flight')}</span>`, few.map(queueRow).join('')) : '');
     const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
     const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
