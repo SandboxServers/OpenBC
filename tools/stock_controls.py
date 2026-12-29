@@ -1301,11 +1301,11 @@ def moved_over(folder, name, when):
 
 
 def server_rounds(scene):
-    """How our server is to start the next round: not by itself where the scene's pilot
-    restarts it, as the original's host does not. A second restart put every ship back
-    on the pilot's other place."""
-    return ["--restart-after", "0"] if any(rule["do"] == "restart"
-                                           for rule in scene["steps"]) else []
+    """How our server is to start the next round: never by itself in a scene, as the
+    original's host does not. Where the pilot restarts, a second restart put every ship
+    back on the pilot's other place; where it does not, a round that ended began again
+    under ours only."""
+    return ["--restart-after", "0"]
 
 
 def past_ghosts(steps, scene, about, folder):

@@ -83,7 +83,7 @@ def test_ghost_place():
 
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
-    assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == []
+    assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
 
 
 def test_past_returns():
