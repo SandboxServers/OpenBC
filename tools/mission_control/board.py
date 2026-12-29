@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, builds, evidence, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, builds, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -49,6 +49,7 @@ class Board:
         self.builds = builds.Builds(config)
         self.evidence = evidence.Evidence(config)
         self.history = history.History(config)
+        self.looks = handover.Looks(os.path.join(config.state, 'looks.json'))
         self.sources = [Source(*a) for a in (
             ('processes', 'the running programs', 5, self.read_processes),
             ('host', 'this PC\u2019s load', 5, self.host.look),
@@ -64,6 +65,7 @@ class Board:
             ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
+            ('findings', 'the findings', 20, lambda: handover.findings(os.path.join(config.shared, 'findings')), 120),
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),
             ('builds', 'the builds', 15, self.read_builds, 120),
         )]
@@ -105,6 +107,12 @@ class Board:
         if key != self.unshipped_of[0]:
             self.unshipped_of = (key, repo.unshipped(self.config, branches['local'], listed['pulls']))
         return self.unshipped_of[1]
+
+    def handover(self):
+        """What changed since the owner last looked."""
+        since = self.looks.since or time.time() - 6 * 3600
+        return dict(handover.summary(since, self.history.since(since), (self.evidence.data or {}).get('changes', {}),
+                                self.by_name['findings'].data or [], {a['key'] for a in self.snapshot()['alarms']}), known=bool(self.looks.since))
 
     def once(self):
         for s in self.sources:

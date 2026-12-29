@@ -19,7 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, history, machines, records, repo, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, handover, history, machines, records, repo, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -421,6 +421,53 @@ class Waiting(unittest.TestCase):
         self.assertIsNone(source.error)
         self.assertEqual(source.at, 0.0)
         self.assertLess(source.every - source.took, 5)
+
+
+class Handover(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def write(self, name, text):
+        with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as f:
+            f.write(text)
+        return os.path.join(self.dir, name)
+
+    def test_every_waiting_line_is_read_and_none_guessed(self):
+        self.write('ladder.md', '')
+        path = self.write('takeover.md', 'now: x\nnext: y\nwaiting for: Ladder: a cell\nwaiting for: owner: D-02\nwaiting for: the flights: all\n')
+        got = sessions.status_file(path)
+        self.assertEqual([(w['on'], w['what']) for w in got['waits']], [('ladder', 'a cell'), ('owner', 'D-02'), ('', 'the flights: all')])
+        self.assertEqual(sessions.status_file(self.write('a.md', 'waiting for: nothing\n'))['waits'], [])
+        self.assertEqual(sessions.status_file(self.write('b.md', 'waiting for:\nnow: z\n'))['waits'], [])
+
+    def test_a_visit_lasts_until_half_an_hour_without_a_look(self):
+        path = os.path.join(self.dir, 'looks.json')
+        looks = handover.Looks(path)
+        looks.look(100000)
+        looks.look(101000)
+        self.assertEqual(looks.since, 0)          # nothing to count from yet, and none made up
+        again = handover.Looks(path)            # the server was started again
+        again.look(110000)
+        again.look(110100)
+        self.assertEqual(again.since, 101000)
+
+    def test_what_changed(self):
+        self.write('2026-01-02-combat-hull-shape.md', 'saw: too thin\nsure: likely\n')
+        self.write('2026-01-02-sweeps-repair.md', 'saw: no repair\ntaken back: it was the scene\n')
+        self.write('notes.md', 'saw: not one\n')
+        step = lambda at, status: {'at': at, 'status': status, 'why': 'w'}
+        changes = {'A': [step(1, 'Open'), step(20, 'Matched')], 'B': [step(1, 'Matched'), step(20, 'In progress')],
+                   'C': [step(1, 'Matched')], 'D': [step(20, 'Matched'), step(30, 'Open')]}
+        events = [{'kind': 'cleared', 'key': k, 'text': 'Cleared: ' + k} for k in ('pairs', 'pairs', 'stuck:x', 'lost:y')]
+        got = handover.summary(10, events + [{'kind': 'code', 'key': 'pr:1', 'text': 'PR #1 merged: z'}], changes,
+                               handover.findings(self.dir), {'lost:y'})
+        self.assertEqual(([c['id'] for c in got['closed']], [c['id'] for c in got['again']]), (['A'], ['B']))
+        self.assertEqual(([f['from'] for f in got['found']], [f['taken_back'] for f in got['withdrawn']]), (['combat'], ['it was the scene']))
+        self.assertEqual((got['over'], got['merged']), (['pairs'], ['PR #1 merged: z']))
+
+    def test_strangers_read_no_findings(self):
+        self.assertEqual(web.public({'findings': [{'saw': 'x'}], 'alarms': []})['findings'], [])
 
 
 class Telemetry(unittest.TestCase):

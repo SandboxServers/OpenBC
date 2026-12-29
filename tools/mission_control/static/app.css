@@ -220,3 +220,6 @@ dl.setup dd { overflow-wrap: anywhere; }
 .fold > summary::before { content: '+ '; color: var(--ink3); display: inline-block; width: 16px; }
 .fold[open] > summary::before { content: '– '; }
 .fold > .body { padding: 0 4px 10px 20px; }
+.holds { padding: 6px 4px; border-top: 1px solid var(--line); }
+.waits { list-style: none; margin: 2px 0 0 5px; padding-left: 12px; border-left: 2px solid var(--line); }
+.waits li { padding: 3px 0; }

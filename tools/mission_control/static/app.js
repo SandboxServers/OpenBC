@@ -51,9 +51,16 @@ function alarmRow(a) {
   }
   return det('al:' + a.key, `alarm ${a.kind}`, `<span class="k">${KIND[a.kind]}</span><span class="t ${a.kind === 'you' ? '' : 'two'}">${esc(a.title)}${a.key.startsWith('decision:') && me.signed_in ? ' <span class="tag">open to answer</span>' : ''}</span><span class="dim since">${a.since ? age(a.since) : ''}</span>`, body);
 }
+// Several flights that run too long are one thing to look at.
+function grouped(list) {
+  const slow = list.filter(a => a.key.startsWith('stuck:'));
+  if (slow.length < 2) return list.map(alarmRow).join('');
+  const at = list.indexOf(slow[0]), rest = list.filter(a => !slow.includes(a));
+  return rest.slice(0, at).map(alarmRow).join('') + det('al:slow', 'alarm broken', `<span class="k">${KIND.broken}</span><span class="t">${slow.length} flights run far too long</span><span class="dim since">${age(Math.min(...slow.map(a => a.since)))}</span>`, slow.map(alarmRow).join('')) + rest.slice(at).map(alarmRow).join('');
+}
 function needPanel(all) {
   const list = S.alarms.filter(a => all || a.kind !== 'watch'), watch = S.alarms.filter(a => a.kind === 'watch');
-  let body = list.map(alarmRow).join('') || '<p class="quiet">Nothing needs you, and nothing is broken.</p>';
+  let body = grouped(list) || '<p class="quiet">Nothing needs you, and nothing is broken.</p>';
   if (!all && watch.length) body += det('watch', 'alarm watch', `<span class="k">○ watch</span><span class="t">${watch.length} thing${watch.length > 1 ? 's' : ''} worth a look</span><span></span>`, watch.map(alarmRow).join(''));
   const noted = (S.decisions?.open || []).filter(d => d.note);
   if (noted.length) body += noted.map(d => `<p class="quiet">✓ ${esc(d.id)}: you answered “${esc(d.note.answer)}”, not yet taken over</p>`).join('');
@@ -111,12 +118,12 @@ const nowText = s => s.file?.now || s.ask?.text || s.said?.text || s.doing?.text
 function sessionRow(s, open) {
   const [g, word] = GLYPH[s.status] || ['?', s.status];
   const statusOld = s.file && s.last - s.file.at > 1800;
-  const waits = s.file?.waiting_for && !/^(nothing|nobody|-)?\.?$/i.test(s.file.waiting_for) ? s.file.waiting_for : '';
+  const waits = (s.file?.waits || []).filter(w => w.on === 'owner').map(w => w.what).join('; ') || (s.for_owner ? s.file.waiting_for : '');
   const stuck = S.alarms.find(a => a.key === 'silent:' + s.name);
   const forYou = s.status === 'waiting' || s.for_owner;
   const summary = `<span class="g" title="${stuck ? 'stuck' : word}" aria-label="${stuck ? 'stuck' : word}">${stuck ? '▲' : g}</span><span class="name one">${esc(s.short)}</span>
     <span class="strip">${spark(s.activity || [], 'a', 'work over the last 12 hours')}</span>
-    <span class="now one ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits && forYou ? `<span class="warn"> · waits for ${esc(waits)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
+    <span class="now one ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits && forYou ? `<span class="warn"> · waits for you: ${esc(waits)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
     <span class="age num">${age(s.last)}</span>`;
   const block = (title, x, extra) => x ? `<div><h4>${title}${extra || ''}</h4><div class="full">${esc(x)}</div></div>` : '';
   const tok = s.tokens || {}, hour = s.tokens_hour || {};
@@ -177,7 +184,55 @@ function burnup(history) {
     <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
 }
 /* what changed while you were away */
+let away = null, touched = Date.now();
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, () => { touched = Date.now(); }, {passive: true}));
+const shut = (key, title, n, body) => n ? det('since:' + key, 'fold', `<span>${title}</span>`, body) : '';
+const findingRow = f => det('find:' + f.id, 'fold', `<span>${f.taken_back ? '↩ ' : ''}${esc(f.saw || f.name)}</span>`,
+  `${f.taken_back ? `<p><b>Taken back:</b> ${esc(f.taken_back)}</p>` : ''}<dl class="setup">${[['from', f.from], ['how sure', f.sure], ['build', f.build], ['evidence', f.evidence], ['to repeat', f.repeat], ['next', f.next], ['touches', f.touches]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>written</dt><dd>${age(f.at)} ago</dd></dl>`);
+function handoverPanel() {
+  const a = away, hours = Math.max(1, Math.min(24, Math.ceil((now() - a.since) / 3600)));
+  const flown = S.flights?.on_record ? S.flights.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : '–';
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  const list = l => l.map(x => `<p>${esc(x)}</p>`).join('');
+  const checks = l => l.map(c => `<div class="row"><span class="grow"><a href="${toCheck(c.id)}">${esc(c.id)}</a> <span class="dim">${esc(c.why)}</span></span></div>`).join('');
+  const back = a.withdrawn.length + a.again.length;
+  return panel('p-since', a.known ? `Since you last looked, ${ago(a.since)} ago` : 'Last six hours', null, `<div class="sum">${stat(flown, `flights ended${hours === 24 ? ', last 24 h' : ''}`)}${stat(a.closed.length, 'checks closed')}${stat(a.merged.length, 'merged into main')}</div>
+    ${shut('merged', 'What entered main', a.merged.length, list(a.merged))}
+    ${shut('closed', `The ${a.closed.length} checks closed`, a.closed.length, checks(a.closed))}
+    ${shut('found', `${a.found.length} new finding${a.found.length === 1 ? '' : 's'}`, a.found.length, a.found.map(findingRow).join(''))}
+    ${shut('back', `<span class="warn">${back} taken back or corrected</span>`, back, a.withdrawn.map(findingRow).join('') + checks(a.again))}
+    ${shut('over', `${a.over.length} problem${a.over.length === 1 ? '' : 's'} solved`, a.over.length, list(a.over))}`);
+}
+/* who waits for whom: each at the root holds up those below it */
+function waitTree(sessions) {
+  const by = Object.fromEntries(sessions.map(s => [s.stream.toLowerCase(), s]));
+  const edges = sessions.flatMap(s => (s.file?.waits || []).filter(w => w.on && w.on !== s.stream.toLowerCase()).map(w => ({from: s.stream.toLowerCase(), on: w.on, what: w.what})));
+  const under = (on, path) => edges.filter(e => e.on === on).map(e => ({...e, loop: path.includes(e.from), kids: path.includes(e.from) ? [] : under(e.from, [...path, e.from])}));
+  const size = t => new Set(t.flatMap(function all(e) { return [e.from, ...e.kids.flatMap(all)]; })).size;
+  const depth = t => t.length ? 1 + Math.max(...t.map(e => depth(e.kids))) : 0;
+  const waits = new Set(edges.map(e => e.from));
+  let roots = [...new Set(edges.map(e => e.on))].filter(on => !waits.has(on));
+  // Those who wait for each other in a circle have no root: begin with each not shown yet.
+  const shown = new Set(), mark = t => t.forEach(e => { shown.add(e.from); mark(e.kids); });
+  roots.forEach(r => mark(under(r, [r])));
+  edges.forEach(e => { if (!shown.has(e.from)) { roots.push(e.on); mark(under(e.on, [e.on])); } });
+  return {by, edges, roots: roots.map(on => ({on, kids: under(on, [on])})).map(r => ({...r, size: size(r.kids), depth: depth(r.kids)})).sort((a, z) => (z.on === 'owner') - (a.on === 'owner') || z.size - a.size || z.depth - a.depth)};
+}
+function waitPanel() {
+  if (!me.signed_in) return panel('', 'Who waits for whom', 'sessions', signText('who waits for whom'));
+  const t = waitTree((S.sessions || []).filter(s => s.status !== 'ended')), name = id => id === 'owner' ? 'You' : esc(t.by[id]?.short || id);
+  const kids = l => l.length ? `<ul class="waits">${l.map(e => `<li><b>${name(e.from)}</b>${e.loop ? ' <span class="bad">▲ they wait for each other</span>' : ''} <span class="dim">${esc(e.what)}</span>${kids(e.kids)}</li>`).join('')}</ul>` : '';
+  const other = (S.sessions || []).flatMap(s => (s.file?.waits || []).filter(w => !w.on).map(w => `<p>${esc(s.short)}: <span class="dim">${esc(w.what)}</span></p>`));
+  // One that only waits, with nobody behind it, is told once with all it waits for.
+  const chains = t.roots.filter(r => r.size > 1), told = new Set(chains.flatMap(r => r.kids.map(e => e.from + '>' + r.on)));
+  const single = Object.entries(t.roots.filter(r => r.size === 1).flatMap(r => r.kids).filter(e => !told.has(e.from + '>' + e.on)).reduce((g, e) => ((g[e.from] ||= []).push(e), g), {}));
+  return panel('', 'Who waits for whom', 'sessions', (chains.map(r => `<div class="holds"><b>${name(r.on)}</b> ${r.on === 'owner' ? 'hold' : 'holds'} up ${r.size}${kids(r.kids)}</div>`).join('')
+    + single.map(([from, l]) => `<div class="holds"><b>${name(from)}</b> waits for<ul class="waits">${l.map(e => `<li><b>${name(e.on)}</b> <span class="dim">${esc(e.what)}</span></li>`).join('')}</ul></div>`).join('') || '<p class="quiet">No session waits for another.</p>')
+    + (other.length ? det('waits:other', 'fold', `<span>${other.length} wait for something else, such as flights</span>`, other.join('')) : ''));
+}
+const findingsPanel = () => panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
 function sincePanel() {
+  if (me.signed_in && away) return handoverPanel();
   const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
   const flown = f?.on_record ? f.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : null;
   const before = r?.history?.filter(h => h[0] < from).pop() || r?.history?.[0];
@@ -315,7 +370,7 @@ const VIEW = {
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
-  sessions: () => `<div class="stack">${sessionPanel()}</div>`,
+  sessions: () => `<div class="stack">${waitPanel()}${sessionPanel()}${findingsPanel()}</div>`,
   tests: () => {
     const f = S.flights;
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
@@ -472,6 +527,7 @@ async function refresh() {
     S = await api('api/state');
     skew = S.now - Date.now() / 1000;
     if (round % 3 === 0) events = await api('api/events');
+    if (round % 6 === 0) away = me.signed_in ? await api('api/handover' + (Date.now() - touched < 120000 ? '?here=1' : '')).catch(() => null) : null;
     got = Date.now(); round++;
     draw();
   } catch (e) {

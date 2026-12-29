@@ -104,6 +104,16 @@ Addresses to link to, each part percent-encoded:
 | a machine | `#fleet/<name>` |
 | a flight, step, ship or shot | `#forensics/<flight>/<step>/<ship or shot>` |
 
+## Who waits for whom, findings, and what changed
+
+The Sessions view draws `waiting for: SESSION: what` of `shared/status/<stream>.md`, one per line, SESSION
+a stream or `owner`. A line in another form is listed, not guessed at. Findings are the files
+`shared/findings/<date>-<session>-<short-name>.md`; one with `taken back:` stays and says why.
+
+"Since you last looked" counts from the end of the last visit: a visit ends when nobody signed in has
+touched the page for half an hour. What was closed, reopened, found, taken back, merged and solved
+is taken from the validation tables' history, the findings and the page's own log.
+
 ## Telemetry health
 
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
