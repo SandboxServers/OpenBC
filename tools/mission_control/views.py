@@ -37,6 +37,8 @@ def load(path):
 
 def find(config, taken=()):
     """All of them; one that cannot be loaded is said in the log and left out."""
+    if getattr(config, 'telemetry', None):          # a view that asks the store itself finds the login here
+        os.environ.setdefault('OPENBC_TELEMETRY_STORE', config.telemetry)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     paths = list(config.views) + [os.path.join(here, d, 'view.py') for d in sorted(os.listdir(here))]
     out = {}
