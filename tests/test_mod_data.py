@@ -282,7 +282,7 @@ def test_a_list_written_out():
                  "ship 3 Copycat: it builds on another ship's file",
                  "projectile 3 Wisp: GetDamage gives no plain number",
                  "torpedo slot 1 has 'Lost'", "written out in the script",
-                 "Good for: Mission1, Mission2"):
+                 "Mode settings read: Mission1, Mission2. That is no promise"):
         assert text in report, (text, report)
     assert found["gamemodes/mission2.json"]["teams"] is True
     assert found["gamemodes/mission1.json"]["teams"] is False
@@ -298,9 +298,11 @@ def test_what_a_mission_is_comes_from_its_script():
     assert "spectators" not in modes[1] and "starbase" not in modes[1]
     assert modes[3]["spectators"] is True
     assert modes[5]["starbase"] == 4 and modes[6]["starbase"] == 1, modes
-    # No file: the server must not start what it cannot tell a player of.
-    assert modes[4] is None and modes[7] is None
-    for text in ("Good for: Mission1, Mission2, Mission3, Mission5, Mission6.",
+    # The server refuses these and says why: it must not start what it cannot tell a player of.
+    assert "message the server does not know" in modes[4]["unsupported"], modes[4]
+    assert "Nobody is not in the list" in modes[7]["unsupported"], modes[7]
+    assert not any("unsupported" in modes[n] for n in (1, 2, 3, 5, 6)), modes
+    for text in ("Mode settings read: Mission1, Mission2, Mission3, Mission5, Mission6.",
                  "mission Mission4: it starts with a message",
                  "mission Mission7: its starbase Nobody is not in the list",
                  "Mission6: it has ships the computer flies"):
@@ -361,7 +363,7 @@ def test_a_list_from_folders():
                for n in found["manifest.json"]["ships"]}
     assert numbers == {"tower": 2, "heron": 3}, numbers     # apple is 1 and has no ship file
     assert "ship 1 apple: there is no script" in report
-    assert "Custom/Lists: Small, Large" in report and "Good for: Mission1.\n" in report
+    assert "Custom/Lists: Small, Large" in report and "Mode settings read: Mission1. " in report
     _, found = made(FOLDERS, "Multiplayer.Episode.Mission2.Mission2")
     assert found["ships/heron/ship.json"]["species_id"] == 1
     assert found["manifest.json"]["ships"] == ["heron"]

@@ -1102,9 +1102,12 @@ TEST(a_mission_is_what_its_data_says)
         { "Multiplayer.Episode.Mission51.Mission51", false, 0 },
     };
     const char *was = g_map_name;
+    char why[700];
     for (size_t i = 0; i < sizeof(OWN) / sizeof(OWN[0]); i++) {
         g_map_name = OWN[i].script;
-        ASSERT(!bc_mode_load("data/vanilla-1.1") || i < 4);
+        ASSERT_EQ(bc_mode_load("data/vanilla-1.1", why, sizeof(why)), i < 4);
+        ASSERT_EQ(bc_mode_load(NULL, why, sizeof(why)), i < 4);
+        ASSERT(i < 4 || strstr(why, "says nothing about it"));
         ASSERT_EQ(bc_mode()->teams, OWN[i].teams);
         ASSERT_EQ(bc_mode()->starbase, OWN[i].base);
         ASSERT(!bc_mode()->spectators);
@@ -1121,10 +1124,49 @@ TEST(a_mission_is_what_its_data_says)
     FILE *f = fopen(path, "w");
     ASSERT(f != NULL);
     fputs("{\"script\":\"Multiplayer.Episode.Mission51.Mission51\",\"teams\":true,"
-          "\"starbase\":12,\"spectators\":true,\"short_name\":\"MINE\"}", f);
+          "\"starbase\":7,\"spectators\":true,\"short_name\":\"MINE\"}", f);
     fclose(f);
-    bool loaded = bc_mode_load("test_mode_data");
+    bool loaded = bc_mode_load("test_mode_data", why, sizeof(why));
     bc_mode_t mode = *bc_mode();
+
+    /* Nobody finds a deathmatch in the place of a mission that cannot be read. */
+#define ITS "{\"script\":\"Multiplayer.Episode.Mission51.Mission51\","
+    static const struct { const char *text, *why; } WRONG[] = {
+        { "", "it is damaged" },
+        { ITS "\"teams\":true", "it is damaged" },
+        { "[1, 2]", "it is damaged" },
+        { "{\"teams\":true}", "which script" },
+        { "{\"script\":\"Multiplayer.Episode.Mission5.Mission5\",\"teams\":true}", "another script" },
+        { ITS "\"unsupported\":\"it starts with a message nobody knows\"}", "a message nobody knows" },
+        { ITS "\"starbase\":12}", "teams" },
+        { ITS "\"teams\":\"yes\"}", "teams" },
+        { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
+        { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
+    };
+#undef ITS
+    size_t refused = 0;
+    for (size_t i = 0; i < sizeof(WRONG) / sizeof(WRONG[0]); i++) {
+        f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fputs(WRONG[i].text, f);
+        fclose(f);
+        bool ok = bc_mode_load("test_mode_data", why, sizeof(why));
+        if (!ok && strstr(why, WRONG[i].why)) refused++;
+        else printf("%s gave %d %s\n", WRONG[i].text, ok, why);
+    }
+    /* A mod's data has to say it of the original's names too: its rules may be others. */
+    g_map_name = OWN[0].script;
+    ASSERT(!bc_mode_load("test_mode_data", why, sizeof(why)));
+    g_map_name = OWN[5].script;
+    f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("{\"script\":\"Multiplayer.Episode.Mission51.Mission51\",\"teams\":true,"
+          "\"spectators\":true}", f);
+    fclose(f);
+    ASSERT(bc_mode_load("test_mode_data", why, sizeof(why)));
+    ASSERT_EQ(refused, sizeof(WRONG) / sizeof(WRONG[0]));
 
     /* The start message of such a mission ends in one more byte. */
     one_ship();
@@ -1142,7 +1184,7 @@ TEST(a_mission_is_what_its_data_says)
     remove(path);
     g_map_name = was;
     ASSERT(loaded);
-    ASSERT(mode.teams && mode.starbase == 12 && mode.spectators);
+    ASSERT(mode.teams && mode.starbase == 7 && mode.spectators);
     ASSERT(strcmp(mode.short_name, "MINE") == 0);
     ASSERT(len[1] > 0);
     ASSERT_EQ(len[0], len[1] + 1);

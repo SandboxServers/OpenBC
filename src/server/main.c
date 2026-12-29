@@ -895,7 +895,14 @@ int main(int argc, char **argv)
     }
 
     /* What the mission is, by the data if that says so */
-    bc_mode_load(data_is_dir ? data_path : NULL);
+    char why[700];
+    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
+        LOG_ERROR("init", "Cannot play %s: %s. Choose another mission with -m, or data that "
+                  "has this one with --data (tools/mod_data.py makes it from a modded game, "
+                  "and its report.txt says what it left out)", g_map_name, why);
+        bc_log_shutdown();
+        return 1;
+    }
     g_team_mode = bc_mode()->teams;
     if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
         LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");

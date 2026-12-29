@@ -165,15 +165,19 @@ def plain_number(node):
 
 
 def mode_data(files, mission, teams, ships, tell):
-    """What the server needs to know of a mission, or None if it cannot start it for a
-    player who joins. `ships` are the mod's by number."""
+    """What the server needs to know of a mission. `ships` are the mod's by number. With
+    "unsupported" in it the server refuses to start the mission and gives that reason."""
+    mode = {"id": mission.lower(), "name": mission,
+            "script": f"Multiplayer.Episode.{mission}.{mission}"}
+
+    def left_out(why):
+        tell.left_out("mission", mission, why)
+        return {**mode, "unsupported": why}
     tree = files.tree("Multiplayer", "Episode", mission, mission)
     layout = mission_script.start_message(tree)
     if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS):
-        tell.left_out("mission", mission, "it starts with a message the server does not know yet")
-        return None
-    mode = {"id": mission.lower(), "name": mission,
-            "script": f"Multiplayer.Episode.{mission}.{mission}", "teams": teams}
+        return left_out("it starts with a message the server does not know yet")
+    mode["teams"] = teams
     if layout == mission_script.SPECTATORS:
         mode["spectators"] = True
     try:
@@ -184,8 +188,7 @@ def mode_data(files, mission, teams, ships, tell):
                 raise Unreadable(f"its starbase {base} is not in the list of ships")
             mode["starbase"] = number
     except Unreadable as e:
-        tell.left_out("mission", mission, str(e))
-        return None
+        return left_out(str(e))
     if mission_script.makers_of_ships(tree):
         tell.odd(mission, "it has ships the computer flies; the server does not bring them yet")
     return mode
@@ -725,9 +728,13 @@ def make(game_dir, out, mode="Mission1", jobs=1):
 
     projectiles = read_projectiles(files, counted, tell)
     ships = read_ships(folder, counted, projectiles, jobs, tell)
-    same = [m for m, (calls, _) in known.items() if calls == known[mission][0]]
-    modes = {m.lower(): mode for m in same
-             if (mode := mode_data(files, m, known[m][1], counted.ships, tell))}
+    modes = {m.lower(): mode_data(files, m, teams, counted.ships, tell)
+             if calls == known[mission][0] else
+             {"id": m.lower(), "name": m, "script": f"Multiplayer.Episode.{m}.{m}",
+              "unsupported": f"it has other ships than {mission}; it needs data of its own, made "
+                             f"with --mode {m}"}
+             for m, (calls, teams) in known.items()}
+    good = [m["name"] for m in modes.values() if "unsupported" not in m]
     seconds = timings(files, tell)
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, game_dir, out, tell)
@@ -740,7 +747,8 @@ def make(game_dir, out, mode="Mission1", jobs=1):
 
     tell.say(f"Ships: {len(ships)} of {len(counted.ships)}, projectiles: {len(projectiles)} "
              f"of {len(counted.projectiles)}, maps: {len(maps)} of {len(counted.maps)}.")
-    tell.say(f"Good for: {', '.join(m['name'] for m in modes.values()) or 'no mission'}.")
+    tell.say(f"Mode settings read: {', '.join(good) or 'of no mission'}. That is no promise "
+             "that they play as they should.")
     tell.say(f"Ship numbers: {counted.ship_rule}.")
     tell.say(f"Projectile numbers: {counted.projectile_rule}.")
     tell.say(f"Map numbers: {counted.map_rule}.")
@@ -754,7 +762,8 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         tell.say(f"The server refuses hashes.json today: it has {max(most, inside)} files in "
                  "one folder. Without --manifest it starts, and checks nobody's files.")
     tell.say("No ship has its size and shape, which its scripts do not say. The server guesses "
-             "the size from how far the ship's systems reach, and takes a ball for the shape.")
+             "the size from how far the ship's systems reach, and takes a ball for the shape: "
+             "where shots hit the hull and when ships collide is provisional.")
     text = tell.finish()
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
