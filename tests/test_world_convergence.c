@@ -901,7 +901,10 @@ TEST(held_phasers_hurt_until_released)
         int early = stern_loss(2);
         EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
+    /* Until the host says so it goes on hurting. */
+    g_let_go[2] = 0;
     CHECK(send_stop_firing(0, PART_PHASERS));
+    EVENTUALLY(g_let_go[2] != 0);
     lab_pump(WC_HEALTH_CYCLE_MS);
     {
         int after = stern_loss(2);
