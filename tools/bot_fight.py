@@ -34,9 +34,19 @@ def commands(bins, out, port, seed, count, ships, seconds):
     for who, argv in (("server", server), ("bot", bots)):
         sink, _ = telemetry_sink(bins, os.path.join(out, f"telemetry-{who}.jsonl.lz4"))
         if sink:
-            argv += [*sink, "--telemetry-run", os.path.basename(out),
+            argv += [*sink, "--telemetry-run", run_name(out),
                      "--telemetry-scene", "bots", "--telemetry-personal"]
     return server, bots
+
+
+def run_name(out):
+    """What a run is called in telemetry. The farm's folders are <job>/try<n>: the second
+    alone would be the same everywhere."""
+    out = os.path.abspath(out)
+    name = os.path.basename(out)
+    if name.startswith("try"):
+        name = os.path.basename(os.path.dirname(out)) + "/" + name
+    return name
 
 
 def telemetry_sink(bins, file):

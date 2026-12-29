@@ -418,7 +418,7 @@ def run(a):
         sink, secret = bot_fight.telemetry_sink(
             a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl.lz4"))
         if sink:
-            options = (*options, *sink, "--telemetry-run", os.path.basename(a.out),
+            options = (*options, *sink, "--telemetry-run", bot_fight.run_name(a.out),
                        "--telemetry-scene", "campaign", "--telemetry-build",
                        os.path.basename(os.path.normpath(a.bin)), "--telemetry-personal")
         with open(path(out), "w", encoding="utf-8") as f:

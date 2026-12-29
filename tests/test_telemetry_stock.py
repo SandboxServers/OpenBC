@@ -95,6 +95,9 @@ def main():
         with open(os.path.join(bins, "data", "telemetry.on"), "w") as f:
             f.write(os.path.join(bins, "absent.json") + "\n" + named + "\n")
         second = bot_fight.telemetry_sink(bins, "unused")[0][1]
+        done.append(check("a farm's run is called by its job and try",
+                          bot_fight.run_name(os.path.join(bins, "c-x-1", "try2")) == "c-x-1/try2"
+                          and bot_fight.run_name(os.path.join(bins, "mine")) == "mine"))
         os.remove(named)
         done.append(check("the first settings file there counts, and a file without any",
                           second == "http://127.0.0.1:1" and
