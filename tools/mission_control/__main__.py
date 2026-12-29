@@ -22,7 +22,7 @@ def main(argv=None):
     if a.what == 'passcode':
         code = door.set_code()
         if a.write:
-            with open(a.write, 'w', encoding='utf-8') as f:
+            with auth.private(a.write) as f:
                 f.write(code + '\n')
         else:
             print(code)
