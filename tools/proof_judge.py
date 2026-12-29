@@ -36,6 +36,17 @@ def outside_drawn_rule(about, folder):
     return None
 
 
+def not_of_the_scene(steps, about):
+    """Why the record itself does not count: none, another version's, or invalid."""
+    if not steps:
+        return "no steps"
+    try:
+        flown = scenes.find(about["scene"])
+    except ValueError as error:
+        return str(error)
+    return grader.invalid(steps, flown, False)
+
+
 def counted(root, pattern, scene):
     """The first runs of a kind that count, and why the others do not."""
     good, bad = [], []
@@ -44,8 +55,7 @@ def counted(root, pattern, scene):
         if str(about.get("scene", "")).split(" ")[0] != scene:
             continue
         why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
-            or outside_drawn_rule(about, folder) \
-            or (grader.invalid(steps, scenes.find(about["scene"]), False) if steps else "no steps")
+            or outside_drawn_rule(about, folder) or not_of_the_scene(steps, about)
         if why:
             bad.append(f"{os.path.basename(folder)}: {why}")
         else:
