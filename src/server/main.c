@@ -678,7 +678,7 @@ int main(int argc, char **argv)
         g_no_checksum = true;
     }
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
         TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
         TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),

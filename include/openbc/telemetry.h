@@ -38,6 +38,7 @@ typedef enum {
     BC_TEL_BYTES,   /* message bytes: as hex if personal, else only their hash */
     BC_TEL_OTHER,   /* the second player of a thing between two */
     BC_TEL_SHIP,    /* the number of the ship it is about, if not the slot's newest */
+    BC_TEL_DATA,    /* a text out of the game's data: left out of a modded process */
 } bc_tel_kind_t;
 
 typedef struct {
@@ -87,6 +88,9 @@ u32 bc_tel_senders(void);
 #define TEL_N(k, v)       { (k), BC_TEL_NUM, (double)(v), NULL, 0 }
 #define TEL_S(k, v)       { (k), BC_TEL_STR, 0.0, (v), -1 }
 #define TEL_WHO(k, v)     { (k), BC_TEL_PERSON, 0.0, (v), -1 }
+/* A text out of the game's data (a ship's, weapon's or system's name, a script's path): left
+ * out when the process is tagged mod=, since a mod's data is its makers'. */
+#define TEL_DATA(k, v)    { (k), BC_TEL_DATA, 0.0, (v), -1 }
 #define TEL_BYTES(k, p, n) { (k), BC_TEL_BYTES, 0.0, (p), (n) }
 #define TEL_OTHER(v)      { "other", BC_TEL_OTHER, (double)(v), NULL, 0 }
 #define TEL_SHIP(v)       { "ship", BC_TEL_SHIP, (double)(v), NULL, 0 }
