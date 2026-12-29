@@ -5,7 +5,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_files import CHANGES, EXTRA_FROM, changed, differences, sent  # noqa: E402
+from stock_files import (CHANGES, EXTRA_FROM, changed, differences, sent,  # noqa: E402
+                         settled)
 
 done = []
 
@@ -53,7 +54,7 @@ def changes():
 
 def comparing():
     run = {"change": "ship", "changed": "x", "changed said": [[1.0, "told", "Refused"]],
-           "changed sent": {"kinds": {"0x22": 1}, "refused": ["22"]},
+           "changed sent": {"kinds": {"0x20": 1, "0x22": 1}, "refused": ["22"]},
            "browser": {"player_0": "Alpha"}, "again said": [[2.0, "state", "flying"]],
            "again sent": {"kinds": {"0x20": 5}, "refused": []},
            "browser again": {"player_0": "Alpha", "player_1": "Gamma"}}
@@ -62,6 +63,9 @@ def comparing():
     for key in run:
         short = {k: v for k, v in run.items() if k != key}
         check(f"missing on both is not the same: {key}", differences(short, short))
+    for key in ("changed sent", "again sent"):
+        unasked = {**run, key: {"kinds": {}, "refused": []}}
+        check(f"no file check on both is not the same: {key}", differences(unasked, unasked))
     check("another text is seen",
           differences(run, {**run, "changed said": [[1.0, "told", "Other"]]}))
 
@@ -78,7 +82,16 @@ def sending():
     check("a refusal is kept whole, once", got["refused"] == ["22010061"])
 
 
+def ending():
+    check("flying ends a join", settled(["", "1", "state", "flying"]))
+    check("so does being put out", settled(["", "1", "told", "Disconnected: Timed Out"]))
+    for row in (["", "1", "state", "no game"], ["", "1", "told", "Connecting..."],
+                ["", "1", "state", "joining"]):
+        check(f"not {row[3]}", not settled(row))
+
+
 changes()
+ending()
 comparing()
 sending()
 print(f"{sum(done)}/{len(done)} passed")

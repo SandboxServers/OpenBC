@@ -3,6 +3,8 @@
 
     python tools/validation.py report     write STATUS.md and CHECKLIST.md
     python tools/validation.py check      are the records sound, and those pages current?
+    python tools/validation.py stale REF  which rules rest on source that has changed
+    python tools/validation.py digest REF Class::Function[;...]
 
 The records are docs/validation/checks.csv (what to check, and how it stands) and
 runs.csv (one line for each experiment). See docs/validation/README.md.
@@ -25,6 +27,8 @@ Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
 import csv
+import glob
+import hashlib
 import os
 import re
 import sys
@@ -69,6 +73,14 @@ FINDINGS = {"seen": "Seen on a build, not fixed",
             "fixed": "Fix in place, not yet checked against the original",
             "checked": "Fixed, and checked against the original"}
 DIGEST = r"\b[0-9a-f]{12}\b"
+# The rules of the original, one file a stream in docs/validation/rules, see README.md.
+RULE_COLUMNS = ["id", "priority", "source", "digest", "rule", "check", "there", "ours",
+                "decides", "proof", "flown", "runs", "agrees", "register", "note"]
+RULE_VALUES = {"priority": ("", "high"),
+               "there": ("yes", "partly", "no", "not-ours"),
+               "decides": ("", "same", "differs", "unread"),
+               "flown": ("no", "original", "ours", "both"),
+               "agrees": ("", "yes", "no", "unclear")}
 
 
 def load(name):
@@ -195,6 +207,190 @@ def problems(checks, runs, exists=os.path.exists, closures=()):
     return out + closure_problems(checks, closures, exists)
 
 
+def rule_files():
+    """(stream, first line, columns, rows) for each file of rules."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(HOME, "rules", "*.csv"))):
+        with open(path, encoding="utf-8", newline="") as f:
+            first = f.readline().strip()
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        out.append((os.path.basename(path)[:-4], first, reader.fieldnames, rows))
+    return out
+
+
+def rule_problems(files, checks, runs, closures=(), root=ROOT):
+    """What is wrong with the rules, one line each. The reference is not needed."""
+    out = []
+    check_ids = {c["id"] for c in checks}
+    ran = collections.defaultdict(set)          # what a name in "runs" shows was flown
+    for r in runs:
+        ran[r["run_id"]] |= {side for side, column in (("original", "reference_build"),
+                                                      ("ours", "openbc_build"))
+                             if field(r, column)}
+    for x in closures:                          # a check proven from recordings of both
+        ran[x["id"]] |= {"original", "ours"}
+    seen = collections.Counter(r.get("id") for _, _, _, rows in files for r in rows)
+    out += [f"rule {i}: there are {n} with this id" for i, n in seen.items() if n > 1]
+    for stream, first, columns, rows in files:
+        if not re.fullmatch(r"# reference: [0-9a-f]{7,40}", first):
+            out.append(f"rules/{stream}.csv: the first line is '# reference: COMMIT'")
+        if columns != RULE_COLUMNS:
+            out.append(f"rules/{stream}.csv: its columns are {','.join(RULE_COLUMNS)}")
+            continue
+        for r in rows:
+            out += [f"rule {r['id']}: {what}"
+                    for what in one_rule(stream, r, check_ids, ran, root)]
+    return out
+
+
+def one_rule(stream, r, check_ids, ran, root):
+    if None in r or None in r.values():
+        yield "has too many or too few fields"
+        return
+    if not r["id"].startswith(stream + "-"):
+        yield f"an id in this file starts with {stream}-"
+    for column, allowed in RULE_VALUES.items():
+        if r[column] not in allowed:
+            yield f"{column} is one of {', '.join(x or 'empty' for x in allowed)}"
+    for column in ("source", "rule"):
+        if not r[column].strip():
+            yield f"says no {column}"
+    if not re.fullmatch(DIGEST, r["digest"]):
+        yield "has no digest of its source, see 'validation.py digest'"
+    yield from (f"there is no check {c}" for c in r["check"].split() if c not in check_ids)
+    there, decides = r["there"], r["decides"]
+    if there == "not-ours":
+        if not r["note"].strip():
+            yield "not-ours takes a note: what shows that the client decides it"
+    elif not decides:
+        yield "says nothing of how ours decides"
+    if there in ("yes", "partly"):
+        name, _, function = r["ours"].partition(":")
+        path = os.path.join(root, name)
+        if not function or not os.path.isfile(path):
+            yield "names our file:function"
+        else:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if function not in f.read():
+                    yield f"{name} has no {function}"
+    if decides == "same":
+        if there == "no":
+            yield "what is not there does not decide the same"
+        named = re.findall(r"\btests/[\w./-]*\w", r["proof"])
+        if not (named or r["proof"].startswith("compared:")):
+            yield "same takes a proof: a test, or 'compared: ...'"
+        yield from (f"there is no {t}" for t in named
+                    if not os.path.exists(os.path.join(root, t)))
+    if r["register"] and decides != "differs":
+        yield "a difference on purpose has decides=differs"
+    names, flown = r["runs"].split(), r["flown"]
+    yield from (f"there is no run or proven check {n}" for n in names if n not in ran)
+    sides = set().union(*(ran.get(n, set()) for n in names))
+    wanted = {"original": {"original"}, "ours": {"ours"},
+              "both": {"original", "ours"}}.get(flown, set())
+    if wanted - sides:
+        yield f"flown={flown}, but its runs do not show that"
+    if r["agrees"] in ("yes", "no") and (flown != "both" or not names):
+        yield "agrees takes flown=both and the runs it rests on"
+
+
+def rule_section(files):
+    rows = [r for _, _, _, some in files for r in some]
+    if not rows:
+        return []
+    lines = ["", "## Rules of the original", "",
+             "From [rules/](rules). The counts say what has been read and compared, not "
+             "how much is left.", "",
+             "| Stream | Rules | Not there | Decides differently | Unread | Same | "
+             "Flown on both | Agreed |", "|---|" + "---:|" * 7]
+    for stream, _, _, some in files:
+        n = [len(some), sum(r["there"] == "no" for r in some),
+             sum(r["decides"] == "differs" for r in some),
+             sum(r["decides"] == "unread" for r in some),
+             sum(r["decides"] == "same" for r in some),
+             sum(r["flown"] == "both" for r in some),
+             sum(r["agrees"] == "yes" for r in some)]
+        lines.append(f"| {stream} | " + " | ".join(str(x or "") for x in n) + " |")
+    open_ = [r for r in rows if r["priority"] == "high" and not r["register"]
+             and (r["there"] == "no" or r["decides"] in ("differs", "unread"))]
+    if open_:
+        lines += ["", "### High priority, not settled", "",
+                  "| Rule | | There | Decides |", "|---|---|---|---|"]
+        lines += [f"| {r['id']} | {cell(r['rule'])} | {r['there']} | {r['decides']} |"
+                  for r in open_]
+    return lines
+
+
+def plain(text):
+    """Source without its comments, and literals emptied so their braces do not count."""
+    return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
+                  lambda m: m[0][0] * 2 if m[0][0] in "\"'" else " ", text, flags=re.S)
+
+
+def block(text, start):
+    """From start to the brace that closes the first one after it."""
+    depth, at = 1, text.index("{", start) + 1
+    while depth and at < len(text):
+        depth += {"{": 1, "}": -1}.get(text[at], 0)
+        at += 1
+    return text[start:at]
+
+
+def definitions(reference, name):
+    """The texts of a Class::Function (every overload), a Class::constant or a macro."""
+    cls, _, member = name.partition("::")
+    if not member:                                  # #define NAME, in any file
+        found = []
+        for path in sorted(glob.glob(os.path.join(reference, "*.[ch]*"))):
+            with open(path, encoding="latin-1") as f:
+                found += re.findall(r"^[ \t]*#[ \t]*define[ \t]+" + re.escape(name) +
+                                    r"\b(?:[^\n]*\\\n)*[^\n]*", plain(f.read()), re.M)
+        return found
+    files = [os.path.join(reference, cls + e) for e in (".cpp", ".h")]
+    files = [f for f in files if os.path.isfile(f)] or sorted(
+        glob.glob(os.path.join(reference, "*.cpp")))
+    found = []
+    for path in files:
+        with open(path, encoding="latin-1") as f:
+            text = plain(f.read())
+        full = re.escape(cls) + "::" + re.escape(member)
+        for m in re.finditer(r"^\w[^\n;=(]*?\b" + full + r"\s*\([^;{]*\)[^;{]*\{|"
+                             r"^\w[^\n;()]*?\b" + full + r"\s*=[^;]*;", text, re.M):
+            found.append(block(text, m.start()) if m[0].endswith("{") else m[0])
+        if not found and path.endswith(".h"):       # written inside its class
+            m = re.search(r"\bclass\s+" + re.escape(cls) + r"\b[^;{]*\{", text)
+            if m:
+                inside = block(text, m.start())
+                for f in re.finditer(r"\b" + re.escape(member) +
+                                     r"\s*\([^;{)]*\)\s*(?:const\s*)?\{", inside):
+                    found.append(block(inside, f.start()))
+    return found
+
+
+def source_digest(reference, source):
+    """A mark for the text of a rule's source, None if a part of it is not found."""
+    texts = []
+    for name in source.split(";"):
+        some = definitions(reference, name.strip())
+        if not some:
+            return None
+        texts += some
+    squeezed = " ".join(" ".join(texts).split())
+    return hashlib.sha256(squeezed.encode("latin-1")).hexdigest()[:12]
+
+
+def stale(files, reference):
+    out = []
+    for _, _, _, rows in files:
+        for r in rows:
+            now = source_digest(reference, r["source"])
+            if now != r["digest"]:
+                out.append(f"rule {r['id']}: {r['source']} " +
+                           ("is not found" if now is None else "has changed"))
+    return out
+
+
 def cell(text):
     return text.replace("|", "\\|").replace("\n", " ")
 
@@ -212,7 +408,7 @@ def count_table(checks, key, names):
     return lines
 
 
-def status_page(checks, runs, closures=()):
+def status_page(checks, runs, closures=(), rules=()):
     lines = ["# Stock parity: where it stands", "",
              "Written by `python tools/validation.py report`. Do not edit; change "
              "[checks.csv](checks.csv) or [runs.csv](runs.csv).", "",
@@ -244,6 +440,7 @@ def status_page(checks, runs, closures=()):
                   "|---|---|---|---|"]
         lines += [f"| {c['id']} | {cell(c['action'])} | {cell(c['evidence'])} | "
                   f"{'#' + c['issue'] if c['issue'] else ''} |" for c in some]
+    lines += rule_section(rules)
     lines += ["", "## Latest runs", "", "| Run | Check | Date | Build | Result | |",
               "|---|---|---|---|---|---|"]
     lines += [f"| {r['run_id']} | {r['case_id']} | {r['date']} | {r['openbc_build']} | "
@@ -270,12 +467,23 @@ def checklist_page(checks):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("report", "check"):
+    command, rest = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
+    if command == "stale" and len(rest) == 1:
+        changed = stale(rule_files(), rest[0])
+        print("\n".join(changed) if changed else "no rule's source has changed")
+        return 1 if changed else 0
+    if command == "digest" and len(rest) == 2:
+        print(source_digest(rest[0], rest[1]) or "not found")
+        return 0
+    if command not in ("report", "check") or rest:
         sys.exit(__doc__)
     checks, runs = load("checks.csv"), load("runs.csv")
     closures = load("closures.csv")
+    rules = rule_files()
     wrong = problems(checks, runs, closures=closures)
-    pages = {"STATUS.md": status_page(checks, runs, closures), "CHECKLIST.md": checklist_page(checks)}
+    wrong += rule_problems(rules, checks, runs, closures)
+    pages = {"STATUS.md": status_page(checks, runs, closures, rules),
+             "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():
         path = os.path.join(HOME, name)
         if sys.argv[1] == "report":

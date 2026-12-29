@@ -309,6 +309,28 @@ done:
     close_server();
 }
 
+/* Asked by the server browser, the original names and counts only who is in. */
+TEST(who_waits_is_not_told_to_the_browser)
+{
+    guest_t a;
+    bc_addr_t nobody = { htonl(0x7F000001), htons(9) };
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    g_accept_new_players = false;
+    ask_in(&a, 1);
+    CHECK(g_peers.peers[1].state == PEER_WAITING);
+    bc_handle_gamespy(&g_socket, &nobody, (const u8 *)"\\status\\", 8);
+    CHECK(g_info.numplayers == 0);
+    for (int i = 0; i < g_info.player_count; i++)
+        CHECK(strcmp(g_info.player_names[i], g_peers.peers[1].name) != 0);
+    g_peers.peers[1].state = PEER_IN_GAME;
+    bc_handle_gamespy(&g_socket, &nobody, (const u8 *)"\\status\\", 8);
+    CHECK(g_info.numplayers == 1);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 TEST(between_rounds_refused_after_45_seconds)
 {
     static got_t got;
@@ -654,6 +676,7 @@ TEST_MAIN_BEGIN()
     RUN(refused_player_can_try_again);
     RUN(between_rounds_a_player_waits);
     RUN(between_rounds_refused_after_45_seconds);
+    RUN(who_waits_is_not_told_to_the_browser);
     RUN(player_who_comes_again_replaces_the_old_one);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);

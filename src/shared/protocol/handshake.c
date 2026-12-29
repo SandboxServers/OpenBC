@@ -225,8 +225,6 @@ int bc_delete_player_anim_build(u8 *buf, int buf_size,
 /* Maximum nesting depth for parse_file_tree().
  * Real BC directory trees are 3-4 levels deep; 16 is very generous.
  * This prevents a crafted payload from exhausting the stack via deep recursion. */
-#define BC_MAX_TREE_DEPTH 16
-
 /* Parse a recursive file tree from a buffer.
  * Wire format (self-describing, same at every nesting level):
  *   [file_count:u16 LE][files × {name_hash:u32, content_hash:u32}]

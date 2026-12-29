@@ -538,6 +538,7 @@ static bool load_projectile(bc_projectile_def_t *proj, const json_value_t *obj)
     copy_str(proj->name, sizeof(proj->name), json_get(obj, "name"));
     copy_str(proj->script, sizeof(proj->script), json_get(obj, "script"));
     proj->net_type_id = (u8)json_int(json_get(obj, "net_type_id"));
+    proj->wire_kind = (u8)json_int(json_get(obj, "wire_kind"));
     proj->damage = (f32)json_number(json_get(obj, "damage"));
     proj->launch_speed = (f32)json_number(json_get(obj, "launch_speed"));
     proj->power_cost = (f32)json_number(json_get(obj, "power_cost"));

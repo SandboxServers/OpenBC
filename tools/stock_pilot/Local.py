@@ -33,6 +33,7 @@
 #   apart=10      every second ship of this player is put that far to the side of "at",
 #                 so that no new ship appears on the wreck of the last one
 #   draws=1       on a flying client: what each system of its ship draws, once a second
+#   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -50,7 +51,8 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws", "apart")
+         "join", "collisions", "draws", "apart",
+         "shots")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -500,7 +502,24 @@ def Pilot():
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
+    if Order("shots", "") == "1":
+        Shots(pShip)
     Fly(pShip)
+
+
+# What this copy has in flight: which script made it, its damage and its place.
+def Shots(pShip):
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return
+    fNow = "%.3f" % App.g_kUtopiaModule.GetGameTime()
+    for pObject in pSet.GetClassObjectList(App.CT_TORPEDO):
+        pShot = App.Torpedo_Cast(pObject)
+        if pShot is not None and not App.IsNull(pShot):
+            vAt = pShot.GetWorldLocation()
+            Log("shot", fNow, pShot.GetObjID(),
+                string.split(pShot.GetModuleName(), ".")[-1], "%.0f" % pShot.GetDamage(),
+                "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
 
 
 # Every collision this copy raises between two objects, and on the host those a player
@@ -1191,18 +1210,44 @@ def Named(pShip, sName):
     return None
 
 
+# The bow on the other ship, the top as near the map's up as that allows, and no spin
+# left over from an earlier turn.
+def Face(pShip, pOther):
+    vTo = pOther.GetWorldLocation()
+    vTo.Subtract(pShip.GetWorldLocation())
+    fLong = vTo.Length()
+    fX, fY, fZ = vTo.x / fLong, vTo.y / fLong, vTo.z / fLong
+    fUp = (0.0, 0.0, 1.0)
+    if fZ > 0.9 or fZ < -0.9:
+        fUp = (0.0, 1.0, 0.0)
+    fDot = fX * fUp[0] + fY * fUp[1] + fZ * fUp[2]
+    vAhead = App.TGPoint3()
+    vAhead.SetXYZ(fX, fY, fZ)
+    vUp = App.TGPoint3()
+    vUp.SetXYZ(fUp[0] - fDot * fX, fUp[1] - fDot * fY, fUp[2] - fDot * fZ)
+    vUp.Unitize()
+    vStill = App.TGPoint3()
+    vStill.SetXYZ(0.0, 0.0, 0.0)
+    pShip.SetTargetAngularVelocityDirect(vStill)
+    pShip.SetAngularVelocity(vStill, App.PhysicsObjectClass.DIRECTION_WORLD_SPACE)
+    pShip.AlignToVectors(vAhead, vUp)
+    pShip.UpdateNodeOnly()
+
+
 # One thing a player can do, done as the game's own keys and menus do it.
 #   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
 #   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
 #   power NAME_OF_SYSTEM PERCENT              the power sliders
 #   phasers 0|1|2                             low, medium or high
 #   ammo N                                    torpedo type
+#   spread 0|1                                torpedoes one by one, or spread
 #   cloak 0|1          tractor MODE_NUMBER    alert 0|1|2
 #   repair NAME_OF_SYSTEM                     a click in the repair list
 #   chat TEXT          teamchat TEXT          selfdestruct
 #   restart            a new round           quit    leave as a player does
 #   fly PERCENT        turn PITCH ROLL YAW    percent of the most it can do
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
+#   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed
@@ -1279,6 +1324,12 @@ def Act(pShip, sWhat, lArgs):
                 pShip.UpdateNodeOnly()
                 return "done"
         return "no such ship"
+    elif sWhat == "face":
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                Face(pShip, pOther)
+                return "done"
+        return "no such ship"
     elif sWhat == "fly":
         g_fSpeed = string.atof(lArgs[0]) / 100.0
     elif sWhat == "turn":
@@ -1303,6 +1354,8 @@ def Act(pShip, sWhat, lArgs):
         pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
     elif sWhat == "ammo":
         pShip.GetTorpedoSystem().SetAmmoType(string.atoi(lArgs[0]), 0)
+    elif sWhat == "spread":             # the toggle of the weapons panel
+        pShip.GetTorpedoSystem().SetGroupFireMode(string.atoi(lArgs[0]))
     elif sWhat == "cloak":
         pCloak = pShip.GetCloakingSubsystem()
         if pCloak is None or App.IsNull(pCloak):

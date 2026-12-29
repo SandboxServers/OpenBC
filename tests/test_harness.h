@@ -613,7 +613,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                 return false;
             }
 
-            bc_client_dir_scan_t scan;
+            static bc_client_dir_scan_t scan;
             if (!bc_client_scan_directory(game_dir, req.directory,
                                            req.filter, req.recursive, &scan)) {
                 fprintf(stderr, "  CLIENT %s: failed to scan %s%s\n",
@@ -624,8 +624,15 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
             resp_len = tc_build_real_checksum(resp, sizeof(resp),
                                                req.round, &scan);
         } else {
-            /* Final round: send empty response */
-            resp_len = bc_client_build_checksum_final(resp, sizeof(resp), 0);
+            /* Final round: the multiplayer scripts, with the folders inside folders */
+            static bc_client_dir_scan_t scan;
+            bc_checksum_request_t req;
+            if (!bc_client_parse_checksum_request(msg->payload, msg->payload_len, &req) ||
+                !bc_client_scan_tree(game_dir, req.directory, req.filter, &scan))
+                return false;
+            resp_len = bc_client_build_checksum_resp_recursive(
+                resp, sizeof(resp), 0xFF, 0, scan.dir_hash,
+                scan.files, scan.file_count, scan.subdirs, scan.subdir_count);
         }
         if (resp_len <= 0) return false;
 

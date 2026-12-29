@@ -137,6 +137,137 @@ TEST(folder_hash_covers_the_whole_path)
     }
 }
 
+/* --- Our own client, hashing files --- */
+
+#ifdef _WIN32
+#include <direct.h>
+#define MAKE_DIR(p)   _mkdir(p)
+#define REMOVE_DIR(p) _rmdir(p)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define MAKE_DIR(p)   mkdir(p, 0755)
+#define REMOVE_DIR(p) rmdir(p)
+#endif
+
+/* The shape of the multiplayer scripts, under the lower case name installs have. */
+#define TREE "obc-check-tree/"
+static const char *const g_folders[] = {
+    "", "scripts", "scripts/Multiplayer", "scripts/Multiplayer/Episode",
+    "scripts/Multiplayer/Episode/Mission1", "scripts/Multiplayer/Episode/Mission2",
+    "scripts/Multiplayer/Episode/Mission2/A", "scripts/Multiplayer/Episode/Mission2/A/B",
+    "scripts/Multiplayer/Episode/Mission2/A/B/C",
+};
+static const char *const g_files[] = {   /* "", "", then one in each folder further down */
+    "scripts/Multiplayer/Species.pyc", "scripts/Multiplayer/Menus.pyc",
+    "scripts/Multiplayer/Episode/Episode.pyc",
+    "scripts/Multiplayer/Episode/Mission1/Mission1.pyc",
+    "scripts/Multiplayer/Episode/Mission2/Mission2.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/A.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/B/B.pyc",
+    "scripts/Multiplayer/Episode/Mission2/A/B/C/C.pyc",     /* five folders down */
+};
+
+static bool write_tree_file(const char *name, int content)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s%s", TREE, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    fprintf(f, "stamped.contents %d of %s", content, name);
+    return fclose(f) == 0;
+}
+
+static bool expect_file(bc_manifest_file_t *out, const char *name)
+{
+    char path[256];
+    bool ok;
+    snprintf(path, sizeof(path), "%s%s", TREE, name);
+    snprintf(out->name, sizeof(out->name), "%s", strrchr(name, '/') + 1);
+    out->name_hash = string_hash(out->name);
+    out->content_hash = file_hash_from_path(path, &ok);
+    return ok;
+}
+
+static int answer_tree(u8 *buf, int size)
+{
+    static bc_client_dir_scan_t scan;
+    if (!bc_client_scan_tree(TREE, "Scripts/Multiplayer", "*.pyc", &scan)) return -1;
+    return bc_client_build_checksum_resp_recursive(
+        buf, size, 0xFF, 0, scan.dir_hash, scan.files, scan.file_count,
+        scan.subdirs, scan.subdir_count);
+}
+
+TEST(our_client_answers_for_folders_inside_folders)
+{
+    static bc_manifest_dir_t dir;
+    char path[256], wrong[256];
+    u8 answer[1024];
+
+    for (int i = 0; i < 9; i++) {
+        snprintf(path, sizeof(path), "%s%s", TREE, g_folders[i]);
+        MAKE_DIR(path);
+    }
+    for (int i = 0; i < 8; i++) ASSERT(write_tree_file(g_files[i], 0));
+
+    memset(&dir, 0, sizeof(dir));
+    snprintf(dir.path, sizeof(dir.path), "scripts/Multiplayer");
+    dir.dir_name_hash = string_hash("Scripts/Multiplayer");
+    ASSERT(expect_file(&dir.files[0], g_files[0]));
+    ASSERT(expect_file(&dir.files[1], g_files[1]));
+    dir.file_count = 2;
+    static const char *const names[] = {
+        "Episode", "Episode/Mission1", "Episode/Mission2", "Episode/Mission2/A",
+        "Episode/Mission2/A/B", "Episode/Mission2/A/B/C" };
+    static const char *const last[] = { "Episode", "Mission1", "Mission2", "A", "B", "C" };
+    for (int s = 0; s < 6; s++) {
+        snprintf(dir.subdirs[s].name, sizeof(dir.subdirs[s].name), "%s", names[s]);
+        dir.subdirs[s].name_hash = string_hash(last[s]);
+        ASSERT(expect_file(&dir.subdirs[s].files[0], g_files[2 + s]));
+        dir.subdirs[s].file_count = 1;
+    }
+    dir.subdir_count = 6;
+
+    int len = answer_tree(answer, sizeof(answer));
+    ASSERT(len > 0);
+    ASSERT_EQ_INT(bc_checksum_final_validate(answer, len, &dir, wrong, sizeof(wrong)),
+                  CHECKSUM_OK);
+
+    ASSERT(write_tree_file(g_files[7], 1));
+    len = answer_tree(answer, sizeof(answer));
+    ASSERT_EQ_INT(bc_checksum_final_validate(answer, len, &dir, wrong, sizeof(wrong)),
+                  CHECKSUM_FILE_MISMATCH);
+    ASSERT(strcmp(wrong, "scripts/Multiplayer/Episode/Mission2/A/B/C/C.pyc") == 0);
+
+    /* More folders than an answer holds: no answer at all, not a short one */
+    for (int i = 0; i < BC_CLIENT_MAX_FOLDERS + 1; i++) {
+        char name[64];
+        snprintf(name, sizeof(name), "scripts/Multiplayer/x%d", i);
+        snprintf(path, sizeof(path), "%s%s", TREE, name);
+        MAKE_DIR(path);
+        snprintf(path, sizeof(path), "%s/x.pyc", name);
+        ASSERT(write_tree_file(path, i));
+    }
+    static bc_client_dir_scan_t scan;       /* the scan says so, not the answer's size */
+    ASSERT(!bc_client_scan_tree(TREE, "Scripts/Multiplayer", "*.pyc", &scan));
+    ASSERT_EQ_INT(answer_tree(answer, sizeof(answer)), -1);
+    for (int i = 0; i < BC_CLIENT_MAX_FOLDERS + 1; i++) {
+        snprintf(path, sizeof(path), "%sscripts/Multiplayer/x%d/x.pyc", TREE, i);
+        remove(path);
+        snprintf(path, sizeof(path), "%sscripts/Multiplayer/x%d", TREE, i);
+        REMOVE_DIR(path);
+    }
+
+    for (int i = 0; i < 8; i++) {
+        snprintf(path, sizeof(path), "%s%s", TREE, g_files[i]);
+        remove(path);
+    }
+    for (int i = 8; i >= 0; i--) {
+        snprintf(path, sizeof(path), "%s%s", TREE, g_folders[i]);
+        REMOVE_DIR(path);
+    }
+}
+
 /* --- Against a live server --- */
 
 typedef struct {
@@ -332,6 +463,7 @@ TEST_MAIN_BEGIN()
     RUN(the_multiplayer_scripts_are_judged);
     RUN(refused_player_is_told_wrong_multiplayer_script);
     RUN(folder_hash_covers_the_whole_path);
+    RUN(our_client_answers_for_folders_inside_folders);
     RUN(server_admits_a_stock_client);
     RUN(refused_player_is_told_wrong_file);
     RUN(refused_player_is_told_wrong_file_in_fragments);

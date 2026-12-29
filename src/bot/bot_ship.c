@@ -438,8 +438,10 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
         emit_firing(group, target, s->aim_sub, emit, ctx);
         s->st.phaser_target_id = target->object_id;
         s->holding = true;
+        s->dry_sec = 0.0f;
         s->phasers_held++;
-    } else if (!lit && s->holding) {
+    } else if (s->holding && (lit ? (s->dry_sec = 0.0f) > 0.0f
+                                  : (s->dry_sec += dt) >= s->trigger_sec)) {
         emit_firing(group, NULL, -1, emit, ctx);
         bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
         s->holding = false;

@@ -47,5 +47,9 @@ void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label);
 u32 bc_ms_now(void);
 /* The same clock in microseconds, for timing short work. */
 u64 bc_us_now(void);
+/* Microseconds this thread has had the processor; Windows counts in steps of 16 ms. */
+u64 bc_cpu_us(void);
+/* Microseconds bc_log() has spent writing, since the program began. */
+u64 bc_log_us(void);
 
 #endif /* OPENBC_LOG_H */

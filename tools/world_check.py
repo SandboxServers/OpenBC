@@ -34,8 +34,10 @@ GAP = 3.0                   # seconds; further apart, two samples say nothing ab
 EDGE = 3.0                  # seconds at a ship's beginning and end in which it may be missing
 SAME_CYCLE = 0.05           # seconds; lines this close were written in one go
 # How many systems the pilot lists for a ship of each type flown in the scenes, measured
-# from the recordings (every one of some 300,000 samples), and the shield faces.
-WHOLE = {3: 34, 5: 33, 6: 16, 7: 24, 8: 26}
+# from the recordings (types 3 and 5 to 8 from every one of some 300,000 samples, 1, 2 and
+# 4 from a roster run; the rest counted in our serialization.json, which agrees on those).
+WHOLE = {1: 31, 2: 29, 3: 34, 4: 31, 5: 33, 6: 16, 7: 24, 8: 26, 9: 19, 10: 17, 11: 23,
+         12: 29, 13: 24, 14: 23, 15: 15, 16: 12}
 FACES = 6
 PART_LINES_LOST = 0.02      # of a record's samples may lack them: a log cut mid-write
 FRESH_ROW = 3.0             # seconds; older, a game is no longer listing ships

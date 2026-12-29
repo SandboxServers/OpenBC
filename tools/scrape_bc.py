@@ -326,10 +326,17 @@ def scrape_hardpoint(filepath):
         re.MULTILINE
     )
 
+    # A ship has only the properties its LoadPropertySet looks up; a script may
+    # create more (the shuttle's has a second repair system).
+    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
+                                text.partition("def LoadPropertySet")[2]))
+
     for match in create_re.finditer(text):
         var_name = match.group(1)
         prop_type = match.group(2)
         prop_name = match.group(3)
+        if prop_name not in registered:
+            continue
 
         if prop_type not in PROP_TYPES:
             continue
@@ -712,7 +719,13 @@ def scrape_projectile(filepath):
     else:
         name_val = os.path.splitext(os.path.basename(filepath))[0]
 
+    # The kind the script names itself, a constant of SpeciesToTorp.py
+    named = re.search(r"\.SetNetType\s*\(\s*[\w.]*SpeciesToTorp\.(\w+)\s*\)", text)
+    wire_kind = next((number for number, const, _ in TORP_TYPES
+                      if named and const == named.group(1)), 0)
+
     return {
+        "wire_kind": wire_kind,
         "name": name_val,
         "damage": damage,
         "launch_speed": launch_speed,
@@ -852,7 +865,7 @@ def file_hash(data):
     remainder = len(data) % 4
     if remainder > 0:
         tail = data[dword_count * 4:]
-        for b in tail:
+        for b in tail[:1] * remainder:      # the first one each time, as the original
             extended = b if b < 128 else b - 256  # sign-extend
             h ^= extended & 0xFFFFFFFF
             h = ((h << 1) | (h >> 31)) & 0xFFFFFFFF
