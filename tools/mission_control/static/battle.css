@@ -1,4 +1,4 @@
-/* The battle page. The stage is dark in every theme: it is space. */
+/* The battle page. The stage is dark in every design: it is space. */
 .battle { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .stagebox { padding: 10px; } .stagetop { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 8px; } .stagetop select { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; max-width: min(74vw, 460px); } .stagetop option { color: #111; background: #fff; } .stagetop span { color: var(--ink2); } .stagetop .good { color: var(--goodtext); }
 #stage { position: relative; height: clamp(320px, 62vh, 760px); background: #070b12; border-radius: 4px; overflow: hidden; }

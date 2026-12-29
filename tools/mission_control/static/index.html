@@ -13,14 +13,16 @@
 <header>
   <div id="headline" role="status" aria-live="polite">Loading…</div>
   <nav id="tabs" aria-label="Views"></nav>
-  <div id="tools"><span id="fresh"></span><button id="sign" type="button" hidden></button></div>
+  <div id="tools"><span id="fresh"></span><label class="pick"><span>Design</span><select id="design"></select></label><button id="sign" type="button" hidden></button></div>
 </header>
 <div id="lost" role="alert" hidden></div>
 <main id="view"></main>
+<dialog id="sheet" aria-label="Details"><div id="sheettop"><span id="sheetgo"></span><button type="button" id="sheetshut">Close</button></div><div id="sheetbody"></div></dialog>
 <dialog id="dialog"><form method="dialog" id="dialogform"></form></dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script src="dolls.js"></script>
 <script src="battle.js"></script>
 <script src="app.js"></script>
+<script src="designs/frame.js"></script>
 </body>
 </html>

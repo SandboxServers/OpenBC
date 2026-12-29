@@ -1,0 +1,20 @@
+{
+  "name": "mission-control-designs",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "node build.mjs && node courier.mjs && node licences.mjs",
+    "wasm": "clang --target=wasm32 -O2 -nostdlib -fvisibility=hidden -Wall -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o reef/sea.wasm reef/sea.c && node stamp.mjs"
+  },
+  "dependencies": {
+    "elm": "0.19.3-0",
+    "esbuild": "0.28.2",
+    "esbuild-plugin-solid": "0.6.0",
+    "esbuild-svelte": "0.9.5",
+    "lit": "3.3.3",
+    "solid-js": "1.9.21",
+    "svelte": "5.63.0",
+    "three": "0.188.0"
+  }
+}

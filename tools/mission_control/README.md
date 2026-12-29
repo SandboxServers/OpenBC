@@ -150,7 +150,7 @@ a tick, and each player's line. One that is still being flown is followed as it 
 - A ship its player took along on leaving is not counted as lost.
 - The original server's flights show ships, hull and shields. Hits and losses are "not known" there,
   because its recordings do not tell them yet.
-- Player names need a sign-in.
+- Player names need a sign-in. The other designs show the last battle too, from the same source.
 
 ## Who may do what
 
@@ -198,6 +198,41 @@ token, or the id of an earlier request) are not.
 Not on the list, on purpose: merging, deleting recordings, anything on a machine beyond our
 own worker, permission settings. A queue started directly with `pool.py` cannot be cancelled
 or reordered from the page.
+
+## Designs
+
+The list at the top right changes how the whole page looks and how the front page tells its
+story; `d` goes to the next one, and the browser remembers it. `?design=reef` opens one directly.
+
+| design | what it is | made with |
+|--------|------------|-----------|
+| Cockpit | everything in panels, the plain page | plain JavaScript |
+| Poster | one sentence as large as it goes, the colour of the sheet is the answer | plain JavaScript, CSS |
+| Departures | an airport's flap board: flights, arrivals, crew, gates | Svelte |
+| The Courier | the front page of a newspaper, set anew every five seconds | Elm |
+| Orrery | sessions as worlds round a sun, flights as sparks, trouble as comets | Three.js, GLSL |
+| Reef | sessions as fish, machines as corals; trouble is a jellyfish | C in WebAssembly |
+| Arcana | ten cards drawn from the numbers; the one that wants most speaks | Lit |
+| Studio | twelve hours as an arrangement, a track for each session | Solid, TypeScript |
+| in a terminal | a radar of the sessions, with flights and machines | Rust, ratatui |
+
+Every design draws from the same `digest()` in `static/designs/frame.js`, which makes nothing up:
+what is not known is null and is said to be unknown. What it draws opens the sheet, with the
+same panels and buttons as the plain page.
+
+`designs/built.json` notes what each built file was made from; a test fails when one is out of date.
+The page needs no tools: what is built lies in `static/designs`, with the licences of the
+libraries in it. To change a design, change its source in `designs/`, then there:
+
+    npm install && npm run build         # all of them, or: node build.mjs studio
+    npm run wasm                         # the reef's swimming, needs clang with wasm-ld
+
+A new one is `static/designs/NAME.js` with `Design.add(NAME, {mount, update, stop})`, a
+`NAME.css`, and a line in `DESIGNS`.
+
+The terminal needs Rust, reads only what anybody at home may see, and changes nothing:
+
+    cargo run --release --manifest-path tools/mission_control/terminal/Cargo.toml -- 127.0.0.1:8791
 
 ## Tests
 

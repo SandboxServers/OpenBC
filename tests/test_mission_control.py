@@ -4,6 +4,7 @@ Each alarm is shown both ways: the trouble raises it, and the same state without
 does not."""
 import contextlib
 import copy
+import hashlib
 import http.client
 import http.server
 import io
@@ -1066,20 +1067,65 @@ class Battle(unittest.TestCase):
         self.assertIn('Someone', json.dumps(snap))                          # the board's own copy is left alone
 
 
-class Files(unittest.TestCase):
-    def test_every_file_served_is_there(self):
+class Designs(unittest.TestCase):
+    HERE = os.path.join(ROOT, 'tools', 'mission_control', 'static', 'designs')
+
+    def listed(self):
+        text = flights.read_text(os.path.join(self.HERE, 'frame.js'))
+        return re.findall(r"\['(\w+)', '", text.split('const DESIGNS = ')[1].split('\n')[0])
+
+    def test_every_design_on_the_list_is_there_and_served(self):
+        names = self.listed()
+        self.assertGreater(len(names), 5)
+        self.assertEqual(names[0], 'cockpit')
+        for name in names[1:]:
+            for end in ('.js', '.css'):
+                self.assertIn(f'/designs/{name}{end}', web.FILES)
+            self.assertRegex(flights.read_text(os.path.join(self.HERE, name + '.js')), r'Design\.add\(["\'`]' + name)
         for name, _ in web.FILES.values():
             self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
 
+    def test_the_plain_page_needs_no_design(self):
+        """It has to work without this folder: nothing it calls may be declared only in frame.js."""
+        def declared(text):
+            return set(re.findall(r'^(?:async )?(?:const|let|function)\s+(\w+)', text, re.M))
+        plain = [flights.read_text(os.path.join(web.STATIC, n)) for n in ('app.js', 'battle.js', 'dolls.js')]
+        only = declared(flights.read_text(os.path.join(self.HERE, 'frame.js'))) - set().union(*map(declared, plain))
+        for text in plain:
+            for name in only - {'sheetDraw'}:       # asked for with typeof first
+                if not re.search(rf'\b(?:const|let|function)\s+{name}\b|[(,]\s*{name}\s*[,)]', text):
+                    self.assertNotRegex(text, rf'(?<![\w.$]){name}\(')
+
+    def test_built_files_fit_their_sources(self):
+        """designs/stamp.mjs notes at every build what went in and what came out. Needs no Node."""
+        base = os.path.join(os.path.dirname(os.path.dirname(self.HERE)), 'designs')
+
+        def total(name):
+            with open(os.path.join(base, *name.split('/')), 'rb') as f:
+                data = f.read()
+            return hashlib.sha256(data if name.endswith('.wasm') else data.replace(b'\r', b'')).hexdigest()
+        with open(os.path.join(base, 'built.json'), encoding='utf-8') as f:
+            notes = json.load(f)
+        self.assertEqual(set(notes), {'arcana', 'courier', 'departures', 'orrery', 'reef', 'sea', 'studio'})
+        for name, note in notes.items():
+            now = hashlib.sha256(''.join(f'{f} {total(f)}\n' for f in note['files']).encode()).hexdigest()
+            again = f'{name}: run "npm run build" in tools/mission_control/designs (for sea "npm run wasm")'
+            self.assertEqual(now, note['from'], again)
+            self.assertEqual(total(note['built']), note['sum'], again)
+            if name != 'sea':
+                there = {f'{name}/{os.path.relpath(os.path.join(d, x), os.path.join(base, name))}'.replace(os.sep, '/')
+                         for d, inner, files in os.walk(os.path.join(base, name)) if 'elm-stuff' not in d for x in files}
+                self.assertEqual(there, {f for f in note['files'] if f.startswith(name + '/')}, again)
+
     def test_nothing_is_fetched_from_outside(self):
-        for name in os.listdir(web.STATIC):
-            text = flights.read_text(os.path.join(web.STATIC, name))
+        for name in os.listdir(self.HERE):
+            text = flights.read_text(os.path.join(self.HERE, name))
             self.assertNotRegex(text, r'(?:@import|url\(|src=|href=|fetch\()\s*["\'`]?(?:https?:)?//', name)
 
     def test_scripts_only_from_here(self):
         rule = dict(web.HEADERS)['Content-Security-Policy']
-        self.assertIn("default-src 'self';", rule)
-        self.assertNotIn('unsafe-eval', rule)
+        self.assertIn("script-src 'self' 'wasm-unsafe-eval';", rule)
+        self.assertNotIn("'unsafe-eval'", rule)
 
 
 class Dolls(unittest.TestCase):

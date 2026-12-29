@@ -519,6 +519,8 @@ function draw() {
   if ($('#view input:focus, #view textarea:focus')) return;
   $('#headline').innerHTML = headline();
   document.title = (S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
+  const scene = typeof Design !== 'undefined' && Design.draw();
+  if (scene) { tabs(); after(focus); return; }
   // Left alone when only ages moved, so that text can be read and marked in peace.
   const html = VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
   const anew = bare !== shown;
@@ -528,6 +530,10 @@ function draw() {
   if (view() === 'battle') battleMount();
   if (anew) openNamed();
   tabs();
+  after(focus);
+}
+function after(focus) {
+  if (typeof sheetDraw !== 'undefined') sheetDraw();
   if (focus && document.activeElement?.dataset?.f !== focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   $('#sign').hidden = false;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
