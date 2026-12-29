@@ -33,6 +33,7 @@ class Table:
         os.makedirs(a.out)
         self.a, self.system, self.seats = a, system, seats
         self.games, self.server, self.dedi, self.found = [], None, None, {}
+        self.words = []                     # more of our server's command line
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, True
 
@@ -56,7 +57,8 @@ class Table:
                 self.__exit__()
                 raise SystemExit("the original server did not start")
             return self
-        self.start_ours(*(["--max", str(self.seats + 1)] if self.seats else []))
+        self.start_ours(*self.words,
+                        *(["--max", str(self.seats + 1)] if self.seats else []))
         return self
 
     def start_ours(self, *words):

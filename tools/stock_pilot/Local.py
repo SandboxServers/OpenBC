@@ -51,7 +51,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws", "apart",
+         "join", "collisions", "draws", "apart", "dialog",
          "shots")
 g_dOrders = {}
 g_iLine = 0
@@ -169,6 +169,49 @@ def ReadOrders():
         g_dOrders = dNew
         Log("orders", dNew)
         TryAct()
+
+
+# A question in a box over the menus, as the one before a host's file is taken: report
+# its buttons, and press the one the order "dialog" names.
+g_sDialog = ""
+
+
+def Buttons(pPane, lFound):
+    for i in range(pPane.GetNumChildren()):
+        pChild = pPane.GetNthChild(i)
+        pButton = App.STButton_Cast(pChild)
+        if pButton is not None and not App.IsNull(pButton):
+            kName = App.TGString()
+            pButton.GetName(kName)
+            lFound.append((kName.GetCString(), pButton))
+            continue
+        pInner = App.TGPane_Cast(pChild)
+        if pInner is not None and not App.IsNull(pInner):
+            Buttons(pInner, lFound)
+
+
+def Dialog():
+    global g_sDialog
+    pTop = App.TopWindow_GetTopWindow()
+    if pTop is None or App.IsNull(pTop):
+        return
+    pWindow = App.ModalDialogWindow_Cast(pTop.FindMainWindow(App.MWT_MODAL_DIALOG))
+    if pWindow is None or App.IsNull(pWindow) or not pWindow.IsVisible():
+        g_sDialog = ""
+        return
+    lFound = []
+    Buttons(pWindow, lFound)
+    sNew = string.join(map(lambda t: t[0], lFound), "/")
+    if sNew != g_sDialog:
+        g_sDialog = sNew
+        Log("dialog", "shown", sNew)
+    sWant = string.lower(Order("dialog", ""))
+    for sName, pButton in lFound:
+        if sWant and string.lower(sName) == sWant:
+            Log("dialog", "pressed", sName)
+            g_dOrders["dialog"] = ""
+            pButton.SendActivationEvent()
+            return
 
 
 def Order(sName, sDefault):
@@ -423,6 +466,7 @@ def Pilot():
     try:
         Link()
         Told()
+        Dialog()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()

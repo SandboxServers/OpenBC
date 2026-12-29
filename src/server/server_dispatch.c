@@ -33,6 +33,9 @@
 #include <math.h>
 #include <ctype.h>
 
+/* The shortest time between two sendings of the game's state to one player */
+#define STATE_AGAIN_MS 5000u
+
 #ifdef _WIN32
 #  include <windows.h>
 #endif
@@ -2823,6 +2826,11 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
+        /* The original tells a player who has not said "ready" too, and tells again
+         * when they do. */
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY)
+                bc_queue_reliable(i, payload, payload_len);
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
@@ -2881,9 +2889,13 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_queue_reliable(peer_slot, mi, mi_len);
         }
 
-        /* Scores and existing ships.  Once per join: a repeated 0x2A must not
-         * create the same ships twice on the client. */
-        if (first_join) bc_send_late_join_state(peer_slot);
+        /* Scores and existing ships. A repeated "ready" gets them again, as from the
+         * original, which sets no limit; ours does, so that one client cannot keep
+         * the server sending them. */
+        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
+            peer->state_sent_ms = bc_ms_now();
+            bc_send_late_join_state(peer_slot, !first_join);
+        }
 
         /* DeletePlayerUI (0x17) with new-player event code.
          * Adds the player to the engine's internal player list, which

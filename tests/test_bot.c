@@ -1451,6 +1451,81 @@ cleanup:
     if (failed) { test_fail++; return; }
 }
 
+static int g_told_of_ships;
+
+static void count_new_ships(void *ctx, const u8 *p, int len)
+{
+    (void)ctx;
+    if (len > 0 && p[0] == BC_OP_OBJ_CREATE_TEAM) g_told_of_ships++;
+}
+
+/* As the original: a player who has not said "ready" is told of a new ship at once. */
+TEST(a_new_ship_reaches_a_player_who_is_not_ready)
+{
+    static bot_client_t bot;
+    bc_addr_t addr;
+    bool failed = false;
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    memset(&bot, 0, sizeof(bot));
+    g_srv_up = g_ann_up = false;
+    g_told_of_ships = 0;
+    snprintf(bot.name, sizeof(bot.name), "Slow");
+    bot.game_dir = TB_GAME_DIR;       /* this server checks the test files */
+    bot.hold_ready = true;
+    bot.on_message = count_new_ships;
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(bot_resolve("127.0.0.1:" TB_TEXT(TB_PORT), &addr));
+    CHECK(bot_client_open(&bot, &addr));
+    for (u32 start = bc_ms_now(); !bot.set_up && bc_ms_now() - start < 5000; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    CHECK(bot.set_up);
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 1,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    {
+        static bot_ship_t ship;
+        u8 msg[256];
+        int idx = bc_registry_find_ship_index(&g_reg, 3);
+        memset(&ship, 0, sizeof(ship));
+        bot_ship_init(&ship, bc_registry_get_ship(&g_reg, idx), idx,
+                      bc_make_ship_id(1), 1, 2, (bc_vec3_t){ 15.0f, 0.0f, 0.0f });
+        int len = bot_build_spawn(&ship, "Ann", "Multi1", msg, sizeof(msg));
+        CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
+    }
+    for (u32 start = bc_ms_now(); g_told_of_ships == 0 && bc_ms_now() - start < 3000;
+         Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    CHECK(g_told_of_ships == 1);
+
+    /* "Ready": the ship again. Once more at once: nothing, a limit of ours. And
+     * again later: everything again, as the original answers each "ready". */
+    {
+        const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+        static const u32 wait_ms[] = { 800, 800, 5500 };
+        static const int want[] = { 2, 2, 3 };
+        for (int i = 0; i < 3; i++) {
+            if (i == 2)
+                for (u32 start = bc_ms_now(); bc_ms_now() - start < 4000; Sleep(5))
+                    bot_client_update(&bot, bc_ms_now());
+            CHECK(bot_client_send(&bot, ready, 2, true));
+            for (u32 start = bc_ms_now(); bc_ms_now() - start < (i == 2 ? 1500 : wait_ms[i]);
+                 Sleep(5))
+                bot_client_update(&bot, bc_ms_now());
+            CHECK(g_told_of_ships == want[i]);
+        }
+    }
+
+cleanup:
+    bot_client_leave(&bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
 /* Our own server, checking against the real game's file list. */
 TEST(joins_a_server_that_checks_for_the_original_files)
 {
@@ -1626,6 +1701,7 @@ TEST_MAIN_BEGIN()
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(joins_a_server_that_checks_for_the_original_files);
+    RUN(a_new_ship_reaches_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);

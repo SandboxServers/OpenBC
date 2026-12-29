@@ -43,7 +43,7 @@ static int sent(u8 opcode, int *first_forward)
 {
     bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
     bc_reliable_clear(q);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
 
     int n = 0;
     for (const bc_reliable_entry_t *e = q->first; e; e = e->next) {
@@ -897,12 +897,12 @@ TEST(a_joiner_while_the_starbase_burns)
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     g_game_ended = false;
     bc_reliable_clear(heard);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
     int living = told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM);
     base->has_ship = false;
     base->ship.dying_time = 1.0f;
     bc_reliable_clear(heard);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
     ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM), living - 1);
     base->ship.dying_time = 0.0f;
     bc_server_ships_tick(0.1f);
