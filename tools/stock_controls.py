@@ -745,6 +745,65 @@ def sound(steps, scene):
     return steps
 
 
+def starbase_places(folder):
+    """[(seconds, place)] of the Starbase as Alpha's game wrote it down, one entry each
+    time it was somewhere else: a new round has a new one."""
+    out = []
+    try:
+        with open(os.path.join(folder, "alpha.tsv"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                row = line.split("\t")
+                if len(row) > 8 and row[2] == "ship" and row[4] == "Starbase":
+                    at = [float(x) for x in row[6:9]]
+                    if not out or apart(at, out[-1][1]) > 0.1:
+                        out.append((int(row[0]) / 1000, at))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def from_starbase(steps, scene, folder):
+    """A scene may put a ship beside the Starbase, which is somewhere else in every launch
+    of either server. That ship's place is then told from the Starbase, until it is another
+    ship or is put elsewhere, so that runs can be held against each other. In the step that
+    puts it there the other screen still shows it on its way, and nothing compares its
+    place there. Where the Starbase was is read from the run's own record, never from
+    where the ship went: without that the place is unknown. steps is changed and returned;
+    a scene that puts nothing beside a Starbase is not touched."""
+    places, placed = None, {}           # who was put beside it -> the id of that ship
+    for step, rule in zip(steps, scene["steps"]):
+        words = rule["do"].split()
+        who = "Alpha"
+        if words[0] in ("beta", "gamma"):
+            who, words = words[0].title(), words[1:]
+        placing = words[:2] == ["beside", "Starbase"]
+        if placing and who in ("Alpha", "Beta"):
+            own = step.get(who.lower()) or step.get("alpha")
+            placed[who] = own["ships"][who]["id"]
+            places = starbase_places(folder) if places is None else places
+        elif words[:1] in (["place"], ["beside"]):
+            placed.pop(who, None)
+        if not placed:
+            continue
+        base = None
+        for at, where in places:
+            if at <= step.get("ended", at) or base is None:
+                base = where
+        for name, ident in list(placed.items()):
+            for side in SCREENS:
+                ship = (step.get(side) or {}).get("ships", {}).get(name)
+                if not ship or ship.get("id") not in (None, ident):
+                    if ship and side == name.lower():
+                        del placed[name]            # its own game has a new one
+                        break
+                    continue
+                if ship["at"]:
+                    ship["at"] = base and [round(a - b, 3) for a, b in zip(ship["at"], base)]
+                if placing and name == who and side != who.lower():
+                    ship["on its way"] = True
+    return steps
+
+
 def needed(event, side):
     """Of which ship, and what of it, has to be known on a screen to say whether an event
     happened: (name, field), and whether also at the step before."""
@@ -804,6 +863,11 @@ def known_of(values, side, lacking):
 
 def apart(p, q):
     return sum((a - b) ** 2 for a, b in zip(p, q)) ** 0.5
+
+
+def run_has_it_on_its_way(steps, side, name):
+    """Whether this screen still shows the ship flying to where the step put it."""
+    return any(step[side]["ships"][name].get("on its way") for step in steps)
 
 
 def paths(runs, i, side, name):
@@ -1039,7 +1103,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                                + ", ".join(names[n] for n in sorted(who)))
         for side in [x for x in SCREENS if steps[0].get(x)]:
             for name in sorted(players[i]):
-                if (side, name, "at") not in lacking:
+                if (side, name, "at") not in lacking \
+                        and not run_has_it_on_its_way(steps, side, name):
                     found = paths(runs, i, side, name)
                     if found:
                         path[0 if found[1] else 1].append(found[0])
@@ -1207,7 +1272,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
-    runs = [sound(steps, scene) for steps in runs]
+    runs = [from_starbase(sound(steps, scene), scene, folder)
+            for steps, folder in zip(runs, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     if kind:

@@ -54,7 +54,7 @@ EXACT = 20000       # splits counted one by one up to here, drawn beyond
 MATCHED, DIFFERENT, TOO_FEW, NO_COMPARISON = "MATCHED", "DIFFERENT", "TOO FEW", "NO COMPARISON"
 
 
-def values_of(steps, about, scene):
+def values_of(steps, about, scene, folder=None):
     """{name of a value: (kind, value)} of one run: "" for an outcome, else what kind of
     number. A run that is not valid has only that."""
     why = grader.invalid(steps, scene, about.get("other") == "bot")
@@ -62,6 +62,8 @@ def values_of(steps, about, scene):
         return {"the run is valid": ("", "no")}
     out = {"the run is valid": ("", "yes")}
     steps = grader.sound(steps, scene)
+    if folder:
+        steps = grader.from_starbase(steps, scene, folder)
     there = list(grader.present(scene))
     for i, rule in enumerate(scene["steps"]):
         sides = [x for x in grader.SCREENS if steps[i].get(x)]
@@ -82,7 +84,7 @@ def values_of(steps, about, scene):
                 out[f"{at} sees {key}"] = (kind, value)
             for name in sorted(there[i]):
                 ship = steps[i][side]["ships"][name]
-                if (side, name, "at") in lacking or not ship["at"]:
+                if (side, name, "at") in lacking or not ship["at"] or ship.get("on its way"):
                     continue
                 last = before["ships"][name]["at"] if before else None
                 kind = ("moving" if last and grader.apart(last, ship["at"]) > 0.5
@@ -323,7 +325,7 @@ def judge(reference, runs):
             len({a.get("server") for _, _, a in groups[0]}) > 1:
         return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
     scene = scenes.find(every[0][2]["scene"])
-    reference, judged = ([values_of(s, a, scene) for _, s, a in g] for g in groups)
+    reference, judged = ([values_of(s, a, scene, f) for f, s, a in g] for g in groups)
     counts = f"{len(judged)} runs against {len(reference)}"
     flown = sittings([a for _, _, a in groups[0]])
     if len(judged) < LEAST or len(reference) < LEAST_REFERENCE or flown < SITTINGS:

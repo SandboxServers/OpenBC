@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import json
+import math
 import os
 import sys
 import tempfile
@@ -94,7 +95,7 @@ def play(name):
 
 
 def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
-            world=None):
+            world=None, starbase=None):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -112,6 +113,10 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                 steps = [{**s, "began": test_world_check.T0 + i * each,
                           "ended": test_world_check.T0 + (i + 1) * each}
                          for i, s in enumerate(steps)]
+            if starbase and starbase(i):        # where Alpha's game says the Starbase is
+                with open(os.path.join(path, "alpha.tsv"), "w", encoding="utf-8") as f:
+                    f.write("1000\tstock:client\tship\t0x3FFFFFFF\tStarbase\t-\t"
+                            + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
@@ -124,6 +129,67 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[line])
         return verdict
+
+
+BASES = ([-300.0, -90.0, -240.0], [50.0, 380.0, 60.0], [-190.0, -130.0, -300.0],
+         [-360.0, -110.0, 4.0])
+
+
+def beside(base, moved=True):
+    """A run of starbasecloak with the Starbase there. In the step that puts Alpha beside
+    it, Beta's screen still has Alpha on its way."""
+    steps = play("starbasecloak")
+    at = [a + b for a, b in zip(base, (0.0, -230.0, 0.0))] if moved else [0.0, 0.0, 0.0]
+    for i, step in enumerate(steps):
+        for side in ("alpha", "beta"):
+            if step[side] and "Alpha" in step[side]["ships"]:
+                on_the_way = i == 0 and side == "beta"
+                step[side]["ships"]["Alpha"]["at"] = [x * 0.6 for x in at] if on_the_way else list(at)
+    return steps
+
+
+def astray(steps, by=None, degrees=0.0, sides=("alpha", "beta"), first=2):
+    """The same run with Alpha elsewhere from the Starbase from a step on: moved by so
+    much, or swung round it."""
+    steps = copy.deepcopy(steps)
+    turn = math.radians(degrees)
+    base = [a - b for a, b in zip(steps[1]["alpha"]["ships"]["Alpha"]["at"],
+                                  (0.0, -230.0, 0.0))]
+    for step in steps[first:]:
+        for side in sides:
+            ship = step[side] and step[side]["ships"].get("Alpha")
+            if ship:
+                x, y, z = (a - b for a, b in zip(ship["at"], base))
+                x, y = (x * math.cos(turn) - y * math.sin(turn),
+                        x * math.sin(turn) + y * math.cos(turn))
+                ship["at"] = [a + b for a, b in zip(base, (x, y, z))]
+                ship["at"] = [a + b for a, b in zip(ship["at"], by or (0.0, 0.0, 0.0))]
+    return steps
+
+
+def starbases(results):
+    """Comparisons where the Starbase is elsewhere in every run: (what, got, want)."""
+    place = BASES.__getitem__
+    there = [beside(place(i)) for i in range(4)]        # ours, then three of the original's
+    runs = [there[1], there[0], there[2], there[3]]
+    where = lambda i: place((1, 0, 2, 3)[i])
+    yield ("a ship beside the Starbase is placed from it",
+           compare("starbasecloak", *runs, starbase=where), MATCHED)
+    yield ("one that did not get there still shows",
+           compare("starbasecloak", runs[0], beside(place(0), moved=False), *runs[2:],
+                   starbase=where), DIFFERENT)
+    for what, ours in (("40 units further from it", astray(runs[1], by=(0.0, -40.0, 0.0))),
+                       ("40 units higher", astray(runs[1], by=(0.0, 0.0, 40.0))),
+                       ("20 degrees round it", astray(runs[1], degrees=20.0)),
+                       ("elsewhere on the other screen only",
+                        astray(runs[1], by=(40.0, 0.0, 0.0), sides=("beta",)))):
+        yield (f"beside the Starbase, {what} is still told",
+               compare("starbasecloak", runs[0], ours, *runs[2:], starbase=where), DIFFERENT)
+    yield ("without a record of the Starbase, on every side, nothing matches",
+           compare("starbasecloak", *runs), INCONCLUSIVE)
+    yield ("nor without ours", compare("starbasecloak", *runs,
+                                       starbase=lambda i: None if i == 1 else where(i)),
+           INCONCLUSIVE)
 
 
 def told(name, about):
@@ -525,7 +591,8 @@ def scene_by_itself(name):
     """(name, what a whole run of it is held to be, the steps that may come to nothing on
     both without the comparison noticing; None for a scene judged by its packets alone)."""
     run, steps = play(name), scenes.SCENES[name][0]["steps"]
-    whole = compare(name, run, run)
+    middle = lambda _: (0.0, 0.0, 0.0)      # for the scenes that put a ship beside it
+    whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
     if name == "contribreturns":
@@ -535,7 +602,8 @@ def scene_by_itself(name):
         return name, whole, [
             r["do"] for i, r in enumerate(steps)
             if undone(run, i)[i]["alpha"] != run[i]["alpha"]
-            and compare(name, undone(run, i), undone(run, i), world=lambda _: None) == MATCHED]
+            and compare(name, undone(run, i), undone(run, i), world=lambda _: None,
+                        starbase=middle) == MATCHED]
 
 
 def main():
@@ -549,6 +617,8 @@ def main():
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
         check(name, compare(scene, original, ours, *more), want)
+    for name, got, want in starbases(results):
+        check(name, got, want)
     helped = record()
     said = told("shields", lambda i: {**helped(i), "host_errors": [] if i == 1 else ["boom"]})
     check("a match says that the original's host was helped", "assisted" in said, True)
