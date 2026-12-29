@@ -1,4 +1,5 @@
 #include "openbc/config.h"
+#include "openbc/nearest.h"
 #include "toml/toml.h"
 
 #include <errno.h>
@@ -361,6 +362,225 @@ static void process_telemetry_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (personal.ok) cfg->telemetry_personal = personal.u.b;
 }
 
+/* Every section and key server.toml may hold. What is not here is warned about and
+ * passed over, so that an old file still starts. */
+typedef enum { KEY_NUMBER, KEY_TEXT, KEY_BOOL, KEY_DECIMAL, KEY_LIST, KEY_TABLE } key_type_t;
+typedef struct { const char *section, *name; key_type_t type; } known_key_t;
+static const known_key_t KEYS[] = {
+    { "server", "port", KEY_NUMBER }, { "server", "max_players", KEY_NUMBER },
+    { "server", "name", KEY_TEXT }, { "server", "password", KEY_TEXT },
+    { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
+    { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
+    { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
+    { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
+    { "game", "clear_wrecks", KEY_BOOL }, { "game", "friendly_fire", KEY_BOOL },
+    { "game", "friendly_fire_mode", KEY_TEXT },
+    { "game", "friendly_fire_tolerance", KEY_DECIMAL },
+    { "game", "friendly_fire_warning_points", KEY_DECIMAL },
+    { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
+    { "game", "mode_file", KEY_TEXT },
+    { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
+    { "data", "mod_packs", KEY_LIST },
+    { "gamespy", "enabled", KEY_BOOL }, { "gamespy", "lan_discovery", KEY_BOOL },
+    { "gamespy", "master", KEY_LIST },
+    { "master", "heartbeat_interval", KEY_NUMBER },
+    { "telemetry", "address", KEY_TEXT }, { "telemetry", "user", KEY_TEXT },
+    { "telemetry", "password", KEY_TEXT }, { "telemetry", "key", KEY_TEXT },
+    { "telemetry", "run", KEY_TEXT }, { "telemetry", "machine", KEY_TEXT },
+    { "telemetry", "scene", KEY_TEXT }, { "telemetry", "build", KEY_TEXT },
+    { "telemetry", "personal", KEY_BOOL },
+    { "modules", "name", KEY_TEXT }, { "modules", "dll", KEY_TEXT },
+    { "modules", "lua", KEY_TEXT }, { "modules", "config", KEY_TABLE },
+};
+#define KEY_COUNT (sizeof(KEYS) / sizeof(KEYS[0]))
+
+/* Follows one line of the file as far as it matters for finding a section: whether it
+ * ends inside a string of several lines, and how many brackets are open. */
+static void scan_line(const char *p, char *quote, int *depth)
+{
+    while (*p && *p != '\n') {
+        if (*quote) {                   /* inside a string of several lines */
+            if (*quote == '"' && *p == '\\' && p[1] && p[1] != '\n') { p += 2; continue; }
+            if (p[0] == *quote && p[1] == *quote && p[2] == *quote) { *quote = 0; p += 3; }
+            else p++;
+        } else if (*p == '#') {
+            return;
+        } else if (*p == '"' || *p == '\'') {
+            const char c = *p;
+            if (p[1] == c && p[2] == c) { *quote = c; p += 3; continue; }
+            for (p++; *p && *p != '\n' && *p != c; p++)
+                if (c == '"' && *p == '\\' && p[1] && p[1] != '\n') p++;
+            if (*p == c) p++;
+        } else {
+            if (*p == '[' || *p == '{') (*depth)++;
+            else if ((*p == ']' || *p == '}') && *depth > 0) (*depth)--;
+            p++;
+        }
+    }
+}
+
+/* The line of the file that names a section (key NULL) or a key in one, 0 if it is
+ * written some way this does not follow, as in an inline table. Of [[modules]], which
+ * comes several times, `entry` says which one; -1 elsewhere. */
+static int line_of(const char *text, const char *section, const char *key, int entry)
+{
+    char in[64] = "", quote = 0;
+    int line = 0, depth = 0, nth = -1;
+    for (const char *p = text; p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
+        line++;
+        const bool starts = !quote && !depth;  /* not the middle of a value */
+        const char *at = p + strspn(p, " \t");
+        scan_line(p, &quote, &depth);
+        if (!starts) continue;
+        if (*at == '[') {
+            const char *from = at + strspn(at, "[ \t\"'");
+            size_t n = strcspn(from, "] \t\"'\r\n");
+            snprintf(in, sizeof(in), "%.*s", (int)n, from);
+            if (strcmp(in, section) != 0) continue;
+            if (at[1] == '[') nth++;
+            if (!key && (entry < 0 || nth == entry)) return line;
+            continue;
+        }
+        if (!key || strcmp(in, section) != 0 || (entry >= 0 && nth != entry)) continue;
+        const char *from = *at == '"' || *at == '\'' ? at + 1 : at;
+        if (strncmp(from, key, strlen(key)) != 0) continue;
+        from += strlen(key);
+        from += strspn(from, " \t\"'");
+        if (*from == '=') return line;
+    }
+    return 0;
+}
+
+static void warn_entry(const char *text, const char *section, int entry, const char *key,
+                       const char *what, const char *meant)
+{
+    const int line = line_of(text, section, key, entry);
+    fprintf(stderr, "config: warning: %s", g_reading);
+    if (line) fprintf(stderr, " line %d", line);
+    if (!key) fprintf(stderr, ": [%s] %s", section, what);
+    else if (section[0]) fprintf(stderr, ": [%s].%s %s", section, key, what);
+    else fprintf(stderr, ": %s %s", key, what);
+    if (meant) fprintf(stderr, ", did you mean %s?", meant);
+    fprintf(stderr, "\n");
+}
+
+static void warn_at(const char *text, const char *section, const char *key,
+                    const char *what, const char *meant)
+{
+    warn_entry(text, section, -1, key, what, meant);
+}
+
+static bool has_type(const toml_table_t *table, const char *key, key_type_t type)
+{
+    toml_value_t value;
+    switch (type) {
+    case KEY_TEXT:
+        value = toml_table_string(table, key);
+        if (value.ok) free(value.u.s);
+        return value.ok;
+    case KEY_BOOL:    return toml_table_bool(table, key).ok;
+    case KEY_DECIMAL: return toml_table_double(table, key).ok ||
+                             toml_table_int(table, key).ok;
+    case KEY_LIST:    return toml_table_array(table, key) != NULL;
+    case KEY_TABLE:   return toml_table_table(table, key) != NULL;
+    case KEY_NUMBER:  return true;      /* take_int() refuses the file */
+    }
+    return true;
+}
+
+static void check_keys(const toml_table_t *table, const char *section, int entry,
+                       const char *text)
+{
+    const char *names[KEY_COUNT];
+    size_t count = 0;
+    for (size_t k = 0; k < KEY_COUNT; k++)
+        if (strcmp(KEYS[k].section, section) == 0) names[count++] = KEYS[k].name;
+    for (int i = 0; i < toml_table_len(table); i++) {
+        int length = 0;
+        const char *key = toml_table_key(table, i, &length);
+        if (!key) continue;
+        const known_key_t *known = NULL;
+        for (size_t k = 0; k < KEY_COUNT && !known; k++)
+            if (strcmp(KEYS[k].section, section) == 0 && strcmp(KEYS[k].name, key) == 0)
+                known = &KEYS[k];
+        if (!known)
+            warn_entry(text, section, entry, key, "is no setting and is passed over",
+                       bc_nearest(key, names, count));
+        else if (!has_type(table, key, known->type))
+            warn_entry(text, section, entry, key,
+                       "is not of the kind it takes and is passed over", NULL);
+    }
+}
+
+static void check_known(const toml_table_t *root, const char *text)
+{
+    static const char *const sections[] = {
+        "server", "game", "data", "gamespy", "master", "telemetry", "modules",
+    };
+    const size_t section_count = sizeof(sections) / sizeof(sections[0]);
+    for (int i = 0; i < toml_table_len(root); i++) {
+        int length = 0;
+        const char *name = toml_table_key(root, i, &length);
+        if (!name) continue;
+        size_t s = 0;
+        while (s < section_count && strcmp(sections[s], name) != 0) s++;
+        const toml_table_t *table = toml_table_table(root, name);
+        const toml_array_t *array = toml_table_array(root, name);
+        if (s == section_count) {
+            if (table || array)
+                warn_at(text, name, NULL, "is no section and is passed over",
+                        bc_nearest(name, sections, section_count));
+            else
+                warn_at(text, "", name, "stands before every section and is passed over",
+                        NULL);
+        } else if (strcmp(name, "modules") == 0) {
+            const int entries = array ? toml_array_len((toml_array_t *)array) : 0;
+            bool wrong = !array;
+            for (int m = 0; m < entries; m++) {
+                const toml_table_t *module =
+                    toml_array_table((toml_array_t *)array, m);
+                if (module) check_keys(module, name, m, text);
+                else wrong = true;
+            }
+            if (wrong)
+                warn_at(text, table ? name : "", table ? NULL : name,
+                        "wants [[modules]] sections and is passed over", NULL);
+        } else if (table) {
+            check_keys(table, name, -1, text);
+        } else {
+            /* gamespy = false, say, would otherwise leave the server listed */
+            char what[64];
+            snprintf(what, sizeof(what), "wants a section, [%s], and is passed over", name);
+            warn_at(text, array ? name : "", array ? NULL : name, what, NULL);
+        }
+    }
+}
+
+/* Keys that are read and change nothing: said, but only where the file asks for
+ * something else than the server does. */
+static void warn_unused(const obc_server_cfg_t *cfg, const toml_table_t *root,
+                        const char *text)
+{
+    const toml_table_t *game = toml_table_table(root, "game");
+    if (game) {
+        toml_value_t value = toml_table_bool(game, "friendly_fire");
+        if (value.ok && !value.u.b)
+            warn_at(text, "game", "friendly_fire", "= false changes nothing: as in the "
+                    "original, teammates can always be hurt", NULL);
+    }
+    if (cfg->difficulty != 1)
+        warn_at(text, "game", "difficulty", "is not used yet", NULL);
+    if (cfg->respawn_time != 10)
+        warn_at(text, "game", "respawn_time", "is not used yet", NULL);
+    if (cfg->mode_file[0])
+        warn_at(text, "game", "mode_file", "is not used yet", NULL);
+    if (cfg->mod_pack_count)
+        warn_at(text, "data", "mod_packs", "is not used yet", NULL);
+    if (cfg->heartbeat_interval != 60)
+        warn_at(text, "master", "heartbeat_interval",
+                "is not used: masters get the original timing", NULL);
+}
+
 static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     process_server_section(root, cfg);
@@ -451,18 +671,37 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
     }
     rewind(fp);
 
-    char errbuf[256];
-    toml_table_t *root = toml_parse_file(fp, errbuf, sizeof(errbuf));
+    /* Kept as read, for the line numbers of what is said about it. */
+    char *text = calloc(1, (size_t)file_size + 1);
+    char *copy = calloc(1, (size_t)file_size + 1);
+    size_t got = text && copy ? fread(text, 1, (size_t)file_size, fp) : 0;
+    const bool unread = !text || !copy || ferror(fp);
     fclose(fp);
+    if (unread) {
+        fprintf(stderr, "config: cannot read '%s'\n", path);
+        cfg->refused = true;
+        free(text);
+        free(copy);
+        return false;
+    }
+    memcpy(copy, text, got);
+
+    char errbuf[256];
+    toml_table_t *root = toml_parse(copy, errbuf, sizeof(errbuf));
+    free(copy);
 
     if (!root) {
         fprintf(stderr, "config: failed to parse '%s': %s\n", path, errbuf);
         cfg->refused = true;
+        free(text);
         return false;
     }
 
     process_toml(root, cfg);
+    check_known(root, text);
+    warn_unused(cfg, root, text);
     toml_free(root);
+    free(text);
     return !cfg->refused;
 }
 
@@ -489,6 +728,8 @@ bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg)
 
     g_reading = "server.toml";
     process_toml(root, cfg);
+    check_known(root, src);
+    warn_unused(cfg, root, src);
     toml_free(root);
     return !cfg->refused;
 }

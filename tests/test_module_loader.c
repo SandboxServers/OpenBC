@@ -183,7 +183,7 @@ TEST(api_build_version)
     obc_config_defaults(&cfg);
     obc_module_api_build(&api, &cfg);
 
-    ASSERT_EQ_INT(1, api.api_version);
+    ASSERT_EQ_INT(OBC_API_VERSION, api.api_version);
 }
 
 TEST(api_build_event_ptrs_non_null)

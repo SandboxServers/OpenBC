@@ -615,6 +615,23 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif words[0] == "host" and words[1] == "boot":     # host boot NAME
+                since = game_clock.now()
+                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
+                booted = sides.pop(words[2].lower())
+                out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
+                                 words[2] not in f[3], 60)
+                watch(5)            # what the booted game says of it
+                said = [" ".join(f[2:]) for f in list(booted.lines)
+                        if f[2] in ("network", "told", "state") and float(f[1]) > since]
+                step["gone after"] = round(float(out[1]) - since, 1) if out else None
+                step["told"] = said
+                print(f"{words[2]} out of the list after {step['gone after']} s, "
+                      f"its game said {said}")
+                booted.__exit__()
+                left.append(booted.crashes())
+                games.remove(booted)
+                answer = "booted" if asked == "done" and out else "not booted"
             elif words[0] == "host":        # for the host's pilot, or ours' lab orders
                 if a.server != "ours":
                     answer = dedi.act(" ".join(words[1:]))
@@ -905,6 +922,8 @@ def present(scene, everyone=False):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
+        elif words[:2] == ["host", "boot"]:
+            there.discard(words[2])
         yield frozenset(there & ({"Alpha", "Beta", "Gamma"} if everyone
                                  else {"Alpha", "Beta"}))
 
@@ -1771,9 +1790,9 @@ def step_halts(folder):
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
                 # A game the scene tells to leave has nothing to tell from then on, nor has
-                # one it drops, which is killed and writes no line about it.
-                until = min([ended] + [s["began"] for s in steps
-                                       if s.get("what", "").lower() == f"drop {game}"])
+                # one it drops or the host throws out: they are stopped without such a line.
+                until = min([ended] + [s["began"] for s in steps if s.get("what", "").lower()
+                                       in (f"drop {game}", f"host boot {game}")])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
                         until = min(until, float(row[1]))
@@ -2277,6 +2296,12 @@ def main():
     if not slow_link.possible(a.lose / 100, a.burst):
         ap.error("so much loss cannot come in runs that short: a longer --burst")
     a.scene = a.scene or "controls"
+    clashes = scenes.shared_addresses(scenes.SCENES[a.scene][-1])
+    if clashes:
+        ap.error(f"scene {a.scene}: two on one address: " + "; ".join(sorted(set(clashes))))
+    if a.other == "bot" and any(r["do"].split()[:3] == ["host", "boot", "Beta"]
+                                for r in scenes.SCENES[a.scene][-1]["steps"]):
+        ap.error(f"scene {a.scene} throws out Beta's game: not with --other bot")
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
         if other or a.minimize:

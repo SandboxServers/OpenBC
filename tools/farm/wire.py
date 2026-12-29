@@ -444,7 +444,9 @@ def restore(store, files, folder, made, shared=lambda rel: False):
 
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
           "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
-          "session"]
+          "session", "mod"]
+# A modded game's name (run.json "mod"), "" for the game as sold.
+MOD = re.compile(r"([a-z0-9][a-z0-9.+_-]{0,59})?")
 
 
 def check_link(link):
@@ -487,7 +489,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}, "session": 0}
+            "link": {}, "session": 0, "mod": ""}
 
 
 def filled(job):
@@ -547,7 +549,7 @@ def check_job(job):
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": BUILD,
-            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int, "mod": MOD}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():

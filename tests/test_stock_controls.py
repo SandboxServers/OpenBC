@@ -39,6 +39,31 @@ def test_drop_answers():
     assert not wrong, wrong
 
 
+def test_shared_addresses():
+    """No scene puts two who are in the game on one address: the original takes one."""
+    wrong = {name: said for name, versions in scenes.SCENES.items()
+             if (said := scenes.shared_addresses(versions[-1]))}
+    assert not wrong, wrong
+
+    def said(*steps):
+        return scenes.shared_addresses({"players": ["Alpha", "Beta"],
+                                        "steps": [{"do": s} for s in steps]})
+
+    first = "crowd 3 90 galaxy 0,40,0"      # .3 to .5
+    assert said(first, "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.4")
+    assert not said(first, "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.13")
+    assert said(first, "join Gamma") and said("join Gamma", first)
+    assert said("captains 2 60", "crowd 1 90")
+    assert said("crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2")     # Beta's
+    assert not said(first, "wait for the bots to go", "crowd 1 90")
+    assert not said("captains 2 60", "wait for the bots to go", "join Gamma")
+    assert not said("join Gamma", "leave Gamma", "join Gamma")
+    assert said("crowd 1 90", "crowd 1 90")
+    beta = "crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2"
+    for goes in ("leave Beta", "drop Beta", "close Beta", "host boot Beta"):
+        assert not said(goes, beta) and said(goes, beta, "join Beta")
+
+
 def test_spoiled():
     """A run something outside it may have hit counts as not flown, at any speed."""
     assert stock_controls.outside_limit({"speed": None}) is None
@@ -586,9 +611,9 @@ def play(name):
         words = rule["do"].split()
         if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
-        elif words[0] in ("leave", "drop", "close"):
-            there.remove(words[1])
-            numbers[words[1]] += 1          # the next one to come gets another
+        elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:
+            there.remove(words[-1])
+            numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
             if who not in NUMBERS and who != "round":      # a bot of a crowd

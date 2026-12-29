@@ -4,7 +4,7 @@
 #include "openbc/types.h"
 #include "openbc/ship_data.h"
 
-#define BC_MAX_TORPEDOES 128      /* pulses count */
+#define BC_MAX_TORPEDOES 512      /* pulses count; a mod's ship may have 52 cannons */
 
 /* How long a torpedo flies when the data does not say: the game's default. */
 #define BC_TORPEDO_LIFETIME_SEC 60.0f

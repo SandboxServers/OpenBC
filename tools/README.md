@@ -120,6 +120,9 @@ and joins through the game's own LAN browser, on this PC only, and notes what th
 (BC Remastered, or Orion Delta on top of it) from a lab seat that runs and the mod's own
 archives. The archives and what is made from them stay on this machine.
 
+`pyc15.py FILE.pyc` gives the lines of one of the game's compiled scripts back as source,
+without running it: for mods that ship their ship and weapon files compiled only.
+
 ## Every kind of message at once
 
 ```bash

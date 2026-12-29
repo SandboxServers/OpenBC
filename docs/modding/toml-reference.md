@@ -1,10 +1,16 @@
 # TOML Configuration Reference
 
+> **Status: Partly built** (checked 2026-12-29). `server.toml` and `[[modules]]` with a `dll` are real. Read and then
+> ignored, with a warning where a file sets one to something else: `mode_file`,
+> `mod_packs`, `difficulty`, `respawn_time`. Not built: Lua modules, game mode and mission files,
+> mod manifests, event handlers in TOML and the stock modules with their settings.
+
 Complete reference for all TOML configuration files used by OpenBC.
 
 ## Server Configuration: `server.toml`
 
-The main server configuration file.
+The main server configuration file. The command line wins over it. A section or key
+that is no setting is warned about, with the file and line, and passed over.
 
 A number out of the range given below, something else where a number belongs, or a
 file that cannot be parsed stops the server: it says the file, the key and what is
@@ -18,6 +24,7 @@ work may now be refused:** such values were once skipped or pulled into range.
 port = 22101                # UDP listen port
 max_players = 9             # Seats, one of them the server's own (1-9)
 name = "OpenBC Server"      # Server name shown in browser
+password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace
 log_file = ""               # Optional log file path (empty = stdout only)
 
@@ -28,8 +35,9 @@ time_limit = -1             # Minutes, 1-254 (-1 = none)
 restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = never)
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
-friendly_fire = false       # Enable team damage (whether FF damage applies)
-# Friendly-fire tracking (independent of friendly_fire above):
+clear_wrecks = true         # See --keep-wrecks
+friendly_fire = true        # No effect: teammates can always be hurt, as in the original
+# What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
 #   "warning"    = track + warn at threshold, never end game (stock default)
 #   "strict"     = track + warn + end game once tolerance is exceeded
@@ -46,8 +54,8 @@ manifest = "manifests/vanilla-1.1.json"   # Checksum manifest
 mod_packs = []              # Additional data pack directories
 
 [gamespy]
-enabled = true              # Enable GameSpy protocol
-lan_discovery = true        # Respond to LAN browser queries
+enabled = true              # false: as --no-master --no-lan
+lan_discovery = true        # false: as --no-lan
 master = []                 # Master server addresses (host:port)
 
 [master]
