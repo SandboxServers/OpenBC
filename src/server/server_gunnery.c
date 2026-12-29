@@ -92,6 +92,16 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
     }
     if (g->at >= kept) g->at = 0;
 
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    bool reaches = false;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
+        reaches = reaches || ship->phaser_firing[bank];
+    g->idle = reaches ? 0.0f : g->idle + dt;
+    if (g->idle >= GIVE_UP_SEC) {
+        g->idle = 0.0f;
+        g->at = (g->at + 1) % kept;
+    }
+
     int unseen = 0;                 /* go on to one that shows */
     while (unseen < kept && !shows(slot, g->targets[g->at])) {
         g->at = (g->at + 1) % kept;
@@ -101,16 +111,6 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
         g->idle = 0.0f;
         bc_phaser_aim_at(slot, -1);
         return;
-    }
-
-    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    bool reaches = false;
-    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
-        reaches = reaches || ship->phaser_firing[bank];
-    g->idle = reaches ? 0.0f : g->idle + dt;
-    if (g->idle >= GIVE_UP_SEC) {
-        g->idle = 0.0f;
-        g->at = (g->at + 1) % kept;
     }
     bc_phaser_aim_at(slot, g->targets[g->at]);
 }

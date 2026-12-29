@@ -10,6 +10,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #  include <winsock2.h>
@@ -47,10 +48,6 @@ static bool elapsed(u32 now, u32 since, i32 ms)
 {
     return (i32)(now - since) >= ms;
 }
-
-/* The original draws this number from a generator its clock seeds, and the clock reads
- * nought when a game connects: 38, in all but one of 2,977 connects of the lab's games. */
-#define USUAL_CONNECT_KEY 38u
 
 /* --- Addresses --- */
 
@@ -308,7 +305,7 @@ static void send_connect(bot_client_t *c, u32 now)
     msg[1] = (u8)sizeof(msg);
     msg[2] = 0xC0;                    /* reliable, counter 0 */
     memcpy(msg + 5, &c->local_ip, 4);
-    for (int i = 0; i < 4; i++) msg[9 + i] = (u8)(c->connect_key >> (8 * i));
+    memcpy(msg + 9, &c->connect_key, 4);
     put_message(c, msg, (int)sizeof(msg));
     flush_packet(c);
     c->low_counter = 1;               /* this message was 0 */
@@ -535,6 +532,19 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
     }
 }
 
+/* A stock client sends a fresh random number with every connect, never 0.  A host
+ * takes a connect from the same address with the same number for the old connection,
+ * and does not answer a player who comes back before that one is gone. */
+static u32 new_connect_key(const bot_client_t *c)
+{
+    static u32 made;
+    u32 x = (u32)time(NULL) * 0x9E3779B1u ^ bc_ms_now() * 0x85EBCA6Bu ^
+            c->local_ip ^ ++made * 0xC2B2AE35u;
+    x = (x ^ (x >> 16)) * 0x45D9F3Bu;
+    x = (x ^ (x >> 16)) & 0x7FFFFFFu;
+    return x ? x : 1;
+}
+
 bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
 {
     c->host = *host;
@@ -546,7 +556,7 @@ bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
     c->out_len = 2;
     c->out_count = 0;
     c->opened_ms = c->heard_ms = bc_ms_now();
-    if (c->connect_key == 0) c->connect_key = USUAL_CONNECT_KEY;
+    c->connect_key = c->say_key ? c->say_key : new_connect_key(c);
     send_connect(c, c->opened_ms);
     return true;
 }

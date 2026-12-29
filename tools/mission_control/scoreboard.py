@@ -3,7 +3,7 @@
 Finished sessions lie on this PC. Of those that fly, the server's log and the captains' own
 are fetched with scp from the hosts the configuration names. Our server's log has every shot
 and hit; the original has no such log, so of its sessions only ships and losses are known."""
-import collections, glob, json, os, re, shutil, subprocess, threading, time
+import collections, contextlib, fnmatch, glob, io, json, os, re, subprocess, threading, time, zipfile
 
 SHIPS = {'BirdOfPrey': 'Bird of Prey', 'CardFreighter': 'Cardassian Freighter',
          'CardHybrid': 'Cardassian Hybrid', 'KessokHeavy': 'Kessok Heavy',
@@ -20,8 +20,36 @@ nice = lambda s: SHIPS.get(s, s)
 in_a = lambda s: ('in an ' if nice(s)[0] in 'AEIOU' else 'in a ') + nice(s)
 
 
-def lines(path):
-    with open(path, encoding='utf-8', errors='replace') as f:
+class Logs:
+    """A session's logs, loose in its folder or, once it has ended, in its records.zip
+    (tools/campaign_session.py packs them and removes the loose ones). Loose ones go first:
+    beside them an archive is unfinished."""
+
+    def __init__(self, folder, pattern):
+        self.zip, self.names = None, sorted(glob.glob(os.path.join(glob.escape(folder), pattern)))
+        self.mark = (folder, len(self.names), sum(os.path.getsize(f) for f in self.names))
+        if self.names:
+            return
+        path = os.path.join(folder, 'records.zip')
+        try:
+            with zipfile.ZipFile(path) as z:
+                self.names = sorted(x for x in z.namelist() if fnmatch.fnmatch(x, pattern))
+            self.zip, self.mark = path, (path, len(self.names), os.path.getsize(path))
+        except (OSError, zipfile.BadZipFile):
+            pass
+
+    @contextlib.contextmanager
+    def open(self, name):
+        if not self.zip:
+            with open(name, encoding='utf-8', errors='replace') as f:
+                yield f
+            return
+        with zipfile.ZipFile(self.zip) as z, z.open(name) as f:
+            yield io.TextIOWrapper(f, encoding='utf-8', errors='replace')
+
+
+def lines(logs, name):
+    with logs.open(name) as f:
         for l in f:
             m = LINE.match(l)
             if m:
@@ -33,7 +61,7 @@ def blank():
             'flights': 0, 'losses': 0, 'rounds': 0, 'joins': 0}
 
 
-def by_server_log(path):
+def by_server_log(logs):
     """What our server's log tells."""
     n, slot, fly, feed, best = blank(), {}, {}, collections.deque(maxlen=5), {}
     who = collections.defaultdict(lambda: {'kills': 0, 'losses': 0, 'shots': 0, 'hits': 0, 'damage': 0.0})
@@ -50,7 +78,7 @@ def by_server_log(path):
             cls, since, kills = fly.pop(name)
             top('life', t - since, f'{name} {in_a(cls)}')
     t = 0
-    for t, part, s in lines(path):
+    for t, part, s in lines(logs, logs.names[0]):
         cls = lambda p: fly[p][0] if p in fly else None
         if part == 'combat':
             m = HIT.match(s)
@@ -107,15 +135,15 @@ def by_server_log(path):
     return {'n': n, 'who': who, 'ship': ship, 'weapon': weapon, 'best': best, 'feed': list(feed), 'shots': True}
 
 
-def by_captains(folder):
+def by_captains(logs):
     """What the captains' own logs tell of a session on the original server. They name the
     killer by the number of its connection, which nobody there can turn into a name."""
     n, best = blank(), {}
     who = collections.defaultdict(lambda: {'kills': 0, 'losses': 0})
     ship = collections.defaultdict(lambda: {'flights': 0, 'losses': 0})
-    for path in sorted(glob.glob(folder + '/seat*.out')):
+    for name in logs.names:
         n['joins'] += 1; cls = since = None
-        for t, _, s in lines(path):
+        for t, _, s in lines(logs, name):
             m = FLIES.match(s)
             if m:
                 cls, since = m[2], t
@@ -129,19 +157,6 @@ def by_captains(folder):
                         best['life'] = (t - since, f'{m[1]} {in_a(cls)}')
                     cls = None
     return {'n': n, 'who': who, 'ship': ship, 'weapon': {}, 'best': best, 'feed': [], 'shots': False}
-
-
-_seen = {}
-
-
-def count(ident, folder, server):
-    files = glob.glob(folder + '/server.log') if server == 'ours' else glob.glob(folder + '/seat*.out')
-    if not files:
-        return None
-    mark = (folder, len(files), sum(os.path.getsize(f) for f in files))
-    if _seen.get(ident, (None,))[0] != mark:
-        _seen[ident] = (mark, by_server_log(files[0]) if server == 'ours' else by_captains(folder))
-    return _seen[ident][1]
 
 
 class Scoreboard:
@@ -169,12 +184,11 @@ class Scoreboard:
         return to
 
     def count(self, ident, folder, server):
-        files = glob.glob(folder + '/server.log') if server == 'ours' else glob.glob(folder + '/seat*.out')
-        if not files:
+        logs = Logs(folder, 'server.log' if server == 'ours' else 'seat*.out')
+        if not logs.names:
             return None
-        mark = (folder, len(files), sum(os.path.getsize(f) for f in files))
-        if self.seen.get(ident, (None,))[0] != mark:
-            self.seen[ident] = (mark, by_server_log(files[0]) if server == 'ours' else by_captains(folder))
+        if self.seen.get(ident, (None,))[0] != logs.mark:
+            self.seen[ident] = (logs.mark, (by_server_log if server == 'ours' else by_captains)(logs))
         return self.seen[ident][1]
 
     def sessions(self):
@@ -204,17 +218,19 @@ class Scoreboard:
                 if isinstance(j, dict) and j.get('id'): told[j['id']] = j
         for ident, r in todo:
             said = {**(r.get('live') or {}), **((told.get(ident) or {}).get('live') or {})}
-            home = f"{r['out']}/{r['name']}"
+            up, kept = r['state'] == 'leased', r.get('folders') or []
+            # Where the scheduler put its recording: a second try has a folder of its own.
+            home = kept[-1] if kept else f"{r['out']}/{r['name']}"
             info = {}
             try:
-                with open(home + '/session.json', encoding='utf-8') as f: info = json.load(f)
+                if not (up and kept):       # that would be an earlier try's
+                    with open(home + '/session.json', encoding='utf-8') as f: info = json.load(f)
             except (OSError, ValueError): pass
-            up = r['state'] == 'leased'
             folder = where.get(ident) if up else home
             server = info.get('server') or said.get('server')
             number_of = lambda v: v if isinstance(v, (int, float)) else None
             if server not in ('ours', 'original'):      # only our server keeps such a log
-                server = 'ours' if glob.glob((folder or '-') + '/server.log') else 'original'
+                server = 'ours' if folder and Logs(folder, 'server.log').names else 'original'
             c = self.count(ident, folder, server) if folder else None
             out.append({'id': ident, 'host': r['worker'], 'number': number_of(r['job'].get('session')), 'server': server,
                         'hours': number_of(info.get('hours') or said.get('hours')), 'up': up, 'started': r['started'], 'ended': r.get('ended'),

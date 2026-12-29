@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""The round after a merge: build the merged commit, fly on the farm the scenes whose
+results it made old, and hand the runs to the evidence tool to judge.
+
+    python tools/farm/renew.py COMMIT [--plan] [--slots N]
+
+Which scenes, how often and against what comes from "python tools/evidence renew". A scene
+is flown with the pilot and helper its reference runs were flown with, taken from what the
+farm has flown before; where it has no such helper, the original flies the scene too. No
+more than --slots of the round's fights are in the queue at once, at the lowest priority,
+so that everybody else's go first.
+
+Kept in ROOT/build/C7 (the commit's tree and programs) and ROOT/C7 (the runs, the plan
+and summary.json: how long it took).
+"""
+import argparse
+import importlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [HERE, os.path.join(REPO, "tools")]
+
+import wire                     # noqa: E402
+from scheduler import REFERENCE_PILOT  # noqa: E402
+
+PILOT = "tools/stock_pilot/Local.py"
+HELPER = ("openbc-play.exe", "openbc-clock.dll")
+PRIORITY = -10
+
+
+def wanted(plan):
+    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper}."""
+    out = []
+    for job in plan["jobs"]:
+        with_ = job.get("fly with") or {}
+        for server, count in (("ours", job["ours"]), ("stock", job["originals"])):
+            out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
+                     "drawn": bool(job["drawn"]),
+                     "pilot": with_.get("pilot") or REFERENCE_PILOT,
+                     "helper": with_.get("helper")} for _ in range(count)]
+    return out
+
+
+def found(store, names, mark, digest):
+    """The files of those names, in a bundle the farm has, whose digest is mark."""
+    folder = os.path.dirname(store.bundle_path("0" * 64))
+    seen = set()
+    for file in os.listdir(folder):
+        sha = file.split(".")[0]
+        try:
+            with open(store.bundle_path(sha), "rb") as f:
+                files = wire.manifest(f.read(), sha)
+            blobs = tuple(files[name][0] for name in names)
+        except (OSError, ValueError, KeyError):
+            continue
+        if blobs not in seen:
+            seen.add(blobs)
+            paths = [store.blob(x) for x in blobs]
+            if all(map(os.path.exists, paths)) and digest(*paths) == mark:
+                return paths
+    return None
+
+
+def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
+    """{(pilot, helper's mark or None for the built one): runs}, with three runs of the
+    original added for a scene whose helper or pilot is not to be had."""
+    sets, added = {}, set()
+    for run in runs:
+        mark, pilot = run["helper"], run["pilot"]
+        lost = pilot != REFERENCE_PILOT and not pilot_of(pilot)
+        if lost or mark and mark != built and not helper_of(mark):
+            mark, pilot = None, REFERENCE_PILOT if lost else pilot
+            key = run["scene"], run["speed"], run["drawn"]
+            if key not in added and not any(
+                    x["server"] == "stock" and x["scene"] == run["scene"] for x in runs):
+                added.add(key)
+                sets.setdefault((pilot, None), []).extend(
+                    [{**run, "server": "stock"}] * 3)
+        sets.setdefault((pilot, None if mark == built else mark), []).append(run)
+    return sets
+
+
+def tapped(farm, scenes_, c7, out, marks, lists, say=print):
+    """One run of ours of each scene with its traffic recorded, at speed 1; a scene the
+    workers cannot fly is named and left out."""
+    records = []
+    for scene in scenes_:
+        try:
+            records += farm.make_jobs(f"t-{c7}-{scene}-", [f"1:{scene}:ours"], out, marks,
+                                      f"main {c7}", 1, tap=True, lists=lists, owner="renew",
+                                      priority=PRIORITY)
+        except ValueError as error:
+            say(f"not tapped: {scene}: {error}")
+    return records
+
+
+def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
+    """Hand the records in so that no more than slots are unfinished; {id: how it ended}."""
+    waiting, flying, ended = list(records), set(), {}
+    while waiting or flying:
+        while waiting and len(flying) < slots:
+            record = waiting.pop(0)
+            hand_in([record])
+            flying.add(record["job"]["id"])
+        sleep(5)
+        now = queue()
+        for ident in sorted(flying):
+            record = now.get(ident)
+            if record and record["state"] in ("done", "failed"):
+                flying.discard(ident)
+                ended[ident] = record
+                say(f"{record['name']}: {record['state']} on {record['worker']}, "
+                    f"rc={record['rc']} {record['note']}", flush=True)
+    return ended
+
+
+def git(*words, **more):
+    return subprocess.run(["git", "-C", REPO, *words], check=True, capture_output=True, **more)
+
+
+def export(commit, tree):
+    if not os.path.isdir(tree):
+        os.makedirs(tree + ".new", exist_ok=True)
+        tar = tree + ".tar"
+        git("archive", "-o", tar, commit)
+        shutil.unpack_archive(tar, tree + ".new", "tar")
+        os.remove(tar)
+        os.replace(tree + ".new", tree)
+
+
+def build(c7, tree, programs, shared):
+    """The Windows programs of the tree, built in WSL while a build lane is held."""
+    if os.path.isdir(programs):
+        return
+
+    def posix(path):
+        path = os.path.abspath(path).replace("\\", "/")
+        return f"/mnt/{path[0].lower()}{path[2:]}"
+
+    work = f"/tmp/obc-renew-{c7}"
+    make = (f"mkdir -p {work} && rsync -a {posix(tree)}/ {work}/ && cd {work} && "
+            f"make -j12 PLATFORM=Windows BUILD=build-win all > win.txt 2>&1 && "
+            f"mkdir -p {posix(programs)}.new/data && "
+            f"cp build-win/*.exe build-win/*.dll {posix(programs)}.new/ && "
+            f"cp -r data/vanilla-1.1 {posix(programs)}.new/data/ && "
+            f"cp -r manifests {posix(programs)}.new/ || {{ tail -30 win.txt; exit 1; }}")
+    turn = posix(os.path.join(shared, "turn.sh"))[4:]       # as Git Bash names it
+    bash = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash"
+    script = (f". {turn}; turn ops-renew; "
+              f"MSYS_NO_PATHCONV=1 wsl.exe -e bash -c '{make}'")
+    subprocess.run([bash, "-c", script], check=True)
+    os.replace(programs + ".new", programs)
+
+
+def round_of(a, commit):
+    c7, began = commit[:7], time.time()
+    kept, out = os.path.join(a.root, "build", c7), os.path.join(a.root, c7)
+    tree, programs = os.path.join(kept, "src"), os.path.join(kept, "bin")
+    os.makedirs(out, exist_ok=True)
+    plan_file = os.path.join(out, "plan.json")
+    subprocess.run([sys.executable, "-B", "tools/evidence", "renew", "--target", commit,
+                    "--json", plan_file,
+                    *(["--records", a.records] if a.records else []),
+                    *(x for scene in a.add for x in ("--add", scene))],
+                   cwd=a.evidence, check=True)
+    with open(plan_file, encoding="utf-8") as f:
+        plan = json.load(f)
+    runs = wanted(plan)
+    if a.plan:
+        for job in plan["jobs"]:
+            print(job["scene"], job["ours"], "ours", job["originals"], "original, speed",
+                  job["speed"], "drawn" if job["drawn"] else "", job.get("fly with"))
+        print(len(runs), "runs, before originals for helpers the farm does not have")
+        return 0
+
+    export(commit, tree)
+    build(c7, tree, programs, a.shared)
+    sys.path[:0] = [os.path.join(tree, "tools", "farm"), os.path.join(tree, "tools")]
+    for name in ("wire", "farm"):       # the commit's own, whose tools fly it
+        sys.modules.pop(name, None)
+    farm, stock_controls = (importlib.import_module(x) for x in ("farm", "stock_controls"))
+    store = wire.Store(os.path.join(a.state, "store"))
+
+    def helper_of(mark):
+        return found(store, HELPER, mark, stock_controls.digest)
+
+    def pilot_of(mark):
+        return found(store, (PILOT,), mark, stock_controls.digest)
+
+    built = stock_controls.digest(*(os.path.join(programs, x) for x in HELPER))
+    records, pilot_file = [], os.path.join(tree, *PILOT.split("/"))
+    with open(pilot_file, "rb") as f:
+        own_pilot = f.read()
+    reference = stock_controls.digest(pilot_file)
+    sets = sets_of(runs, helper_of, built, pilot_of)
+    for n, ((pilot, helper), some) in enumerate(sorted(sets.items(), key=str)):
+        text = own_pilot
+        if pilot and pilot != reference:
+            one = pilot_of(pilot)
+            if not one:
+                print(f"no pilot {pilot} on the farm: not flown:",
+                      sorted({x["scene"] for x in some}))
+                continue
+            with open(one[0], "rb") as f:
+                text = f.read()
+        with open(pilot_file, "wb") as f:
+            f.write(text)
+        folder = os.path.join(kept, f"bin-{n}")
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(programs, folder)
+        for source, name in zip(helper_of(helper) if helper else [], HELPER):
+            shutil.copyfile(source, os.path.join(folder, name))
+        marks = farm.register(a.state, argparse.Namespace(bin=folder))
+        for speed, drawn in sorted({(x["speed"], x["drawn"]) for x in some}):
+            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(
+                (x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)), 1)]
+            made = farm.make_jobs(f"r-{c7}-{n}-x{speed}{'d' if drawn else ''}-", words, out,
+                                  marks, f"main {c7}", speed, draw=drawn, owner="renew",
+                                  priority=PRIORITY)
+            for record in made:
+                record["new_pilot"] = True      # held against runs flown with this pilot
+            records += made
+    if a.tapped:        # not under out: these are no evidence for the judge
+        one = found(store, (PILOT,), REFERENCE_PILOT, stock_controls.digest)
+        with open(one[0], "rb") as f:
+            text = f.read()
+        with open(pilot_file, "wb") as f:
+            f.write(text)
+        marks = farm.register(a.state, argparse.Namespace(bin=programs))
+        records += tapped(farm, a.tapped.split(","), c7, os.path.join(a.root, "tapped", c7),
+                          marks, farm.scene_lists(a.shared))
+    with open(pilot_file, "wb") as f:
+        f.write(own_pilot)
+
+    ended = fly(records, a.slots, lambda x: farm.hand_in(a.state, x),
+                lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
+    judged = subprocess.run([sys.executable, "-B", "tools/evidence", "judge", "--json",
+                             plan_file, out], cwd=a.evidence, check=False).returncode
+    summary = {"commit": commit, "slots": a.slots, "runs": len(records),
+               "flew": sum(x["state"] == "done" for x in ended.values()),
+               "minutes": round((time.time() - began) / 60, 1), "judge rc": judged}
+    wire.write_json(os.path.join(out, "summary.json"), summary)
+    print(json.dumps(summary))
+    return 0 if judged == 0 and summary["flew"] == len(records) else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("commit")
+    ap.add_argument("--plan", action="store_true", help="only say what would fly")
+    ap.add_argument("--slots", type=int, default=8)
+    ap.add_argument("--add", action="append", default=[], metavar="SCENE:OURS[:ORIGINALS]",
+                    help="a scene to fly besides those the evidence tool names")
+    ap.add_argument("--records", help="the commit whose records the evidence tool reads")
+    ap.add_argument("--tapped", help="scenes, by commas, to fly once more with their traffic "
+                    "recorded, into ROOT/tapped/C7")
+    ap.add_argument("--state", default="B:/openbc/farm/scheduler")
+    ap.add_argument("--root", default="B:/openbc/renew")
+    ap.add_argument("--evidence", default=os.path.join(os.path.dirname(REPO), "OBC-wt-evidence"),
+                    help="the worktree that has tools/evidence")
+    ap.add_argument("--shared", default=os.path.join(
+        os.path.dirname(REPO), "OBC-wt-lab", "build-win", "shared"))
+    a = ap.parse_args(argv)
+    if a.slots < 1:
+        ap.error("--slots")
+    commit = git("rev-parse", "--verify", a.commit + "^{commit}", text=True).stdout.strip()
+    return round_of(a, commit)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

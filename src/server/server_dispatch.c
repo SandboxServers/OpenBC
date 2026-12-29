@@ -1490,9 +1490,11 @@ static void note_system_switch(int peer_slot, const u8 *payload, int len)
         release_phasers(peer_slot);
     /* A weapon group has no name of its own: use its first weapon's. */
     const bc_ss_entry_t *e = &cls->ser_list.entries[entry];
-    int named = e->hp_index < cls->subsystem_count ? e->hp_index : e->child_hp_index[0];
+    const bc_subsystem_def_t *named = bc_ship_own_part(cls, e->hp_index);
+    if (!named && e->child_count > 0)
+        named = bc_ship_own_part(cls, e->child_hp_index[0]);
     LOG_INFO("combat", "%s switches %s %s", peer_name(peer_slot),
-             cls->subsystems[named].name, on ? "on" : "off");
+             named ? named->name : "a system", on ? "on" : "off");
 }
 
 void bc_phaser_hold_step(int shooter_slot, f32 dt)
@@ -3303,4 +3305,24 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot, false);
     }
+}
+
+/* --- Set from outside the game --- */
+
+void bc_set_condition(int slot, int hp_index, f32 value)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &peer->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    f32 max = 0.0f;
+    if (!cls || !ship->alive || !bc_ship_part(cls, hp_index, &max)) return;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
+    value = fminf(fmaxf(value, 0.0f), max);
+    if (hp_index == bc_ship_hull_index(cls)) bc_ship_set_hull_hp(ship, cls, value);
+    else ship->subsystem_hp[hp_index] = value;
+    bc_combat_check_lost(ship, cls);
+    if (ship->alive) generate_damage_events(slot, hp_snap, cls);
+    else lose_ship(slot, cls, hp_snap, -1);
 }

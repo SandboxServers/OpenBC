@@ -92,7 +92,7 @@ class SchedulerLane:
                 self.save_queue()
             else:
                 mine = True
-        build = config.get("build")
+        build = host.get("once") or config.get("build")   # once: for its next session only
         if mine or not said.get("free campaign") or not host.get("on") or not build \
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
@@ -113,7 +113,9 @@ class SchedulerLane:
             "state": "leased", "worker": worker, "heard": now, "started": int(now),
             "lost": 0, "had": [worker], "rc": None, "note": "", "submitted": int(now)}
         self.save_queue()
-        self.log(f"{job['id']}: session {number} goes to {worker}")
+        if host.pop("once", None):
+            wire.write_json(self.path("campaign.json"), config)
+        self.log(f"{job['id']}: session {number} of {build['name']} goes to {worker}")
         return [wire.for_worker(job, said["fields"])], end
 
     def campaign_may(self, worker, now):
@@ -184,14 +186,17 @@ class WorkerLane:
 
     def campaign_port(self):
         """The lane's own port, or the next one up that nothing holds and no fight was given:
-        noted in the fights' table, under their lock, see Worker.take_port."""
+        noted in the fights' table, under their lock, see Worker.take_port. None free: no
+        session."""
         from worker import port_free
         with self.counting:
             taken = {p for n, p in self.ports.items() if n != "campaign"}
-            self.ports["campaign"] = next(
-                (p for p in range(PORT, PORT + 10)
-                 if p not in taken and port_free(p) and port_free(p + 500)), PORT)
-            return self.ports["campaign"]
+            port = next((p for p in range(PORT, PORT + 10)
+                         if p not in taken and port_free(p) and port_free(p + 500)), None)
+            if port is None:
+                raise OSError(f"no port from {PORT} to {PORT + 9} is free")
+            self.ports["campaign"] = port
+            return port
 
     def fly_campaign(self, job, stop, end):
         """One session, for hours. stop: the worker ends; end: the session is to."""

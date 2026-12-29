@@ -94,6 +94,8 @@ def fights_of(queue, since):
                 about = wire.read_json(os.path.join(folder, "run.json"), {})
                 _runs[folder] = about if isinstance(about, dict) else {}
             about = _runs[folder]
+            if (number(about.get("ended")) or record["ended"]) < since:
+                continue
             halts, slowest, pictures = (
                 [x for x in (about.get(key) or {}).values() if number(x) is not None]
                 for key in ("halt ms", "slowest", "pictures"))

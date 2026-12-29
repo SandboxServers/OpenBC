@@ -28,6 +28,10 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           const char *child_type);
 
+/* Set what is left of a system of a player's ship, as the original's scripts can,
+ * and tell the clients as of damage. For the lab's orders. */
+void bc_set_condition(int slot, int hp_index, f32 value);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);

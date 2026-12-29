@@ -54,7 +54,7 @@ EXACT = 20000       # splits counted one by one up to here, drawn beyond
 MATCHED, DIFFERENT, TOO_FEW, NO_COMPARISON = "MATCHED", "DIFFERENT", "TOO FEW", "NO COMPARISON"
 
 
-def values_of(steps, about, scene):
+def values_of(steps, about, scene, folder=None):
     """{name of a value: (kind, value)} of one run: "" for an outcome, else what kind of
     number. A run that is not valid has only that."""
     why = grader.invalid(steps, scene, about.get("other") == "bot")
@@ -62,6 +62,8 @@ def values_of(steps, about, scene):
         return {"the run is valid": ("", "no")}
     out = {"the run is valid": ("", "yes")}
     steps = grader.sound(steps, scene)
+    if folder:
+        steps = grader.from_starbase(steps, scene, folder)
     there = list(grader.present(scene))
     for i, rule in enumerate(scene["steps"]):
         sides = [x for x in grader.SCREENS if steps[i].get(x)]
@@ -82,7 +84,7 @@ def values_of(steps, about, scene):
                 out[f"{at} sees {key}"] = (kind, value)
             for name in sorted(there[i]):
                 ship = steps[i][side]["ships"][name]
-                if (side, name, "at") in lacking or not ship["at"]:
+                if (side, name, "at") in lacking or not ship["at"] or ship.get("on its way"):
                     continue
                 last = before["ships"][name]["at"] if before else None
                 kind = ("moving" if last and grader.apart(last, ship["at"]) > 0.5
@@ -256,27 +258,34 @@ def shows(judged, reference):
 
 def recording(folder):
     """What tells a recording from every other: its records' contents, which hold their
-    own times. A copy of a folder gives the same, under any name."""
-    mark = hashlib.sha256()
+    own times. A copy of a folder gives the same, under any name. None for a folder with
+    nothing in its records: two of those are not one recording."""
+    mark, held = hashlib.sha256(), False
     names = ["run.json", "steps.json"] + sorted(
         os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(folder), "*.tsv")))
     for name in names:
         path = os.path.join(folder, name)
         if os.path.exists(path):
             with open(path, "rb") as f:
-                mark.update(name.encode() + b"\0" + f.read() + b"\0")
-    return mark.hexdigest()
+                content = f.read()
+            if content:
+                held = True
+                mark.update(name.encode() + b"\0" + content + b"\0")
+    return mark.hexdigest() if held else None
 
 
 def twice(folders):
     """The first two folders that hold one recording, None if each is its own."""
     seen = {}
     for folder in folders:
-        where = os.path.normcase(os.path.realpath(folder))
-        for key in (where, recording(folder) if os.path.isdir(folder) else where):
+        keys = [os.path.normcase(os.path.realpath(folder))]
+        if os.path.isdir(folder):
+            content = recording(folder)
+            keys += [content] if content else []
+        for key in keys:
             if key in seen:
                 return seen[key], folder
-        seen[where] = seen[recording(folder) if os.path.isdir(folder) else where] = folder
+        seen.update(dict.fromkeys(keys, folder))
     return None
 
 
@@ -297,6 +306,11 @@ def judge(reference, runs):
                 why = (grader.outside_limit(about) if about else "no run.json") \
                     or (None if steps else "no record") \
                     or (halted(about) if number == 0 else None)
+                if number == 0 and not why:
+                    # An invalid run holds nothing to compare with. Two groups that fail
+                    # alike would else be told MATCHED.
+                    why = grader.invalid(steps, scenes.find(about["scene"]),
+                                         about.get("other") == "bot")
             except ValueError as error:
                 steps, about, why = None, None, f"a record cannot be read: {error}"
             if why:
@@ -318,14 +332,19 @@ def judge(reference, runs):
             len({a.get("server") for _, _, a in groups[0]}) > 1:
         return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
     scene = scenes.find(every[0][2]["scene"])
-    reference, judged = ([values_of(s, a, scene) for _, s, a in g] for g in groups)
+    reference, judged = ([values_of(s, a, scene, f) for f, s, a in g] for g in groups)
     counts = f"{len(judged)} runs against {len(reference)}"
     flown = sittings([a for _, _, a in groups[0]])
     if len(judged) < LEAST or len(reference) < LEAST_REFERENCE or flown < SITTINGS:
         return TOO_FEW, lines + [f"TOO FEW: {counts} from {flown} sittings, the least are "
                                  f"{LEAST} against {LEAST_REFERENCE} from {SITTINGS}"]
+    valid = [sum(v["the run is valid"][1] == "yes" for v in g) for g in (reference, judged)]
+    counts += f" ({valid[0]} and {valid[1]} valid)"
     family, found = compare_groups(reference, judged, scene.get("tolerance", {}))
     verdict = DIFFERENT if family <= ALPHA else MATCHED
+    if verdict == MATCHED and (valid[1] < LEAST or valid[0] < LEAST_REFERENCE):
+        # Runs that fail hold nothing that could be alike.
+        return NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
     for p, name, column in found[:8]:
         if p > 0.05:
             break

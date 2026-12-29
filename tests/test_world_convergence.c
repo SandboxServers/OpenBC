@@ -5,6 +5,7 @@
  * owner reported. Counting packets is not enough: a server can send plenty of
  * them and still show every player something different. */
 
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "bot/world_view.h"
@@ -16,7 +17,7 @@
 #include "ship_systems.h"
 #include <math.h>
 
-#define WC_PORT      29970
+#define WC_PORT      test_part_port(29970)
 #define WC_MANIFEST  "tests/fixtures/manifest.json"
 #define WC_GAME_DIR  "tests/fixtures/"
 #define WC_CLIENTS   3

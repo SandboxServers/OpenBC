@@ -276,6 +276,10 @@ A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is fl
 up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
 any scene and a speed up to 4 may be submitted, for proving one.
 
+A job whose pilot (`tools/stock_pilot/Local.py`) is not the one the references were flown
+with is refused: its runs could not be held against them. One that is meant to try a new
+pilot says so, `--new-pilot` or `OPENBC_NEW_PILOT=1`, and its runs belong in no table.
+
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
 

@@ -98,9 +98,20 @@ class Tree:
 SPARE_PORTS = range(22700, 22800)
 
 
+def under_wine():
+    """Whether this Windows Python runs under Wine or Proton."""
+    return os.name == "nt" and hasattr(ctypes.windll.ntdll, "wine_get_version")
+
+
 def end_leftovers(folder):
     """End every process whose program lies in this folder of ours: a game that outlived
-    its fight, as happens under Proton. Returns their names."""
+    its fight. Returns their names.
+
+    Not under Wine: the seats' programs are hard links to one file, and Wine can name
+    another seat's path for a process, so that every fight's games were ended with one
+    seat's. A game left there only holds a port, and each try takes a free one."""
+    if under_wine():
+        return []
     under = os.path.normcase(os.path.abspath(folder)) + os.sep
     ended = []
     if os.name != "nt":
@@ -765,6 +776,8 @@ class Worker(lane.WorkerLane):
                 finally:
                     beside = self.takes_off(ident, False)
                     self.clear(number)
+                    with self.counting:     # ended: what still holds it, port_free sees
+                        self.ports.pop(number, None)
                     if slot:
                         self.gate.give(slot)
                     if turn:
@@ -805,7 +818,7 @@ class Worker(lane.WorkerLane):
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
-        about = wire.read_json(run)
+        about = wire.read_json(run) if os.path.exists(run) else {}  # stock_world has none
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
@@ -993,7 +1006,8 @@ class Worker(lane.WorkerLane):
         if wrong:
             self.log("cannot fly: " + "; ".join(wrong))
         self.log(f"{self.config['name']} asks {self.config['scheduler']}, "
-                 f"{self.config['slots']} fights at once")
+                 f"{self.config['slots']} fights at once"
+                 + (", under Wine: leftover games are not ended" if under_wine() else ""))
         said = object()
         ended = threading.Event()
         telemetry.Telemetry(self.folder, self.scheduler, self.flying_now, ended).start()

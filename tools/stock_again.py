@@ -2,7 +2,7 @@
 """How long a server makes a player wait who left and comes back from the same address.
 
     python tools/stock_again.py LAB --launcher openbc-play.exe --bin build-win \\
-        --server ours|stock --record DIR --after 3 --out DIR [--port PORT] [--key other]
+        --server ours|stock --record DIR --after 3 --out DIR [--port PORT] [--key same]
         [--end kill]
 
 A replayed client (openbc-replay saying what an original client said, --record as for
@@ -11,8 +11,9 @@ connects from the same address so many seconds later. steps.json says when that 
 first heard from the server and what became of it. A wait is only a wait if the first
 client had been let in: without that the run fails.
 
-A connect carries a number, the key. The original's games all but always say 38, and
-so do both clients here; --key other gives the second one another. --end kill ends the first one without a goodbye, as a crash does; --after
+A connect carries a number, the key, by which the original tells a connection from the
+last one. A game joining through the menus says a new one each time, and so does each
+client here. --key same has both say 38, as the lab's games started with -Client do. --end kill ends the first one without a goodbye, as a crash does; --after
 then counts from the kill.
 """
 
@@ -47,15 +48,15 @@ def scene(table, a):
         f.write("".join(f"0.000\tC>S\t0\tr\t{m}\n" for m in lines)
                 + f"2.000\tC>S\t0\tr\t{stock_ready.READY}\n")
 
-    def words(out, more=()):
+    def words(out):
         return ([os.path.abspath(os.path.join(a.bin, "openbc-replay.exe")),
                  "--join", f"127.0.0.1:{a.port}", "--in", table.path("said.tsv"),
                  "--out", table.path(out), "--from", "127.0.0.2", "--ready", "file"]
-                + list(more))
+                + (["--key", "38"] if a.key == "same" else []))
     env = dict(os.environ, __COMPAT_LAYER="RunAsInvoker")
 
-    def client(out, more=()):
-        return subprocess.run(words(out, more), env=env, capture_output=True, text=True,
+    def client(out):
+        return subprocess.run(words(out), env=env, capture_output=True, text=True,
                               timeout=90)
 
     if a.end == "kill":
@@ -78,7 +79,7 @@ def scene(table, a):
             raise SystemExit(f"the first client did not get in: {first.stderr[-300:]}")
     time.sleep(a.after)
     began = time.time() - left
-    again = client("again.tsv", ["--key", "1234"] if a.key == "other" else [])
+    again = client("again.tsv")
     heard = first_heard(table.path("again.tsv"))
     table.found.update({
         "asked after the leaving (s)": round(began, 1),
@@ -95,7 +96,7 @@ def main():
     ap.add_argument("--server", choices=("ours", "stock"), required=True)
     ap.add_argument("--record", required=True)
     ap.add_argument("--after", type=float, required=True, help="seconds from leaving")
-    ap.add_argument("--key", choices=("usual", "other"), default="usual")
+    ap.add_argument("--key", choices=("own", "same"), default="own")
     ap.add_argument("--end", choices=("leave", "kill"), default="leave")
     ap.add_argument("--out", required=True)
     ap.add_argument("--port", type=int, default=22101)

@@ -48,7 +48,8 @@ __attribute__((unused)) static int test_gaps = 0;
 } while(0)
 
 /* OPENBC_TEST_PART=k/n runs every n-th case, from the k-th: the n parts together
- * run each case once, and may run side by side. A part that runs nothing fails. */
+ * run each case once, and may run side by side. A part that runs nothing fails. Only for
+ * suites that define TEST_CAN_SPLIT, as each of their cases sets up what it needs. */
 static int test_part = 1, test_parts = 1, test_seen = 0;
 
 __attribute__((unused)) static void test_read_part(void)
@@ -61,6 +62,18 @@ __attribute__((unused)) static void test_read_part(void)
         printf("FAIL: OPENBC_TEST_PART is k/n with 1 <= k <= n, not \"%s\"\n", part);
         exit(1);
     }
+#ifndef TEST_CAN_SPLIT
+    if (test_parts > 1) {
+        printf("FAIL: the cases of this suite lean on each other, it runs in one piece\n");
+        exit(1);
+    }
+#endif
+}
+
+/* This part's own port for a suite's port, so that parts side by side do not meet. */
+__attribute__((unused)) static int test_part_port(int port)
+{
+    return port + 300 * (test_part - 1);
 }
 
 /* Goes into the name of every file a case writes, so that parts side by side

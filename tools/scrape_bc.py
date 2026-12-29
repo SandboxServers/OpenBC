@@ -283,10 +283,23 @@ def number_parts(entries, parts):
         number_parts(entry.get("children", []), parts)
 
 
+def registered_only(text):
+    """The script without what it sets on properties the ship never takes: a ship has
+    only those its LoadPropertySet looks up, and a script may create more."""
+    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
+                                text.partition("def LoadPropertySet")[2]))
+    created = re.findall(r'^(\w+)\s*=\s*App\.\w+_Create\s*\(\s*"([^"]+)"\s*\)', text, re.M)
+    unused = {var for var, name in created if name not in registered}
+    unused -= {var for var, name in created if name in registered}
+    for var in unused:
+        text = re.sub(rf"^{var}\b.*$", "", text, flags=re.M)
+    return text
+
+
 def scrape_hardpoint(filepath):
     """Parse a single hardpoint .py file and extract all subsystems."""
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-        text = f.read()
+        text = registered_only(f.read())
 
     subsystems = []
     name_to_prop = {}   # prop_name -> subsys dict (for serialization list building)
@@ -335,18 +348,10 @@ def scrape_hardpoint(filepath):
         re.MULTILINE
     )
 
-    # A ship has only the properties its LoadPropertySet looks up; a script may
-    # create more (the shuttle's has a second repair system).
-    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
-                                text.partition("def LoadPropertySet")[2]))
-
     for match in create_re.finditer(text):
         var_name = match.group(1)
         prop_type = match.group(2)
         prop_name = match.group(3)
-        if prop_name not in registered:
-            continue
-
         if prop_type not in PROP_TYPES:
             continue
 

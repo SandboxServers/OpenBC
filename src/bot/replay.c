@@ -50,7 +50,7 @@ static double   g_now;
 static FILE    *g_out;
 static bot_answers_t g_answers;     /* for all, if any were given */
 static u8       g_from[4];
-static u32 g_key;               /* the connect key of --key, 0 = the one games say */
+static u32 g_key;               /* the connect key of --key, 0 = one for each client */
 static bool     g_ready_from_file;
 
 static void sleep_ms(int ms)
@@ -207,7 +207,7 @@ int main(int argc, char **argv)
                 p->net.on_message = on_message;
                 p->net.ctx = p;
                 p->net.hold_ready = g_ready_from_file;
-                p->net.connect_key = g_key;
+                p->net.say_key = g_key;
                 p->open = true;
                 if (!bot_client_open(&p->net, &host)) p->net.state = BOT_CLOSED;
             }

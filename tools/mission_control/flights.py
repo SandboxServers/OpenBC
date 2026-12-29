@@ -42,8 +42,15 @@ def number(path, default=0):
         return default
 
 
+def began(folder):
+    """When a recording's folder was made, None where Python is not told, as on Linux: the
+    files in it are written to until the end, so none of them says when it began."""
+    s = os.stat(folder)
+    return getattr(s, 'st_birthtime', s.st_ctime if os.name == 'nt' else None)
+
+
 class Recordings:
-    """Every fight that has ended: folder -> (end, seconds, failed)."""
+    """Every fight that has ended: folder -> (end, seconds or None, failed)."""
 
     def __init__(self, config):
         self.config, self.ends = config, {}
@@ -59,7 +66,8 @@ class Recordings:
                         now[d] = self.ends[d]
                         continue
                     text = read_text(f)
-                    now[d] = (end, max(0.0, end - os.path.getctime(d)), 'Traceback' in text or 'Error:' in text)
+                    start = began(d)
+                    now[d] = (end, None if start is None else max(0.0, end - start), 'Traceback' in text or 'Error:' in text)
                 except OSError:
                     pass
         self.ends = now
@@ -71,7 +79,7 @@ def typical(ends):
     t = {}
     for d, (end, sec, bad) in ends.items():
         m = re.match(r'[A-Za-z_]*\d+[a-z]*-([a-z0-9]+)-(stock|ours)\b', os.path.basename(d))
-        if m and not bad and 15 < sec < 3600:
+        if m and not bad and sec is not None and 15 < sec < 3600:
             t.setdefault(m.groups(), []).append((end, sec))
     return {k: statistics.median(s for _, s in sorted(v)[-9:]) for k, v in t.items()}
 
