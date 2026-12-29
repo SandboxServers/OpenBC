@@ -1,11 +1,13 @@
-#include "pyint.h"
+#include "script_compiler.h"
 
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Python 1.5 source to the code its own compiler makes, in one pass, as that one does.
+/* For the tests, whose scripts are written as source. It never goes into the server, which
+ * takes compiled files only: a source is a stranger's file too, and one more way in.
+ * Python 1.5 source to the code its own compiler makes, in one pass, as that one does.
  * After an error `bad` is set and everything returns; the caller sees the exception. */
 
 enum { T_END, T_NEWLINE, T_INDENT, T_DEDENT, T_NAME, T_NUMBER, T_STRING, T_OP };

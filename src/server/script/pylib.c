@@ -611,16 +611,17 @@ FN(b_import)
 
 #define PY_PATH 448
 
-static bool a_module_name(const char *s)
+/* Files are asked for by it. A mod may have a space or a dash in one: "Photon 1". */
+bool pyi_is_name(const char *s)
 {
     size_t len = strlen(s);
     if (!len || len > 200 || s[0] == '.' || s[len - 1] == '.' || strstr(s, "..")) return false;
-    for (; *s; s++) if (!isalnum((unsigned char)*s) && *s != '_' && *s != '.') return false;
+    for (; *s; s++) if (!isalnum((unsigned char)*s) && !strchr("_. -", *s)) return false;
     return true;
 }
 
-/* One file, compiled or as source. As the game: the compiled one only if it was made from
- * the source as it is, or if there is no source. */
+/* One file. As the game: the compiled one only if it was made from the source as it is, or
+ * if there is no source. */
 static py_code *code_of(py_vm *vm, const char *path, char *found, size_t room)
 {
     char compiled[PY_PATH];
@@ -655,7 +656,10 @@ static py_code *code_of(py_vm *vm, const char *path, char *found, size_t room)
         snprintf(found, room, "%s", compiled);
         return pyi_unmarshal(vm, text[1]->s, text[1]->len);
     }
-    return pyi_compile(vm, text[0]->s, text[0]->len, found);
+    if (vm->compile) return vm->compile(vm, text[0]->s, text[0]->len, found);
+    py_raise(vm, "ImportError", "%.200s has no compiled file made from it: the game makes "
+             "one when it uses the script", found);
+    return NULL;
 }
 
 static py_val run_module(py_vm *vm, py_val module, py_code *code)
@@ -723,7 +727,7 @@ static py_val chain(py_vm *vm, const char *package, const char *name, bool last)
 py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last)
 {
     char package[220] = "";
-    if (!a_module_name(name)) return py_raise(vm, "ImportError", "not a module's name: %.100s", name);
+    if (!pyi_is_name(name)) return py_raise(vm, "ImportError", "not a module's name: %.100s", name);
     if (vm->depth >= PY_DEPTH - 20) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
     vm->depth += 3;                                     /* a file in a file costs more */
     if (from) {

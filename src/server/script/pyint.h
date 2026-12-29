@@ -53,6 +53,9 @@ struct py_vm {
     char error[1024];
     jmp_buf out;                                /* of the call from outside */
     bool inside;
+    /* Makes code of a source; NULL in the server, which takes compiled files only. The
+     * tests have one, for the scripts they are written with. */
+    py_code *(*compile)(py_vm *vm, const char *source, size_t len, const char *file);
 };
 
 #define NUL  ((py_val){ .kind = PY_NULL })
@@ -108,10 +111,10 @@ void   pyi_builtins(py_vm *vm);
 py_val pyi_type_attr(py_vm *vm, py_val of, const char *name);   /* of lists and dicts */
 py_val pyi_format(py_vm *vm, py_val fmt, py_val args);
 py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last);
+bool   pyi_is_name(const char *s);                      /* that a module can have */
 
-/* pyread.c and pycompile.c. NULL: raised. */
+/* pyread.c. NULL: raised. */
 bool     pyi_check(const py_code *c, int *stack);       /* the whole of it, before it runs */
 py_code *pyi_unmarshal(py_vm *vm, const char *data, size_t len);
-py_code *pyi_compile(py_vm *vm, const char *source, size_t len, const char *file);
 
 #endif

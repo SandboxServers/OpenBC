@@ -1,11 +1,24 @@
 /* The script runner: what scripts mean, what they cannot do, and what broken or hostile
  * files do to it (nothing). All scripts here are our own.
  *
- *   OPENBC_FUZZ=1000000 OPENBC_FUZZ_SEED=7 build/tests/test_script     more broken files */
+ *   OPENBC_FUZZ=1000000 OPENBC_FUZZ_SEED=7 build/tests/test_script     more broken files
+ *   OPENBC_FUZZ_SCRIPTS=folder OPENBC_FUZZ_NAMES=file ...              from real ones too:
+ *       a game's scripts folder on this machine, and the modules in it to break, a line each */
 #include "test_util.h"
-#include "server/script/pyint.h"
+#include "script_compiler.h"
+#include "server/script/script_files.h"
 
 #include <math.h>
+#ifdef _WIN32
+#  include <direct.h>
+#  define MAKE_DIR(p) _mkdir(p)
+#  define DROP_DIR(p) _rmdir(p)
+#else
+#  include <sys/stat.h>
+#  include <unistd.h>
+#  define MAKE_DIR(p) mkdir(p, 0755)
+#  define DROP_DIR(p) rmdir(p)
+#endif
 
 typedef struct { const char *path, *text; size_t len; u32 when; } file;
 static file g_files[24];
@@ -29,6 +42,22 @@ static char *read_file(void *ctx, const char *path, size_t *len, u32 *when)
             return copy(g_files[i].text, *len);
         }
     return NULL;
+}
+
+static const char *g_folder;                    /* of real scripts, only when asked for */
+static char *real_file(void *ctx, const char *path, size_t *len, u32 *when)
+{
+    char *own = read_file(ctx, path, len, when), name[600];
+    size_t n = strlen(path);
+    if (own || !g_folder || n < 4 || strcmp(path + n - 4, ".pyc")) return own;
+    snprintf(name, sizeof(name), "%s/%s", g_folder, path);
+    FILE *f = fopen(name, "rb");
+    if (!f) return NULL;
+    char *text = malloc(400000);
+    *len = text ? fread(text, 1, 400000, f) : 0;
+    *when = 1;
+    fclose(f);
+    return text;
 }
 
 static char *list_files(void *ctx, const char *path)
@@ -55,7 +84,9 @@ static py_vm *fresh(u32 steps, size_t memory)
 {
     py_host h = { .read = read_file, .list = list_files, .say = say, .steps = steps, .memory = memory };
     g_said[0] = '\0';
-    return py_new(&h);
+    py_vm *vm = py_new(&h);
+    vm->compile = pyi_compile;
+    return vm;
 }
 
 /* What repr(r) is after the script has run, or its error. */
@@ -296,6 +327,234 @@ TEST(compiled_or_source)
     }
 }
 
+TEST(the_server_takes_no_source)
+{
+    static char made[2048];
+    size_t len = compiled("r = 1\n", 1, made, sizeof(made));
+    for (int with = 0; with < 3; with++) {      /* source alone; a newer one; the one it is of */
+        g_file_count = 0;
+        has("main.py", "r = 2\n");
+        g_files[0].when = with == 1 ? 2 : 1;
+        if (with) g_files[g_file_count++] = (file){ "main.pyc", made, len, 9 };
+        py_vm *vm = fresh(0, 0);
+        vm->compile = NULL;
+        py_val m;
+        ASSERT_EQ((int)py_import(vm, "main", &m), (int)(with == 2));
+        ASSERT(with == 2 || strstr(py_error(vm), "main.py has no compiled file made from it"));
+        py_free(vm);
+    }
+}
+
+/* --- which files are run --- */
+
+#define GAME "test_script_game"
+#define LIST "test_script_known.txt"
+
+typedef struct { const char *path; char text[2048]; size_t len; bool there, listed; } on_disk;
+static on_disk g_disk[8];
+static char g_why[600];
+
+static on_disk *disk(const char *path)
+{
+    for (int i = 0; i < 8; i++)
+        if (g_disk[i].path && !strcmp(g_disk[i].path, path)) return &g_disk[i];
+    for (int i = 0; i < 8; i++)
+        if (!g_disk[i].path) { g_disk[i].path = path; g_disk[i].there = true; return &g_disk[i]; }
+    return NULL;
+}
+static void write_out(const char *path, const char *text, size_t len)
+{
+    char full[200];
+    snprintf(full, sizeof(full), "%s%s%s", strcmp(path, LIST) ? GAME : "", strcmp(path, LIST) ? "/" : "", path);
+    FILE *f = fopen(full, "wb");
+    if (f) { fwrite(text, 1, len, f); fclose(f); }
+}
+
+/* main imports pack.one, that one its neighbour two, and main has its source beside it. */
+static void a_game(void)
+{
+    static const struct { const char *path, *text; } PARTS[] = {
+        { "main.pyc", "import App\nimport pack.one\ndef go():\n\timport late\n\treturn late.v + pack.one.v\n" },
+        { "pack/__init__.pyc", "\n" }, { "pack/one.pyc", "import two\nv = two.v\n" },
+        { "pack/two.pyc", "v = 40\n" }, { "late.pyc", "v = 2\n" },
+    };
+    memset(g_disk, 0, sizeof(g_disk));
+    for (int i = 0; i < 5; i++) {
+        on_disk *d = disk(PARTS[i].path);
+        d->len = compiled(PARTS[i].text, 7, d->text, sizeof(d->text));
+        d->listed = true;
+    }
+    on_disk *d = disk("main.py");
+    d->len = (size_t)snprintf(d->text, sizeof(d->text), "%s", PARTS[0].text);
+    d->listed = true;
+}
+
+/* The list of those of g_disk that are on it, as they are now. */
+static void a_list(char *text, size_t room)
+{
+    char hash[65];
+    size_t n = (size_t)snprintf(text, room, "Scripts known to us\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n");
+    for (int i = 0; i < 8; i++) {
+        if (!g_disk[i].path || !g_disk[i].listed) continue;
+        char all[2048];
+        memcpy(all, g_disk[i].text, g_disk[i].len);
+        if (strstr(g_disk[i].path, ".pyc")) memset(all + 4, 0, 4);
+        script_sha256(all, g_disk[i].len, hash);
+        n += (size_t)snprintf(text + n, room - n, "file\t%s\t%u\t%s\n", hash, (unsigned)g_disk[i].len, g_disk[i].path);
+    }
+    script_sha256(text, n, hash);
+    snprintf(text + n, room - n, "end\t%s\n", hash);
+}
+
+/* What go() gives with the files as they are, 0: it did not start and g_why says why. */
+static int go(bool any, int *unknown)
+{
+    const char *const START[] = { "main", "pack.Pebble 1" };
+    const int starts = g_disk[6].path && !strcmp(g_disk[6].path, "pack/Pebble 1.pyc") ? 2 : 1;
+    MAKE_DIR(GAME);
+    MAKE_DIR(GAME "/pack");
+    for (int i = 0; i < 8; i++)
+        if (g_disk[i].path && g_disk[i].there) write_out(g_disk[i].path, g_disk[i].text, g_disk[i].len);
+    script_files *f = script_files_open(GAME, LIST, START, starts, any, g_why, sizeof(g_why));
+    for (int i = 0; i < 8; i++) {               /* gone, or changed, once the server runs */
+        char full[200];
+        if (!g_disk[i].path) continue;
+        snprintf(full, sizeof(full), GAME "/%s", g_disk[i].path);
+        remove(full);
+    }
+    DROP_DIR(GAME "/pack");
+    DROP_DIR(GAME);
+    if (!f) return 0;
+    if (unknown) *unknown = script_files_unknown(f);
+    py_host h = { 0 };
+    script_files_host(f, &h);
+    py_vm *vm = py_new(&h);
+    py_module(vm, "App", NULL);
+    py_val m, g, r = NUL;
+    int gave = -1;
+    if (py_import(vm, "main", &m) && py_get(vm, m, "go", &g) && py_call(vm, g, NULL, 0, &r)) gave = (int)r.u.i;
+    else snprintf(g_why, sizeof(g_why), "%s", py_error(vm));
+    py_free(vm);
+    script_files_close(f);
+    return gave;
+}
+
+static void start_over(void)
+{
+    static char list[4096];
+    a_game();
+    a_list(list, sizeof(list));
+    write_out(LIST, list, strlen(list));
+}
+
+TEST(hashes)
+{
+    char hex[65], many[200];
+    script_sha256("abc", 3, hex);
+    ASSERT(!strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    script_sha256("", 0, hex);
+    ASSERT(!strcmp(hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+    script_sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", 56, hex);
+    ASSERT(!strcmp(hex, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"));
+    memset(many, 'a', sizeof(many));
+    script_sha256(many, 200, hex);
+    ASSERT(!strcmp(hex, "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"));
+}
+
+TEST(known_files_are_run_and_no_others)
+{
+    int unknown = -1;
+    start_over();
+    ASSERT_EQ_INT(go(false, &unknown), 42);
+    ASSERT_EQ_INT(unknown, 0);
+
+    /* Any byte of any file, but for the four of the time stamp */
+    for (int i = 0; i < 6; i++) {
+        bool made = strstr(g_disk[i].path, ".pyc") != NULL;
+        for (size_t at = 0; at < g_disk[i].len; at += at < 12 ? 1 : 7) {
+            g_disk[i].text[at] ^= 1;
+            int gave = go(false, NULL);
+            g_disk[i].text[at] ^= 1;
+            ASSERT_EQ_INT(gave, made && at >= 4 && at < 8 ? 42 : 0);
+            ASSERT(gave || (strstr(g_why, g_disk[i].path) && strstr(g_why, "is changed") && strstr(g_why, "Pebbles 1.0")));
+        }
+    }
+    g_disk[0].len--;                            /* cut short */
+    ASSERT_EQ_INT(go(false, NULL), 0);
+}
+
+TEST(a_file_put_beside_the_known_ones_is_not_run)
+{
+    start_over();                               /* found before late.pyc, by who is in pack */
+    on_disk *d = disk("pack/App.pyc");
+    d->len = compiled("v = 1\n", 7, d->text, sizeof(d->text));
+    ASSERT_EQ_INT(go(false, NULL), 42);         /* nobody asks for it: it is not even read */
+    d->path = "pack/two.py";
+    d->len = (size_t)snprintf(d->text, sizeof(d->text), "v = 1\n");
+    ASSERT_EQ_INT(go(false, NULL), 0);
+    ASSERT(strstr(g_why, "pack/two.py is not a known one") && strstr(g_why, "--allow-unknown-scripts"));
+    start_over();
+    disk("late.pyc")->there = false;            /* one that is asked for only later */
+    ASSERT_EQ_INT(go(false, NULL), -1);
+    ASSERT(strstr(g_why, "No module named late"));
+}
+
+/* As mods name their projectiles; nothing but the list of projectiles speaks of it. */
+TEST(a_script_can_have_a_space_in_its_name)
+{
+    static char list[4096];
+    a_game();
+    on_disk *d = disk("pack/Pebble 1.pyc");
+    ASSERT(d == &g_disk[6]);
+    d->len = compiled("v = 60\n", 7, d->text, sizeof(d->text));
+    d->listed = true;
+    d = disk("main.pyc");
+    d->len = compiled("def go():\n\tm = __import__('pack.Pebble 1')\n\treturn m.v\n", 7, d->text, sizeof(d->text));
+    a_list(list, sizeof(list));
+    write_out(LIST, list, strlen(list));
+    ASSERT_EQ_INT(go(false, NULL), 60);
+}
+
+TEST(unknown_files_are_run_only_when_asked_for)
+{
+    int unknown = -1;
+    start_over();
+    on_disk *d = disk("late.pyc");
+    d->len = compiled("v = 3\n", 7, d->text, sizeof(d->text));
+    ASSERT_EQ_INT(go(false, NULL), 0);
+    ASSERT_EQ_INT(go(true, &unknown), 43);
+    ASSERT_EQ_INT(unknown, 1);
+}
+
+TEST(a_source_without_its_compiled_file_is_not_run)
+{
+    start_over();
+    disk("main.pyc")->there = false;
+    ASSERT_EQ_INT(go(false, NULL), 0);
+    ASSERT(strstr(g_why, "main.py has no compiled file yet"));
+    ASSERT_EQ_INT(go(true, NULL), 0);
+}
+
+TEST(a_damaged_list_is_not_used)
+{
+    static char list[4096];
+    start_over();
+    a_list(list, sizeof(list));
+    size_t n = strlen(list);
+    for (size_t at = 0; at < n; at += 9) {
+        list[at] ^= 1;
+        write_out(LIST, list, n);
+        list[at] ^= 1;
+        ASSERT_EQ_INT(go(true, NULL), 0);
+        ASSERT(strstr(g_why, "list of known scripts"));
+    }
+    write_out(LIST, list, n / 2);
+    ASSERT_EQ_INT(go(true, NULL), 0);
+    remove(LIST);
+    ASSERT_EQ_INT(go(true, NULL), 0);
+    ASSERT(strstr(g_why, "There is no list"));
+}
+
 /* --- limits --- */
 
 static int stops(const char *text, const char *want, u32 most_steps)
@@ -511,11 +770,140 @@ static void run_unchecked(py_vm *vm, const u8 *code, u32 len)
     vm->inside = false;
 }
 
+/* A file made up from nothing but the kinds of things there are in one. */
+static void made_up(raw *w, int deep)
+{
+    static const char KINDS[] = "Nilfs(sis([{c0.xT";
+    char kind = deep > 5 ? "Nis"[any(3)] : !deep ? 'c' : KINDS[any(sizeof(KINDS) - 1)];
+    put(w, (u8)kind, 1);
+    switch (kind) {
+    case 'i': put(w, any(3) ? any(9) : any(0xffffffffu), 4); break;
+    case 'l': put(w, any(4), 4); put(w, any(65536), 4); break;
+    case 'f': put(w, any(6), 1); put(w, 0x31312e31u + any(3), 4); break;
+    case 's': {
+        static const char *const NAME[] = { "x", "len", "a", "range", "__init__", "append", "" };
+        const char *s = NAME[any(7)];
+        put(w, any(40) ? (u32)strlen(s) : any(0xffffffffu), 4);
+        while (*s) put(w, (u8)*s++, 1);
+        break;
+    }
+    case '(': case '[': {
+        u32 n = any(6);
+        put(w, any(40) ? n : any(0xffffffffu), 4);
+        while (n--) made_up(w, deep + 1);
+        break;
+    }
+    case '{': for (u32 n = any(4) * 2; n; n--) made_up(w, deep + 1); put(w, '0', 1); break;
+    case 'c': {
+        put(w, any(3), 2); put(w, any(5), 2); put(w, any(20), 2); put(w, any(16), 2);
+        u32 n = any(120);
+        put(w, 's', 1);
+        put(w, n, 4);
+        while (n--) put(w, any(3) ? any(6) : any(144), 1);
+        for (int part = 0; part < 3; part++) {                  /* values, names, variables */
+            u32 k = any(6);
+            put(w, '(', 1);
+            put(w, k, 4);
+            while (k--) if (part && any(30)) put_text(w, any(2) ? "len" : "x", any(2)); else made_up(w, deep + 1);
+        }
+        put_text(w, "f", 1); put_text(w, "g", 1); put(w, 1, 2); put_text(w, "", 0);
+        break;
+    }
+    default: break;
+    }
+}
+
+static void damage(u8 *b, size_t n, u32 times)
+{
+    for (; times && n > 20; times--) {
+        size_t at = 8 + any((u32)n - 8), from = 8 + any((u32)n - 8), len = any(9);
+        switch (any(4)) {
+        case 0: b[at] = (u8)any(256); break;
+        case 1: b[at] ^= (u8)(1u << any(8)); break;
+        case 2: b[at] = (u8)any(144); break;
+        default: if (from + len < n && at + len < n) memmove(b + at, b + from, len);
+        }
+    }
+}
+
+/* The game as a broken script finds it: whatever is asked for is there and gives something. */
+static py_val whatever(py_vm *vm);
+static py_val gives(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)self;
+    return n && !any(8) ? arg[any((u32)n)] : whatever(vm);
+}
+static py_val any_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)name;
+    return any(200) ? py_native(vm, "gives", gives, self) : whatever(vm);
+}
+static const py_type ANY = { "Any", any_attr };
+static py_val whatever(py_vm *vm)
+{
+    switch (any(8)) {
+    case 0: return NONE;
+    case 1: return py_int((i32)any(5));
+    case 2: return py_int((i32)any(0xffffffffu));
+    case 3: return py_float(any(1000) / 7.0);
+    case 4: return py_str(vm, any(2) ? "Hull" : "");
+    default: return py_host_obj(vm, &ANY, (i32)any(9), 0);
+    }
+}
+
+/* One of a real game's scripts, broken, and a few of its functions called. */
+static void one_real_file(char names[][120], int count)
+{
+    static char path[160], broken[400000];
+    const char *name = names[any((u32)count)];
+    size_t n = 0;
+    u32 when;
+    g_file_count = 0;
+    snprintf(path, sizeof(path), "%s.pyc", name);
+    for (char *p = path; p < path + strlen(name); p++) if (*p == '.') *p = '/';
+    char *text = real_file(NULL, path, &n, &when);
+    if (!text) { printf("no %s\n", path); return; }
+    memcpy(broken, text, n);
+    free(text);
+    damage((u8 *)broken, n, any(12));
+    g_files[g_file_count++] = (file){ path, broken, n, 1 };
+
+    py_host h = { .read = real_file, .list = list_files, .say = say, .steps = 20000, .memory = 6 * 1024 * 1024 };
+    g_said[0] = '\0';
+    py_vm *vm = py_new(&h);
+    py_module(vm, "App", &ANY);
+    py_val m, f;
+    if (!py_import(vm, name, &m)) {
+        if (py_steps(vm) > 20) g_failed++; else g_refused++;
+        py_free(vm);
+        return;
+    }
+    static char called[60][80];
+    int args[60], k = 0;
+    py_dict *d = MOD(m)->dict;
+    for (int i = 0; i < d->used && k < 60; i++)
+        if (d->e[i].key.kind == PY_STR && d->e[i].value.kind == PY_FUNC) {
+            snprintf(called[k], sizeof(called[k]), "%s", py_text(d->e[i].key));
+            args[k++] = FUNC(d->e[i].value)->code->args;
+        }
+    py_keep(vm, "module", m);
+    bool good = true;
+    for (int c = 0; k && c < 4; c++) {
+        int which = (int)any((u32)k), given = args[which] < 8 ? args[which] : 8;
+        py_val arg[8], r;
+        for (int i = 0; i < given; i++) arg[i] = whatever(vm);
+        for (int i = 0; i < given; i++) if (arg[i].kind == PY_STR || arg[i].kind == PY_HOST) py_keep(vm, called[i], arg[i]);
+        if (py_get(vm, m, called[which], &f)) good &= py_call(vm, f, arg, given, &r);
+    }
+    if (good) g_ran++; else g_failed++;
+    py_free(vm);
+}
+
 static void one_broken_file(const raw *good, int seeds)
 {
     static raw w;
     static char text[2048];
-    int which = (int)any((u32)seeds), kind = (int)any(4);
+    int which = (int)any((u32)seeds), kind = (int)any(5);
     g_file_count = 0;
     if (kind == 3) {                            /* source */
         size_t n = strlen(SEEDS[which]);
@@ -529,20 +917,15 @@ static void one_broken_file(const raw *good, int seeds)
             }
         }
         has("main.py", text);
+    } else if (kind == 4) {
+        w.n = 0;
+        put(&w, 0x0a0d4e99u, 4);
+        put(&w, 1, 4);
+        made_up(&w, 0);
+        g_files[g_file_count++] = (file){ "main.pyc", (const char *)w.b, w.n, 1 };
     } else {
         w = good[which];
-        for (u32 k = 1 + any(kind ? 4 : 30); k; k--) {
-            size_t at = 8 + any((u32)w.n - 8);
-            switch (any(4)) {
-            case 0: w.b[at] = (u8)any(256); break;
-            case 1: w.b[at] ^= (u8)(1u << any(8)); break;
-            case 2: w.b[at] = (u8)any(144); break;
-            default: {
-                size_t from = 8 + any((u32)w.n - 8), len = any(9);
-                if (from + len < w.n && at + len < w.n) memmove(w.b + at, w.b + from, len);
-            }
-            }
-        }
+        damage(w.b, w.n, 1 + any(kind ? 4 : 30));
         g_files[g_file_count++] = (file){ "main.pyc", (const char *)w.b, w.n - (any(20) ? 0 : any(40)), 1 };
     }
     py_vm *vm = fresh(4000, 1024 * 1024);
@@ -579,9 +962,21 @@ TEST(broken_files_do_no_harm)
         py_free(vm);
         ASSERT(ran);
     }
-    for (long i = 0; i < count; i++) one_broken_file(good, seeds);
+    static char names[6000][120];
+    int real = 0;
+    const char *list = getenv("OPENBC_FUZZ_NAMES");
+    FILE *f = list ? fopen(list, "r") : NULL;
+    g_folder = getenv("OPENBC_FUZZ_SCRIPTS");
+    while (f && real < 6000 && fgets(names[real], sizeof(names[real]), f)) {
+        names[real][strcspn(names[real], "\r\n")] = '\0';
+        if (names[real][0]) real++;
+    }
+    if (f) fclose(f);
+    ASSERT(!list || (real && g_folder));
+    for (long i = 0; i < count; i++)
+        if (real && any(4)) one_real_file(names, real); else one_broken_file(good, seeds);
     printf("(%ld files, %d ran, %d failed, %d refused) ", count, g_ran, g_failed, g_refused);
-    ASSERT(g_ran > count / 100 && g_refused > count / 100);
+    ASSERT(real || (g_ran > count / 100 && g_refused > count / 100));
 }
 
 TEST_MAIN_BEGIN()
@@ -593,6 +988,14 @@ TEST_MAIN_BEGIN()
     RUN(the_rest_of_the_library);
     RUN(modules);
     RUN(compiled_or_source);
+    RUN(the_server_takes_no_source);
+    RUN(hashes);
+    RUN(known_files_are_run_and_no_others);
+    RUN(a_file_put_beside_the_known_ones_is_not_run);
+    RUN(a_script_can_have_a_space_in_its_name);
+    RUN(unknown_files_are_run_only_when_asked_for);
+    RUN(a_source_without_its_compiled_file_is_not_run);
+    RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);
     RUN(memory_is_given_back);
     RUN(things_of_the_host);
