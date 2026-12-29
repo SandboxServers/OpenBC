@@ -93,12 +93,13 @@ def blind(git, ref, out):
     defined = json.loads(git.run('show', f'{ref}:docs/validation/scenes.json'))
     grader = git.run('show', f'{ref}:tools/stock_controls.py').decode('utf-8', 'replace')
     rows = {d['dimension']: d['rows'] for d in out}
-    never = [r['value'] for r in rows['ship'] if not r['stock'] and not r['ours']]
+    never = [r['value'] for r in rows['ship'] if not r['stock'] and not r['ours']
+             and r['value'] != 'FedStarbase']     # nobody flies the starbase: it is not on the ship menu
     most = max((int(r['value']) for r in rows['players'] if r['stock'] or r['ours']), default=0)
     nothing, words = checks_nothing(defined), unread_words(defined, grader)
     found = []
     if never:
-        found.append((f'{len(never)} ships a player can pick were never in a lab scene', ', '.join(never)))
+        found.append((f'Ships a player can pick that were never in a lab scene: {len(never)}', ', '.join(never)))
     if most < 16:
         found.append((f'No scene has had more than {most} players, of 16', 'Long sessions are not counted here.'))
     found.append(('Nothing seen or heard is compared', 'Beams, torpedoes in flight, explosions, hit effects, sounds, the HUD.'))
