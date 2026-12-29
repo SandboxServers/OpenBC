@@ -693,3 +693,16 @@ If you run a server on a busy Windows machine: when it stops, it no longer loses
 > The night watch compared 79 scenes with the original. 50 matched. Six came out different, and in two of those the culprit was our own test. It's humbling to put the exam on trial and find it guilty.
 
 > Known and still open: phasers here fire from the middle of their arc, not from the point that faces the target. We found it while testing this one, and the fix comes next. And a ship that's rammed and then shot at is still lost later here: in 9 of 12 fights with this change, against 3 of 12 on the original.
+
+## pr 246 | open | 2026-12-29T17:21Z | Shields linger
+= Phaser beams start at the point of the bank that faces the target, and a cloaking ship's shields hold for a moment longer.
+
+Look closely the next time you fire. A phaser bank is a long strip, and the beam should leave it at the spot nearest your target. Ours always left from the middle, like a gunner who refuses to walk. The gunner now walks. How hard a phaser hits depends on the distance, so the damage changes a little with it.
+
+Then there's the oldest trick in the book: catch them as they cloak. Until now the shields were gone the instant somebody touched the switch. As we read the original, the shield generator works in beats, and weapons only notice at the next one. So shields that go down, by cloaking, at green alert or by hand, hold for a moment, never more than about two thirds of a second. Shields that come up need that moment as well. Raise them early.
+
+The computer pilots had a rough week. Some would bump into another ship on a busy PC and grind against it until nothing was left. Some reached the starbase and just hung there without firing a shot, like tourists. And now and then one could appear inside the station. All three are cured. They let go, they attack, and they arrive outside.
+
+> The cloak and shield part is built, not yet confirmed. 24 comparison flights against the original are out as we write this. If they come back with a different story, so will this entry.
+
+> Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.
