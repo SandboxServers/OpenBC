@@ -48,7 +48,7 @@ def main():
               rows[0]["server"] == "ours"),
     ]
     with tempfile.TemporaryDirectory() as folder:
-        game = stock_lab.Stock.__new__(stock_lab.Stock)
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
         game.folder = os.path.join(folder, "game")
         os.mkdir(game.folder)
         with open(os.path.join(game.folder, "steps.log"), "w") as f:
