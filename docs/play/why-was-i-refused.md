@@ -68,4 +68,6 @@ Your game finds nothing, or gives up after a while.
 - [Join a server](join-a-server.md)
 - [Compatibility](compatibility.md)
 
+Got in, but nobody can see you? See [My friend can't see my ship](friend-cant-see-my-ship.md).
+
 *Applies to the main branch. There are no releases yet.*

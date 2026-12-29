@@ -26,7 +26,9 @@ nothing to install.
 
 ## Check that it works
 
-You're in when you can choose a ship and see it appear. Other players who are flying appear too.
+Seeing your own ship isn't enough: your game shows it before the server has accepted it. You're in when another
+player can see it too. Ask them to target you, read back your ship's class and watch you turn. Then do the same for
+them. If either ship is missing, see [My friend can't see my ship](friend-cant-see-my-ship.md).
 
 ## Leave and come back
 

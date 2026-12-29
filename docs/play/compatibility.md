@@ -42,6 +42,7 @@ Playing with mods hasn't been tested. With the standard setup, this is what happ
 | You added extra files | You're let in. |
 | You changed files the server doesn't check, such as other scripts | The file check lets you in. |
 | Your ship's figures differ from the server's | You're removed when you fly. |
+| Your ship has a system the server's copy of that ship doesn't | The server refuses the ship. You stay connected and can still see it, but nobody else does. |
 | A mod sends messages of its own | The server doesn't pass on messages it doesn't know. |
 
 A host can give the server its own file fingerprints and ship data for a mod. That setup isn't tested either, and
