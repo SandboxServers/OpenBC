@@ -15,6 +15,7 @@
 #include "openbc/event_bus.h"
 #include "openbc/log.h"
 #include "server_updates.h"
+#include "server_probes.h"
 #include "server_tel.h"
 
 #include <stdio.h>
@@ -425,6 +426,7 @@ void bc_send_late_join_state(int peer_slot, bool listed)
         }
     }
 
+    bc_probes_tell(peer_slot);
     send_torpedoes(peer_slot);
     send_holes(peer_slot);
 }

@@ -11,6 +11,7 @@
 #include "openbc/server_state.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
+#include "server_probes.h"
 #include "server_updates.h"
 #include <string.h>
 #include <stdio.h>
@@ -29,6 +30,7 @@ static void one_ship(void)
         bc_reliable_clear(&g_peers.peers[i].system_out);
     }
     bc_forget_ship_numbers();
+    bc_probes_forget();
     memset(&g_peers, 0, sizeof(g_peers));
     memset(g_holes, 0, sizeof(g_holes));
     for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_forget_seat_wrecks(i);  /* of earlier tests */
@@ -786,6 +788,128 @@ TEST(a_client_cannot_touch_the_starbase)
     bc_reliable_clear(&g_peers.peers[2].reliable_out);
     p->has_ship = false;
     mission1();
+}
+
+/* A probe's create as the original's recorded games send it: the first player's, in
+ * Multi3. */
+static const char PROBE[] =
+    "02000880000021000040170000c842cdba8c457b9cbcb40000803fd2c060b3f20435b9000000a100000000"
+    "0000000750726f62652031064d756c746933ffffff64ffff64ffffffff64ffffffffffffff64";
+
+static int probe_bytes(u8 *out)
+{
+    int n = 0;
+    for (const char *s = PROBE; s[0] && s[1]; s += 2) {
+        unsigned byte;
+        if (sscanf(s, "%2x", &byte) != 1) return 0;
+        out[n++] = (u8)byte;
+    }
+    return n;
+}
+
+/* A first player with a ship, a second in the game and a third not yet ready. */
+static void probe_setup(void)
+{
+    one_ship();
+    g_game_ended = false;
+    g_system_index = 3;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    g_peers.peers[3].state = PEER_LOBBY;
+}
+
+TEST(a_probe_is_passed_on_and_told_to_who_joins)
+{
+    probe_setup();
+    u8 msg[256];
+    const int len = probe_bytes(msg);
+    ASSERT(len > 0);
+    bc_handle_payload(1, msg, len);
+    ASSERT_EQ(told_of(1, BC_OP_OBJ_CREATE), 0);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 1);
+    ASSERT_EQ(told_of(3, BC_OP_OBJ_CREATE), 1);
+    ASSERT_EQ(told_of(1, BC_OP_VERIFY_OBJECT), 1);
+    ASSERT_EQ(told_of(2, BC_OP_VERIFY_OBJECT), 1);
+    /* it is no ship of its player's */
+    ASSERT_EQ(g_peers.peers[1].ship.object_id, 0x3fffffff);
+    ASSERT_EQ(g_peers.peers[1].spawn_len, 0);
+    /* the same again is nothing new */
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_handle_payload(1, msg, len);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 0);
+    /* a later joiner, also after its launcher has gone */
+    g_peers.peers[1].has_ship = false;
+    g_peers.peers[1].state = PEER_EMPTY;
+    ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 1);
+    /* and who asks for it by number */
+    u8 ask[5] = { BC_OP_REQUEST_OBJ, msg[6], msg[7], msg[8], msg[9] };
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_handle_payload(2, ask, sizeof(ask));
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 1);
+    bc_probes_forget();
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+}
+
+/* What is not a launched probe stays dropped, as anything else a game would read wrongly. */
+TEST(only_a_probe_as_a_game_launches_it_is_passed_on)
+{
+    u8 real[256], msg[257];
+    const int len = probe_bytes(real);
+    static const struct { int at; u8 value; } wrong[] = {
+        { 1, 1 },           /* another player's number */
+        { 2, 0x09 },        /* not the class of a ship */
+        { 8, 0x04 },        /* a number of another player's range */
+        { 10, 5 },          /* a ship, not a probe */
+        { 14, 0x7f },       /* nowhere near */
+        { 26, 0x7f },       /* no turn */
+        { 39, 1 },          /* launched moving */
+        { 46, 0 },          /* no name */
+        { 46, 200 },        /* a name past the message's end */
+        { 48, 0 },          /* a name that ends early */
+        { 60, '4' },        /* another star system */
+        { 61, 0x00 },       /* a system damaged, or a byte out of place */
+    };
+    for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        probe_setup();
+        memcpy(msg, real, (size_t)len);
+        ASSERT(msg[wrong[i].at] != wrong[i].value);
+        msg[wrong[i].at] = wrong[i].value;
+        bc_handle_payload(1, msg, len);
+        ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 0);
+    }
+    probe_setup();
+    memcpy(msg, real, (size_t)len);
+    bc_handle_payload(1, msg, len - 1);
+    msg[len] = 0;
+    bc_handle_payload(1, msg, len + 1);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 0);
+    /* from a player with no ship to launch it, or one that is burning */
+    g_peers.peers[1].ship.alive = false;
+    bc_handle_payload(1, msg, len);
+    g_peers.peers[1].has_ship = false;
+    bc_handle_payload(1, msg, len);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 0);
+    ASSERT_EQ(g_peers.peers[1].spawn_len, 0);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+}
+
+/* The sensors of a ship carry ten. */
+TEST(a_ship_launches_no_more_probes_than_it_carries)
+{
+    probe_setup();
+    u8 msg[256];
+    const int len = probe_bytes(msg);
+    for (int i = 0; i < 12; i++) {
+        msg[6] = (u8)(0x21 + i);
+        bc_handle_payload(1, msg, len);
+    }
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 10);
+    bc_probes_new_ship(1);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    msg[6] = 0x60;
+    bc_handle_payload(1, msg, len);
+    ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE), 1);
+    bc_probes_forget();
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
 }
 
 /* The server's ship has no connection: no newcomer is given its place, however full the
@@ -2221,6 +2345,9 @@ TEST_MAIN_BEGIN()
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
     RUN(each_new_starbase_takes_a_number_of_its_own);
+    RUN(a_probe_is_passed_on_and_told_to_who_joins);
+    RUN(only_a_probe_as_a_game_launches_it_is_passed_on);
+    RUN(a_ship_launches_no_more_probes_than_it_carries);
     RUN(a_restart_takes_the_starbase_away);
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
     RUN(nothing_counts_while_the_starbase_burns);

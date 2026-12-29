@@ -5,6 +5,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "server_ships.h"
+#include "server_probes.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
 #include "openbc/opcodes.h"
@@ -2298,8 +2299,8 @@ static bool first_drop(int peer_slot, u8 opcode)
     return first;
 }
 
-/* A client announces its ship, with a header that can be read, and creates nothing else:
- * no stock client sent 0x02 in 129 recorded games. Anything else would be kept as its
+/* A client announces its ship, with a header that can be read, and besides it creates
+ * only probes, which bc_probe_takes() has seen to. Anything else would be kept as its
  * ship and passed on with none of the checks a ship gets. */
 static bool creates_unreadably(int peer_slot, const u8 *payload, int len)
 {
@@ -2487,6 +2488,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                   peer_slot, opcode);
         return;
     }
+    if (bc_probe_takes(peer_slot, payload, payload_len)) return;
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
     if (!bc_event_message_is_stock(payload, payload_len) ||
         !bc_message_is_whole(payload, payload_len)) {
@@ -3003,6 +3005,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
                 peer->class_index = cidx;
                 peer->has_ship = true;
+                bc_probes_new_ship(peer_slot);
                 peer->data_checksum_seen = 0;
                 bc_updates_new_ship(peer_slot);
                 memset(peer->last_fire_time, 0, sizeof(peer->last_fire_time));
@@ -3226,6 +3229,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_note_ship_held(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",
                      peer_slot, (unsigned)requested_id, owner_slot);
+        } else if (bc_probes_send(peer_slot, requested_id)) {
+            LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent probe",
+                     peer_slot, (unsigned)requested_id);
         } else {
             /* No answer: a 0x1D would only make the client ask again. */
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> not found",
