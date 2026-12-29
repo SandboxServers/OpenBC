@@ -47,7 +47,7 @@ def test_pages_hide_disk_paths_and_say_how_known():
 
 
 def test_a_commit_alone_changes_nothing():
-    old = [{'check': 'A-1', 'state': 'holds', 'commit': 'aaa', 'changes': ''}]
+    old = [{'check': 'A-1', 'state': 'holds', 'commit': 'aaa', 'changes': '', 'date': '2027-01-02'}]
     new = [dict(old[0], commit='bbb')]
     assert pages.kept_commit(old, new) is old
     assert pages.kept_commit(old, [dict(new[0], state='old')])[0]['commit'] == 'bbb'
@@ -70,6 +70,14 @@ def test_missing_lab(tmp=os.path.join(os.path.dirname(os.path.abspath(__file__))
     assert 'renewals.tsv' in pages.missing(tmp)
 
 
+def test_release_names_the_commit_it_was_asked_about():
+    held = {'A-1': {'state': 'holds', 'commit': 'old-snapshot'}}
+    runs = [{'case_id': 'A-1', 'run_id': 'r1', 'status': 'Matched'}]
+    rows = pages.release_rows('v1', 'b' * 12, '2027-01-02', [check('Matched'), check('Open', 'A-2')], runs, [], held)
+    assert [(r['check'], r['commit'], r['recorded_proof']) for r in rows] == [('A-1', 'b' * 12, 'r1')]
+    assert validation.release_problems(rows, [check('Matched')]) == []
+
+
 if __name__ == '__main__':
     test_states()
     test_release_gate()
@@ -77,4 +85,5 @@ if __name__ == '__main__':
     test_a_commit_alone_changes_nothing()
     test_release_rows()
     test_missing_lab()
-    print('6/6 passed')
+    test_release_names_the_commit_it_was_asked_about()
+    print('7/7 passed')

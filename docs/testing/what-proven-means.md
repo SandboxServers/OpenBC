@@ -91,7 +91,8 @@ Every check has [its own page](../validation/pages/README.md) with its proof, un
 - **Final:** confirmed for a release. Each release confirms it again; a change in between doesn't.
 - **To renew:** closed, but code it rests on has changed since it was shown.
 
-The pages are made from the records by `python tools/validation.py report`; don't edit them. There is no release yet,
+The pages are made from the records by `python tools/validation.py report`; don't edit them. Whether a result still
+holds is a snapshot, taken again by `python tools/validation.py standing` when changes are merged and at a release. There is no release yet,
 so no check is final.
 
 ## Next steps

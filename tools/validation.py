@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The stock parity checks: what is left to prove, and what proves the rest.
 
-    python tools/validation.py report     write STATUS.md and CHECKLIST.md
+    python tools/validation.py report     write STATUS.md, CHECKLIST.md and the pages of the checks
+    python tools/validation.py standing   first ask what still holds (the lab PC), then write them
     python tools/validation.py check      are the records sound, and those pages current?
     python tools/validation.py stale REF  which rules rest on source that has changed
     python tools/validation.py digest REF Class::Function[;...]
@@ -572,7 +573,7 @@ def main():
     if command == "digest" and len(rest) == 2:
         print(source_digest(rest[0], rest[1]) or "not found")
         return 0
-    if command not in ("report", "check") or rest:
+    if command not in ("report", "check", "standing") or rest:
         sys.exit(__doc__)
     checks, runs = load("checks.csv"), load("runs.csv")
     closures = load("closures.csv")
@@ -590,7 +591,7 @@ def main():
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():
         path = os.path.join(HOME, name)
-        if sys.argv[1] == "report":
+        if command != "check":
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             continue
@@ -602,8 +603,9 @@ def main():
         if not current:
             wrong.append(f"{name} is out of date: run tools/validation.py report")
     # the pages of the checks: written after STATUS.md, held against the records
-    if command == "report":
+    if command == "standing":
         validation_pages.refresh()
+    if command != "check":
         validation_pages.write_pages()
     else:
         old = validation_pages.out_of_date()

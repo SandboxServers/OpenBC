@@ -2,12 +2,13 @@
 """A page for every check, one for every category and one over all of them.
 
     python tools/validation.py report                        writes them, with STATUS.md
+    python tools/validation.py standing                      asks what still holds, then writes them
     python tools/validation_pages.py release NAME            once for a release
 
 The pages in docs/validation/pages are made from checks.csv, runs.csv, closures.csv,
 releases.csv and standing.csv; nothing on them is written by hand. standing.csv is what
-`tools/evidence holds` said about each closed check when the pages were last written. A
-check is
+`tools/evidence holds` said about each closed check when `standing` was last run: by whoever
+joins a pull request, and at a release. A check is
 
     Final      closed, and confirmed on the last release (releases.csv)
     Prefinal   closed, and it still holds: ready for the next release
@@ -35,7 +36,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RECORDS = os.path.join(ROOT, 'docs', 'validation')
 RELEASES = os.path.join(RECORDS, 'releases.csv')
 COLUMNS = ['release', 'date', 'commit', 'check', 'status', 'standing', 'recorded_proof']
-STANDING = ['check', 'state', 'commit', 'changes']
+STANDING = ['check', 'state', 'commit', 'changes', 'date']
 PAGES = 'pages'
 CLOSED = ('Matched', 'Proven', 'Excluded', 'Deviation')
 ORDER = ['Final', 'Prefinal', 'To renew', 'Different', 'Inconclusive', 'In progress', 'Open']
@@ -84,10 +85,12 @@ def standing(target='HEAD'):
                         '--target', target, '--json', out], check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         with open(out, encoding='utf-8') as f:
             found = json.load(f)['targets'][0]
+    date = subprocess.run(['git', 'show', '-s', '--format=%cs', found['target']], check=True, cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip()
     rows = []
     for c in sorted(found['checks'], key=lambda c: c['id']):
         changes = c.get('own') or c.get('ground') or []
-        rows.append({'check': c['id'], 'state': c['state'], 'commit': found['target'][:12],
+        rows.append({'check': c['id'], 'state': c['state'], 'commit': found['target'][:12], 'date': date,
                      'changes': '; '.join(f"{x['commit'][:8]} {x['subject']}" for x in changes[:4])})
     return rows
 
@@ -97,7 +100,7 @@ def kept_commit(old, new):
     that changes no result changes no file."""
     def said(rows):
         return [(r.get('check'), r.get('state'), r.get('changes')) for r in rows]
-    return old if said(old) == said(new) and all(r.get('commit') for r in old) else new
+    return old if said(old) == said(new) and all(r.get('commit') and r.get('date') for r in old) else new
 
 
 def missing(root=ROOT):
@@ -255,8 +258,8 @@ def build(checks, runs, closures, releases, held_rows):
     lines = ['# Every check, and its proof', '',
              f'**This is not an all-clear:** {unclosed} of {len(everything)} checks are not closed.', '',
              f'{total["Final"]} are final and {total["Prefinal"]} are ready for the next release.', '',
-             *([f'Whether a result still holds is a **snapshot** of commit {held_rows[0]["commit"][:8]}, not of today. '
-                'Code changed since then is not in it until `tools/validation.py report` runs again.', '']
+             *([f'Whether a result still holds is a **snapshot** of commit {held_rows[0]["commit"][:8]} of {held_rows[0].get("date")}, not of today. '
+                'Code changed since then is not in it until `tools/validation.py standing` runs again.', '']
                if held_rows else []),
              f'The last release with confirmed checks is {latest}.' if latest else
              'There is no release yet, so nothing is final.', '', '| State | Meaning |', '|---|---|']
@@ -297,6 +300,20 @@ def out_of_date():
     return sorted(p for p in set(pages) | set(found) if pages.get(p) != found.get(p))
 
 
+def release_rows(name, commit, date, checks, runs, closures, held):
+    """The rows a release adds to releases.csv: one for each check that is ready."""
+    closures = {r['id']: r for r in closures}
+    rows = []
+    for c in checks:
+        if state_of(c, held, {}) != 'Prefinal':
+            continue
+        proof = closures[c['id']]['way'] if c['id'] in closures else \
+            ' '.join(r['run_id'] for r in runs if r['case_id'] == c['id'] and r['status'] == 'Matched')
+        rows.append({'release': name, 'date': date, 'commit': commit, 'check': c['id'], 'status': c['status'],
+                     'standing': 'holds', 'recorded_proof': proof})
+    return rows
+
+
 def release(name, drop=()):
     releases = table('releases.csv')
     if any(r['release'] == name for r in releases):
@@ -316,16 +333,11 @@ def release(name, drop=()):
     if unnamed:
         raise SystemExit('final on the last release and not confirmed now: ' + ', '.join(unnamed)
                          + '\nShow them again, or name each one with --drop.')
-    closures = {r['id']: r for r in table('closures.csv')}
-    runs = table('runs.csv')
-    date = datetime.date.today().isoformat()
-    for c in checks:
-        if state_of(c, held, {}) != 'Prefinal':
-            continue
-        proof = closures[c['id']]['way'] if c['id'] in closures else \
-            ' '.join(r['run_id'] for r in runs if r['case_id'] == c['id'] and r['status'] == 'Matched')
-        releases.append({'release': name, 'date': date, 'commit': held_rows[0]['commit'] if held_rows else '',
-                         'check': c['id'], 'status': c['status'], 'standing': 'holds', 'recorded_proof': proof})
+    # the commit asked about now: standing.csv may name an older one that said the same
+    commit = subprocess.run(['git', 'rev-parse', '--short=12', 'HEAD'], check=True, cwd=ROOT,
+                            capture_output=True, text=True).stdout.strip()
+    releases += release_rows(name, commit, datetime.date.today().isoformat(), checks, table('runs.csv'),
+                             table('closures.csv'), held)
     save(os.path.join(RECORDS, 'releases.csv'), as_csv(COLUMNS, releases))
     write_pages()
 
