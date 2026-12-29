@@ -201,6 +201,36 @@ TEST(the_starbase_takes_orders_too)
     ASSERT_EQ(g_listed, 2);     /* the sensors, destroyed, and the hull */
 }
 
+TEST(an_order_ends_the_round_as_a_limit_does)
+{
+    bc_test_server_t srv;
+    bc_test_client_t cli;
+    int ends = 0;
+    memset(&cli, 0, sizeof(cli));
+    remove(ORDERS);
+    ASSERT(bc_net_init());
+    g_test_server_args[0] = "--lab-orders";
+    g_test_server_args[1] = ORDERS;
+    bool up = test_server_start(&srv, LAB_PORT + 4, MANIFEST_PATH);
+    bool in = up && test_client_connect(&cli, LAB_PORT + 4, "Watcher", 0, GAME_DIR);
+    if (in) {
+        write_orders("1 end\n");
+        u32 start = bc_ms_now();
+        while ((int)(bc_ms_now() - start) < 3000) {
+            int len = 0;
+            const u8 *msg = test_client_recv_msg(&cli, &len, 100);
+            if (msg && len >= 5 && msg[0] == BC_MSG_END_GAME && msg[1] == 1) ends++;
+        }
+        test_client_disconnect(&cli);
+    }
+    if (up) test_server_stop(&srv);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    remove(ORDERS);
+    bc_net_shutdown();
+    ASSERT(in);
+    ASSERT_EQ(ends, 1);         /* once, with the reason "time is up" */
+}
+
 TEST(a_server_that_announces_itself_takes_no_orders)
 {
     /* The only master it may know is on this PC, should the refusal fail. */
@@ -220,5 +250,6 @@ TEST_MAIN_BEGIN()
     RUN(without_the_option_a_file_changes_nothing);
     RUN(an_order_sets_that_system_and_tells_it_as_damage);
     RUN(the_starbase_takes_orders_too);
+    RUN(an_order_ends_the_round_as_a_limit_does);
     RUN(a_server_that_announces_itself_takes_no_orders);
 TEST_MAIN_END()

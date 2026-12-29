@@ -10,6 +10,7 @@ import concurrent.futures
 import re
 import threading
 import time
+import urllib.error
 
 from . import telemetry
 
@@ -31,15 +32,17 @@ ENDS = ("SELECT run, max(toUnixTimestamp64Milli(last_ts)) / 1000 AS last, min(en
 LOST = ("SELECT run, uniqExact(ship) AS n FROM openbc.events WHERE event = 'ship.lost' AND source = 'server' AND run IN (%s) "
         "AND s['why'] != 'player left' AND (other > 0 OR (run, ship) NOT IN "
         "(SELECT run, ship FROM openbc.events WHERE event = 'player.leave' AND source = 'server' AND run IN (%s))) GROUP BY run FORMAT JSON")
-LOST_DAY = ("SELECT uniqExact(run, ship) AS n FROM openbc.events WHERE event = 'ship.lost' AND source = 'server' AND ts > now() - INTERVAL 1 DAY "
-            "AND s['why'] != 'player left' AND (other > 0 OR (run, ship) NOT IN (SELECT run, ship FROM openbc.events "
+# Totals of the day are about the stock game: modded flights are left out. What comes in (PULSE) counts all.
+LOST_DAY = ("SELECT uniqExact(run, ship) AS n FROM openbc.unmodded_events WHERE event = 'ship.lost' AND source = 'server' AND ts > now() - INTERVAL 1 DAY "
+            "AND s['why'] != 'player left' AND (other > 0 OR (run, ship) NOT IN (SELECT run, ship FROM openbc.unmodded_events "
             "WHERE event = 'player.leave' AND source = 'server' AND ts > now() - INTERVAL 25 HOUR)) FORMAT JSON")
 PULSE = ('SELECT toUnixTimestamp(minute) AS at, sum(rows) AS n FROM openbc.event_minute '
          'WHERE minute > now() - INTERVAL 1 HOUR GROUP BY minute ORDER BY minute FORMAT JSON')
-DAY = ('SELECT event, server, sum(rows) AS n FROM openbc.event_minute WHERE minute > now() - INTERVAL 1 DAY '
+DAY = ('SELECT event, server, sum(rows) AS n FROM openbc.unmodded_event_minute WHERE minute > now() - INTERVAL 1 DAY '
        'GROUP BY event, server FORMAT JSON')
 TICKS = ('SELECT sum(ticks) AS ticks, sum(took_us) AS took, max(worst_us) AS worst, sum(late) AS late '
-         'FROM openbc.tick_minute WHERE minute > now() - INTERVAL 1 DAY FORMAT JSON')
+         'FROM openbc.unmodded_tick_minute WHERE minute > now() - INTERVAL 1 DAY FORMAT JSON')
+MODDED = "SELECT run FROM openbc.modded WHERE run IN (%s) FORMAT JSON"
 
 
 def quoted(names):
@@ -49,6 +52,16 @@ def quoted(names):
 
 def number(x):
     return None if x is None else float(x)
+
+
+def unmodded(rows, query):
+    """Without the modded flights; a store that cannot tell them apart yet is asked for all."""
+    try:
+        return rows(query)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        return rows(query.replace('openbc.unmodded_', 'openbc.'))
 
 
 def look(path, ask=telemetry.ask_store):
@@ -62,6 +75,7 @@ def look(path, ask=telemetry.ask_store):
         for r in rows(ENDS % names):
             ends[r['run']] = (float(r['last']), bool(int(r['ended'])))
         lost = {r['run']: int(r['n']) for r in rows(LOST % (names, names))}
+        mods = {r['run'] for r in telemetry.may(rows, MODDED % names)}
         out = []
         for r in runs:
             t, (last, ended) = told[r['run']], ends.get(r['run'], (float(r['started']), True))
@@ -69,18 +83,18 @@ def look(path, ask=telemetry.ask_store):
                 continue
             n = {k: t[k][0] if k in t else None for k in KINDS}
             out.append({'run': r['run'], 'server': r['server'], 'scene': r['scene'], 'machine': r['machine'],
-                        'build': r['build'], 'started': float(r['started']), 'last': last,
+                        'build': r['build'], 'started': float(r['started']), 'last': last, 'modded': r['run'] in mods,
                         'live': not ended and now - last < LIVE, 'ships': t['ship.state'][1] or None,
                         # Our server tells of every hit and kill, so none told is none; the original's watcher sees neither.
                         'hits': n['hit'] or 0 if r['server'] == 'ours' else n['hit'],
                         'lost': lost.get(r['run'], 0) if r['server'] == 'ours' else None,
                         'shots': n['shot.launch']})
         day = collections.defaultdict(lambda: collections.defaultdict(int))
-        for r in rows(DAY):
+        for r in unmodded(rows, DAY):
             day[r['server']][r['event']] += int(r['n'])
-        tick = rows(TICKS)[0]
+        tick = unmodded(rows, TICKS)[0]
         ticks = float(tick['ticks'] or 0)
-        return {'runs': out, 'lost_day': int(rows(LOST_DAY)[0]['n']), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(PULSE)],
+        return {'runs': out, 'lost_day': int(unmodded(rows, LOST_DAY)[0]['n']), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(PULSE)],
                 'day': {s: dict(e) for s, e in day.items()},
                 'ticks': {'n': int(ticks), 'mean_us': float(tick['took'] or 0) / ticks if ticks else None,
                           'worst_us': float(tick['worst'] or 0) if ticks else None, 'late': int(tick['late'] or 0)}}

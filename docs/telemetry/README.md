@@ -31,6 +31,20 @@ In the lab, a file `data/telemetry.on` among a fight's programs has the runners
 into the run's folder if the file is empty, or to a store if it names a settings file on the
 machine flying (`url`, `user`, `password`).
 
+## Modded games
+
+Tag every program of a modded flight `mod=<name version>` (`--telemetry-tag "mod=..."`, or
+in `OPENBC_TELEMETRY_TAGS`; no commas). Its rows then hold the mod's name and version and
+the numbers, not the mod's texts: ship, weapon, system and map names and refusal texts are
+left out, and names and message bytes are told hashed even with `--telemetry-personal`.
+For the original's flights, `"mod": "<name version>"` in the flight's `run.json` does the
+same when its logs are loaded.
+
+The store has it as `openbc.producers.mod` (empty: the stock game) and lists those flights
+in `openbc.modded`. Whatever is compared with the original, or counted as how OpenBC
+behaves, reads `openbc.unmodded_events`, `unmodded_event_minute` or `unmodded_tick_minute`;
+the tables behind them hold every flight.
+
 ## What is collected
 
 See [events.md](events.md): the server's ticks, every packet and message, every ship and

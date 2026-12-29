@@ -118,9 +118,10 @@ def round_limit(minutes):
 def captain_flying(a, i, stay):
     """How captain i fights: by its own mind, or in a siege at the starbase.  Without a mind
     a bot fires no pulses unless told, and some ships have little else."""
+    stays_on = ("--finish",) if a.finish else ()    # on its target until that is down
     if a.siege:                                 # nobody defends
-        return ("--behavior", "attack", "--target", "Starbase", "--weapons", "full")
-    return ("--mind", str(a.seed * 1000 + i * 100 + stay))
+        return ("--behavior", "attack", "--target", "Starbase", "--weapons", "full", *stays_on)
+    return ("--mind", str(a.seed * 1000 + i * 100 + stay), *stays_on)
 
 
 def base_seen(log):
@@ -514,6 +515,8 @@ def parser():
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--siege", action="store_true",
                     help="Mission5, every attacker on the starbase: so that a round ends by it")
+    ap.add_argument("--finish", action="store_true",
+                    help="the captains stay on a target until it is down (openbc-bot --finish)")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
     ap.add_argument("--apart", type=float, default=APART,

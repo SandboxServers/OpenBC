@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -33,6 +34,46 @@ def failed(command, wants_count=True):
     return None if count[1] == count[2] != "0" else done.stdout + "not all passed"
 
 
+PROGRAMS = 6        # at once: drawn flights run beside this and must stay smooth
+# The long ones are started first; the number is how many processes each one uses.
+LONG = {"test_stock_controls.py": 4, "test_farm.py": 2, "test_mission_control.py": 1,
+        "test_evidence.py": 1}
+
+
+def side_by_side(jobs):
+    """Why each job failed, in their order. The longest start first, and then whatever
+    fits beside those that run."""
+    order = list(LONG)
+    waiting = sorted(range(len(jobs)),
+                     key=lambda i: order.index(jobs[i][0]) if jobs[i][0] in order else len(order))
+    reasons, free = [None] * len(jobs), PROGRAMS
+    changed = threading.Condition()
+
+    def one(at, needs):
+        nonlocal free
+        try:
+            reasons[at] = failed(*jobs[at][1:])
+        except Exception as error:          # it must not pass for a test that was good
+            reasons[at] = f"it could not be run: {error!r}"
+        finally:
+            with changed:
+                free += needs
+                changed.notify()
+
+    with ThreadPoolExecutor(PROGRAMS) as together:  # each is a program of its own
+        while waiting:
+            with changed:
+                fits = next((i for i in waiting if LONG.get(jobs[i][0], 1) <= free), None)
+                if fits is None:
+                    changed.wait()
+                    continue
+                needs = LONG.get(jobs[fits][0], 1)
+                waiting.remove(fits)
+                free -= needs
+            together.submit(one, fits, needs)
+    return reasons
+
+
 def main(folder=os.path.join(ROOT, "tests"), records=True):
     jobs = [(os.path.relpath(path, folder), [path], True) for path in tests(folder)]
     if not jobs:
@@ -42,8 +83,7 @@ def main(folder=os.path.join(ROOT, "tests"), records=True):
         jobs.append(("the records in docs/validation",
                      [os.path.join(ROOT, "tools", "validation.py"), "check"], False))
     wrong = 0
-    with ThreadPoolExecutor(4) as together:     # each is a program of its own, in its own folder
-        reasons = list(together.map(lambda job: failed(*job[1:]), jobs))
+    reasons = side_by_side(jobs)
     for (name, _, _), why in zip(jobs, reasons):
         wrong += bool(why)
         print(f"  {name:40} {'FAIL' if why else 'PASS'}")

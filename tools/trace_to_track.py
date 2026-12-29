@@ -202,6 +202,8 @@ class World:
             r.direction()
         if flags & 0x10:
             s["speed"] = r.cf16()
+        if flags & 0x40:    # cloaked or not: written before the health, which runs to the end
+            r.bit()
         if flags & 0x20:
             self.health(s, r)
         self.row(t, "ship", ship_id)

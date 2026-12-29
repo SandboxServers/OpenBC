@@ -27,6 +27,13 @@ typedef enum {
  * log_file_path: if non-NULL, also write to this file (new file per session). */
 void bc_log_init(bc_log_level_t level, const char *log_file_path);
 
+/* From here on (on) lines are queued for threads of their own, one for the console and
+ * one for the file, so that neither ever holds up the caller. Off writes out what is
+ * queued and goes back to writing each line at once, as at the start. */
+void bc_log_threaded(bool on);
+/* Lines dropped because a writer fell behind, since the program began. */
+void bc_log_dropped(unsigned long *console, unsigned long *file);
+
 /* Flush and close log file (if open). */
 void bc_log_shutdown(void);
 

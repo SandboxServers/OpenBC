@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tests of the search for the first difference between two servers."""
 import collections
+import io
 import os
+import struct
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 from compare_battles import cut, differences                 # noqa: E402
+from trace_to_track import Reader, World as Followed          # noqa: E402
 
 World = collections.namedtuple("World", "ships")
 SHIP = 0x4003FFFF
@@ -41,8 +44,25 @@ CASES = [       # name, original, ours, when the first difference starts (None: 
 ]
 
 
+def cloak_and_health():
+    """A ship that can cloak: the cloak bit comes before the health, whose own bit shares
+    its byte (03-dirty-flags.md), and the health runs to the end of the message."""
+    world = Followed(io.StringIO(), 0)
+    ship = {"name": "Beta", "class": "x", "layout": "P0", "pos": [0.0] * 3, "base": [0.0] * 3,
+            "speed": 0.0, "shields": None, "parts": [[None]]}
+    world.ships[SHIP] = ship
+    # flags 0x60; one byte with two bits: not cloaked, a power byte follows
+    body = struct.pack("<IfB", SHIP, 1.0, 0x60) + bytes((0x42, 0x00, 0xFF, 0x64))
+    try:
+        world.update(0, Reader(body))
+    except Exception:                                        # noqa: BLE001
+        return False
+    return ship["parts"] == [[100.0]]
+
+
 def main():
-    wrong = 0
+    wrong = 0 if cloak_and_health() else 1
+    print("FAIL" if wrong else "ok  ", "the cloak bit before the health")
     for name, one, two, want in CASES:
         found = differences(one, two)
         got = found[0][0] if found else None

@@ -68,6 +68,8 @@ silent and with their windows minimized; the windows are still there to be seen.
 `lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
 copies and what their fights write among several drives, and `start_gap` keeps fight starts
 that many seconds apart. A relative root is one under the worker's folder.
+While a root's drive has less than `min_free_lab_gb` free (`min_free_disk_gb` if unsaid),
+the worker takes no new flight or session and says so; what flies ends as planned.
 
 `caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
 machine to fewer flights at once without touching it; it is read at every poll.
