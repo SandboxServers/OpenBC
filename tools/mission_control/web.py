@@ -20,13 +20,16 @@ from .actions import Refused
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
-         '/battle.js': ('battle.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
+         '/battle.js': ('battle.js', 'text/javascript'), '/seen.js': ('seen.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
+KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.txt': 'text/plain'}
+FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
+              for n in sorted(os.listdir(os.path.join(STATIC, 'designs'))) if os.path.splitext(n)[1] in KINDS})
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry', 'battle'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry', 'battle'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
-           ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+           ('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
 
 
@@ -133,11 +136,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def send(self, code, body, kind='application/json', extra=()):
         self.drain()
-        if len(body) > 1400 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+        if len(body) > 1400 and not kind.startswith('font/') and 'gzip' in self.headers.get('Accept-Encoding', ''):
             body = gzip.compress(body, 5)
             extra = (*extra, ('Content-Encoding', 'gzip'))
         self.send_response(code)
-        self.send_header('Content-Type', kind + '; charset=utf-8')
+        self.send_header('Content-Type', kind if kind.startswith('font/') else kind + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         for k, v in (*HEADERS, *extra):
             self.send_header(k, v)
@@ -206,6 +209,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except (ValueError, RuntimeError) as e:
                 return self.say(502, {'error': str(e)[:200]})
             return self.say(200, got if signed else scrub(battle.public(got))) if got else self.say(404, {'error': 'this flight told of no ships'})
+        if url.path == '/api/seen':
+            if not app.board.seen:
+                return self.say(404, {'error': 'no telemetry store is set up'})
+            try:
+                by = query.get('by', [''])[0]
+                got = app.board.seen.get(query.get('run', [''])[0], int(by) if by.isascii() and by.isdigit() and len(by) < 12 else None)
+            except RuntimeError as e:
+                return self.say(502, {'error': str(e)[:200]})
+            return self.say(200, got) if got else self.say(404, {'error': 'this flight is not known'})
         if url.path == '/api/handover':
             if not signed:
                 return self.say(403, {'error': 'sign in to read what changed'})

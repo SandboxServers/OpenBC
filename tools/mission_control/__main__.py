@@ -7,7 +7,7 @@ import sys
 if __package__ in (None, ''):       # run as "python tools/mission_control"
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mission_control import actions, auth, board, config, web
+from mission_control import actions, auth, board, config, public, web
 
 
 def main(argv=None):
@@ -36,6 +36,8 @@ def main(argv=None):
         print(json.dumps(b.snapshot(), indent=1, default=str))
         return
     b.start()
+    if c.public:
+        public.Sender(b, c.public).start()
     web.serve(web.App(c, b, door, actions.Actions(c)), a.port or c.port)
 
 
