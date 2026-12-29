@@ -165,6 +165,37 @@ static void usage(const char *prog)
         prog);
 }
 
+/* The number after an option, when it is one from least to most with nothing after it.
+ * The original offers no free number for any of these settings, so there is nothing to
+ * round a wrong one to: it is refused. Too big for a long saturates, and is out of range. */
+static bool number_arg(const char *option, const char *text, long least, long most,
+                       long *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || n < least || n > most) {
+        fprintf(stderr, "%s wants a number from %ld to %ld, not %s\n",
+                option, least, most, text);
+        return false;
+    }
+    *out = n;
+    return true;
+}
+
+/* A round's limit: -1 for none, else what fits the byte the clients are told it in,
+ * where 255 means none. */
+static bool limit_arg(const char *option, const char *text, int *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > 254))) {
+        fprintf(stderr, "%s wants 1 to 254, or -1 for none, not %s\n", option, text);
+        return false;
+    }
+    *out = (int)n;
+    return true;
+}
+
 static bc_log_level_t parse_log_level(const char *str)
 {
     if (strcmp(str, "quiet") == 0) return LOG_QUIET;
@@ -346,7 +377,9 @@ int main(int argc, char **argv)
     bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
-            port = (u16)atoi(argv[++i]);
+            long n;
+            if (!number_arg("-p", argv[++i], 1, 65535, &n)) return 1;
+            port = (u16)n;
         } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
             unsigned a, b, c, d;
             char more;
@@ -367,15 +400,15 @@ int main(int argc, char **argv)
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
-            max_players = atoi(argv[++i]);
-            if (max_players < 1) max_players = 1;
-            if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
+            long n;
+            if (!number_arg("--max", argv[++i], 1, BC_MAX_PLAYERS, &n)) return 1;
+            max_players = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
-            g_system_index = atoi(argv[++i]);
-            if (g_system_index < 1) g_system_index = 1;
-            if (g_system_index > 9) g_system_index = 9;
+            long n;
+            if (!number_arg("--system", argv[++i], 1, 9, &n)) return 1;
+            g_system_index = (int)n;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
-            g_time_limit = atoi(argv[++i]);
+            if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
         } else if (strcmp(argv[i], "--tick-report") == 0) {
             tick_report = true;
         } else if (strcmp(argv[i], "--telemetry") == 0 && i + 1 < argc) {
@@ -396,9 +429,11 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
-            g_restart_after = atoi(argv[++i]);
+            long n;
+            if (!number_arg("--restart-after", argv[++i], 0, 86400, &n)) return 1;
+            g_restart_after = (int)n;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
-            g_frag_limit = atoi(argv[++i]);
+            if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
             score_limit_asked = true;
@@ -433,13 +468,8 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--no-lan") == 0) {
             no_lan = true;
         } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
-            char *end;
-            const long n = strtol(argv[++i], &end, 10);    /* too big saturates */
-            if (end == argv[i] || *end != '\0' || n < 1 || n > 65535) {
-                fprintf(stderr, "--lan-port wants a port from 1 to 65535, not %s\n",
-                        argv[i]);
-                return 1;
-            }
+            long n;
+            if (!number_arg("--lan-port", argv[++i], 1, 65535, &n)) return 1;
             lan_port = (u16)n;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
