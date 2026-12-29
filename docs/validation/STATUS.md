@@ -296,6 +296,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 |---|---:|---:|---:|---:|---:|---:|---:|
 | combat | 40 | 9 | 36 | 1 | 1 |  |  |
 | engineering | 4 |  |  | 3 |  |  |  |
+| lifecycle | 1 |  |  |  | 1 |  |  |
 | messages | 20 | 2 | 10 | 2 | 8 | 3 | 2 |
 
 ### High priority, not settled
