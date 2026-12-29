@@ -259,6 +259,19 @@ def case_modded_runs_are_no_stock_evidence():
         assert [os.path.basename(x["ours"]) for x in lines] == ["good"], lines
 
 
+def case_a_row_of_an_untrusted_run_stands_no_longer():
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        good, bad = run("good", speed=4), run("bad", speed=4, **{"machine trusted": False})
+        rows = [{"stock": good, "ours": good}, {"stock": bad, "ours": good}, {"stock": good, "ours": bad},
+                {"stock": "", "ours": os.path.join(folder, "gone")}]
+        assert renew.standing(rows) == [rows[0], rows[3]], renew.standing(rows)
+
+
 def case_references_without_capture():
     """Originals flown with the packet capture are used only when too few were flown
     without it, and what they share then says so."""
@@ -785,7 +798,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                   (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ())]
         listed = {case.__name__ for case, _ in cases}

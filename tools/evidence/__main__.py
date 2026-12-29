@@ -162,7 +162,7 @@ def main(argv=None):
     targets = [('', a.target)] + [tuple(x.split('=', 1)) for x in a.also]
     reports = []
     for name, ref in targets:
-        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, renewals=rounds.read_table(table))
+        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, renewals=rounds.standing(rounds.read_table(table)))
         found = [v for v in judge.all() if not checks or v['id'] in checks]
         renew = judge.on_disk(verdicts.renewals(found))
         judge.changes.keep()
