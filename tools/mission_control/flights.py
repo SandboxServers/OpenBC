@@ -5,6 +5,7 @@ import json
 import os
 import re
 import statistics
+import threading
 import time
 
 from . import procs
@@ -106,14 +107,45 @@ def ended_jobs(jobs):
     return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']
 
 
-def next_up(jobs, seats, flying=None):
+KNOWN, KNOWN_LOCK = {}, threading.Lock()
+
+
+def drawn(farm, jobs):
+    """id -> whether the fight is drawn. status.json does not say it, the scheduler's queue does. The
+    scheduler may change its mind while a fight is queued, so what is kept of one holds only from its
+    start on. The queue is large: it is read for a start not seen before, and else twice a minute."""
+    with KNOWN_LOCK:
+        kept = KNOWN.setdefault(farm, {'at': 0, 'settled': {}, 'draws': {}})
+        settled, now = kept['settled'], time.time()
+        new = [j for j in jobs if j.get('state') != 'queued' and settled.get(j['id'], ('',))[0] != j.get('started')]
+        if new or now - kept['at'] > 30:
+            queue = read_json(os.path.join(farm, 'queue.json'))
+            if isinstance(queue, dict):
+                kept['at'], draws, still = now, {}, {}
+                for j in jobs:
+                    record = queue.get(j['id']) or {}
+                    begun = j.get('state') != 'queued'
+                    if begun and settled.get(j['id'], ('',))[0] == j.get('started'):
+                        still[j['id']] = settled[j['id']]
+                        draws[j['id']] = still[j['id']][1]
+                        continue
+                    draws[j['id']] = (record.get('job') or {}).get('draw')
+                    if begun and record.get('state') != 'queued':       # else the file is from before the start
+                        still[j['id']] = (j.get('started'), draws[j['id']])
+                kept['settled'], kept['draws'] = still, draws
+        return kept['draws']
+
+
+def next_up(jobs, seats, draws, flying=None):
     """The ids of the fights a machine already has and that wait there for a seat. It says how many
     seats it has, not which fight sits; they are taken in the order of coming, so the last ones wait.
-    Fights of bots have seats of their own. flying: how many are in the air, where that is known."""
+    Drawn fights have seats of their own, and a machine takes none of them ahead: all it has fly.
+    Fights of bots have their own too. flying: how many of all are in the air, where that is known."""
     mine = sorted((j for j in jobs if j['state'] == 'leased' and j.get('runner') not in ('campaign', 'bots')),
-                  key=lambda j: j.get('started') or 0)
+                  key=lambda j: (not draws.get(j['id']), j.get('started') or 0))
     if flying is None:
-        flying = seats or len(mine)             # none told, as a machine for drawn fights only does: all fly
+        shown = sum(bool(draws.get(j['id'])) for j in mine)
+        flying = shown + seats if seats else len(mine)          # none told: all fly
     return {j['id'] for j in mine[flying:]}
 
 
@@ -143,7 +175,7 @@ class Flights:
         self.recordings = Recordings(config)
         self.ends = {}
         self.about = {}
-        self.draws, self.kinds = {}, {}
+        self.kinds = {}
         self.about_at = 0.0
 
     def scenes(self):
@@ -156,18 +188,6 @@ class Flights:
                         d[k] = re.split(r'(?<=[.:]) ', v.get('about', ''))[0].rstrip(':')
             self.about, self.about_at = d, time.time()
         return self.about
-
-    def drawn(self, jobs):
-        """id -> whether the fight is drawn. status.json does not say it, the scheduler's queue does; that
-        is large, so it is read again only for a job not seen before."""
-        for j in jobs:
-            if j.get('draw') is not None:
-                self.draws[j['id']] = j['draw']
-        if any(j['id'] not in self.draws for j in jobs):
-            queue = read_json(os.path.join(self.config.farm, 'queue.json')) or {}
-            self.draws = {j['id']: self.draws.get(j['id'], ((queue.get(j['id']) or {}).get('job') or {}).get('draw'))
-                          for j in jobs if j['id'] in self.draws or j['id'] in queue}
-        return self.draws
 
     def kind_of_recording(self, folder):
         """From the run.json of a fight flown without the scheduler. One from before it said so tells nothing."""
@@ -261,8 +281,8 @@ class Flights:
             slots[kind] = {'limit': number(os.path.join(shared, name)),
                            'taken': sum(keys(i) and pid in ps for i, pid in owners.items())}
         status = (read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
-        draws = self.drawn(status.get('jobs', []))
-        queues += self.farm_queues(status, now, job, sessions, sum(k['taken'] for k in slots.values()))
+        draws = drawn(self.config.farm, status['jobs']) if status.get('jobs') else {}
+        queues += self.farm_queues(status, now, job, sessions, sum(k['taken'] for k in slots.values()), draws)
 
         # The scheduler keeps its recordings where its jobs say, often outside the trees: those
         # fights are counted from its own list, and one that is in both only once.
@@ -281,11 +301,11 @@ class Flights:
         return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': sorted(recent, key=lambda r: -r['end'])[:60],
                 'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour, 'on_record': len(recent)}
 
-    def farm_queues(self, status, now, job, sessions, here):
+    def farm_queues(self, status, now, job, sessions, here, draws):
         groups, waits = {}, set()
         for name, m in status.get('machines', {}).items():
             waits |= next_up([j for j in status.get('jobs', []) if j.get('machine') == name],
-                             (m.get('info') or {}).get('slots'), here if name == 'this-pc' else None)
+                             (m.get('info') or {}).get('slots'), draws, here if name == 'this-pc' else None)
         for j in status.get('jobs', []):
             if j.get('runner') != 'campaign':
                 groups.setdefault(j['id'].rpartition('-')[0], []).append(j)
@@ -303,7 +323,7 @@ class Flights:
                 shown.append(job(j['name'], j['scene'], j['server'], state,
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
                                  machine=j.get('machine') or '', speed=j.get('speed') or 1,
-                                 kind=kind_of(self.draws.get(j['id']), j.get('speed')),
+                                 kind=kind_of(draws.get(j['id']), j.get('speed')),
                                  note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
                         'since': min(j.get('submitted') or now for j in jobs), 'lanes': 64, 'jobs': shown})
