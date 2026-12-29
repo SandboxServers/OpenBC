@@ -141,7 +141,8 @@ class Everybody:
         self.battles = battle.Battles(store, ask) if store else None
         self.seen = seen.Seen(store, ask) if store else None
         self.store, self.ask, self.own, self.pause = store, ask, {}, 1.0
-        self.any, self.costly, self.room = Rate(120, 6), Rate(30, 1), threading.BoundedSemaphore(3)
+        self.any, self.costly, self.room = Rate(120, 6), Rate(30, 1), threading.Lock()
+        # One flight at a time: each asks the store six things at once, and the store takes 32 from everybody together.
 
     def file(self, kind):
         path = os.path.join(self.folder, kind + '.json')
@@ -198,11 +199,16 @@ class Everybody:
             if body and time.time() - at < seconds:
                 return body
         old = body if time.time() - at < 120 else None
-        if not self.room.acquire(timeout=8):
+        room = self.room if isinstance(key, tuple) else None        # only these ask the store
+        if room and not room.acquire(timeout=20):
             if old:
                 return old
             raise TimeoutError
         try:
+            with self.lock:
+                at, body = self.made.get(key, (0, None))
+            if body and time.time() - at < seconds:
+                return body
             for last in (False, True):
                 try:
                     got = make()
@@ -216,7 +222,8 @@ class Everybody:
                     time.sleep(self.pause)
             body = gzip.compress(json.dumps(got, default=str).encode(), 5) if got is not None else None
         finally:
-            self.room.release()
+            if room:
+                room.release()
         with self.lock:
             if body:
                 self.made[key] = (time.time(), body)
