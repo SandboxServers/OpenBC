@@ -1893,21 +1893,26 @@ def test_renew_round():
                       "fly with": {"pilot": "p", "helper": "gone"}}]}
     sets = renew.sets_of(renew.wanted(plan), lambda mark: mark == "had", "built")
     assert sorted((k, sorted((x["scene"], x["server"]) for x in v)) for k, v in
-                  sets.items() if k[1]) == [(("p", "had"), [("ram", "ours")] * 2)]
-    assert sorted((x["scene"], x["server"]) for x in sets["p", None]) == \
+                  sets.items() if k[1]) == [(("p", "had", False), [("ram", "ours")] * 2)]
+    assert sorted((x["scene"], x["server"]) for x in sets["p", None, False]) == \
         [("time", "ours")] + [("time", "stock")] * 3
 
     old = [{"scene": "rammed", "server": "ours", "speed": 1, "drawn": True, "pilot": "lost",
             "helper": "had"}]
     sets = renew.sets_of(old, lambda mark: True, "built", lambda mark: False)
-    assert list(sets) == [(renew.REFERENCE_PILOT, None)] and \
-        sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None]) == \
+    assert list(sets) == [(renew.REFERENCE_PILOT, None, False)] and \
+        sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None, False]) == \
         ["ours"] + ["stock"] * 3, sets
 
     some = {"jobs": [{"scene": "time", "ours": 1, "originals": 1, "speed": 1, "drawn": True,
                       "fly with": {"pilot": "p", "helper": "gone"}}]}
     sets = renew.sets_of(renew.wanted(some), lambda mark: False, "built")
     assert sum(x["server"] == "stock" for v in sets.values() for x in v) == 3, sets
+
+    taken = {"jobs": [{"scene": "late", "ours": 1, "originals": 1, "speed": 1, "drawn": True,
+                       "fly with": {"capture": "True"}}]}
+    sets = renew.sets_of(renew.wanted(taken), lambda mark: True, "built")
+    assert [k[2] for k in sets] == [True], sets
 
     held, most = {}, []
 
