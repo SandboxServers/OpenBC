@@ -15940,5 +15940,44 @@
       {"do": "beta beside Alpha 0 5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
       {"do": "beside Beta 0 -4900 0", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "rangewatch": [{
+    "version": 1,
+    "about": "Map 5, no teleports: the watcher flies away from a ship standing in the nebula.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 900 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangetarget": [{
+    "version": 1,
+    "about": "Map 5, no teleports: the watcher stands in the nebula and the other ship flies away from it in open space.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 900 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangeopen": [{
+    "version": 1,
+    "about": "Map 3, the control, no nebula and no teleports: a ship flies away from 2200; the sensors must lose it at their range of 2400.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 2200 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
