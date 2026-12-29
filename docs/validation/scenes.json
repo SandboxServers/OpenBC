@@ -12413,5 +12413,37 @@
       {"do": "cycle clear", "watch": 4, "answer": "done", "look": "", "events": []},
       {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+    "version": 2,
+    "about": "MOTION-08/09 and SENSE-04: a Sovereign warps in system to another 5000 away (the helm's Intercept), the other starts the same and breaks it off; then the target keys. Reading: positions as each client has them, the target in the gear. Version 2: time to arrive, and the warp is off before the next part.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 5000 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Positions compared within what two runs of the original differ by.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "warp Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 3, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "", "events": []},
+      {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -4000 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta warp Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "", "events": []},
+      {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle prev", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle nearest", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
