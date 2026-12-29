@@ -9,6 +9,7 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import threading  # noqa: E402
 
+import campaign_events  # noqa: E402
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
 import long_run_check  # noqa: E402
@@ -248,6 +249,29 @@ def every_stay_has_a_name_of_its_own():
             and name("Second", 6500, {}) == "Second")
 
 
+def a_leavers_ship_blowing_up_is_no_death():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    def ship(t, name, number, dead):
+        return row(t, "ship", name, number, "2", *["0"] * 7, "*", dead, "0 1 0")
+
+    count = campaign_events.Count()
+    count.client([
+        row(10, "players", "2:Cap1,3:Cap2"),
+        row(10, "size", "Cap1", "100", "2.0"), row(10, "size", "Cap2", "200", "2.0"),
+        ship(10, "Cap1", "100", "0"), ship(10, "Cap2", "200", "0"),
+        ship(20, "Cap1", "100", "1"),                   # shot down
+        row(22, "players", "3:Cap2"),                   # Cap1 leaves
+        row(30, "players", "3:Cap2,4:Cap1"),
+        row(30, "size", "Cap1", "101", "5.0"), ship(31, "Cap1", "101", "0"),
+        row(40, "players", "3:Cap2"),
+        ship(40, "Cap1", "101", "1"),                   # the leaver's ship, not a death
+    ])
+    n = count.n
+    return (n["deaths"], n["new_class"], n["seat_reused"], n["join_burning"]) == (1, 1, 1, 0)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -290,7 +314,8 @@ def main():
             ("breaking off is at full speed", breaking_off_is_at_full_speed()),
             ("no launcher only where nothing gets out",
              only_a_shut_in_machine_runs_without_the_launcher()),
-            ("every stay has a name of its own", every_stay_has_a_name_of_its_own())]
+            ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
+            ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
