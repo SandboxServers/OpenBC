@@ -1071,6 +1071,24 @@ TEST(a_new_ship_reaches_a_player_who_is_not_ready)
         bot_client_update(&bot, bc_ms_now());
     CHECK(g_told_of_ships == 1);
 
+    /* "Ready": the ship again. Once more at once: nothing, a limit of ours. And
+     * again later: everything again, as the original answers each "ready". */
+    {
+        const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+        static const u32 wait_ms[] = { 800, 800, 5500 };
+        static const int want[] = { 2, 2, 3 };
+        for (int i = 0; i < 3; i++) {
+            if (i == 2)
+                for (u32 start = bc_ms_now(); bc_ms_now() - start < 4000; Sleep(5))
+                    bot_client_update(&bot, bc_ms_now());
+            CHECK(bot_client_send(&bot, ready, 2, true));
+            for (u32 start = bc_ms_now(); bc_ms_now() - start < (i == 2 ? 1500 : wait_ms[i]);
+                 Sleep(5))
+                bot_client_update(&bot, bc_ms_now());
+            CHECK(g_told_of_ships == want[i]);
+        }
+    }
+
 cleanup:
     bot_client_leave(&bot);
     if (g_ann_up) test_client_disconnect(&g_ann);
