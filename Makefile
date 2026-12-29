@@ -261,7 +261,7 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_telemetry_wire$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
@@ -282,6 +282,11 @@ $(TICKS)/net.o: src/server/network/net.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
+
+# The wire's test takes the same network, and the real clock.
+$(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/net.o $(filter-out %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 $(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(TICKS)/net.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)

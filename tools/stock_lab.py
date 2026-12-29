@@ -248,11 +248,13 @@ class StockGame:
             self.keep_device()
             self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
-            if getattr(self, "lock", None):
-                self.lock.close()
-            self.keep_traces()
-            self.log.close()
-            self.track.close()
+            try:
+                self.keep_traces()      # before the folder is another runner's to use
+            finally:
+                if getattr(self, "lock", None):
+                    self.lock.close()
+                self.log.close()
+                self.track.close()
 
     def keep_traces(self):
         """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""

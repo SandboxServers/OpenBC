@@ -31,12 +31,29 @@ typedef struct {
 __attribute__((unused)) static int threads(void)
 {
 #ifdef _WIN32
+    /* Only threads that began in this program's own code: Windows starts workers of its
+     * own when it likes, and those are none of telemetry's. */
+    typedef LONG (WINAPI *query_t)(HANDLE, int, void *, ULONG, ULONG *);
+    query_t query;
+    FARPROC found = GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread");
+    memcpy(&query, &found, sizeof(query));
+    void *program = (void *)GetModuleHandleA(NULL);
     int n = 0;
     THREADENTRY32 e;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     e.dwSize = sizeof(e);
     for (BOOL more = Thread32First(snap, &e); more; more = Thread32Next(snap, &e))
-        if (e.th32OwnerProcessID == GetCurrentProcessId()) n++;
+    {
+        if (e.th32OwnerProcessID != GetCurrentProcessId()) continue;
+        HANDLE t = OpenThread(THREAD_QUERY_INFORMATION, FALSE, e.th32ThreadID);
+        void *start = NULL;
+        MEMORY_BASIC_INFORMATION at;
+        /* 9: ThreadQuerySetWin32StartAddress */
+        if (t && query && query(t, 9, &start, sizeof(start), NULL) == 0 &&
+            VirtualQuery(start, &at, sizeof(at)) && at.AllocationBase == program)
+            n++;
+        if (t) CloseHandle(t);
+    }
     CloseHandle(snap);
     return n;
 #elif defined(__linux__)

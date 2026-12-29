@@ -176,6 +176,19 @@ def rows(folder, species=None):
         yield row(float(said[-1][1]), "telemetry.end", {"told": seq + 1, "lost": 0}, {})
 
 
+def missing(target, made):
+    """The rows the store has not got, so that a load broken off is finished by the next
+    one and nothing is there twice. A row is its producer's and its number."""
+    if not made:
+        return made
+    procs = ",".join(map(str, sorted({r["proc"] for r in made})))
+    run = made[0]["run"].replace("\\", "\\\\").replace("'", "\\'")
+    had = store.post(target, "SELECT proc, seq FROM openbc.events WHERE run = '%s' AND proc IN (%s)"
+                     % (run, procs))
+    had = {tuple(map(int, line.split())) for line in had.splitlines() if line.strip()}
+    return [r for r in made if (r["proc"], r["seq"]) not in had]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -197,10 +210,8 @@ def main(argv=None):
             out.writelines(json.dumps(r) + "\n" for r in made)
             print("%s: %d rows" % (folder, len(made)))
             continue
-        # A flight loaded before is left alone.
-        procs = sorted({r["proc"] for r in made})
-        if procs and int(store.post(target, "SELECT count() FROM openbc.producers WHERE proc IN (%s)"
-                                    % ",".join(map(str, procs)))):
+        made = missing(target, made)
+        if not made:
             print("%s: in the store already" % folder)
             continue
         for start in range(0, len(made), 20000):
