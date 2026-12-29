@@ -2887,13 +2887,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         show_who_fires(&peer->ship);
 
-        /* Each cannon may fire once in 0.25 s on average, or in the time its own data
-         * gives if that is shorter. Shots held up on the way arrive together: the time
-         * is that up to which they are paid for. */
+        /* Each cannon may fire once in 0.25 s on average. The game looks at one that is
+         * not ready again after 0.33 s, so nothing shorter counts, unless it is ready again
+         * within a picture: some mods' are, stock's shortest takes 0.2 s. Shots held up
+         * on the way arrive together: the time is that up to which they are paid for. */
         {
             const bc_subsystem_def_t *cannon = pulse_weapon(peer, ev.shooter_id);
             const f32 own_ms = cannon ? cannon->cooldown_time * 1000.0f : 250.0f;
-            const u32 shot_ms = own_ms >= 250.0f ? 250 : own_ms > 10.0f ? (u32)own_ms : 10;
+            const u32 shot_ms = own_ms >= 200.0f ? 250 : own_ms > 10.0f ? (u32)own_ms : 10;
             const u32 saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
             u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
