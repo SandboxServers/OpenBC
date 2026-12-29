@@ -1,0 +1,88 @@
+"""Mission control's "Still true?" tab: which results hold on main and on the next batch.
+
+The sums are made by a process of their own, at low priority, and kept in a file; the
+page only reads it. They are made again when a branch has moved, or after an hour."""
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+STATE = os.path.join(os.path.expanduser('~'), '.openbc', 'evidence')
+MADE = os.path.join(STATE, 'view.json')
+ID = 'holds'
+LABEL = 'Still true?'
+STATIC = {'/holds.js': 'static/holds.js'}
+LOW = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+_lock = threading.Lock()
+_state = {'running': False, 'asked': 0.0, 'refs': None, 'failed': None, 'read': (0, None)}
+
+
+def _git(*args):
+    return subprocess.run(['git', '-C', ROOT, *args], capture_output=True, check=True, text=True,
+                          creationflags=LOW).stdout
+
+
+def branches():
+    """(the refs' commits, the ref of the next batch: the newest pull-request branch)."""
+    found = [line.split() for line in _git('for-each-ref', '--format=%(refname:short) %(objectname)',
+                                           'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
+    batches = sorted((int(name.rsplit('-', 1)[1]), name) for name, _ in found
+                     if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit())
+    return tuple(found), batches[-1][1] if batches else 'origin/main'
+
+
+def _make(refs, next_ref):
+    command = [sys.executable, '-B', HERE, 'holds', '--target', 'origin/main', '--also', 'next batch=' + next_ref,
+               '--records', next_ref, '--json', MADE]
+    try:
+        os.makedirs(STATE, exist_ok=True)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=1800, creationflags=LOW, cwd=ROOT)
+        _state['failed'] = None if done.returncode == 0 else (done.stderr.strip().splitlines() or ['failed'])[-1]
+        _state['refs'] = refs
+    except (OSError, subprocess.SubprocessError) as error:
+        _state['failed'] = str(error)
+    finally:
+        _state['running'] = False
+
+
+def _keep_fresh():
+    with _lock:
+        if _state['running'] or time.time() - _state['asked'] < 60:
+            return
+        _state['asked'] = time.time()
+        try:
+            refs, next_ref = branches()
+        except (OSError, subprocess.SubprocessError) as error:
+            _state['failed'] = str(error)
+            return
+        try:
+            old = time.time() - os.path.getmtime(MADE) > 3600
+        except OSError:
+            old = True
+        if old or _state['refs'] not in (None, refs):
+            _state['running'] = True
+            threading.Thread(target=_make, args=(refs, next_ref), daemon=True).start()
+        elif _state['refs'] is None:
+            _state['refs'] = refs
+
+
+def answer(query, signed):
+    _keep_fresh()
+    try:
+        changed = os.path.getmtime(MADE)
+        if _state['read'][0] != changed:
+            with open(MADE, encoding='utf-8') as f:
+                _state['read'] = (changed, json.load(f))
+    except (OSError, ValueError):
+        pass
+    report = _state['read'][1]
+    return {'report': report, 'making': _state['running'], 'failed': _state['failed'] if signed else
+            bool(_state['failed'])}
+
+
+ROUTES = {'/api/holds': answer}
