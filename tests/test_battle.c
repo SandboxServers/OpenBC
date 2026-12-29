@@ -38,7 +38,7 @@ static bc_test_server_t g_server;
 static bc_test_client_t g_cady, g_kirk, g_sep;
 static int g_assertions = 0;
 
-#define BATTLE_PORT      29876
+#define BATTLE_PORT      29826
 #define TIMEOUT          1000  /* ms */
 #define MANIFEST_PATH    "tests/fixtures/manifest.json"
 #define GAME_DIR         "tests/fixtures/"
@@ -500,10 +500,10 @@ TEST(real_checksum_handshake)
     CHECK(bc_net_init());
     net_ok = true;
 
-    CHECK(test_server_start(&srv, 29877, MANIFEST_PATH));
+    CHECK(test_server_start(&srv, 29827, MANIFEST_PATH));
     srv_ok = true;
 
-    CHECK(test_client_connect(&client, 29877, "Tester", 0, GAME_DIR));
+    CHECK(test_client_connect(&client, 29827, "Tester", 0, GAME_DIR));
     cli_ok = true;
 
     /* If we get here, the server accepted our real checksums! */
@@ -548,7 +548,7 @@ TEST(full_join_flow_multi_client)
 
     CHECK(bc_net_init());
     net_ok = true;
-    CHECK(test_server_start(&srv, 29878, MANIFEST_PATH));
+    CHECK(test_server_start(&srv, 29828, MANIFEST_PATH));
     srv_ok = true;
 
     for (int c = 0; c < 3; c++) {
@@ -557,7 +557,7 @@ TEST(full_join_flow_multi_client)
         cl->seq_out = 0;
         strncpy(cl->name, names[c], sizeof(cl->name) - 1);
         cl->server_addr.ip = htonl(0x7F000001);
-        cl->server_addr.port = htons(29878);
+        cl->server_addr.port = htons(29828);
 
         /* Step 1: Open socket */
         CHECK(bc_socket_open(&cl->sock, 0));

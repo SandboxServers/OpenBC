@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ID_PORT_BASE   29884
+#define ID_PORT_BASE   29834
 #define MANIFEST_PATH  "tests/fixtures/manifest.json"
 #define GAME_DIR       "tests/fixtures/"
 
@@ -183,7 +183,7 @@ TEST(objcreate_owner_spoof_is_rejected)
     bool c1_ok = false;
     int fail = 0;
     const int port = ID_PORT_BASE + 1;
-    const char *log_path = "server_test_29885.log";
+    const char *log_path = "server_test_29835.log";
 
     bc_test_server_t srv;
     bc_test_client_t c0, c1;
