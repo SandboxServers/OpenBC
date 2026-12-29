@@ -1235,61 +1235,45 @@ class Battle(unittest.TestCase):
 class Designs(unittest.TestCase):
     HERE = os.path.join(ROOT, 'tools', 'mission_control', 'static', 'designs')
 
-    def listed(self):
-        text = flights.read_text(os.path.join(self.HERE, 'frame.js'))
-        return re.findall(r"\['(\w+)', '", text.split('const DESIGNS = ')[1].split('\n')[0])
-
-    def test_every_design_on_the_list_is_there_and_served(self):
-        names = self.listed()
-        self.assertGreater(len(names), 5)
-        self.assertEqual(names[0], 'cockpit')
-        for name in names[1:]:
-            for end in ('.js', '.css'):
-                self.assertIn(f'/designs/{name}{end}', web.FILES)
-            self.assertRegex(flights.read_text(os.path.join(self.HERE, name + '.js')), r'Design\.add\(["\'`]' + name)
+    def test_everything_of_the_design_is_there_and_served(self):
+        for name in ('dauntless.js', 'dauntless.css', 'antonio-latin.woff2', 'antonio-OFL.txt'):
+            self.assertIn('/designs/' + name, web.FILES)
+        self.assertEqual(web.FILES['/designs/antonio-latin.woff2'][1], 'font/woff2')
         for name, _ in web.FILES.values():
             self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
+        with open(os.path.join(self.HERE, 'antonio-latin.woff2'), 'rb') as f:
+            self.assertEqual(f.read(4), b'wOF2')
+
+    def test_every_display_has_its_colours_and_its_key(self):
+        script, style = (flights.read_text(os.path.join(self.HERE, 'dauntless' + end)) for end in ('.js', '.css'))
+        eras = re.findall(r"\['(\w+)', '", script.split('const ERAS = ')[1].split('];')[0])
+        self.assertEqual(eras, ['tng', 'contact', 'nemesis'])
+        names = [set(re.findall(r'(--lc-\w+):', b)) for b in re.findall(r'html\[data-design="dauntless"\](?:\[data-era="\w+"\])? \{(.*?)\n\}', style, re.S)]
+        self.assertEqual(len(names), 3)
+        for more in names[1:]:                      # the first block is what the others are laid over
+            self.assertLessEqual(more, names[0])
+            self.assertLessEqual({'--lc-a', '--lc-t', '--lc-fg', '--lc-dim', '--lc-off'}, more)
 
     def test_the_plain_page_needs_no_design(self):
-        """It has to work without this folder: nothing it calls may be declared only in frame.js."""
-        def declared(text):
-            return set(re.findall(r'^(?:async )?(?:const|let|function)\s+(\w+)', text, re.M))
-        plain = [flights.read_text(os.path.join(web.STATIC, n)) for n in ('app.js', 'battle.js', 'dolls.js')]
-        only = declared(flights.read_text(os.path.join(self.HERE, 'frame.js'))) - set().union(*map(declared, plain))
-        for text in plain:
-            for name in only - {'sheetDraw'}:       # asked for with typeof first
-                if not re.search(rf'\b(?:const|let|function)\s+{name}\b|[(,]\s*{name}\s*[,)]', text):
-                    self.assertNotRegex(text, rf'(?<![\w.$]){name}\(')
-
-    def test_built_files_fit_their_sources(self):
-        """designs/stamp.mjs notes at every build what went in and what came out. Needs no Node."""
-        base = os.path.join(os.path.dirname(os.path.dirname(self.HERE)), 'designs')
-
-        def total(name):
-            with open(os.path.join(base, *name.split('/')), 'rb') as f:
-                data = f.read()
-            return hashlib.sha256(data if name.endswith('.wasm') else data.replace(b'\r', b'')).hexdigest()
-        with open(os.path.join(base, 'built.json'), encoding='utf-8') as f:
-            notes = json.load(f)
-        self.assertEqual(set(notes), {'arcana', 'courier', 'departures', 'orrery', 'reef', 'sea', 'studio'})
-        for name, note in notes.items():
-            now = hashlib.sha256(''.join(f'{f} {total(f)}\n' for f in note['files']).encode()).hexdigest()
-            again = f'{name}: run "npm run build" in tools/mission_control/designs (for sea "npm run wasm")'
-            self.assertEqual(now, note['from'], again)
-            self.assertEqual(total(note['built']), note['sum'], again)
-            if name != 'sea':
-                there = {f'{name}/{os.path.relpath(os.path.join(d, x), os.path.join(base, name))}'.replace(os.sep, '/')
-                         for d, inner, files in os.walk(os.path.join(base, name)) if 'elm-stuff' not in d for x in files}
-                self.assertEqual(there, {f for f in note['files'] if f.startswith(name + '/')}, again)
+        """It has to work without this folder: the one name of the design is asked for only where it is there."""
+        script = flights.read_text(os.path.join(self.HERE, 'dauntless.js'))
+        self.assertRegex(script, r'(?m)^const Dauntless = \(\(\) => \{$')
+        self.assertRegex(script, r'(?m)^\}\)\(\);$')
+        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js'):
+            for line in flights.read_text(os.path.join(web.STATIC, name)).split('\n'):
+                if 'Dauntless' in line:
+                    self.assertIn("typeof Dauntless !== 'undefined'", line, name)
 
     def test_nothing_is_fetched_from_outside(self):
         for name in os.listdir(self.HERE):
+            if not name.endswith(('.js', '.css')):
+                continue
             text = flights.read_text(os.path.join(self.HERE, name))
             self.assertNotRegex(text, r'(?:@import|url\(|src=|href=|fetch\()\s*["\'`]?(?:https?:)?//', name)
 
     def test_scripts_only_from_here(self):
         rule = dict(web.HEADERS)['Content-Security-Policy']
-        self.assertIn("script-src 'self' 'wasm-unsafe-eval';", rule)
+        self.assertIn("script-src 'self';", rule)
         self.assertNotIn("'unsafe-eval'", rule)
 
 

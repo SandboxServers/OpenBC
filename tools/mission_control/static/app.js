@@ -535,10 +535,8 @@ function draw() {
   if ($('#view input:focus, #view textarea:focus')) return;
   const head = headline(); if ($('#headline').dataset.was !== head) { $('#headline').innerHTML = head; $('#headline').dataset.was = head; }     // read aloud only when it changes
   document.title = (me.public ? '' : S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
-  const scene = typeof Design !== 'undefined' && Design.draw();
-  if (scene) { tabs(); after(focus); return; }
   // Left alone when only ages moved, so that text can be read and marked in peace.
-  const look = typeof Design !== 'undefined' && Design.scene?.page, html = look ? look(view()) : VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
+  const html = typeof Dauntless !== 'undefined' ? Dauntless.page(view()) : VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
   const anew = bare !== shown;
   if (anew) {
     // The same page with news keeps its elements: what is marked, open or in focus stays. A battle and a view of others mind their own.
@@ -552,7 +550,7 @@ function draw() {
   if (anew) openNamed();
   tabs();
   after(focus);
-  if (typeof Design !== 'undefined') Design.scene?.sync?.();
+  if (typeof Dauntless !== 'undefined') Dauntless.sync();
 }
 // Makes a like b with as few new elements as can be. What a person opened (details) is left as it is.
 const nameOfNode = e => e.nodeType === 1 ? e.dataset.k || e.dataset.f || e.id || '' : '';
@@ -572,7 +570,6 @@ function morph(a, b) {
   while (at) { const next = at.nextSibling; at.remove(); at = next; }
 }
 function after(focus) {
-  if (typeof sheetDraw !== 'undefined') sheetDraw();
   if (focus && document.activeElement?.dataset?.f !== focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   $('#sign').hidden = !!me.public;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';

@@ -29,7 +29,7 @@ OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progr
        'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry', 'battle'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
-           ('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+           ('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
 
 

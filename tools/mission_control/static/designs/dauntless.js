@@ -4,7 +4,7 @@
    the page is), a front page for somebody who comes for the first time, a guide and a tour.
    The pages themselves are app.js, battle.js and dolls.js; nothing here asks the server for
    anything they do not ask for. No number on a page is written here. */
-(() => {
+const Dauntless = (() => {
 const ERAS = [['tng', 'TNG', 'The television look: broad, warm and friendly.'], ['contact', 'First Contact', 'The early films, Insurrection included: amber, cream and steel, more closely set.'],
   ['nemesis', 'Nemesis', 'The late film: cool blue, fine lines.']];
 const STATIONS = [['now', 'Overview'], ['battle', 'Battles'], ['progress', 'Progress'], ['log', 'Captain’s log'], ['tests', 'Test lab']];
@@ -26,10 +26,10 @@ const isEra = e => ERAS.some(x => x[0] === e);
 const here = v => STATIONS.some(s => s[0] === v) && v !== 'tests' ? v : 'tests';
 const labels = v => LAB.find(l => l[0] === v)?.[1] || VIEWS.find(x => x[0] === v)?.[1] || v;
 const seen = {run: null, feature: null, met: !!keep('dauntless.met'), view: null};
-let era = 'tng', made = [];
+let era = 'tng';
 
 /* ---------- the frame ---------- */
-const make = (tag, cls, html, at) => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; at(e); made.push(e); return e; };
+const make = (tag, cls, html, at) => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; at(e); return e; };
 function show(id, chosen) {
   era = isEra(id) ? id : 'tng'; document.documentElement.dataset.era = era;
   document.querySelectorAll('[data-era-key]').forEach(b => b.setAttribute('aria-pressed', b.dataset.eraKey === era));
@@ -56,12 +56,6 @@ function on() {
   show(isEra(asked) ? asked : keep('dauntless.era'));
   seen.view = view();
 }
-function off() {
-  document.body.classList.remove('lc', 'lc-tabs'); delete document.documentElement.dataset.era;
-  made.forEach(e => e.remove()); made = []; $('#intro').innerHTML = '';
-  document.removeEventListener('click', click); removeEventListener('hashchange', moved);
-  B.look = null; if ($('#battle')) battleLine();
-}
 function click(e) {
   const b = e.target.closest('[data-era-key], [data-guide], [data-tour], [data-shut]'); if (!b) return;
   if (b.dataset.eraKey) show(b.dataset.eraKey, true);
@@ -82,6 +76,7 @@ const flying = () => S.flights ? jobs().filter(j => j.state === 'run').length : 
 const liveRuns = () => battleRuns().filter(r => r.live && r.ships !== 0);
 const toRun = r => '#battle/' + encodeURIComponent(r.run);
 const server = r => r.server === 'ours' ? 'the OpenBC server' : 'the original server';
+const gist = () => { const n = k => S.alarms.filter(a => a.kind === k).length; return S.starting.length ? 'Still waking up.' : n('you') ? `${plural(n('you'), 'thing')} for you to decide or do.` : n('broken') ? `${plural(n('broken'), 'thing')} broken.` : 'All is well.'; };
 const kind = r => r.scene === 'campaign' ? 'A long match' : r.scene ? `Test: ${r.scene.replace(/[-_]/g, ' ')}` : 'A test battle';
 const counts = r => [r.ships != null && plural(r.ships, 'ship'), r.hits != null && `${r.hits.toLocaleString()} hits`, r.lost != null && (r.lost ? `${plural(r.lost, 'ship')} destroyed` : 'no ship destroyed')].filter(Boolean).join(' · ');
 // The battle of the front page: one that is on, or the newest that can be seen again. It stays while it can.
@@ -106,7 +101,7 @@ function intro() {
   const v = view(), path = dollPath();
   const head = (title, text, extra) => `<div class="lc-intro"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div>${extra || ''}</div>`;
   if (v === 'now') {
-    if (seen.met) return head('Bridge overview', me.public ? 'What the test lab is doing, and how close OpenBC is to the original game. <button type="button" class="link" data-guide>What is OpenBC?</button>' : esc(gist(digest())), me.public ? tourButton : '');
+    if (seen.met) return head('Bridge overview', me.public ? 'What the test lab is doing, and how close OpenBC is to the original game. <button type="button" class="link" data-guide>What is OpenBC?</button>' : gist(), me.public ? tourButton : '');
     return head('Welcome aboard', 'OpenBC is rebuilding multiplayer for Star Trek: Bridge Commander. Watch automated ships fight and see how closely the new server matches the original game.', tourButton);
   }
   if (v === 'battle') {
@@ -238,5 +233,11 @@ function tour(i) {
   $('#tourhead').focus();
 }
 const next = way => show(ERAS[(ERAS.findIndex(e => e[0] === era) + way + ERAS.length) % ERAS.length][0], true);
-Design.add('dauntless', {on, off, page, sync, next});
+document.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'd' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  next(e.shiftKey ? -1 : 1);
+});
+on();
+return {page, sync};
 })();
+draw();

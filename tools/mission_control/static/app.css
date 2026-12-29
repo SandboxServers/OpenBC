@@ -226,10 +226,4 @@ dl.setup dd { overflow-wrap: anywhere; }
 .waits { list-style: none; margin: 2px 0 0 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .waits li { padding: 3px 0; }
 
-/* The picker of designs, and the sheet every design opens its details in. */
-.pick { display: flex; gap: 6px; align-items: center; color: var(--ink2); }
-.pick select { background: var(--card2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
-#sheet { width: min(760px, 94vw); max-width: none; max-height: 88vh; padding: 12px; overflow: auto; }
-#sheettop { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
-#sheetbody { display: flex; flex-direction: column; gap: 10px; }
 [data-open] { cursor: pointer; }
