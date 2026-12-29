@@ -114,7 +114,7 @@ def kind_of(item, do, everything):
         if verb == "moves" or "=" in verb:
             return ACTION
         return DECISION
-    if re.match(r"(hull|shield \d)$", quantity) or quantity.startswith(("points", "team points")):
+    if re.match(r"(hull|shield \d|system \d+)$", quantity) or quantity.startswith(("points", "team points")):
         return NUMBER
     if quantity == "fallen shields":
         return NUMBER
@@ -145,7 +145,7 @@ def compared(quantity, look):
     """Whether a step that looks at these things holds a quantity against the original."""
     if quantity == "path":
         return True
-    if quantity in ("hull", "fallen shields") or quantity.startswith("shield "):
+    if quantity in ("hull", "fallen shields") or quantity.startswith(("shield ", "system ")):
         return "hurt" in look
     if quantity in ("kills", "deaths", "teams", "team kills") or "points" in quantity:
         return "scores" in look
