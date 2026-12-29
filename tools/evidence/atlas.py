@@ -97,7 +97,8 @@ def blind(git, ref, out):
         found.append((f'No scene has had more than {most} players, of 16', 'Long sessions are not counted here.'))
     found.append(('Nothing seen or heard is compared', 'Beams, torpedoes in flight, explosions, hit effects, sounds, the HUD.'))
     found.append(('Damage to single systems is never held against the original',
-                  'Only hull and the six shields are read: not which system broke or how fast it was repaired.'))
+                  'Only hull and the six shields are read. The recordings hold every system once a second; '
+                  'flight forensics is adding it to the grader (branch fix/grader-systems).'))
     if nothing:
         found.append((f'{len(nothing)} of {len(defined)} scenes check only where ships are',
                       'Wrong damage, score or a lost ship passes there; the values are recorded but not read: '
