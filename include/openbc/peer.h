@@ -80,7 +80,7 @@ typedef struct {
     bc_ship_state_t     ship;            /* Server-tracked ship HP, position, etc. */
     int                 class_index;     /* Index into registry->ships[] (-1 = none) */
     bool                has_ship;        /* True after ObjCreateTeam parsed */
-    u32                 last_fire_time[BC_MAX_PHASER_BANKS];  /* Anti-cheat: last fire ms */
+    u32                 last_fire_time[BC_MAX_SUBSYSTEMS];  /* Anti-cheat: last fire ms, by cannon */
     u32                 last_torpedo_time[BC_MAX_TORPEDO_TUBES]; /* Anti-cheat: last torp ms */
     u8                  fire_violations; /* Rapid-fire violation counter */
     u32                 violation_window_start; /* Window start for rate-limit tracking */

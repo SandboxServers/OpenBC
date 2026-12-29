@@ -93,7 +93,7 @@ def main():
                      ("a difference is sure when it has lasted", sure)):
         wrong += not ok
         print("ok  " if ok else "FAIL", name)
-    print(f"{len(CASES) + 3 - wrong}/{len(CASES) + 3} passed")
+    print(f"{len(CASES) + 4 - wrong}/{len(CASES) + 4} passed")
     return 1 if wrong else 0
 
 

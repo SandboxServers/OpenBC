@@ -43,6 +43,10 @@ int obc_module_path_validate(const char *path);
  */
 void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg);
 
+/* The table the loaded modules were given, which the server's own events hand to their
+ * handlers. NULL before obc_module_loader_init(), when nobody can have subscribed. */
+const obc_engine_api_t *obc_module_api_current(void);
+
 /*
  * Load all DLL modules listed in cfg->modules[].
  * Lua-only entries are skipped with a log message.

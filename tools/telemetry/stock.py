@@ -24,6 +24,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import mods                                                       # noqa: E402
 import store                                                      # noqa: E402
 import wire_view                                                  # noqa: E402
 from bot_fight import run_name                                    # noqa: E402
@@ -131,15 +132,18 @@ def event(field, class_of, ships, waiting, seen):
 
 
 def mod_of(folder):
-    """The mod a flight was flown with, "name version" as its record says; "" for none."""
+    """The mod a flight was flown with, "name version" as its record says; "unnamed" for
+    one that says nothing but has other game files than stock, or lies with the modded
+    flights; "" for the stock game."""
     try:
         with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
-            said = str(json.load(f).get("mod") or "")
+            about = json.load(f)
+        said, other = str(about.get("mod") or ""), mods.modded(about)
     except (OSError, ValueError, AttributeError):
-        said = ""
-    if not said and MODDED.search(os.path.abspath(folder)):
+        said, other = "", None
+    if not said and (other or MODDED.search(os.path.abspath(folder))):
         said = "unnamed"
-    return " ".join(said.replace(",", " ").split())[:80]
+    return mods.name_of(said)
 
 
 def unnamed(made, mod):

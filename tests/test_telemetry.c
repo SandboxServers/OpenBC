@@ -283,6 +283,31 @@ TEST(a_modded_process_tells_none_of_the_mods_texts)
     remove(FILE_OUT);
 }
 
+/* Neither more tags than a row has fields nor a full list of them loses the mod. */
+TEST(a_mod_tag_is_not_cut_off)
+{
+    char tags[400] = "";
+    for (int i = 0; i < 60; i++) {
+        char tag[24];
+        snprintf(tag, sizeof(tag), "key%02d=value%02d", i, i);
+        bc_tel_add_tag(tags, sizeof(tags), tag);
+    }
+    bc_tel_add_tag(tags, sizeof(tags), "mod=Last 2.0");
+    ASSERT(strncmp(tags, "mod=Last 2.0,key00=value00,", 27) == 0);
+    ASSERT(strlen(tags) < sizeof(tags));
+    remove(FILE_OUT);
+    const bc_tel_config_t c = { .sink = "file:" FILE_OUT, .run = "test-run", .personal = true,
+        .tags = "a=1,b=1,c=1,d=1,e=1,f=1,g=1,h=1,i=1,j=1,k=1,l=1,m=1,n=1,o=1,p=1,q=1,r=1,"
+                "s=1,t=1,u=1,v=1,w=1,x=1,mod=Last 2.0" };
+    ASSERT(bc_tel_start(&c));
+    TEL("hit", 1, TEL_DATA("weapon", "Their Gun"));
+    bc_tel_stop(PATIENT);
+    const char *t = read_out(), *first = strstr(t, "\"mod\":\"Last 2.0\"");
+    ASSERT(first != NULL && strstr(first + 1, "\"mod\":") == NULL);
+    ASSERT(strstr(t, "Their Gun") == NULL);
+    remove(FILE_OUT);
+}
+
 static bool holds(const char *path, const char *what)
 {
     FILE *f = fopen(path, "rb");
@@ -431,4 +456,5 @@ TEST_MAIN_BEGIN()
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
     RUN(a_modded_process_tells_none_of_the_mods_texts);
+    RUN(a_mod_tag_is_not_cut_off);
 TEST_MAIN_END()

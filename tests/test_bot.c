@@ -777,6 +777,69 @@ TEST(phasers_are_held_like_a_stock_client)
     ASSERT_EQ_INT(g_sent.stop, 1);
 }
 
+/* With the gate of the game's own pilot a torpedo waits until the point, carried
+ * on for its flight, is within 10 degrees of a tube; without it the tube's own 30
+ * will do. */
+TEST(a_captain_fires_torpedoes_where_the_games_pilot_would)
+{
+    ASSERT(load_ships());
+    static const struct { f32 x, vx; int plain, pilot; } shot[] = {
+        { 0.0f, 0.0f, 1, 1 },           /* dead ahead */
+        { 17.0f, 0.0f, 1, 0 },          /* 20 degrees off and lying still */
+        { 17.0f, -6.0f, 1, 1 },         /* the same, coming across to the middle */
+        { 0.0f, 8.0f, 1, 0 },           /* ahead now, soon far to the side */
+    };
+    for (size_t k = 0; k < sizeof(shot) / sizeof(shot[0]); k++) {
+        for (int pilot = 0; pilot < 2; pilot++) {
+            bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+            bot_target_t target = { bc_make_ship_id(1), s->cls, { shot[k].x, 47.0f, 0.0f },
+                                    { shot[k].vx, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f },
+                                    { 0.0f, 0.0f, 1.0f }, false };
+            s->weapons = BOT_TORPEDOES;
+            s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+            s->pilot_gate = pilot != 0;
+            memset(&g_sent, 0, sizeof(g_sent));
+            for (int i = 0; i < 40; i++)
+                bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+            ASSERT_EQ_INT(g_sent.torpedo, pilot ? shot[k].pilot : shot[k].plain);
+        }
+    }
+}
+
+/* A captain flies as fast as people do in the same spot, by its draw. */
+TEST(a_captain_flies_at_the_speed_it_drew)
+{
+    ASSERT(load_ships());
+    static const struct { f32 pace, share; } draw[] = {
+        { 0.0f, 0.11f }, { 0.25f, 0.78f }, { 1.0f, 1.0f },
+    };
+    for (size_t k = 0; k < sizeof(draw) / sizeof(draw[0]); k++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        bot_mind_t mind;
+        bot_mind_init(&mind, 5, 0.0f);
+        said_t said = { 0, 0, 0 };
+        bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+        bot_contact_t c = { 0 };
+        c.ship.object_id = bc_make_ship_id(1);
+        c.ship.cls = s->cls;
+        c.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 900.0f));
+        c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c.hull = c.shields = 1.0f;
+        c.enemy = true;
+        bot_mind_tick(&mind, s, &self, &c, 1, 0.05f, hear, &said);
+        for (int t = 0; t < 1200; t++) {        /* a minute, one manoeuvre */
+            mind.move = MOVE_RUN;
+            mind.move_sec = 30.0f;
+            mind.threat_sec = 0.0f;
+            mind.pace = draw[k].pace;
+            s->st.pos = (bc_vec3_t){ 0, 0, 0 };
+            bot_mind_tick(&mind, s, &self, &c, 1, 0.05f, hear, &said);
+        }
+        ASSERT(fabsf(s->st.speed / s->cls->max_speed - draw[k].share) < 0.03f);
+    }
+}
+
 TEST(torpedoes_leave_one_tube_at_a_time)
 {
     ASSERT(load_ships());
@@ -2089,6 +2152,11 @@ TEST(a_captain_finishes_a_target_before_the_next)
                 left += TICK(50.0f, -50.0f, 60.0f) != first;
             if (!finishes) continue;
             ASSERT(left == 0);
+            /* Long out of reach, nobody else near, then back: it is still the one. */
+            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            ASSERT(mind.target_id == first);
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id == first);
             int at = 0, other;
             while (c[at].ship.object_id != first) at++;
             other = (at + 1) % 3;
@@ -2435,6 +2503,48 @@ TEST(a_start_far_out_on_a_station_is_moved_off_it)
     ASSERT(farthest > 200.0f);
 }
 
+/* A station lies differently in every round. Its solid reaches well past the middles
+ * of its hull's cells, which the search outward measures from. */
+TEST(a_start_in_a_station_is_clear_of_it_however_it_lies)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    const bc_ship_class_t *cls = ship_named("Galaxy");
+    ASSERT(station != NULL && station->hull.known && cls != NULL);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+
+    u32 dice = 1;
+#define UNIT() ((dice = dice * 1103515245u + 12345u), \
+                (f32)(dice >> 16 & 0x7FFF) / 16383.5f - 1.0f)
+    int touching = 0;
+    for (int n = 0; n < 3000; n++) {
+        bc_vec3_t fwd, up, off;
+        do {
+            fwd.x = UNIT(); fwd.y = UNIT(); fwd.z = UNIT();
+        } while (bc_vec3_len(fwd) > 1.0f || bc_vec3_len(fwd) < 0.1f);
+        fwd = bc_vec3_normalize(fwd);
+        do {
+            up.x = UNIT(); up.y = UNIT(); up.z = UNIT();
+            up = bc_vec3_sub(up, bc_vec3_scale(fwd, bc_vec3_dot(up, fwd)));
+        } while (bc_vec3_len(up) < 0.1f);
+        base.fwd = fwd;
+        base.up = bc_vec3_normalize(up);
+        /* A place in whole units, as told, for a station that is not at one. */
+        off.x = UNIT() * 0.5f; off.y = UNIT() * 0.5f; off.z = UNIT() * 0.5f;
+
+        bc_vec3_t at = bot_start_clear(off, bot_hull_reach(cls), &base, 1);
+        /* As a new ship lies. */
+        bc_hull_pose_t own = { cls, at, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+        bc_hull_pose_t its = { station, base.pos, base.fwd, base.up };
+        if (bc_hulls_touch(&own, &its, NULL)) touching++;
+    }
+#undef UNIT
+    ASSERT(touching == 0);
+}
+
 /* In a new round a station is somewhere else, and may be where a bot was told to
  * appear: it died of that again and again, all round. */
 TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
@@ -2516,18 +2626,25 @@ TEST(a_hung_capture_holds_up_no_bot)
     memset(&c, 0, sizeof(c));
     snprintf(c.name, sizeof(c.name), "Recorded");
     c.capture = bc_writer_start(hung_capture, &sink, 1 << 16);
-    ASSERT(c.capture != NULL);
     bc_addr_t nobody;
-    ASSERT(bot_resolve("127.0.0.1:9", &nobody));
+    bool opened = c.capture && bot_resolve("127.0.0.1:9", &nobody);
     u32 began = bc_ms_now();
-    ASSERT(bot_client_open(&c, &nobody));      /* records the packet it sends */
-    for (int i = 0; i < 20; i++) bot_client_update(&c, bc_ms_now() + 1000u * (u32)i);
-    ASSERT(bc_ms_now() - began < 800);
-    ASSERT(bc_writer_stop(c.capture, 5000));
+    if (opened) opened = bot_client_open(&c, &nobody);  /* records what it sends */
+    for (int i = 0; opened && i < 20; i++)
+        bot_client_update(&c, bc_ms_now() + 1000u * (u32)i);
+    u32 took = bc_ms_now() - began;
+
+    /* Cleared away whatever happened, and only then judged. */
+    bool stopped = c.capture && bc_writer_stop(c.capture, 5000);
     c.capture = NULL;
-    bot_client_leave(&c);
+    if (c.sock_open) bot_client_leave(&c);
+    bc_net_shutdown();
+    ASSERT(opened);
+    ASSERT(took < 800);
+    ASSERT(stopped);
     sink.got[sink.len] = '\0';
-    ASSERT(strstr(sink.got, " Recorded } ") != NULL || strstr(sink.got, " Recorded { ") != NULL);
+    ASSERT(strstr(sink.got, " Recorded } ") != NULL ||
+           strstr(sink.got, " Recorded { ") != NULL);
 }
 
 TEST_MAIN_BEGIN()
@@ -2558,6 +2675,7 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_start_in_a_station_is_clear_of_it_however_it_lies);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);
@@ -2580,6 +2698,8 @@ TEST_MAIN_BEGIN()
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(a_captain_finishes_a_target_before_the_next);
+    RUN(a_captain_fires_torpedoes_where_the_games_pilot_would);
+    RUN(a_captain_flies_at_the_speed_it_drew);
     RUN(orders_fly_turn_switch_and_fire_as_told);
     RUN(orders_aim_at_a_pod_or_nacelle);
     RUN(orders_go_on_looking_for_the_nearest);

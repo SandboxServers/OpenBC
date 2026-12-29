@@ -11,6 +11,8 @@
 #include "openbc/server_door.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
+#include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
 #include "openbc/telemetry.h"
 
 #ifdef _WIN32
@@ -834,6 +836,142 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
     }
 }
 
+/* A mistyped option must not be passed over: one of them keeps a server unlisted. (None
+ * of these is a mistyped --no-master, and refuses() gives the real one in front.) */
+TEST(an_unknown_option_or_one_without_its_value_is_refused)
+{
+    ASSERT(refuses("-p 29989 --colision", "unknown option --colision, did you mean --collision?"));
+    ASSERT(refuses("-p 29989 --zebra", "unknown option --zebra (see --help)"));
+    ASSERT(refuses("-p 29989 stray", "unknown option stray"));
+    ASSERT(refuses("-p 29989 --password", "--password wants a value"));
+    ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
+    ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
+    ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
+    /* Taken as the password, not as the option: the run ends at the bad port after it. */
+    ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --pasword=sesame", "unknown option --pasword, did you mean --password?"));
+    ASSERT(!refuses("-p 29989 --pasword=sesame", "sesame"));
+}
+
+/* Which of the [[modules]] is at fault, and not a line inside a text of several lines. */
+TEST(a_warning_names_the_right_line_of_several_that_look_alike)
+{
+    static const char *const says[] = {
+        "test_door_lines.toml line 1: gamespy wants a section, [gamespy], and is passed over",
+        "line 8: [game].difficulty is not used yet",
+        "line 14: [modules].dll is not of the kind it takes",
+    };
+    FILE *f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("gamespy = false\n[server]\nmotd = \"\"\"\n[game]\ndifficulty = 9\n\"\"\"\n"
+          "[game]\ndifficulty = 2\n"
+          "[[modules]]\nname = \"a\"\ndll = \"a.so\"\n[[modules]]\nname = \"b\"\ndll = 23\n", f);
+    fclose(f);
+    size_t i = 0;
+    while (i < sizeof(says) / sizeof(says[0]) &&
+           refuses("-p 29989 --config test_door_lines.toml --lan-port bad", says[i]))
+        i++;
+    f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[modules]\nname = \"a\"\n", f);
+    fclose(f);
+    bool single = refuses("-p 29989 --config test_door_lines.toml --lan-port bad",
+                          "line 1: [modules] wants [[modules]] sections");
+    remove("test_door_lines.toml");
+    ASSERT_EQ_INT((int)(sizeof(says) / sizeof(says[0])), (int)i);
+    ASSERT(single);
+}
+
+/* Warned about with its line, and passed over. The bad --lan-port ends the run after
+ * the file has been read. */
+TEST(what_the_file_holds_that_is_no_setting_is_named_with_its_line)
+{
+    static const char *const says[] = {
+        "test_door_odd.toml line 2: [game].colision_damage is no setting and is passed "
+        "over, did you mean collision_damage?",
+        "line 3: [game].friendly_fire = false changes nothing",
+        "line 4: [game].difficulty is not used yet",
+        "line 6: [gamespy].enabled is not of the kind it takes",
+        "line 7: [gmespy] is no section and is passed over, did you mean gamespy?",
+    };
+    FILE *f = fopen("test_door_odd.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[game]\ncolision_damage = true\nfriendly_fire = false\ndifficulty = 2\n"
+          "[gamespy]\nenabled = \"no\"\n[gmespy]\n", f);
+    fclose(f);
+    size_t i = 0;
+    while (i < sizeof(says) / sizeof(says[0]) &&
+           refuses("-p 29989 --config test_door_odd.toml --lan-port bad", says[i]))
+        i++;
+    remove("test_door_odd.toml");
+    ASSERT_EQ_INT((int)(sizeof(says) / sizeof(says[0])), (int)i);
+}
+
+/* The port is the LAN query port's, which only a server that leaves that one alone may
+ * not take: so the refusal shows the file's setting was followed. */
+TEST(gamespy_switched_off_in_the_file_is_off)
+{
+    static const char *const files[] = { "[gamespy]\nenabled = false\n",
+                                         "[gamespy]\nlan_discovery = false\n" };
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen("test_door_quiet.toml", "w");
+        ASSERT(f != NULL);
+        fputs(files[i], f);
+        fclose(f);
+        bool refused = refuses("-p 6500 --config test_door_quiet.toml", "takes it");
+        remove("test_door_quiet.toml");
+        ASSERT(refused);
+    }
+}
+
+TEST(no_log_file_holds_against_a_file_named_in_server_toml)
+{
+    FILE *f = fopen("test_door_log.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[server]\nlog_file = \"test_door_log.log\"\n", f);
+    fclose(f);
+    remove("test_door_log.log");
+    /* refuses() gives --no-log-file; this run ends after the log would be open. */
+    bool refused = refuses("--no-lan -p 6500 --config test_door_log.toml", "takes it");
+    f = fopen("test_door_log.log", "r");
+    bool written = f != NULL;
+    if (f) fclose(f);
+    remove("test_door_log.log");
+    remove("test_door_log.toml");
+    ASSERT(refused);
+    ASSERT(!written);
+}
+
+static const obc_engine_api_t *g_connected_api;
+
+static void note_connected(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)ctx;
+    g_connected_api = api;
+}
+
+/* A module's handler calls through the table it is handed: it has to be there. */
+TEST(a_module_hears_of_a_connection_with_the_engines_table)
+{
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    guest_t a = NO_GUEST;
+    obc_config_defaults(&cfg);
+    g_connected_api = NULL;
+    obc_event_bus_init();
+    CHECK(obc_module_loader_init(&loader, &cfg) == 0);
+    CHECK(obc_event_subscribe(OBC_EVENT_PLAYER_CONNECTED, note_connected, 0) == 0);
+    CHECK(open_server(2));
+    CHECK(open_guest(&a));
+    ask_in(&a, 1);
+    CHECK(g_connected_api == &loader.api);
+done:
+    obc_module_loader_shutdown(&loader);
+    obc_event_bus_shutdown();
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 /* The ends of the ranges, and no limit at all, are taken. */
 TEST(settings_at_the_ends_of_their_ranges_are_taken)
 {
@@ -896,6 +1034,12 @@ TEST_MAIN_BEGIN()
     RUN(a_file_that_is_not_there_or_cannot_be_read_is_refused);
     RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);
     RUN(settings_at_the_ends_of_their_ranges_are_taken);
+    RUN(an_unknown_option_or_one_without_its_value_is_refused);
+    RUN(what_the_file_holds_that_is_no_setting_is_named_with_its_line);
+    RUN(a_warning_names_the_right_line_of_several_that_look_alike);
+    RUN(gamespy_switched_off_in_the_file_is_off);
+    RUN(no_log_file_holds_against_a_file_named_in_server_toml);
+    RUN(a_module_hears_of_a_connection_with_the_engines_table);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);
 #endif
