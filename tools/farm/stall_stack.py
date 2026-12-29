@@ -153,30 +153,32 @@ class Windows:
         self.k.ReadProcessMemory(process, address, buffer, length, ctypes.byref(got))
         return buffer.raw[:got.value]
 
-    def stack(self, process, thread):
-        """[the address it is at, return addresses guessed from its stack]."""
+    def stack(self, process, thread, look=None):
+        """([the address it is at, return addresses guessed from its stack], what look said
+        of those values while the thread was still paused and its memory as they say)."""
         context = (ctypes.c_uint32 * 179)()     # an x86 CONTEXT, 716 bytes
         context[0] = 0x10001                    # its control registers
         if self.k.SuspendThread(thread) == 0xFFFFFFFF:
-            return []
+            return [], None
         try:
             if not self.k.GetThreadContext(thread, context):
-                return []
+                return [], None
             at, pointer = context[46], context[49]      # Eip, Esp
             data, deep = b"", WAIT_DEEP
             while not data and deep >= 0x100:           # the stack may end before
                 data = self.read(process, pointer, deep)
                 data = data if len(data) == deep else b""
                 deep //= 2
+            values = [at, *struct.unpack(f"<{len(data) // 4}I", data[:len(data) // 4 * 4])]
+            return values, look and look(values)
         finally:
             self.k.ResumeThread(thread)
-        values = struct.unpack(f"<{len(data) // 4}I", data[:len(data) // 4 * 4])
-        return [at, *values]
 
 
 def file_of(system, process, values):
     """The file an open that is under way asks for: the third argument of NtCreateFile and
-    NtOpenFile is an OBJECT_ATTRIBUTES, whose third word points to the name."""
+    NtOpenFile is an OBJECT_ATTRIBUTES, whose third word points to the name. None where
+    what lies there is not such a thing or not a file's name."""
     def words(address, count):
         data = system.read(process, address, 4 * count)
         return struct.unpack(f"<{count}I", data) if len(data) == 4 * count else None
@@ -184,11 +186,22 @@ def file_of(system, process, values):
     if len(values) < 5:
         return None
     attributes = words(values[4], 3)        # [at, return, argument 1, 2, 3]
-    name = attributes and words(attributes[2], 2)
+    if not attributes or attributes[0] != 24:       # OBJECT_ATTRIBUTES.Length, 32 bits
+        return None
+    name = words(attributes[2], 2)
     if not name:
         return None
-    text = system.read(process, name[1], min(name[0] & 0xFFFF, 1024))
-    return text.decode("utf-16-le", "replace") or None
+    length, room = name[0] & 0xFFFF, name[0] >> 16     # UNICODE_STRING
+    if not length or length % 2 or length > min(room, 2048):
+        return None
+    data = system.read(process, name[1], length)
+    if len(data) != length:
+        return None
+    try:
+        text = data.decode("utf-16-le")
+    except UnicodeDecodeError:
+        return None
+    return text if text.isprintable() and not set(text) & set('<>"|*') else None
 
 
 def sample(seconds, pids, system, every=0.5, opens=None):
@@ -204,9 +217,19 @@ def sample(seconds, pids, system, every=0.5, opens=None):
         else:
             print(f"{pid}: may not be looked into (error {ctypes.get_last_error()})")
     end, last = time.monotonic() + seconds, {}
+    def asked_for(values, process, modules):
+        """(whether an open is under way, the file it names)."""
+        at = values and (name_of(values[0], modules, cache) or "")
+        if not at or not at.split("!")[-1].startswith(("ZwCreateFile", "NtCreateFile",
+                                                       "ZwOpenFile", "NtOpenFile")):
+            return None
+        return file_of(system, process, values)
+
     while watched and time.monotonic() < end:
         for pid, process, thread, modules in watched:
-            values = system.stack(process, thread)
+            values, name = system.stack(
+                process, thread,
+                opens is not None and (lambda v: asked_for(v, process, modules)) or None)
             if not values:
                 continue
             frames = [name_of(values[0], modules, cache) or "?"]
@@ -219,9 +242,6 @@ def sample(seconds, pids, system, every=0.5, opens=None):
             found[pid][tuple(frames)] += 1
             if opens is None:
                 continue
-            opening = frames[0].split("!")[-1].startswith(("ZwCreateFile", "NtCreateFile",
-                                                           "ZwOpenFile", "NtOpenFile"))
-            name = file_of(system, process, values) if opening else None
             row = last.get(pid)
             last[pid] = [name, row[1] + 1 if row and row[0] == name else 1]
             if name:
