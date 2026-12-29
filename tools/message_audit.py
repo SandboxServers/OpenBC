@@ -39,6 +39,7 @@ import multiprocessing
 import os
 import pickle
 import sys
+import tempfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -188,9 +189,11 @@ def decoded(job):
         except (ValueError, UnicodeDecodeError) as e:
             print("not read:", path, e, file=sys.stderr)
             got = []
-        with open(name + ".part", "wb") as f:
+        # its own file: two audits may decode one recording at once
+        handle, part = tempfile.mkstemp(".part", dir=cache)
+        with os.fdopen(handle, "wb") as f:
             pickle.dump(got, f, pickle.HIGHEST_PROTOCOL)
-        os.replace(name + ".part", name)
+        os.replace(part, name)
     return name
 
 
@@ -231,8 +234,11 @@ def audit(side, run, messages, bots=frozenset()):
     """Take one recording into the side's counts. bots: the addresses whose messages
     are not to be counted."""
     side.files += 1
-    ways = [m for m in messages if m[4]]
-    ways.sort(key=lambda m: m[0])
+    # In the order read, each line's own, and by when written down, to match copies by.
+    # A message held for one that was lost is read after one written down later.
+    read = [m for m in messages if m[4]]
+    seq = sorted(range(len(read)), key=lambda i: read[i][0])
+    ways = [read[i] for i in seq]
     stays = {}                          # player: [first packet, 0x2A or None, last]
     for when, way, player, _, body in ways:
         if way != "C>S":
@@ -270,15 +276,16 @@ def audit(side, run, messages, bots=frozenset()):
         if way == "S>C" and body[0] != STATE:
             to_players[body].append(i)
     taken = set()
-    latest = {}                                     # (sender, receiver): last one passed
     times = [m[0] for m in ways]
 
-    sends = [m for m in ways if m[1] == "C>S" and m[4][0] != STATE]
+    sent_at = [i for i, m in enumerate(ways) if m[1] == "C>S" and m[4][0] != STATE]
+    sends = [ways[i] for i in sent_at]
     gots = [{} for _ in sends]
+    copies = [{} for _ in sends]                    # receiver: which of ways it got
     # Who else got it first, and only then the sender's own copy: two players may send the
     # same bytes, and one's sending must not take the other's delivery for an echo.
     for own in (False, True):
-        for (when, _, player, _, body), got in zip(sends, gots):
+        for (when, _, player, _, body), got, copy in zip(sends, gots, copies):
             where = to_players.get(body, [])
             first = bisect.bisect_left(where, bisect.bisect_left(times, when))
             end = bisect.bisect_left(where, bisect.bisect_right(times, when + PASSED_WITHIN))
@@ -289,12 +296,30 @@ def audit(side, run, messages, bots=frozenset()):
                     continue
                 got[p2] = r2
                 taken.add(i)
-                if not own and player not in bots:
-                    side.order["passed"] += 1
-                    if i < latest.get((player, p2), -1):
-                        side.order["before an earlier one of the same sender"] += 1
-                        side.order[key_of(body)[0]] += 1
-                    latest[player, p2] = max(i, latest.get((player, p2), -1))
+                if not own:
+                    copy[p2] = seq[i]
+
+    # Order, as each line was read. The same bytes from one sender to one receiver may
+    # stand for one another, so their copies are dealt out in the order they were sent.
+    alike = collections.defaultdict(list)
+    for n in sorted(range(len(sends)), key=lambda n: seq[sent_at[n]]):
+        _, _, player, _, body = sends[n]
+        for p2 in copies[n]:
+            alike[player, p2, body].append(n)
+    for (_, p2, _), ns in alike.items():
+        for n, at in zip(ns, sorted(copies[n][p2] for n in ns)):
+            copies[n][p2] = at
+    latest = {}                                     # (sender, receiver): last one passed
+    for n in sorted(range(len(sends)), key=lambda n: seq[sent_at[n]]):
+        _, _, player, _, body = sends[n]
+        if player in bots:
+            continue
+        for p2, at in copies[n].items():
+            side.order["passed"] += 1
+            if at < latest.get((player, p2), -1):
+                side.order["before an earlier one of the same sender"] += 1
+                side.order[key_of(body)[0]] += 1
+            latest[player, p2] = max(at, latest.get((player, p2), -1))
 
     for (when, _, player, reliable, body), got in zip(sends, gots):
         key = key_of(body)
@@ -329,10 +354,28 @@ def audit(side, run, messages, bots=frozenset()):
                 side.where[key, reason][run] += 1
 
     # The rest is the server's own
+    # One sending's copies go out together, so they are put together by time: a line
+    # written late may be read after a later sending's copy, or before another's first.
     groups, last = [], {}
+    for i in sorted((i for i, m in enumerate(ways)
+                     if i not in taken and m[1] == "S>C" and m[4][0] != STATE),
+                    key=lambda i: (ways[i][0], seq[i])):
+        when, _, player, reliable, body = ways[i]
+        # the same message may be sent twice in a burst, so a copy belongs to the
+        # oldest recent sending its player has none of
+        recent = [g for g in last.get(body, ()) if when - g[0] <= SAME_SENDING]
+        g = next((g for g in recent if player not in g[1]), None)
+        if g is None:
+            g = [when, {}, key_of(body)]
+            recent.append(g)
+            groups.append(g)
+        last[body] = recent
+        g[1][player] = reliable
+
     previous = {}
     join = {}
-    for i, (when, way, player, reliable, body) in enumerate(ways):
+    for i in sorted(range(len(ways)), key=seq.__getitem__):     # what came before what
+        when, way, player, reliable, body = ways[i]
         if way != "S>C" or body[0] == STATE:
             continue
         key = key_of(body)
@@ -340,17 +383,7 @@ def audit(side, run, messages, bots=frozenset()):
             side.seen(key, run)
             side.lengths["own", key][len(body)] += 1
             side.fields(key, body)
-            # one sending's copies: the same message may be sent twice in a burst, so a
-            # copy belongs to the oldest recent sending its player has none of
-            recent = [g for g in last.get(body, ()) if when - g[0] <= SAME_SENDING]
-            g = next((g for g in recent if player not in g[1]), None)
-            if g is None:
-                g = [when, {}, key]
-                recent.append(g)
-                groups.append(g)
-            last[body] = recent
-            g[1][player] = reliable
-        if player in previous and when - previous[player][0] <= SAME_SENDING:
+        if player in previous and abs(when - previous[player][0]) <= SAME_SENDING:
             side.before[key][previous[player][1]] += 1
         else:
             side.before[key][None] += 1

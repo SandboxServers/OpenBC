@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""One session of the campaign that runs on every host: captains fighting for hours with a
+stock client looking on, on our server or the original's.
+
+    python tools/campaign_session.py --host NAME --session N --bin PROGRAMS --labs A,B
+                                     --port P --out FOLDER [--hours H]
+                                     [--server ours|original] [--floor GB] [--plan]
+
+Length and server follow from host and session number: over nine sessions a host flies
+each of 1, 2 and 3 hours twice on ours and once on the original, and hosts start the
+cycle at different places. --plan prints that as one line of JSON and flies nothing.
+
+PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
+watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
+one is the second: it joins, quits and comes back all session long. While it flies, FOLDER/state.json says every half minute how it stands. FOLDER is made
+and ends with session.json (what was flown,
+with what, and why it ended), crash reports and records.zip. The captains' whole traffic
+is kept only when there was a finding.
+
+Exit status: 0 it flew the planned time; 1 it broke off; 2 it could not start; 3 it was
+stopped, by FOLDER/stop or for want of disk. Windows, and under Proton.
+"""
+import argparse
+import glob
+import hashlib
+import json
+import os
+import sys
+import time
+import traceback
+import zipfile
+import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import long_run                                           # noqa: E402
+
+LENGTHS = (1, 2, 3)
+SERVERS = ("ours", "ours", "original")
+ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
+
+
+def plan(host, session):
+    """(hours, server) of a host's session, counted from 0."""
+    first = zlib.crc32(f"lane {host}".encode()) % 3
+    return (LENGTHS[(session + first) % 3], SERVERS[(session // 3 + first) % 3])
+
+
+def build_of(folder):
+    """What names the programs: their folder, and each one's hash."""
+    said = {"name": os.path.basename(os.path.normpath(folder))}
+    for name in ("openbc-server.exe", "openbc-bot.exe", "openbc-play.exe",
+                 "openbc-clock.dll"):
+        with open(os.path.join(folder, name), "rb") as f:
+            said[name] = hashlib.sha256(f.read()).hexdigest()[:16]
+    for name, path in (("data", "data/vanilla-1.1"), ("manifests", "manifests")):
+        whole = hashlib.sha256()
+        for file in sorted(glob.glob(os.path.join(folder, path, "**"), recursive=True)):
+            if os.path.isfile(file):
+                with open(file, "rb") as f:
+                    whole.update(f.read().replace(b"\r\n", b"\n"))
+        said[name] = whole.hexdigest()[:16]
+    return said
+
+
+def counted(out):
+    """The hours' rows added up (the worst, where it is a length of time)."""
+    total = {}
+    with open(os.path.join(out, "hours.tsv"), encoding="utf-8") as f:
+        names = f.readline().rstrip("\n").split("\t")
+        for line in f:
+            for name, value in zip(names[6:], line.rstrip("\n").split("\t")[6:]):
+                if name != "kinds":
+                    n = int(value or 0)
+                    total[name] = max(total.get(name, 0), n) if name.startswith("longest") \
+                        else total.get(name, 0) + n
+    return total
+
+
+def seen(out):
+    """What the client that stays saw the second one do, in samples of about a second:
+    proof that it happened, not only that it was ordered."""
+    got = {"second cloaked": 0, "second tractoring": 0, "second power changes": 0}
+    power = None
+    for name in glob.glob(os.path.join(out, "watcher*.log")):
+        with open(name, encoding="latin-1") as f:
+            for line in f:
+                field = line.rstrip("\n").split("\t")
+                if len(field) < 5 or field[2] != "gear" or field[3] != "Second":
+                    continue
+                gear = dict(word.split("=", 1) for word in field[4].split() if "=" in word)
+                got["second cloaked"] += "1" in gear.get("cloak", "")
+                got["second tractoring"] += gear.get("tractor", "/0").endswith("/1")
+                got["second power changes"] += power is not None and \
+                    gear.get("power", power) != power
+                power = gear.get("power", power)
+    return got
+
+
+def pack(out, traffic):
+    """Everything but the session's facts and crash reports into records.zip."""
+    keep = ("session.json", "state.json", "records.zip", "stop")
+    files = [f for f in sorted(os.listdir(out))
+             if f not in keep and not f.lower().endswith(".rpt")
+             and os.path.isfile(os.path.join(out, f))]
+    with zipfile.ZipFile(os.path.join(out, "records.zip"), "w", zipfile.ZIP_DEFLATED,
+                         allowZip64=True) as z:
+        for name in files:
+            if traffic or not name.endswith(".cap"):
+                z.write(os.path.join(out, name), name)
+    with zipfile.ZipFile(os.path.join(out, "records.zip")) as z:
+        if z.testzip() is not None:
+            raise RuntimeError("records.zip does not read back; the files stay")
+    for name in files:
+        os.remove(os.path.join(out, name))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", required=True)
+    ap.add_argument("--session", type=int, required=True)
+    ap.add_argument("--hours", type=float)
+    ap.add_argument("--server", choices=("ours", "original"))
+    ap.add_argument("--bin")
+    ap.add_argument("--labs")
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--out")
+    ap.add_argument("--floor", type=float, default=10.0, metavar="GB")
+    ap.add_argument("--plan", action="store_true")
+    a = ap.parse_args(argv)
+    hours, server = plan(a.host, a.session)
+    hours, server = a.hours or hours, a.server or server
+    seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
+    facts = {"host": a.host, "session": a.session, "server": server,
+             "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+    if a.plan:
+        print(json.dumps(facts))
+        return 0
+    try:
+        if not (a.bin and a.labs and a.port and a.out):
+            raise ValueError("--bin, --labs, --port and --out are all needed")
+        labs = [os.path.abspath(lab) for lab in a.labs.split(",")]
+        a.out, a.bin = os.path.abspath(a.out), os.path.abspath(a.bin)
+        for need in [os.path.join(labs[0], "client", "stbc.exe")] + \
+                ([os.path.join(labs[0], "dedi", "stbc.exe")] if server == "original" else []):
+            if not os.path.isfile(need):
+                raise ValueError(f"{need} is not there")
+        build = build_of(a.bin)
+        if os.path.exists(a.out):
+            raise ValueError(f"{a.out} is there already")
+    except (OSError, ValueError) as error:
+        print("cannot start:", error)
+        return 2
+    os.environ.pop("OPENBC_GAME_SPEED", None)
+    os.environ.pop("OPENBC_GAME_EPOCH", None)
+    options = ["--bin", a.bin, "--out", a.out, "--hours", str(hours), "--seed", str(seed),
+               "--port", str(a.port), "--watch", labs[0], "--floor", str(a.floor),
+               "--round", str(0 if server == "original" else ROUND)]
+    if server == "original":
+        options += ["--original", labs[0]]
+    second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
+    if second:
+        options += ["--second", labs[1]]
+    facts.update({"build": build, "undrawn": True, "speed": 1,
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1),
+                  "round minutes": int(options[options.index("--round") + 1]),
+                  "began": int(time.time())})
+
+    def plain(text):
+        """Without this computer's folders in it."""
+        for path, name in [(a.out, "FOLDER"), (a.bin, "PROGRAMS")] + \
+                list(zip(labs, ("LAB-A", "LAB-B"))):
+            for form in (path, path.replace("\\", "/"), path.replace("\\", "\\\\")):
+                text = text.replace(form, name)
+        return text
+
+    def say():
+        with open(os.path.join(a.out, "session.json"), "w", encoding="utf-8") as f:
+            json.dump(facts, f, indent=1)
+
+    began, why, status = time.time(), None, 1
+    try:
+        why = long_run.run(long_run.parser().parse_args(options))
+        status = 0 if why == "the hours are up" else \
+            3 if why == "stop is there" or why.startswith("less than") else 1
+    except KeyboardInterrupt:
+        why, status = "interrupted", 3
+    except Exception as error:                  # it is told of, whatever it was
+        traceback.print_exc()
+        why = plain(f"{type(error).__name__}: {error}")
+    if not os.path.isfile(os.path.join(a.out, "hours.tsv")):
+        print("cannot start:", why)
+        return 2
+    total = counted(a.out)
+    if second:
+        total.update(seen(a.out))
+    if not total.get("flights"):
+        status = 1 if status == 0 else status
+        why = why if status != 1 else f"{why}; no captain ever flew"
+    crashes = []
+    reports = [("client", labs[0]), ("dedi", labs[0])]
+    if second:
+        reports.append(("second", labs[1]))
+    for role, lab in reports:                   # the game's own reports, of this session
+        report = os.path.join(lab, "client" if role == "second" else role, "stbc.RPT")
+        if os.path.exists(report) and os.path.getmtime(report) >= began:
+            crashes.append(role)
+            with open(report, "rb") as f, \
+                    open(os.path.join(a.out, f"{role}-stbc.rpt"), "wb") as out:
+                out.write(f.read())
+    findings = ([why] if status == 1 else []) + \
+        [f"{total[k]} x {k}" for k in ("watcher lost", "second lost", "dropped unasked",
+                                       "errors")
+         if total.get(k)] + [f"the {role}'s game left a crash report" for role in crashes]
+    path = os.path.join(a.out, "state.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            now = json.load(f)
+    else:
+        now = {"joins": 0, "last": []}
+    now.update({"flown": round(time.time() - began), "deaths": total.get("deaths", 0),
+                "findings": len(findings), "ended": why})
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(now, f)
+    facts.update({"flown seconds": round(time.time() - began), "ended": why,
+                  "exit": status, "counts": total, "findings": findings})
+    say()
+    try:
+        pack(a.out, bool(findings))
+    except (OSError, RuntimeError, zipfile.BadZipFile) as error:
+        facts["not packed"] = plain(str(error))
+        say()
+    print(json.dumps({k: facts[k] for k in ("exit", "ended", "flown seconds", "findings")}))
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

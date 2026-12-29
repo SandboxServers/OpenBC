@@ -388,7 +388,7 @@ TEST(shots_stop_at_the_hull)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, 60.0f }, { aim.x, aim.y, aim.z - 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));    /* from above */
     ASSERT(ship.hull_hp == cls->hull_hp - 100.0f);
     ASSERT(ship.subsystem_hp[sensors] == cls->subsystems[sensors].max_condition);
@@ -418,7 +418,7 @@ TEST(hits_count_with_their_full_strength)
     bare_galaxy(&ship, cls);
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
 
     /* No shields, hull and system hurt: the points count the hit once. */
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
@@ -472,7 +472,7 @@ TEST(damage_left_over_hits_again)
     ship.subsystem_hp[sensors] = 30.0f;
     bc_vec3_t aim = cls->subsystems[sensors].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       100.0f, 0.15f, false };
+                       100.0f, 0.15f, false, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(ship.subsystem_hp[sensors] == 0.0f);
     ASSERT(fabsf(ship.hull_hp - (cls->hull_hp - 170.0f)) < 0.01f);
@@ -490,7 +490,7 @@ TEST(the_last_blow_counts_whole)
     ship.subsystem_hp[core] = 550.0f;
     bc_vec3_t aim = cls->subsystems[core].position;
     bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                       1400.0f, 0.2f, true };
+                       1400.0f, 0.2f, true, false };
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(!ship.alive);
     ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
@@ -509,7 +509,7 @@ TEST(damage_left_over_behind_a_shield)
         for (int i = 0; i < 6; i++) ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
         ship.subsystem_hp[sensors] = 30.0f;
         bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
-                           1000.0f, 0.6f, torpedo != 0 };
+                           1000.0f, 0.6f, torpedo != 0, false };
         ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
         ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
         printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);
@@ -539,6 +539,31 @@ TEST(hits_between_two_charges_bleed_alike)
 
 /* Where shots of a stock server met the shields of a Sovereign that sat still: points
  * in its own frame, from astern. */
+/* Letting go of several banks, only the first one's last damage meets the shields. */
+TEST(past_the_first_bank_a_release_goes_through_the_shields)
+{
+    bc_ship_state_t ship;
+    memset(&ship, 0, sizeof(ship));
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ship.phaser_firing[2] = true;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ship.phaser_firing[3] = ship.phaser_firing[5] = true;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+
+    /* One gone past them hurts the hull and leaves every facing as it was. */
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
+    bc_hits_t hits;
+    for (int past = 0; past < 2; past++) {
+        bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+        bc_vec3_t aim = cls->subsystems[part_named(cls, "Warp Core")].position;
+        bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
+                           100.0f, 0.15f, false, past != 0 };
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT((ship.hull_hp < cls->hull_hp) == (past != 0));
+        ASSERT((hits.facing < 0) == (past != 0));
+    }
+}
+
 TEST(shields_are_where_the_original_has_them)
 {
     static const bc_vec3_t SEEN[] = {
@@ -552,6 +577,76 @@ TEST(shields_are_where_the_original_has_them)
         ASSERT(bc_shield_trace(cls, from, to, &at) >= 0);
         ASSERT(fabsf(at.y - SEEN[i].y) < 0.01f);
     }
+}
+
+/* Where two sides are as near, the original takes front, top, right, rear, bottom,
+ * left, in that order. A little more of either part, and that side has it. */
+TEST(sides_as_near_as_each_other_are_taken_in_order)
+{
+    static const struct { bc_vec3_t a, b; int first, second; } pairs[] = {
+        /* a and b are the two parts of a tie; first is the side the tie goes to */
+        { { 0, 1, 0 }, { 0, 0, 1 }, BC_SHIELD_FRONT, BC_SHIELD_TOP },
+        { { 0, 1, 0 }, { 0, 0, -1 }, BC_SHIELD_FRONT, BC_SHIELD_BOTTOM },
+        { { 0, 1, 0 }, { 1, 0, 0 }, BC_SHIELD_FRONT, BC_SHIELD_RIGHT },
+        { { 0, 1, 0 }, { -1, 0, 0 }, BC_SHIELD_FRONT, BC_SHIELD_LEFT },
+        { { 0, 0, 1 }, { 1, 0, 0 }, BC_SHIELD_TOP, BC_SHIELD_RIGHT },
+        { { 0, 0, 1 }, { -1, 0, 0 }, BC_SHIELD_TOP, BC_SHIELD_LEFT },
+        { { 0, 0, 1 }, { 0, -1, 0 }, BC_SHIELD_TOP, BC_SHIELD_REAR },
+        { { 1, 0, 0 }, { 0, -1, 0 }, BC_SHIELD_RIGHT, BC_SHIELD_REAR },
+        { { 1, 0, 0 }, { 0, 0, -1 }, BC_SHIELD_RIGHT, BC_SHIELD_BOTTOM },
+        { { 0, -1, 0 }, { 0, 0, -1 }, BC_SHIELD_REAR, BC_SHIELD_BOTTOM },
+        { { 0, -1, 0 }, { -1, 0, 0 }, BC_SHIELD_REAR, BC_SHIELD_LEFT },
+        { { 0, 0, -1 }, { -1, 0, 0 }, BC_SHIELD_BOTTOM, BC_SHIELD_LEFT },
+    };
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
+        bc_vec3_t a = pairs[i].a, b = pairs[i].b;
+        ASSERT_EQ_INT(pairs[i].first, bc_shield_side(bc_vec3_add(a, b)));
+        ASSERT_EQ_INT(pairs[i].first,
+                      bc_shield_side(bc_vec3_add(bc_vec3_scale(a, 1.001f), b)));
+        ASSERT_EQ_INT(pairs[i].second,
+                      bc_shield_side(bc_vec3_add(a, bc_vec3_scale(b, 1.001f))));
+    }
+    ASSERT_EQ_INT(BC_SHIELD_FRONT, bc_shield_side((bc_vec3_t){ 1, 1, 1 }));
+    ASSERT_EQ_INT(BC_SHIELD_REAR, bc_shield_side((bc_vec3_t){ -1, -1, -1 }));
+}
+
+/* At exactly a tenth a facing stops a shot coming in, and lets one out that comes
+ * from within the bubble. */
+TEST(a_facing_at_a_tenth_stops_shots_in_and_not_out)
+{
+    static bc_ship_class_t cls;
+    cls = *bc_registry_find_ship(&g_reg, 1);
+    cls.shield_hp[BC_SHIELD_FRONT] = 1000.0f;      /* so that 100 is a tenth, exactly */
+    bc_vec3_t far = { 0.0f, 50.0f, 0.0f }, centre = { 0.0f, 0.0f, 0.0f }, at;
+    ASSERT_EQ_INT(bc_shield_trace(&cls, far, centre, &at), BC_SHIELD_FRONT);
+    bc_vec3_t within = { at.x, at.y - 0.02f, at.z };
+    ASSERT(bc_shield_encloses(&cls, within));
+
+    static const struct { f32 charge; bool in, out; } cases[] = {
+        { 99.9f, false, false }, { 100.0f, true, false }, { 100.1f, true, true },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, &cls, 0, bc_make_ship_id(0), 0, 0);
+        ship.shield_hp[BC_SHIELD_FRONT] = cases[i].charge;
+        int facing;
+        bc_vec3_t hit;
+        bc_strike_t in = bc_combat_strike(&ship, &cls, far, centre, &facing, &hit);
+        ASSERT((in == BC_STRIKE_SHIELD) == cases[i].in);
+        bc_strike_t out = bc_combat_strike(&ship, &cls, within, far, &facing, &hit);
+        ASSERT_EQ_INT(cases[i].out ? BC_STRIKE_SHIELD : BC_STRIKE_NONE, out);
+    }
+}
+
+/* A client numbers a freighter's systems as it loads them, its repair system fourth.
+ * Events that name others are about nothing it holds. */
+TEST(a_freighters_systems_have_the_clients_numbers)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 16);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    ASSERT_EQ_INT(ship.object_id + 4, ship.repair_subsys_obj_id);
 }
 
 /* A mod's ship may be larger than the collision grid has room for: it still collides. */
@@ -659,6 +754,10 @@ TEST_MAIN_BEGIN()
     RUN(damage_left_over_behind_a_shield);
     RUN(hits_between_two_charges_bleed_alike);
     RUN(shields_are_where_the_original_has_them);
+    RUN(past_the_first_bank_a_release_goes_through_the_shields);
+    RUN(sides_as_near_as_each_other_are_taken_in_order);
+    RUN(a_facing_at_a_tenth_stops_shots_in_and_not_out);
+    RUN(a_freighters_systems_have_the_clients_numbers);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);

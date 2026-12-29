@@ -149,6 +149,7 @@ TEST(checksum_resp_recursive_roundtrip)
         { .name_hash = 0xAAAAAAAA, .content_hash = 0xBBBBBBBB },
     };
     bc_client_subdir_hash_t subdirs[1];
+    subdirs[0].under = 0;
     subdirs[0].name_hash = 0xCCCCCCCC;
     subdirs[0].file_count = 1;
     subdirs[0].files[0].name_hash = 0xDDDDDDDD;
@@ -195,7 +196,7 @@ TEST(checksum_final_roundtrip)
 TEST(scan_directory_round0)
 {
     /* Scan test fixtures for round 0: scripts/, App.pyc, non-recursive */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/",
                                      "App.pyc", false, &scan));
     ASSERT_EQ(scan.file_count, 1);
@@ -206,7 +207,7 @@ TEST(scan_directory_round0)
 TEST(scan_directory_round2_recursive)
 {
     /* Scan test fixtures for round 2: scripts/ships/, *.pyc, recursive */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/ships/",
                                      "*.pyc", true, &scan));
     ASSERT_EQ(scan.dir_hash, 0xC017D1C4);  /* a stock client's value */
@@ -220,7 +221,7 @@ TEST(scan_directory_round2_recursive)
 TEST(scan_and_build_roundtrip)
 {
     /* Full roundtrip: scan directory -> build response -> parse -> validate */
-    bc_client_dir_scan_t scan;
+    static bc_client_dir_scan_t scan;
     ASSERT(bc_client_scan_directory("tests/fixtures/", "scripts/",
                                      "App.pyc", false, &scan));
     ASSERT_EQ(scan.file_count, 1);

@@ -69,16 +69,21 @@ int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr)
 }
 
 int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
-                        u32 now_ms)
+                        u32 now_ms, const float *burning)
 {
-    int longest = -1;
+    int longest = -1, soonest = -1;
     for (int i = 1; i <= max_seats && i < BC_MAX_PLAYERS; i++) {
         if (mgr->peers[i].state != PEER_EMPTY) continue;
+        if (burning && burning[i] > 0.0f) {
+            if (soonest < 0 || burning[i] < burning[soonest]) soonest = i;
+            continue;
+        }
         if (!mgr->vacated[i] || now_ms - mgr->vacated_ms[i] > BC_SEAT_REST_MS)
             return take_seat(mgr, i, addr);
         if (longest < 0 || now_ms - mgr->vacated_ms[i] > now_ms - mgr->vacated_ms[longest])
             longest = i;
     }
+    if (longest < 0) longest = soonest;
     return longest < 0 ? -1 : take_seat(mgr, longest, addr);
 }
 

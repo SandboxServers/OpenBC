@@ -109,9 +109,12 @@ int bc_peers_find(const bc_peer_mgr_t *mgr, const bc_addr_t *addr);
 int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr);
 
 /* A seat of 1..max_seats for a newcomer, -1 if none is empty: the lowest that has
- * rested, else the one that has rested longest. Nobody waits for a seat. */
+ * rested, else the one that has rested longest. Nobody waits for a seat.
+ * burning, if given, holds for each seat the seconds its last wreck still burns: such a
+ * seat is taken only when no other is free, the one that is done soonest. */
 int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
-                        u32 now_ms);
+                        u32 now_ms,
+                        const float *burning);
 
 /* Before bc_peers_remove() of a player: a seat from which a ship was flown rests. */
 void bc_peers_vacate(bc_peer_mgr_t *mgr, int slot, u32 now_ms);

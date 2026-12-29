@@ -118,7 +118,7 @@ TEST(join_sends_delete_player_ui_to_self)
                 bc_checksum_request_t req;
                 CHECK(bc_client_parse_checksum_request(msg->payload,
                                                         msg->payload_len, &req));
-                bc_client_dir_scan_t scan;
+                static bc_client_dir_scan_t scan;
                 CHECK(bc_client_scan_directory(GAME_DIR, req.directory,
                                                 req.filter, req.recursive, &scan));
                 resp_len = tc_build_real_checksum(resp, sizeof(resp),

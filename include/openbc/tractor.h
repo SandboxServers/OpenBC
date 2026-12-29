@@ -14,7 +14,7 @@
  * its player holds; ship->tractor_beam is the projector whose beam is on, if any does
  * reach. The beam comes back by itself when it can, for as long as the target is held. */
 
-#define BC_TRACTOR_REACH      500.0f  /* no beam is longer, whatever its data says */
+#define BC_TRACTOR_REACH      500.0f  /* per unit of the projector's full charge */
 #define BC_TRACTOR_START      0.05f   /* of the main battery, to put a beam on */
 #define BC_TRACTOR_KEEP       0.01f   /* of the main battery, to keep it on */
 #define BC_TRACTOR_TOW_SPEED  3.0f    /* most a target is drawn in, units a second */
@@ -31,9 +31,21 @@ bool bc_tractor_hold(bc_ship_state_t *ship, const bc_ship_class_t *cls,
 /* Let go. */
 void bc_tractor_release(bc_ship_state_t *ship);
 
-/* A ship's beams only hold and hurt what its sensors show it. They see far beyond
- * any beam, unless they are off, get no power or are too damaged. */
+/* Do the sensors work at all: on, powered and not too damaged? */
 bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* Do they show this target, as the original's sensors decide it for a ship that no
+ * player of that game flies? Never a fully cloaked one. Above 120 percent power
+ * everything outside a nebula; else what is within the ship's base range, scaled by
+ * the power and the sensors' condition. With no range in the data, everything.
+ *
+ * Not for refusing what a player's own game has decided: that also goes on showing
+ * whatever it has once identified, at any distance. Probes are not looked at. */
+/* How far the sensors reach now; 0 if they do not work. */
+f32 bc_ship_sensor_range(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
+                         const bc_ship_state_t *target, bool in_nebula);
 
 /* Is the system there, on, and not too damaged? One that is not lets go for good. */
 bool bc_tractor_works(const bc_ship_state_t *ship, const bc_ship_class_t *cls);

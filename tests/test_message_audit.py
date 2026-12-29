@@ -126,6 +126,14 @@ def test_a_bots_relays_are_no_part_of_the_order():
     assert not side.order["passed"] or side.order["passed"] == 0, side.order
 
 
+def test_copies_read_late_are_still_one_sending_each():
+    # A's two were written out before either of B's.
+    late = [(when, "S>C", p, True, b"\x06same") for p in (A, B) for when in (5.0, 10.0)]
+    both = game()[:2] + late + game()[2:]
+    text = report(both, both)
+    assert "own, to: everybody, reliable 2; bytes 5" in text, text
+
+
 def test_who_did_not_get_it_is_said_even_if_nobody_did():
     text = report(game(delivered=False), game())
     assert "not to one in" in text.split("\n## 07\n")[1].split("\n## ")[0], text
@@ -139,6 +147,45 @@ def test_a_copy_written_down_before_the_send_is_not_its_delivery():
     audit.audit(side, "a", messages)
     assert dict(side.passed[0x07, ""]) == {"no other": 1}, side.passed
     assert side.own[0x07, ""], side.own
+
+
+def test_order_is_the_order_read_not_the_times_written_down():
+    one, two = FIRE[:-1] + b"\x01", FIRE[:-1] + b"\x02"
+    joined = [(1.0, "C>S", A, True, b"\x2a\x20"), (1.0, "C>S", B, True, b"\x2a\x20")]
+    left = [(20.0, "C>S", A, True, b"\x0d"), (20.0, "C>S", B, True, b"\x0d")]
+    # The second was written down first and held for the first, then both went in order.
+    held = [(6.0, "C>S", A, True, one), (5.0, "C>S", A, True, two),
+            (6.1, "S>C", B, True, one), (6.2, "S>C", B, True, two)]
+    side = audit.Side()
+    audit.audit(side, "a", joined + held + left)
+    assert side.order["passed"] == 2, side.order
+    assert not side.order["before an earlier one of the same sender"], side.order
+    swapped = [(5.0, "C>S", A, True, one), (5.1, "C>S", A, True, two),
+               (5.2, "S>C", B, True, two), (5.3, "S>C", B, True, one)]
+    side = audit.Side()
+    audit.audit(side, "a", joined + swapped + left)
+    assert side.order["before an earlier one of the same sender"] == 1, side.order
+
+
+def test_a_changed_recording_of_the_same_size_is_read_anew():
+    kept, read = audit.recorded, []
+    audit.recorded = lambda path: read.append(open(path).read()) or [
+        (1.0, "C>S", A, True, read[-1].encode())]
+    try:
+        with tempfile.TemporaryDirectory() as where:
+            path = os.path.join(where, "wire.tsv")
+            names = []
+            for text, when in (("one", 1000), ("two", 2000)):
+                with open(path, "w") as f:
+                    f.write(text)
+                os.utime(path, (when, when))
+                names.append(audit.decoded((path, where)))
+            assert read == ["one", "two"] and names[0] != names[1], (read, names)
+            audit.decoded((path, where))
+            assert len(read) == 2, read
+            assert not [n for n in os.listdir(where) if n.endswith(".part")]
+    finally:
+        audit.recorded = kept
 
 
 if __name__ == "__main__":

@@ -34,6 +34,10 @@
 #endif
 
 #include "openbc/types.h"
+
+#ifndef TEST_UTIL_H      /* a suite with a runner of its own has no parts */
+#define test_part_tag() ""
+#endif
 #include "openbc/net.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -155,9 +159,9 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 #ifdef _WIN32
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
-             "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u.log"
+             "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u%s.log"
              " --no-master --bind 127.0.0.1 -p %u%s%s",
-             manifest_path, port, port,
+             manifest_path, port, test_part_tag(), port,
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
     for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
@@ -181,7 +185,8 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 #else
     char arg_logfile[256];
     char arg_port[32];
-    snprintf(arg_logfile, sizeof(arg_logfile), "server_test_%u.log", port);
+    snprintf(arg_logfile, sizeof(arg_logfile), "server_test_%u%s.log", port,
+             test_part_tag());
     snprintf(arg_port, sizeof(arg_port), "%u", port);
 
     pid_t pid = fork();
@@ -613,7 +618,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                 return false;
             }
 
-            bc_client_dir_scan_t scan;
+            static bc_client_dir_scan_t scan;
             if (!bc_client_scan_directory(game_dir, req.directory,
                                            req.filter, req.recursive, &scan)) {
                 fprintf(stderr, "  CLIENT %s: failed to scan %s%s\n",
@@ -624,8 +629,15 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
             resp_len = tc_build_real_checksum(resp, sizeof(resp),
                                                req.round, &scan);
         } else {
-            /* Final round: send empty response */
-            resp_len = bc_client_build_checksum_final(resp, sizeof(resp), 0);
+            /* Final round: the multiplayer scripts, with the folders inside folders */
+            static bc_client_dir_scan_t scan;
+            bc_checksum_request_t req;
+            if (!bc_client_parse_checksum_request(msg->payload, msg->payload_len, &req) ||
+                !bc_client_scan_tree(game_dir, req.directory, req.filter, &scan))
+                return false;
+            resp_len = bc_client_build_checksum_resp_recursive(
+                resp, sizeof(resp), 0xFF, 0, scan.dir_hash,
+                scan.files, scan.file_count, scan.subdirs, scan.subdir_count);
         }
         if (resp_len <= 0) return false;
 

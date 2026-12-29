@@ -15,6 +15,9 @@ void bc_start_checksums(int slot);
 void bc_handle_checksum_response(int peer_slot,
                                  const bc_transport_msg_t *msg);
 
+/* Once a tick: whoever waited for the seat's wreck to go is started once it has. */
+void bc_seat_wait_tick(void);
+
 /* Send a joining client the scores and every ship already in the game.
  * Call after MissionInit: the client has nowhere to put them before that. */
 void bc_send_late_join_state(int peer_slot, bool listed);

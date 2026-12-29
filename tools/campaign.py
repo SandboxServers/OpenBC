@@ -11,8 +11,10 @@ SHARED/speed-scenes, with a limit in docs/validation/speed-limits.json, is flown
 speed; a run that breaks its limit is flown again, up to 3 tries, decided by the runner's
 exit code before anybody sees a result.
 
-It stops when the disk of --out has less than 100 GB free or SHARED/campaign.stop exists. It deletes
-nothing. It starts a flight only while SPARE undrawn slots are free, so as to leave the
+It refuses to begin beside another campaign on any of its labs. A lab in which a game is
+running is waited for. It stops when the disk of --out has less than 100 GB free,
+SHARED/campaign.stop exists, or IN_A_ROW pairs one after another did not finish. It says how
+it is doing in SHARED/campaign.state, for the board. It deletes nothing. It starts a flight only while SPARE undrawn slots are free, so as to leave the
 others theirs.
 
 For rates over many lines: player_s (game seconds players were in, all clients),
@@ -27,7 +29,8 @@ earlier ones at the same speed and code, ours is held against all of them as wel
     python tools/campaign.py --sum --shared FOLDER
 
 adds the lines up, per code, speed and server; a run that broke its limit, or did not
-finish, is counted as left out and adds nothing else."""
+finish, is counted as left out and adds nothing else. A pair named by a line "# refused" in
+the table (a game was already running in its lab) is left out altogether."""
 import argparse
 import collections
 import glob
@@ -41,11 +44,15 @@ import sys
 import threading
 import time
 
+import stock_lab
+
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 ENOUGH = 100e9      # bytes free on the disk, below which it stops
 SPARE = 4           # undrawn slots that have to be free before one is taken
 TRIES = 3
+IN_A_ROW = 5        # pairs that did not finish, one after another, before it stops
+REFUSED = "a game is running there already"     # stock_lab.hold
 SERVERS = ("stock", "ours")
 EACH = ("tries", "rc", "within", "player_s", "joins", "failed", "ships", "dropped",
         "crashes", "episodes", "world_s", "quantities", "folder")
@@ -138,14 +145,17 @@ def verdict_of(text):
 
 
 def rows(table):
-    """The pairs of campaign.tsv, each by the column names above it."""
+    """The pairs of campaign.tsv, each by the column names above it, the refused ones
+    not among them."""
     head, out = HEAD, []
-    for p in lines(table):
+    said = lines(table)
+    refused = {p[1] for p in said if p[0] == "# refused" and len(p) > 1}
+    for p in said:
         if p[0] == "start":
             head = p
         elif len(p) > 1 and not p[0].startswith("#"):
             out.append(dict(zip(head, p)))
-    return out
+    return [r for r in out if r.get("pair") not in refused]
 
 
 def counts(row, server):
@@ -195,6 +205,30 @@ def summary(table):
     return out
 
 
+def free(lab):
+    """Whether no game is running in any of a lab's game folders."""
+    for folder in glob.glob(os.path.join(lab, "*", "lab.lock")):
+        try:
+            stock_lab.hold(os.path.dirname(folder)).close()
+        except RuntimeError:
+            return False
+    return True
+
+
+def take(labs_root, labs):
+    """A lock on each of the labs for as long as they stay open; refuses beside another."""
+    held = []
+    for lab in labs:
+        folder = os.path.join(labs_root, f"stock-lab{lab}")
+        try:
+            held.append(stock_lab.hold(folder, "campaign.lock"))
+        except RuntimeError:
+            for f in held:
+                f.close()
+            raise RuntimeError(f"{folder}: another campaign has this lab")
+    return held
+
+
 def speed_of(scene, shared):
     with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
               encoding="utf-8") as f:
@@ -220,8 +254,33 @@ class Campaign:
         if heads and heads[-1] != HEAD:
             self.write("\t".join(HEAD))
         self.day, self.day_bytes = None, 0
+        self.pairs, self.unfinished, self.halted, self.last = 0, 0, None, ""
+        self.state()
+
+    def state(self, stopped=None):
+        with self.lock:
+            with open(os.path.join(self.a.shared, "campaign.state"), "w",
+                      encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "at": int(time.time()), "pairs": self.pairs,
+                           "unfinished_in_row": self.unfinished, "last": self.last,
+                           "stopped": stopped or self.halted}, f)
+
+    def ended(self, name, finished):
+        """Count a pair, and stop when too many in a row did not finish."""
+        with self.lock:
+            self.pairs, self.last = self.pairs + 1, name
+            self.unfinished = 0 if finished else self.unfinished + 1
+            now = self.unfinished >= IN_A_ROW and not self.halted
+            if now:
+                self.halted = f"{self.unfinished} pairs in a row did not finish, last {name}"
+        if now:
+            print(f"STOPPING: {self.halted}", flush=True)
+            self.write(f"# {int(time.time())} STOPPING: {self.halted}")
+        self.state()
 
     def stopping(self):
+        if self.halted:
+            return self.halted
         if os.path.exists(os.path.join(self.a.shared, "campaign.stop")):
             return "campaign.stop is there"
         if shutil.disk_usage(self.a.out).free < ENOUGH:
@@ -250,15 +309,24 @@ class Campaign:
             self.write(past)
 
     def fly(self, lab, scene, speed, server, name):
+        if self.a.farm:
+            return self.farmed(scene, speed, server, name)
         env = dict(os.environ, OPENBC_NO_DRAW="64")
         env.pop("OPENBC_GAME_EPOCH", None)
         env.pop("OPENBC_GAME_SPEED", None)
         if speed != 1:
             env["OPENBC_GAME_SPEED"] = str(speed)
         labs = os.path.join(self.a.labs_root, f"stock-lab{lab}")
-        for attempt in range(1, TRIES + 1):
+        attempt, refused = 1, 0
+        while True:
+            while not free(labs):
+                why = self.stopping()
+                if why:         # not flown over the games that hold the lab
+                    raise RuntimeError(f"not flown: {why}")
+                time.sleep(10)
             out = os.path.join(self.a.out, f"{name}-{server}-client"
-                               + (f"-again{attempt - 1}" if attempt > 1 else ""))
+                               + (f"-again{attempt - 1}" if attempt > 1 else "")
+                               + (f"-wait{refused}" if refused else ""))
             slot = self.slots.take(undrawn=True)
             try:
                 r = subprocess.run(
@@ -274,9 +342,26 @@ class Campaign:
             os.makedirs(out, exist_ok=True)
             with open(os.path.join(out, "console.txt"), "w", encoding="utf-8") as f:
                 f.write(r.stdout + r.stderr)
-            if r.returncode != 3:
-                break
-        return out, attempt, r
+            if r.returncode and REFUSED in r.stdout + r.stderr and not self.stopping():
+                refused += 1        # no flight: the lab was taken in between
+                time.sleep(30)
+                continue
+            if r.returncode != 3 or attempt == TRIES:
+                return out, attempt, r
+            attempt += 1
+
+    def farmed(self, scene, speed, server, name):
+        """The same flight handed to the farm's scheduler; the lab is its worker's own."""
+        import farm_run
+        out, tries, rc = farm_run.fly(self.a.farm, self.a.bin, self.a.out, name, scene, server,
+                                      speed, self.a.code, "campaign", -1)
+        console = os.path.join(out, "console.txt")
+        said = ""
+        if os.path.exists(console):
+            with open(console, encoding="utf-8", errors="replace") as f:
+                said = f.read()
+        os.makedirs(out, exist_ok=True)
+        return out, tries, subprocess.CompletedProcess([], rc, said, "")
 
     def pair(self, lab, scene):
         speed = speed_of(scene, self.a.shared)
@@ -334,6 +419,7 @@ class Campaign:
                     "mb": round(bytes_ / 1e6, 1)})
         self.write("\t".join(str(row.get(k, "")) for k in HEAD))
         print(f"{name} speed {speed}: {verdict} {'; '.join(odd)}", flush=True)
+        self.ended(name, not any("did not finish" in x for x in odd))
 
     def against_all(self, scene, speed, folders):
         more = originals(rows(self.table), scene, speed, self.a.code, self.a.out)
@@ -351,7 +437,8 @@ class Campaign:
 
     def work(self, lab, scenes):
         while not self.stopping():
-            if not self.room():
+            if not (self.room() and (self.a.farm or free(
+                    os.path.join(self.a.labs_root, f"stock-lab{lab}")))):
                 time.sleep(10)
                 continue
             with self.lock:
@@ -363,6 +450,7 @@ class Campaign:
                 self.pair(lab, scene)
             except Exception as error:      # one pair lost is no reason to end the rest
                 self.write(f"# {int(time.time())} {scene} lab {lab}: {error!r}")
+                self.ended(f"{scene} lab {lab}", False)
                 time.sleep(30)
 
 
@@ -383,6 +471,8 @@ def main():
     ap.add_argument("--labs", dest="labs_root", help="where the stock-labN folders are "
                     "(default: beside SHARED)")
     ap.add_argument("--shared", required=True)
+    ap.add_argument("--farm", help="hand the flights to the farm's scheduler, in this folder;"
+                    " LABS then only says how many at once")
     ap.add_argument("--sum", action="store_true", help="add up campaign.tsv and leave")
     a = ap.parse_args()
     if a.sum:
@@ -396,6 +486,12 @@ def main():
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True, check=False).stdout.strip()
     a.code = f"{os.path.basename(a.bin)} {head}"
+    try:
+        # With --farm the labs are the workers': LABS only says how many fly at once.
+        held = [] if a.farm else take(a.labs_root, a.labs.split(","))   # until it ends
+    except RuntimeError as refusal:
+        print("not begun:", refusal)
+        return 2
     campaign = Campaign(a)
     scenes = rotation(a.shared)
     threads = [threading.Thread(target=campaign.work, args=(int(lab), scenes))
@@ -406,10 +502,13 @@ def main():
     for t in threads:
         t.join()
     why = campaign.stopping()
+    campaign.state(why)
     campaign.write(f"# {int(time.time())} stopped: {why}; "
                    f"{campaign.day_bytes / 1e6:.0f} MB of recordings on {campaign.day}")
     print("stopped:", why)
-    return 0
+    for f in held:
+        f.close()
+    return 1 if campaign.halted else 0
 
 
 if __name__ == "__main__":

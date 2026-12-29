@@ -2,16 +2,19 @@
   {
     "format": "base",
     "name": "Hull",
+    "part": 1,
     "max_condition": 4500
   },
   {
     "format": "powered",
     "name": "Impulse Engines",
+    "part": 2,
     "max_condition": 200,
-    "normal_power": 50,
+    "normal_power": 100,
     "children": [
       {
         "name": "Port Impulse",
+        "part": 10,
         "max_condition": 1400.0,
         "position": [
           -0.2,
@@ -25,6 +28,7 @@
       },
       {
         "name": "Starboard Impulse",
+        "part": 11,
         "max_condition": 1400.0,
         "position": [
           0.2,
@@ -42,11 +46,13 @@
   {
     "format": "powered",
     "name": "Warp Engines",
+    "part": 3,
     "max_condition": 200,
-    "normal_power": 0,
+    "normal_power": 75,
     "children": [
       {
-        "name": "Warp Drive",
+        "name": "Warp",
+        "part": 12,
         "max_condition": 3000.0,
         "position": [
           0.0,
@@ -64,6 +70,7 @@
   {
     "format": "powered",
     "name": "Engineering",
+    "part": 4,
     "max_condition": 200,
     "normal_power": 1,
     "power_mode": 0
@@ -71,11 +78,13 @@
   {
     "format": "powered",
     "name": "Tractors",
+    "part": 5,
     "max_condition": 200,
-    "normal_power": 200,
+    "normal_power": 100,
     "children": [
       {
-        "name": "Tractor Beam"
+        "name": "Tractor Beam",
+        "part": 6
       }
     ],
     "power_mode": 1
@@ -83,6 +92,7 @@
   {
     "format": "powered",
     "name": "Sensor Array",
+    "part": 7,
     "max_condition": 1500,
     "normal_power": 50,
     "power_mode": 0
@@ -90,12 +100,14 @@
   {
     "format": "base",
     "name": "Shield Generator",
+    "part": 8,
     "max_condition": 1000,
     "normal_power": 50
   },
   {
     "format": "power",
     "name": "Warp Core",
+    "part": 9,
     "max_condition": 2000
   }
 ]

@@ -6,6 +6,9 @@
 #include "stock_spawns.h"
 #include "bot/bot_client.h"
 #include "bot/bot_ship.h"
+#include "bot/bot_mind.h"
+#include "openbc/combat.h"
+#include "openbc/opcodes.h"
 #include "bot/world_view.h"
 #include "openbc/ship_power.h"
 #include "openbc/cipher.h"
@@ -81,6 +84,78 @@ static bool same_as_captured(const u8 *body, int body_len, u8 slot, u8 team,
         }
     }
     return true;
+}
+
+/* --- A ship that fights by itself --- */
+
+typedef struct { u32 sum; int count, bad; } said_t;
+
+static void hear(void *ctx, const u8 *msg, int len)
+{
+    static const u8 known[] = {
+        BC_OP_START_FIRING, BC_OP_STOP_FIRING, BC_OP_SUBSYS_STATUS,
+        BC_OP_REPAIR_PRIORITY, BC_OP_SET_PHASER_LEVEL, BC_OP_TORPEDO_FIRE,
+        BC_OP_PULSE_FIRE, BC_OP_TORP_TYPE_CHANGE, BC_OP_STATE_UPDATE,
+    };
+    said_t *said = ctx;
+    bool ok = false;
+    for (size_t i = 0; i < sizeof(known); i++) ok = ok || msg[0] == known[i];
+    said->bad += ok ? 0 : 1;
+    for (int i = 0; i < len; i++) said->sum = said->sum * 31u + msg[i];
+    said->count++;
+}
+
+/* A minute of one ship against another that stands still. */
+static said_t a_minute(int ship, u32 seed)
+{
+    static bot_ship_t s;
+    bot_mind_t mind;
+    said_t said = { 0, 0, 0 };
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, ship);
+    memset(&s, 0, sizeof(s));
+    s.behavior = BOT_ATTACK;
+    s.weapons = BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES;
+    bot_ship_init(&s, cls, ship, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    s.pulse_speed = 30.0f;
+    bot_mind_init(&mind, seed, 3.0f);
+
+    bot_contact_t other = { 0 };
+    other.ship.object_id = bc_make_ship_id(1);
+    other.ship.cls = cls;
+    other.ship.pos = (bc_vec3_t){ 0, 40, 0 };
+    other.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    other.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    other.radius = bot_hull_reach(cls);
+    other.hull = other.shields = 1.0f;
+    other.enemy = true;
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    for (int i = 0; i < 1200; i++) {
+        if (i == 600) { self.hull = 0.2f; self.shields[0] = 0.1f; }
+        if (i % 200 == 0) bot_mind_threat(&mind, other.ship.pos);
+        bot_mind_tick(&mind, &s, &self, &other, 1, 0.05f, hear, &said);
+    }
+    return said;
+}
+
+TEST(a_mind_is_the_same_from_the_same_seed)
+{
+    ASSERT(load_ships());
+    said_t a = a_minute(0, 7), b = a_minute(0, 7), c = a_minute(0, 8);
+    ASSERT_EQ_INT(a.count, b.count);
+    ASSERT(a.sum == b.sum);
+    ASSERT(a.sum != c.sum);
+}
+
+TEST(every_ship_fights_and_says_only_what_a_client_says)
+{
+    ASSERT(load_ships());
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        if (g_reg.ships[i].server_only) continue;
+        said_t said = a_minute(i, 3);
+        ASSERT_EQ_INT(said.bad, 0);
+        ASSERT(said.count > 0);
+    }
 }
 
 TEST(spawn_matches_stock_akira_and_galaxy)
@@ -470,6 +545,363 @@ TEST(torpedoes_leave_one_tube_at_a_time)
     ASSERT_EQ_INT(g_sent.torpedo, 0);
 }
 
+static const bc_ship_class_t *ship_named(const char *name)
+{
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (strcmp(g_reg.ships[i].name, name) == 0) return &g_reg.ships[i];
+    return NULL;
+}
+
+/* A ship at the origin, facing +Y, that fires the given weapons and no others. */
+static bot_ship_t *armed(const char *name, int weapons)
+{
+    static bot_ship_t s;
+    const bc_ship_class_t *cls = ship_named(name);
+    if (!cls) return NULL;
+    memset(&s, 0, sizeof(s));
+    s.weapons = weapons;
+    bot_ship_init(&s, cls, bc_registry_find_ship_index(&g_reg, cls->species_id),
+                  bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        const bc_projectile_def_t *bolt =
+            bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
+        if (strcmp(cls->subsystems[i].type, "pulse_weapon") == 0 && bolt)
+        {
+            s.pulse_speed = bolt->launch_speed;
+            s.pulse_lifetime = bolt->lifetime;
+        }
+    }
+    for (u8 kind = 0; kind < BC_MAX_AMMO_TYPES; kind++)
+        s.kinds[kind] = bc_registry_get_torpedo(&g_reg, cls, kind);
+    s.torpedo = s.kinds[0];
+    return &s;
+}
+
+static bot_target_t still_at(const bc_ship_class_t *cls, bc_vec3_t pos)
+{
+    return (bot_target_t){ bc_make_ship_id(1), cls, pos, { 0, 0, 0 }, { 0, -1, 0 },
+                           { 0, 0, 1 }, false };
+}
+
+static struct { f32 when[64], dir[64][3]; i32 weapon[64]; int count; f32 now; } g_shots;
+
+static void note_shot(void *ctx, const u8 *msg, int len)
+{
+    (void)ctx;
+    int at = msg[0] == BC_OP_PULSE_FIRE ? BC_OP_PULSE_FIRE : BC_OP_TORPEDO_FIRE;
+    if (msg[0] != at || g_shots.count >= 64) return;
+    int n = g_shots.count++;
+    g_shots.when[n] = g_shots.now;
+    memcpy(&g_shots.weapon[n], msg + 1, 4);
+    bc_torpedo_event_t torp;
+    bc_pulse_event_t pulse;
+    if (msg[0] == BC_OP_TORPEDO_FIRE && bc_parse_torpedo_fire(msg, len, &torp)) {
+        g_shots.dir[n][0] = torp.vel_x;
+        g_shots.dir[n][1] = torp.vel_y;
+        g_shots.dir[n][2] = torp.vel_z;
+    } else if (msg[0] == BC_OP_PULSE_FIRE && bc_parse_pulse_fire(msg, len, &pulse)) {
+        g_shots.dir[n][0] = pulse.dir_x;
+        g_shots.dir[n][1] = pulse.dir_y;
+        g_shots.dir[n][2] = pulse.dir_z;
+    }
+}
+
+/* Fire for so long, a frame of 0.01 s at a time, the charge kept full. */
+static void shoot(bot_ship_t *s, const bot_target_t *target, f32 seconds)
+{
+    memset(&g_shots, 0, sizeof(g_shots));
+    for (int i = 0; i < (int)(seconds * 100.0f + 0.5f); i++) {
+        for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) s->st.phaser_charge[b] = 100.0f;
+        g_shots.now = (f32)i * 0.01f;
+        bot_ship_fire(s, target, 0.01f, note_shot, NULL);
+    }
+}
+
+/* A cannon is looked at every 0.33 s and fires once its hardpoint's cooldown is
+ * over: 0.2 s is one look (0.33), 0.8 three (0.99), 1.6 five (1.65). */
+TEST(cannons_wait_their_own_cooldown_on_the_weapon_update)
+{
+    ASSERT(load_ships());
+    static const struct { const char *ship; f32 cooldown, gap; } want[] = {
+        { "BirdOfPrey", 0.2f, 0.33f }, { "Marauder", 0.3f, 0.33f },
+        { "Vorcha", 0.8f, 0.99f }, { "CardHybrid", 10.0f, 10.23f },
+    };
+    for (int w = 0; w < 4; w++) {
+        bot_ship_t *s = armed(want[w].ship, BOT_PULSES);
+        ASSERT(s);
+        for (int i = 0; i < s->cls->subsystem_count; i++)
+            if (strcmp(s->cls->subsystems[i].type, "pulse_weapon") == 0)
+                ASSERT(fabsf(s->cls->subsystems[i].cooldown_time - want[w].cooldown) < 1e-4f);
+        bot_target_t target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+        shoot(s, &target, 25.0f);
+        int first = 0, second = -1;
+        for (int n = 1; n < g_shots.count && second < 0; n++)
+            if (g_shots.weapon[n] == g_shots.weapon[first]) second = n;
+        ASSERT(second > 0);
+        ASSERT(fabsf(g_shots.when[second] - g_shots.when[first] - want[w].gap) < 0.02f);
+    }
+}
+
+/* A Warbird's cannons are single-fire: one a weapon update, all four in turn,
+ * each again 1.65 s after its last. A Vor'cha's two go together. */
+TEST(a_single_fire_group_fires_one_cannon_a_weapon_update)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    ASSERT(s && s->cls->pulses_single);
+    bot_target_t target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+    shoot(s, &target, 1.8f);
+    ASSERT_EQ_INT(g_shots.count, 5);          /* at 0, .33, .66, .99 and 1.65; the next at 1.98 */
+    for (int n = 1; n < 4; n++) {
+        ASSERT(fabsf(g_shots.when[n] - g_shots.when[n - 1] - 0.33f) < 0.02f);
+        for (int m = 0; m < n; m++) ASSERT(g_shots.weapon[n] != g_shots.weapon[m]);
+    }
+    ASSERT_EQ_INT(g_shots.weapon[4], g_shots.weapon[0]);
+    ASSERT(fabsf(g_shots.when[4] - g_shots.when[0] - 1.65f) < 0.02f);
+
+    s = armed("Vorcha", BOT_PULSES);
+    ASSERT(s && !s->cls->pulses_single);
+    target = still_at(s->cls, (bc_vec3_t){ 0, 40, 0 });
+    shoot(s, &target, 0.3f);
+    ASSERT_EQ_INT(g_shots.count, 2);
+}
+
+/* Does the first cannon of a resting or moving Warbird fire at a target so placed
+ * from it, closing along -Y if tvy is negative? */
+static bool cannon_fires(const bc_ship_class_t *bare, f32 x, f32 y, f32 z, f32 tvy,
+                         f32 speed)
+{
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    int first = 0;
+    while (first < s->cls->subsystem_count &&
+           strcmp(s->cls->subsystems[first].type, "pulse_weapon") != 0) first++;
+    bc_vec3_t from = s->cls->subsystems[first].damage_point;
+    s->st.speed = speed;
+    bot_target_t t = still_at(bare, (bc_vec3_t){ from.x + x, from.y + y, from.z + z });
+    t.vel.y = tvy;
+    shoot(s, &t, 0.01f);
+    return g_shots.count == 1 && g_shots.weapon[0] == s->st.subsys_obj_id[first];
+}
+
+/* A Warbird cannon bolt is 43 fast and lives 8 s: a resting target is in reach
+ * out to 344 from the cannon, and farther while the two close. The arcs are 20
+ * degrees to each side and up or down of the cannon, and the ship's own motion is
+ * taken off the point they are asked about. */
+TEST(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_PULSES);
+    ASSERT(s && s->pulse_speed == 43.0f && s->pulse_lifetime == 8.0f);
+
+    /* A target with no hull to aim at, so that the point is where it is. */
+    static bc_ship_class_t bare;
+    bare = *s->cls;
+    bare.subsystem_count = 0;
+    bare.ser_list.count = 0;
+
+    ASSERT(cannon_fires(&bare, 0.0f, 343.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 345.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 380.0f, 0.0f, -5.0f, 0.0f));     /* closing at 48: 384 */
+    ASSERT(!cannon_fires(&bare, 0.0f, 390.0f, 0.0f, -5.0f, 0.0f));
+
+    f32 in = tanf(0.349066f - 0.005f), out = tanf(0.349066f + 0.005f);
+    ASSERT(cannon_fires(&bare, 100.0f * in, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 100.0f * out, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 100.0f, 100.0f * in, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 100.0f, 100.0f * out, 0.0f, 0.0f));
+    ASSERT(cannon_fires(&bare, 0.0f, 100.0f, -100.0f * in, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 0.0f, 100.0f, -100.0f * out, 0.0f, 0.0f));
+
+    /* At 4 along +Y a bolt closes at 47 and gains 4 * 100 / 47 = 8.5 forward, so
+     * the arcs see the point 91.5 ahead: a side offset in the arc for a resting
+     * ship is outside it for a moving one. */
+    ASSERT(cannon_fires(&bare, 34.0f, 100.0f, 0.0f, 0.0f, 0.0f));
+    ASSERT(!cannon_fires(&bare, 34.0f, 100.0f, 0.0f, 0.0f, 4.0f));
+    ASSERT(cannon_fires(&bare, 32.0f, 100.0f, 0.0f, 0.0f, 4.0f));
+}
+
+/* Does a resting Warbird's forward tube fire at a point so placed from it? */
+static bool tube_fires(const bc_ship_class_t *bare, f32 x, f32 y, f32 z)
+{
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    int fwd = 0;
+    while (fwd < s->cls->subsystem_count &&
+           strcmp(s->cls->subsystems[fwd].type, "torpedo_tube") != 0) fwd++;
+    bc_vec3_t from = s->cls->subsystems[fwd].damage_point;
+    bot_target_t t = still_at(bare, (bc_vec3_t){ from.x + x, from.y + y, from.z + z });
+    shoot(s, &t, 0.01f);
+    return g_shots.count == 1 && g_shots.weapon[0] == s->st.subsys_obj_id[fwd];
+}
+
+/* 30 degrees to each side and 30 up or down, each by itself, from the tube, about
+ * the place the target is at, however fast it moves. */
+TEST(a_tube_bears_on_where_the_target_is_within_a_square_arc)
+{
+    ASSERT(load_ships());
+    static bc_ship_class_t bare;
+    bare = *ship_named("Warbird");
+    bare.subsystem_count = 0;
+    bare.ser_list.count = 0;
+
+    f32 in = tanf(0.5235984f - 0.005f), out = tanf(0.5235984f + 0.005f);
+    ASSERT(tube_fires(&bare, 50.0f * in, 50.0f, 0.0f));
+    ASSERT(!tube_fires(&bare, 50.0f * out, 50.0f, 0.0f));
+    ASSERT(tube_fires(&bare, -50.0f * in, 50.0f, 0.0f));
+    ASSERT(!tube_fires(&bare, -50.0f * out, 50.0f, 0.0f));
+    ASSERT(tube_fires(&bare, 0.0f, 50.0f, 50.0f * in));
+    ASSERT(!tube_fires(&bare, 0.0f, 50.0f, 50.0f * out));
+    ASSERT(tube_fires(&bare, 50.0f * in, 50.0f, 50.0f * in));   /* a corner: 39 off */
+    ASSERT(!tube_fires(&bare, 0.0f, -50.0f, 0.0f));             /* the aft tube's */
+
+    /* Crossing fast: it would be out of the arc where it is going. */
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    bot_target_t t = still_at(&bare, (bc_vec3_t){ 0, 60, 0 });
+    t.vel.x = 40.0f;
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+}
+
+/* The message carries the way the torpedo flies off: along the tube at the launch
+ * speed plus the ship's velocity, wherever in the arc the target is. */
+TEST(a_torpedo_leaves_along_its_tube_not_at_the_target)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 20, 60, 10 });
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0]) < 0.01f && g_shots.dir[0][1] > 0.999f &&
+           fabsf(g_shots.dir[0][2]) < 0.01f);
+
+    /* Pushed sideways at 7.5: 7.5 across to the launch speed's 10 along. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    s->push = (bc_vec3_t){ 7.5f, 0, 0 };
+    ASSERT(s->torpedo->launch_speed == 10.0f);
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0] - 0.6f) < 0.01f);
+    ASSERT(fabsf(g_shots.dir[0][1] - 0.8f) < 0.01f);
+
+    s = armed("Warbird", BOT_TORPEDOES);                /* and aft, along -Y */
+    t = still_at(s->cls, (bc_vec3_t){ -10, -60, 0 });
+    shoot(s, &t, 0.01f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(g_shots.dir[0][1] < -0.999f);
+}
+
+static void expect_shots(const f32 *when, int n, bool *ok)
+{
+    *ok = g_shots.count == n;
+    for (int i = 0; *ok && i < n; i++) *ok = fabsf(g_shots.when[i] - when[i]) < 0.02f;
+    if (!*ok)
+        for (int i = 0; i < g_shots.count; i++)
+            printf("\n    shot %d at %.2f", i, (double)g_shots.when[i]);
+}
+
+/* A Warbird tube holds two, fires the second 2 s after the first and reloads each
+ * place in 10 s. At 0.33 s an update that is 2.31 and 10.23. */
+TEST(a_tube_holds_its_ready_torpedoes_and_reloads_each_place)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Warbird", BOT_TORPEDOES);
+    ASSERT_EQ_INT(s->tube[0].ready, 2);
+    ASSERT_EQ_INT(s->tube[1].ready, 2);
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 0, 60, 0 });
+    bool ok;
+    shoot(s, &t, 13.0f);
+    const f32 full[] = { 0.0f, 2.31f, 10.23f, 12.54f };
+    expect_shots(full, 4, &ok);
+    ASSERT(ok);
+
+    /* At half power a place takes twice as long: 61 updates, 20.13 s. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    int tube = 0;
+    while (strcmp(s->cls->subsystems[tube].type, "torpedo_tube") != 0) tube++;
+    int entry = -1;
+    for (int i = 0; i < s->cls->ser_list.count; i++)
+        if (s->cls->ser_list.entries[i].hp_index == s->cls->subsystems[tube].parent_idx)
+            entry = i;
+    ASSERT(entry >= 0);
+    s->st.power_pct[entry] = 50;
+    s->st.efficiency[entry] = 1.0f;
+    shoot(s, &t, 23.0f);
+    const f32 slow[] = { 0.0f, 2.31f, 20.13f, 22.44f };
+    expect_shots(slow, 4, &ok);
+    ASSERT(ok);
+}
+
+/* A shot takes one of the store, and a tube reloads only while one is left that
+ * is in no tube: of four the aft tube holds two, of five one is spare. */
+TEST(a_ship_carries_only_so_many_torpedoes_of_a_kind)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *sov = ship_named("Sovereign");
+    ASSERT(sov && sov->torpedo_store[0] == 200 && sov->torpedo_store[1] == 60 &&
+           sov->torpedo_store[2] == 0);
+    ASSERT_EQ_INT(ship_named("Warbird")->torpedo_store[0], 300);
+
+    static bc_ship_class_t few;
+    static bot_ship_t s;
+    bool ok;
+    for (int carried = 4; carried <= 5; carried++) {
+        few = *ship_named("Warbird");
+        few.torpedo_store[0] = carried;
+        memset(&s, 0, sizeof(s));
+        s.weapons = BOT_TORPEDOES;
+        bot_ship_init(&s, &few, 0, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+        s.torpedo = bc_registry_get_torpedo(&g_reg, &few, 0);
+        bot_target_t t = still_at(&few, (bc_vec3_t){ 0, 60, 0 });
+        shoot(&s, &t, 14.0f);
+        const f32 when[] = { 0.0f, 2.31f, 10.23f };
+        expect_shots(when, carried == 4 ? 2 : 3, &ok);
+        ASSERT(ok);
+        ASSERT_EQ_INT(s.store[0], carried - g_shots.count);
+    }
+
+    few.torpedo_store[0] = 1;               /* one for two tubes */
+    bot_ship_init(&s, &few, 0, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT_EQ_INT(s.tube[0].ready, 1);
+    ASSERT_EQ_INT(s.tube[1].ready, 0);
+}
+
+/* A change of kind empties the tubes, and they reload over their own delay: a
+ * Sovereign's 40 s is 122 updates, 40.26 s. It goes round the kinds it has. */
+TEST(another_kind_of_torpedo_empties_the_tubes_and_leaves_at_its_own_speed)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = armed("Sovereign", BOT_TORPEDOES);
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 1);
+    bot_ship_load_kind(s, 1);
+    ASSERT_EQ_INT(s->st.torpedo_type, 1);
+    for (int k = 0; k < 6; k++) ASSERT_EQ_INT(s->tube[k].ready, 0);
+    ASSERT(s->torpedo == s->kinds[1] && s->torpedo->launch_speed == 22.0f);
+    ASSERT_EQ_INT(s->store[0], 200);            /* nothing was shot */
+
+    bot_target_t t = still_at(s->cls, (bc_vec3_t){ 0, 60, 0 });
+    shoot(s, &t, 40.2f);
+    ASSERT_EQ_INT(g_shots.count, 0);
+    shoot(s, &t, 0.2f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT_EQ_INT(s->store[1], 59);
+
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 0);    /* the third kind: none carried */
+    s->store[0] = 0;
+    ASSERT_EQ_INT(bot_ship_next_kind(s), -1);
+    s->store[2] = 1;
+    ASSERT_EQ_INT(bot_ship_next_kind(s), 2);
+    ASSERT_EQ_INT(bot_ship_next_kind(armed("Galaxy", BOT_TORPEDOES)), -1);
+
+    /* Pushed sideways at 22, a quantum torpedo leaves at 45 degrees. */
+    s = armed("Sovereign", BOT_TORPEDOES);
+    bot_ship_load_kind(s, 1);
+    shoot(s, &t, 40.2f);
+    s->push = (bc_vec3_t){ 22.0f, 0, 0 };
+    s->st.pos = (bc_vec3_t){ 0, 0, 0 };
+    shoot(s, &t, 0.2f);
+    ASSERT_EQ_INT(g_shots.count, 1);
+    ASSERT(fabsf(g_shots.dir[0][0] - g_shots.dir[0][1]) < 0.01f);
+}
+
 /* What a stock Galaxy reported after ramming a resting Akira at 7.85. */
 TEST(collision_reports_match_a_stock_client)
 {
@@ -742,8 +1174,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT);
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -752,7 +1184,7 @@ static bool bot_start(const char *behavior, int seconds)
     test_server_registry_add(g_bot.pi.hProcess);
 #else
     char track[64];
-    snprintf(track, sizeof(track), "bot_test_%d.tsv", TB_PORT);
+    snprintf(track, sizeof(track), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -908,7 +1340,7 @@ static bool track_shows_hull_loss(const char *ship_name)
 {
     char path[64];
     static char line[2048];
-    snprintf(path, sizeof(path), "bot_test_%d.tsv", TB_PORT);
+    snprintf(path, sizeof(path), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     FILE *f = fopen(path, "r");
     bool found = false;
     while (f && fgets(line, sizeof(line), f)) {
@@ -939,7 +1371,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 95));      /* time for a few rams that hurt nobody */
+    CHECK(bot_start("idle", 180));     /* stays well past the last ram */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -1008,9 +1440,6 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(before == 255);
     CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
-    /* Leaves without being timed out. */
-    WITHIN(80000, g_ann.goodbyes[3] == 1);
-    WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
 
@@ -1124,10 +1553,130 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* Damage and the slider limit a bot's flying as they do a player's. */
+TEST(worn_engines_fly_the_bot_slower)
+{
+    ASSERT(load_ships());
+    f32 flown[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0, 0, 0);
+        for (int i = 0; i < s->cls->subsystem_count; i++)
+            if (k == 1 && strcmp(s->cls->subsystems[i].type, "impulse_engine") == 0)
+                s->st.subsystem_hp[i] = 0.0f;
+        if (k == 2)
+            for (int i = 0; i < s->cls->ser_list.count; i++)
+                bc_ship_set_power(&s->st, s->cls, i, 125);
+        for (int i = 0; i < 600; i++)
+            bot_ship_steer(s, (bc_vec3_t){ 0, 10000.0f, 0 }, s->cls->max_speed, true, 0.1f);
+        flown[k] = s->st.speed / s->cls->max_speed;
+    }
+    ASSERT(flown[0] > 0.99f && flown[0] < 1.01f);
+    ASSERT(flown[1] == 0.0f);
+    ASSERT(flown[2] > 1.24f && flown[2] < 1.26f);
+}
+
+/* A bot goes for what its sensors show, or once did from near enough to know it. */
+TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = s->cls;
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    said_t said = { 0, 0, 0 };
+#define GOES_FOR(y, seconds) \
+    (c.ship.pos = (bc_vec3_t){ 0, (y), 0 }, s->st.pos = (bc_vec3_t){ 0, 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, &c, 1, (seconds), hear, &said) != NULL)
+
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));           /* a Galaxy's sensors reach 2000 */
+    ASSERT(GOES_FOR(1999.0f, 0.1f));
+    ASSERT(!GOES_FOR(2001.0f, 5.0f));           /* never near: not remembered */
+    ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
+    c.in_nebula = true;
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.in_nebula = false;
+    c.ship.cloaked = true;
+    ASSERT(!GOES_FOR(100.0f, 0.1f));
+#undef GOES_FOR
+}
+
+/* Its time up, a bot says goodbye and is not left to be timed out, and its ship
+ * goes with it. */
+TEST(a_bot_leaves_when_its_time_is_up)
+{
+    bool failed = false;
+    const i32 bot_ship = bc_make_ship_id(1);
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    g_srv_up = g_ann_up = false;
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 0,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    CHECK(bot_start("idle", 8));
+    WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
+    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
+    CHECK(g_ann.goodbyes[3] == 0);
+
+    WITHIN(12000, g_ann.goodbyes[3] == 1);
+    WITHIN(1000, rc_find_ship(&g_world, bot_ship)->exploding);
+    CHECK(g_world.malformed == 0);
+
+cleanup:
+    test_server_stop(&g_bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
+/* Switching the cloak off starts the decloak; its time and the shields' wait after it
+ * still have to pass. */
+TEST(a_cloak_switched_off_runs_to_its_end)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
+    ASSERT(cls != NULL);
+    static bot_ship_t s;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT(bc_cloak_start(&s.st, cls));
+    for (int i = 0; i < 200; i++) bc_cloak_tick(&s.st, 1.0f, 0.05f);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_CLOAKED);
+    ASSERT(bc_cloak_stop(&s.st));               /* as the mind switches it off */
+    s.cloak_on = false;
+
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    said_t said = { 0, 0, 0 };
+    for (int i = 0; i < 200; i++)
+        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(s.st.shield_delay_timer <= 0.0f);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_mind_is_the_same_from_the_same_seed);
+    RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);
@@ -1140,10 +1689,21 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
+    RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
+    RUN(a_single_fire_group_fires_one_cannon_a_weapon_update);
+    RUN(a_cannon_fires_only_where_its_bolt_can_arrive_and_its_arcs_reach);
+    RUN(a_tube_bears_on_where_the_target_is_within_a_square_arc);
+    RUN(a_torpedo_leaves_along_its_tube_not_at_the_target);
+    RUN(a_tube_holds_its_ready_torpedoes_and_reloads_each_place);
+    RUN(a_ship_carries_only_so_many_torpedoes_of_a_kind);
+    RUN(another_kind_of_torpedo_empties_the_tubes_and_leaves_at_its_own_speed);
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_reaches_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(worn_engines_fly_the_bot_slower);
+    RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_bot_leaves_when_its_time_is_up);
 TEST_MAIN_END()

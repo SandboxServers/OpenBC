@@ -23,6 +23,11 @@
       1.0,
       0.0
     ],
+    "right": [
+      1.0,
+      0.0,
+      0.0
+    ],
     "damage_point": [
       0.0,
       0.816,
@@ -151,6 +156,7 @@
     "max_damage_distance": 100.0,
     "weapon_id": 1,
     "projectile": "PulseDisruptor",
+    "cooldown_time": 0.2,
     "forward": [
       0.0,
       1.0,
@@ -197,6 +203,7 @@
     "max_damage_distance": 100.0,
     "weapon_id": 2,
     "projectile": "PulseDisruptor",
+    "cooldown_time": 0.2,
     "forward": [
       0.0,
       1.0,
