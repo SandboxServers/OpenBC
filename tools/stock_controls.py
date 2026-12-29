@@ -1012,11 +1012,21 @@ def needed(event, side):
     return [(name, "at", True) if what == "moves" else (name, "gear", False)]
 
 
+SHIP_LOOKS = ("gear", "hurt", "lost", "place")     # what of a look is read off a ship
+
+
+def round_over(runs, i, side):
+    """Is the round over on this screen after this step, in every run?"""
+    return all((run[i].get(side) or {}).get("state") == "round over" for run in runs)
+
+
 def missing(rules, there, runs, i):
     """What a step needs and a run does not have: {(side, name, field): run numbers}."""
     out = {}
     look = rules[i]["look"].split()
     for side in [x for x in SCREENS if runs[0][i].get(x)]:
+        if round_over(runs, i, side):
+            continue
         want = [(name, field, False) for name in there[i] for field, needs in
                 (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
                  ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
@@ -1494,14 +1504,26 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
             evidence[1].append(f"insufficient evidence: {side} has no {name}'s {field} in "
                                + ", ".join(names[n] for n in sorted(who)))
         for side in [x for x in SCREENS if steps[0].get(x)]:
-            for name in sorted(players[i]):
+            # A game whose round is over lists no ships: nothing is asked of one then, on
+            # either side. Over for one side only is a difference, whatever is looked at.
+            over, look = round_over(runs, i, side), rule["look"]
+            if over:
+                look = " ".join(w for w in look.split() if w not in SHIP_LOOKS)
+            else:
+                *known, mine = [(run[i].get(side) or {}).get("state") == "round over"
+                                for run in runs]
+                if mine not in known:
+                    numbers[0].append(f"{side}: the round is {'over' if mine else 'on'} on "
+                                      f"ours, {'on' if mine else 'over'} on the original")
+            for name in [] if over else sorted(players[i]):
                 if (side, name, "at") not in lacking \
                         and not run_has_it_on_its_way(steps, side, name):
                     found = paths(runs, i, side, name)
                     if found:
                         path[0 if found[1] else 1].append(found[0])
             for event in rule["events"]:
-                if any((side, n, f) in lacking for n, f, _ in needed(event, side)):
+                if any((side, n, f) in lacking for n, f, _ in needed(event, side)) \
+                        or over and needed(event, side):
                     continue
                 there = [happened(event, run[i - 1].get(side) if i else None, run[i][side],
                                   side) for run in runs]
@@ -1509,7 +1531,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     events[1].append(f"{side}: '{event}' did not happen on the original")
                 elif not there[-1]:
                     events[0].append(f"{side}: '{event}' did not happen on ours")
-            values = [known_of(seen(without(run, i, side, rule), side, rule["look"],
+            values = [known_of(seen(without(run, i, side, rule), side, look,
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
@@ -1526,7 +1548,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
                     numbers[0].append(line)
-            values = [known_of(measured(without(run, i, side, rule), side, rule["look"]),
+            values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
             for key in dict.fromkeys(k for v in values for k in v):
                 have = [key in v for v in values]

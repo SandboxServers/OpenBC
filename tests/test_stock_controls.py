@@ -81,6 +81,32 @@ def test_ghost_place():
     assert theirs[1]["alpha"]["ships"]["Beta"]["at"] == [0.0, 15.0, 0.0]
 
 
+def test_round_over():
+    """After the round no ship is asked about; over on one side only is a difference."""
+    def screen(state, points, at):
+        return {"state": state, "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": f"2:0 2:0 2:{points} ",
+                "ships": {"Alpha": {"at": at, "hull": None, "shields": None, "dead": None,
+                                    "gear": None, "id": None}}}
+
+    def grade(original, ours):
+        rules = [{"do": "wait", "look": "place hurt scores", "events": ["Alpha moves"]}]
+        runs = [[{"alpha": original}], [{"alpha": original}], [{"alpha": ours}]]
+        (events, numbers, path, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], ["a", "b", "c"], {}, stock_controls.collections.Counter())
+        return events, numbers, path, evidence
+
+    over = screen("round over", 100, None)
+    nothing = ([], [])
+    assert grade(over, over) == (nothing, nothing, nothing, nothing)
+    # the score is still compared
+    assert grade(over, screen("round over", 90, None))[1][0]
+    flying = screen("flying", 100, [0.0, 0.0, 0.0])
+    assert any("the round is on on ours, over on the original" in line
+               for line in grade(over, flying)[1][0])
+    assert any("the round is over on ours" in line for line in grade(flying, over)[1][0])
+
+
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
@@ -1027,6 +1053,7 @@ def main():
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
+    test_round_over()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
