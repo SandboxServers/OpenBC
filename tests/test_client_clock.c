@@ -21,6 +21,7 @@ TEST_MAIN_END()
 #include <mmsystem.h>
 #include <ddraw.h>
 #include <d3d.h>
+#include <ras.h>
 #include <stdbool.h>
 
 enum { TICK = 1, TIME = 2, COUNTER = 4 };
@@ -198,6 +199,35 @@ static int as_renderer(void)
     return 0;
 }
 
+/* Asks for a dial-up connection the way the game does: 0 when one is connected */
+static int as_dialling_game(void)
+{
+    typedef DWORD (APIENTRY *lines_fn)(LPRASCONNA, LPDWORD, LPDWORD);
+    typedef DWORD (APIENTRY *status_fn)(HRASCONN, LPRASCONNSTATUSA);
+    HMODULE ras = LoadLibraryA("RASAPI32.DLL");
+    if (!ras) return 2;
+    FARPROC found[2] = { GetProcAddress(ras, "RasEnumConnectionsA"),
+                         GetProcAddress(ras, "RasGetConnectStatusA") };
+    lines_fn lines;
+    status_fn state;
+    memcpy(&lines, &found[0], sizeof(lines));
+    memcpy(&state, &found[1], sizeof(state));
+    RASCONNA line;
+    DWORD bytes = sizeof(line), count = 0;
+    memset(&line, 0, sizeof(line));
+    line.dwSize = sizeof(line);
+    if (lines(&line, &bytes, &count) != 0) return 3;
+    for (DWORD i = 0; i < count && i < 1; i++) {
+        RASCONNSTATUSA status;
+        memset(&status, 0, sizeof(status));
+        status.dwSize = sizeof(status);
+        if (state(line.hrasconn, &status) == 0 && status.dwError == 0 &&
+            status.rasconnstate == RASCS_Connected)
+            return 0;
+    }
+    return 1;
+}
+
 static int launch(const char *options, const char *game_options)
 {
     static char self[MAX_PATH], folder[MAX_PATH], command[4 * MAX_PATH];
@@ -276,8 +306,18 @@ TEST(the_game_can_run_without_drawing)
     ASSERT_EQ_INT(step, 0);
 }
 
+TEST(the_game_can_be_told_it_is_on_a_modem)
+{
+    SetEnvironmentVariableA("OPENBC_GAME_MODEM", "1");
+    int on = launch("", "--as-dialling-game");
+    SetEnvironmentVariableA("OPENBC_GAME_MODEM", NULL);
+    ASSERT_EQ_INT(on, 0);
+    ASSERT(launch("", "--as-dialling-game") != 0);     /* this PC has no modem */
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--as-dialling-game") == 0) return as_dialling_game();
     if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
     if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
@@ -291,6 +331,7 @@ int main(int argc, char **argv)
     RUN(the_game_can_have_another_port);
     RUN(the_game_can_run_without_drawing);
     RUN(game_time_can_run_faster_than_real_time);
+    RUN(the_game_can_be_told_it_is_on_a_modem);
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }
