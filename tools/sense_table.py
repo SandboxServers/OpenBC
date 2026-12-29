@@ -35,6 +35,20 @@ def read(folder):
     return rows
 
 
+def delay(folder):
+    """Seconds from the first line with the other ship near to the first with it known."""
+    near = None
+    with open(os.path.join(folder, "alpha.log"), errors="replace") as f:
+        for line in f:
+            part = line.rstrip("\r\n").split("\t")
+            if len(part) > 8 and part[2] == "sensed":
+                if near is None and part[6] in ("1", "true"):
+                    near = float(part[1])
+                if near is not None and part[8] in ("1", "true"):
+                    return round(float(part[1]) - near, 1)
+    return None
+
+
 def differing(original, ours):
     """The steps at which a run of ours reads what no run of the original does."""
     out = []
@@ -60,6 +74,8 @@ def main():
     for i, row in enumerate(original[0]):
         print("%2d %-28s original %-20s ours %-20s %s" % (
             i, row[0][:28], cell(row), cell(ours[0][i]), "DIFF" if i in bad else ""))
+    print("identified after (s): original", [delay(x) for x in a.original],
+          "ours", [delay(x) for x in a.ours])
     print(f"{len(bad)} step(s) differ; {len(original)} original and {len(ours)} of ours")
     return 1 if bad else 0
 
