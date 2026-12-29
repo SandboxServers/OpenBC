@@ -419,6 +419,8 @@ def run(a):
     done = []
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
+    if scenes.find(about["scene"]).get("menus"):
+        about["menus"] = True
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
@@ -435,10 +437,24 @@ def run(a):
         joins[name] += 1
         return path(name.lower() + (str(joins[name]) if joins[name] > 1 else "") + ".log")
 
+    # A scene in which somebody comes back joins through the menus: a game started with
+    # -Client sends the same connect key every time, a player a new one.
+    menus = bool(scene.get("menus"))
+    os.environ.pop("OPENBC_GAME_SEARCH", None)
+    if menus:
+        os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
+    patience = 90 if menus else 40      # the way through the menus takes longer
+
+    def client(lab, log, copy="client", **orders):
+        if not menus:
+            return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
+        name = orders.pop("name")
+        return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
+                                   a.launcher, join="1", **orders)
+
     def join_alpha():
-        alpha = start(stock_lab.client(a.lab, log_of("Alpha"), a.launcher,
-                                       copy=a.copy, **pilot("Alpha")))
-        if not alpha.state("flying", 40):
+        alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
+        if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
         return alpha
 
@@ -447,9 +463,9 @@ def run(a):
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
-            beta = start(stock_lab.client(a.lab, log_of("Beta"), a.launcher,
-                                          copy="client2", **orders), "127.0.0.2")
-            if not beta.state("choosing" if choosing else "flying", 40):
+            beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
+                         "127.0.0.2")
+            if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             return beta
         bots.append(None)
@@ -488,9 +504,8 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
-                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
-        if not gamma.state("flying", 40):
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
         return gamma
 
@@ -641,9 +656,8 @@ def run(a):
                 answer = "ordered"
             elif words[0] == "knock":       # knock NAME: try to come in, and go again
                 name = words[1]
-                game = start(stock_lab.client(
-                    a.lab, log_of(name), a.launcher, copy="client2", **pilot(name)),
-                    "127.0.0.2")
+                game = start(client(a.lab, log_of(name), copy="client2", **pilot(name)),
+                             "127.0.0.2")
                 since = game_clock.now()
                 step["got in"] = bool(game.state("flying", 30))
                 step["heard"] = [f[2:4] for f in game.lines
@@ -780,7 +794,7 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed")
+              "client_build", "link", "speed", "menus")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
