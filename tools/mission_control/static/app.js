@@ -241,8 +241,10 @@ function wrongPanel() {
     const n = c.repeats.map(s => c.newest[s]).filter(Boolean), sum = k => n.reduce((a, x) => a + x[k], 0);
     return `<a class="dollrow" href="#forensics" data-f="${esc('wrong:' + c.cause)}"><span class="grow">${esc(c.text)}<span class="why">${sum('showing')} of ${sum('flown')} runs of the scene${c.repeats.length > 1 ? 's' : ''} ${esc(c.repeats.join(' and '))} · ${c.stream ? `<b>${esc(c.stream)}</b>` : 'nobody named yet'}${c.state ? ': ' + esc(c.state) : ''}</span></span><span class="go">›</span></a>`;
   }).join('');
+  const said = causes.counts || {}, total = Object.values(said).reduce((a, b) => a + b, 0), many = k => (said[k] || 0).toLocaleString();
   return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p>No difference repeats without an explanation.</p>')
     + (known.length ? det('wrong:known', 'fold', `<span>${known.length} explained or waiting for new flights</span>`, known.map(c => `<p>${esc(c.text)}<span class="why" style="display:block"><b>${esc(c.stream)}</b>: ${esc(c.state)}</span></p>`).join('')) : '')
+    + (total ? `<p>Of ${total.toLocaleString()} runs, ${many('INCONCLUSIVE')} settle nothing and ${many('NO COMPARISON')} had nothing to be compared with.</p>` : '')
     + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
 }
 function sincePanel() {
@@ -397,7 +399,7 @@ const VIEW = {
       return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
         `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
     }).join('');
-    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
+    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
     const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
     return `<div class="grid2"><div class="stack">${capPanel()}${slots ? panel('', 'Limits', null, slots) : ''}${panel('', 'Queues', 'flights', queues || '<p class="quiet">Nothing is queued.</p>')}</div>
