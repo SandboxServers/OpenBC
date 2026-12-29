@@ -134,6 +134,19 @@ TEST(what_never_arrives_is_counted)
     for (int i = 0; i < 100; i++) TEL("flood", -1, TEL_N("i", i));
     bc_tel_stop(200);
     ASSERT(bc_tel_dropped() >= 100);
+    /* A refused connection is slow on some systems: the sender may still be at it, and
+     * a new start waits for it to end. */
+    int waits = 0;
+    while (!start(false, 0) && waits++ < 1000) {
+#ifdef _WIN32
+        Sleep(10);
+#else
+        usleep(10000);
+#endif
+    }
+    ASSERT(waits < 1000 && bc_tel_on);
+    bc_tel_stop(3000);
+    remove(FILE_OUT);
 }
 
 /* A shot stays its shooter's ship after the seat has another, and a trace taken up
@@ -152,6 +165,7 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     bc_tel_cause(first, 0);
     bc_tel_shot(5, 2, fired_by);
     TEL("late", 2, TEL_N("x", 3));
+    TEL("struck", 3, TEL_OTHER(2));       /* the shooter named as the other party */
     bc_tel_shot(0, -1, 0);
     TEL("new", 2, TEL_N("x", 4));
     bc_tel_cause(0, 0);
@@ -162,6 +176,10 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     const char *ship = strstr(late, "\"ship\":10,"), *parent = strstr(late, "\"parent\":");
     ASSERT(ship != NULL && ship < strchr(late, '\n'));
     ASSERT(parent != NULL && parent < strchr(late, '\n'));
+    const char *struck = strstr(t, "\"event\":\"struck\""), *theirs;
+    ASSERT(struck != NULL);
+    theirs = strstr(struck, "\"ship_other\":10,");
+    ASSERT(theirs != NULL && theirs < strchr(struck, '\n'));
     ship = strstr(now, "\"ship\":11,");
     ASSERT(ship != NULL && ship < strchr(now, '\n'));
     remove(FILE_OUT);

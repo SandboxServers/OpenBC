@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS openbc.producer_minute
     last_ts    SimpleAggregateFunction(max, DateTime64(6, 'UTC')),
     ended      SimpleAggregateFunction(max, UInt8),
     told       SimpleAggregateFunction(max, Float64),     -- rows told, said at the end
+    beat_told  SimpleAggregateFunction(max, Float64),     -- and at the last heartbeat
     lost       SimpleAggregateFunction(max, Float64),     -- as the producer counted, in all
     ring       SimpleAggregateFunction(max, Float64),     -- fullest share of its buffer
     delay_ms   SimpleAggregateFunction(max, Float64),     -- oldest event when sent
@@ -90,7 +91,11 @@ ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(minute)
 ORDER BY (run, proc, source, minute);
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.producer_minute_fill TO openbc.producer_minute AS
+ALTER TABLE openbc.producer_minute
+    ADD COLUMN IF NOT EXISTS beat_told SimpleAggregateFunction(max, Float64) AFTER told;
+-- made anew each time, so that a change to it reaches a store that is running
+DROP VIEW IF EXISTS openbc.producer_minute_fill;
+CREATE MATERIALIZED VIEW openbc.producer_minute_fill TO openbc.producer_minute AS
 SELECT toStartOfMinute(ts) AS minute, run, source, proc,
        countIf(seq > 0) AS rows,
        max(seq) AS max_seq,
@@ -98,6 +103,7 @@ SELECT toStartOfMinute(ts) AS minute, run, source, proc,
        max(ts) AS last_ts,
        max(toUInt8(event = 'telemetry.end')) AS ended,
        maxIf(n['told'], event = 'telemetry.end') AS told,
+       maxIf(n['told'], event = 'telemetry.heartbeat') AS beat_told,
        maxIf(n['lost'], event IN ('telemetry.heartbeat', 'telemetry.end')) AS lost,
        maxIf(n['ring_peak'] / n['ring_size'], event = 'telemetry.heartbeat') AS ring,
        maxIf(n['lag_ms'], event = 'telemetry.heartbeat') AS delay_ms,
@@ -116,7 +122,10 @@ SELECT run, source, proc,
        NOT ended AND last_ts > now() - INTERVAL 20 SECOND AS connected,
        NOT ended AND NOT connected AS silent,          -- started, never said goodbye
        sum(rows) AS rows_here,
-       greatest(toUInt64(max(max_seq)), toUInt64(max(told))) AS rows_told,  -- also a lost tail
+       -- a lost tail: said at the end, or for one gone silent at its last heartbeat (a connected
+       -- one still has rows on the way)
+       greatest(toUInt64(max(max_seq)), toUInt64(max(told)),
+                if(silent, toUInt64(max(beat_told)), 0)) AS rows_told,
        greatest(toInt64(rows_told) - toInt64(rows_here), 0) AS rows_missing,
        if(rows_told = 0, 1, least(rows_here / rows_told, 1)) AS reconstructable,
        max(lost) AS lost_at_producer,
@@ -126,7 +135,7 @@ SELECT run, source, proc,
        argMax(delay_ms, minute) AS delay_now_ms,
        argMax(rows_per_s, minute) AS rows_per_s_in_all
 FROM (SELECT run, source, proc, minute, min(first_ts) AS first_ts, max(last_ts) AS last_ts,
-             max(ended) AS ended, max(told) AS told, sum(rows) AS rows, max(max_seq) AS max_seq, max(lost) AS lost,
+             max(ended) AS ended, max(told) AS told, max(beat_told) AS beat_told, sum(rows) AS rows, max(max_seq) AS max_seq, max(lost) AS lost,
              max(ring) AS ring, max(delay_ms) AS delay_ms, max(rows_per_s) AS rows_per_s
       FROM openbc.producer_minute GROUP BY run, source, proc, minute)
 GROUP BY run, source, proc;
@@ -351,3 +360,11 @@ ORDER BY (ts, state);
 -- Where cap.sh puts a day it is about to drop: moved in one step, so that no row can
 -- arrive between the saving of the kept flights' rows and the dropping.
 CREATE TABLE IF NOT EXISTS openbc.dropping AS openbc.events;
+
+-- A batch sent again after a lost answer is taken once, by the table and by the sums
+-- filled from it: the sender names each batch. Changes settings only; rows stay.
+ALTER TABLE openbc.events MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.producers MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.producer_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.tick_minute MODIFY SETTING non_replicated_deduplication_window = 20000;
+ALTER TABLE openbc.event_minute MODIFY SETTING non_replicated_deduplication_window = 20000;

@@ -257,7 +257,7 @@ void bc_stel_ack(int slot, const bc_transport_msg_t *ack)
                                                        : &peer->reliable_out;
     int part = ack->payload_len > 0 ? ack->payload[0] : -1;
     const bc_reliable_entry_t *e = q->first;
-    while (e && !(e->seq == ack->seq && (part < 0 || e->part == part))) e = e->next;
+    while (e && !(e->seq == ack->seq && e->part == part)) e = e->next;   /* as the ack does */
     u32 now = bc_ms_now();
     TEL("msg.ack", slot, TEL_N("seq", ack->seq), TEL_N("part", part),
         TEL_N("flags", ack->flags), TEL_N("known", e != NULL),
@@ -338,11 +338,10 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
         TEL_N("tractor_target", s->tractor_target_id),
         TEL_N("repairing", s->repair_count), TEL_N("torpedo_type", s->torpedo_type));
 
-    static const char *const groups[] = {
-        "group0", "group1", "group2", "group3", "group4", "group5", "group6", "group7",
-        "group8", "group9", "group10", "group11", "group12", "group13", "group14",
-        "group15",
-    };
+    static char groups[BC_MAX_SUBSYSTEMS][12];     /* the events keep the pointers */
+    if (!groups[0][0])
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+            snprintf(groups[i], sizeof(groups[i]), "group%d", i);
     /* In as many rows as the systems need, each naming the ship. */
     enum { ROW = 40 };
     bc_tel_field_t f[ROW + 1];
@@ -353,7 +352,7 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
     for (int i = 0; i < slots; i++) {
         const bc_subsystem_def_t *def = bc_ship_own_part(cls, i);
         const char *key = def && def->name[0] ? def->name
-                        : group < 16 ? groups[group++] : "group";
+                        : groups[group++];
         const bc_tel_field_t one = TEL_N(key, s->subsystem_hp[i]);
         f[n++] = one;
         if (n == ROW + 1) {
