@@ -648,18 +648,18 @@ Choose your era at the top of the page: the warm television look, the film look,
 
 It also answers the other classic: why didn't it fire? Out of its arc, out of charge, or out of luck.
 
-## pr 240 | open | 2026-12-29T08:54Z | Torpedoes that keep going
-= Still being tested. A torpedo that breaks through a shield flies on and hits the hull behind it, as in the original.
+## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
+= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
+
+Not every experiment is meant to come home.
+
+## pr 240 | merged | 2026-12-29T10:37Z | Torpedoes that keep going
+= A torpedo that breaks through a shield flies on and hits the hull behind it, as in the original.
 
 Until now, whatever got past a shield did its damage on the spot. In the original the torpedo keeps flying and strikes what's really behind the hole, a moment later. It's a small thing, until it's your warp core.
 
 The Ambassador, the Galaxy and both Kessok ships also get finer hull shapes, so shots land closer to where the original puts them. And our computer pilots now find their way into the next round when one ends.
 
-Our long exercises, up to three hours with teams and the starbase, now run alike on both servers.
+Our long exercises, up to three hours with teams and the starbase, now run alike on both servers. And the judge got stricter: a flight that was spoiled, too slow or broken off counts for neither side.
 
 > Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
-
-## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
-= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
-
-Not every experiment is meant to come home.
