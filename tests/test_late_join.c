@@ -581,7 +581,7 @@ TEST(a_client_fires_only_what_is_its_own)
     bc_peer_t *p = &g_peers.peers[1];
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     const i32 mine = bc_make_ship_id(0), theirs = bc_make_ship_id(1);
-    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     bc_player_id_take(&g_player_ids, 1, 0);
     p->state = PEER_IN_GAME;
@@ -605,7 +605,9 @@ TEST(a_client_fires_only_what_is_its_own)
     for (int i = 0; i < 3; i++) {
         for (int own = 0; own < 2; own++) {
             u8 msg[64] = { KINDS[i] };
-            i32 id = (own ? mine : theirs) + 3;
+            /* a Vor'cha's beam system, its first torpedo tube and its first cannon */
+            i32 id = (own ? mine : theirs) + (KINDS[i] == BC_OP_TORPEDO_FIRE ? 10 :
+                                              KINDS[i] == BC_OP_PULSE_FIRE ? 7 : 4);
             int len = KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14;
             if (KINDS[i] == BC_OP_START_FIRING)
                 len = test_event_message(msg, KINDS[i], (u32)id);

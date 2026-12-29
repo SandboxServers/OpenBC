@@ -307,11 +307,14 @@ static bool send_stop_firing(int i, int part)
 }
 
 /* Launched along (0, 0.6, 0.8). */
+/* The number of the shooter's torpedo tube, above its ship's */
+static int g_tube_part = PART_TUBE;
+
 static bool send_torpedo(int i, i32 target, aim_t aim)
 {
     u8 msg[] = { 0x19, 0, 0, 0, 0, 0, 0x01, 0x00, 0x4C, 0x65,
                  0, 0, 0, 0, 0, 0, 0, 0 };
-    i32 tube = bc_make_ship_id(i) + PART_TUBE;
+    i32 tube = bc_make_ship_id(i) + g_tube_part;
     memcpy(msg + 1, &tube, 4);
     msg[5] = (u8)(i + 2);               /* the player's number */
     memcpy(msg + 10, &target, 4);
@@ -1178,7 +1181,9 @@ TEST(a_shot_ends_the_cloak_for_everyone)
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
     lab_pump((int)(BC_CLOAK_TRANSITION_TIME * 1000.0f) + 500);
+    g_tube_part = 8;                            /* a Bird of Prey's */
     CHECK(send_torpedo(0, bc_make_ship_id(1), AIM_HULL));
+    g_tube_part = PART_TUBE;
     EVENTUALLY(seen(1, 0)->cloak_bit == 0);
     for (int i = 0; i < 5; i++) {
         CHECK(send_cloak_bit(0, true));
