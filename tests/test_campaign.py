@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import campaign_events  # noqa: E402
+import campaign_session  # noqa: E402
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
 import long_run_check  # noqa: E402
@@ -360,6 +361,20 @@ def a_change_of_sides_is_seen():
     return count.n["team_changes"] == 1
 
 
+def every_kind_of_session_comes_up_and_pairs():
+    host = "somebody"
+    seen, pairs = set(), {}
+    for session in range(72):
+        hours, server = campaign_session.plan(host, session)
+        mission, seed = campaign_session.kind(host, session)
+        seen.add((hours, server, mission))
+        pairs.setdefault((seed, mission, hours), []).append(server)
+    games = [campaign_session.kind(host, s)[0] for s in range(72)]
+    return (len(seen) == 3 * 2 * 4
+            and all(sorted(p) == ["original", "ours", "ours"] for p in pairs.values())
+            and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -406,7 +421,8 @@ def main():
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
-            ("a change of sides is seen", a_change_of_sides_is_seen())]
+            ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
