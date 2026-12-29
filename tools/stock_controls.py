@@ -17,6 +17,7 @@ second client is a third copy of the game in it, client2.
 
 import argparse
 import hashlib
+import collections
 import json
 import locale
 import os
@@ -1002,6 +1003,10 @@ def measured(step, side, look):
     if "hurt" in look.split():
         for key, value in health(step[side]).items():
             out[key] = ("hull" if key.endswith("hull") else "shield", value, 100.0)
+    if "hurt" in look.split():
+        for name, ship in step[side]["ships"].items():
+            for i, value in enumerate(ship.get("systems") or ()):
+                out[f"{name}'s system {i}"] = ("system", value, 100.0)
     if "scores" in look.split():
         for name, values in tally(step[side]).items():
             if "points" in name:
@@ -1056,6 +1061,24 @@ def load(folder):
     return out
 
 
+def with_systems(steps, folder):
+    """The steps with each ship's systems as each screen had them when the step was read,
+    from the pilot's rows of once a second: steps.json leaves them out."""
+    views = world_check.views_of(folder)
+    for step in steps:
+        for side in [x for x in SCREENS if step.get(x) and x in views]:
+            for name, ship in step[side]["ships"].items():
+                try:
+                    number = int(ship["id"]) & 0xFFFFFFFF
+                except (TypeError, ValueError):
+                    continue
+                for sample in reversed(views[side].ships.get((number, name), ())):
+                    if sample.t <= step["ended"] and sample.systems is not None:
+                        ship["systems"] = sample.systems
+                        break
+    return steps
+
+
 def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
@@ -1090,10 +1113,11 @@ def grouped(amounts, room):
     return groups
 
 
-def grade(rules, tolerance, runs, players, names, seen_in_groups):
+def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
-    the ships and the evidence that is not there."""
+    the ships and the evidence that is not there. within counts, by what was read, the
+    readings on which the original's runs differ and ours is as one of them."""
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
@@ -1124,7 +1148,12 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: {either(known)} | {ours}"
                 if any(k != known[0] for k in known):
-                    numbers[1].append("the original's own runs differ: " + line)
+                    # One of the original's own values is within what it does; how often
+                    # each comes is for group_judge.py. A value it never showed is not.
+                    if ours in known:
+                        within[key] += 1
+                    else:
+                        numbers[1].append("the original's own runs differ: " + line)
                 elif SAME_PLACE in key and not known[0]:
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
@@ -1139,7 +1168,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                             f"{side} does not see {key} in every run")
                     continue
                 kind, ours, _ = values[-1][key]
-                known, room = [v[key][1:] for v in values[:-1]], tolerance.get(kind, 0)
+                known = [v[key][1:] for v in values[:-1]]
+                room = tolerance.get(kind, tolerance.get("hull", 0) if kind == "system" else 0)
                 amounts = [x for x, _ in known]
                 line = f"{side} sees {key}: {either(amounts)} | {ours}"
                 # Where the scene says the original's points fall in groups, being like a
@@ -1153,8 +1183,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                 if not any(near(ours, x, untouched, room) for x, untouched in known):
                     numbers[0].append(line)
                 elif not settled and max(amounts) - min(amounts) > room:
-                    # Like one of them, and which one it is, is by chance.
-                    numbers[1].append("the original's own runs are too far apart: " + line)
+                    # Like one of them, and which one it is, is by chance: within.
+                    within[key] += 1
         yield events, numbers, path, evidence
 
 
@@ -1282,7 +1312,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
-    runs = [from_starbase(sound(steps, scene), scene, folder)
+    runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
             for steps, folder in zip(runs, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
@@ -1309,9 +1339,9 @@ def compare(one, two, more=(), name=None, calibrate=False):
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    in_groups = {}
+    in_groups, within = {}, collections.Counter()
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups)):
+                                        in_groups, within)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -1344,6 +1374,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if within:
+        notes.append(f"{sum(within.values())} readings within the original's own spread")
     if any(world_check.untimed(n) for n in names):
         notes.append("older recording: what was seen is only known to cover what the "
                      "other records do")
