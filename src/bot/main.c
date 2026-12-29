@@ -242,6 +242,8 @@ static void take_message(void *ctx, const u8 *payload, int len)
         LOG_INFO("bot", "%s: game restarted", b->net.name);
         for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
         b->flying = false;
+        b->died_trace = 0;              /* a loss not yet told goes with the ship */
+        b->died_conn = 0;
         b->round_over = false;
         b->spawn_due = true;
         /* A seat's stock client has its ship at once, and the game goes by who
@@ -257,6 +259,8 @@ static void take_message(void *ctx, const u8 *payload, int len)
          * nothing to fly, fire, bump or bring back. */
         for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
         b->flying = false;
+        b->died_trace = 0;
+        b->died_conn = 0;
         b->spawn_due = false;
         return;
     }

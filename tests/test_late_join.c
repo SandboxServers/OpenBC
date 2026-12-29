@@ -1010,6 +1010,8 @@ static void fly_through_a_weak_shield(flight_t flight, f32 *shields_at, f32 *hul
 {
     one_ship();
     mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);      /* also when this case is run alone */
     bc_peer_t *p = &g_peers.peers[2];
     p->class_index = bc_registry_find_ship_index(&g_registry, 3);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
