@@ -2,6 +2,7 @@
 #include "event_message.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
+#include "openbc/log.h"
 #include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
@@ -1030,6 +1031,55 @@ TEST(a_client_fires_no_weapon_its_ship_does_not_have)
     g_registry.ships[0].subsystem_count = count;
 
     bc_reliable_clear(heard);
+    p->has_ship = false;
+}
+
+/* Shots that arrive together all count up to what the ship's own weapons can hold. */
+TEST(a_salvo_counts_up_to_what_the_ship_can_fire)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    const i32 mine = bc_make_ship_id(0);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
+    bc_ship_class_t *cls = &g_registry.ships[idx];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = false;
+    p->object_id = -1;
+    bc_ship_state_t ship;
+    u8 create[512];
+    bc_ship_init(&ship, cls, idx, mine, 0, 0);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                   g_system_table[g_system_index].key, create, sizeof(create));
+    bc_handle_payload(1, create, len);
+    ASSERT(p->has_ship);
+    i32 tube = 0;
+    for (int i = 0; i < cls->subsystem_count && !tube; i++)
+        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0)
+            tube = p->ship.subsys_obj_id[i];
+    ASSERT(tube != 0);
+
+    /* Eight, as always, from a stock ship; a mod's with 27 tubes fires them all. */
+    static const int HOLDS[] = { 0, 27 };
+    for (int k = 0; k < 2; k++) {
+        if (HOLDS[k]) cls->torpedo_burst = HOLDS[k];
+        bc_torpedo_mgr_init(&g_torpedoes);
+        p->last_torpedo_time[0] = bc_ms_now() - 60000u;
+        for (int i = 0; i < 40; i++) {
+            u8 msg[18] = { BC_OP_TORPEDO_FIRE };
+            memcpy(msg + 1, &tube, 4);
+            msg[7] = 0x7f;                      /* ahead */
+            bc_handle_payload(1, msg, sizeof(msg));
+        }
+        int flying = 0;
+        for (int i = 0; i < BC_MAX_TORPEDOES; i++) flying += g_torpedoes.torpedoes[i].active;
+        ASSERT(flying == (HOLDS[k] ? HOLDS[k] : 8));
+    }
+    bc_torpedo_mgr_init(&g_torpedoes);
     p->has_ship = false;
 }
 
@@ -2430,6 +2480,7 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_fires_no_weapon_its_ship_does_not_have);
+    RUN(a_salvo_counts_up_to_what_the_ship_can_fire);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
