@@ -10,7 +10,7 @@ pr:
 
 jobs:
 - job: Build
-  timeoutInMinutes: 15
+  timeoutInMinutes: 25
   strategy:
     matrix:
       Linux:
