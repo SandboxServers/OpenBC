@@ -2568,10 +2568,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * double-count; if the client never sends 0x06 this block simply does
          * not fire (no regression).
          *
-         * OPEN (needs live trace verification): the relative frequency of
-         * client- vs server-originated 0x06, and whether bystanders need a
-         * server-re-originated OBJECT_EXPLODING in the fallback-kill case or
-         * self-trigger the death visual from the hull-zero StateUpdate. */
+         * A stock client never sends it: only the host raises the event and tells
+         * the others (read from the original's source). The original's host takes
+         * one that arrives as it is, and its script gives the named player the kill.
+         * We do so only where our own record has a hit of theirs on that ship. */
         bc_exploding_event_t expl_ev;
         if (!g_game_ended &&
             bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
@@ -2604,6 +2604,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     if (killer_slot > 0 &&
                         g_peers.peers[killer_slot].state < PEER_LOBBY)
                         killer_slot = -1;
+                    /* Nor to one who never touched it: two players could hand
+                     * each other a round by saying they died. */
+                    if (killer_slot > 0) {
+                        const bc_damage_ledger_entry_t *did =
+                            &g_damage_ledger[victim_slot][killer_slot];
+                        if (did->shield_damage + did->hull_damage <= 0.0f)
+                            killer_slot = -1;
+                    }
                 }
 
                 /* Retire the victim ship before scoring so the server-side
