@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -521,6 +522,18 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
+    def captains(count, seconds):
+        """Captains in one program, as on a public game: they fight by themselves, and
+        write down what each was sent and where it saw every ship."""
+        crowds.append(None)
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--finish", "--deck", "--duration", str(seconds),
+                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
+                output="openbc-bot-captains.out")
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -661,6 +674,9 @@ def run(a):
                 answer = "gone" if out else "never gone"
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
+                answer = "started"
+            elif words[0] == "captains":    # captains COUNT SECONDS
+                captains(int(words[1]), int(words[2]))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
