@@ -1221,7 +1221,9 @@ def invalid(steps, scene, bot=False):
             if s["errors"]:
                 return f"{side}'s pilot failed at '{what}': {s['errors'][0]}"
             # What is known of it then is old. Older runs only show the former.
-            if s["state"] is None or (s.get("silent") or 0.0) > SILENCE:
+            # A finished round has nothing new to say until an order or a restart comes.
+            quiet = s["state"] == "round over"
+            if s["state"] is None or (not quiet and (s.get("silent") or 0.0) > SILENCE):
                 return f"{side} wrote nothing at '{what}'"
             if not s.get("map") or not s["players"] or s["scores"] is None:
                 return f"{side} has no map, players or scores at '{what}'"

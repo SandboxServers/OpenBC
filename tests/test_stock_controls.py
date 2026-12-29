@@ -315,6 +315,18 @@ def test_fine_time():
     assert coarse[1] != "1798531968.000" and good[1] == "1798531968.001"
 
 
+def test_quiet_round():
+    """After the round a screen writes nothing; in flight the same silence is a fault."""
+    screen = {"errors": [], "state": "round over", "silent": 40.0, "map": "Multi1",
+              "players": "1:a", "scores": "x", "ships": {}}
+    step = {"what": "do hold", "answer": "ordered", "alpha": screen}
+    scene = {"steps": [{"do": "do hold", "answer": "ordered"}], "players": ["Alpha"]}
+    said = stock_controls.invalid([step], scene)
+    assert not said or "wrote nothing" not in said, said
+    screen["state"] = "flying"
+    assert "wrote nothing" in stock_controls.invalid([step], scene)
+
+
 def test_player_name():
     """A menu join takes the name from options.cfg: it has to be there, and be ours."""
     name = stock_controls.stock_lab.with_player_name
@@ -1169,6 +1181,7 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_quiet_round()
     test_fine_time()
     test_names()
     test_confirm_readings()
