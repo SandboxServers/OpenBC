@@ -1,0 +1,162 @@
+"""Which evidence holds for which build: python tests/test_evidence.py"""
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
+import areas        # noqa: E402
+import csource      # noqa: E402
+import history      # noqa: E402
+import recordings   # noqa: E402
+import verdicts     # noqa: E402
+
+COMBAT = """#include <math.h>
+#define SHIELD_STEP 2
+typedef struct { int a; } shot_t;
+static int bc_combat_shield_tick(int x) { return x + SHIELD_STEP; }
+void bc_cloak_tick(void) { /* nothing yet */ }
+"""
+DISPATCH = """void bc_handle_payload(int n) { (void)n; }
+"""
+FILES = {"src/shared/game/combat.c": COMBAT,
+         "src/server/server_dispatch.c": DISPATCH,
+         "data/v/ships/sovereign/ship.json": "{}",
+         "data/v/ships/akira/ship.json": "{}"}
+
+
+def git(repo, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True, env=env).stdout
+
+
+def commit(repo, files, message):
+    for path, text in files.items():
+        full = os.path.join(repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        if text is None:
+            os.remove(full)
+        else:
+            with open(full, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", message)
+    return git(repo, "rev-parse", "HEAD").strip()
+
+
+class Records:
+    def __init__(self, checks, runs):
+        self.checks, self.runs, self.closures = checks, runs, {}
+        self.by_case = {c["id"]: [r for r in runs if r["case_id"] == c["id"]] for c in checks}
+
+
+def check(group="Shields", status="Matched"):
+    return {"id": "X-01", "group": group, "milestone": "M3", "status": status, "action": "a", "finding": "",
+            "build": ""}
+
+
+def row(build, ships="Sovereign"):
+    return {"case_id": "X-01", "variant": "v", "status": "Matched", "openbc_build": build, "scene": "",
+            "run_id": "r", "ships": ships, "evidence": ""}
+
+
+def state(repo, base, target, build=None, group="Shields", ships="Sovereign"):
+    with tempfile.TemporaryDirectory() as lab:
+        records = Records([check(group)], [row(base[:9] if build is None else build, ships)])
+        judge = verdicts.Judge(history.Git(repo), records, target, recordings.Recordings([lab]))
+        return judge.all()[0]
+
+
+def case_reading():
+    """What a change is."""
+    def funcs(text):
+        return {n: b for k, n, b in csource.items(text) if k == "func"}
+    assert funcs(COMBAT) == funcs(COMBAT.replace("/* nothing yet */", "// later\n\n").replace("return x", "return  x"))
+    assert funcs(COMBAT) != funcs(COMBAT.replace("x + SHIELD_STEP", "x - SHIELD_STEP"))
+    kinds = {n: k for k, n, _ in csource.items(COMBAT)}
+    assert kinds["SHIELD_STEP"] == "macro" and kinds["shot_t"] == "type", kinds
+    assert ("decl", "table") in [(k, n) for k, n, _ in csource.items("static const int table[] = { 1, 2 };")]
+
+
+def case_verdicts(repo, base):
+    """Each kind of change, and what it does to a verdict."""
+    def after(files):
+        git(repo, "checkout", "-q", base)
+        return commit(repo, files, "change")
+
+    def edited(old, new, path="src/shared/game/combat.c"):
+        return after({path: FILES[path].replace(old, new)})
+
+    assert state(repo, base, base)["state"] == "holds"
+    assert state(repo, base, edited("/* nothing yet */", "/* still */"))["state"] == "holds"
+    own = state(repo, base, edited("x + SHIELD_STEP", "x + 1"))
+    assert own["state"] == "old" and own["own"][0]["changes"] == ["bc_combat_shield_tick"], own
+    assert state(repo, base, edited("#define SHIELD_STEP 2", "#define SHIELD_STEP 3"))["state"] == "old"
+    assert state(repo, base, edited("int a; }", "int a, b; }"))["state"] == "holds"
+    cloak = edited("/* nothing yet */", "bc_cloak_tick();")
+    assert state(repo, base, cloak)["state"] == "holds"
+    assert state(repo, base, cloak, group="Cloaking and visibility")["state"] == "old"
+    assert state(repo, base, edited("(void)n;", "n++;", "src/server/server_dispatch.c"))["state"] == "ground"
+    akira = after({"data/v/ships/akira/ship.json": "[1]"})
+    assert state(repo, base, akira)["state"] == "holds"
+    assert state(repo, base, akira, ships="Sovereign and something")["state"] == "old"
+    assert state(repo, base, after({"data/v/ships/sovereign/ship.json": "[1]"}))["state"] == "old"
+    moved = after({"src/shared/game/combat.c": None, "src/shared/game/collision.c": COMBAT})
+    assert state(repo, base, moved)["state"] == "holds"
+
+
+def case_nothing_to_go_by(repo, base):
+    """What is taken away must not pass."""
+    assert state(repo, base, base, build="")["state"] == "unknown"
+    assert state(repo, base, base, build="my branch, the fix")["state"] == "unknown"
+    assert state(repo, base, base, build="0123456789ab")["state"] == "unknown"
+
+
+def case_missing_from_target(repo, base):
+    """A fix the proven build had and the target has not."""
+    git(repo, "checkout", "-q", base)
+    fixed = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x")}, "fix")
+    found = state(repo, fixed, base)
+    assert found["state"] == "old" and found["own"][0]["missing"], found
+
+
+def case_every_function_has_an_area():
+    """A new function in the server says what it is for."""
+    lost = []
+    for folder, _, names in os.walk(os.path.join(ROOT, "src")):
+        for name in names:
+            if name.endswith(".c"):
+                path = os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/")
+                with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                    lost += [f"{path}: {n}" for k, n, _ in csource.items(f.read())
+                             if k == "func" and not areas.of_function(n, path)]
+    assert not lost, "name these in tools/evidence/areas.py: " + ", ".join(lost)
+
+
+def case_every_group_has_areas():
+    groups = {c["group"] for c in verdicts.Records(history.Git(ROOT)).checks}
+    assert groups <= set(areas.GROUPS), groups - set(areas.GROUPS)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, "init", "-q")
+        base = commit(repo, FILES, "base")
+        cases = [(case_reading, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
+                 (case_missing_from_target, (repo, base)), (case_every_function_has_an_area, ()),
+                 (case_every_group_has_areas, ())]
+        passed = 0
+        for case, args in cases:
+            try:
+                case(*args)
+                passed += 1
+            except Exception as error:      # noqa: BLE001, a case that breaks has failed
+                print(f"{case.__name__}: {type(error).__name__}: {error}")
+    print(f"{passed}/{len(cases)} passed")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

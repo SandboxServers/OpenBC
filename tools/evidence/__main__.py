@@ -1,0 +1,84 @@
+"""Which evidence holds for which build.
+
+    python tools/evidence holds [--target REF] [--records REF] [--json FILE] [CHECK...]
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+import time
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')]
+
+import history      # noqa: E402
+import recordings   # noqa: E402
+import verdicts     # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+
+
+def short(check):
+    """A result as the page needs it: the lists of changes cut, their lengths kept."""
+    out = dict(check)
+    for key in ('own', 'ground'):
+        out[key] = [dict(c, changes=c['changes'][:4], count=len(c['changes'])) for c in check.get(key, [])]
+    if out['own']:
+        out['ground'] = []
+    return out
+
+
+def on_disk(entry):
+    return f"; {entry['on disk']} runs of ours on disk would hold" if entry['on disk'] else ''
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog='evidence', description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('what', choices=['holds'])
+    p.add_argument('checks', nargs='*')
+    p.add_argument('--target', default='origin/main')
+    p.add_argument('--records', help='the commit whose records are read; else the files here')
+    p.add_argument('--repo', default=ROOT)
+    p.add_argument('--lab', action='append',
+                   help='a folder that holds recordings (fights-*), more than once for more; by default\n'
+                        'build-win of OBC-wt-lab beside this tree and B:/openbc')
+    p.add_argument('--state', default=os.path.join(os.path.expanduser('~'), '.openbc', 'evidence'))
+    p.add_argument('--json')
+    p.add_argument('--also', action='append', default=[], help='more targets for --json, as name=REF')
+    a = p.parse_args(argv)
+    git = history.Git(a.repo)
+    labs = a.lab or [os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win'), 'B:/openbc']
+    records, recorded = verdicts.Records(git, a.records), recordings.Recordings(labs, a.state)
+    targets = [('', a.target)] + [tuple(x.split('=', 1)) for x in a.also]
+    reports = []
+    for name, ref in targets:
+        judge = verdicts.Judge(git, records, ref, recorded, state=a.state)
+        found = [v for v in judge.all() if not a.checks or v['id'] in a.checks]
+        renew = judge.on_disk(verdicts.renewals(found))
+        judge.changes.keep()
+        reports.append({'name': name or ref, 'ref': ref, 'target': judge.target, 'checks': found,
+                        'renew': [dict(e, groups=sorted(e['groups']), ships=sorted(e['ships'])) for e in renew]})
+    if a.json:
+        with open(a.json + '.new', 'w', encoding='utf-8') as f:
+            json.dump({'made': time.time(), 'records': a.records or 'the files of this checkout',
+                       'targets': [dict(r, checks=[short(v) for v in r['checks']]) for r in reports]}, f)
+        os.replace(a.json + '.new', a.json)
+    judge_target, found, renew = reports[0]['target'], reports[0]['checks'], reports[0]['renew']
+    print(f'on {a.target} ({judge_target[:7]}):', dict(collections.Counter(v['state'] for v in found)))
+    for v in found:
+        if a.checks:
+            print(json.dumps(v, indent=1))
+        elif v['state'] != 'holds':
+            what = v['own'] or v['ground']
+            said = '; '.join(f"{c['commit']} {'(missing) ' if c['missing'] else ''}{','.join(c['changes'][:3])}" for c in what[:3])
+            print(f"  {v['state']:8}{v['id']:26}{v['status']:12}{said or ' '.join(v['why'])}"[:220])
+    print(f'{len(renew)} flights or tools would renew them:')
+    for e in renew[:25]:
+        print(f"  {e['scene'] or e['variant'] or 'its own procedure'}: {len(e['checks'])} checks ({', '.join(e['checks'][:6])})"
+              f"{' — originals too' if e['originals too'] and e['scene'] else ''}"
+              f"{on_disk(e)}")
+
+
+if __name__ == '__main__':
+    main()
