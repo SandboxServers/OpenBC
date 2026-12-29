@@ -8,6 +8,10 @@
 #define BC_MAX_PHASER_BANKS   16
 #define BC_MAX_TORPEDO_TUBES   8
 
+/* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
+ * in the original). */
+#define BC_CLOAK_TICK         0.33f
+
 /* Cloak states */
 #define BC_CLOAK_DECLOAKED    0
 #define BC_CLOAK_CLOAKING     1
@@ -72,6 +76,8 @@ typedef struct {
     bool       cloak_said;       /* last cloak bit accepted from the owner */
     bool       cloak_waiting;    /* asked to cloak with a disabled device */
     f32        cloak_timer;
+    bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
+    f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 
     /* Shield-delay window during cloak transitions (Issue #192).
      * Stock defers the shield-active state change by ShieldDelay (1.0s) on both
@@ -82,6 +88,7 @@ typedef struct {
     f32        shield_delay_timer;     /* seconds remaining; 0 = no pending change */
     u8         shield_delay_pending;   /* shield-active state to apply when timer expires */
     u8         shield_active_now;      /* current (effective) shield-active state */
+    u8         shields_seen;           /* whether weapons meet them: as of the last charge */
 
     /* Weapons */
     f32        phaser_charge[BC_MAX_PHASER_BANKS];

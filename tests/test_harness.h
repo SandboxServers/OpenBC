@@ -186,8 +186,11 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
 
+    /* No console: nobody reads it, and writing every trace line to a hidden one took
+     * 20 ms a line on a busy machine, so that the server fell seconds behind and its
+     * clients gave it up. The log goes to the file all the same. */
     if (!CreateProcess(NULL, cmd, NULL, NULL, FALSE,
-                       CREATE_NO_WINDOW, NULL, NULL, &si, &srv->pi)) {
+                       DETACHED_PROCESS, NULL, NULL, &si, &srv->pi)) {
         fprintf(stderr, "  HARNESS: CreateProcess failed (err=%lu)\n",
                 GetLastError());
         return false;

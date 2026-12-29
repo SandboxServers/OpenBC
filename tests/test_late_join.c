@@ -886,6 +886,26 @@ TEST(the_starbase_stays_as_it_was_turned)
     mission1();
 }
 
+/* The original can give a new round's starbase the number a player's new ship gets, and
+ * then nobody else sees that ship. Ours takes a new block of the first player's range
+ * each time; that player's game, told of the starbase, numbers on from there. */
+TEST(each_new_starbase_takes_a_number_of_its_own)
+{
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    i32 before = base->ship.object_id;
+    for (int round = 0; round < 40; round++) {
+        base->has_ship = false;
+        bc_server_ships_start();
+        i32 now = base->ship.object_id;
+        ASSERT_EQ(bc_object_id_to_slot(now), 0);
+        /* the next block, or back to the first after the thirty-second */
+        ASSERT(now - before == 0x1000 || before - now == 31 * 0x1000);
+        before = now;
+    }
+    mission1();
+}
+
 /* A restart says 0x39 and then takes the starbase away, living or burning, and no
  * player's ship. A starbase that has burnt out is not there to take away. */
 TEST(a_restart_takes_the_starbase_away)
@@ -2125,6 +2145,7 @@ TEST_MAIN_BEGIN()
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
+    RUN(each_new_starbase_takes_a_number_of_its_own);
     RUN(a_restart_takes_the_starbase_away);
     RUN(the_starbase_keeps_calling_a_cloaked_attacker);
     RUN(nothing_counts_while_the_starbase_burns);

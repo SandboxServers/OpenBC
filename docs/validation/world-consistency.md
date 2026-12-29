@@ -356,8 +356,9 @@ there about 3 s later, which no game does).
 **The verdict** (added 2026-12-29 after review): both tables are MATCHED, every motion. The
 tool draws the original's runs again with replacement, 200 times, and ours may not be farther
 off than the figure that 97.5 of 100 such drawings of the original stay under, median and 95
-of 100. The worst is not graded. Ours being closer than the original counts as matched. The
-limit is wide where the original has few runs: told turning, 95 of 100, allows 4.30 against
+of 100. A run is only drawn in place of one with the same scene and ship types, so no drawing
+loses a part of the comparison. The worst is not graded. Ours being closer than the original counts as matched. The
+limit is wide where the original has few runs: told turning, 95 of 100, allows 4.21 against
 its own 3.01.
 
 Units, median / 95 of 100 / worst (the "matched" table the tool prints), only scene and ship types that both servers flew, each

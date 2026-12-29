@@ -706,8 +706,12 @@ def unseen(folder, views, there, bot=False, kinds=None):
                                 for k, found in v.ships.items() if k[1] == ship
                                 for s in found)]
             if gone:
+                # With rows of other ships in that time the record is there and the ship
+                # is not: that is a reading. With none at all the record has a gap.
+                rows = any(since - COVER <= s.t <= until for v in mine
+                           for found in v.ships.values() for s in found)
                 out.append(f"{', '.join(gone)}'s ship is not in the record of {name} in "
-                           f"step {i + 1} of {folder}")
+                           f"step {i + 1}{'' if rows else ', nor any ship'} of {folder}")
                 break
         if old:
             if not track:
@@ -765,10 +769,41 @@ def longest(views):
     return out, looked
 
 
-def against_originals(originals, ours, there=None, bot=False, kinds=None):
+# Reasons of unseen() that say a record is missing, not that a ship or a player was.
+RECORD_GAPS = ("no record of what ", "no records of what ", "the record of ", "no telling how long ",
+       "no telling how many systems ", ", nor any ship of ")
+# An original whose world cannot be read is left out of the world check, if that leaves
+# this many of them and takes no more than one in so many. Ours never is.
+LEFT = 5
+OUT_OF = 4
+
+
+def gap(reason):
+    return reason.startswith(RECORD_GAPS[:-1]) or RECORD_GAPS[-1] in reason
+
+
+def gaps(folder, there, bot=False, kinds=None):
+    """Why a run's world cannot be read, if that is for gaps in its records and for nothing
+    else; an empty list otherwise."""
+    views = views_of(folder)
+    why = (([] if longest(views) else [f"no records of what was seen in {folder}"])
+           + unseen(folder, views, there, bot, kinds))
+    return why if all(map(gap, why)) else []
+
+
+def against_originals(originals, ours, there=None, bot=False, kinds=None, left=None):
     """Why a run on our server cannot count as seeing the world as the original's runs
     did; nothing if it can. With there (see unseen), the records of every run have to be
     of everybody and of all the time."""
+    if there is not None:
+        lacking = [(folder, why) for folder in originals
+                   for why in [gaps(folder, there, bot, kinds)] if why]
+        if (lacking and len(originals) - len(lacking) >= LEFT
+                and len(lacking) * OUT_OF <= len(originals)):
+            gone = {folder for folder, _ in lacking}
+            originals = [x for x in originals if x not in gone]
+            if left is not None:
+                left.extend(lacking)
     views = [views_of(folder) for folder in [*originals, ours]]     # each log read once
     *theirs, mine = [longest(of) for of in views]
     out = [f"no records of what was seen in {folder}" for folder, found

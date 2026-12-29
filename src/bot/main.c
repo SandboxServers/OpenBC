@@ -41,7 +41,6 @@
 #define REPORT_MS         125      /* a stock client scraping another ship */
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
-#define MAX_CONTACT_SEC   (1.0f / 60.0f)
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
 #define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
 
@@ -420,9 +419,17 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
+    /* A place given or found may be where a station is, which in a new round is not
+     * where it was. */
+    bot_obstacle_t there[RC_MAX_SHIPS];
+    int ships = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present)
+            there[ships++] = as_obstacle(b, &b->world.ships[i], now);
+    bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
-                  b->start);
+                  start);
     if (g_team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
@@ -700,8 +707,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         bot_obstacle_t other = as_obstacle(b, s, now);
         bot_impact_t hit;
         bool was_touching = b->touching[i];
-        if (!bot_ship_bump(&b->ship, &other, &b->touching[i],
-                           dt < MAX_CONTACT_SEC ? dt : MAX_CONTACT_SEC, &hit) ||
+        if (!bot_ship_bump(&b->ship, &other, &b->touching[i], dt, &hit) ||
             (was_touching && now - b->report_ms[i] < REPORT_MS))
             continue;
         b->report_ms[i] = now;
