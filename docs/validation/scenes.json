@@ -15681,5 +15681,169 @@
    ]
   }
  ],
-  "hostboot": [{"version": 1, "about": "HOST-12, JOIN-15, JOIN-16: the host puts Beta out, as its menu's Boot button does. What does Beta's game say, what is Alpha told, and can Beta come back? Not graded by number.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "target Beta", "watch": 5, "answer": "done", "look": "players lost", "events": []}, {"do": "host boot Beta", "watch": 20, "answer": "booted", "look": "players lost messages scores", "events": []}, {"do": "join Beta", "watch": 15, "answer": "joined", "look": "players lost messages scores", "events": []}, {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players lost", "events": []}]}]
+  "hostboot": [{"version": 1, "about": "HOST-12, JOIN-15, JOIN-16: the host puts Beta out, as its menu's Boot button does. What does Beta's game say, what is Alpha told, and can Beta come back? Not graded by number.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "target Beta", "watch": 5, "answer": "done", "look": "players lost", "events": []}, {"do": "host boot Beta", "watch": 20, "answer": "booted", "look": "players lost messages scores", "events": []}, {"do": "join Beta", "watch": 15, "answer": "joined", "look": "players lost messages scores", "events": []}, {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players lost", "events": []}]}],
+  "probe1": [{
+    "version": 1,
+    "about": "SENSE-03, the probe half: a Sovereign (range 2400, identification within 1200) comes to 1500 from a Sovereign at rest, launches a probe (range 1000, so identification within 500) toward it and is put 6000 away before anything is identified. Predicted from the source: the other ship is not seen from 6000 until the probe is within 1000 of it; then it is visible to the far ship, and known once the probe is within 500. What the other player's game shows of the probe is read too.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 6000 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 100 -1500 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "probe", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -6000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "SENSE-03, the probe half. Version 1 showed that a probe stays where it is launched. A Sovereign launches one at rest and goes 6000 away; the other ship, never near it before, is then put at distances from the probe (its range 1000, identification within 500). Predicted from the source: seen by the far ship at 800 but not known, known after 4 s at 400, still seen at 1500 because it is known outside a nebula. A second ship's game is read for the probe.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 6000 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "probe", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "place 0 -6000 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 1500 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 800 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 1100 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 400 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 1500 0", "watch": 8, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "probe2": [{
+    "version": 1,
+    "about": "SENSE-03, our captains beside a probe: three captains are in the game and next to the launch point when a Sovereign launches a probe, and two more join while it is there. Nothing is to halt or complain, and the second player's game lists the probe.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 200 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "crowd 3 90 galaxy 0,40,0", "watch": 15, "answer": "started", "look": "", "events": []},
+      {"do": "probe", "watch": 15, "answer": "done", "look": "", "events": []},
+      {"do": "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.4", "watch": 20, "answer": "started", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "SENSE-03, our captains beside a probe: three captains are in the game and next to the launch point when a Sovereign launches a probe, and two more join while it is there. Nothing is to halt or complain, and the second player's game lists the probe. Version 2 puts the second group on addresses of its own (127.0.0.13 on): before, its first captain shared one with the first group's second.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 200 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "crowd 3 90 galaxy 0,40,0", "watch": 15, "answer": "started", "look": "", "events": []},
+      {"do": "probe", "watch": 15, "answer": "done", "look": "", "events": []},
+      {"do": "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.13", "watch": 20, "answer": "started", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "stopat1": [{
+    "version": 1,
+    "about": "A player holds phasers and the tractor beam on another, who then quits the game. Predicted from the source: the firing game tells the others that it stopped firing at that target (client message 0x09), which no lab game had sent. Both servers pass it on.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 60 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "The reading is whether the message is sent and nothing breaks.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 2", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta quit", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "A player holds phasers and the tractor beam on another, who then quits the game. Predicted from the source: the firing game tells the others that it stopped firing at that target (client message 0x09), which no lab game had sent. Both servers pass it on.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 60 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "The reading is whether the message is sent and nothing breaks.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 2", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta quit", "watch": 10, "answer": "sent", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "warpmp1": [{
+    "version": 1,
+    "about": "Can a player warp in multiplayer: Set Course, the map's own system, then the Warp button, as a player presses them. Predicted from the scripts and the source: the button is armed by the system's entry, and the press starts a warp, which the game tells with client message 0x10. The second player's sensors say where the first is seen.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 200 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the message and the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "course", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "sent", "look": "", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []},
+      {"do": "course", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "Can a player warp in multiplayer: Set Course, the map's own system, then the Warp button, as a player presses them. Predicted from the scripts and the source: the button is armed by the system's entry, and the press starts a warp, which the game tells with client message 0x10. The second player's sensors say where the first is seen.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 200 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 5.0},
+    "tolerance_from": "Nothing is damaged; the reading is the message and the sensed lines.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "course", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []},
+      {"do": "course", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "warpfire1": [{
+    "version": 1,
+    "about": "A warp under fire, somebody joining while it goes on, and a second warp with a new ship: whether shields, hull and scores end alike for all, and where the late player sees the ship.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -60 0", "team": 1, "senses": 1}, "Gamma": {"ship": 5, "at": "200 0 0", "team": 1, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 5.0, "shield": 8.0},
+    "tolerance_from": "Not measured; three runs of the original give the scatter.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "course", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 25, "answer": "joined", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "course", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []}
+    ]
+  }]
 }
