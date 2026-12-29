@@ -113,8 +113,11 @@ class Page(unittest.TestCase):
                          "'deaths +N' did not happen on ours")
 
     def test_once_is_not_repeating(self):
-        newest = {"a": {"showing": 1, "flown": 3}, "b": {"showing": 3, "flown": 3},
-                  "c": {"showing": 2, "flown": 16}, "d": {"showing": 2, "flown": 2}}
+        newest = {"a": {"showing": 1, "flown": 3, "originals": 3},
+                  "b": {"showing": 3, "flown": 3, "originals": 3},
+                  "c": {"showing": 2, "flown": 16, "originals": 25},
+                  "d": {"showing": 2, "flown": 2, "originals": 3},
+                  "e": {"showing": 3, "flown": 3, "originals": 1}}
         self.assertEqual(view.repeats("a number: hull", newest), ["b"])
         self.assertEqual(view.repeats("x (within the original's spread)", newest), [])
 
@@ -165,6 +168,9 @@ class Recorder(unittest.TestCase):
         self.assertEqual((starts, length), ([0.0, 10.0], 30.0))
         self.assertEqual([to_picture(t) for t in (498.0, 500.0, 512.0, 515.0)],
                          [-2.0, 0.0, 10.0, 13.0])
+
+    def test_one_record_cannot_disagree_with_itself(self):
+        self.assertIsNone(flight.disagreements({"alpha": None}, lambda t: t))
 
     def test_who_is_put_beside_the_starbase(self):
         steps = [{"what": "beta beside Starbase 0 250 0"}, {"what": "do hold"}]

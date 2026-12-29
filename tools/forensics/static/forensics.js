@@ -23,9 +23,9 @@
     const rows = c.list.slice(0, 40).map(r =>
       `<div class="row"><a class="grow one" href="${link(r.run)}">${named(r.run)}</a><span class="faint">step ${r.step + 1} · ${esc(r.do)}</span></div>`).join('');
     const more = c.list.length > 40 ? `<p class="quiet">and ${c.list.length - 40} more</p>` : '';
-    const tag = c.repeats.length ? `<span class="tag warn">repeats in ${esc(c.repeats.join(', '))}</span>` : `<span class="tag">${c.still ? 'seen on a newest build, not repeating' : 'only on older builds'}</span>`;
-    return det('fx:' + c.cause, 'fold', `${esc(c.text)} ${tag} <span class="dim">${c.runs} run${c.runs > 1 ? 's' : ''} · ${scenes(c.scenes)}</span>`,
-      `<p class="dim">Kind: ${esc(c.kind)}.</p><table><thead><tr><th>Scene</th><th>Newest build flown</th><th>Build</th></tr></thead><tbody>${newest}</tbody></table>${rows}${more}`);
+    const tag = c.wanted && !c.repeats.length ? `<span class="tag">${esc(c.wanted)}</span>` : c.repeats.length ? `<span class="tag warn">repeats in ${esc(c.repeats.join(', '))}</span>` : `<span class="tag">${c.still ? 'seen on a newest build, not repeating' : 'only on older builds'}</span>`;
+    return det('fx:' + c.cause, 'fold', `${esc(c.text)} ${tag} <span class="dim">${c.runs} run${c.runs > 1 ? 's' : ''}</span>`,
+      `<p class="dim">Kind: ${esc(c.kind)}. Scenes: ${scenes(c.scenes)}.</p><table><thead><tr><th>Scene</th><th>Newest build flown</th><th>Build</th></tr></thead><tbody>${newest}</tbody></table>${rows}${more}`);
   }
 
   function regraded() {
@@ -33,17 +33,17 @@
     const rows = graded.changed.map(r =>
       `<div class="row"><a class="grow one" href="${link(r.run)}">${named(r.run)}</a><span>${esc(r.before)} → <b>${esc(r.now)}</b></span></div>`).join('');
     const green = graded.changed.filter(r => r.now === 'MATCHED').length;
-    return det('fx:regraded', 'fold', `${green} runs turned green without a new flight, because the grader now measures from the starbase <span class="dim">${esc(graded.note)}</span>`,
+    return det('fx:regraded', 'fold', `${green} runs turned green without a new flight, because the grader now measures from the starbase`,
       `<p class="dim">Because the grader now measures from the starbase: it is somewhere else in every launch, and a ship put beside it went with it. These scenes judge only where ships are, not how the starbase fired.</p>${rows}`);
   }
 
   function all() {
     if (!list) return panel('', 'Where ours first leaves the original', null, `<p class="quiet">${failed ? 'No sums yet: ' + esc(failed) : 'Loading…'}</p>`);
     const still = list.causes.filter(c => c.repeats.length), gone = list.causes.filter(c => !c.repeats.length);
-    const places = still.reduce((n, c) => n + c.repeats.length, 0);
+    const places = new Set(still.flatMap(c => c.repeats)).size;
     const n = list.counts, total = Object.values(n).reduce((a, b) => a + b, 0);
     return panel('', 'Where ours first leaves the original', null,
-      `<p class="fx-lead">${places} difference${places === 1 ? '' : 's'} repeat${places === 1 ? 's' : ''} on the newest build flown of a scene.</p>
+      `<p class="fx-lead">${still.length} difference${still.length === 1 ? ' repeats' : 's repeat'} on the newest build flown, in ${places} scene${places === 1 ? '' : 's'}.</p>
        <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
        <div class="folds">${still.map(cause).join('')}</div>
        <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: once, by chance perhaps, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);

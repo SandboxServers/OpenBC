@@ -47,7 +47,18 @@ QUANTITY = (("path", "A ship is not where the original had it"),
             ("messages", "Other messages were shown"),
             ("power", "A power setting is shown differently"),
             ("players", "The list of players differs"),
-            ("ships there", "Other ships are there"))
+            ("ships there", "Other ships are there"),
+            ("deaths", "Another number of deaths"),
+            ("kills", "Another number of kills"),
+            ("teams", "Players are on other teams"),
+            ("target", "Another ship is targeted"),
+            ("phasers", "The phasers are set differently"),
+            ("cloak", "A cloak is in another state"),
+            ("round", "The round stands differently"))
+
+# What repeats and is known to be wanted: (cause, scene) -> why.
+WANTED = {("a server decision: deaths", "late"):
+          "wanted: a player who comes back keeps the old score (JOIN-22)"}
 
 
 def sentence(cause):
@@ -72,11 +83,13 @@ def sentence(cause):
 
 def repeats(cause, newest):
     """The scenes on whose newest build a difference shows again and again: twice or more,
-    and in most of the runs, of three or more. Once is more likely chance."""
+    and in most of the runs, of three or more. Once is more likely chance, and so is
+    anything held against fewer than three runs of the original."""
     if "spread" in cause:
         return []
     return sorted(s for s, n in newest.items()
-                  if n["showing"] >= 2 and n["flown"] >= 3 and 2 * n["showing"] > n["flown"])
+                  if n["showing"] >= 2 and n["flown"] >= 3 and 2 * n["showing"] > n["flown"]
+                  and n.get("originals", 0) >= 3 and (cause, s) not in WANTED)
 
 
 def causes(query, signed):
@@ -90,6 +103,8 @@ def causes(query, signed):
                     "runs": len(runs), "still": cause["still"],
                     "scenes": cause["scenes"],
                     "newest": cause["newest"], "repeats": repeats(name, cause["newest"]),
+                    "wanted": next((why for (c, s), why in WANTED.items()
+                                    if c == name and s in cause["scenes"]), None),
                     "list": [{"run": short(f), "step": x["step"], "do": x["do"]} for f, x in runs]})
     return {"made": data["made"], "age": time.time() - at, "causes": out,
             "counts": data.get("counts", {})}

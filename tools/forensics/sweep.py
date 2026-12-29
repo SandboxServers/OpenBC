@@ -89,7 +89,9 @@ def grouped(results, index):
             build = max((index[f]["about"].get("openbc_build") or "" for f in flown),
                         key=lambda b: order.get(b, -1))
             here = [f for f in flown if index[f]["about"].get("openbc_build") == build]
+            shown = [results[f]["found"]["originals"] for f in here if f in cause["folders"]]
             newest[scene] = {"build": build, "flown": len(here),
+                             "originals": min(shown, default=0),
                              "showing": sum(f in cause["folders"] for f in here)}
         cause["newest"] = newest
         cause["still"] = any(n["showing"] for n in newest.values())

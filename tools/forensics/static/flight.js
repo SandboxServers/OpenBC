@@ -24,6 +24,25 @@
     return run.seen[ship.toLowerCase()]?.[ship] || run.seen.server?.[ship] || Object.values(run.seen).map(s => s[ship]).find(Boolean);
   }
 
+  const WHAT = {place: 'where it is', speed: 'how fast it goes', facing: 'which way it faces', hull: 'its hull', shields: 'its shields', systems: 'its systems', missing: 'that it is there', leftover: 'that it is gone', twice: 'that there is one of it', clash: 'which ship it is'};
+
+  // Who held something else than whom, in each run, and where in time.
+  function ghosts(out, runs, jump) {
+    const said = ['ours', 'original'].filter(side => runs[side]).map(side => {
+      const g = runs[side].ghosts, name = side === 'ours' ? 'In ours' : 'In the original';
+      if (!g) return `<p class="dim">${name}: not known, there are no two records to hold against each other.</p>`;
+      if (!g.list.length) return `<p class="dim">${name}: every game saw the same ships, within the allowance for delay.</p>`;
+      const pairs = {};
+      for (const e of g.list) { const k = e.seer + ' against ' + e.against; (pairs[k] ||= []).push(e); }
+      const rows = Object.entries(pairs).map(([pair, list]) => det(`fx:g:${side}:${pair}`, 'fold',
+        `${esc(pair)} <span class="dim">${list.length} time${list.length > 1 ? 's' : ''}, longest ${Math.max(...list.map(e => e.for))} s</span>`,
+        list.map(e => `<div class="row"><button type="button" data-t0="${e.from}">${e.from.toFixed(0)} s</button><span class="grow">${esc(e.ship)}: ${esc(WHAT[e.what] || e.what)}${e.worst ? `, off by up to ${e.worst}` : ''}</span><span class="num dim">${e['to the end'] ? 'to the end' : e.for + ' s'}</span></div>`).join(''))).join('');
+      return `<p>${name}, ${g.list.length} stretch${g.list.length > 1 ? 'es' : ''} in which a game held something else than another:</p><div class="folds">${rows}</div>`;
+    }).join('');
+    out.innerHTML = said;
+    out.querySelectorAll('[data-t0]').forEach(b => b.onclick = () => jump(+b.dataset.t0));
+  }
+
   function build(box, data, first) {
     const runs = {original: data.original, ours: data.ours};
     const ships = [...new Set(Object.values(runs).filter(Boolean).flatMap(r => Object.values(r.seen).flatMap(Object.keys)))].sort();
@@ -43,7 +62,8 @@
         ${fromBase ? '<label>Picture from <select data-do="frame"><option value="base">the starbase</option><option value="map">the map</option></select></label>' : ''}
         ${first !== null ? '<button type="button" data-do="mark">⚑ where they part</button>' : ''}<span class="dim" data-out="step"></span></div>
       <canvas class="fx-canvas"></canvas>
-      <div class="scroll"><table><thead><tr><th>Ship</th><th>Apart</th><th>Hull, original · ours</th><th>Shields, original</th><th>Shields, ours</th></tr></thead><tbody data-out="ships"></tbody></table></div>`;
+      <div class="scroll"><table><thead><tr><th>Ship</th><th>Apart</th><th>Hull, original · ours</th><th>Shields, original</th><th>Shields, ours</th></tr></thead><tbody data-out="ships"></tbody></table></div>
+      <div data-out="ghosts"></div>`;
     const canvas = box.querySelector('canvas'), slider = box.querySelector('input');
 
     // One frame for the whole flight, so that nothing jumps: seen from above.
@@ -106,6 +126,7 @@
     const stop = () => { clearInterval(playing); playing = null; box.querySelector('[data-do=play]').textContent = '▶'; };
     slider.oninput = () => { t = +slider.value; draw1(); };
     box.querySelector('[data-do=observer]').onchange = e => { observer = e.target.value; draw1(); };
+    ghosts(box.querySelector('[data-out=ghosts]'), runs, time => { stop(); t = Math.max(0, Math.min(length, time)); draw1(); });
     const picker = box.querySelector('[data-do=frame]');
     if (picker) picker.onchange = e => { frame = e.target.value; draw1(); };
     const mark = box.querySelector('[data-do=mark]');

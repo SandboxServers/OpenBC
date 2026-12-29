@@ -68,8 +68,22 @@ def placed(steps):
     return sorted(out)
 
 
+def disagreements(views, to_picture):
+    """Where one game held something else than another for longer than delay explains:
+    world_check's own episodes and allowances. None if there are no two records."""
+    if len(views) < 2:
+        return None
+    episodes, looked, _ = world_check.check(views)
+    return {"looked at": sorted(k for k, n in looked.items() if n),
+            "list": [{"from": round(to_picture(e.start), 2), "for": round(e.end - e.start, 1),
+                      "seer": e.seer, "against": e.against, "ship": e.name,
+                      "what": e.quantity, "worst": round(e.worst, 1),
+                      "to the end": bool(e.until_the_end)}
+                     for e in sorted(episodes, key=lambda e: e.start)]}
+
+
 def record(folder, reference=None):
-    """{"steps", "length", "base", "placed", "seen": {observer: {ship: [row]}}}, a row
+    """{"steps", "length", "base", "placed", "ghosts", "seen": {observer: {ship: [row]}}}, a row
     being [t, x, y, z, fx, fy, fz, hull, [shields], dead], places those of the map. base is
     where the Starbase was, for a scene that puts ships (placed) beside it. reference
     gives the step lengths."""
@@ -97,5 +111,5 @@ def record(folder, reference=None):
     return {"steps": [{"do": s["what"], "at": round(starts[min(i, len(starts) - 1)], 2)}
                       for i, s in enumerate(steps)],
             "length": round(length, 2), "base": base and [number(x) for x in base],
-            "placed": beside,
+            "placed": beside, "ghosts": disagreements(views, to_picture),
             "seen": seen}
