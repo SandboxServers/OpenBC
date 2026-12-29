@@ -2,6 +2,7 @@
 
 #include "openbc/server_state.h"
 #include "openbc/log.h"
+#include "openbc/opcodes.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
 #include "openbc/track.h"
@@ -42,7 +43,7 @@ void bc_track_peer(int slot, const char *kind, const char *detail)
 {
     static f32 systems[BC_SS_MAX_ENTRIES][1 + BC_SS_MAX_CHILDREN];
     f32 shields[BC_MAX_SHIELD_FACINGS];
-    if (!bc_track_active() || slot < 0 || slot >= BC_MAX_PLAYERS) return;
+    if (!bc_track_active() || slot < 0 || slot >= BC_SHIP_SLOTS) return;
 
     const bc_peer_t *p = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
@@ -77,11 +78,13 @@ void bc_track_peer(int slot, const char *kind, const char *detail)
 
 void bc_track_all_peers(void)
 {
-    static i32 flying[BC_MAX_PLAYERS];      /* object id, 0 = no ship */
-    static bool burning[BC_MAX_PLAYERS];
+    static i32 flying[BC_SHIP_SLOTS];       /* object id, 0 = no ship */
+    static bool burning[BC_SHIP_SLOTS];
     if (!bc_track_active()) return;
 
-    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+    /* The starbase of Mission5 too, in the slot past the players: the original's
+     * record has it. */
+    for (int i = 0; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
                ? p->ship.object_id : 0;

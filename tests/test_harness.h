@@ -160,6 +160,14 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     memset(srv, 0, sizeof(*srv));
     srv->port = port;
 
+    /* A server of another test on this port would answer in ours' place. */
+    bc_socket_t taken;
+    if (!bc_socket_open_at(&taken, htonl(0x7F000001), port)) {
+        fprintf(stderr, "  HARNESS: port %u is in use, by another test?\n", port);
+        return false;
+    }
+    bc_socket_close(&taken);
+
 #ifdef _WIN32
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
@@ -252,6 +260,22 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 
     if (!ready) {
         fprintf(stderr, "  HARNESS: server didn't respond to probe in 30s\n");
+        test_server_stop(srv);
+        return false;
+    }
+#ifdef _WIN32
+    DWORD code = 0;
+    bool ended = GetExitCodeProcess(srv->pi.hProcess, &code) && code != STILL_ACTIVE;
+#else
+    bool ended = waitpid(srv->pid, NULL, WNOHANG) == srv->pid;
+    if (ended) {
+        test_server_registry_remove(srv->pid);
+        srv->pid = -1;
+    }
+#endif
+    if (ended) {
+        fprintf(stderr, "  HARNESS: the server on port %u ended, and another answers there\n",
+                port);
         test_server_stop(srv);
         return false;
     }

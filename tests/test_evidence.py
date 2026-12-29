@@ -266,6 +266,59 @@ def case_a_failed_run_is_not_judged():
         assert [os.path.basename(x["ours"]) for x in lines] == ["a"] and seen[0][1] == []
 
 
+def case_originals_of_another_round_judge_nothing():
+    """A folder may hold an earlier round's originals, flown with other marks than the plan's."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, pilot in (("a", "stock", "old"), ("b", "ours", "new")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "pilot": pilot}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"],
+                                 "fly with": {"pilot": "new"}}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append(stock) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert seen == ["r"]
+
+
+def case_alerts_compare_one_kind_of_machine():
+    """In a scene with an alert order a run of ours meets originals of its own kind, and
+    none that was flown by a machine not judged for it."""
+    scene = next(n for n in scenes.SCENES if renew.alerts(n))
+
+    class Recorded:
+        runs = {f"{m}{i}": dict({k: None for k in recordings.KEPT}, server="stock", scene="S", mtime=i,
+                               **{"machine info": {"system": m}}) for m in ("Windows-10-a", "Windows-11-a") for i in range(5)}
+
+        def path(self, name):
+            return name
+    version = scenes.name_of(scene, scenes.SCENES[scene][-1])
+    for run in Recorded.runs.values():
+        run["scene"] = version
+    names = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
+    assert [n[:-1] for n in names[:6]] == ["Windows-10-a"] * 3 + ["Windows-11-a"] * 3
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": version, "rc": 0, "machine info": {"system": machine}}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": version, "references": []}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append(stock) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert [os.path.basename(s) for s in seen] == ["b"]
+        odd = os.path.join(tmp, "a")
+        with open(os.path.join(odd, "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"machine trusted": False}, f)
+        assert not renew.gradable(odd)
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -486,7 +539,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

@@ -126,6 +126,41 @@ TEST(a_grazing_bolt_stops_where_the_originals_does)
     }
 }
 
+/* A small measured hull: 3 cells of side 1 each way, the filled ones with their point
+ * in the middle. */
+static const bc_ship_class_t *small_hull(const int *cells, int n)
+{
+    static bc_ship_class_t cls;
+    bc_hull_shape_t *h = &cls.hull;
+    memset(h, 0, sizeof(*h));
+    h->known = true;
+    h->high = (bc_vec3_t){ 3.0f, 3.0f, 3.0f };
+    h->cells[0] = h->cells[1] = h->cells[2] = 3;
+    for (int i = 0; i < n; i++) {
+        h->filled[cells[i] / 8] |= (u8)(1 << (cells[i] % 8));
+        h->point[i] = 0x888;
+    }
+    h->points = n;
+    return &cls;
+}
+
+/* The plane through a few cells goes on past them and past the end of a short shot.
+ * Neither is the hull: the point stays by the cells and on the shot. */
+TEST(a_measured_hulls_plane_is_not_followed_past_its_cells)
+{
+    static const int four[] = { 12, 13, 15, 16 };
+    static const int flat[] = { 9, 10, 11, 12, 13, 14, 15, 16, 17 };
+    bc_vec3_t at;
+    /* It left the four cells at y = 1 and the plane met it at y = 0.49 */
+    ASSERT(bc_hull_trace(small_hull(four, 4), (bc_vec3_t){ 0.5f, 1.5f, 1.1f },
+                         (bc_vec3_t){ 0.5f, 0.1f, 1.7f }, &at));
+    ASSERT(at.y > 0.99f);
+    /* It ended at x = 1.2 and the plane met it at x = 2.36 */
+    ASSERT(bc_hull_trace(small_hull(flat, 9), (bc_vec3_t){ 0.2f, 1.5f, 1.1f },
+                         (bc_vec3_t){ 1.2f, 1.5f, 1.3f }, &at));
+    ASSERT(at.x <= 1.2001f);
+}
+
 /* === Where the hull is === */
 
 /* A hull like an egg, and the grid a survey would make of it: every cell that the
@@ -707,6 +742,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(a_grazing_bolt_stops_where_the_originals_does);
+    RUN(a_measured_hulls_plane_is_not_followed_past_its_cells);
     RUN(every_bank_has_its_ships_beam_size);
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);

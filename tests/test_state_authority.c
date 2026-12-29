@@ -235,8 +235,11 @@ TEST(a_ship_with_changed_figures_is_thrown_out)
     CHECK(a.boot_reason == 0);
 
     CHECK(send_figures(&a, bc_make_ship_id(0), 2.0f, SA_AKIRA ^ 1));
-    test_client_drain(&a, 500);
-    test_client_drain(&b, 500);
+    for (int i = 0; i < 100 && !(a.boot_reason && a.number < 16 &&
+                                 b.thrown_out[a.number]); i++) {
+        test_client_drain(&a, 50);
+        test_client_drain(&b, 50);
+    }
     CHECK(a.boot_reason == BC_BOOT_BY_HOST);
     CHECK(b.boot_reason == 0);
     CHECK(a.number < 16 && b.thrown_out[a.number] == BC_BOOT_BY_HOST);
