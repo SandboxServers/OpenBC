@@ -240,6 +240,13 @@ def case_orphans():
     assert work.orphans([run("ours")])["orphans"] == 1
 
 
+def case_blind():
+    """A scene that looks at nothing, and a look word nobody reads."""
+    defined = {"a": [{"steps": [{"do": "x"}]}], "b": [{"steps": [{"do": "y", "look": "hurt shields"}]}]}
+    assert atlas.checks_nothing(defined) == ["a"]
+    assert atlas.unread_words(defined, 'if "hurt" in look:') == [("b", "y", "shields")]
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -264,7 +271,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

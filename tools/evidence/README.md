@@ -39,7 +39,7 @@ verdict: that is `group_judge.py`.
 
     python tools/evidence tried [--target REF] [--json FILE]
 
-Ships, weapons fired, maps, modes, numbers of players and links, tried on both servers, on
+One list says what a match would not see, the most visible to a player first. Ships, weapons fired, maps, modes, numbers of players and links, tried on both servers, on
 one, or never, from the scene each recording names; long sessions are not counted yet. Per
 machine: flights, failures, second tries, verdicts against several originals and runs the
 records name. A machine's passport is the farm's trust file with what has changed in the

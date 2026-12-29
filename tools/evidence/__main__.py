@@ -86,6 +86,8 @@ def main(argv=None):
                      if bool(r['stock']) != bool(r['ours'])]
             print(f"{d['dimension']}: {d['both']} on both, {d['one']} on one, {d['never']} never. "
                   f"Never: {', '.join(never)[:300]}. One: {', '.join(alone)[:300]}")
+        for item in out['atlas']['blind']:
+            print('not seen:', item['what'])
         for m in out['work']['day']:
             print(m)
         for p_ in out['work']['passports']:

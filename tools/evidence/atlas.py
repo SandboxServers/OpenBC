@@ -67,6 +67,49 @@ def universe(git, ref):
                      'players': {str(n) for n in range(1, 17)}, 'link': {'clean', 'delayed or lossy'}}
 
 
+def checks_nothing(defined):
+    """Scenes (latest version each) no step of which looks at anything or expects an event."""
+    return sorted(n for n, versions in defined.items()
+                  if not any(step.get('look') or step.get('events') for step in versions[-1]['steps']))
+
+
+def unread_words(defined, grader):
+    """[(scene, action, word)] of look words the grader's text never asks about."""
+    return sorted({(n, step['do'], word) for n, versions in defined.items() for step in versions[-1]['steps']
+                   for word in str(step.get('look', '')).split()
+                   if f'"{word}" in look' not in grader and f"'{word}' in look" not in grader})
+
+
+def blind(git, ref, out):
+    """What a match would not see, the most visible to a player first: one list of what was
+    never tried (from the atlas) and what the grader does not read (flight forensics read
+    it from the grader and the scenes on 2026-12-28; the counts are taken from the files)."""
+    defined = json.loads(git.run('show', f'{ref}:docs/validation/scenes.json'))
+    grader = git.run('show', f'{ref}:tools/stock_controls.py').decode('utf-8', 'replace')
+    rows = {d['dimension']: d['rows'] for d in out}
+    never = [r['value'] for r in rows['ship'] if not r['stock'] and not r['ours']]
+    most = max((int(r['value']) for r in rows['players'] if r['stock'] or r['ours']), default=0)
+    nothing, words = checks_nothing(defined), unread_words(defined, grader)
+    found = []
+    if never:
+        found.append((f'{len(never)} ships a player can pick were never in a lab scene', ', '.join(never)))
+    if most < 16:
+        found.append((f'No scene has had more than {most} players, of 16', 'Long sessions are not counted here.'))
+    found.append(('Nothing seen or heard is compared', 'Beams, torpedoes in flight, explosions, hit effects, sounds, the HUD.'))
+    found.append(('Damage to single systems is never held against the original',
+                  'Only hull and the six shields are read: not which system broke or how fast it was repaired.'))
+    if nothing:
+        found.append((f'{len(nothing)} of {len(defined)} scenes check only where ships are',
+                      'Wrong damage, score or a lost ship passes there; the values are recorded but not read: '
+                      + ', '.join(nothing)))
+    found.append(('Facing and speed are never compared', 'Position is.'))
+    found.append(('Timing inside a step is not seen',
+                  'A step reads at its end: a death or repair that is early or late within it passes.'))
+    for scene, do, word in words:
+        found.append((f"Scene {scene} asks to look at '{word}', which the grader does not read", f"step '{do}'"))
+    return [{'what': what, 'detail': detail} for what, detail in found]
+
+
 def atlas(git, ref, recorded):
     species, known = universe(git, ref)
     defined = all_scenes(git)
@@ -91,4 +134,4 @@ def atlas(git, ref, recorded):
                     'one': sum(bool(r['stock']) != bool(r['ours']) for r in rows),
                     'never': sum(not r['stock'] and not r['ours'] for r in rows),
                     'open': dimension == 'weapon fired'})    # the whole is not known: only what was tried is listed
-    return {'dimensions': out, 'recordings': len(recorded.runs), 'not read': unread}
+    return {'dimensions': out, 'blind': blind(git, ref, out), 'recordings': len(recorded.runs), 'not read': unread}
