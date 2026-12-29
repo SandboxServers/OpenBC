@@ -258,27 +258,34 @@ def shows(judged, reference):
 
 def recording(folder):
     """What tells a recording from every other: its records' contents, which hold their
-    own times. A copy of a folder gives the same, under any name."""
-    mark = hashlib.sha256()
+    own times. A copy of a folder gives the same, under any name. None for a folder with
+    nothing in its records: two of those are not one recording."""
+    mark, held = hashlib.sha256(), False
     names = ["run.json", "steps.json"] + sorted(
         os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(folder), "*.tsv")))
     for name in names:
         path = os.path.join(folder, name)
         if os.path.exists(path):
             with open(path, "rb") as f:
-                mark.update(name.encode() + b"\0" + f.read() + b"\0")
-    return mark.hexdigest()
+                content = f.read()
+            if content:
+                held = True
+                mark.update(name.encode() + b"\0" + content + b"\0")
+    return mark.hexdigest() if held else None
 
 
 def twice(folders):
     """The first two folders that hold one recording, None if each is its own."""
     seen = {}
     for folder in folders:
-        where = os.path.normcase(os.path.realpath(folder))
-        for key in (where, recording(folder) if os.path.isdir(folder) else where):
+        keys = [os.path.normcase(os.path.realpath(folder))]
+        if os.path.isdir(folder):
+            content = recording(folder)
+            keys += [content] if content else []
+        for key in keys:
             if key in seen:
                 return seen[key], folder
-        seen[where] = seen[recording(folder) if os.path.isdir(folder) else where] = folder
+        seen.update(dict.fromkeys(keys, folder))
     return None
 
 
