@@ -86,7 +86,7 @@ bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t 
  * and starts again once it has min_firing_charge. Most ships fire one bank at a
  * time, the next one when it is spent; the others fire all of them. Damage per second is
  * max_damage by the health of the bank and its group, by half (a quarter at the
- * low setting, which discharges at 0.35 of the rate), and less in proportion
+ * low setting, which discharges 0.35 a second and not 1), and less in proportion
  * beyond max_damage_distance.
  * Each bank's beam is a hit of its own: hits, if given, has room for
  * BC_MAX_PHASER_BANKS and gets the damage of each. */
