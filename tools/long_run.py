@@ -66,7 +66,7 @@ HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
 SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
 THINK = (4, 12)         # seconds between its orders
-SPECIES = 16            # ships a player can take
+SPECIES = 15            # ships an original client can take: not the freighter, the 16th
 # What has a power slider; a ship that lacks one says so and nothing happens.
 SLIDERS = ("Phasers", "Disruptor_Cannons", "Compressors", "Torpedoes", "Impulse_Engines",
            "Warp_Engines", "Shield_Generator", "Sensor_Array", "Tractors")
