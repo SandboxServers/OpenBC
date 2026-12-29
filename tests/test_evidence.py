@@ -284,6 +284,25 @@ def case_originals_of_another_round_judge_nothing():
         assert seen == ["r"]
 
 
+def case_originals_flown_in_place_of_those_planned():
+    """The farm flies another helper where the planned one is not to be had: the round's
+    originals with it are the reference, not those on disk the plan named."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server in (("a", "stock"), ("b", "ours")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "helper": "built"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"],
+                                 "fly with": {"helper": "gone"}}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append([stock, *scatter]) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert [[os.path.basename(s) for s in x] for x in seen] == [["a"]], seen
+
+
 def case_alerts_compare_one_kind_of_machine():
     """In a scene with an alert order a run of ours meets originals of its own kind, and
     none that was flown by a machine not judged for it."""
