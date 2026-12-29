@@ -12176,5 +12176,216 @@
     }
    ]
   }
+ ],
+ "nebula1": [
+  {
+   "version": 1,
+   "about": "SENSE-03, the nebula half: a Sovereign (sensor range 2400 at 100 percent, scaled by the power setting) rests in the nebula of map 5 and another is put at distances from it in open space. Predicted from the source: seen within range; a known ship beyond range is not seen, because one of the two is in a nebula; at 125 percent the range is 3000 and no more (outside nebulae everything would be seen); seen again nearer.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 5,
+    "Alpha": {
+     "ship": 5,
+     "at": "200 1100 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "200 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 2300 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 2600 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 2300 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 2600 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "power Sensor_Array 125",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 3500 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "power Sensor_Array 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 150 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "SENSE-03, the nebula half, the limits: version 1 showed every reading as if a nebula halved the sensor range (Multi5's scripts give 0.5 as the sensors' factor) while the range shown stays. Predicted from that: at 100 percent seen at 1150 and not at 1250, near at 550 and not at 650; at 125 percent seen at 1450 and not at 1550.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 5,
+    "Alpha": {
+     "ship": 5,
+     "at": "200 1100 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "200 0 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1150 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1250 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 550 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 650 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1150 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "power Sensor_Array 125",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1450 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 1550 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "power Sensor_Array 100",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 150 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
