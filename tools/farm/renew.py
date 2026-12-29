@@ -114,7 +114,7 @@ def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
         now = queue()
         for ident in sorted(flying):
             record = now.get(ident)
-            if record and record["state"] in ("done", "failed"):
+            if record and (record["state"] in ("done", "failed") or record.get("held")):
                 flying.discard(ident)
                 ended[ident] = record
                 say(f"{record['name']}: {record['state']} on {record['worker']}, "

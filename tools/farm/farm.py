@@ -320,7 +320,7 @@ def scene_lists(shared):
 
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
-              link=None, tap=False, new_pilot=False):
+              link=None, tap=False, new_pilot=False, why=""):
     """Records for the inbox, from n:scene:server[:other] as pool.py has them; the folders
     are named as pool.py names them, so that the same scripts grade them. paired: the
     jobs of one n and scene are flown on one machine. With lists, a scene not listed as
@@ -359,6 +359,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
                         "owner": owner or tag, "priority": priority,
                         **({"third": True} if third else {}),
                         **({"new_pilot": True} if new_pilot else {}),
+                        **({"drawn why": why[:200]} if why and drawn else {}),
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
     return records
 
@@ -374,7 +375,8 @@ def wait(state, idents, every=5, say=None):
         queue = wire.read_json(os.path.join(state, "queue.json"), {})
         for ident in idents:
             record = queue.get(ident)
-            if record and record["state"] in ("done", "failed") and ident not in told:
+            if record and (record["state"] in ("done", "failed") or record.get("held")) \
+                    and ident not in told:
                 told.add(ident)
                 print(say(record) if say else
                       f"{record['name']}: {record['state']} on {record['worker']}, "
@@ -405,7 +407,9 @@ def pool(tag, words, env=os.environ):
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
                         switches=[k for k, name in sorted(wire.SWITCHES.items()) if env.get(name)],
-                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap,
+                        paired=True, link=link, tap=tap,
+                        draw=bool(env.get("DRAW") or env.get("DRAW_WHY")),
+                        why=env.get("DRAW_WHY", ""),
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
 
