@@ -397,16 +397,18 @@ class Seats:
     def __init__(self, limit):
         self.limit, self.taken, self.free = limit, 0, threading.Condition()
 
-    def acquire(self, timeout=None):
+    def acquire(self, timeout=None, seats=1):
         with self.free:
-            if not self.free.wait_for(lambda: self.taken < self.limit, timeout):
+            # one that wants more than there are flies alone
+            if not self.free.wait_for(lambda: self.taken + seats <= self.limit
+                                      or not self.taken, timeout):
                 return False
-            self.taken += 1
+            self.taken += seats
             return True
 
-    def release(self):
+    def release(self, seats=1):
         with self.free:
-            self.taken -= 1
+            self.taken -= seats
             self.free.notify_all()
 
 
@@ -870,7 +872,8 @@ class Worker(lane.WorkerLane):
                 os.makedirs(os.path.dirname(out), exist_ok=True)
                 shutil.rmtree(out, ignore_errors=True)
                 turn = None if bots else self.turn(job["draw"])
-                while turn and not turn.acquire(timeout=1):
+                seats = wire.FAST_SEATS if job.get("speed", 1) > 1 and not job["draw"] else 1
+                while turn and not turn.acquire(1, seats):
                     if stop.is_set():
                         return
                 slot = self.gate.take(undrawn=not job["draw"]) \
@@ -882,7 +885,7 @@ class Worker(lane.WorkerLane):
                     if slot:
                         self.gate.give(slot)
                     if turn:
-                        turn.release()
+                        turn.release(seats)
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
                 if not bots:
@@ -906,7 +909,7 @@ class Worker(lane.WorkerLane):
                     if slot:
                         self.gate.give(slot)
                     if turn:
-                        turn.release()
+                        turn.release(seats)
                 if stop.is_set():
                     return      # the lease runs out and the job is flown elsewhere
                 note = "ended after too long" if rc is None else ""
