@@ -385,7 +385,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
-DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None,
+DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [],
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -652,8 +652,10 @@ class Worker(lane.WorkerLane):
         roots = self.roots()
         return roots[(number % THIRD_SEATS) % len(roots)] if roots else self.folder
 
-    def lab_folder(self, number):
-        return os.path.join(self.home(number), "labs", f"stock-lab{number}")
+    def lab_folder(self, number, mod=""):
+        """A modded game has folders of its own: its seats and the others' never mix."""
+        return os.path.join(self.home(number), "labs", *([f"mod-{mod}"] if mod else []),
+                            f"stock-lab{number}")
 
     def lab_store(self, home, files):
         """The game's files on this drive: a link does not cross drives."""
@@ -683,12 +685,12 @@ class Worker(lane.WorkerLane):
                     return
             self.started_last = time.monotonic()
 
-    def lab(self, number, mark):
+    def lab(self, number, mark, mod=""):
         """This worker's private copy of the game, for one fight at a time."""
         began = time.time()
         files = self.fetched.get(mark) or self.fetch(mark)
         self.fetched[mark] = files
-        folder = self.lab_folder(number)
+        folder = self.lab_folder(number, mod)
         note = os.path.join(folder, "game.id")
         store = self.lab_store(self.home(number), files)
         have = wire.read_json(note)
@@ -774,6 +776,8 @@ class Worker(lane.WorkerLane):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
         if not job["draw"]:
             env["OPENBC_NO_DRAW"] = "64"
+        if job.get("mod"):
+            env["OPENBC_MOD"] = job["mod"]
         if job["speed"] != 1:
             env["OPENBC_GAME_SPEED"] = str(job["speed"])
         for name in job["switches"]:
@@ -822,7 +826,8 @@ class Worker(lane.WorkerLane):
 
     def clear(self, number):
         """End what still runs out of this seat."""
-        ended = end_leftovers(self.lab_folder(number))
+        ended = [x for mod in ["", *self.setting("mods", [])]
+                 for x in end_leftovers(self.lab_folder(number, mod))]
         if ended:
             self.log(f"lab {number}: ended what an earlier fight left running: "
                      + ", ".join(ended))
@@ -866,9 +871,10 @@ class Worker(lane.WorkerLane):
                 shutil.copytree(programs, own)
                 programs = own
             bots = job["runner"] == "bots"
-            lab = None if bots else self.lab(number, job["game"])
+            mod = job.get("mod", "")
+            lab = None if bots else self.lab(number, job["game"], mod)
             # Gamma, while Beta is still there, plays from a second lab of this seat
-            third = self.lab(number + THIRD_SEATS, job["game"]) \
+            third = self.lab(number + THIRD_SEATS, job["game"], mod) \
                 if not bots and self.takes_third(job, tools) else None
             for attempt in (1, 2, 3):
                 # on the seat's drive while it flies; what goes home is the zip
@@ -1136,7 +1142,7 @@ class Worker(lane.WorkerLane):
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
-                "checks": True,
+                "checks": True, "mods": self.config.get("mods") or [],
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],

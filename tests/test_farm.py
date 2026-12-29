@@ -39,7 +39,7 @@ def mark(scene, version=1):
 
 JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
        "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
-       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "mod": "", "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
        "game": "c" * 64}
 
 
@@ -1120,6 +1120,29 @@ def test_damaged_list_and_shared_room():
         finally:
             worker.can_draw_now = real
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
+
+
+def test_modded_jobs_stay_apart():
+    """A modded job goes only to a machine that holds the mod, into folders of its own,
+    and its runner is told; the others say why it waits."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        for each in r.farm.queue.values():
+            each["job"]["mod"] = "bcr-1.2.3"
+        record = next(iter(r.farm.queue.values()))
+        assert "does not hold the mod bcr-1.2.3" in r.farm.stuck(record)
+        assert r.farm.next_for("kitchen") is None
+        r.farm.machines["kitchen"]["mods"] = ["bcr-1.2.3"]
+        assert not r.farm.stuck(record)
+        assert r.farm.next_for("kitchen")["job"]["mod"] == "bcr-1.2.3"
+        assert wire.check_job(dict(record["job"]))
+        assert wire.for_worker(record["job"], [x for x in wire.FIELDS if x != "mod"]) is None
+        w = worker.Worker(folder)
+        assert w.environment(record["job"])["OPENBC_MOD"] == "bcr-1.2.3"
+        assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
 def test_seat_drive_floor():

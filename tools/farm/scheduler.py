@@ -403,7 +403,15 @@ class Farm(lane.SchedulerLane):
         """What the machine qualified for that covers this job: the kind of fight, on the
         game copy it was shown with. None if nothing does."""
         said = self.trusted(worker).get("drawn" if job.get("draw") else str(job.get("speed")))
-        return said if said and said.get("game") in (None, job.get("game")) else None
+        # What a machine showed was shown with the game as sold; a modded copy is another
+        # one, and its runs are no evidence of the game as sold in any case.
+        return said if said and (job.get("mod") or said.get("game") in (None, job.get("game"))) \
+            else None
+
+    def holds(self, worker, job):
+        """Whether the machine takes this job's game: the game as sold, or a mod it says
+        it holds."""
+        return not job.get("mod") or job["mod"] in self.machines.get(worker, {}).get("mods", [])
 
     def alive(self, worker, now):
         return now - max(self.machines.get(worker, {}).get("heard", 0), self.started) < LEASE
@@ -460,6 +468,8 @@ class Farm(lane.SchedulerLane):
         if wire.kind_of(job) is not True \
                 and (self.machines.get(worker, {}).get("info") or {}).get("slots") == 0:
             return "it has no seat for an undrawn flight"
+        if not self.holds(worker, job):
+            return f"it does not hold the mod {job['mod']}"
         if not self.system_suits(worker, record):
             return f"the job wants {record['system']}"
         if not self.may_take(worker, record):
@@ -536,6 +546,7 @@ class Farm(lane.SchedulerLane):
                     or (record["job"]["runner"] == "check"
                         and not self.machines.get(worker, {}).get("checks")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
+                    or not self.holds(worker, record["job"]) \
                     or not self.may_take(worker, record) \
                     or self.cannot_start(worker, record["job"]) \
                     or not self.system_suits(worker, record) \
@@ -606,6 +617,9 @@ class Farm(lane.SchedulerLane):
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
             machine["third"] = said.get("third") is True     # it can seat a third client
+            mods = said.get("mods")
+            machine["mods"] = [x for x in mods[:20] if isinstance(x, str) and wire.MOD.fullmatch(x)] \
+                if isinstance(mods, list) else []
             machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             machine["fields"] = said.get("fields") or FIRST_FIELDS

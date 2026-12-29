@@ -349,7 +349,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
                "scene": scene, "server": server, "other": other, "speed": speed,
                "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
-               "link": link or {}, "tap": tap, "session": 0,
+               "link": link or {}, "tap": tap, "session": 0, "mod": "",
                "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
                "build": build.replace("/", "-"), **marks}    # a branch in it is welcome
         wire.check_job(job)
@@ -522,7 +522,7 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
             job = {"id": f"j{stamp}-{i}-{j}", "runner": "bots", "scene": "bots",
                    "server": "ours", "other": "bot", "speed": 1, "seed": 0,
                    "minutes": seconds // 60 + 4, "switches": [], "draw": False, "tap": False,
-                   "link": {}, "session": 0, "build": build.replace("/", "-"),
+                   "link": {}, "session": 0, "mod": "", "build": build.replace("/", "-"),
                    "mark": " ".join(["bots", str(seed), str(count), str(seconds), *ships]),
                    **marks, "programs": programs}
             wire.check_job(job)
@@ -546,7 +546,7 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
                 job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
                        "server": server, "other": "client", "speed": 1, "seed": 0,
                        "minutes": 30, "switches": [], "draw": False, "tap": False,
-                       "link": {}, "session": 0, "mark": word,
+                       "link": {}, "session": 0, "mod": "", "mark": word,
                        "build": build.replace("/", "-"), **marks}
                 wire.check_job(job)
                 records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
