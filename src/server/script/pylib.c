@@ -246,6 +246,7 @@ FN(list_sort)
 static py_val entries(py_vm *vm, py_val self, int what)
 {
     py_seq *q = pyi_seq(vm, PY_LIST, NULL, 0);
+    pyi_work(vm, (size_t)DICT(self)->used * sizeof(py_entry));
     for (int i = 0; i < DICT(self)->used; i++) {
         const py_entry *e = &DICT(self)->e[i];
         if (!e->key.kind) continue;
@@ -274,7 +275,7 @@ FN(dict_clear)
 {
     ARGS(0, 0);
     py_dict *d = DICT(self);
-    pyi_work(vm, (size_t)d->used * sizeof(py_entry));
+    pyi_work(vm, (size_t)d->used * sizeof(py_entry) + d->slots * sizeof(i32));
     for (u32 i = 0; i < d->slots; i++) d->slot[i] = -1;
     d->n = d->used = 0;
     return NONE;
@@ -283,6 +284,7 @@ FN(dict_update)
 {
     ARGS(1, 1);
     WANT(0, PY_DICT);
+    pyi_work(vm, (size_t)DICT(arg[0])->used * sizeof(py_entry));
     for (int i = 0, k = DICT(arg[0])->used; i < k && i < DICT(arg[0])->used; i++) {
         py_entry e = DICT(arg[0])->e[i];
         if (e.key.kind && !pyi_put(vm, DICT(self), e.key, e.value)) return NUL;
@@ -387,6 +389,7 @@ FN(b_apply)
     for (int i = 0; n > 1 && i < SEQ(arg[1])->n; i++) pyi_add(vm, with, SEQ(arg[1])->v[i]);
     if (n > 2) {
         WANT(2, PY_DICT);
+        pyi_work(vm, (size_t)DICT(arg[2])->used * sizeof(py_entry));
         for (int i = 0; i < DICT(arg[2])->used; i++) {
             const py_entry *e = &DICT(arg[2])->e[i];
             if (!e->key.kind) continue;
@@ -630,22 +633,12 @@ static py_code *code_of(py_vm *vm, const char *path, char *found, size_t room)
     snprintf(found, room, "%s.py", path);
     snprintf(compiled, sizeof(compiled), "%s.pyc", path);
     if (!vm->host.read) return NULL;
-    char *source = vm->host.read(vm->host.ctx, found, &len[0], &when[0]);
-    char *made = vm->host.read(vm->host.ctx, compiled, &len[1], &when[1]);
-    if (!source && !made) return NULL;
-    py_string *text[2] = { NULL, NULL };                /* a stop in here would leak them */
-    if (vm->bytes + len[0] + len[1] + 1024 > vm->host.memory) {
-        free(source);
-        free(made);
-        pyi_stop(vm, "stopped: the scripts use too much memory");
-    }
-    bool inside = vm->inside;
-    vm->inside = false;                                 /* checked above: no stop here */
-    if (source) text[0] = pyi_str(vm, source, len[0]);
-    if (made) text[1] = pyi_str(vm, made, len[1]);
-    vm->inside = inside;
-    free(source);
-    free(made);
+    vm->file[0] = vm->host.read(vm->host.ctx, found, &len[0], &when[0]);
+    vm->file[1] = vm->host.read(vm->host.ctx, compiled, &len[1], &when[1]);
+    if (!vm->file[0] && !vm->file[1]) return NULL;
+    py_string *text[2] = { NULL, NULL };
+    for (int i = 0; i < 2; i++) if (vm->file[i]) text[i] = pyi_str(vm, vm->file[i], len[i]);
+    pyi_free_files(vm);
     pyi_work(vm, (len[0] + len[1]) * 4);
     if (text[1] && text[0]) {
         const u8 *t = (const u8 *)text[1]->s + 4;
@@ -943,21 +936,13 @@ FN(nt_listdir)
     ARGS(1, 1);
     WANT(0, PY_STR);
     const char *path = STR(arg[0])->s;
-    char *names = NULL;
+    const char *names = NULL;
     if (vm->host.list && strlen(path) == STR(arg[0])->len && path[0] != '/' && path[0] != '\\' &&
         !strstr(path, "..") && !strchr(path, ':'))
-        names = vm->host.list(vm->host.ctx, path);
+        names = vm->file[0] = vm->host.list(vm->host.ctx, path);
     if (!names) return py_raise(vm, "IOError", "no such folder: %.200s", path);
-    size_t len = strlen(names);
-    if (vm->bytes + len + 1024 > vm->host.memory) {
-        free(names);
-        pyi_stop(vm, "stopped: the scripts use too much memory");
-    }
-    bool inside = vm->inside;
-    vm->inside = false;                                 /* checked above */
-    py_string *text = pyi_str(vm, names, len);
-    vm->inside = inside;
-    free(names);
+    py_string *text = pyi_str(vm, names, strlen(names));
+    pyi_free_files(vm);
     py_seq *q = pyi_seq(vm, PY_LIST, NULL, 0);
     for (char *p = text->s; *p;) {
         size_t one = strcspn(p, "\n");

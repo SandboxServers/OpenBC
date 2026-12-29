@@ -36,6 +36,7 @@ enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
 #define PY_STACK   32768                        /* values of all frames together */
 #define PY_DEPTH   150                          /* calls within calls */
 #define PY_CLASSES 32                           /* a class below a class */
+#define PY_SAYS    16384                        /* characters one call may print */
 #define PY_NESTING 60                           /* tuples in tuples, brackets in brackets */
 
 struct py_vm {
@@ -51,6 +52,8 @@ struct py_vm {
     py_val exc, exc_value;                      /* PY_NULL: none */
     char trace[512];                            /* where the exception came through */
     char error[1024];
+    char *file[2];                              /* the host's, given back if a call ends here */
+    size_t said;
     jmp_buf out;                                /* of the call from outside */
     bool inside;
     /* Makes code of a source; NULL in the server, which takes compiled files only. The
@@ -90,6 +93,7 @@ py_val     pyi_named(py_vm *vm, py_dict *d, const char *name);
 void       pyi_name(py_vm *vm, py_dict *d, const char *name, py_val value);
 void       pyi_collect(py_vm *vm, py_val result);
 void       pyi_free_all(py_vm *vm);
+void       pyi_free_files(py_vm *vm);
 const char *pyi_kind(py_val v);
 int        pyi_cmp(py_vm *vm, py_val a, py_val b);      /* look at vm->exc after it */
 py_string *pyi_repr(py_vm *vm, py_val v, bool plain);   /* plain: str(); NULL: raised */

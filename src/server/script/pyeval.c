@@ -394,7 +394,11 @@ static bool set_item(py_vm *vm, py_val of, py_val key, py_val value)
     int i = key.u.i < 0 ? key.u.i + l->n : key.u.i;
     if (i < 0 || i >= l->n) { py_raise(vm, "IndexError", "list index out of range"); return false; }
     if (value.kind) l->v[i] = value;
-    else { memmove(l->v + i, l->v + i + 1, (size_t)(l->n - i - 1) * sizeof(py_val)); l->n--; }
+    else {
+        pyi_work(vm, (size_t)(l->n - i) * sizeof(py_val));
+        memmove(l->v + i, l->v + i + 1, (size_t)(l->n - i - 1) * sizeof(py_val));
+        l->n--;
+    }
     return true;
 }
 
@@ -536,7 +540,12 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
             NEED(1);
             py_string *s = pyi_repr(vm, POP(), true);
             FAIL_IF(!s);
-            if (vm->host.say) vm->host.say(vm->host.ctx, s->s);
+            pyi_work(vm, s->len);
+            if (vm->host.say && vm->said < PY_SAYS) {   /* no more, or it fills the log */
+                if (s->len > 1000) s = pyi_str(vm, s->s, 1000);
+                vm->said += s->len + 1;
+                vm->host.say(vm->host.ctx, s->s);
+            }
             break;
         }
         case 72: break;
@@ -856,6 +865,8 @@ py_val pyi_apply(py_vm *vm, py_val what, const py_val *arg, int n, const py_val 
         const py_nativef *f = (const py_nativef *)what.u.o;
         if (keys) return py_raise(vm, "TypeError", "%.100s takes no keyword arguments", f->name);
         if (vm->depth >= PY_DEPTH) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
+        for (int i = 0; i < n; i++)             /* it may go through a text more than once, */
+            if (arg[i].kind == PY_STR) pyi_work(vm, (size_t)STR(arg[i])->len * 4);  /* so four times */
         vm->depth++;
         py_val r = f->fn(vm, f->self, arg, n);
         vm->depth--;
@@ -864,14 +875,15 @@ py_val pyi_apply(py_vm *vm, py_val what, const py_val *arg, int n, const py_val 
         return r;
     }
     case PY_CLASS: {
+        if (vm->depth >= PY_DEPTH) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
         py_instance *o = pyi_new(vm, PY_INSTANCE, sizeof(*o));
         o->cls = CLS(what);
         o->dict = pyi_dict(vm);
         py_val self = OBJ(PY_INSTANCE, o), init = pyi_in_class(vm, o->cls, py_str(vm, "__init__"));
         if (init.kind) {
-            py_val r;
-            if (init.kind == PY_NATIVE) r = ((py_nativef *)init.u.o)->fn(vm, self, arg, n);
-            else r = pyi_apply(vm, method(vm, init, self, o->cls), arg, n, keyed, keys);
+            vm->depth++;                        /* a class can be its own __init__ */
+            py_val r = pyi_apply(vm, method(vm, init, self, o->cls), arg, n, keyed, keys);
+            vm->depth--;
             if (!r.kind) return NUL;
             if (r.kind != PY_NONE) return py_raise(vm, "TypeError", "__init__() should return None");
         } else if (n || keys) {

@@ -170,6 +170,28 @@ bool pyi_hash(py_vm *vm, py_val k, u32 *hash)
     }
 }
 
+/* No code of a script runs in here, or it could change the dictionary that is looked
+ * into. So an instance is the same key only as itself, whatever its __cmp__ says. */
+static bool same_key(py_vm *vm, py_val a, py_val b)
+{
+    if (a.kind >= PY_STR && a.kind == b.kind && a.u.o == b.u.o) return true;
+    if (a.kind == PY_TUPLE && b.kind == PY_TUPLE) {     /* hashed before: not nested deep */
+        if (SEQ(a)->n != SEQ(b)->n) return false;
+        for (int i = 0; i < SEQ(a)->n; i++) {
+            pyi_work(vm, 0);
+            if (!same_key(vm, SEQ(a)->v[i], SEQ(b)->v[i])) return false;
+        }
+        return true;
+    }
+    if (a.kind == PY_STR && b.kind == PY_STR) {
+        if (STR(a)->len != STR(b)->len) return false;
+        pyi_work(vm, STR(a)->len);
+        return !memcmp(STR(a)->s, STR(b)->s, STR(a)->len);
+    }
+    if (a.kind == PY_INSTANCE || b.kind == PY_INSTANCE) return false;
+    return py_equal(vm, a, b);
+}
+
 static int look(py_vm *vm, const py_dict *d, py_val key, u32 hash)
 {
     if (!d->slots) return -1;
@@ -179,14 +201,7 @@ static int look(py_vm *vm, const py_dict *d, py_val key, u32 hash)
         const py_entry *e = &d->e[i];
         pyi_work(vm, 0);
         if (e->key.kind == PY_NULL || e->hash != hash) continue;
-        if (e->key.kind == key.kind && key.kind >= PY_STR && e->key.u.o == key.u.o) return i;
-        if (e->key.kind == PY_STR && key.kind == PY_STR) {
-            if (STR(e->key)->len == STR(key)->len &&
-                !memcmp(STR(e->key)->s, STR(key)->s, STR(key)->len)) return i;
-            continue;
-        }
-        if (py_equal(vm, e->key, key)) return i;
-        if (vm->exc.kind || i >= d->used) return -1;
+        if (same_key(vm, e->key, key)) return i;
     }
 }
 
@@ -221,7 +236,6 @@ bool pyi_put(py_vm *vm, py_dict *d, py_val key, py_val value)
     u32 hash;
     if (!pyi_hash(vm, key, &hash)) return false;
     int i = look(vm, d, key, hash);
-    if (vm->exc.kind) return false;
     if (i >= 0) { d->e[i].value = value; return true; }
     if (d->used == d->cap) {
         int cap = d->cap ? d->cap * 2 : 8;
@@ -357,6 +371,11 @@ void pyi_collect(py_vm *vm, py_val result)
     vm->collect_at = vm->bytes + vm->bytes / 2 + 256 * 1024;
 }
 
+void pyi_free_files(py_vm *vm)
+{
+    for (int i = 0; i < 2; i++) { free(vm->file[i]); vm->file[i] = NULL; }
+}
+
 void pyi_free_all(py_vm *vm)
 {
     while (vm->all) {
@@ -423,6 +442,7 @@ int pyi_cmp(py_vm *vm, py_val a, py_val b)
         py_dict *x = DICT(a), *y = DICT(b);
         if (x == y) return 0;
         if (x->n != y->n) return x->n < y->n ? -1 : 1;
+        pyi_work(vm, (size_t)x->used * sizeof(py_entry));
         if (vm->nesting >= PY_NESTING) { py_raise(vm, "RuntimeError", "nested too deep"); return 0; }
         vm->nesting++;
         int d = 0;

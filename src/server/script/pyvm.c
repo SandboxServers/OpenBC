@@ -71,10 +71,12 @@ static bool guarded(py_vm *vm, py_val what, const char *name, const py_val *arg,
     }
     vm->error[0] = vm->trace[0] = '\0';
     vm->steps = 0;
+    vm->said = 0;
     vm->top = vm->depth = vm->nesting = 0;
     vm->exc = vm->exc_value = NUL;
     if (setjmp(vm->out)) {
         vm->inside = false;
+        pyi_free_files(vm);
         vm->top = vm->depth = vm->nesting = 0;
         vm->exc = vm->exc_value = NUL;
         if (vm->trace[0]) {

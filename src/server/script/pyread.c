@@ -166,9 +166,9 @@ static py_val object(reader *r)
     case 'i': v = py_int((i32)number(r, 4)); break;
     case 'l': {                                 /* digits of 15 bits */
         i32 n = (i32)number(r, 4);
+        if (n < -60 || n > 60) { r->bad = true; break; }
         int digits = n < 0 ? -n : n;
         double d = 0, scale = 1;
-        if (digits > 60) { r->bad = true; break; }
         for (int i = 0; i < digits; i++, scale *= 32768.0) d += number(r, 2) * scale;
         if (n < 0) d = -d;
         v = d >= -2147483648.0 && d <= 2147483647.0 ? py_int((i32)d) : py_float(d);

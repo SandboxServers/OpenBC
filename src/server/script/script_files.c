@@ -49,12 +49,13 @@ static bool stop(script_files *f, const char *fmt, ...)
 
 static char *read_all(const char *path, size_t most, size_t *len, u32 *when)
 {
-    struct stat st;
+    struct stat st;                             /* a file, not a pipe or a device to wait for */
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return NULL;
     FILE *in = fopen(path, "rb");
     if (!in) return NULL;
     char *text = malloc(most + 2);
     *len = text ? fread(text, 1, most + 1, in) : 0;     /* one more than allowed: too long */
-    if (when) *when = stat(path, &st) == 0 ? (u32)st.st_mtime : 0;
+    if (when) *when = (u32)st.st_mtime;
     fclose(in);
     if (text) text[*len <= most ? *len : most] = '\0';
     return text;
@@ -199,12 +200,17 @@ static bool take_imports(script_files *f, const py_code *c, const char *package)
     return true;
 }
 
-/* Read what a compiled file imports. It is not run, and one that cannot be read has none. */
+/* Read what a compiled file imports. It is not run, and one that cannot be read has none.
+ * One that is on no list is not even read, unless unknown ones are wanted: the start fails
+ * for it later, when it can be said how many there are. */
 static bool follow(script_files *f, int i)
 {
     const char *path = f->file[i].path;
     size_t n = strlen(path);
+    bool known = f->any;
     if (n < 4 || strcmp(path + n - 4, ".pyc")) return true;
+    for (int m = 0; !known && m < f->mods; m++) known = in_mod(f, m, &f->file[i]) == 1;
+    if (!known) return true;
     char package[NAME_ROOM];
     snprintf(package, sizeof(package), "%s", path);
     char *cut = strrchr(package, '/');

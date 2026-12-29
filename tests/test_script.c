@@ -6,9 +6,11 @@
  *       a game's scripts folder on this machine, and the modules in it to break, a line each */
 #include "test_util.h"
 #include "script_compiler.h"
+#include "script_maker.h"
 #include "server/script/script_files.h"
 
 #include <math.h>
+#include <time.h>
 #ifdef _WIN32
 #  include <direct.h>
 #  define MAKE_DIR(p) _mkdir(p)
@@ -66,9 +68,12 @@ static char *list_files(void *ctx, const char *path)
     return strcmp(path, "scripts/pack") ? NULL : copy("one.py\ntwo.py\n", 14);
 }
 
+static size_t g_printed;
+
 static void say(void *ctx, const char *line)
 {
     (void)ctx;
+    g_printed += strlen(line);
     size_t had = strlen(g_said);
     snprintf(g_said + had, sizeof(g_said) - had, "%s|", line);
 }
@@ -479,6 +484,12 @@ TEST(known_files_are_run_and_no_others)
             ASSERT(gave || (strstr(g_why, g_disk[i].path) && strstr(g_why, "is changed") && strstr(g_why, "Pebbles 1.0")));
         }
     }
+    /* A changed file is not even read for what it imports */
+    ASSERT_EQ_INT(g_disk[0].text[8], 'c');
+    g_disk[0].text[g_disk[0].len - 1] ^= 1;
+    ASSERT_EQ_INT(go(false, NULL), 0);
+    ASSERT(strstr(g_why, "main.pyc is changed (1 of 2 files"));
+    g_disk[0].text[g_disk[0].len - 1] ^= 1;
     g_disk[0].len--;                            /* cut short */
     ASSERT_EQ_INT(go(false, NULL), 0);
 }
@@ -577,7 +588,7 @@ TEST(a_script_ends_at_its_limits)
     const u32 all = 200000;
     ASSERT(stops("while 1: pass\n", "too long", all));
     ASSERT(stops("while 1:\n\ttry:\n\t\twhile 1: pass\n\texcept: pass\n", "too long", all));
-    ASSERT(stops("l = []\nwhile 1: l.append('x' * 100000)\n", "too much memory", all));
+    ASSERT(stops("l = []\nwhile 1: l = [l, 'x' * 100000]\n", "too much memory", all));
     ASSERT(stops("s = 'x' * 1000\nwhile 1: s = s + s\n", "stopped", all));
     ASSERT(stops("r = 'x' * 2000000000\n", "MemoryError", all));
     ASSERT(stops("r = [0] * 1000000\n", "too much memory", all));
@@ -613,6 +624,36 @@ TEST(a_script_ends_at_its_limits)
         if (n > 3800) break;
     }
     ASSERT(stops(deep, "SyntaxError", all));
+}
+
+/* Found by somebody who set out to break it: each of these once crashed the runner, or kept
+ * it at work for minutes within its steps. */
+TEST(scripts_that_mean_harm)
+{
+    const u32 all = 200000;
+    /* anything can be put where a constructor belongs */
+    ASSERT(stops("class A: pass\nl = []\nA.__init__ = l.append\na = A(1)\nb = A(2)\nif l != [1, 2]: raise 'lost'\nraise 'as asked'\n", "as asked", all));
+    ASSERT(stops("class A: pass\nd = {1: 2}\nA.__init__ = d.clear\na = A()\nif d: raise 'lost'\nraise 'as asked'\n", "as asked", all));
+    ASSERT(stops("class A: pass\nA.__init__ = A\nA()\n", "recursion", all));
+    ASSERT(stops("class A: pass\nA.__init__ = apply\nt = (A, ())\nfor i in range(1000): t = (A, (A, t))\napply(A, (A, t))\n", "recursion", all));
+    ASSERT(stops("class A: pass\nA.__init__ = len\nA('abc')\n", "should return None", all));
+    /* a key that changes the dictionary it is looked for in: it is not asked */
+    ASSERT(stops("class K:\n\tdef __cmp__(self, o):\n\t\traise 'was asked'\n"
+                 "d = {}\nk = K()\nd[k] = 1\nd[(k, 1)] = 2\n"
+                 "for i in range(2000): d[i] = i\nfor i in range(2000): del d[i]\n"
+                 "if len(d) != 2 or d[k] != 1 or d[(k, 1)] != 2 or d.has_key(K()): raise 'lost'\n"
+                 "raise 'as asked'\n", "as asked", all));
+    /* a great deal of work in one step */
+    ASSERT(stops("import string\ns = ' ' * 1000000\nwhile 1: string.strip(s)\n", "too long", all));
+    ASSERT(stops("s = ' ' * 1000000\nwhile 1:\n\ttry: int(s)\n\texcept ValueError: pass\n", "too long", all));
+    ASSERT(stops("l = [0] * 5000\nwhile 1:\n\tl.append(0)\n\tdel l[0]\n", "too long", all));
+    ASSERT(stops("a = 'x' * 1000000\nb = 'x' * 1000000\nd = {a: 1}\nwhile 1: d[b]\n", "too long", all));
+    g_printed = 0;
+    ASSERT(stops("s = 'x' * 1000000\nwhile 1: print s\n", "too long", all));
+    ASSERT(g_printed > 0 && g_printed < 20000);
+    g_printed = 0;
+    ASSERT(stops("while 1: print 'x'\n", "too long", all));
+    ASSERT(g_printed > 0 && g_printed < 20000);
 }
 
 /* What nobody holds is given back, also in circles, and what a script holds stays. */
@@ -979,6 +1020,45 @@ TEST(broken_files_do_no_harm)
     ASSERT(real || (g_ran > count / 100 && g_refused > count / 100));
 }
 
+/* Broken files mostly end where they are read. These are whole scripts, made up to do what
+ * the runner may not have thought of. OPENBC_MADE=count, OPENBC_MADE_SEED=the first one;
+ * with OPENBC_MADE_SHOW each is printed before it runs. */
+TEST(made_up_scripts_do_no_harm)
+{
+    static char text[24000];
+    const char *more = getenv("OPENBC_MADE"), *seed = getenv("OPENBC_MADE_SEED");
+    long count = more ? atol(more) : 3000, ran = 0, ended = 0;
+    u32 first = seed ? (u32)atol(seed) : 1, worst_seed = 0;
+    double worst = 0;
+    for (long i = 0; i < count; i++) {
+        make_script(first + (u32)i, text, sizeof(text));
+        if (getenv("OPENBC_MADE_SHOW")) { printf("%s\n", text); fflush(stdout); }
+        g_file_count = 0;
+        has("main.py", text);
+        has("fine.py", "import string\nr = string.upper(`[1, {'a': (2.5,)}]`)\n");
+        g_seed = first + (u32)i;
+        py_vm *vm = fresh(100000, 4 * 1024 * 1024);
+        py_module(vm, "App", &ANY);
+        py_val m, r;
+        clock_t began = clock();
+        if (py_import(vm, "main", &m)) ran++; else ended++;
+        double took = (double)(clock() - began) / CLOCKS_PER_SEC;
+        if (getenv("OPENBC_MADE_SHOW")) printf("-- %s, %u steps\n", py_error(vm), (unsigned)py_steps(vm));
+        if (strstr(py_error(vm), "SyntaxError")) printf("\n%s\n%s\n", text, py_error(vm));
+        ASSERT(!strstr(py_error(vm), "SyntaxError"));
+        ASSERT(py_steps(vm) <= 100000);
+        if (took > worst) { worst = took; worst_seed = first + (u32)i; }
+        /* whatever it did, the next one runs, unless it took the names from it */
+        if (py_import(vm, "fine", &m) && py_get(vm, m, "r", &r))
+            ASSERT(!strcmp(py_text(r), "[1, {'A': (2.5,)}]"));
+        py_free(vm);
+    }
+    printf("(%ld scripts, %ld ran, %ld ended, the longest %.0f ms, seed %u) ", count, ran, ended,
+           worst * 1000, (unsigned)worst_seed);
+    ASSERT(ran > count / 20);
+    ASSERT(!more || worst < 2.0);               /* 100,000 steps are some ms */
+}
+
 TEST_MAIN_BEGIN()
     RUN(numbers);
     RUN(text_and_lists);
@@ -997,7 +1077,9 @@ TEST_MAIN_BEGIN()
     RUN(a_source_without_its_compiled_file_is_not_run);
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);
+    RUN(scripts_that_mean_harm);
     RUN(memory_is_given_back);
     RUN(things_of_the_host);
     RUN(broken_files_do_no_harm);
+    RUN(made_up_scripts_do_no_harm);
 TEST_MAIN_END()
