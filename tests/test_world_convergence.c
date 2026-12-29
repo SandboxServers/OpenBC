@@ -58,6 +58,17 @@ static const char *const k_names[WC_CLIENTS] = { "Ann", "Bob", "Cat" };
  * R system lost, H health of ship 0. */
 static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
 
+/* Ship 0's hull as Bob was told it, each new value from whole on as it came. A
+ * burning hull holds a value for one step only, and one pump may take in two. */
+static struct { int v[16], n; u32 at[16]; bool after_the_explosion; } g_burn;
+
+/* The server's stamps on the updates of ship 0 Bob got: the last before the
+ * explosion, and the first after it that gave the hull. A stalled server burns by
+ * the time passed, and with those a burn step apart may never have told the first
+ * value. */
+static struct { f32 before, hull; bool turned; } g_death;
+static u32 g_hit_at;
+
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
@@ -98,10 +109,34 @@ static void on_message(void *ctx, const u8 *msg, int len)
         memcpy(&g_switches[i].system[g_switches[i].n], msg + 13, 4);
         g_switches[i].on[g_switches[i].n++] = msg[17];
     }
+    /* No hull is told as 1, so this shows whether the message gave one. */
+    rc_ship_t *told = rc_find_ship(&g_lab.w[i], zero);
+    u8 held = told ? told->entry_cond[0][0] : 0;
+    if (told) told->entry_cond[0][0] = 1;
     rc_on_message(ctx, msg, len);
-    const rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
+    rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
+    bool gave_hull = first && first->entry_cond[0][0] != 1;
+    if (first && !gave_hull) first->entry_cond[0][0] = held;
+    if (i == 1 && first && len > 9 && msg[0] == 0x1C &&
+        memcmp(msg + 1, &zero, 4) == 0) {
+        f32 stamp;
+        memcpy(&stamp, msg + 5, 4);
+        if (!first->exploding) g_death.before = stamp;
+        else if (gave_hull && !g_death.turned) {
+            g_death.hull = stamp;
+            g_death.turned = true;
+        }
+    }
     if (first && first->cloak_bit == 1 && g_switches[i].n == 0)
         g_switches[i].update_first = true;
+    if (i == 1 && first && first->entry_seen[0] && g_burn.n < 16) {
+        int hull = first->entry_cond[0][0];
+        if (hull != (g_burn.n ? g_burn.v[g_burn.n - 1] : 255)) {
+            if (g_burn.n == 0) g_burn.after_the_explosion = first->exploding;
+            g_burn.at[g_burn.n] = bc_ms_now();
+            g_burn.v[g_burn.n++] = hull;
+        }
+    }
 }
 
 /* --- Lab control --- */
@@ -110,6 +145,8 @@ static bool lab_start(void)
 {
     memset(&g_lab, 0, sizeof(g_lab));
     memset(g_story, 0, sizeof(g_story));
+    memset(&g_burn, 0, sizeof(g_burn));
+    memset(&g_death, 0, sizeof(g_death));
     memset(g_repairs, 0, sizeof(g_repairs));
     memset(g_let_go, 0, sizeof(g_let_go));
     memset(g_switches, 0, sizeof(g_switches));
@@ -762,11 +799,28 @@ TEST(collision_death_is_told_like_stock)
     lab_pump(WC_HEALTH_CYCLE_MS);
     memset(g_story, 0, sizeof(g_story));
 
+    g_hit_at = bc_ms_now();
     CHECK(test_client_send_reliable(&g_lab.c[0], hit, (int)sizeof(hit)));
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0x1C);
-    CHECK(seen(1, 0)->exploding);
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0);
-    CHECK(seen(1, 0)->present);
+    EVENTUALLY(g_burn.n > 0 && g_burn.v[g_burn.n - 1] == 0);
+    {
+        f32 gap = g_death.hull - g_death.before;
+        bool late = g_death.turned && gap > BC_DYING_STEP_SEC - 0.001f;
+        bool skipped = late && (g_burn.v[0] == 0x0F || g_burn.v[0] == 0x02);
+        if (skipped)
+            printf("\n    late server, %.2f s without the hull: 0x1C never told, "
+                   "first %d\n    ", (double)gap, g_burn.v[0]);
+        else if (!g_burn.after_the_explosion || g_burn.v[0] != 0x1C) {
+            printf("\n    after the explosion %d, %.2f s without the hull; "
+                   "hull, ms after the hit:",
+                   (int)g_burn.after_the_explosion, (double)gap);
+            for (int i = 0; i < g_burn.n; i++)
+                printf(" %d@%u", g_burn.v[i], (unsigned)(g_burn.at[i] - g_hit_at));
+            printf("\n    ");
+        }
+        CHECK(g_burn.after_the_explosion && (g_burn.v[0] == 0x1C || skipped));
+    }
+    for (int i = 1; i < g_burn.n; i++) CHECK(g_burn.v[i] < g_burn.v[i - 1]);
+    CHECK(seen(1, 0)->exploding && seen(1, 0)->present);
 
     for (int i = 0; i < 2; i++) {
         const char *s = strchr(g_story[i].seq, 'X');
@@ -880,12 +934,17 @@ TEST(held_phasers_hurt_until_released)
         int early = stern_loss(2);
         EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
+    /* Until the host says so it goes on hurting. */
+    g_let_go[2] = 0;
     CHECK(send_stop_firing(0, PART_PHASERS));
+    EVENTUALLY(g_let_go[2] != 0);
     lab_pump(WC_HEALTH_CYCLE_MS);
     {
         int after = stern_loss(2);
         CHECK(after > 0 && after < 255);
         lab_pump(WC_HEALTH_CYCLE_MS);
+        if (stern_loss(2) <= 0 || stern_loss(2) > after)
+            printf("\n    stern loss %d, then %d\n    ", after, stern_loss(2));
         CHECK(stern_loss(2) > 0 && stern_loss(2) <= after);
     }
     CHECK(same_health(0, 2, 1));
