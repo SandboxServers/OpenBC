@@ -148,6 +148,26 @@ SHIP = {"max_speed": "SetMaxSpeed", "max_accel": "SetMaxAccel",
         "max_repair_points": "SetMaxRepairPoints", "num_repair_teams": "SetNumRepairTeams"}
 FACINGS = ["FRONT", "REAR", "TOP", "BOTTOM", "LEFT", "RIGHT"]
 
+# Registered properties that are the ship's own or mere places, not systems with health.
+NOT_SYSTEMS = {"ShipProperty", "PositionOrientationProperty", "ObjectEmitterProperty"}
+
+
+def names(entries, out):
+    """Every system name in a list of ours, children included."""
+    for entry in entries:
+        out.add(entry["name"])
+        names(entry.get("children", []), out)
+    return out
+
+
+def missing(made, subs, ser):
+    """Systems the script registers that neither of our two lists has. Our engine
+    lists write out "Starboard" where the scripts say "Star"."""
+    ours = names(subs, set()) | names(ser, set())
+    ours |= {n.replace("Starboard ", "Star ", 1) for n in ours}
+    return [t.name for t in made if t.kind not in NOT_SYSTEMS and t.name not in ours]
+
+
 def compare(scripts, data):
     """(number of values compared, [(ship, what, the script, ours)], setters not read)"""
     used, set_by_scripts = set(), collections.Counter()
@@ -227,8 +247,11 @@ def compare(scripts, data):
                             check(ship, s["name"] + " " + field, s[field], theirs)
                 walk(s.get("children", []))
         walk(subs)
+        ser = json.load(open(os.path.join(data, "ships", ship, "serialization.json")))
+        for name in missing(made, subs, ser):
+            bad.append((ship, name, "registered by its script", "not in our data"))
         # The power a system draws is kept with the list the health goes out in.
-        for entry in json.load(open(os.path.join(data, "ships", ship, "serialization.json"))):
+        for entry in ser:
             theirs = one(by_name.get(entry["name"]), "SetNormalPowerPerSecond")
             check(ship, entry["name"] + " normal_power (serialization)",
                   entry.get("normal_power", 0), theirs)
