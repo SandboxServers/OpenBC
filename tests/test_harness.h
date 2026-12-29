@@ -340,6 +340,7 @@ typedef struct {
     int          introductions[16];
     int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
+    u32          intro_seq[16], goodbye_seq[16];   /* of the last one, plus one */
     int          thrown_out[16];   /* other players sent away: the reason */
     u8           number;           /* ours, from the server */
     int          strangers;  /* 0x17 joins naming a player not yet introduced */
@@ -438,6 +439,17 @@ static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
     if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 34);
 }
 
+/* Internal: is this a repeat of the last such message about that player? A server
+ * held up between queuing a message and sending it sends it twice over, and a receiver
+ * knows it by its number. A client that is leaving them unanswered counts every copy. */
+static bool tc_repeat(const bc_test_client_t *c, u32 *last, const u8 *p)
+{
+    u32 seq = (u32)(p[1] | (p[2] << 8)) + 1;
+    bool repeat = *last == seq && !c->skip_identity_acks;
+    *last = seq;
+    return repeat;
+}
+
 /* Internal: record an incoming reliable seq. Returns false if already seen. */
 static bool tc_note_reliable(bc_test_client_t *c, u16 seq)
 {
@@ -470,6 +482,8 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
     if (msg->type == BC_TRANSPORT_KEEPALIVE && msg->payload_len > 2) {
         if (!c->skip_identity_acks) tc_send_low_ack(c, (u16)(msg->payload[1] |
                                                        (msg->payload[2] << 8)));
+        if (msg->payload_len >= 10 && msg->payload[3] < 16 &&
+            tc_repeat(c, &c->intro_seq[msg->payload[3]], msg->payload)) return false;
         tc_note_identity(c, msg->payload, msg->payload_len);
         return false;
     }
@@ -486,7 +500,8 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
             else if (msg->payload[4] < 16) c->thrown_out[msg->payload[4]] = msg->payload[3];
         }
         if (msg->type == BC_TRANSPORT_CONNECT_ACK && msg->payload_len >= 4 &&
-            msg->payload[3] < 16)
+            msg->payload[3] < 16 &&
+            !tc_repeat(c, &c->goodbye_seq[msg->payload[3]], msg->payload))
             c->goodbyes[msg->payload[3]]++;
         return false;
     }
@@ -546,10 +561,10 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
  * Connect -> ConnectAck (batched with ChecksumReq round 0) -> keepalive name
  * -> 4 more checksum rounds -> receive Settings/GameInit -> send 0x2A ->
  * receive MissionInit. */
-static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
-                                         const char *name, u8 slot,
-                                         const char *game_dir,
-                                         tc_msg_hook_t on_msg, void *ctx)
+static bool tc_connect(bc_test_client_t *c, u16 port,
+                       const char *name, u8 slot,
+                       const char *game_dir,
+                       tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
     c->sock.fd = -1;            /* 0 would be somebody else's to close */
@@ -764,6 +779,17 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
 
     c->connected = true;
     return true;
+}
+
+/* As tc_connect; one that fails leaves no socket open. */
+static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
+                                         const char *name, u8 slot,
+                                         const char *game_dir,
+                                         tc_msg_hook_t on_msg, void *ctx)
+{
+    if (tc_connect(c, port, name, slot, game_dir, on_msg, ctx)) return true;
+    bc_socket_close(&c->sock);
+    return false;
 }
 
 /* Connect without observing messages. */

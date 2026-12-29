@@ -29,6 +29,7 @@
 #define DODGE_LOOK_SEC   1.5f    /* two ships that close in are seen as nearer */
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
 #define TUBE_ARC         0.5235984f /* 30 degrees to each side, and up or down */
+#define PILOT_COS        0.98480775f /* 10 degrees, the game's own AI (FireScript) */
 #define TORPEDO_RANGE    100.0f
 #define PULSE_LIFETIME   8.0f    /* of a bolt whose script names none */
 /* A stock ship looks at what its cannons and tubes can do this often. */
@@ -280,6 +281,18 @@ static f32 hull_extent(const bc_hull_shape_t *h)
     return bc_vec3_len(corner);
 }
 
+/* How far a hull's solid can reach from the middle of one of its cells, by which the
+ * nearest of it is told: the rest of the cell, and a cube of the solid beyond that. A
+ * starbase's cells and cubes are both several units. */
+static f32 solid_past_middle(const bc_hull_shape_t *h)
+{
+    bc_vec3_t past = {
+        (h->high.x - h->low.x) / (f32)h->cells[0] * 0.5f + h->solid_cube,
+        (h->high.y - h->low.y) / (f32)h->cells[1] * 0.5f + h->solid_cube,
+        (h->high.z - h->low.z) / (f32)h->cells[2] * 0.5f + h->solid_cube };
+    return bc_vec3_len(past);
+}
+
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count)
 {
@@ -292,14 +305,15 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
                                    : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
         /* From beyond all of the hull inward: a hull has hollows, and a place in one
          * is clear of it without being a way out. */
-        f32 clear = hull_extent(&o->cls->hull) + reach + START_ROOM, t = clear;
+        f32 room = reach + START_ROOM + solid_past_middle(&o->cls->hull);
+        f32 t = hull_extent(&o->cls->hull) + room;
         bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
         bool moved = false;
         while (t > at) {
             f32 next = fmaxf(t - START_STEP, at);
             bc_vec3_t point;
             if (bc_hull_nearest(&its, bc_vec3_add(o->pos, bc_vec3_scale(out, next)),
-                                &point) < reach + START_ROOM) {
+                                &point) < room) {
                 moved = true;
                 break;
             }
@@ -806,11 +820,38 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
 }
 
+/* The game's own pilot starts its torpedoes only with the point aimed at, carried
+ * on for the time a torpedo takes from the ship to the target, within 10 degrees
+ * of the way some tube faces, seen from the ship (AI/Preprocessors.py,
+ * CheckGoodShot). Each tube still asks for itself, see tube_bears(). */
+static bool pilot_would_fire(const bot_ship_t *s, const bot_target_t *target)
+{
+    f32 speed = s->torpedo->launch_speed;
+    if (speed <= 0.0f) return true;
+    f32 sec = bc_vec3_dist(s->st.pos, target->pos) / speed;
+    bc_vec3_t at = bc_vec3_add(aim_point(target, s->aim_sub),
+                               bc_vec3_scale(target->vel, sec));
+    bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(at, s->st.pos));
+    int tube[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, tube);
+    for (int k = 0; k < n; k++) {
+        bc_vec3_t out = bc_vec3_sub(
+            bc_combat_ship_to_world(&s->st, tube_out(&s->cls->subsystems[tube[k]])),
+            s->st.pos);
+        if (bc_vec3_dot(way, bc_vec3_normalize(out)) >= PILOT_COS) return true;
+    }
+    return false;
+}
+
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
     if (!s->torpedo || range_to(s, target) > s->torpedo_range)
         return;
+    if (s->pilot_gate && !pilot_would_fire(s, target)) {
+        s->in_volley = false;
+        return;
+    }
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
     int at[BC_MAX_TORPEDO_TUBES];

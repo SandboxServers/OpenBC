@@ -103,7 +103,7 @@ class SchedulerLane:
         job = {"id": session_id(worker, number), "runner": "campaign", "scene": "campaign",
                "mark": "", "server": "ours", "other": "client", "speed": 1, "seed": 0,
                "minutes": 240, "switches": [], "draw": False, "tap": False, "link": {},
-               "session": number, "build": build["name"],
+               "session": number, "mod": "", "build": build["name"],
                **{k: build[k] for k in ("programs", "tools", "game")}}
         try:        # what was set by hand or by an older farm.py: this host's loss only
             wire.check_job(job)

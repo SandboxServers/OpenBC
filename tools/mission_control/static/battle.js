@@ -14,7 +14,8 @@ const byKey = k => B.d.ships.find(s => s.key === k);
 const playerOf = k => B.d.players.find(p => p.key === (byKey(k)?.player ?? k));
 const nameOf = k => { const p = playerOf(k); return p ? (p.name || p.classes.join('/') || 'ship ' + p.key) + (p.slot != null ? ' ' + p.slot : '') : 'nobody'; };
 const hueOf = k => HUE[Math.max(0, B.d.players.indexOf(playerOf(k))) % HUE.length];      // a player keeps the colour from ship to ship
-const runWord = r => `${r.scene || r.run}${r.modded ? ' (modded)' : ''}`;
+const modWord = m => m === 'unnamed' ? 'an unnamed mod' : m;
+const runWord = r => `${r.scene || r.run}${r.modded ? ` (modded: ${modWord(r.modded)})` : ''}`;
 const serverWord = s => s === 'ours' ? 'our server' : 'the original';
 const battleRuns = () => S.battles?.runs || [];
 const latest = () => battleRuns().find(r => r.live) || battleRuns().find(r => r.hits) || battleRuns()[0];
@@ -47,7 +48,7 @@ let bframe = 0, blast = 0;
 function battleMount() {
   const box = $('#battle'); if (!box) return;
   const runs = battleRuns(), want = runOf() || latest()?.run;
-  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'}${r.modded ? ' · modded' : ''} · ${dur(now() - r.started)} ago</option>`).join('');
+  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'}${r.modded ? ` · modded: ${esc(modWord(r.modded))}` : ''} · ${dur(now() - r.started)} ago</option>`).join('');
   const bare = opts.replace(/· [^·]* ago/g, '');
   if (pick.dataset.of !== bare) { pick.innerHTML = opts; pick.dataset.of = bare; pick.value = want; }
   if (!box.dataset.on) { box.dataset.on = 1; battleHands(box); seenHands(box); if (B.d && B.run === want) { battleFill(); seenFill(); } }
@@ -276,7 +277,7 @@ function battleFill() {
   const d = B.d; if (!$('#bmore')) return;
   if (d.live) B.was = d.run; const part_ = S.sending?.runs.find(r => r.run === d.run && r.state === 'gaps');
   $('#bsay').textContent = ''; $('#bspeed').value = B.speed;
-  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : B.was === d.run ? '<b>Ended</b> · ' : '<b>Replay</b> · '}${serverWord(d.server)}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}${part_ ? ` · <span class="warn">▲ part of this recording is missing: ${percent(part_.arrived)} arrived</span>` : ''}`;
+  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : B.was === d.run ? '<b>Ended</b> · ' : '<b>Replay</b> · '}${serverWord(d.server)}${d.modded ? ` · <b class="warn">with ${esc(modWord(d.modded))}, experimental</b>` : ''}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}${part_ ? ` · <span class="warn">▲ part of this recording is missing: ${percent(part_.arrived)} arrived</span>` : ''}`;
   battleLine(); battleCards();
   const said = (title, body, cls) => `<section class="${cls || ''}"><h2><span>${title}</span></h2>${body}</section>`, none = t => `<p class="quiet">${t}</p>`;
   const stock = d.server !== 'ours';

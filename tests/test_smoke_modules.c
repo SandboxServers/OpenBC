@@ -110,6 +110,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
  * Returns exit code, or -1 on timeout/error. */
 static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
 {
+    /* The exit code; -1: still running after the time given; -3: a signal ended it. */
 #ifdef _WIN32
     DWORD result = WaitForSingleObject(proc->hProcess, (DWORD)timeout_ms);
     if (result == WAIT_TIMEOUT) {
@@ -135,7 +136,7 @@ static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
         if (w > 0) {
             if (WIFEXITED(status))
                 return WEXITSTATUS(status);
-            return -1;
+            return -3;
         }
         usleep(50000); /* 50 ms */
         elapsed += 50;
@@ -370,6 +371,46 @@ TEST(smoke_wrong_extension)
     smoke_cleanup(log);
 }
 
+#ifndef _WIN32
+/* A terminal that closes hangs up, maybe twice. The server ends as with Ctrl+C. */
+static int hang_up(int port, int ignored, const char *log)
+{
+    const char *toml = "build/tests/smoke_hangup.toml";
+    smoke_cleanup(log);
+    if (smoke_write_file(toml, "[server]\nname = \"x\"\n") != 0) return -2;
+    /* What nohup does: a signal ignored before exec stays ignored after it. */
+    void (*before)(int) = signal(SIGHUP, ignored ? SIG_IGN : SIG_DFL);
+    smoke_proc_t proc;
+    int spawned = smoke_spawn(&proc, toml, log, port);
+    signal(SIGHUP, before);
+    if (spawned != 0) return -2;
+    for (int i = 0; i < 200 && !smoke_log_contains(log, "LAN query port"); i++)
+        usleep(50000);
+    usleep(500000);                     /* the handlers go up after that line */
+    kill(proc.pid, SIGHUP);
+    kill(proc.pid, SIGHUP);
+    int code = smoke_wait(&proc, ignored ? 1500 : 10000);
+    smoke_cleanup(toml);
+    return code;
+}
+
+TEST(smoke_hang_up_ends_the_server_as_ctrl_c_does)
+{
+    const char *log = "build/tests/smoke_hangup.log";
+    ASSERT_EQ_INT(0, hang_up(SMOKE_PORT_BASE + 8, 0, log));
+    ASSERT(smoke_log_contains(log, "Server stopped."));
+    smoke_cleanup(log);
+}
+
+TEST(smoke_an_ignored_hang_up_stays_ignored)
+{
+    const char *log = "build/tests/smoke_nohup.log";
+    ASSERT_EQ_INT(-1, hang_up(SMOKE_PORT_BASE + 10, 1, log));   /* still running */
+    ASSERT(!smoke_log_contains(log, "Shutting down"));
+    smoke_cleanup(log);
+}
+#endif
+
 /* -------------------------------------------------------------------------
  * Runner
  * ---------------------------------------------------------------------- */
@@ -391,6 +432,10 @@ int main(void)
     RUN(smoke_no_start_without_the_ban_list_asked_for);
     RUN(smoke_empty_module_aborts);
     RUN(smoke_wrong_extension);
+#ifndef _WIN32
+    RUN(smoke_hang_up_ends_the_server_as_ctrl_c_does);
+    RUN(smoke_an_ignored_hang_up_stays_ignored);
+#endif
 
     printf("%d/%d tests passed\n", test_pass, test_count);
     return test_fail > 0 ? 1 : 0;

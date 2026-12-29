@@ -20,6 +20,7 @@ the same difference shows in two or more undrawn runs; anything else stays UNDEC
 good and the scene stays drawn. A scene proven on three is not judged again this way.
 """
 import argparse
+import collections
 import contextlib
 import glob
 import io
@@ -72,15 +73,25 @@ def counted(root, pattern, scene, each=EACH):
     return good[:each], bad
 
 
-def judge(drawn, undrawn):
-    verdicts, text = [], ""
+def judge(drawn, undrawn, repeat=False):
+    """With repeat (--six), only a difference itself seen in two undrawn runs disproves:
+    one run the grader calls DIFFERENT on its own does not."""
+    verdicts, text, seen = [], "", collections.Counter()
     for i in range(len(undrawn)):
-        out = io.StringIO()
+        out, found = io.StringIO(), {}
         with contextlib.redirect_stdout(out):
             verdicts.append(grader.compare(drawn[0], undrawn[i], drawn[1:], None, True,
-                                           [x for j, x in enumerate(undrawn) if j != i]))
+                                           [x for j, x in enumerate(undrawn) if j != i],
+                                           found=found))
         text += out.getvalue()
-    if grader.DIFFERENT in verdicts:
+        seen.update((step, reading, way) for (step, reading), way in found.items())
+    if repeat:
+        twice = sorted((k for k, n in seen.items() if n >= 2), key=str)
+        if twice:
+            step, reading, way = twice[0]
+            return "NOT PROVEN", (f"in {seen[twice[0]]} of {len(undrawn)}: step {step + 1}, "
+                                  f"{reading} ({way}); {len(twice)} differences repeat")
+    elif grader.DIFFERENT in verdicts:
         first = next((x.strip() for x in text.splitlines()
                       if x.startswith("          ") and "(unclear)" not in x), "")
         return "NOT PROVEN", f"{verdicts.count(grader.DIFFERENT)} of {len(undrawn)}: {first}"
@@ -128,7 +139,7 @@ def main(argv=None):
                 print(f"{scene} waiting: {len(drawn)} drawn, {len(undrawn)} undrawn count; "
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
             continue
-        verdict, why = judge(drawn, undrawn)
+        verdict, why = judge(drawn, undrawn, a.six)
         # asked anew: nothing writes the reason into a run's record
         halted = [os.path.basename(x) for x in drawn
                   if "over 500" in str(grader.drawn_baseline(grader.load(x)[1], x))]

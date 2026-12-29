@@ -82,6 +82,9 @@ void bc_tel_message(const char *event, int slot, const bc_transport_msg_t *m);
 /* Events told and events lost since the start. */
 u64 bc_tel_told(void);
 u64 bc_tel_dropped(void);
+/* Adds one "key=value" to a list of tags parted by commas. A "mod=" goes in front, so that
+ * a full list does not lose it: without it a modded program would tell the mod's texts. */
+void bc_tel_add_tag(char *tags, size_t size, const char *tag);
 /* How many sending threads this program has started: none while telemetry is off. */
 u32 bc_tel_senders(void);
 

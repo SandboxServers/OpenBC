@@ -47,6 +47,6 @@ Navigation index for all design documents, protocol references, and system speci
 
 **Understanding the original engine?** See [architecture/engine-reference.md](architecture/engine-reference.md) for the BC engine's behavioral architecture.
 
-**Writing a mod?** Start with [modding/getting-started.md](modding/getting-started.md) for the overview, then dive into the specific guide for your tier: [TOML config](modding/toml-reference.md), [Lua scripting](modding/lua-scripting-guide.md), or [C DLLs](modding/dll-module-guide.md).
+**Writing a mod?** Much of this is planned and not built; each page says what works today. Start with [modding/getting-started.md](modding/getting-started.md) for the overview, then dive into the specific guide for your tier: [TOML config](modding/toml-reference.md), [Lua scripting](modding/lua-scripting-guide.md), or [C DLLs](modding/dll-module-guide.md).
 
 **Understanding the plugin system?** See [architecture/plugin-system.md](architecture/plugin-system.md) for the module lifecycle and [architecture/event-system.md](architecture/event-system.md) for the event bus.

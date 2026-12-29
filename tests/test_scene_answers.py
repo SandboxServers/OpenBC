@@ -10,7 +10,8 @@ import scenes                                                       # noqa: E402
 
 # What stock_controls.py answers itself, by the order's first word.
 HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
-           "crowd": {"started"}, "query": {"answered"}, "order": {"ordered"},
+           "crowd": {"started"}, "captains": {"started"},
+           "query": {"answered"}, "order": {"ordered"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
 
@@ -23,6 +24,8 @@ def possible(do):
         return {"lost"} if len(words) > 3 else {"ordered"}
     if words[0] in HARNESS:
         return HARNESS[words[0]]
+    if words[:2] == ["host", "boot"]:       # the harness answers once the player is gone
+        return {"booted"}
     if words[0] == "host":                  # a lab order on ours answers as the rule says
         words = words[1:]
     elif words[0] in ("beta", "gamma"):

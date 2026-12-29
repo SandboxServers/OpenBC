@@ -1,5 +1,8 @@
 # Lua Scripting Guide
 
+> **Status: Planned, not built** (checked 2026-12-29). The server has no Lua. A module with only a `lua =` line is
+> skipped, with a line in the log.
+
 Lua scripts provide a sandboxed scripting tier for OpenBC mods. They run in a Lua 5.4 environment with access to a subset of the engine API through the `obc` global table.
 
 ## Loading a Lua Module

@@ -407,7 +407,11 @@ TEST(who_leaves_loses_the_ship_and_the_number)
 
     test_client_disconnect(&leave);
     leave_ok = false;
-    test_client_drain(&stay, 2300);         /* also the wait before one may come back */
+    /* The server ignores a connect for two seconds from when it takes the leaving in,
+     * which on a busy machine is well after it was sent. So the wait before one may come
+     * back is counted from when the goodbye is heard. */
+    for (int i = 0; i < 100 && !stay.goodbyes[3]; i++) test_client_drain(&stay, 100);
+    test_client_drain(&stay, 2300);
     CHECK(stay.goodbyes[3] == 1);
     CHECK(strcmp(heard.order, "LXS") == 0);
     CHECK(heard.left == 1 && heard.explosions == 1);
@@ -419,6 +423,11 @@ TEST(who_leaves_loses_the_ship_and_the_number)
     leave_ok = true;
     test_client_drain(&leave, 300);
     test_client_drain(&stay, 300);
+    for (int i = 0; i < 100 && !(entry.found && stay.introductions[4] &&
+                                 leave.introductions[2]); i++) {
+        test_client_drain(&leave, 50);
+        test_client_drain(&stay, 50);
+    }
     CHECK(leave.number == 4);
     CHECK(entry.found == 1 && entry.deaths == 1);  /* of the number that left */
     CHECK(stay.introductions[4] == 1 && strcmp(stay.known[4], "Leaver") == 0);

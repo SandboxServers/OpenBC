@@ -16,6 +16,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mods                                                       # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHIPS = "galaxy,warbird,sovereign,vorcha"
 SETTLE = 2          # seconds the server has before the bots ask to join
@@ -70,8 +73,9 @@ def telemetry_sink(bins, file):
         secret = {"OPENBC_TELEMETRY_PASSWORD": store["password"]}
         if file:    # where the rows go while the store does not answer
             secret["OPENBC_TELEMETRY_SPOOL"] = file
-        return (["--telemetry", store["url"], "--telemetry-user", store["user"]], secret)
-    return ["--telemetry", "file:" + file], {}
+        return (["--telemetry", store["url"], "--telemetry-user", store["user"],
+                 *mods.tag()], secret)
+    return ["--telemetry", "file:" + file, *mods.tag()], {}
 
 
 def process_cost(process):

@@ -393,18 +393,17 @@ static bc_vec3_t aim_from(const bc_ship_state_t *ship, const bc_ship_state_t *ta
     return world_to_ship(ship, bc_vec3_sub(at, ship->pos));
 }
 
-u32 bc_combat_release_past_shields(const bc_ship_state_t *ship)
+void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS])
 {
-    u32 past = 0;
     bool taken = false;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+        past[bank] = false;
         /* Still charging up, a beam has no target yet and does no damage step. */
         if (!ship->phaser_firing[bank] ||
             ship->phaser_lit[bank] <= BC_BEAM_CHARGE_SEC) continue;
-        if (taken) past |= 1u << bank;
+        past[bank] = taken;
         taken = true;
     }
-    return past;
 }
 
 f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -813,6 +812,12 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     return left;
 }
 
+/* A ship that is burning down is still damaged, as the original's host damages it. */
+static bool hurtable(const bc_ship_state_t *ship)
+{
+    return ship->alive || ship->dying_time > 0.0f;
+}
+
 bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           f32 shields, f32 hull)
 {
@@ -847,7 +852,7 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
                                   bool area_effect,
                                   f32 search_radius)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = absorb_shields(target, cls, damage,
                                  bc_shield_side(local_impact), area_effect);
@@ -859,7 +864,7 @@ void bc_combat_apply_weapon(bc_ship_state_t *target,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -871,7 +876,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -914,7 +919,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     int facing = -1;
     bc_vec3_t at;
     f32 damage = shot->damage, radius = shot->damage_radius;
-    if (!target->alive || damage <= 0.0f) return false;
+    if (!hurtable(target) || damage <= 0.0f) return false;
 
     bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
     /* Gone past the shields, it is a hull hit at the point the beam ends: where it
@@ -1017,7 +1022,7 @@ f32 bc_combat_apply_collision(bc_ship_state_t *target,
                               f32 collision_force,
                               const bc_vec3_t *local_points, int point_count)
 {
-    if (!target->alive) return 0.0f;
+    if (!hurtable(target)) return 0.0f;
 
     f32 strength = bc_combat_collision_damage_path2(collision_force, cls->mass,
                                                     point_count);

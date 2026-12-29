@@ -42,7 +42,7 @@ typedef struct {
     f32 rate;                     /* how often it does something of choice; 1 = usual */
     int style;                    /* 0 and 1, after the two fighters of a recorded battle */
     f32 range;                    /* the distance this move fights at */
-    f32 throttle;                 /* and the part of full speed */
+    f32 pace;                     /* 0-1: how fast, among people, see share_of_speed() */
     bool powered;                 /* this ship's sliders have been set */
     f32 shields_were;             /* their sum at the last look, to notice a hit */
     f32 daring;                   /* 0 careful to 1 reckless, the captain's temper */

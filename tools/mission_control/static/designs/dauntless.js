@@ -83,7 +83,7 @@ const liveRuns = () => battleRuns().filter(r => r.live && r.ships !== 0);
 const toRun = r => '#battle/' + encodeURIComponent(r.run);
 const server = r => r.server === 'ours' ? 'the OpenBC server' : 'the original server';
 const gist = () => { const n = k => S.alarms.filter(a => a.kind === k).length; return S.starting.length ? 'Still waking up.' : n('you') ? `${plural(n('you'), 'thing')} for you to decide or do.` : n('broken') ? `${plural(n('broken'), 'thing')} broken.` : 'All is well.'; };
-const kind = r => (r.scene === 'campaign' ? 'A long match' : r.scene ? `Test: ${esc(r.scene.replace(/[-_]/g, ' '))}` : 'A test battle') + (r.modded ? ', modded' : '');
+const kind = r => (r.scene === 'campaign' ? 'A long match' : r.scene ? `Test: ${esc(r.scene.replace(/[-_]/g, ' '))}` : 'A test battle') + (r.modded ? `, with ${esc(modWord(r.modded))} (experimental)` : '');
 const counts = r => [r.ships != null && plural(r.ships, 'ship'), r.hits != null && `${r.hits.toLocaleString()} hits`, r.lost != null && (r.lost ? `${plural(r.lost, 'ship')} destroyed` : 'no ship destroyed')].filter(Boolean).join(' · ');
 // The battle of the front page: one that is on, or the newest that can be seen again. It stays while it can.
 function battleOf() {

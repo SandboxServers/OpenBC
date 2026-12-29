@@ -13,6 +13,7 @@
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
 #include "openbc/log.h"
 #include "server_updates.h"
 #include "server_tel.h"
@@ -731,7 +732,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         pi.wire_id   = player_id;
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
-        obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
+        obc_event_fire(obc_module_api_current(), OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
     }
 
     /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
