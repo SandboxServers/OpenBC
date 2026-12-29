@@ -40,6 +40,31 @@ def on_disk(entry):
     return f"; {entry['on disk']} runs of ours on disk would hold" if entry['on disk'] else ''
 
 
+def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
+    """Where MANY runs of ours of builds as good as the one just renewed are on file, the
+    set judge is asked too, about how often each thing comes (group_judge.py's runs hold
+    each of ours alone)."""
+    with open(job_file, encoding='utf-8') as f:
+        jobs = json.load(f)['jobs']
+    for job in jobs:
+        built = [x['build'] for x in lines if x['scene'] == job['version'] and x['build']]
+        if not built:
+            continue
+        judge = verdicts.Judge(git, records, built[-1], recorded)
+        areas_ = sorted({a for c in records.checks if c['id'] in job.get('checks', ()) for a in verdicts.judged_areas(c)})
+
+        def like(label, build):
+            commit = judge.builds.resolve(label)[0]
+            return bool(commit and areas_) and judge.against(commit, areas_, job.get('ships'))[0] != 'old'
+        folders = [recorded.path(n) for n, r in recorded.runs.items()
+                   if r['server'] == 'ours' and r['scene'] == job['version']]
+        folders += [r['ours'] for r in rows if r['scene'] == job['version'] and r.get('ours')]
+        originals, ours = rounds.set_of(job, built[-1], [f for f in folders if f], like, lab_of)
+        if len(originals) >= rounds.PAIRS and len(ours) >= rounds.MANY:
+            name = job['version'].partition(' ')[0]
+            yield f"set {job['version']}: {rounds.judge_set(originals, ours, os.path.join(folder, f'set-{name}.txt'))}"
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog='evidence', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -67,8 +92,11 @@ def main(argv=None):
     if a.what == 'judge':
         def lab_of(name):
             return next((os.path.join(x, name) for x in labs if os.path.isdir(os.path.join(x, name))), name)
-        for line in rounds.judge_runs(a.json, a.checks[0], table, lab_of):
-            print(line['verdict'], line['scene'], line['ours'])
+        lines = rounds.judge_runs(a.json, a.checks[0], table, lab_of)
+        for line in lines:
+            print(line['verdict'], line['scene'], line['ours'], line['note'])
+        for word in sets(git, records, recorded, a.json, lines, rounds.read_table(table), lab_of, a.checks[0]):
+            print(word)
         return
     if a.what == 'tried':
         ref = git.commit(a.target)
