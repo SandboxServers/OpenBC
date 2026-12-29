@@ -1218,6 +1218,23 @@ def test_small_machine_flies_fast():
             assert not r.farm.poll("kitchen", said)["jobs"], "nothing beside it, drawn either"
 
 
+def test_no_seat_by_caps_or_pause_is_told():
+    """A job only kept from flying by a cap of 0, or by a machine that says it is paused,
+    says so."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        assert not r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {"paused": "cannot fly: no game"}
+        assert "paused" in r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {}
+        wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 0}})
+        assert "caps.json" in r.farm.stuck(record)
+
+
 def test_stuck_jobs_are_told():
     """A job no machine will take says why: in the status, and to whoever hands it in. A
     wish for a system is one such reason, and full seats are none."""

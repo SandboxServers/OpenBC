@@ -270,6 +270,16 @@ static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
 #define START_ROOM  5.0f        /* between a new ship and what it appears beside */
 #define START_STEP  4.0f        /* of the search outward from a station */
 
+/* How far from its origin a hull's cells can be. A station's is not in the middle of
+ * it, and reaches far past what two ships are taken to touch at. */
+static f32 hull_extent(const bc_hull_shape_t *h)
+{
+    bc_vec3_t corner = { fmaxf(fabsf(h->low.x), fabsf(h->high.x)),
+                         fmaxf(fabsf(h->low.y), fabsf(h->high.y)),
+                         fmaxf(fabsf(h->low.z), fabsf(h->high.z)) };
+    return bc_vec3_len(corner);
+}
+
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count)
 {
@@ -282,7 +292,7 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
                                    : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
         /* From beyond all of the hull inward: a hull has hollows, and a place in one
          * is clear of it without being a way out. */
-        f32 clear = bot_hull_reach(o->cls) + reach + START_ROOM, t = clear;
+        f32 clear = hull_extent(&o->cls->hull) + reach + START_ROOM, t = clear;
         bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
         bool moved = false;
         while (t > at) {

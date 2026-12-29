@@ -275,7 +275,9 @@ and the queue.
     python tools/farm/farm.py status --state S
 
 A queued job that no joined machine will take says why: `submit` and `pool` warn of it,
-`status` counts such jobs by owner and reason, and mission control shows them. `--system
+`status` counts such jobs by owner and reason, and mission control shows them.
+The warning comes only while the scheduler runs; with none, look at `status` after one has
+started. `--system
 Windows-10` (`FARM_SYSTEM` for `pool`) keeps jobs to machines whose system begins so
 (`Windows-11`, `Windows-2022Server`, `Linux`), for runs that are only compared with
 originals of the same kind.
