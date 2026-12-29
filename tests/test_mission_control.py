@@ -887,6 +887,18 @@ class Views(unittest.TestCase):
             self.assertIn('extra', views.find(c, web.OWN))
             self.assertNotIn('state', views.find(c, web.OWN))
 
+    def test_a_view_is_told_where_the_store_is(self):
+        text = "import os\nID='extra'\nLABEL=os.environ.get('OPENBC_TELEMETRY_STORE', 'none')\n"
+        was = os.environ.pop('OPENBC_TELEMETRY_STORE', None)
+        try:
+            for named, label in ((None, 'none'), ('login.json', 'login.json')):
+                c = type('C', (), {'views': [self.make(text)], 'telemetry': named})
+                self.assertEqual(views.find(c, web.OWN)['extra']['label'], label)
+        finally:
+            os.environ.pop('OPENBC_TELEMETRY_STORE', None)
+            if was is not None:
+                os.environ['OPENBC_TELEMETRY_STORE'] = was
+
 
 class Battle(unittest.TestCase):
     """A store that answers each kind of question with what is written here."""

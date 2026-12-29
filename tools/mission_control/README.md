@@ -91,6 +91,8 @@ addView('forensics', () => html, after);    // after: optional, runs when that h
 - `signed` false means anybody on the home network: answer without what recordings, sessions or
   people say. Paths of this PC, and fields named as in `PRIVATE` of `web.py` (`path`, `note`,
   `lines`, `said` and others), are taken out of such answers.
+- The telemetry store: the file with its read-only account is named by the environment's
+  `OPENBC_TELEMETRY_STORE`, set from the configuration before views are loaded. Never hand out its content.
 - Heavy sums run on their own and are kept; a route only hands out what is there.
 - Written for people: one plain sentence first, then what is needed to judge it, the rest behind
   `fold()`. Show what differs, fold what is the same. Say on which build, how old, and "not known".
