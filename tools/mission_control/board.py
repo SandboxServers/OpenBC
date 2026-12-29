@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, builds, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, builds, evidence, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -47,6 +47,7 @@ class Board:
         self.sessions = sessions.Sessions(config)
         self.flights = flights.Flights(config)
         self.builds = builds.Builds(config)
+        self.evidence = evidence.Evidence(config)
         self.history = history.History(config)
         self.sources = [Source(*a) for a in (
             ('processes', 'the running programs', 5, self.read_processes),
@@ -60,7 +61,7 @@ class Board:
             ('repo', 'the branches', 60, lambda: repo.look(config), 300),
             ('pulls', 'the pull requests', 120, lambda: repo.pulls(config), 600),
             ('unshipped', 'the work not in a pull request', 90, self.read_unshipped, 450),
-            ('records', 'the validation tables', 120, lambda: records.look(config), 600),
+            ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),

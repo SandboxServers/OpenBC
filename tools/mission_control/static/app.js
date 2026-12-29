@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
   ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log']];
-let S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
+let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
 const now = () => Date.now() / 1000 + skew;
 function dur(s) {
@@ -17,7 +17,8 @@ function dur(s) {
 const ago = t => t ? dur(now() - t) : '–';
 const age = t => `<span class="num" data-t="${t || 0}">${ago(t)}</span>`;
 const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-const view = () => VIEWS.some(v => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'now';
+// "#progress/M4/…" is the progress view, opened that far (dolls.js).
+const view = () => { const v = location.hash.slice(1).split('/')[0]; return VIEWS.some(x => x[0] === v) ? v : 'now'; };
 
 // A panel names its source and how old that is.
 function panel(cls, title, source, body) {
@@ -113,10 +114,9 @@ function sessionRow(s, open) {
   const waits = s.file?.waiting_for && !/^(nothing|nobody|-)?\.?$/i.test(s.file.waiting_for) ? s.file.waiting_for : '';
   const stuck = S.alarms.find(a => a.key === 'silent:' + s.name);
   const forYou = s.status === 'waiting' || s.for_owner;
-  const next = s.file?.next && !/^(nothing|-)?\.?$/i.test(s.file.next) ? s.file.next : '';
   const summary = `<span class="g" title="${stuck ? 'stuck' : word}" aria-label="${stuck ? 'stuck' : word}">${stuck ? '▲' : g}</span><span class="name one">${esc(s.short)}</span>
     <span class="strip">${spark(s.activity || [], 'a', 'work over the last 12 hours')}</span>
-    <span class="now two ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits ? `<span class="${forYou ? 'warn' : 'faint'}"> · waits for ${esc(waits)}</span>` : ''}${next ? `<span class="faint next"> · next: ${esc(next)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
+    <span class="now one ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits && forYou ? `<span class="warn"> · waits for ${esc(waits)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
     <span class="age num">${age(s.last)}</span>`;
   const block = (title, x, extra) => x ? `<div><h4>${title}${extra || ''}</h4><div class="full">${esc(x)}</div></div>` : '';
   const tok = s.tokens || {}, hour = s.tokens_hour || {};
@@ -175,19 +175,6 @@ function burnup(history) {
   return `<svg class="spark" style="height:40px" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label="closed checks went from ${history[0][1]} to ${history[history.length - 1][1]} in ${dur(t1 - t0)}">
     <path d="${d}H300" fill="none" stroke="var(--good)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
-}
-/* one square per check: colour AND shape say where it stands */
-const CLOSED = ['Matched', 'Proven', 'Excluded', 'Deviation'];
-const stands = c => c[3] === 'seen' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? 'done' : c[2] === 'Open' ? 'open' : 'doing';
-const RANK = {seen: 0, fixed: 1, done: 2, doing: 3, open: 4};
-const KEY = [['done', 'closed'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
-function checkGrid(r) {
-  const key = `<div class="grid-key">${KEY.map(([k, t]) => `<span><i class="sq ${k}"></i>${t}</span>`).join('')}</div>`;
-  return key + r.milestones.map(m => {
-    const own = (r.cells || []).filter(c => c[1] === m.id).sort((a, b) => RANK[stands(a)] - RANK[stands(b)]);
-    return `<div class="mile"><div><b>${esc(m.id)}</b> ${esc(m.title)}<div class="dim num">${m.closed} of ${m.checks} closed</div></div>
-      <div class="squares" role="img" aria-label="${KEY.map(([k, t]) => `${own.filter(c => stands(c) === k).length} ${t}`).join(', ')}">${own.map(c => `<i class="sq ${stands(c)}" title="${esc(c[0] + ' ' + c[4])}"></i>`).join('')}</div></div>`;
-  }).join('');
 }
 /* what changed while you were away */
 function sincePanel() {
@@ -333,17 +320,18 @@ const VIEW = {
     const machines = (S.farm?.machines || []).map(m => {
       const live = m.campaign.live, last = m.campaign.last, lost = now() - m.heard > 180;
       return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : m.flying || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(m.flying, m.slots, live)}</span>
-          <span class="now dim">${live ? `campaign ${esc(live.name.split('-').pop())}: ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h, ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths, ${live.findings ? `<span class="warn">${live.findings} findings</span>` : 'no findings'}` : 'just started'} · ` : ''}${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
+          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${esc(m.system)} · ${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
           trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
-          ${live ? `<br>campaign build ${esc(live.build)}` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
+          ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
         <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
           ${m.campaign.on ? btn('campaign off', 'campaign_host', {machine: m.name, on: false}, `Stop the campaign on ${esc(m.name)} after its present session?`) : btn('campaign on', 'campaign_host', {machine: m.name, on: true}, `Start campaign sessions on ${esc(m.name)}?`)}</div>`);
     }).join('') || '<p class="quiet">No scheduler is set up.</p>';
-    const v = c.verdicts || {};
+    const v = c.verdicts || {}, said = x => Object.entries(x || {}).sort((a, z) => z[1] - a[1]).map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(' · ');
     const pairs = `<div class="row"><span class="grow">${c.alive ? '● running' : c.held ? '‖ held by its stop mark' : '○ not running'} · ${c.pairs} pairs this run · last ${esc(c.last)} ${age(c.at)} ago</span>${c.held ? btn('release', 'pairs_campaign', {on: true}) : btn('stop', 'pairs_campaign', {on: false}, 'Stop the pairs campaign after the pairs in the air? Somebody has to start it again.', 'danger')}</div>
-      <div class="row dim"><span class="grow">All pairs on record: ${Object.entries(v).filter(x => x[0] && x[0] !== 'verdict').map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(' · ')}</span></div>
-      <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length} times</span><span class="now dim">${l.length} times, last ${ago(l[0].at)} ago, first in this list ${ago(l[l.length - 1].at)} ago</span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
+      <div class="row"><span class="grow">Against all runs of the original: ${said(c.verdicts_all) || 'none judged yet'}</span></div>
+      ${det('pairs1', '', `<div class="row dim">Each pair by itself, ${c.counted} pairs ▸</div>`, `<p>${said(v)}</p><p class="dim">One run of the original is too few to show a match, so these say less. ${c.refused} pairs that never flew are left out.</p>`)}
+      <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length === 1 ? 'once' : l.length + ' times'}</span><span class="now"></span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
     const h = S.host || {};
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
       ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span></div>` : ''}
@@ -368,15 +356,43 @@ const VIEW = {
   progress: () => {
     const r = S.records;
     if (!r) return panel('', 'Progress', 'records', 'Not read yet.');
-    const list = staged(stageShown).map(d => det('d:' + d.id, 'sess', `<span class="g">○</span><span class="name">${esc(d.id)}</span><span class="strip faint">${esc(d.build)}</span><span class="now two">${esc(d.title)}</span><span class="age">${d.issue ? esc(d.issue) : ''}</span>`, `<div class="full">${esc(d.what)}</div>`)).join('') || '<p class="quiet">None.</p>';
+    if (dollPath().length) return dolls();
+    const list = staged(stageShown).map(d => `<a class="dollrow" href="${toCheck(d.id)}" data-f="df${esc(d.id)}"><i class="sq ${d.stage === 'checked' ? 'doing' : esc(d.stage)}"></i><span class="grow"><b>${esc(d.id)}</b> ${esc(d.title)}</span><span class="go">›</span></a>`).join('') || '<p class="quiet">None.</p>';
     const d = S.decisions || {open: [], answered: [], off: []};
     const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
       + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
-    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Every check, by milestone', 'records', checkGrid(r))}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+    return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
   log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
 };
+
+/* ---------- views of others (README.md, "Adding a view") ---------- */
+const AFTER = {};
+function addView(id, html, after) {
+  VIEW[id] = html;
+  if (after) AFTER[id] = after;
+  shown = null; draw();
+}
+api('api/views').then(list => list.forEach(v => {
+  VIEWS.push([v.id, v.label]);
+  VIEW[v.id] ||= () => panel('', esc(v.label), null, '<p class="quiet">Loading…</p>');
+  v.files.forEach(f => {
+    const e = document.createElement(f.endsWith('.css') ? 'link' : 'script');
+    if (f.endsWith('.css')) { e.rel = 'stylesheet'; e.href = f; } else e.src = f;
+    document.head.append(e);
+  });
+  draw();
+})).catch(() => {});
+// "#sessions/NAME" and "#fleet/MACHINE" open that one.
+let named = '';
+function openNamed() {
+  const [v, name] = location.hash.slice(1).split('/'), key = {sessions: 's:', fleet: 'm:'}[v];
+  if (!key || !name || named === location.hash) return;
+  let want; try { want = decodeURIComponent(name); } catch { return; }
+  const d = [...document.querySelectorAll('details')].find(e => [key + want, key + 'OpenBC ' + want].includes(e.dataset.k));
+  if (d) { d.open = true; d.scrollIntoView({block: 'center'}); named = location.hash; }
+}
 
 function headline() {
   const you = S.alarms.filter(a => a.kind === 'you').length, broken = S.alarms.filter(a => a.kind === 'broken').length;
@@ -395,15 +411,20 @@ function draw() {
   if ($('#view input:focus, #view textarea:focus')) return;
   $('#headline').innerHTML = headline();
   document.title = (S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
-  $('#view').innerHTML = VIEW[view()]();
+  // Left alone when only ages moved, so that text can be read and marked in peace.
+  const html = VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
+  const anew = bare !== shown;
+  if (anew) { $('#view').innerHTML = html; shown = bare; }
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
   if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
+  if (anew && AFTER[view()]) AFTER[view()]();
+  if (anew) openNamed();
   tabs();
   $('#sign').hidden = false;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
 }
 function tabs() {
-  $('#tabs').innerHTML = VIEWS.map(([id, label], i) => `<button type="button" data-view="${id}" ${view() === id ? 'aria-current="page"' : ''}>${label}<kbd>${i + 1}</kbd></button>`).join('');
+  $('#tabs').innerHTML = VIEWS.map(([id, label], i) => `<button type="button" data-view="${id}" ${view() === id ? 'aria-current="page"' : ''}>${esc(label)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
 }
 // Ages count on between readings, and a lost connection is said loudly.
 function tick() {
@@ -482,10 +503,11 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || $('#dialog').open) return;
+  if (view() === 'progress' && dollKey(e.key)) { e.preventDefault(); return; }
   const i = +e.key - 1;
   if (VIEWS[i]) location.hash = VIEWS[i][0];
 });
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { named = ''; shown = null; draw(); if (!named) scrollTo(0, 0); });
 matchMedia('(min-width: 1900px)').addEventListener('change', draw);
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
