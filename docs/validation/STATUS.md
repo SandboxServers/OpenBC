@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 37 | 12 | 23 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 28 | 53 | 1 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **77** | **191** | **13** | **42** | **2** | **1** | **10** | **8** |
+| M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
+| **All** | **344** | **76** | **192** | **13** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -290,6 +290,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x39 | RESTART_GAME_MESSAGE — correlate 0x39 with stock captures and the dispatcher or mission script | In the recordings of ours a client asks for the restart and ours passes it on; the original's host restarts by itself. Missing: a client's restart on the original. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: everybody, (reliable) 100; the only one in, (reliable) 3; bytes 1. Ours: clients sent: (reliable) 100; bytes 1; passed on: all others, sender too (reliable) 96; nobody else in, sender too (reliable) 4; own, to: everybody, (reliable) 11; the only one in, (reliable) 1; bytes 1. |  |
 | TX-0x3F | SCORE_INIT_MESSAGE — correlate 0x3F with stock captures and the dispatcher or mission script | Reliable, 18 bytes, one player, on both. Missing: the values compared (MODE checks). 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: one of several, (reliable) 61; bytes 18. Ours: own, to: one of several, (reliable) 54; bytes 18. |  |
 | TX-0x40 | TEAM_SCORE_MESSAGE — correlate 0x40 with stock captures and the dispatcher or mission script | Reliable, 10 bytes, on both. Missing: the values compared (MODE checks). 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: the only one in, (reliable) 130; one of several, (reliable) 118; everybody, (reliable) 72; bytes 10. Ours: own, to: the only one in, (reliable) 120; one of several, (reliable) 102; everybody, (reliable) 80; bytes 10. |  |
+| INT-06 | Score the winning kill as the time limit runs out | Scene lastshot 4, three drawn pairs (ls15): the host ends the round with a torpedo in the air, as a limit does, then the torpedo kills. Both servers: end told, then the score change; the killer has a kill, the dead a death, on both boards. Points 99 or 139 on both, by chance. Before the fix ours dropped such a kill; that the original counts it was first seen in ls13 (one run). Flown by a PC not judged for that many games at once, so read from the logs, not graded. A second end message at a frag or score limit, and collisions or phasers after the end, are not measured. |  |
 
 ## Matched
 

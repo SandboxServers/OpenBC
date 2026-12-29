@@ -145,7 +145,7 @@ static void usage(const char *prog)
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"

@@ -571,10 +571,10 @@ static bool g_losing_a_leaver;
  * afterwards; 0 otherwise. The original names that number and counts the kill. */
 static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
 {
-    /* The original's dedicated host is not sent its own end of the round, so it goes on
-     * counting: who leaves with a ship after it still has one death more, and everybody
-     * is told (measured, three pairs). Other losses after the end are not measured. */
-    if (g_game_ended && !g_losing_a_leaver) return;
+    /* A kill after the end of the round counts, and everybody is told. The original's
+     * scripts stop scoring once they are sent the end, which its dedicated host is not
+     * sent: measured of who leaves with a ship (three pairs) and of a torpedo still in
+     * the air (one run). The limits end nothing twice: see check_limit_after_kill(). */
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
