@@ -661,6 +661,13 @@ class Worker(lane.WorkerLane):
                     "--bin", programs, "--out", out, "--port", str(self.ports[number]),
                     "--seed", seed, "--count", count, "--seconds", seconds,
                     "--ships", ",".join(ships.split())]
+        if job["runner"] == "check":    # farm.py's own words, the rest filled in here
+            tool, words = wire.check_words(job["mark"])
+            return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", tool), lab,
+                    "--server", job["server"], *words,
+                    "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
+                    "--port", str(self.ports.get(number, 22600 + number)),
+                    "--lane", str(number - self.config["first_lab"]), "--out", out]
         runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
@@ -715,6 +722,8 @@ class Worker(lane.WorkerLane):
                 tree.kill(process)      # nothing a fight started outlives it
 
     def takes_third(self, job, tools):
+        if job["runner"] == "check":
+            return True
         if job["runner"] != "scene" or job["other"] != "client":
             return False
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
@@ -988,6 +997,7 @@ class Worker(lane.WorkerLane):
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
+                "checks": True,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],

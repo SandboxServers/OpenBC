@@ -30,9 +30,13 @@ HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
 # tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
-RUNNERS = ("scene", "world", "campaign", "bots")
+RUNNERS = ("scene", "world", "campaign", "bots", "check")
 # "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
 BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
+# "seats race", "roster names a b c", "host states": a client check and the words it takes
+# (tools/stock_seats.py, stock_roster.py, stock_host.py). Nothing else is run.
+CHECK = re.compile(r"seats (race|halfway)|roster( waiting| names( [a-z0-9]{1,20}){3})?"
+                   r"|host (states|altered|defaults|ports)")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
@@ -502,6 +506,16 @@ def kind_of(job):
     return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
 
 
+def check_words(mark):
+    """(the tool, what it is told) for a client check's mark."""
+    tool, *words = mark.split()
+    if tool == "roster":
+        if words[:1] == ["names"]:
+            return "stock_roster.py", ["--names", ",".join(words[1:])]
+        return "stock_roster.py", ["--waiting"] if words else []
+    return f"stock_{tool}.py", ["--scene", *words]
+
+
 def needs_third(setup):
     """Whether somebody joins while Beta's client is still there, which takes a third copy
     of the game: a lab has two, so a second lab is made for the seat."""
@@ -555,6 +569,10 @@ def check_job(job):
         if job["scene"] != "bots" or not BOTS.fullmatch(job["mark"]) or job["server"] != "ours" \
                 or job["speed"] != 1 or job["draw"] or job["tap"] or job["link"] or job["switches"]:
             raise ValueError("not a job for bot_fight.py")
+    elif job["runner"] == "check":
+        if job["scene"] != "check" or not CHECK.fullmatch(job["mark"]) or job["speed"] != 1 \
+                or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+            raise ValueError("not a job for a client check")
     elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:

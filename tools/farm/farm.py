@@ -503,6 +503,50 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
     return records
 
 
+def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours"),
+                    pin=None, owner=None, priority=0):
+    """Records for the client checks: each of words ("seats race"), runs times a server,
+    the two of a run on one machine. host ports asks Windows, so it flies on this PC."""
+    records = []
+    stamp = f"{int(time.time()):x}{secrets.token_hex(2)}"
+    for i, word in enumerate(words):
+        label = word.replace(" ", "-")
+        for n in range(1, runs + 1):
+            for server in servers:
+                job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
+                       "server": server, "other": "client", "speed": 1, "seed": 0,
+                       "minutes": 30, "switches": [], "draw": False, "tap": False,
+                       "link": {}, "session": 0, "mark": word,
+                       "build": build.replace("/", "-"), **marks}
+                wire.check_job(job)
+                records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
+                                "out": os.path.abspath(out),
+                                "pin": pin or ("this-pc" if word == "host ports" else None),
+                                "owner": owner or tag, "priority": priority, "third": True,
+                                "new_pilot": True, "group": f"{stamp}-{i}-{n}"})
+    return records
+
+
+def client_checks(a):
+    """farm.py check: hand them in, and with --wait wait for them."""
+    marks = register(a.state, argparse.Namespace(bin=a.bin))
+    if a.tools:     # the branch that has the checks, unpacked
+        files = tools_files(a.tools)
+        missing = sorted({wire.check_words(w)[0] for w in a.words}
+                         - {os.path.basename(x) for x in files})
+        if missing:
+            raise ValueError(f"{a.tools} has no {', '.join(missing)}")
+        marks["tools"] = wire.Store(os.path.join(a.state, "store")).add(files)
+    records = make_check_jobs(a.tag, a.words, a.runs, a.out, marks, a.build,
+                              a.servers.split(","), a.machine, a.owner, a.priority)
+    hand_in(a.state, records)
+    print(f"{len(records)} checks handed in")
+    if a.wait:
+        queue = wait(a.state, [r["job"]["id"] for r in records])
+        return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
+    return 0
+
+
 def bot_fights(a):
     """farm.py bots: hand them in, and with --wait wait for them."""
     store = wire.Store(os.path.join(a.state, "store"))
@@ -868,6 +912,13 @@ def main(argv=None):
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
                 help="flown with another pilot than the references': not for the tables"))
+    command("check", state, *flown, arg("tag"),
+            arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
+            arg("--runs", type=int, default=1, help="flights of each, a server"),
+            arg("--servers", default="stock,ours"),
+            arg("--tools", help="a tree whose tools/ have the checks"),
+            arg("--owner"), arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--wait", action="store_true"))
     command("bots", state, *flown, arg("tag"),
             arg("--seeds", required=True, help="as 1-12: a fight each"),
             arg("--against", help="a second build's programs: every seed with both"),
@@ -920,6 +971,8 @@ def main(argv=None):
         tunnel(a.state, a.hosts, a.port)
     elif a.do == "bots":
         return bot_fights(a)
+    elif a.do == "check":
+        return client_checks(a)
     elif a.do == "pool":
         return pool(a.tag, a.jobs)
     elif a.do == "cancel":

@@ -2180,6 +2180,35 @@ def test_drawing_rule():
                    if k[0] == "u" and v["state"] == "queued")
 
 
+def test_client_checks():
+    """A client check is data: a tool and its words from a list, flown undrawn by a
+    worker that knows them, with a second lab for the third client."""
+    with tempfile.TemporaryDirectory() as t:
+        marks = {"programs": "a" * 64, "tools": "b" * 64, "game": "c" * 64}
+        records = farm.make_check_jobs("p", ["seats race", "roster names x y z",
+                                             "host ports"], 1, t, marks, "one")
+        assert [x["name"] for x in records[:2]] == ["p1-seats-race-stock",
+                                                    "p1-seats-race-ours"]
+        assert records[0]["group"] == records[1]["group"] and records[0]["third"]
+        assert records[-1]["pin"] == "this-pc" and records[0]["pin"] is None
+        job = records[0]["job"]
+        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"draw": True},
+                      {"scene": "seats"}, {"mark": "roster names x y"}):
+            assert raises(wire.check_job, {**job, **wrong}), wrong
+        assert wire.check_words("roster names x y z") == ("stock_roster.py",
+                                                          ["--names", "x,y,z"])
+        assert wire.check_words("roster waiting") == ("stock_roster.py", ["--waiting"])
+        assert wire.check_words("host states") == ("stock_host.py", ["--scene", "states"])
+        s = scheduler.Farm(os.path.join(t, "s"))
+        for n, record in enumerate(records):
+            s.queue[str(n)] = {**record, "state": "queued", "priority": 0, "worker": None,
+                               "job": {**record["job"], "id": str(n)}}
+        s.machines["a"] = {"third": True}
+        assert s.next_for("a", (False,)) is None, "a worker that does not know them"
+        s.machines["a"]["checks"] = True
+        assert s.next_for("a", (False,))["job"]["mark"] == "seats race"
+
+
 def test_third_client():
     """A scene whose third player joins while the second is there gets a second lab for
     the seat, and goes only to a machine that says it can."""
