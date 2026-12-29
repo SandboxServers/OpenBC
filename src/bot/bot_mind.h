@@ -15,6 +15,7 @@ typedef struct {
     f32  hull, shields;           /* as far as seen, 0-1; 1 if not */
     bool enemy;
     bool in_nebula;               /* it or we are in one */
+    f32  nebula_sensors;          /* and the part of their range sensors keep */
 } bot_contact_t;
 
 #define BOT_KNOWN 32              /* ships a captain's sensors remember */

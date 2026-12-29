@@ -554,6 +554,10 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
+        f32 there = bc_world_nebula_sensors(&g_map, at.pos, at.radius);
+        f32 here = bc_world_nebula_sensors(&g_map, b->ship.st.pos,
+                                           b->ship.cls->radius);
+        c->nebula_sensors = there < here ? there : here;
         c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
