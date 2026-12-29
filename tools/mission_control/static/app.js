@@ -34,7 +34,7 @@ function panel(cls, title, source, body) {
   }
   return `<section class="${cls}"><h2><span>${title}</span>${a}</h2>${body}</section>`;
 }
-const det = (key, cls, summary, body) => `<details class="${cls}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
+const det = (key, cls, summary, body) => `<details class="${esc(cls)}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
 const HERE = () => me.public ? 'the main computer' : 'this PC';
 // What only stays at home is left out of the public page, not announced there.
 const signText = what => me.public ? '' : `<p class="quiet">Sign in to read ${what}.</p>`;
@@ -121,7 +121,7 @@ function capPanel() {
 const GLYPH = {busy: ['●', 'working'], shell: ['◐', 'in a long command'], idle: ['○', 'idle'], waiting: ['◆', 'waits for you'], ended: ['✕', 'ended']};
 const nowText = s => s.file?.now || s.ask?.text || s.said?.text || s.doing?.text || '';
 function sessionRow(s, open) {
-  const [g, word] = GLYPH[s.status] || ['?', s.status];
+  const [g, word] = GLYPH[s.status] || ['?', esc(s.status)];
   const statusOld = s.file && s.last - s.file.at > 1800;
   const waits = (s.file?.waits || []).filter(w => w.on === 'owner').map(w => w.what).join('; ') || (s.for_owner ? s.file.waiting_for : '');
   const stuck = S.alarms.find(a => a.key === 'silent:' + s.name);
@@ -284,7 +284,7 @@ function progressPanel(full) {
   return panel('p-prog', 'Toward parity', 'records', body);
 }
 function prRow(p) {
-  const state = p.state !== 'open' ? `<span class="tag">${p.state}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
+  const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
     : p.waits.length ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
   return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${p.waits.length ? `<div class="dim two">${esc(p.waits.join(' · '))}</div>` : ''}</span>${state}</div>`;
 }

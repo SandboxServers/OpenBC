@@ -11,9 +11,10 @@ import urllib.error
 import urllib.request
 
 QUERY = ('SELECT room_bytes, ours_bytes, stopped, over_cap, '
-         '(SELECT hours_left FROM openbc.store_forecast) AS hours_left, '
          '(SELECT cap_bytes FROM openbc.store_health ORDER BY ts DESC LIMIT 1) AS cap_bytes '
          'FROM openbc.store_now FORMAT JSON')
+# This view and lost_by_session came later than the rest: a store without them is read all the same.
+FORECAST = 'SELECT hours_left FROM openbc.store_forecast FORMAT JSON'
 BUILDS = ('SELECT toUnixTimestamp(ts) AS at, machine, build, kind, name, ok, seconds, said '
           'FROM openbc.builds ORDER BY ts DESC LIMIT 60 FORMAT JSON')
 
@@ -62,6 +63,16 @@ def state_of(p):
     return 'gaps' if p['missing'] > 0 or p['lost'] > 0 else 'whole'
 
 
+def may(rows, query):
+    """The rows of a view a store may not have; none then. Whatever else goes wrong still does."""
+    try:
+        return rows(query)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:                   # what ClickHouse answers for a table it does not know
+            raise
+        return []
+
+
 def losses(senders, told, filed=()):
     """By run and source: rows lost for good, and rows that have not arrived: a sender that
     gets no answer writes them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
@@ -103,7 +114,7 @@ def health(path, ask=ask_store):
                         'state': min((p['state'] for p in senders), key=order.index),
                         'arrived': 1 - missing / told if told else None})
         growth, kept = rows(GROWTH)[0], rows(KEPT)[0]
-        return {'lost': losses([p for r in out for p in r['senders']], rows(LOST), rows(FILED)),
+        return {'lost': losses([p for r in out for p in r['senders']], may(rows, LOST), rows(FILED)),
                 'runs': sorted(out, key=lambda r: -r['last']), 'kept': int(kept['kept']), 'damaged': int(kept['damaged']),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)
@@ -135,7 +146,8 @@ def look(path, ask=ask_store):
         # ClickHouse gives 64-bit numbers as strings.
         out = {k: int(row[k] or 0) for k in ('room_bytes', 'ours_bytes', 'cap_bytes')}
         out['full'], out['over_cap'] = bool(int(row['stopped'])), bool(int(row['over_cap'] or 0))
-        out['hours_left'] = None if row['hours_left'] is None else float(row['hours_left'])
+        left = next((r['hours_left'] for r in may(rows, FORECAST)), None)
+        out['hours_left'] = None if left is None else float(left)
         out['builds'] = [dict(b, at=int(b['at']), ok=bool(int(b['ok']))) for b in rows(BUILDS) if 'build' in b]
         return out
     return reading(path, ask, read)

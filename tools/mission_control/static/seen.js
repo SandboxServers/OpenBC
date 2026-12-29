@@ -10,7 +10,7 @@ const seenPlayer = () => B.d?.players.find(p => p.key === E.by);
 function seenMount() {          // with every look at the page: the list of who told, then the one picked
   if (!B.d || !$('#bseen')) return;
   if (E.run !== B.run) Object.assign(E, {run: B.run, by: null, d: null, list: null, error: '', again: 0, asked: 0, was: ''});
-  if (!E.busy && Date.now() > E.again && (!E.list || E.by != null && (!E.d || B.d.live && Date.now() - E.asked > 20000))) seenLoad();
+  if (!E.busy && Date.now() > E.again && (!E.list || E.by != null && !E.d || B.d.live && Date.now() - E.asked > 20000)) seenLoad();
   seenPick();
 }
 async function seenLoad() {

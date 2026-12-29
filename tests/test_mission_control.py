@@ -7,7 +7,6 @@ import concurrent.futures
 import contextlib
 import copy
 import gzip
-import hashlib
 import http.client
 import http.server
 import io
@@ -23,6 +22,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -718,6 +718,16 @@ class Pulls(unittest.TestCase):
         got = clashes.changes(patch, lambda commit, path: lines if (commit, path) == ('a' * 40, 'x.py') else [])
         self.assertEqual(set(got), {('x.py', 'A.go'), ('x.py', 'B.go'), ('x.py', 'go')})
 
+    def test_a_method_taken_out_is_looked_up_as_it_was(self):
+        """One branch takes A.go out, another changes it: the same function."""
+        before = ['class A:', '    def go(self):', '        return 1', '', '    def stay(self):', '        pass']
+        texts = {('a' * 40 + '^', 'x.py'): before, ('a' * 40, 'x.py'): ['class A:', '    def stay(self):', '        pass']}
+        head = 'commit ' + 'a' * 40 + '\ndiff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n'
+        gone = clashes.changes(head + '@@ -2,3 +1,0 @@ class A:\n-    def go(self):\n-        return 1\n-\n', lambda *of: texts.get(of, []))
+        edited = clashes.changes(head + '@@ -3 +3 @@ def go(self):\n-        return 1\n+        return 2\n',
+                                 lambda c, path: before if c.endswith('^') else before[:2] + ['        return 2'] + before[3:])
+        self.assertEqual((set(gone), set(edited)), ({('x.py', 'A.go')}, {('x.py', 'A.go')}))
+
     def test_what_stands_in_quotes_keeps_its_spaces(self):
         self.assertEqual(clashes.bare('  x = a +  b;', 'x.c'), clashes.bare('x=a+b;', 'x.c'))
         self.assertNotEqual(clashes.bare('return "a b";', 'x.c'), clashes.bare('return "ab";', 'x.c'))
@@ -821,6 +831,23 @@ class Telemetry(unittest.TestCase):
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_a_store_without_the_newest_views_is_read_all_the_same(self):
+        def ask(code):
+            def answer(request, timeout):
+                q = request.data.decode()
+                if 'store_forecast' in q or 'lost_by_session' in q:
+                    raise urllib.error.HTTPError('http://store.invalid', code, 'no', {}, None)
+                row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0'}
+                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED) else [row]}).encode())
+            return answer
+        got = telemetry.look(self.path, ask(404))
+        self.assertIsNone(got['hours_left'])
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
+        self.assertEqual(telemetry.health(self.path, ask(404))['lost'], [])
+        for read in (telemetry.look, telemetry.health):         # any other trouble is told
+            with self.assertRaisesRegex(RuntimeError, '^the store answered 500$'):
+                read(self.path, ask(500))
 
     def test_what_arrived_is_told_by_run(self):
         def sender(run, **more):
@@ -1099,6 +1126,24 @@ class SeenBy(unittest.TestCase):
         self.assertEqual(seen.silences([1, 2, 4], 0, 6000), [[3000, 4000], [5000, 6000]])
         self.assertEqual(seen.firing([], [], None), {'told': [], 'waits': []})
 
+    def test_an_answer_does_not_outlast_a_gap(self):
+        def row(at, bank, why):
+            return [str(at), 1, bank, f'Phaser {bank}', why, 1, 3, 20, 700]
+        rows = [row(0, 0, 'charging'), row(0, 1, 'may'), row(9000, 1, 'outside arc'), row(12000, 1, 'may'),
+                row(13000, 0, 'charging'), row(13000, 1, 'charging'), row(15000, 0, 'may')]
+        self.assertEqual([w[:2] for w in seen.waits(rows)], [[9000, 12000], [13000, 15000]])
+        self.assertEqual([w[:2] for w in seen.waits(rows, [[4000, 5000]])], [[13000, 15000]])       # what the first one said since is not known
+
+    def test_the_original_goes_by_the_wall_clock(self):
+        """Its watcher tells no game time that could be used; the battle beside it goes by the wall clock too."""
+        view, true, heard = self.rows()
+        for r in true:
+            r[4] = 0
+        ships, _, game = seen.compare(view, true, heard, 200, first_word=.19)
+        self.assertEqual((game(1190), [r[0] for r in ships[70][:3]]), (1.0, [.01, .21, .41]))
+        self.assertTrue(battle.by_wall({'server': 'stock', 'game': 3}) and battle.by_wall({'server': 'ours', 'game': 0}))
+        self.assertFalse(battle.by_wall({'server': 'ours', 'game': '3.5'}))
+
     def test_nobody_asks_with_other_words(self):
         s = seen.Seen('nowhere', None)
         for run in ("x' OR 1", '', None, 'a b'):
@@ -1264,6 +1309,17 @@ class Designs(unittest.TestCase):
                 if 'Dauntless' in line:
                     self.assertIn("typeof Dauntless !== 'undefined'", line, name)
 
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_a_name_with_markup_in_it_is_shown_as_text(self):
+        """A scene's name is whatever somebody started the server with; the front page and the list of battles show it."""
+        def line(name, start):
+            return next(x for x in flights.read_text(os.path.join(web.STATIC, name)).split('\n') if x.startswith(start))
+        script = '\n'.join([line('app.js', 'const esc = '), line('app.js', 'const det = '), line('designs/dauntless.js', 'const kind = '),
+                            'const evil = \'"><b>x</b>\';', "console.log(kind({scene: evil}) + det(evil, 'sess ' + evil, '', ''));"])
+        said = subprocess.run(['node', '-'], input=script, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        self.assertIn('&lt;b&gt;x', said)
+        self.assertNotIn('<b>', said)
+
     def test_nothing_is_fetched_from_outside(self):
         for name in os.listdir(self.HERE):
             if not name.endswith(('.js', '.css')):
@@ -1413,6 +1469,15 @@ class Public(unittest.TestCase):
         self.assertEqual(self.ask('/', host='other.example')[0], 421)
         self.assertEqual(self.ask('/')[0], 200)
         self.assertIs(json.loads(self.ask('/api/me')[1])['signed_in'], False)
+
+    def test_a_cache_between_keeps_the_packed_and_the_plain_apart(self):
+        for coding in ('gzip', 'identity'):
+            c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+            self.addCleanup(c.close)
+            c.request('GET', '/app.js', headers={'Host': 'open.example', 'Accept-Encoding': coding})
+            r = c.getresponse()
+            self.assertEqual((r.getheader('Vary'), r.getheader('Content-Encoding', 'identity')), ('Accept-Encoding', coding))
+            r.read()
 
     def test_who_asks_too_much_waits_and_others_do_not(self):
         rate = public.Rate(2, 1)
