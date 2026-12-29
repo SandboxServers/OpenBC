@@ -16,6 +16,9 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#  include <sys/statvfs.h>
+#endif
 #include <time.h>
 
 #ifdef _WIN32
@@ -109,7 +112,9 @@ static char g_run[128], g_machine[64], g_scene[64], g_build[64], g_source[32];
 static char g_user[64], g_password[256], g_host[128], g_port[8];
 static FILE *g_file;
 static bool g_file_packed;      /* its name ends in .lz4: each batch is a frame */
-static bool g_file_broken;      /* half a frame is in it: nothing after it could be read */
+static bool g_file_broken;      /* nothing more goes to it: see deliver */
+static char g_file_path[512];
+static u64  g_keep_free;        /* bytes the file's disk is left with */
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -704,15 +709,40 @@ static bool http_post(const buf_t *b)
     return ok;
 }
 
+/* What the disk that holds the file still takes; all there could be if that is not told. */
+static u64 room_for_file(void)
+{
+#ifdef _WIN32
+    char folder[sizeof(g_file_path)];
+    memcpy(folder, g_file_path, sizeof(folder));
+    size_t n = strlen(folder);
+    while (n && folder[n - 1] != '\\' && folder[n - 1] != '/') n--;
+    folder[n] = '\0';
+    ULARGE_INTEGER room;
+    return GetDiskFreeSpaceExA(n ? folder : NULL, &room, NULL, NULL) ? room.QuadPart
+                                                                     : UINT64_MAX;
+#else
+    struct statvfs disk;
+    return statvfs(g_file_path, &disk) == 0 ? (u64)disk.f_bavail * disk.f_frsize : UINT64_MAX;
+#endif
+}
+
 static bool deliver(const buf_t *b)
 {
+    if (g_file && g_file_broken) return false;
+    if (g_file && room_for_file() < g_keep_free) {
+        g_file_broken = true;
+        LOG_ERROR("telemetry", "TELEMETRY STOPPED: the disk of %s has less than %llu MB left",
+                  g_file_path, (unsigned long long)(g_keep_free >> 20));
+        return false;
+    }
     if (g_file && !g_file_packed) {
         bool ok = fwrite(b->data, 1, b->len, g_file) == b->len;
         return fflush(g_file) == 0 && ok;
     }
     if (g_file) {
         size_t len = 0;
-        const char *frame = g_file_broken ? NULL : pack(b, &len);
+        const char *frame = pack(b, &len);
         if (!frame) return false;
         bool ok = fwrite(frame, 1, len, g_file) == len;
         if (fflush(g_file) == 0 && ok) return true;
@@ -816,7 +846,8 @@ static void *sender(void *unused)
                 b.rows = 0;
                 tries = 0;
             } else if (g_file || ++tries >= TRIES) {
-                if (g_file && !g_file_packed) {  /* part may be there: end that line */
+                if (g_file && !g_file_packed && !g_file_broken) {
+                    /* part of it may be there: end that line */
                     clearerr(g_file);
                     fputc('\n', g_file);
                 }
@@ -864,6 +895,9 @@ static bool open_sink(const char *sink)
         const size_t n = strlen(sink);
         g_file_packed = n > 4 && !strcmp(sink + n - 4, ".lz4");
         g_file_broken = false;
+        copy(g_file_path, sizeof(g_file_path), sink + 5);
+        const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
+        g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;

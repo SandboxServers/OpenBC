@@ -41,6 +41,12 @@ send() {
 send; send
 check "a batch sent twice is stored once" 2 "SELECT count() FROM openbc.events WHERE run = 'twice'"
 check "and summed once by minute" 1 "SELECT sum(ticks) FROM openbc.tick_minute WHERE run = 'twice'"
+# Growing by 100 an hour towards a ceiling of 1000, at 200: eight hours left.
+ask "TRUNCATE TABLE openbc.store_health"
+ask "INSERT INTO openbc.store_health (ts, room_bytes, ours_bytes, cap_bytes, stopped)
+     VALUES (now() - 3600, 100000, 100, 1000, 0), (now(), 100000, 200, 1000, 0)"
+check "the hours until the ceiling are told" 8 "SELECT round(hours_left) FROM openbc.store_forecast"
+ask "TRUNCATE TABLE openbc.store_health"
 check "and by event" 2 "SELECT sum(rows) FROM openbc.event_minute WHERE run = 'twice'"
 check "and for its producer" 2 "SELECT sum(rows) FROM openbc.producer_minute WHERE run = 'twice'"
 ask "ALTER TABLE openbc.events DELETE WHERE run = 'twice' SETTINGS mutations_sync = 1"

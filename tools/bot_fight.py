@@ -42,19 +42,23 @@ def commands(bins, out, port, seed, count, ships, seconds):
 def telemetry_sink(bins, file):
     """(options, environment) of a program that is to tell telemetry, ([], {}) if it is
     not. A file data/telemetry.on among the programs switches it on. Empty, the telemetry
-    goes to `file`. Otherwise it names a settings file on the machine flying, with the url,
-    user and password of a store: the password is not sent around with the programs."""
+    goes to `file`. Otherwise each line names where a settings file may be on the machine
+    flying, with the url, user and password of a store: the password is not sent around
+    with the programs. The first that can be read counts; with none, `file` it is."""
     mark = os.path.join(bins, "data", "telemetry.on")
     if not os.path.exists(mark):
         return [], {}
     with open(mark, encoding="utf-8-sig") as f:
-        named = f.read().strip()
-    if not named:
-        return ["--telemetry", "file:" + file], {}
-    with open(os.path.expanduser(named), encoding="utf-8-sig") as f:
-        store = json.load(f)
-    return (["--telemetry", store["url"], "--telemetry-user", store["user"]],
-            {"OPENBC_TELEMETRY_PASSWORD": store["password"]})
+        named = f.read().split("\n")
+    for line in filter(None, map(str.strip, named)):
+        try:
+            with open(os.path.expanduser(line), encoding="utf-8-sig") as f:
+                store = json.load(f)
+        except (OSError, ValueError):
+            continue
+        return (["--telemetry", store["url"], "--telemetry-user", store["user"]],
+                {"OPENBC_TELEMETRY_PASSWORD": store["password"]})
+    return ["--telemetry", "file:" + file], {}
 
 
 def process_cost(process):

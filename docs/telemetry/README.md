@@ -44,7 +44,8 @@ they are, including chat. A connect password is never told.
 It takes room: unpacked, about 11 MB a minute for a game of two ships, and more with more.
 What goes to a store is packed (LZ4). So is a file whose name ends in `.lz4`, which
 `tools/telemetry/store.py load` reads; the lab's runners name theirs so. If such a file cannot
-be written, nothing more is told to it, and the log says so.
+be written, nothing more is told to it, and the log says so. The same when the disk has less
+than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
 
 ## What it costs the server
 
