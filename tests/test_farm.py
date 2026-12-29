@@ -2265,11 +2265,11 @@ def test_pr240_points():
         for n in range(3):
             rec(f"d{n}", "controls", None, state="done", slow="too slow")
         rec("again", "controls", None)
-        rec("asked", "drain", "node1")
+        rec("asked", "drain", "attic")
         rec("screen", "drain", "this-pc")
         s.drawing_rule()
         assert s.queue["again"]["job"]["draw"] and not s.queue["again"].get("held")
-        assert s.queue["asked"]["pin"] == "node1" and s.queue["screen"]["pin"] is None
+        assert s.queue["asked"]["pin"] == "attic" and s.queue["screen"]["pin"] is None
         os.makedirs(os.path.join(t, "out", "r-1-slow1"))
         with open(os.path.join(t, "out", "r-1-slow1", "compared-renewal.txt"), "w") as f:
             f.write("TO BE CONFIRMED\n")
