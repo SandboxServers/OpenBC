@@ -230,6 +230,17 @@ def case_references_the_grader_takes():
         assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
 
 
+def case_references_without_capture():
+    """We fly without the packet capture, and the grader holds only like against like."""
+    class Recorded:
+        runs = {name: dict({k: None for k in recordings.KEPT}, server="stock", scene="s v", mtime=1,
+                           capture=name == "c" or None) for name in "abc"}
+
+        def path(self, name):
+            return name
+    assert sorted(renew.references(Recorded(), "s v", 1, takes=lambda run: True)[0]) == ["a", "b"]
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -450,7 +461,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

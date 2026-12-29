@@ -5,7 +5,7 @@ import os
 import re
 
 READ = 2    # how a recording is read; what was kept of another way is read again
-KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit')
+KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit', 'capture')
 SHIP = re.compile(r'ship initialized: (\w+)')
 
 
