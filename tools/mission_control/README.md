@@ -51,6 +51,19 @@ lines that failed are added when a session saw the run's output. A build made by
 terminal is not listed. What the telemetry store's `builds` table
 holds is shown beside them.
 
+## Progress, level by level
+
+Goal, milestone, area, check, run, step (or file) of its recording: each opens inside the last and
+says what it is. The address holds the path, `#progress/M5/<area>/END-02/<run>/step%203`, so any
+level can be linked to; parts are percent-encoded. Left and right go to the one beside, Esc one out.
+
+The words are those of `docs/validation` at the newest records (`records_refs`): what a status
+means, when a milestone is done, what is known, runs, proofs, rules and when a check changed its
+state. Only the areas have no description there; theirs stand in `evidence.py`. The sentence that
+says why a check stands as it does is put together from those records and judges nothing itself.
+Recordings are found by the names a run gives in its `evidence`; one that is not on this PC is said
+to be missing. Without a sign-in everything down to the run is shown, the recordings are not.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only
@@ -62,7 +75,7 @@ when asked for by their own address.
 | alarms | that there is one; for sessions, decisions and failing sources without its words | all |
 | decisions | their numbers | the questions, options, answers |
 | tests, machines, campaign | numbers, names of runs and machines, states | also file paths, notes and why something was paused or broke |
-| code, progress | branches, pull requests, checks, differences | the same, with folders |
+| code, progress | branches, pull requests, checks with their evidence and runs | also folders, and the recordings step by step |
 | event log | pull requests and progress | everything |
 | scheduler's report (`/fleet`) | no | yes |
 | any action | no | yes |

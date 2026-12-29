@@ -19,6 +19,7 @@ from .actions import Refused
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+         '/dolls.js': ('dolls.js', 'text/javascript'),
          '/app.css': ('app.css', 'text/css')}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
@@ -124,6 +125,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if url.path == '/api/me':
             return self.say(200, {'signed_in': bool(signed), 'token': signed['token'] if signed else None,
                                   'has_code': app.auth.has_code()})
+        if url.path == '/api/evidence':
+            asked = {k: v[0] for k, v in query.items()}
+            case, key, of = asked.get('check', ''), asked.get('run'), app.board.evidence
+            if 'step' in asked or 'file' in asked:  # recordings are of this PC, not of the repository
+                if not signed:
+                    return self.say(403, {'error': 'sign in to read the recordings'})
+                n = asked.get('step', asked.get('of', ''))
+                n = int(n) if n.isdecimal() and len(n) < 6 else -1
+                got = of.file(case, key, n, asked['file']) if 'file' in asked else of.step(case, key, n)
+            elif not asked:
+                got = of.outline()
+            else:
+                got = of.run(case, key, bool(signed)) if key is not None else of.check(case)
+            return self.say(200, got if signed else scrub(got)) if got else self.say(404, {'error': 'not on record'})
         if url.path == '/api/series':
             names = [n for n in query.get('names', [''])[0].split(',') if n.replace('_', '').isalnum()][:8]
             hours = max(1, min(24 * 60, int(query.get('hours', ['24'])[0] or 24)))

@@ -18,7 +18,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, config, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -231,7 +231,8 @@ class Door(unittest.TestCase):
                 return copy.deepcopy(snap)
 
         Board.history.add('report', 'k', SECRET)
-        app = web.App(c, Board(), self.door, actions.Actions(c))
+        self.board = Board()
+        app = web.App(c, self.board, self.door, actions.Actions(c))
         self.server = web.Server(('127.0.0.1', 0), app)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -326,6 +327,16 @@ class Door(unittest.TestCase):
         self.assertFalse(allowed('192.0.2.1', '192.0.2.50', 'evil.example:8790'))
         self.assertTrue(allowed('127.0.0.1', '127.0.0.1', 'localhost:8790'))
         self.assertFalse(allowed('127.0.0.1', '127.0.0.1', '192.0.2.1:8790'))
+
+    def test_recordings_need_a_sign_in(self):
+        self.board.evidence = type('E', (), {'step': lambda *a: {'n': 1}, 'file': lambda *a: {'text': 'x'},
+                                             'outline': lambda *a: {'goal': 'g'}, 'check': lambda *a: None, 'run': lambda *a: {}})()
+        for ask in ('step=0', 'file=steps.json&of=0'):
+            self.assertEqual(self.ask('GET', '/api/evidence?check=A&run=b&' + ask)[0], 403)
+        self.assertEqual(self.ask('GET', '/api/evidence')[0], 200)
+        self.assertEqual(self.ask('GET', '/api/evidence?check=A')[0], 404)
+        cookie, _ = self.sign_in()
+        self.assertEqual(self.ask('GET', '/api/evidence?check=A&run=b&step=0', headers={'Cookie': cookie})[0], 200)
 
     def test_wrong_codes_lock_out(self):
         for _ in range(auth.TRIES):
@@ -486,6 +497,72 @@ class Build(unittest.TestCase):
         snap = {'alarms': [], 'builds': {'checks': [{'ok': False, 'lines': ['secret words']}]},
                 'telemetry': {'builds': [{'said': 'secret words'}]}}
         self.assertNotIn('secret', json.dumps(web.public(snap)))
+
+
+class Dolls(unittest.TestCase):
+    """Goal, milestone, area, check, run, step: each with its words and its evidence."""
+
+    def setUp(self):
+        self.trees = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.trees)
+        base = os.path.join(self.trees, 'OBC-wt-lab', 'build-win', 'fights-x')
+        ship = {'hull': '*', 'shields': '100,90', 'at': [1, 2.04, 3], 'dead': '0', 'gear': 'alert=2'}
+        for name, hull in (('a1-kill-stock-client', '*'), ('a1-kill-ours-client', '95')):
+            os.makedirs(os.path.join(base, name))
+            with open(os.path.join(base, name, 'steps.json'), 'w', encoding='utf-8') as f:
+                json.dump([{'what': 'fire', 'answer': 'done', 'began': 1.0, 'ended': 3.5,
+                            'alpha': {'ships': {'Beta': dict(ship, hull=hull)}, 'scores': '2:1', 'state': 'flying'}}], f)
+        with open(os.path.join(self.trees, 'secret.txt'), 'w', encoding='utf-8') as f:
+            f.write(SECRET)
+        self.of = evidence.Evidence(type('C', (), {'trees': self.trees, 'repo': '.'}))
+        row = {'id': 'END-1', 'milestone': 'M5', 'group': 'Death, scoring and next round', 'action': 'Kill', 'grade': 'Same points',
+               'status': 'In progress', 'finding': 'fixed', 'build': 'abc', 'evidence': 'Known. To do: more', 'note': 'a remark'}
+        one = {'case_id': 'END-1', 'run_id': 'a1', 'key': 'a1', 'variant': 'v', 'date': 'd', 'status': 'Matched', 'openbc_build': 'abc',
+               'actual': 'same', 'first_difference': '', 'scene': 'kill 2 aa', 'evidence': 'lab: fights-x/a1-kill-stock-client and -ours-client'}
+        self.of.data = {'commit': 'abcdef012', 'rows': {'END-1': row}, 'runs': {'END-1': [one]}, 'closures': {}, 'main': {},
+                        'rules': {'END-1': [{'rule': 'r', 'source': '', 'decides': 'same', 'there': 'yes', 'ours': '', 'proof': '',
+                                             'flown': '', 'note': 'n'}]}, 'reference': '', 'changes': {},
+                        'words': evidence.words_of('| Status | Meaning |\n|---|---|\n| In progress | Part of it, [see](x.md) |\n| M5 | T | Every mode |'),
+                        'scenes': {'kill': [{'version': 2, 'about': 'One kill'}]}}
+
+    def test_every_level_has_its_words(self):
+        top = self.of.outline()
+        self.assertEqual(top['done_when'], {'M5': 'Every mode'})
+        self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
+        self.assertTrue(top['areas']['Death, scoring and next round'])
+        self.assertIn('has not been held against the original', top['cells'][0][6])
+        self.assertEqual(self.of.run('END-1', 'a1', True)['scene_about'], 'One kill')
+
+    def test_why_for_each_state(self):
+        row = lambda **k: dict({'status': 'Open', 'finding': '', 'evidence': '', 'build': ''}, **k)
+        self.assertIn('Nobody', evidence.why(row(), [], None))
+        self.assertIn('messages of both servers', evidence.why(row(status='Proven'), [], {'way': 'packets'}))
+        read = {'status': 'Inconclusive', 'evidence': 'lab: x; read from the logs, not by the grader'}
+        self.assertIn('not judged by the grader', evidence.why(row(status='In progress'), [read], None))
+        for status in ('Matched', 'Excluded', 'Deviation', 'Inconclusive', 'Different', 'In progress'):
+            self.assertTrue(evidence.why(row(status=status), [{'status': 'Matched'}], None), status)
+
+    def test_down_to_the_step(self):
+        got = self.of.run('END-1', 'a1', True)
+        self.assertEqual([o['server'] for o in got['of']], ['stock', 'ours'])
+        self.assertEqual(got['steps'], [{'what': 'fire', 'answers': ['done', 'done']}])
+        step = self.of.step('END-1', 'a1', 0)
+        self.assertIn(['Beta: hull', '100', '95'], step['screens'][0]['rows'])
+        self.assertIsNone(self.of.step('END-1', 'a1', 1))
+
+    def test_a_star_names_several_and_nothing_outside_is_read(self):
+        self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
+        self.assertEqual(self.of.folders('fights-x/../../../..'), [])
+        self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
+        self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))
+        self.assertIn('fire', self.of.file('END-1', 'a1', 0, 'steps.json')['text'])
+
+    def test_what_a_stranger_gets(self):
+        got = web.scrub(self.of.run('END-1', 'a1', False))
+        self.assertNotIn('steps', got)
+        self.assertNotIn('folders', got)
+        self.assertEqual(web.scrub(self.of.check('END-1'))['rules'][0]['remark'], 'n')
+        self.assertIsNone(self.of.check('nobody'))
 
 
 if __name__ == '__main__':
