@@ -38,8 +38,9 @@ def judge_mark():
     for module in (divergence, runs, divergence.grader, divergence.world_check):
         with open(module.__file__, "rb") as f:
             mark.update(f.read())
-    with open(runs.scenes.FILE, "rb") as f:
-        mark.update(f.read())
+    for path in runs.RULES:
+        with open(path, "rb") as f:
+            mark.update(f.read())
     return mark.hexdigest()[:12]
 
 

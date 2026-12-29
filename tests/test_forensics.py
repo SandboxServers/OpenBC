@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import divergence  # noqa: E402
 import flight  # noqa: E402
 import runs  # noqa: E402
+import sweep  # noqa: E402
 import undecided
 import view  # noqa: E402
 
@@ -157,6 +158,37 @@ class Page(unittest.TestCase):
                       "alpha": {"ships": {"Beta": {"id": "1"}}}}]
             divergence.grader.with_systems(steps, folder)
             self.assertEqual(steps[0]["alpha"]["ships"]["Beta"]["systems"], [100.0, 40.0])
+
+    def test_a_difference_to_be_confirmed_is_a_verdict(self):
+        verdict, refused, steps, _ = divergence.read(
+            "DIFFERS fire\n          alpha sees Beta's hull: original 90 | ours 80\n"
+            "TO BE CONFIRMED: 1 steps (a | b)\n")
+        self.assertEqual((verdict, refused, len(steps)), ("TO BE CONFIRMED", None, 1))
+
+    def test_a_changed_recording_is_another_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before = runs.stamp(folder)
+            for name in ("alpha.log", "server.tsv"):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write("x")
+                after = runs.stamp(folder)
+                self.assertNotEqual(before, after, name)
+                before = after
+
+    def test_the_graders_lists_are_part_of_the_judge(self):
+        before = sweep.judge_mark()
+        kept = runs.RULES
+        with tempfile.TemporaryDirectory() as folder:
+            other = os.path.join(folder, "limits.json")
+            with open(other, "w", encoding="utf-8") as f:
+                f.write("{}")
+            self.assertIn(divergence.grader.KNOWN_DIFFERENCES, kept)
+            self.assertIn(divergence.grader.LIMITS, kept)
+            runs.RULES = (*kept[:-1], other)
+            try:
+                self.assertNotEqual(before, sweep.judge_mark())
+            finally:
+                runs.RULES = kept
 
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)
