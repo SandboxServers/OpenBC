@@ -1369,7 +1369,7 @@ TEST(joins_word_for_word_like_a_stock_client)
     /* Until all has come, then 2 s more for what must not come: a third identity. */
     u32 all_ms = 0;
     for (u32 start = bc_ms_now();
-         bc_ms_now() - start < TB_WAIT_MS && !(all_ms && bc_ms_now() - all_ms >= 2000);
+         all_ms ? bc_ms_now() - all_ms < 2000 : bc_ms_now() - start < TB_WAIT_MS;
          Sleep(5)) {
         if (!all_ms && h.identities >= 2 && h.matched >= (int)sizeof(FH_ROUNDS))
             all_ms = bc_ms_now();
@@ -1946,6 +1946,36 @@ TEST(a_bots_cloak_costs_it_power)
     ASSERT(left[1] < left[0]);
 }
 
+/* The power gone, the ship comes out of the cloak: others are to see it, and it may fire. */
+TEST(a_bots_cloak_ends_with_its_power)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
+    ASSERT(cls != NULL);
+    static bot_ship_t s;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT(bc_cloak_start(&s.st, cls));
+    s.cloak_on = true;
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    said_t said = { 0, 0, 0 };
+    for (int i = 0; i < 100; i++)
+        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_CLOAKED);
+    ASSERT(s.cloak_on);
+    for (int i = 0; i < 200; i++) {
+        s.st.backup_battery = 0.0f;
+        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
+    }
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(!s.cloak_on);
+}
+
 /* Switching the cloak off starts the decloak; its time and the shields' wait after it
  * still have to pass. */
 TEST(a_cloak_switched_off_runs_to_its_end)
@@ -2195,6 +2225,7 @@ TEST_MAIN_BEGIN()
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
     RUN(a_bots_cloak_costs_it_power);
+    RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
