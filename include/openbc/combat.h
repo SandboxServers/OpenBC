@@ -317,6 +317,12 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
+/* The owner has switched the cloak on. As the original's host does it, a ship that is
+ * not cloaked starts at its device's next tick (BC_CLOAK_TICK, at any phase:
+ * bc_cloak_device_tick); one still decloaking goes up again at once. False if the
+ * ship cannot cloak. */
+bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 /* Whether the cloaking device is destroyed or too damaged to cloak. */
 bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
@@ -328,6 +334,10 @@ bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls);
  * until transition completes (vulnerability window).
  * Returns false if not cloaked/cloaking. */
 bool bc_cloak_stop(bc_ship_state_t *ship);
+
+/* The idle device's slow tick: call each tick, before bc_cloak_tick. True when a cloak
+ * that was asked for starts now: the shields are down from here. */
+bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
 
 /* Advance cloak state machine timer. Call each tick.
  * cloak_efficiency: 0.0-1.0 power efficiency for the cloaking device.
