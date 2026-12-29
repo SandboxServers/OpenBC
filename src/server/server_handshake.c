@@ -277,11 +277,11 @@ void bc_torpedo_launched(int index, int shooter_slot)
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
-    if (!system || len > (int)sizeof(t->system) || !bc_is_valid_player_id(number))
-        return;
+    if (!bc_is_valid_player_id(number)) return;
+    t->shooter_number = (u8)number;     /* whose it is, also when they have left */
+    if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_number = (u8)number;
     t->shooter_ship = shooter->ship.object_id;
 }
 

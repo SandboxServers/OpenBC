@@ -37,7 +37,8 @@ PRIORITY = -10
 
 
 def wanted(plan):
-    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper}."""
+    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper, capture,
+    system}. system: what a machine's system has to begin with, ours and originals alike."""
     out = []
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
@@ -45,7 +46,9 @@ def wanted(plan):
             out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
                      "drawn": bool(job["drawn"]),
                      "pilot": with_.get("pilot") or REFERENCE_PILOT,
-                     "helper": with_.get("helper")} for _ in range(count)]
+                     "helper": with_.get("helper"), "system": job.get("system"),
+                     # originals flown with the packet capture: ours has to be, too
+                     "capture": str(with_.get("capture")) == "True"} for _ in range(count)]
     return out
 
 
@@ -70,7 +73,7 @@ def found(store, names, mark, digest):
 
 
 def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
-    """{(pilot, helper's mark or None for the built one): runs}, with three runs of the
+    """{(pilot, helper's mark or None for the built one, packet capture): runs}, three of the
     original added for a scene whose helper or pilot is not to be had."""
     sets, added = {}, set()
     for run in runs:
@@ -78,13 +81,14 @@ def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
         lost = pilot != REFERENCE_PILOT and not pilot_of(pilot)
         if lost or mark and mark != built and not helper_of(mark):
             mark, pilot = None, REFERENCE_PILOT if lost else pilot
-            key = run["scene"], run["speed"], run["drawn"]
+            key = run["scene"], run["speed"], run["drawn"], run.get("capture", False)
             if key not in added:
                 added.add(key)      # older originals cannot stand beside these: fly three in all
                 planned = sum(x["server"] == "stock" and x["scene"] == run["scene"] for x in runs)
-                sets.setdefault((pilot, None), []).extend(
+                sets.setdefault((pilot, None, run.get("capture", False)), []).extend(
                     [{**run, "server": "stock"}] * max(0, 3 - planned))
-        sets.setdefault((pilot, None if mark == built else mark), []).append(run)
+        sets.setdefault((pilot, None if mark == built else mark, run.get("capture", False)),
+                        []).append(run)
     return sets
 
 
@@ -178,7 +182,10 @@ def build(c7, tree, programs, shared):
             f"mkdir -p {shlex.quote(new + '/data')} && "
             f"cp build-win/*.exe build-win/*.dll {shlex.quote(new + '/')} && "
             f"cp -r data/vanilla-1.1 {shlex.quote(new + '/data/')} && "
-            f"cp -r manifests {shlex.quote(new + '/')} || {{ tail -30 win.txt; exit 1; }}")
+            f"cp -r manifests {shlex.quote(new + '/')} && "
+            f"echo {c7} > {shlex.quote(new + '/commit.txt')} && "
+            f": > {shlex.quote(new + '/data/telemetry.on')} "    # the server writes its rows
+            f"|| {{ tail -30 win.txt; exit 1; }}")
     turn = posix(os.path.join(shared, "turn.sh"))[4:]       # as Git Bash names it
     bash = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash"
     script = (f". {shlex.quote(turn)}; turn ops-renew; "
@@ -239,7 +246,7 @@ def round_of(a, commit):
         own_pilot = f.read()
     reference = stock_controls.digest(pilot_file)
     sets = sets_of(runs, helper_of, built, pilot_of)
-    for n, ((pilot, helper), some) in enumerate(sorted(sets.items(), key=str)):
+    for n, ((pilot, helper, capture), some) in enumerate(sorted(sets.items(), key=str)):
         text = own_pilot
         if pilot and pilot != reference:
             one = pilot_of(pilot)
@@ -257,15 +264,20 @@ def round_of(a, commit):
         shutil.copytree(programs, folder)
         for source, name in zip(helper_of(helper) if helper else [], HELPER):
             shutil.copyfile(source, os.path.join(folder, name))
+        if capture:     # stock_lab's switch: a file among the programs
+            os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+            open(os.path.join(folder, "data", "capture.on"), "w").close()
         marks = farm.register(a.state, argparse.Namespace(bin=folder))
         for speed, drawn in sorted({(x["speed"], x["drawn"]) for x in some}):
-            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(
-                (x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)), 1)]
+            alike = [x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)]
+            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(alike, 1)]
             made = farm.make_jobs(f"r-{c7}-{n}-x{speed}{'d' if drawn else ''}-", words, out,
                                   marks, f"main {c7}", speed, draw=drawn, owner="renew",
                                   priority=a.priority)
-            for record in made:
+            for record, run in zip(made, alike, strict=True):
                 record["new_pilot"] = True      # held against runs flown with this pilot
+                if run.get("system"):
+                    record["system"] = run["system"]
             records += made
     if a.tapped:        # not under out: these are no evidence for the judge
         one = found(store, (PILOT,), REFERENCE_PILOT, stock_controls.digest)

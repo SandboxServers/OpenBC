@@ -823,7 +823,7 @@ static void *sender(void *unused)
     u32 began = 0, stop_began = 0;
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
-    bool said_end = false;
+    bool said_end = false, silent_at_end = false;
     g_batch = 0;
     u32 beat = bc_ms_now();
     u64 sent_rows = 0, sent_bytes = 0, lag_us = 0;
@@ -888,8 +888,10 @@ static void *sender(void *unused)
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (!tries) g_batch++;
             /* A store that was silent a moment ago is not asked again yet. */
-            const bool resting = g_spooling && !stopping &&
-                                 bc_ms_now() - g_spool_asked < SPOOL_RETRY_MS;
+            /* At the end it is asked once more, not for every batch: each no takes
+             * seconds, and the limit would pass with rows still not in the spool. */
+            const bool resting = g_spooling && (stopping ? silent_at_end :
+                                 bc_ms_now() - g_spool_asked < SPOOL_RETRY_MS);
             bool done = false;
             if (resting) {
                 const u32 asked = g_spool_asked;
@@ -897,6 +899,7 @@ static void *sender(void *unused)
                 g_spool_asked = asked;
             } else {
                 done = deliver(&b);
+                if (!done && stopping) silent_at_end = true;
                 /* With a spool nothing is gained by trying again, and the ring fills
                  * meanwhile: what the store did not take goes there at once. */
                 if (!done && !g_file) done = spool(&b);
@@ -1019,6 +1022,10 @@ static void reap(void)
     g_ring = NULL;
 }
 
+static u32 g_senders;
+
+u32 bc_tel_senders(void) { return g_senders; }
+
 bool bc_tel_start(const bc_tel_config_t *c)
 {
     if (!bc_tel_on && g_ring && atomic_load(&g_done)) reap();   /* it ended late */
@@ -1108,6 +1115,7 @@ bool bc_tel_start(const bc_tel_config_t *c)
     g_teller = pthread_self();
     if (pthread_create(&g_thread, NULL, sender, NULL) != 0) goto fail;
 #endif
+    g_senders++;
     bc_tel_on = true;
     tell_producer(c->tags);
     bc_log_set_hook(log_hook, LOG_DEBUG);
@@ -1150,6 +1158,11 @@ void bc_tel_stop(u32 limit_ms)
     bc_tel_on = false;
     g_stop_limit_ms = limit_ms;
     atomic_store(&g_stopping, true);
+#ifdef _WIN32
+    /* Below normal the sender gets next to no processor on a full machine, and the last
+     * rows would be left behind at the limit. The game is over now: it need not yield. */
+    SetThreadPriority(g_thread, THREAD_PRIORITY_NORMAL);
+#endif
     /* The sender ends itself by the limit; a send it is stuck in may take longer. */
     u32 began = bc_ms_now();
     const u32 grace = limit_ms ? 1000u : 100u;     /* 0: there is no time to give */
