@@ -1431,6 +1431,8 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     return slot;
 }
 
+static const bool NONE_PAST[BC_MAX_PHASER_BANKS];
+
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
                               const f32 hits[BC_MAX_PHASER_BANKS],
@@ -1686,7 +1688,7 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
-        apply_phaser_hits(shooter_slot, target_slot, hits, 0);
+        apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
 }
 
 /* --- Torpedo callbacks, called from bc_torpedo_tick() --- */
