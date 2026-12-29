@@ -20,7 +20,7 @@
 
 #define BC_INBOX_HELD      512    /* messages and parts waiting */
 #define BC_INBOX_RESERVED  16     /* of those, only for the message due next */
-#define BC_INBOX_MAX_PARTS 32     /* Orion's list of ship files comes in 18 */
+#define BC_INBOX_MAX_PARTS 32     /* a large mod's list of files takes many */
 #define BC_INBOX_WHOLE     16384  /* longest message put together from parts */
 
 typedef struct {
