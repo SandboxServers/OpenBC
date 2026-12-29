@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "memory_net.h"
 #include "openbc/game_builders.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -10,7 +11,8 @@
  * Telemetry off and on, through the server's own main loop: two ships in a game, shooting,
  * for sixty seconds of game time, on a clock the test turns. What the server sends must be
  * the same byte for byte. src/server/main.c and src/server/log.c are built again for this
- * (see the Makefile): the loop's waits come here, and the clock is ours.
+ * (see the Makefile): the loop's waits come here, and the clock is ours. So is the network
+ * (memory_net.h): what is compared is what the game says, not how a loopback delivers it.
  */
 
 #define TICK_PORT 29995
