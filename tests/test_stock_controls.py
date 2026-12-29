@@ -144,6 +144,55 @@ def test_past_returns():
     assert ours == original
 
 
+def test_early_end():
+    """A kept score ends our round sooner: exactly the messages of what did not happen."""
+    def step(table, state, scored):
+        return {"alpha": {"scores": table, "players": "3:Alpha,4:Beta", "state": state,
+                          "messages": [["54", ""]] * scored
+                          + ([["56", ""]] if state == "round over" else [])}}
+
+    def run(first, back, end, scored, state="round over"):
+        opening = {"alpha": {"scores": first, "players": "2:Alpha,4:Beta", "state": "flying",
+                             "messages": []}}
+        return [opening, step(back, "flying", 0), step(end, state, scored)]
+
+    def check(limits, original, ours, excused):
+        for bad, scored, state in ours:
+            one = bad(scored, state)
+            messages = copy.deepcopy(one[2]["alpha"]["messages"])
+            stock_controls.past_returns(one, [original], limits)
+            if excused:
+                assert one[2]["alpha"]["messages"] == original[2]["alpha"]["messages"]
+                excused = False
+            else:
+                assert one[2]["alpha"]["messages"] == messages, (limits, scored, state)
+
+    # Alpha had one kill and 1500 points under number 2, ours keeps them. A limit of
+    # 1 is 10000 points: the original needs seven kills of 1500, ours six.
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:7 2:0,3:6,4:7 2:1500,3:10500", 13)
+
+    def scored_ours(end="2:1,3:7 2:0,3:5,4:6 2:1500,3:10500"):
+        return lambda scored, state: run("2:1 2:0 2:1500", "2:1,3:1 2:0 2:1500,3:1500",
+                                         end, scored, state)
+
+    six = scored_ours()
+    check({"frags": 1}, original, [(six, 11, "round over"),
+                                   (six, 10, "round over"), (six, 12, "round over"),
+                                   (six, 11, "flying")], True)
+    # two kills short where the kept points are worth one; a limit not reached with them
+    two = scored_ours("2:1,3:6 2:0,3:4,4:5 2:1500,3:9000")
+    check({"frags": 1}, original, [(two, 9, "round over")], False)
+    check({"frags": 2}, original, [(six, 11, "round over")], False)
+    check(None, original, [(six, 11, "round over")], False)
+    # A limit of three kills: the kept one is one of them
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:3 2:0,3:2,4:3 2:1500,3:4500", 5)
+    kills = scored_ours("2:1,3:3 2:0,3:1,4:2 2:1500,3:4500")
+    check({"frags": 3, "points": 0}, original,
+          [(kills, 3, "round over"), (kills, 2, "round over")], True)
+
+
 def test_ineligible_repeats():
     """A copy, or a run that would not be judged, confirms nothing."""
     with tempfile.TemporaryDirectory() as folder:
@@ -1051,6 +1100,7 @@ def main():
 
     test_past_ghosts()
     test_past_returns()
+    test_early_end()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:

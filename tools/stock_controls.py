@@ -23,6 +23,7 @@ import io
 import collections
 import json
 import locale
+import math
 import os
 import re
 import socket
@@ -1329,7 +1330,65 @@ def past_ghosts(steps, scene, about, folder):
 OWN_SCORES = SCORES[:3]       # kills, deaths, points: by player number
 
 
-def past_returns(ours, originals):
+SCORE_CHANGE, END_GAME = "54", "56"         # message kinds: a ship destroyed, the round over
+
+
+def short_of(theirs, ours, kind):
+    """How many fewer of a kind our score table holds than an original's."""
+    return sum(tally(theirs)[kind].values()) - sum(tally(ours)[kind].values())
+
+
+def past_early_end(ours, originals, side, kept, limits):
+    """A kept score counts toward the round's limit, so our round can end sooner and say
+    less (JOIN-22). Read past only in the step where the round ends, only if the returner
+    is over the limit with the kept score and under it without, our kills fall short of
+    every original's by as many as that score is worth, and only as many score messages
+    are missing as ships were not destroyed: a spared kill is its victim, and at most one
+    death of the killer's own with it. kept: step -> (number, kills, points) kept at it.
+    ours already has the kept score taken off, and is changed in place; gives what was
+    read otherwise."""
+    found = []
+    limit = (limits or {}).get("frags")
+    if not limit:
+        return found
+    scored = limits.get("points") != 0              # ten thousands of points, or kills
+    kind, limit = ("points", limit * 10000) if scored else ("kills", limit)
+    for i in range(1, len(ours)):
+        s, was = ours[i].get(side), ours[i - 1].get(side)
+        if not kept.get(i) or not s or not was or s.get("state") != "round over" \
+                or was.get("state") == "round over" or any(i >= len(r) for r in originals):
+            continue
+        theirs = [(r[i - 1].get(side), r[i].get(side)) for r in originals]
+        if not theirs or not all(before and now for before, now in theirs):
+            continue
+        ends = [(tally(s)[kind].get(who, 0), k if kind == "kills" else p)
+                for who, k, p in kept[i]]
+        ends = [(left, had) for left, had in ends if left < limit <= left + had]
+        spared = {(short_of(now, s, "kills"), short_of(now, s, "deaths")) for _, now in theirs}
+        kills, missing = spared.pop()
+        if len(ends) != 1 or spared or kills < 1 or not kills <= missing <= 2 * kills:
+            continue
+        left = ends[0][0]
+        said = sum(m[0] == SCORE_CHANGE for m in s["messages"])
+        if not all(
+                now.get("state") == "round over"
+                and short_of(before, was, "kills") == short_of(before, was, "deaths") == 0
+                and sum(m[0] == SCORE_CHANGE for m in now["messages"]) - said == missing
+                # what was still to go, in kills of this original's size
+                and kills == (math.ceil((limit - left) * sum(tally(now)["kills"].values())
+                                        / sum(tally(now)["points"].values()))
+                              if scored else limit - left)
+                for before, now in theirs):
+            continue
+        at = next((k for k, m in enumerate(s["messages"]) if m[0] in (SCORE_CHANGE, END_GAME)),
+                  len(s["messages"]))
+        s["messages"] = s["messages"][:at] + [[SCORE_CHANGE, ""]] * missing + s["messages"][at:]
+        found.append(f"{side}: the limit is reached {kills} kill(s) sooner for the kept "
+                     f"score: {missing} score messages fewer")
+    return found
+
+
+def past_returns(ours, originals, limits=None):
     """The known difference "returner's score" (DIFF-01, JOIN-22): a player who comes back
     under the same name gets the old kills, deaths and points on ours and starts at zero on
     the original. Read past only where exactly that is seen at the return: ours under the
@@ -1345,6 +1404,7 @@ def past_returns(ours, originals):
             who for step in ours if step.get(side)
             for who in (x.partition(":")[2] for x in (step[side]["players"] or "").split(","))
             if who and who != "Unknown")
+        kept = collections.defaultdict(list)        # step -> what is kept at it
         for name in names:
             last, old = None, {}            # number; returner's number -> old row, theirs
             numbers = [None] * len(originals)       # the number each original last showed
@@ -1399,6 +1459,9 @@ def past_returns(ours, originals):
                             entries.append(f"{num}:{value}")
                         parts[k] = ",".join(entries)
                     s["scores"] = " ".join(parts)
+                kept[i] += [(who, row["kills"], row["points"]) for who, (row, _) in old.items()
+                            if any(row.values())]
+        found += past_early_end(ours, originals, side, kept, limits)
     return found
 
 
@@ -1858,7 +1921,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
             for (steps, _), folder in zip(ghosts, names)]
     if about[-1].get("server") == "ours":
-        for note in past_returns(runs[-1], runs[:-1]):
+        for note in past_returns(runs[-1], runs[:-1], scene["setup"].get("limits")):
             print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
