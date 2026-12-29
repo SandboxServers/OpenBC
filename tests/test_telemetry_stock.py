@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""The stock pilot's log becomes the rows our own programs tell (tools/telemetry/stock.py)."""
+
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "tools", "telemetry"))
+
+import stock                                                      # noqa: E402
+
+
+def check(name, good):
+    print("  %s %s" % ("ok  " if good else "FAIL", name))
+    return bool(good)
+
+
+def main():
+    species = {9: ("Testship", ["Hull", "Impulse Engines", "Port Impulse"])}
+    log = ["0\t100.000\tstate\tship 9 chosen",
+           "1\t101.000\tship\tAlpha\t1073741823\t2\t1\t2\t3\t0\t3\t4\t*\t100,50,*,*,*,*\t0\t0 1 0",
+           "2\t101.000\tparts\t1073741823\t0\t*|",
+           "3\t101.000\tparts\t1073741823\t1\t80,40",
+           "4\t102.000\tshot\t7.5\t1073741843\tPhoton\t150\t1 2 3",
+           "5\t103.000\tgear\tAlpha\talert=2",
+           "cut off"]
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("\n".join(log))
+        rows = list(stock.rows(folder, species))
+    by = {r["event"]: r for r in rows}
+    done = [
+        check("every whole line is a row, between a start and an end",
+              [r["event"] for r in rows] == ["producer.start", "pilot.state", "ship.state",
+                                             "ship.systems", "shot.launch", "pilot.gear",
+                                             "telemetry.end"]),
+        check("no hole in the numbers, and the end says how many",
+              [r["seq"] for r in rows] == list(range(1, 8)) and by["telemetry.end"]["n"]["told"] == 7),
+        check("a ship's place, speed and shields",
+              by["ship.state"]["n"]["speed"] == 5.0 and by["ship.state"]["n"]["hull_pct"] == 100.0
+              and by["ship.state"]["n"]["shield_pct.rear"] == 50.0),
+        check("its systems, named as ours are",
+              by["ship.systems"]["n"] == {"object": 1073741823, "Hull": 100.0,
+                                          "Impulse Engines": 80.0, "Port Impulse": 40.0}),
+        check("a stock host would make it server=stock; without one it is ours",
+              rows[0]["server"] == "ours"),
+    ]
+    print("%d/%d passed" % (sum(done), len(done)))
+    return 0 if all(done) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

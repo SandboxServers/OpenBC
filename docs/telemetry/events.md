@@ -93,3 +93,12 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `telemetry.lost` | server, bot | rows did not fit or could not be sent | how many |
 | `tick` | server | every tick | took_us, its parts (`us.*`), players, ships, queues |
 | `tractor.hold` | server | each tick a beam holds | beam, target |
+
+## The original's flights
+
+`tools/telemetry/stock.py FOLDER` turns the stock pilot's logs of a recorded flight into rows:
+`ship.state`, `ship.systems` and `shot.launch` in the columns above, every other line as
+`pilot.<kind>` with its words in `s.text`. `source` is the log (server, alpha, beta),
+`server` is which server the flight was against, `build` is `original`. Hull and shields are
+in per cent (`hull_pct`, `shield_pct.*`), not points. A folder still being written is left
+alone, and a flight loaded once is not loaded twice.
