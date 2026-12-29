@@ -2309,6 +2309,40 @@ def test_pr240_points():
             state=s.folder, bin=t, words=["join 2"], tools=os.path.join(t, "tree")))
 
 
+def test_release():
+    """A machine judged good with more beside it: what it flew below that is released,
+    where its own halts allow; nothing else is touched."""
+    with tempfile.TemporaryDirectory() as t:
+        state = os.path.join(t, "s")
+        os.makedirs(os.path.join(state, "trust"))
+        wire.write_json(os.path.join(state, "machines.json"), {"a": {"paired": 7}})
+        wire.write_json(wire.trust_path(state, "a", "1"),
+                        {"good": True, "paired": 7, "at once": 24, "game": JOB["game"]})
+        queue = {}
+        runs = {"clean": (23, 100, 0), "beyond": (24, 100, 0), "halted": (20, 2000, 0),
+                "failed": (20, 100, 1)}
+        for name, (beside, halt, rc) in runs.items():
+            folder = os.path.join(t, name)
+            os.makedirs(folder)
+            wire.write_json(os.path.join(folder, "run.json"), {
+                "machine": "a", "machine trusted": False, "fights beside": beside,
+                "halt ms": {"server": halt}, "rc": rc})
+            queue[name] = {"worker": "a", "folders": [folder],
+                           "job": {**JOB, "runner": "scene", "scene": "drain", "speed": 1,
+                                   "draw": False}}
+        wire.write_json(os.path.join(state, "queue.json"), queue)
+        assert [os.path.basename(x) for x in farm.release(state, "a", False)["released"]] \
+            == ["clean"]
+        assert not wire.read_json(os.path.join(t, "clean", "run.json"))["machine trusted"]
+        found = farm.release(state, "a")
+        assert len(found["out"]) == 3 and len(found["released"]) == 1
+        about = wire.read_json(os.path.join(t, "clean", "run.json"))
+        assert about["machine trusted"] and about["trust released"]["judged at once"] == 24
+        assert not wire.read_json(os.path.join(t, "beyond", "run.json"))["machine trusted"]
+        wire.write_json(wire.trust_path(state, "a", "1"), {"good": False, "paired": 7})
+        assert raises(farm.release, state, "a")
+
+
 def test_third_client():
     """A scene whose third player joins while the second is there gets a second lab for
     the seat, and goes only to a machine that says it can."""

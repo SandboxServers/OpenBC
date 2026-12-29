@@ -178,7 +178,10 @@ def build(c7, tree, programs, shared):
             f"mkdir -p {shlex.quote(new + '/data')} && "
             f"cp build-win/*.exe build-win/*.dll {shlex.quote(new + '/')} && "
             f"cp -r data/vanilla-1.1 {shlex.quote(new + '/data/')} && "
-            f"cp -r manifests {shlex.quote(new + '/')} || {{ tail -30 win.txt; exit 1; }}")
+            f"cp -r manifests {shlex.quote(new + '/')} && "
+            f"echo {c7} > {shlex.quote(new + '/commit.txt')} && "
+            f": > {shlex.quote(new + '/data/telemetry.on')} "    # the server writes its rows
+            f"|| {{ tail -30 win.txt; exit 1; }}")
     turn = posix(os.path.join(shared, "turn.sh"))[4:]       # as Git Bash names it
     bash = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash"
     script = (f". {shlex.quote(turn)}; turn ops-renew; "
