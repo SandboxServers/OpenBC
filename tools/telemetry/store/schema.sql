@@ -181,12 +181,16 @@ ENGINE = MergeTree
 ORDER BY ts
 TTL ts + INTERVAL 90 DAY;
 
+-- 1: the store is over its ceiling with nothing left that may go.
+ALTER TABLE openbc.store_health ADD COLUMN IF NOT EXISTS over_cap UInt8;
+
 -- The disk as it is now, readable when it is too full to write store_health: the alarm.
 CREATE OR REPLACE VIEW openbc.store_now DEFINER = admin SQL SECURITY DEFINER AS
 -- free_space already has the reserve taken off: 0 means the reserve has been reached.
 SELECT free_space AS room_bytes, keep_free_space AS kept_free_bytes,
        (SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'openbc' AND active) AS ours_bytes,
-       free_space < 1000000000 AS stopped
+       free_space < 1000000000 AS stopped,
+       (SELECT argMax(over_cap, ts) FROM openbc.store_health) AS over_cap
 FROM system.disks WHERE name = 'default';
 
 -- Rows and time taken by minute, which stay when the detail has gone.
@@ -347,6 +351,3 @@ ORDER BY (ts, state);
 -- Where cap.sh puts a day it is about to drop: moved in one step, so that no row can
 -- arrive between the saving of the kept flights' rows and the dropping.
 CREATE TABLE IF NOT EXISTS openbc.dropping AS openbc.events;
-
--- 1: the store is over its ceiling with nothing left that may go.
-ALTER TABLE openbc.store_health ADD COLUMN IF NOT EXISTS over_cap UInt8;

@@ -7,6 +7,9 @@
 #  - It tells openbc.store_health how full things are.
 set -eu
 cd "$(dirname "$0")"
+# One run at a time: they share the dropping table.
+exec 9>cap.lock
+flock -n 9 || exit 0
 NAME=${NAME:-openbc-clickhouse}
 CAP_BYTES=${CAP_BYTES:-$((${CAP_GB:-300} * 1000000000))}
 DETAIL_DAYS=${DETAIL_DAYS:-7}
