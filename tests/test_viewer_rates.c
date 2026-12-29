@@ -284,6 +284,7 @@ static struct {
     bc_test_client_t c[VR_CLIENTS];
     rc_world_t       w[VR_CLIENTS];
     int              updates[VR_CLIENTS][VR_CLIENTS];   /* [viewer][ship] */
+    int              health[VR_CLIENTS][VR_CLIENTS];    /* of those, with health */
 } g_lab;
 
 #define CHECK(cond) do { \
@@ -308,7 +309,9 @@ static void on_message(void *ctx, const u8 *msg, int len)
     int viewer = (int)((rc_world_t *)ctx - g_lab.w);
     for (int s = 0; len > 9 && msg[0] == 0x1C && s < VR_CLIENTS; s++) {
         i32 id = ship_of(s);
-        if (memcmp(msg + 1, &id, 4) == 0) g_lab.updates[viewer][s]++;
+        if (memcmp(msg + 1, &id, 4) != 0) continue;
+        g_lab.updates[viewer][s]++;
+        g_lab.health[viewer][s] += msg[9] & 0x20 ? 1 : 0;
     }
     rc_on_message(ctx, msg, len);
 }
@@ -370,10 +373,14 @@ TEST(a_server_keeps_these_rates)
             CHECK(spawn(s, VR_GALAXY, away[round][s - 1], "Multi1"));
         pump(500);
         memset(g_lab.updates, 0, sizeof(g_lab.updates));
+        memset(g_lab.health, 0, sizeof(g_lab.health));
         pump(10000);
         CHECK(about(g_lab.updates[0][0], 100));
         CHECK(about(g_lab.updates[0][1], want[round][0]));
         CHECK(about(g_lab.updates[0][2], want[round][1]));
+        /* As the original's host: health has no pace of its own, another's ship
+         * brings it with every update, near or far. */
+        CHECK(memcmp(g_lab.health, g_lab.updates, sizeof(g_lab.health)) == 0);
         /* Bob and Cat are 120 units apart: each hears of the other at the full rate. */
         CHECK(about(g_lab.updates[1][2], 100) && about(g_lab.updates[2][1], 100));
         CHECK(fabsf(rc_find_ship(&g_lab.w[0], ship_of(2))->pos[0] -
