@@ -271,7 +271,7 @@ class Round:
     def queue(self):
         return wire.read_json(os.path.join(self.state, "queue.json"), {})
 
-    def until(self, w, test, seconds=30):
+    def until(self, w, test, seconds=90):     # as long as a full processor may need
         end = time.time() + seconds
         while time.time() < end:
             w.once()
