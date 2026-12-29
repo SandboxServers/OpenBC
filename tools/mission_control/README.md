@@ -126,7 +126,8 @@ the last three days that are neither in main nor in the newest `work/pr-N`, and 
 merge without writing to the repository. "git would merge this without asking" is the case to
 look at: nothing stops it, and the two changes may not fit together.
 
-A change both branches have word for word is no clash. Not seen: what is not committed, what
+A change both branches have word for word is no clash, nor is white space or a line end. A
+branch whose code is all in main or the collecting branch already is listed as superseded. Not seen: what is not committed, what
 stands outside every function, and changes in different functions that need each other.
 
 ## Telemetry health
