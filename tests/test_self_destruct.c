@@ -625,7 +625,27 @@ static void on_row(void *ctx, const u8 *p, int len)
     if (id >= 0 && id < 16) ((i32 *)ctx)[id] = read_i32_le(p + 5);
 }
 
-static i32 g_whole_score;      /* what the kill brings who stays away */
+/* What the server's own log says the victim's hits counted, shields and hull, and how
+ * many there were. */
+static f32 logged_damage(u16 port, int *hits)
+{
+    char name[64], line[1024];
+    f32 sum = 0.0f;
+    *hits = 0;
+    snprintf(name, sizeof(name), "server_test_%u%s.log", port, test_part_tag());
+    FILE *f = fopen(name, "r");
+    if (!f) return 0.0f;
+    while (fgets(line, (int)sizeof(line), f)) {
+        const char *at = strstr(line, "torpedo counts: ");
+        if (!at || !(at = strstr(at, " -> Stays, shields "))) continue;
+        f32 shields, hull;
+        if (sscanf(at, " -> Stays, shields %f, hull %f", &shields, &hull) != 2) continue;
+        sum += shields + hull;
+        ++*hits;
+    }
+    fclose(f);
+    return sum;
+}
 
 static int leavers_kill(u16 port, int back)
 {
@@ -691,11 +711,6 @@ static int leavers_kill(u16 port, int back)
                                  : by == killer_number);
     CHECK(kills == 1);
     CHECK(score > 0);
-    /* All they did counts, the last hit too, though who is back has no ship yet. */
-    if (back == STAYS_AWAY) g_whole_score = score;
-    /* A server held up between two hits gives the shields a little longer to charge, and
-     * the score a few points more or less; a hit that did not count is a tenth of it. */
-    CHECK(abs((int)(score - g_whole_score)) <= g_whole_score * 3 / 100);
     CHECK(extra == 0);
     if (back == BACK_AFTERWARDS) {
         static i32 told[16];
@@ -716,6 +731,19 @@ cleanup:
     Sleep(100);
     if (srv_ok) test_server_stop(&srv);
     if (net_ok) bc_net_shutdown();
+    /* All they did counts, the last hit too, though who is back has no ship yet: the
+     * score is a tenth of what the nine hits counted. Not the score of another run:
+     * a server held up between two hits lets the shields charge longer, and the same
+     * nine hits then count for some points more or less. */
+    if (!fail) {
+        int hits = 0;
+        const f32 counted = logged_damage(port, &hits);
+        if (hits != 9 || abs((int)(score - (i32)(counted / 10.0f))) > 1) {
+            printf("FAIL\n    %s:%d: %d hits of 9 counted %.1f, scored %d\n", __FILE__,
+                   __LINE__, hits, (double)counted, (int)score);
+            fail++;
+        }
+    }
     return fail;
 
 #undef CHECK
@@ -730,13 +758,11 @@ TEST(leavers_torpedo_kill_is_theirs)
 
 TEST(leavers_torpedo_kill_follows_them_back_in_flight)
 {
-    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
     ASSERT(leavers_kill(SD_LEAVER_PORT + 1, BACK_IN_FLIGHT) == 0);
 }
 
 TEST(leavers_torpedo_kill_is_theirs_when_they_come_back)
 {
-    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
     ASSERT(leavers_kill(SD_LEAVER_PORT + 2, BACK_AFTERWARDS) == 0);
 }
 

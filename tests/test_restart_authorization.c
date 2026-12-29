@@ -118,7 +118,9 @@ static bool spawn_and_ask(bc_test_client_t *owner, bc_test_client_t *other,
     u8 ask[5] = { BC_OP_REQUEST_OBJ, (u8)asked_id, (u8)(asked_id >> 8),
                   (u8)(asked_id >> 16), (u8)(asked_id >> 24) };
     if (!test_client_send_reliable(other, ask, (int)sizeof(ask))) return false;
-    *answered = saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 800);
+    /* Longer than the second after which the server sends again what was not
+     * acknowledged: one datagram a busy machine loses must not read as no answer. */
+    *answered = saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 2500);
     return true;
 }
 
