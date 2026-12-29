@@ -1,4 +1,5 @@
 """Which evidence holds for which build: python tests/test_evidence.py"""
+import importlib.util
 import json
 import os
 import subprocess
@@ -409,7 +410,6 @@ def case_a_note_is_of_one_kind_of_run():
 
 def case_a_round_that_flies_a_set_is_judged_alone():
     """Older runs of ours are not pooled with a round that asked for a set of its own."""
-    import importlib.util
     spec = importlib.util.spec_from_file_location(
         "evidence_main", os.path.join(os.path.dirname(os.path.abspath(renew.__file__)), "__main__.py"))
     command = importlib.util.module_from_spec(spec)
@@ -453,6 +453,49 @@ def case_points_from_a_fight_rest_on_the_fight():
               encoding="utf-8") as f:
         ids = {line.split(",", 1)[0] for line in f}
     assert set(areas.CHECKS) <= ids, set(areas.CHECKS) - ids
+
+
+def case_what_the_grader_parts_is_not_put_together():
+    """A reference built another way, or a run over a delayed link, joins no comparison or set."""
+    with tempfile.TemporaryDirectory() as tmp:
+        def run(name, server, **about):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(dict({"server": server, "scene": "s v", "openbc_build": "b"}, **about), f)
+            return os.path.join(tmp, name)
+        near, far = run("r1", "stock", client_build="x"), run("r2", "stock", client_build="y")
+        rounds_ = os.path.join(tmp, "round")
+        os.mkdir(rounds_)
+        os.mkdir(os.path.join(rounds_, "o"))
+        with open(os.path.join(rounds_, "o", "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"server": "ours", "scene": "s v", "client_build": "x", "link": [0, 0]}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": [near, far]}]}, f)
+        seen = []
+        renew.judge_runs(jobs, rounds_, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append([stock, *scatter]) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert seen == [[near]], seen
+        slow = run("slow", "ours", client_build="x", link=[40, 90])
+        fast = run("fast", "ours", client_build="x", link=[0, 0])
+        originals, ours = renew.set_of({"version": "s v", "references": [near, far]}, "b",
+                                       [os.path.join(rounds_, "o"), slow, fast], [],
+                                       lambda label, build: True, str, takes=lambda f: True)
+        assert originals == [near] and slow not in ours and fast in ours, (originals, ours)
+
+
+def case_a_scene_added_by_hand_has_its_own_build():
+    spec = importlib.util.spec_from_file_location(
+        "evidence_main", os.path.join(os.path.dirname(os.path.abspath(renew.__file__)), "__main__.py"))
+    command = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(command)
+
+    class Judge:
+        builds = type("B", (), {"resolve": staticmethod(lambda label: (label, ""))})
+        git = type("G", (), {"commit": staticmethod(lambda ref: ref)})
+    like = command.like_builds(Judge(), [], ())
+    assert like("abc", "abc") and not like("def", "abc")
 
 
 def case_variation():
@@ -675,7 +718,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)

@@ -26,7 +26,50 @@ PAIRS = 3
 MOST = 30       # originals named for a job: a command line holds no endless list
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
 MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
+# Of what the grader wants alike (stock_controls.ALIKE_RUNS): what a job names for the farm to
+# fly with, and what else parts the originals on disk into sets.
 ALIKE = ('pilot', 'helper', 'client_scripts', 'speed', 'capture')
+ALSO = ('reference_build', 'client_build', 'menus')
+
+
+# What is grouped, held against whom, by which marks. A run is compared, confirmed, noted and
+# set-judged only beside runs that the grader takes for alike with it (marks_of), and in an
+# alert scene beside those of its kind of machine (kind_of).
+def marks_of(about):
+    """A run's marks, as the grader holds them against another's."""
+    return tuple(stock_controls.said(about, k) for k in stock_controls.ALIKE_RUNS)
+
+
+def about_of(folder):
+    try:
+        with open(os.path.join(folder, 'run.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def kind_of(about, version):
+    return stock_controls.silent_at_alert_0(about) if alerts(version) else None
+
+
+def as_planned(marks, job):
+    """Whether these marks are the ones the job says to fly with."""
+    have = dict(zip(stock_controls.ALIKE_RUNS, marks))
+    return all(have.get(k) == v for k, v in (job.get('fly with') or {}).items())
+
+
+def fitting(job, lab_of, marks, kind):
+    """The job's references that may stand beside a run of these marks and this kind. One
+    whose record cannot be read is taken to be what the job says."""
+    out = []
+    for folder in map(lab_of, job['references']):
+        about = about_of(folder)
+        if about is None:
+            if as_planned(marks, job):
+                out.append(folder)
+        elif marks_of(about) == marks and kind in (None, kind_of(about, job['version'])):
+            out.append(folder)
+    return out
 
 
 def listed(path):
@@ -77,10 +120,10 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
                 and takes(recorded.path(name)):
-            groups[tuple(str(run[k]) for k in ALIKE)].append(name)
+            groups[tuple(str(run.get(k)) for k in ALIKE + ALSO)].append(name)
     if not groups:
         return [], {}
-    plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
+    plain = [g for g in groups.items() if g[0][ALIKE.index('capture')] == 'None' and len(g[1]) >= PAIRS]
 
     def worth(group):   # enough flown as ours will be, drawn or not, goes before a larger set
         alike = sum(bool(recorded.runs[n].get('no_draw')) != drawn for n in group[1])
@@ -201,13 +244,6 @@ def build_of(label):
     return found.pop() if len(found) == 1 else ''
 
 
-def machine_of(folder):
-    try:
-        return stock_controls.silent_at_alert_0(stock_controls.load(folder)[1])
-    except (OSError, ValueError, TypeError):
-        return None
-
-
 def values_in(folders, version):
     """The grader's readings of each of those runs that counts."""
     read = scatter.Values()
@@ -249,38 +285,31 @@ def place(originals, ours, version, read=values_in):
 
 
 def set_of(job, build, round_, others, like, lab_of, takes=gradable):
-    """(originals, ours) that the set judge can hold against each other, all with one set of
-    marks: the one most of this round's runs of ours (round_, its folders) really had, else
-    the plan's. To the round's runs come those of others that have these marks, ours of
-    builds that like() says are as good as the one renewed."""
-    fits = job.get('fly with') or {}
+    """(originals, ours) that the set judge can hold against each other, all alike: of the
+    marks and kind of machine most of this round's runs of ours (round_, its folders) really
+    had, else of the planned ones. To the round's runs come those of others that are alike,
+    ours of builds that like() says are as good as the one renewed."""
     ours, theirs, seen = [], [], set()
     for folder, fresh in [(f, True) for f in round_] + [(f, False) for f in others]:
-        try:
-            with open(os.path.join(folder, 'run.json'), encoding='utf-8') as f:
-                about = json.load(f)
-        except (OSError, ValueError):
-            continue
-        if canon(folder) in seen or about.get('scene') != job['version'] or about.get('rc') not in (None, 0):
+        about = about_of(folder)
+        if about is None or canon(folder) in seen or about.get('scene') != job['version'] \
+                or about.get('rc') not in (None, 0):
             continue
         seen.add(canon(folder))
-        marks = tuple(str(about.get(k)) for k in ALIKE)
+        group = marks_of(about), kind_of(about, job['version'])
         if about.get('server') == 'ours' and like(about.get('openbc_build'), build) and takes(folder):
-            ours.append((folder, marks, fresh))
+            ours.append((folder, group, fresh))
         # originals that are not this round's come through the job's references
         elif about.get('server') == 'stock' and fresh and takes(folder):
-            theirs.append((folder, marks))
-
-    def planned(marks):
-        return all(dict(zip(ALIKE, marks)).get(k) == v for k, v in fits.items())
-    flown = collections.Counter(marks for _, marks, fresh in ours if fresh).most_common(1)
-    marks = flown[0][0] if flown else next((m for _, m, _ in ours if planned(m)), None)
-    if marks is None:
+            theirs.append((folder, group))
+    flown = collections.Counter(group for _, group, fresh in ours if fresh).most_common(1)
+    group = flown[0][0] if flown else next((g for _, g, _ in ours if as_planned(g[0], job)), None)
+    if group is None:
         return [], []
-    originals = [f for f, m in theirs if m == marks]
-    if planned(marks):
-        originals += [f for f in map(lab_of, job['references']) if canon(f) not in {canon(o) for o in originals}]
-    return originals[:MOST], [f for f, m, _ in ours if m == marks][:MOST]
+    originals = [f for f, g in theirs if g == group]
+    have = {canon(f) for f in originals}
+    originals += [f for f in fitting(job, lab_of, *group) if canon(f) not in have and takes(f)]
+    return originals[:MOST], [f for f, g, _ in ours if g == group][:MOST]
 
 
 def judge_set(originals, ours, out):
@@ -312,7 +341,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             path = os.path.realpath(top).replace(os.sep, '/')
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
-            marks[path] = {k: str(about.get(k)) for k in ALIKE}
+            marks[path] = marks_of(about)
             machines[path] = stock_controls.silent_at_alert_0(about)
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
@@ -324,31 +353,26 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     def sort_of(path, version):
         """What runs of ours compared with the same originals share: build, marks and, in an
         alert scene, the kind of machine."""
-        return labels[path], tuple(marks[path].values()), machines[path] if alerts(version) else None
+        return labels[path], marks[path], machines[path] if alerts(version) else None
     lines = []
     takes = functools.lru_cache(maxsize=None)(takes)
     for job in plan_['jobs']:
         among, at = {}, {}      # one kind of run of ours -> its originals, the lines of its runs
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
-            # originals flown in the same round go before older ones: same machine. Only those
-            # with the marks this run of ours really had: where a helper or pilot is not to be
-            # had the farm flies others than 'fly with', and an earlier round in the same folder
-            # may have flown yet others
-            like = [s for s in sorted(flown.get(job['version'], [])) if marks[s] == marks[path]]
-            stock = [s for s in like if takes(s)]       # outside its limit it judges nothing
-            older = [lab_of(name) for name in job['references']]
-            # the job's references are of 'fly with': beside other marks they are no use
-            fit = [o for o in older if o not in stock and takes(o)] \
-                if all(marks[path].get(k) == v for k, v in (job.get('fly with') or {}).items()) else []
-            none = 'REFERENCE INVALID' if like or older else 'NO COMPARISON'
-            if alerts(job['version']):      # only runs of the same kind of machine compare
-                kin = [s for s in stock + fit if machines.get(s, machine_of(s)) == machines[path]]
-            else:
-                kin = stock + fit
+            # the originals of this round that are alike with it, and the job's references
+            # that are: where a helper or pilot is not to be had the farm flies others than
+            # planned, and an earlier round in the same folder may have flown yet others
+            kind = machines[path] if alerts(job['version']) else None
+            like = [s for s in sorted(flown.get(job['version'], []))
+                    if marks[s] == marks[path] and kind in (None, machines[s])]
+            older = fitting(job, lab_of, marks[path], kind)
+            kin = [s for s in like if takes(s)]         # outside its limit it judges nothing
+            kin += [o for o in older if o not in kin and takes(o)]
+            none = 'REFERENCE INVALID' if flown.get(job['version']) or job['references'] else 'NO COMPARISON'
             first = kin[i % len(kin)] if kin else None
-            # the grader confirms a difference only with another run of ours of the same build
-            again = sorted(next((same for (scene, _), same in ours.items()
-                                 if scene == job['version'] and path in same), []))
+            # the grader confirms a difference only with another run of ours alike with this one
+            again = sorted(p for p in ours[job['version'], labels[path]]
+                           if sort_of(p, job['version']) == sort_of(path, job['version']))
             # all of them: a figure the original has two values of (the mates score) can show
             # only one of them in three runs, and ours with the other then reads as different
             verdict = compared(first, path, [s for s in kin if s != first],

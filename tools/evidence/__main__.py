@@ -40,6 +40,18 @@ def on_disk(entry):
     return f"; {entry['on disk']} runs of ours on disk would hold" if entry['on disk'] else ''
 
 
+def like_builds(judge, areas_, ships):
+    """like(label, build): whether a run of ours so labelled is as good as one of build. The
+    build itself always is; another only where the job's checks say which code they judge
+    (a scene added by hand has none)."""
+    def like(label, build):
+        commit = judge.builds.resolve(label)[0]
+        if commit and commit == judge.git.commit(build):
+            return True
+        return bool(commit and areas_) and judge.against(commit, areas_, ships)[0] != 'old'
+    return like
+
+
 def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
     """Where MANY runs of ours of builds as good as the one just renewed are on file, the
     set judge is asked too, about how often each thing comes (group_judge.py's runs hold
@@ -53,9 +65,7 @@ def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
         judge = verdicts.Judge(git, records, built[-1], recorded)
         areas_ = sorted({a for c in records.checks if c['id'] in job.get('checks', ()) for a in verdicts.judged_areas(c)})
 
-        def like(label, build):
-            commit = judge.builds.resolve(label)[0]
-            return bool(commit and areas_) and judge.against(commit, areas_, job.get('ships'))[0] != 'old'
+        like = like_builds(judge, areas_, job.get('ships'))
         fresh = [top for top, _, files in os.walk(folder) if 'run.json' in files]
         older = [recorded.path(n) for n, r in recorded.runs.items()
                  if r['server'] == 'ours' and r['scene'] == job['version']]
