@@ -2516,18 +2516,25 @@ TEST(a_hung_capture_holds_up_no_bot)
     memset(&c, 0, sizeof(c));
     snprintf(c.name, sizeof(c.name), "Recorded");
     c.capture = bc_writer_start(hung_capture, &sink, 1 << 16);
-    ASSERT(c.capture != NULL);
     bc_addr_t nobody;
-    ASSERT(bot_resolve("127.0.0.1:9", &nobody));
+    bool opened = c.capture && bot_resolve("127.0.0.1:9", &nobody);
     u32 began = bc_ms_now();
-    ASSERT(bot_client_open(&c, &nobody));      /* records the packet it sends */
-    for (int i = 0; i < 20; i++) bot_client_update(&c, bc_ms_now() + 1000u * (u32)i);
-    ASSERT(bc_ms_now() - began < 800);
-    ASSERT(bc_writer_stop(c.capture, 5000));
+    if (opened) opened = bot_client_open(&c, &nobody);  /* records what it sends */
+    for (int i = 0; opened && i < 20; i++)
+        bot_client_update(&c, bc_ms_now() + 1000u * (u32)i);
+    u32 took = bc_ms_now() - began;
+
+    /* Cleared away whatever happened, and only then judged. */
+    bool stopped = c.capture && bc_writer_stop(c.capture, 5000);
     c.capture = NULL;
-    bot_client_leave(&c);
+    if (c.sock_open) bot_client_leave(&c);
+    bc_net_shutdown();
+    ASSERT(opened);
+    ASSERT(took < 800);
+    ASSERT(stopped);
     sink.got[sink.len] = '\0';
-    ASSERT(strstr(sink.got, " Recorded } ") != NULL || strstr(sink.got, " Recorded { ") != NULL);
+    ASSERT(strstr(sink.got, " Recorded } ") != NULL ||
+           strstr(sink.got, " Recorded { ") != NULL);
 }
 
 TEST_MAIN_BEGIN()

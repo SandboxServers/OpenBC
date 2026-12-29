@@ -16,7 +16,7 @@ void bc_track_all_peers(void);
 bool bc_record_open(const char *path);
 void bc_record_close(void);
 /* As bc_track_threaded, for the recording. */
-void bc_record_threaded(bool on);
+bool bc_record_threaded(bool on);
 unsigned long bc_record_dropped(void);
 void bc_record_message(int slot, bool reliable, const u8 *payload, int len);
 
