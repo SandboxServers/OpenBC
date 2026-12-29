@@ -1342,6 +1342,12 @@ def Face(pShip, pOther):
     pShip.UpdateNodeOnly()
 
 
+# Stands for the menu a button's handler is called by: the handler only passes it on.
+class NoMenu:
+    def CallNextHandler(self, pEvent):
+        pass
+
+
 # One thing a player can do, done as the game's own keys and menus do it.
 #   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
 #   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
@@ -1357,6 +1363,7 @@ def Face(pShip, pOther):
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
+#   probe              the science menu's Launch Probe button
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
@@ -1436,7 +1443,7 @@ def Act(pShip, sWhat, lArgs):
         pShip.UpdateNodeOnly()
     elif sWhat == "beside":             # the same, from where another ship is
         for pOther in Ships(pShip):
-            if pOther.GetName() == lArgs[0]:
+            if string.replace(pOther.GetName(), " ", "_") == lArgs[0]:
                 vAt = pOther.GetWorldLocation()
                 pShip.SetTranslateXYZ(vAt.x + string.atof(lArgs[1]),
                                       vAt.y + string.atof(lArgs[2]),
@@ -1446,7 +1453,7 @@ def Act(pShip, sWhat, lArgs):
         return "no such ship"
     elif sWhat == "face":
         for pOther in Ships(pShip):
-            if pOther.GetName() == lArgs[0]:
+            if string.replace(pOther.GetName(), " ", "_") == lArgs[0]:
                 Face(pShip, pOther)
                 return "done"
         return "no such ship"
@@ -1459,7 +1466,12 @@ def Act(pShip, sWhat, lArgs):
         vTurn.Scale(pShip.GetImpulseEngineSubsystem().GetMaxAngularVelocity())
         pShip.SetTargetAngularVelocityDirect(vTurn)
     elif sWhat == "target":
-        pShip.SetTarget(lArgs[0])
+        pShip.SetTarget(string.replace(lArgs[0], "_", " "))
+    elif sWhat == "probe":              # the science menu's Launch Probe button
+        import Bridge.ScienceMenuHandlers
+        iWere = pShip.GetSensorSubsystem().GetNumProbes()
+        Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
+        Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
     elif sWhat == "aim":
         pTarget = App.ShipClass_Cast(pShip.GetTarget())
         if pTarget is None:
