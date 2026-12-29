@@ -208,6 +208,9 @@ def case_judging(repo, base):
         os.remove(table)
         refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
         assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+        rows = len(renew.read_table(table))
+        renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
+        assert len(renew.read_table(table)) == rows, "the same said again is not written again"
         os.makedirs(os.path.join(folder, "b2"))
         with open(os.path.join(folder, "b2", "run.json"), "w", encoding="utf-8") as f:
             f.write('{"server": "ours", "scene": "s v"}')

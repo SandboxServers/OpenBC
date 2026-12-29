@@ -343,6 +343,12 @@ def judge_set(originals, ours, out):
     return said[-1] if done.returncode == 0 and said else f'the set judge failed, see {out}'
 
 
+def said_of(row):
+    """What a line of the table says, when apart."""
+    return tuple(str(row.get(k) or '') if k not in ('stock', 'ours') else canon(row.get(k) or '.')
+                 for k in TABLE if k != 'time')
+
+
 def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
@@ -350,7 +356,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
         plan_ = json.load(f)
     # a run that could not be judged is looked at again: more originals may have been flown since.
     # Its old line stays; only MATCHED and DIFFERENT count.
-    done = {canon(row['ours']) for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
+    had = read_table(table)
+    done = {canon(row['ours']) for row in had if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
     labels, marks, machines = {}, {}, {}
@@ -423,7 +430,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             out = csv.DictWriter(f, TABLE, delimiter='\t', lineterminator='\n')
             if new:
                 out.writeheader()
-            out.writerows(lines)
+            # a run nothing new can be said of gets no second line saying the same
+            said = {said_of(row) for row in had}
+            out.writerows(line for line in lines if said_of(line) not in said)
     return lines
 
 
