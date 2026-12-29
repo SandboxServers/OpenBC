@@ -1589,6 +1589,40 @@ def outside_limit(about):
     return None
 
 
+PICTURES = 55       # a drawn game below this in its middle second did not keep up
+
+
+def drawn_baseline(about):
+    """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
+    everything else is judged against: no machine stands above this one to judge it, so
+    each run shows for itself that it kept up, by its frame rate and, where its scene
+    has one, the limit for halts."""
+    if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
+            or about.get("speed") or spoiled(about):
+        return None
+    pictures = [n for game, n in (about.get("pictures") or {}).items()
+                if game != "server" and isinstance(n, (int, float))]
+    if not pictures or min(pictures) < PICTURES:
+        return None
+    reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
+    scene = str(about.get("scene", "")).split(" ")[0]
+    with open(LIMITS, encoding="utf-8") as f:
+        limit = json.load(f).get(scene, {}).get("halt_ms")
+    if not limit:
+        return reason + ", the scene has no limit for halts"
+    halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    if not halts or max(halts) > limit:
+        return None
+    return reason + f", halts up to {max(halts)} of {limit} ms"
+
+
+def untrusted(about):
+    """Why a run counts for nothing because of who flew it, None if it counts."""
+    if about.get("machine trusted") is False and not drawn_baseline(about):
+        return "flown by a machine not judged for this many fights at once"
+    return None
+
+
 def known(value):
     """Whether a fact of run.json is there: "None" is a digest of nothing."""
     return value not in (None, "") and "None" not in str(value).split()

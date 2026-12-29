@@ -31,7 +31,7 @@ AT_ONCE = 3             # requests for the game at the same time
 BOT_SEATS = 70          # fights of bots count from here: no lab, port 22600 + seat
 BOTS = 2                # of them at once, unless worker.json says otherwise
 THIRD_SEATS = 100       # a seat's second lab, for a third client: its number and this
-MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
+MOST = 32               # fights at once: the farm's labs are first_lab .. first_lab+31
 
 
 class Refused(Exception):
@@ -388,10 +388,31 @@ DEFAULTS = {"slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 
             "check_hours": 6}
 
 
+class Seats:
+    """As a semaphore, but their number can change while some are taken: what is over
+    finishes, and nothing new starts until it has."""
+
+    def __init__(self, limit):
+        self.limit, self.taken, self.free = limit, 0, threading.Condition()
+
+    def acquire(self, timeout=None):
+        with self.free:
+            if not self.free.wait_for(lambda: self.taken < self.limit, timeout):
+                return False
+            self.taken += 1
+            return True
+
+    def release(self):
+        with self.free:
+            self.taken -= 1
+            self.free.notify_all()
+
+
 class Worker(lane.WorkerLane):
     def __init__(self, folder, python=sys.executable):
         self.folder = os.path.abspath(folder)
         self.config = {**DEFAULTS, **wire.read_json(self.path("worker.json"))}
+        self.filed = self.config["slots"]
         if self.config["slots"] is None:
             self.config["slots"] = max(1, min(4, (os.cpu_count() or 4) // 4))
         self.config["slots"] = min(self.config["slots"], MOST)
@@ -945,8 +966,24 @@ class Worker(lane.WorkerLane):
         with self.counting:
             if draw not in self.air:
                 seats = self.config["drawn" if draw else "slots"]
-                self.air[draw] = threading.BoundedSemaphore(seats) if seats else None
+                self.air[draw] = Seats(seats) if seats else None
             return self.air[draw]
+
+    def reseat(self):
+        """slots in worker.json, when it is changed there: no restart is needed."""
+        wanted = (wire.read_json(self.path("worker.json"), {}) or {}).get("slots")
+        if wanted == self.filed:
+            return
+        self.filed = wanted
+        if type(wanted) is not int or not 0 < wanted <= MOST or not self.config["slots"]:
+            return
+        with self.counting:
+            self.log(f"{wanted} fights at once, was {self.config['slots']}")
+            self.config["slots"] = wanted
+            if self.air.get(False):
+                with self.air[False].free:
+                    self.air[False].limit = wanted
+                    self.air[False].free.notify_all()
 
     def ahead(self):
         """Seats made ready while the others fly: a quarter of them, one at least."""
@@ -988,6 +1025,7 @@ class Worker(lane.WorkerLane):
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
         self.check_when_due()
+        self.reseat()
         why = self.paused()
         games = [r for r in self.fights() if not r.get("bots")]
         drawn = sum(r["draw"] for r in games)

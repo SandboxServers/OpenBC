@@ -664,14 +664,14 @@ Our long exercises, up to three hours with teams and the starbase, now run alike
 
 > Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
 
-## pr 243 | open | 2026-12-29T10:44Z | Papers, please
-= Still being tested. Shots land closer to where the original has them, on every ship, and a player with an altered ship is put out, as in the original.
+## pr 243 | merged | 2026-12-29T11:36Z | Papers, please
+= Shots land closer to where the original has them, on every ship, and a player with an altered ship is put out, as in the original.
 
 Four ships got finer hull shapes last time, and the other eleven were jealous. Now all fifteen have them. The Keldon gained the most.
 
-The dockmaster checks papers now, too. If your ship isn't the stock one, you're shown the airlock, just as the original does. We held the check against about 356,000 recorded positions of stock ships, and it would have turned none of them away.
+The dockmaster checks papers now, too. If your ship isn't the stock one, you're shown the airlock, just as the original does. Phasers and tractor beam let go the moment you leave. We held the check against about 356,000 recorded positions of stock ships, and it would have turned none of them away.
 
-If you run a server: a wrong setting is now refused with a message that says which one and what's allowed. A settings file that can't be read stops the start. Before, the server shrugged and opened its doors without your password. A file that used to work may be refused now, because we no longer quietly correct odd values.
+If you run a server: a wrong setting is now refused with a message that says which one and what's allowed. A settings file that can't be read, or that you name and isn't there, stops the start. Before, the server shrugged and opened its doors without your password. A file that used to work may be refused now, because we no longer quietly correct odd values.
 
 > Ever stood still for half a minute in a starbase game with the original? It wasn't your connection. It was the game's own music script. We found the cause, but it's in the original, so it stays there.
 

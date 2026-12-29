@@ -546,6 +546,44 @@ TEST(orders_name_players_with_spaces)
     ASSERT(!bot_parse_order("", "Bot", &did, whom));
 }
 
+/* A ship short of power is short in the bot as in a player's game. The original's
+ * Sovereign with its warp core at 30 % came to speed at 1.02 to 1.05 units a second
+ * squared, three runs, against 1.6 when whole (scene ramstall); it kept its top speed. */
+static f32 quickening(f32 core, f32 *top)
+{
+    static bot_ship_t s;
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (strcmp(g_reg.ships[idx].name, "Sovereign") == 0) cls = &g_reg.ships[idx];
+    if (!cls) return -1.0f;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.st.subsystem_hp[cls->ser_list.entries[cls->ser_list.reactor_entry_idx].hp_index] *= core;
+    f32 dt = 1.0f / 60.0f, t = 0.0f, at2 = 0.0f, at6 = 0.0f;
+    bc_vec3_t aim = { 0.0f, 1000.0f, 0.0f };
+    for (int i = 0; i < 120; i++) bot_ship_steer(&s, aim, 0.0f, false, dt);
+    for (int i = 0; i < 2400; i++) {
+        bot_ship_steer(&s, aim, cls->max_speed, false, dt);
+        t += dt;
+        if (at2 <= 0.0f && s.st.speed >= 2.0f) at2 = t;
+        if (at6 <= 0.0f && s.st.speed >= 6.0f) at6 = t;
+    }
+    *top = s.st.speed;
+    return at6 > at2 ? 4.0f / (at6 - at2) : 0.0f;
+}
+
+TEST(a_starved_ship_comes_to_speed_as_a_players_does)
+{
+    ASSERT(load_ships());
+    f32 top = 0.0f;
+    f32 whole = quickening(1.0f, &top);
+    ASSERT(whole > 1.55f && whole < 1.65f);
+    f32 hurt = quickening(0.3f, &top);
+    ASSERT(hurt > 0.95f && hurt < 1.15f);
+    ASSERT(top > 7.45f);
+}
+
 /* A ship that another has been put into gets out again, engines and all. */
 TEST(a_ship_inside_another_gets_out)
 {
@@ -2110,6 +2148,7 @@ TEST_MAIN_BEGIN()
     RUN(attackers_keep_clear_of_all_ships);
     RUN(orders_name_players_with_spaces);
     RUN(a_ship_inside_another_gets_out);
+    RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
