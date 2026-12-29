@@ -68,8 +68,11 @@ class Values:
     def __init__(self, state=None):
         self.path = os.path.join(state, 'values.pickle') if state else None
         self.kept, self.changed = {}, False
-        with open(grader.__file__, 'rb') as f:
-            self.mark = hashlib.sha1(f.read()).hexdigest()
+        mark = hashlib.sha1()
+        for module in (grader, group_judge, sys.modules[__name__]):
+            with open(module.__file__, 'rb') as f:
+                mark.update(f.read())
+        self.mark = mark.hexdigest()
         if self.path:
             try:
                 with open(self.path, 'rb') as f:
@@ -87,7 +90,7 @@ class Values:
                 steps, about = grader.load(folder)
                 found = None
                 if steps and about and not grader.outside_limit(about):
-                    values = group_judge.values_of(steps, about, scenes.find(version))
+                    values = group_judge.values_of(steps, about, scenes.find(version), folder)
                     if values['the run is valid'][1] == 'yes':
                         found = values, about
             except (ValueError, KeyError, IndexError, TypeError, OSError):

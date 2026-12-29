@@ -20,7 +20,14 @@ def bare(text):
 
 
 def norm(text):
-    return ' '.join(text.split())
+    """One space for any run of them, except inside a string or a character."""
+    out, last = [], 0
+    for m in _TOKEN.finditer(text):
+        if m.group(0)[0] in '"\'':
+            out += [re.sub(r'\s+', ' ', text[last:m.start()]), m.group(0)]
+            last = m.end()
+    out.append(re.sub(r'\s+', ' ', text[last:]))
+    return ''.join(out).strip()
 
 
 def _mask(text):
@@ -89,12 +96,37 @@ def cases(name, text):
     return out
 
 
+_CONDITION = re.compile(r'\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b')
+
+
+def _conditions(marks, mask, start, end):
+    """The #if lines an item stands under, and those inside it, as a suffix of its text.
+    marks: [(where the line stood, the line)] in order."""
+    first = start + len(mask[start:end]) - len(mask[start:end].lstrip())
+    stack, inside = [], []
+    for at, line in marks:
+        word = _CONDITION.match(line).group(1)
+        if at >= end:
+            break
+        if at > first:
+            inside.append(line)
+        elif word.startswith('if'):
+            stack.append([line])
+        elif word == 'endif':
+            del stack[-1:]
+        elif stack:
+            stack[-1].append(line)
+    said = [line for level in stack for line in level] + inside
+    return ' #[%s]' % ' | '.join(said) if said else ''
+
+
 def _off(found, functions):
     """The functions as they run with telemetry off: its statements left out, a function
     there only to tell dropped, and one that only hands on merged with the one it calls, so
     that it is compared with what it was before."""
     bodies, headers, changed = {}, {}, set()
-    for name, text in functions:
+    under = {name: suffix for name, _, suffix in functions}
+    for name, text, _ in functions:
         body, cut = telemetry_off.strip(text, _mask)
         if cut:
             changed.add(name)
@@ -112,10 +144,8 @@ def _off(found, functions):
         if name in changed and telemetry_off.nothing_left(body):
             continue
         whole = headers[name] + body
-        if name in SPLIT:
-            found += cases(name, whole)
-        else:
-            found.append(('func', name, norm(whole)))
+        parts = cases(name, whole) if name in SPLIT else [('func', name, norm(whole))]
+        found += [(kind, part, said + under[name]) for kind, part, said in parts]
     return found
 
 
@@ -126,6 +156,7 @@ def items(text):
     text = bare(text)
     # preprocessor lines first: #define is an item, the rest (includes, ifs) is left out
     lines, rest = text.split('\n'), []
+    marks, length, open_ifs = [], 0, []     # where each #if line stood in the text without them
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -136,10 +167,21 @@ def items(text):
                 whole = whole[:-1] + lines[i]
             m = re.match(r'\s*#\s*define\s+(\w+)', whole)
             if m:
-                found.append(('macro', m.group(1), norm(whole)))
+                under = ' | '.join(open_ifs)
+                found.append(('macro', m.group(1), norm(whole) + (' #[%s]' % under if under else '')))
+            elif _CONDITION.match(whole):
+                word, said = _CONDITION.match(whole).group(1), norm(whole)
+                marks.append((length, said))
+                if word.startswith('if'):
+                    open_ifs.append(said)
+                elif word == 'endif':
+                    del open_ifs[-1:]
+                elif open_ifs:
+                    open_ifs[-1] += ' ' + said
             rest.append('')
         else:
             rest.append(line)
+        length += len(rest[-1]) + 1
         i += 1
     text = '\n'.join(rest)
     mask = _mask(text)
@@ -167,10 +209,11 @@ def items(text):
                     before = head.split('(')[0]
                     names = _NAME.findall(before)
                     named = names[-1] if names else '?'
-                    functions.append((named, text[start:at + 1]))
+                    functions.append((named, text[start:at + 1], _conditions(marks, mask, start, at + 1)))
                     start = at + 1
         elif depth == 0:        # ';' ends a declaration or a prototype
             body = norm(text[start:at + 1])
+            under = _conditions(marks, mask, start, at + 1)
             start = at + 1
             if body in (';', ''):
                 continue
@@ -179,7 +222,7 @@ def items(text):
                 continue
             if '(' in plain and '=' not in plain and not body.startswith('typedef'):
                 continue        # a prototype changes nothing a body does not
-            found.append(('type' if _is_type(body) else 'decl', _declared(body), body))
+            found.append(('type' if _is_type(body) else 'decl', _declared(body), body + under))
     tail = norm(text[start:])
     if tail:
         found.append(('decl', 'unread tail', tail))
