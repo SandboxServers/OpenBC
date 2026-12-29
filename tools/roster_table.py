@@ -21,6 +21,10 @@ NAMES = ["akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey", "
 # What may lie between the two before it counts: the logs round, and a shield recharges
 # between the ticks two games read it at.
 SLACK = {"hull": 0.5, "part": 0.5, "shield": 1.5}
+# Where more may lie between them, and why. (scene, step, reading): slack.
+# roster4 step 6: what a held phaser still owes at its release follows the frame rate,
+# three 0.39 steps of the Sovereign's hull (check BEAM-03). The hull is its part 0.0.
+EXPLAINED = {("roster4", 6, "Alpha hull"): 1.2, ("roster4", 6, "Alpha part 0.0"): 1.2}
 
 
 def number(text):
@@ -94,7 +98,7 @@ def differing(original, ours, block):
             g = [m[key] for m in mine if key in m]
             if len(o) < len(theirs) or len(g) < len(mine):
                 continue
-            slack = SLACK[key.split()[1]]
+            slack = EXPLAINED.get((original[0]["scene"], i, key), SLACK[key.split()[1]])
             beyond = max(sum(x < min(o) - slack for x in g), sum(x > max(o) + slack for x in g))
             if 4 * beyond >= 3 * len(g):
                 found[i, key] = (o, g)
