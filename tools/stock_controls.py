@@ -796,6 +796,8 @@ def run(a):
                 print(f"OUTSIDE ITS LIMIT: {why}")
             if not about["kept up"]:
                 print(f"TOO SLOW for speed {about['speed']}: {slow or 'no game could be judged'}")
+        if stock_lab.STARTS:    # what repeats the run, see stock_lab.clock_start
+            about["game start ms"] = stock_lab.STARTS
         with open(path("run.json"), "w", encoding="utf-8") as f:
             json.dump(about, f, indent=1)
         if stopped:

@@ -419,6 +419,85 @@ def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
             and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
 
 
+SHIPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
+                     "vanilla-1.1", "ships")
+
+
+def station_reach():
+    """How far the corner of a filled cell of the starbase's hull is from its origin."""
+    import math
+    with open(os.path.join(SHIPS, "fedstarbase", "hull.json"), encoding="utf-8") as f:
+        hull = json.load(f)
+    low, cells, bits = hull["low"], hull["cells"], bytes.fromhex("".join(hull["filled"]))
+    size = [(hull["high"][i] - low[i]) / cells[i] for i in range(3)]
+    far = 0.0
+    for cell in range(cells[0] * cells[1] * cells[2]):
+        if bits[cell // 8] >> (cell % 8) & 1:
+            at = (cell % cells[0], cell // cells[0] % cells[1], cell // cells[0] // cells[1])
+            far = max(far, math.hypot(*(max(abs(low[i] + at[i] * size[i]),
+                                            abs(low[i] + (at[i] + 1) * size[i]))
+                                        for i in range(3))))
+    return far
+
+
+def widest_ship():
+    widest = 0.0
+    for name in os.listdir(SHIPS):
+        with open(os.path.join(SHIPS, name, "ship.json"), encoding="utf-8") as f:
+            ship = json.load(f)
+        if name != "fedstarbase":
+            widest = max(widest, ship.get("radius", 0.0))
+    return widest
+
+
+def captains_start_clear_of_the_starbase():
+    """Beyond all of the station's hull and a ship's radius, apart from each other, wherever
+    it stands, and about the newest place a client has said."""
+    import math
+    import random
+    chance, clear = random.Random(3), station_reach() + widest_ship()
+    if long_run.STATION_CLEAR < clear + 5:
+        return False
+    for siege in (False, True):
+        for _ in range(50):
+            station = tuple(chance.uniform(-390, 390) for _ in range(3))
+            places = [long_run.station_start(station, i, siege, chance) for i in range(8)]
+            if any(math.dist(station, p) < clear for p in places):
+                return False
+            if not siege and any(math.dist(p, q) < 30 for i, p in enumerate(places)
+                                 for q in places[i + 1:]):
+                return False
+    with tempfile.TemporaryDirectory() as folder:
+        log = os.path.join(folder, "watcher.log")
+        with open(log, "w", encoding="utf-8") as f:
+            for at in ("100", "-200"):      # it stands elsewhere after a restart
+                f.write("\t".join(["1", "1", "ship", "Starbase", "5", "3", at, "0", "0",
+                                   "0"]) + "\n")
+        return long_run.base_seen(log) == (-200.0, 0.0, 0.0)
+
+
+def a_break_in_the_wait_for_a_held_watcher_still_closes():
+    """Ctrl+C while a hung watcher is kept ends the wait; all is closed all the same."""
+    closed = []
+
+    class Held:
+        def leave(self):
+            closed.append("held")
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    sleep, long_run.time.sleep = long_run.time.sleep, interrupt
+    try:
+        long_run.end_run(Held(), long_run.time.time() + 60, "no such file",
+                         [lambda: closed.append("server")])
+    except KeyboardInterrupt:
+        return closed == ["held", "server"]
+    finally:
+        long_run.time.sleep = sleep
+    return False
+
+
 def a_change_of_sides_is_seen():
     def row(t, *fields):
         return "\t".join(["1", str(t), *fields])
@@ -512,7 +591,11 @@ def main():
             ("a new tow target and an early score are seen",
              a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
+            ("captains start clear of the starbase",
+             captains_start_clear_of_the_starbase()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a break in the wait for a held watcher closes all",
+             a_break_in_the_wait_for_a_held_watcher_still_closes()),
             ("a siege fires all it has, and no limit is -1",
              a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),

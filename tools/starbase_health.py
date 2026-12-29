@@ -10,6 +10,7 @@ original run read. Where a screen listed no Starbase at the step's end (it is go
 the round is over) the run has no figure there and is counted as such.
 """
 import os
+import re
 import sys
 
 import stock_controls as grader
@@ -42,8 +43,14 @@ def at_end(found, ended):
 def read(folder):
     """[(step's order, {screen: (hull, shields) or None})] of one run."""
     steps, _ = grader.load(folder)
-    logs = {s: rows(path) for s in SCREENS
-            if os.path.exists(path := os.path.join(folder, s + ".log"))}
+    logs = {}
+    for screen in SCREENS:
+        # A player who leaves and comes again goes on in beta2.log, then beta3.log.
+        files = [f for f in os.listdir(folder)
+                 if re.fullmatch(screen + r"\d*\.log", f)]
+        if files:
+            logs[screen] = sorted((row for f in files for row in rows(os.path.join(folder, f))),
+                                  key=lambda row: row[0])
     out = []
     for step in steps:
         here = {}

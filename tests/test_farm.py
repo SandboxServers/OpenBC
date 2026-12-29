@@ -1218,6 +1218,23 @@ def test_small_machine_flies_fast():
             assert not r.farm.poll("kitchen", said)["jobs"], "nothing beside it, drawn either"
 
 
+def test_no_seat_by_caps_or_pause_is_told():
+    """A job only kept from flying by a cap of 0, or by a machine that says it is paused,
+    says so."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        assert not r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {"paused": "cannot fly: no game"}
+        assert "paused" in r.farm.stuck(record)
+        r.farm.machines["kitchen"]["info"] = {}
+        wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 0}})
+        assert "caps.json" in r.farm.stuck(record)
+
+
 def test_stuck_jobs_are_told():
     """A job no machine will take says why: in the status, and to whoever hands it in. A
     wish for a system is one such reason, and full seats are none."""
@@ -1253,6 +1270,25 @@ def test_renewal_names_the_system():
     assert [x["system"] for x in renew.wanted({"jobs": [{**job, "system": "Windows-10-"}]})] \
         == ["Windows-10-"] * 2
     assert renew.wanted({"jobs": [job]})[0]["system"] is None
+
+
+def test_renewal_draws_starts():
+    """A scene named for drawn clock starts flies the built helper, the others theirs."""
+    job = {"speed": 1, "drawn": False, "ours": 1, "originals": 1,
+           "fly with": {"helper": "had"}}
+    runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
+                        {"mates"})
+    assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
+        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+
+
+def test_dry_run_names_each_helper():
+    """A dry run says which helper a scene flies, and where the farm lacks it."""
+    job = {"scene": "ram", "fly with": {"helper": "had"}}
+    assert renew.helper_line(job, set(), lambda mark: True) == "had, which the farm has"
+    assert "NOT ON THE FARM" in renew.helper_line(job, set(), lambda mark: False)
+    assert renew.helper_line(job, {"ram"}, lambda mark: True).startswith("the built one")
+    assert renew.helper_line({"scene": "mates", "fly with": {}}, set(), None) == "the built one"
 
 
 def test_desktop_script_order():

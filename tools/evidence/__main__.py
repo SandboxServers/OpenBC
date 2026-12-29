@@ -40,6 +40,18 @@ def on_disk(entry):
     return f"; {entry['on disk']} runs of ours on disk would hold" if entry['on disk'] else ''
 
 
+def like_builds(judge, areas_, ships):
+    """like(label, build): whether a run of ours so labelled is as good as one of build. The
+    build itself always is; another only where the job's checks say which code they judge
+    (a scene added by hand has none)."""
+    def like(label, build):
+        commit = judge.builds.resolve(label)[0]
+        if commit and commit == judge.git.commit(build):
+            return True
+        return bool(commit and areas_) and judge.against(commit, areas_, ships)[0] != 'old'
+    return like
+
+
 def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
     """Where MANY runs of ours of builds as good as the one just renewed are on file, the
     set judge is asked too, about how often each thing comes (group_judge.py's runs hold
@@ -53,13 +65,18 @@ def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
         judge = verdicts.Judge(git, records, built[-1], recorded)
         areas_ = sorted({a for c in records.checks if c['id'] in job.get('checks', ()) for a in verdicts.judged_areas(c)})
 
-        def like(label, build):
-            commit = judge.builds.resolve(label)[0]
-            return bool(commit and areas_) and judge.against(commit, areas_, job.get('ships'))[0] != 'old'
-        folders = [recorded.path(n) for n, r in recorded.runs.items()
-                   if r['server'] == 'ours' and r['scene'] == job['version']]
-        folders += [r['ours'] for r in rows if r['scene'] == job['version'] and r.get('ours')]
-        originals, ours = rounds.set_of(job, built[-1], [f for f in folders if f], like, lab_of)
+        like = like_builds(judge, areas_, job.get('ships'))
+        fresh = [top for top, _, files in os.walk(folder) if 'run.json' in files]
+        older = [recorded.path(n) for n, r in recorded.runs.items()
+                 if r['server'] == 'ours' and r['scene'] == job['version']]
+        older += [r['ours'] for r in rows if r['scene'] == job['version'] and r.get('ours')]
+        # a round that asked for a set of its own is judged by its own runs alone: older ones
+        # are not pooled with it, or they would be tested a second time
+        alone = job.get('ours', 0) >= rounds.MANY
+        originals, ours = rounds.set_of(job, built[-1], fresh, [] if alone else [f for f in older if f], like, lab_of)
+        if alone and len(ours) < rounds.MANY:
+            yield (f"set {job['version']}: not asked, {len(ours)} runs of this round count "
+                   f"and {rounds.MANY} are needed")
         if len(originals) >= rounds.PAIRS and len(ours) >= rounds.MANY:
             name = job['version'].partition(' ')[0]
             yield f"set {job['version']}: {rounds.judge_set(originals, ours, os.path.join(folder, f'set-{name}.txt'))}"
