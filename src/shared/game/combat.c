@@ -1154,6 +1154,7 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
                       ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
                       : BC_CLOAK_TRANSITION_TIME;
     ship->cloak_state = BC_CLOAK_CLOAKING;
+    ship->cloak_began = true;
 
     /* The shields stop at once: the original switches them off as the cloak starts, and
      * its ShieldDelay holds back the cloaking itself. They keep their charge. */
@@ -1168,6 +1169,7 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 
 bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
+    ship->cloak_began = false;
     if (ship->cloak_state != BC_CLOAK_DECLOAKED) return bc_cloak_start(ship, cls);
     if (!ship->alive || !cls->can_cloak || bc_cloak_disabled(ship, cls)) return false;
     ship->cloak_pending = true;
@@ -1189,6 +1191,13 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
     TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
         TEL_N("timer", ship->cloak_timer), TEL_S("why", "stop"));
     return true;
+}
+
+bool bc_cloak_cancel(bc_ship_state_t *ship)
+{
+    bc_cloak_stop(ship);
+    ship->cloak_waiting = false;
+    return ship->cloak_began;
 }
 
 /* Bug 9: on DECLOAKING->DECLOAKED, reset any 0 HP facing to 1.0 */

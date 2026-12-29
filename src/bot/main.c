@@ -96,6 +96,7 @@ static bot_orders_t g_order;
 static long         g_order_done;    /* the number of the last one carried out */
 static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
+static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
 static int                g_seed = 1;
 static f32                g_rate = 1.0f;
@@ -471,8 +472,8 @@ static void spawn(bot_t *b, u32 now)
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
     LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f), player %d",
-             b->net.name, cls->name, (unsigned)id, (double)b->start.x,
-             (double)b->start.y, (double)b->start.z, b->net.slot);
+             b->net.name, cls->name, (unsigned)id, (double)start.x,
+             (double)start.y, (double)start.z, b->net.slot);
 }
 
 static void emit(void *ctx, const u8 *msg, int len)
@@ -849,6 +850,8 @@ static void usage(void)
         "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
         "                       fly and what to do with their ship. Implies attack\n"
         "  --rate X             How often they do something of choice (default 1)\n"
+        "  --finish             With --mind: stay on a target until it is down, unless\n"
+        "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
@@ -932,6 +935,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
         bool ok = val != NULL;
@@ -1057,6 +1061,7 @@ int main(int argc, char **argv)
             u32 seed = (u32)g_seed + (u32)i * 7919u;
             for (const char *p = b->net.name; *p; p++) seed = seed * 31u + (u8)*p;
             bot_mind_init(&b->mind, seed, g_rate);
+            b->mind.finishes = g_finish;
             b->ship.behavior = BOT_ATTACK;
             b->ship.weapons = b->ship.weapons ? b->ship.weapons | BOT_PULSES : 0;
         } else if (g_deck) {

@@ -3,6 +3,21 @@
  * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's
  * part itself, started with "--as-game" and the like. */
 #include "test_util.h"
+#include "../tools/steady_clock/game_start.h"
+
+TEST(a_start_is_taken_only_within_its_bounds)
+{
+    ASSERT_EQ_INT(openbc_game_start(NULL), 60000);
+    ASSERT_EQ_INT(openbc_game_start(""), 60000);
+    ASSERT_EQ_INT(openbc_game_start("60000"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("412345"), 412345);
+    ASSERT_EQ_INT(openbc_game_start("600000"), 600000);
+    ASSERT_EQ_INT(openbc_game_start("59999"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("600001"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("99999999999999999999"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("-90000"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("90000ms"), 60000);
+}
 
 #ifndef _WIN32
 TEST(launcher_is_for_windows_only)
@@ -11,6 +26,7 @@ TEST(launcher_is_for_windows_only)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_start_is_taken_only_within_its_bounds);
     RUN(launcher_is_for_windows_only);
 TEST_MAIN_END()
 #else
@@ -46,6 +62,16 @@ static int as_game(void)
     if (!half_second(GetTickCount() - tick) || !half_second(timeGetTime() - time) ||
         !half_second(counter_ms() - counter)) return 99;
     return fresh;
+}
+
+/* 0 if every clock begins at about OPENBC_GAME_START */
+static int as_late_game(void)
+{
+    double at = atof(getenv("OPENBC_GAME_START"));
+    double clocks[3] = { GetTickCount(), timeGetTime(), counter_ms() };
+    for (int i = 0; i < 3; i++)
+        if (clocks[i] < at || clocks[i] >= at + 15000.0) return i + 1;
+    return 0;
 }
 
 /* Opens the game's port and talks to itself there, and says which one it really was */
@@ -226,6 +252,18 @@ TEST(clocks_start_near_zero_and_keep_time)
     ASSERT_EQ_INT(launch("", "--as-game"), TICK | TIME | COUNTER);
 }
 
+TEST(a_game_can_be_given_another_start)
+{
+    SetEnvironmentVariableA("OPENBC_GAME_START", "412345");
+    int result = launch("", "--as-late-game");
+    SetEnvironmentVariableA("OPENBC_GAME_START", NULL);
+    ASSERT_EQ_INT(result, 0);
+    SetEnvironmentVariableA("OPENBC_GAME_START", "700000");     /* too late: as none */
+    result = launch("", "--as-game");
+    SetEnvironmentVariableA("OPENBC_GAME_START", NULL);
+    ASSERT_EQ_INT(result, TICK | TIME | COUNTER);
+}
+
 TEST(performance_counter_can_be_left_alone)
 {
     int fresh = launch("--keep-qpc", "--as-game");
@@ -281,10 +319,13 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
     if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
+    if (argc == 2 && strcmp(argv[1], "--as-late-game") == 0) return as_late_game();
     if (argc == 2 && strcmp(argv[1], "--as-server") == 0) return as_server();
     if (argc == 3 && strcmp(argv[1], "--exit-with") == 0)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
+    RUN(a_start_is_taken_only_within_its_bounds);
     RUN(clocks_start_near_zero_and_keep_time);
+    RUN(a_game_can_be_given_another_start);
     RUN(performance_counter_can_be_left_alone);
     RUN(all_clocks_can_be_left_alone);
     RUN(game_options_and_exit_code_pass_through);

@@ -275,7 +275,9 @@ and the queue.
     python tools/farm/farm.py status --state S
 
 A queued job that no joined machine will take says why: `submit` and `pool` warn of it,
-`status` counts such jobs by owner and reason, and mission control shows them. `--system
+`status` counts such jobs by owner and reason, and mission control shows them.
+The warning comes only while the scheduler runs; with none, look at `status` after one has
+started. `--system
 Windows-10` (`FARM_SYSTEM` for `pool`) keeps jobs to machines whose system begins so
 (`Windows-11`, `Windows-2022Server`, `Linux`), for runs that are only compared with
 originals of the same kind.
@@ -304,6 +306,15 @@ pilot says so, `--new-pilot` or `OPENBC_NEW_PILOT=1`, and its runs belong in no 
 
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
+
+## Where a game's clock begins
+
+Every game's clock begins at 60000 ms, so games draw much the same random numbers, lab
+clients' connect keys among them. A file `data/start.draw` among the programs has each
+game started at a place of its own, from 60000 to 600000 ms, and run.json keeps them under
+`game start ms`; written into that file, that record repeats a run. `OPENBC_GAME_START`
+names one start for every game. The helper (`openbc-clock.dll`) has to be of a commit
+that knows the variable. `renew.py --starts mates` flies those scenes so.
 
 ## Fights of bots only
 

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Tests of the runner of the original game, with no game: what a half-written file of
 the pilot's gives, and that closing ends the game whatever goes wrong."""
+import json
 import os
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import stock_lab                                                  # noqa: E402
 from stock_lab import StockGame, hold, start_with_us, set_options  # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
@@ -252,6 +254,27 @@ def failed_restore_frees_the_folder(folder):
     return free(g.folder)
 
 
+def clock_starts(folder):
+    """No start unless one is asked for; drawn ones are each game's own, within the
+    helper's bounds, and are flown again from what was recorded."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    os.environ.pop("OPENBC_GAME_START", None)
+    stock_lab.STARTS.clear()
+    if stock_lab.clock_start(launcher, "Host") is not None or stock_lab.STARTS:
+        return False
+    os.mkdir(os.path.join(folder, "data"))
+    asked = os.path.join(folder, "data", "start.draw")
+    open(asked, "w").close()
+    drawn = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    record = {k: list(v) for k, v in stock_lab.STARTS.items()}
+    with open(asked, "w", encoding="utf-8") as f:
+        json.dump(record, f)
+    stock_lab.STARTS.clear()
+    again = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    return again == drawn and len(set(drawn)) > 1 \
+        and all(60000 <= x <= 600000 for x in drawn)
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
@@ -261,7 +284,8 @@ def main():
              ("failed starts leave no handle", failed_starts_leave_no_handle),
              ("settings go back exactly", put_back_is_exact),
              ("a failed restore frees the folder", failed_restore_frees_the_folder),
-             ("a killed runner takes its game along", ends_with_its_runner)]
+             ("a killed runner takes its game along", ends_with_its_runner),
+             ("a game's clock start is drawn and repeated", clock_starts)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

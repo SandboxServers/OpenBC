@@ -2055,6 +2055,59 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
 #undef GOES_FOR
 }
 
+/* A captain who finishes a target leaves it only when it hides, keeps out of reach
+ * while another is near, or another is nearly down beside him. */
+TEST(a_captain_finishes_a_target_before_the_next)
+{
+    ASSERT(load_ships());
+    for (int finishes = 0; finishes < 2; finishes++) {
+        int left = 0;
+        for (u32 seed = 1; seed <= 10; seed++) {
+            bot_ship_t *s = galaxy_at(0, 0, 0);
+            bot_mind_t mind;
+            bot_mind_init(&mind, seed, 3.0f);
+            mind.finishes = finishes != 0;
+            bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+            bot_contact_t c[3];
+            memset(c, 0, sizeof(c));
+            for (int i = 0; i < 3; i++) {
+                c[i].ship.object_id = bc_make_ship_id(i + 1);
+                c[i].ship.cls = s->cls;
+                c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+                c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+                c[i].hull = c[i].shields = 1.0f;
+                c[i].enemy = true;
+            }
+            said_t said = { 0, 0, 0 };
+            i32 first = 0;
+#define TICK(y0, y1, y2) \
+    (s->st.pos = (bc_vec3_t){ 0, 0, 0 }, c[0].ship.pos = (bc_vec3_t){ 0, (y0), 0 }, \
+     c[1].ship.pos = (bc_vec3_t){ 0, (y1), 0 }, c[2].ship.pos = (bc_vec3_t){ (y2), 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, c, 3, 0.1f, hear, &said)->ship.object_id)
+            first = TICK(50.0f, -50.0f, 60.0f);
+            for (int t = 0; t < 3000; t++)          /* five minutes */
+                left += TICK(50.0f, -50.0f, 60.0f) != first;
+            if (!finishes) continue;
+            ASSERT(left == 0);
+            int at = 0, other;
+            while (c[at].ship.object_id != first) at++;
+            other = (at + 1) % 3;
+            c[other].hull = 0.1f;                   /* nearly down, beside him */
+            c[other].shields = 0.0f;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != first);
+            c[other].hull = c[other].shields = 1.0f;
+            i32 next = mind.target_id;
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = c[i].ship.object_id == next;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != next);         /* out of sight */
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = false;
+        }
+        ASSERT(finishes ? left == 0 : left > 0);
+    }
+#undef TICK
+}
+
 /* A bot's cloak draws its power as a player's does. */
 TEST(a_bots_cloak_costs_it_power)
 {
@@ -2346,6 +2399,42 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
     ASSERT(bc_ship_sensor_range(&s->st, s->cls) < whole);
 }
 
+/* The Starbase reaches 240 below its origin, far past where two ships of its size
+ * would touch: a search for a clear place that began nearer left a start out there
+ * where it was. */
+TEST(a_start_far_out_on_a_station_is_moved_off_it)
+{
+    static const char *const names[] = { "Shuttle", "Warbird" };    /* least and most */
+    static const bc_vec3_t ways[] = { { 0, 0, -1000 }, { 0, 0, 1000 }, { 1000, 0, 0 },
+                                      { -1000, 0, 0 }, { 0, 1000, 0 }, { 0, -1000, 0 } };
+
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_hull_pose_t pose = { station, base.pos, base.fwd, base.up };
+
+    f32 farthest = 0.0f;
+    for (int n = 0; n < 2; n++) {
+        const bc_ship_class_t *cls = ship_named(names[n]);
+        ASSERT(cls != NULL);
+        f32 reach = bot_hull_reach(cls);
+        for (int way = 0; way < 6; way++) {
+            bc_vec3_t cell, point;          /* the outermost of the hull that way */
+            bc_hull_nearest(&pose, ways[way], &cell);
+            farthest = fmaxf(farthest, bc_vec3_len(cell));
+            bc_vec3_t at = bot_start_clear(cell, reach, &base, 1);
+            ASSERT(bc_hull_nearest(&pose, at, &point) >= reach);
+        }
+    }
+    ASSERT(farthest > 200.0f);
+}
+
 /* In a new round a station is somewhere else, and may be where a bot was told to
  * appear: it died of that again and again, all round. */
 TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
@@ -2427,6 +2516,7 @@ TEST_MAIN_BEGIN()
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
+    RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
@@ -2446,6 +2536,7 @@ TEST_MAIN_BEGIN()
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_finishes_a_target_before_the_next);
     RUN(orders_fly_turn_switch_and_fire_as_told);
     RUN(orders_aim_at_a_pod_or_nacelle);
     RUN(orders_go_on_looking_for_the_nearest);

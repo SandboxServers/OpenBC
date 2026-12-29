@@ -696,6 +696,7 @@ def unseen(folder, views, there, bot=False, kinds=None):
             if why:
                 out.append(why)
         # Every player's ship that lived has to be in the record, not only some ship.
+        # Every step is told: a gap early on must not hide a ship missing later.
         for i, step in enumerate(steps if not track else []):
             if not (name == "server" or name.capitalize() in there[i]):
                 continue
@@ -712,7 +713,6 @@ def unseen(folder, views, there, bot=False, kinds=None):
                            for found in v.ships.values() for s in found)
                 out.append(f"{', '.join(gone)}'s ship is not in the record of {name} in "
                            f"step {i + 1}{'' if rows else ', nor any ship'} of {folder}")
-                break
         if old:
             if not track:
                 kept[name] = said

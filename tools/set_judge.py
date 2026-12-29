@@ -2,7 +2,7 @@
 """Ours against the original, one scene, as two sets of runs.
 
     python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
-                             [--first OUR_RUN...]
+                             [--first RUN_OF_THE_FIRST_SET...]
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -11,8 +11,9 @@ over the whole set it is also asked how often: of every event, and of every numb
 originals fall into two clear groups (Fisher's exact test, both counts written out).
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
 many readings a few fall under it by chance. A second
-set is new runs of ours: with --first naming the first ones, one that holds any of them is
-NO COMPARISON. Else, where the original itself does both
+set is new runs of ours: with --first naming the first set's runs, both sides, one whose ours holds any of
+its ours is NO COMPARISON. The originals may be the same ones; how many are is said, since
+an odd one among them weighs in both sets. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
 Whether a client at alert 0 tells the others that its shields went down goes by the
@@ -175,13 +176,34 @@ def unlike(originals, ours):
     return None
 
 
+def identities(folder):
+    """What one recording is, wherever it lies: its folder and its content."""
+    return {os.path.normcase(os.path.realpath(folder)), grader.recording(folder)} - {None}
+
+
 def repeated(first, ours):
     """Why ours are no second set beside the first set of ours, None if they are one. A set
-    that only grew repeats nothing: it has to hold up on recordings the first did not."""
-    same = first and grader.twice(list(first) + list(ours))
-    if same and same[0] in first and same[1] in ours:
-        return f"not a second set, it holds a run of the first: {same[0]} | {same[1]}"
+    that only grew repeats nothing: it has to hold up on recordings the first did not.
+    Each run of ours is held against each of the first: a run twice within one set says
+    nothing of whether another is in both."""
+    before = {}
+    for folder in first:
+        before.update(dict.fromkeys(identities(folder), folder))
+    for folder in ours:
+        for key in identities(folder):
+            if key in before:
+                return f"not a second set, it holds a run of the first: {before[key]} | {folder}"
     return None
+
+
+def shared(first, originals):
+    """What the verdict says of the originals the two sets share."""
+    theirs = [f for f in first if grader.load(f)[1].get("server") == "stock"]
+    if not theirs:
+        return "how many originals the first set shares is not known: none of its own named"
+    before = set().union(*map(identities, theirs))
+    return (f"{sum(bool(identities(f) & before) for f in originals)} of the {len(originals)} "
+            f"originals were in the first set too, which had {len(theirs)}")
 
 
 def mixed_machines(scene, theirs, ours):
@@ -234,7 +256,8 @@ def main():
     for line in open_:
         print(f"undecided by how often: {line}")
     print(f"{word}: {len(originals)} originals, {len(ours)} ours, "
-          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items()))
+          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items())
+          + (f"; {shared(first, originals)}" if first else ""))
 
 
 if __name__ == "__main__":
