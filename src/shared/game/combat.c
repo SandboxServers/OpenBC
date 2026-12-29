@@ -588,7 +588,7 @@ static f32 lose_health(f32 *hp, f32 damage)
 
 /* A ship is lost with its hull or its first critical system. Its weapon groups
  * go with it: that is why stock showed all of them at zero after every kill. */
-static void check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
+void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
@@ -718,7 +718,7 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 hull_hp = target->hull_hp;
     left += lose_health(&hull_hp, damage);
     bc_ship_set_hull_hp(target, cls, hull_hp);
-    check_lost(target, cls);
+    bc_combat_check_lost(target, cls);
     return left;
 }
 
@@ -733,7 +733,7 @@ bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (!open || hull <= 0.0f || !ship->alive) return false;
 
     bc_ship_set_hull_hp(ship, cls, ship->hull_hp - hull);
-    check_lost(ship, cls);
+    bc_combat_check_lost(ship, cls);
     return true;
 }
 
