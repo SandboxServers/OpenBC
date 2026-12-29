@@ -29,6 +29,6 @@ Three pairs (roster p1 to p3 against r3 to r5 of the original): every client is 
 ## What changed since
 
 - c7d3d8c Server: a changed multiplayer script is refused like any other file (JOIN-20)
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
 - 2ee18d5 Second review of #228: no packet that cannot be read in the log, bans outlive a failed lookup, tests and tools clean up after an interrupt
 - e0e4c86 Who did damage and then left is still credited when the ship dies
-- 50fcd98 Third review of #228: a ban's name not found is looked up again, long passwords are kept whole, a round over just before a step

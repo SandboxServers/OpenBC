@@ -27,8 +27,8 @@ The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-0
 
 ## What changed since
 
-- 623a08e Name the right-hand engines as the game does: Star Impulse, Star Warp
 - 0fb96c0 Hits, engines, bots and joining as in the original, with the runs that show it
 - 4752018 Remove a wreck that keeps others from seeing the next ship right
 - --keep-wrecks leaves it
 - 0af0f25 Wreck trial: a removal once begun reaches a viewer who had no room for it
+- 2bc7627 Wreck trial: owed removals outlive the next loss, late checks still send them, and they never take a creation's place or number

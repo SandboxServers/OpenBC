@@ -63,6 +63,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |
 | src/shared/game/world.c | todo | | planets and nebulae acting on ships |
 | src/shared/json/json_parse.c | none | parsing; its callers tell of failures | |
+| src/shared/text/nearest.c | none | pure arithmetic on a mistyped option | |
 | src/shared/protocol/buffer.c | todo | | reads past the end |
 | src/shared/protocol/cipher.c | none | pure arithmetic | |
 | src/shared/protocol/client_transport.c | todo | | the test clients' side |

@@ -108,6 +108,9 @@ class Alarms(unittest.TestCase):
             snap['flights']['queues'][0]['where'] = where
             snap['flights']['queues'][0]['jobs'][0].update(elapsed=2000)
             self.assertEqual(any(k.startswith('stuck:') for k in keys(snap)), found, (where, old))
+            self.assertNotIn('nothing-ends', keys(snap))
+            snap['flights']['recent'][0]['end'] = NOW - 1500
+            self.assertEqual('nothing-ends' in keys(snap), found, (where, old))
 
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))

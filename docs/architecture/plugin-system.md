@@ -52,7 +52,8 @@ Engine startup:
   2. Resolve DLL paths
   3. For each module (in config order):
      a. LoadLibrary / dlopen
-     b. Lookup "obc_module_load" symbol
+     b. Lookup the "obc_module_load" symbol (exported as obc_module_load_2: a module
+        built before the ship structures last changed is refused)
      c. Call obc_module_load(api, self)
      d. If it returns nonzero, log error and abort
 
@@ -110,7 +111,7 @@ The `obc_engine_api_t` struct has an `api_version` field. Modules check this on 
 
 ```c
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) {
+    if (api->api_version < OBC_API_VERSION) {
         return -1;  // Incompatible engine version
     }
     // ... register handlers ...

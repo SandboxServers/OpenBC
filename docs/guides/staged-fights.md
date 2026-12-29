@@ -11,6 +11,20 @@ should do is worked out in the script from the ship data, apart from the server'
 code. `results.tsv` has a line for every check; each fight's folder has its logs
 and the tracks `compare_tracks.py` reads.
 
+### How a captain flies and fires (`--mind`)
+
+It flies about as fast as people do. For each manoeuvre it draws a place among five players
+of two recorded games, and takes the speed they had there: by the way it goes past its
+target, and near or far. Standing still is a manoeuvre of its own.
+
+It fires torpedoes where the game's own pilot would: only with the point aimed at, carried
+on for the torpedo's flight, within 10 degrees of a tube. Its attack run turns to where the
+torpedo would meet the target. Pulse weapons lead the target as the original does.
+
+Against captains before this, in bot fights: about as many torpedo hits a minute, a larger
+share of those fired, and captains harder to kill. A bot with `--orders` or a behaviour of its
+own is not changed.
+
 ## With the original game (Windows)
 
     python tools/staged_fights.py --bin build-win --out fights/ --stock LAB \

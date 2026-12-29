@@ -71,7 +71,7 @@ void bot_mind_new_ship(bot_mind_t *m)
     m->look_sec = 0.0f;
     m->range = 70.0f;
     m->powered = false;
-    m->throttle = 1.0f;
+    m->pace = 0.5f;
     m->shields_were = 6.0f;
     memset(m->known, 0, sizeof(m->known));
     m->known_next = 0;
@@ -378,8 +378,7 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     if (!over) return;
 
     m->range = some(m, 35.0f, 130.0f);
-    m->throttle = some(m, 0.15f, 1.3f);      /* over 1: flat out, as most of the time */
-    if (m->throttle > 1.0f) m->throttle = 1.0f;
+    m->pace = some(m, 0.0f, 1.0f);
     if (m->move == MOVE_RUN && dist < 35.0f) {
         begin(m, MOVE_PASS, some(m, 3.0f, 6.0f));
     } else if (s->cls->can_cloak && dist > 40.0f && bot_mind_roll(m, 6) == 0) {
@@ -394,24 +393,53 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     m->side = across(m, way);
 }
 
+/* How fast people fly while under way, as a part of their ship's top speed: the
+ * eighths of five players (a recorded battle of three, a game of two against
+ * captains), by where their way led past the nearest other ship. Standing still
+ * is a move of its own, MOVE_HOLD. */
+typedef enum { TOWARDS_FAR, TOWARDS_NEAR, ACROSS, AWAY } bot_way_t;
+
+static f32 share_of_speed(bot_way_t way, f32 pace)
+{
+    static const f32 share[4][9] = {
+        { 0.11f, 0.54f, 0.78f, 0.91f, 0.99f, 1.0f, 1.0f, 1.0f, 1.0f },
+        { 0.10f, 0.67f, 0.89f, 0.96f, 0.99f, 1.0f, 1.0f, 1.0f, 1.0f },
+        { 0.10f, 0.53f, 0.80f, 0.91f, 0.98f, 1.0f, 1.0f, 1.0f, 1.0f },
+        { 0.10f, 0.62f, 0.86f, 0.97f, 1.00f, 1.0f, 1.0f, 1.0f, 1.0f },
+    };
+    f32 at = fminf(fmaxf(pace, 0.0f), 1.0f) * 8.0f;
+    int k = at >= 8.0f ? 7 : (int)at;
+    return share[way][k] + (share[way][k + 1] - share[way][k]) * (at - (f32)k);
+}
+
+#define NEAR_RANGE     60.0f
+#define TOWARDS_COS    0.342f      /* 70 degrees */
+
 static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
                 const bot_contact_t *target, f32 dt)
 {
     bc_vec3_t to = bc_vec3_sub(target->ship.pos, s->st.pos);
     f32 dist = bc_vec3_len(to);
     bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
-    f32 full = s->cls->max_speed * m->throttle;
+    f32 ahead = bc_vec3_dot(s->st.fwd, way);
+    bot_way_t going = ahead >= TOWARDS_COS ? (dist > NEAR_RANGE ? TOWARDS_FAR
+                                                              : TOWARDS_NEAR)
+                    : ahead >= -TOWARDS_COS ? ACROSS : AWAY;
+    f32 full = s->cls->max_speed * share_of_speed(going, m->pace);
     bc_vec3_t head = way;                 /* where to point */
     f32 wanted = full;
     bc_vec3_t up = s->st.up;              /* and which way up */
     bool roll = false;
 
     switch (m->move) {
-    case MOVE_RUN:
+    case MOVE_RUN: {
+        /* At where a torpedo would meet it, as the game's pilot turns. */
+        f32 sec = s->torpedo && s->torpedo->launch_speed > 0.0f
+                ? dist / s->torpedo->launch_speed : 2.0f;
         head = bc_vec3_add(way, bc_vec3_scale(target->ship.vel,
-                                              dist > 1.0f ? 2.0f / dist : 0.0f));
-        wanted = dist > m->range ? full : full * 0.7f;
+                                              dist > 1.0f ? sec / dist : 0.0f));
         break;
+    }
     case MOVE_HOLD:
         wanted = 0.0f;
         break;
@@ -429,7 +457,6 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         bc_vec3_t round = bc_vec3_sub(m->side,
                                       bc_vec3_scale(way, bc_vec3_dot(m->side, way)));
         head = bc_vec3_add(bc_vec3_normalize(round), bc_vec3_scale(way, off));
-        wanted = full * (m->style ? 0.7f : 0.95f);
         /* One captain banks over and under the target, the other stays flat. */
         if (m->style) {
             up = way;
@@ -452,7 +479,6 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         else if (f == 1) head = bc_vec3_scale(way, -1.0f);
         else {
             head = round;
-            wanted = full * 0.7f;
             up = f == 2 ? way : f == 3 ? bc_vec3_scale(way, -1.0f)
                : f == 5 ? bc_vec3_cross(way, s->st.fwd)
                         : bc_vec3_cross(s->st.fwd, way);
@@ -535,7 +561,8 @@ static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s
         const bot_contact_t *c = &others[i];
         if (c == now || !c->enemy || !c->ship.cls || !shows(m, s, c) ||
             bc_vec3_dist(s->st.pos, c->ship.pos) > FINISH_NEAR) continue;
-        if (m->far_sec > FINISH_FAR_SEC) return c;
+        if (m->far_sec > FINISH_FAR_SEC &&      /* and is out of reach still */
+            bc_vec3_dist(s->st.pos, now->ship.pos) > FINISH_REACH) return c;
         if (c->hull < FINISH_DYING && now->hull > FINISH_WHOLE) return c;
     }
     return NULL;
@@ -620,6 +647,7 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     s->trigger_sec = TRIGGER_SEC;
     s->torpedo_range = TORPEDO_REACH;
     s->volley = 2;        /* the players fired two as often as four */
+    s->pilot_gate = true;
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
 }

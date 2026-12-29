@@ -230,6 +230,29 @@ TEST(dying_ship_burns_down_like_stock)
     ASSERT(ship.dying_time == 0.0f);
 }
 
+/* The original's host goes on damaging a ship that is already burning: a rammer's
+ * wreck, still pressed against the other, reads no hull within a second of dying. */
+TEST(a_wreck_is_still_hurt_by_what_it_touches)
+{
+    const stock_hit_t *hit = &STOCK_HITS[2];
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, hit->species);
+    ASSERT(cls != NULL);
+    bc_collision_event_t ev;
+    ASSERT(bc_parse_collision_effect(hit->pkt, hit->len, &ev));
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    apply(&ship, cls, &ev);
+    ASSERT(!ship.alive);
+    f32 left = ship.hull_hp;
+    ASSERT(left > 0.0f);
+
+    ASSERT(apply(&ship, cls, &ev) == 0.0f);     /* not yet burning: nothing */
+    bc_ship_start_dying(&ship, cls, 9.5f);
+    ASSERT(apply(&ship, cls, &ev) > 0.0f);
+    ASSERT(ship.hull_hp < left);
+    ASSERT(!ship.alive);
+}
+
 TEST(each_side_has_its_own_shield)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 1);
@@ -508,6 +531,7 @@ TEST_MAIN_BEGIN()
     RUN(stock_hits_destroy_the_same_systems);
     RUN(collisions_never_touch_the_shields);
     RUN(dying_ship_burns_down_like_stock);
+    RUN(a_wreck_is_still_hurt_by_what_it_touches);
     RUN(each_side_has_its_own_shield);
     RUN(same_report_gives_same_damage_anywhere);
     RUN(the_right_banks_are_lost);

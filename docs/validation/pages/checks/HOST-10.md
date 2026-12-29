@@ -30,9 +30,7 @@ The name boxes take 15 letters for a player and 30 for a server (game scripts); 
 
 ## What changed since
 
-- b0de579 server.toml is held to the command line's ranges, and a wrong file starts nothing
-- 2c001f8 Host removal: the order "boot NAME" on both hosts, and the scene hostboot (HOST-12)
-- fd9d7f9 Console: answers go through the log's queue at every level
-- no control characters in any log line
-- 4e4a12f Server: a player who is put out holds no beams any more
-- flown seconds count to the log's end
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
+- 1f03eb8 Finer hulls for every ship, odd ships put out, wrong settings refused
+- e33fe30 Review: modules of the older interface refused, 96 banks past the shields, settings' lines, farm limits, pyc15
+- 995634e The review's 22 points: settings files that can't be opened, beams of a player put out, and tools

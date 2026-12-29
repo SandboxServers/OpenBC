@@ -122,19 +122,19 @@ def of_flights(snap, now):
     f = snap.get('flights')
     if not f:
         return
+    # When the farm's figures stand still its flights may have landed long ago, and nobody was told.
     old = standstill(snap, now)
-    for q in f['queues']:
-        if old and q.get('where') == 'farm':        # they may have landed long ago, nobody was told
-            continue
+    queues = [q for q in f['queues'] if not (old and q.get('where') == 'farm')]
+    for q in queues:
         for j in q['jobs']:
             limit = max(3 * j['typical'], 600)
             if j['state'] == 'run' and j['elapsed'] > limit:
                 yield alarm('broken', f'stuck:{j["name"]}', f'Flight {j["name"]} runs far too long',
                             f'{ago(j["elapsed"])}, usually {ago(j["typical"])}', now - j['elapsed'], 'tests')
-    running = [j for q in f['queues'] for j in q['jobs'] if j['state'] == 'run' and j['elapsed'] > 1200]
+    running = [j for q in queues for j in q['jobs'] if j['state'] == 'run' and j['elapsed'] > 1200]
     newest = max((r['end'] for r in f['recent']), default=0)
-    if running and newest and now - newest > 1200 and not old:
-        yield alarm('watch', 'nothing-ends', f'No flight has ended for {ago(now - newest)}',
+    if running and newest and now - newest > 1200:
+        yield alarm('watch', 'nothing-ends', f'No flight {"is known to have" if old else "has"} ended for {ago(now - newest)}',
                     'while some have been flying longer than that', newest, 'tests')
     recent = [r for r in f['recent'] if now - r['end'] < 1800]
     bad = [r for r in recent if r['bad']]

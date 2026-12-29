@@ -185,6 +185,19 @@ void bc_log_say(const char *tag, const char *fmt, ...)
     va_end(args);
 }
 
+/* How many bytes the character at p takes in UTF-8, 0 if it is none or a control one.
+ * A name from the game is one byte a letter, and passes for UTF-8 only by chance. */
+static size_t character(const char *p, size_t left)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    size_t n = c[0] >= 0xf0 && c[0] < 0xf5 ? 4 : c[0] >= 0xe0 && c[0] < 0xf0 ? 3
+             : c[0] >= 0xc2 && c[0] < 0xe0 ? 2 : 0;
+    if (!n || n > left || (c[0] == 0xc2 && c[1] < 0xa0)) return 0;
+    for (size_t i = 1; i < n; i++)
+        if ((c[i] & 0xc0) != 0x80) return 0;
+    return n;
+}
+
 static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_list given)
 {
     u32 elapsed = bc_ms_now() - g_start_time;
@@ -224,7 +237,11 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
     }
     for (size_t i = head; i < len; i++) {
         const unsigned char ch = (unsigned char)line[i];
-        if ((ch < 0x20 && ch != '\t') || ch == 0x7f) line[i] = '?';
+        if (ch >= 0x80) {
+            size_t whole = character(line + i, len - i);
+            if (whole) i += whole - 1;
+            else if (ch < 0xa0) line[i] = '?';
+        } else if ((ch < 0x20 && ch != '\t') || ch == 0x7f) line[i] = '?';
     }
     line[len++] = '\n';
 

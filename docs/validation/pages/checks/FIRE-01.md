@@ -35,6 +35,6 @@ Tap, hold, release, a second press while held and release after changes of targe
 ## What changed since
 
 - 3e2b799 Late joiners are sent each projectile's kind as its script names it
+- e33fe30 Review: modules of the older interface refused, 96 banks past the shields, settings' lines, farm limits, pyc15
 - e23d8b2 Relay: a shot must name a weapon of the sender's ship
-- 2b93227 Server browser queries are answered as by the original: the keys asked, rising numbers, parts
-- 04a8af8 Relay: a state message must name a system of a ship
+- 96cd0e3 Mission5: the starbase's death scores and ends the round

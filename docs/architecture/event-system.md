@@ -171,7 +171,7 @@ static void on_bonus_kill(const obc_engine_api_t *api, obc_event_ctx_t *ctx) {
 }
 
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) return -1;
+    if (api->api_version < OBC_API_VERSION) return -1;
     api->event_subscribe("ship_killed", on_bonus_kill, 150);
     return 0;
 }

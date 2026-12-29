@@ -6,7 +6,7 @@
 
 Of those ready, **0 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 10 are out of reach in multiplayer.
 
-Whether a result still holds is a **snapshot** of commit 96b65c8e of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
+Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
 There is no release yet, so nothing is final.
 

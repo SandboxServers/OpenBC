@@ -28,8 +28,7 @@ Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnec
 ## What changed since
 
 - c7d3d8c Server: a changed multiplayer script is refused like any other file (JOIN-20)
+- 2ced1b3 Warp starts reach the others, the owner has the server's window, settings do what they say
 - fd123d7 A ban list of any length is read whole
 - LAB-10 is proven on Windows and Linux
 - 2ee18d5 Second review of #228: no packet that cannot be read in the log, bans outlive a failed lookup, tests and tools clean up after an interrupt
-- e3deb50 Ban names are looked up out of the way of the game
-- tests take their servers with them
