@@ -90,7 +90,8 @@ def main():
         sink, secret = bot_fight.telemetry_sink(bins, "unused")
         done.append(check("a named settings file sends to a store, its password not an argument",
                           sink == ["--telemetry", "http://127.0.0.1:1", "--telemetry-user", "writer"]
-                          and secret == {"OPENBC_TELEMETRY_PASSWORD": "pw"}))
+                          and secret == {"OPENBC_TELEMETRY_PASSWORD": "pw",
+                                     "OPENBC_TELEMETRY_SPOOL": "unused"}))
         with open(os.path.join(bins, "data", "telemetry.on"), "w") as f:
             f.write(os.path.join(bins, "absent.json") + "\n" + named + "\n")
         second = bot_fight.telemetry_sink(bins, "unused")[0][1]

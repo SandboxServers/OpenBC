@@ -54,6 +54,7 @@ typedef int tel_socket_t;
 #define BEAT_MS        5000u
 #define SOCKET_MS      3000
 #define TRIES          5
+#define SPOOL_RETRY_MS 5000     /* how often a store that did not answer is asked again */
 
 typedef struct {
     u32         size;           /* of the whole record */
@@ -115,6 +116,11 @@ static bool g_file_packed;      /* its name ends in .lz4: each batch is a frame 
 static bool g_file_broken;      /* nothing more goes to it: see deliver */
 static char g_file_path[512];
 static u64  g_keep_free;        /* bytes the file's disk is left with */
+/* For a store: where rows go while it does not answer (OPENBC_TELEMETRY_SPOOL). Its name
+ * is in g_file_path, and the two above count for it as for a file. */
+static FILE *g_spool;
+static bool g_spooling;         /* the store did not answer last time */
+static u32  g_spool_asked;
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -727,30 +733,50 @@ static u64 room_for_file(void)
 #endif
 }
 
-static bool deliver(const buf_t *b)
+static bool write_batch(FILE *f, const buf_t *b, bool packed)
 {
-    if (g_file && g_file_broken) return false;
-    if (g_file && room_for_file() < g_keep_free) {
+    if (g_file_broken) return false;
+    if (room_for_file() < g_keep_free) {
         g_file_broken = true;
         LOG_ERROR("telemetry", "TELEMETRY STOPPED: the disk of %s has less than %llu MB left",
                   g_file_path, (unsigned long long)(g_keep_free >> 20));
         return false;
     }
-    if (g_file && !g_file_packed) {
-        bool ok = fwrite(b->data, 1, b->len, g_file) == b->len;
-        return fflush(g_file) == 0 && ok;
+    if (!packed) {
+        bool ok = fwrite(b->data, 1, b->len, f) == b->len;
+        return fflush(f) == 0 && ok;
     }
-    if (g_file) {
-        size_t len = 0;
-        const char *frame = pack(b, &len);
-        if (!frame) return false;
-        bool ok = fwrite(frame, 1, len, g_file) == len;
-        if (fflush(g_file) == 0 && ok) return true;
-        g_file_broken = true;
-        LOG_ERROR("telemetry", "Cannot write the file: nothing more is told to it");
-        return false;
+    size_t len = 0;
+    const char *frame = pack(b, &len);
+    if (!frame) return false;
+    bool ok = fwrite(frame, 1, len, f) == len;
+    if (fflush(f) == 0 && ok) return true;
+    g_file_broken = true;
+    LOG_ERROR("telemetry", "Cannot write %s: nothing more is told to it", g_file_path);
+    return false;
+}
+
+/* A batch the store did not take, kept on this disk to be loaded later. */
+static bool spool(const buf_t *b)
+{
+    if (g_file || !g_file_path[0]) return false;
+    if (!g_spool) g_spool = fopen(g_file_path, "ab");
+    if (!g_spool || !write_batch(g_spool, b, true)) return false;
+    if (!g_spooling) {
+        LOG_WARN("telemetry", "The store does not answer: telemetry goes to %s", g_file_path);
+        g_spooling = true;
     }
-    return http_post(b);
+    g_spool_asked = bc_ms_now();
+    return true;
+}
+
+static bool deliver(const buf_t *b)
+{
+    if (g_file) return write_batch(g_file, b, g_file_packed);
+    if (!http_post(b)) return false;
+    if (g_spooling) LOG_INFO("telemetry", "The store answers again");
+    g_spooling = false;
+    return true;
 }
 
 static void sleep_ms(u32 ms)
@@ -837,7 +863,22 @@ static void *sender(void *unused)
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (!tries) g_batch++;
-            if (deliver(&b)) {
+            /* A store that was silent a moment ago is not asked again yet. */
+            const bool resting = g_spooling && !stopping &&
+                                 bc_ms_now() - g_spool_asked < SPOOL_RETRY_MS;
+            bool done = false;
+            if (resting) {
+                const u32 asked = g_spool_asked;
+                done = spool(&b);
+                g_spool_asked = asked;
+            } else {
+                done = deliver(&b);
+                /* With a spool, one that is silent already or a program that is ending
+                 * does not wait for more tries. */
+                if (!done && !g_file && (g_spooling || stopping || tries + 1 >= TRIES))
+                    done = spool(&b);
+            }
+            if (done) {
                 sent_rows += b.rows;
                 atomic_fetch_add(&g_delivered, b.own);
                 b.own = 0;
@@ -845,7 +886,7 @@ static void *sender(void *unused)
                 b.len = 0;
                 b.rows = 0;
                 tries = 0;
-            } else if (g_file || ++tries >= TRIES) {
+            } else if (g_file || resting || ++tries >= TRIES) {
                 if (g_file && !g_file_packed && !g_file_broken) {
                     /* part of it may be there: end that line */
                     clearerr(g_file);
@@ -891,13 +932,13 @@ static bool this_machine(const char *host)
 
 static bool open_sink(const char *sink)
 {
+    g_file_broken = g_spooling = false;
+    const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
+    g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
         const size_t n = strlen(sink);
         g_file_packed = n > 4 && !strcmp(sink + n - 4, ".lz4");
-        g_file_broken = false;
         copy(g_file_path, sizeof(g_file_path), sink + 5);
-        const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
-        g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;
@@ -915,6 +956,7 @@ static bool open_sink(const char *sink)
             g_host[colon - host] = '\0';
             copy(g_port, sizeof(g_port), colon + 1);
             g_port[strcspn(g_port, "/")] = '\0';
+            copy(g_file_path, sizeof(g_file_path), getenv("OPENBC_TELEMETRY_SPOOL"));
             return true;
         }
     }
@@ -935,6 +977,10 @@ static void reap(void)
     if (g_file) {
         fclose(g_file);
         g_file = NULL;
+    }
+    if (g_spool) {
+        fclose(g_spool);
+        g_spool = NULL;
     }
     free(g_ring);
     g_ring = NULL;

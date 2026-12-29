@@ -56,8 +56,10 @@ def telemetry_sink(bins, file):
                 store = json.load(f)
         except (OSError, ValueError):
             continue
-        return (["--telemetry", store["url"], "--telemetry-user", store["user"]],
-                {"OPENBC_TELEMETRY_PASSWORD": store["password"]})
+        secret = {"OPENBC_TELEMETRY_PASSWORD": store["password"]}
+        if file:    # where the rows go while the store does not answer
+            secret["OPENBC_TELEMETRY_SPOOL"] = file
+        return (["--telemetry", store["url"], "--telemetry-user", store["user"]], secret)
     return ["--telemetry", "file:" + file], {}
 
 
@@ -96,16 +98,19 @@ def main(argv=None):
     about = {"scene": "bots", "server": "ours", "seed": a.seed, "count": a.count,
              "ships": a.ships, "seconds": a.seconds}
     with open(os.path.join(out, "server.console.log"), "wb") as said:
-        env = dict(os.environ, **telemetry_sink(os.path.abspath(a.bin), "")[1])
+        bins = os.path.abspath(a.bin)
+        envs = {who: dict(os.environ, **telemetry_sink(
+                    bins, os.path.join(out, f"telemetry-{who}.jsonl.lz4"))[1])
+                for who in ("server", "bot")}
         server = subprocess.Popen(server_argv, cwd=ROOT, stdout=said, stderr=subprocess.STDOUT,
-                                  stdin=subprocess.DEVNULL, env=env)
+                                  stdin=subprocess.DEVNULL, env=envs["server"])
         try:
             time.sleep(SETTLE)
             with open(os.path.join(out, "bot.log"), "wb") as log:
                 try:
                     about["bot rc"] = subprocess.run(
                         bot_argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                        stdin=subprocess.DEVNULL, timeout=a.seconds + SPARE, env=env,
+                        stdin=subprocess.DEVNULL, timeout=a.seconds + SPARE, env=envs["bot"],
                         check=False).returncode
                 except subprocess.TimeoutExpired:
                     about["bot rc"] = None

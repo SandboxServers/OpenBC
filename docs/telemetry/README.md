@@ -47,6 +47,12 @@ What goes to a store is packed (LZ4). So is a file whose name ends in `.lz4`, wh
 be written, nothing more is told to it, and the log says so. The same when the disk has less
 than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
 
+When rows go to a store that does not answer, they are written to the file named in
+`OPENBC_TELEMETRY_SPOOL` (packed, one file for each program), if that is set, and the store
+is asked again every five seconds. The lab's runners set it. Such a file is loaded later
+with `tools/telemetry/store.py`. A batch the store took without its answer arriving is in
+both.
+
 ## What it costs the server
 
 The thread that does the game only copies each event into a ring of 8 MB and goes on. It
