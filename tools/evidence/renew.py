@@ -115,23 +115,25 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare):
     with open(job_file, encoding='utf-8') as f:
         plan_ = json.load(f)
     done = {row['ours'] for row in read_table(table)}
-    runs = collections.defaultdict(list)
+    runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     for top, _, files in os.walk(folder):
-        if 'run.json' in files and top.replace(os.sep, '/') not in done:
+        if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
                 about = json.load(f)
-            if about.get('server') == 'ours':
-                runs[about.get('scene')].append((top.replace(os.sep, '/'), about))
+            path = top.replace(os.sep, '/')
+            if about.get('server') == 'stock':
+                flown[about.get('scene')].append(path)
+            elif path not in done:
+                runs[about.get('scene')].append(path)
     lines = []
     for job in plan_['jobs']:
-        stock = [lab_of(name) for name in job['references']]
-        if len(stock) < PAIRS:          # flown with this round
-            stock += [top.replace(os.sep, '/') for top, _, files in os.walk(folder)
-                      if 'run.json' in files and top.endswith('-client') and '-stock-' in top
-                      and os.path.basename(top).split('-')[-3] == job['scene']]
-        for i, (path, about) in enumerate(sorted(runs.get(job['version'], []))):
+        # originals flown in the same round go before older ones: same machine, pilot and helper
+        stock = sorted(flown.get(job['version'], []))
+        if len(stock) < PAIRS:
+            stock += [lab_of(name) for name in job['references']]
+        for i, path in enumerate(sorted(runs.get(job['version'], []))):
             first = stock[i % len(stock)] if stock else None
-            verdict = compared(first, path, [s for s in stock if s != first]) if first else 'NO COMPARISON'
+            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1]) if first else 'NO COMPARISON'
             lines.append({'time': int(time.time()), 'build': plan_['target'], 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
     if lines:
