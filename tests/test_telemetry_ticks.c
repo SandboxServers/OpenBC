@@ -151,11 +151,14 @@ static int run_session(bool telemetry, const char *out)
 
 TEST(the_game_sends_the_same_with_telemetry_on)
 {
-    static u8 off[sizeof(((heard_t *)0)->data)], on[sizeof(off)];
+    static u8 off[sizeof(((heard_t *)0)->data)], on[sizeof(off)], again[sizeof(off)];
     static char told[8 * 1024 * 1024];
     remove(OUT_FILE);
     ASSERT_EQ_INT(in_a_process("off", "ticks_off.bin"), 0);
     ASSERT_EQ_INT((int)contents(OUT_FILE, (u8 *)told, 16), -1);       /* off writes nothing */
+    /* a second game with it off: if these two differ, the game is not the same twice and
+     * telemetry is not what made it so */
+    ASSERT_EQ_INT(in_a_process("off", "ticks_again.bin"), 0);
     ASSERT_EQ_INT(in_a_process("on", "ticks_on.bin"), 0);
     const long n_told = contents(OUT_FILE, (u8 *)told, sizeof(told) - 1);
     ASSERT(n_told > 0);
@@ -166,11 +169,18 @@ TEST(the_game_sends_the_same_with_telemetry_on)
 
     const long n_off = contents("ticks_off.bin", off, OUT_BYTES);
     const long n_on = contents("ticks_on.bin", on, OUT_BYTES);
+    const long n_again = contents("ticks_again.bin", again, OUT_BYTES);
     remove(OUT_FILE);
     remove("ticks_off.bin");
     remove("ticks_on.bin");
+    remove("ticks_again.bin");
     ASSERT(n_off > 20000);
-    ASSERT(same_bytes(off, n_off, on, n_on));
+    printf("    off against off\n");
+    const bool itself = same_bytes(off, n_off, again, n_again);
+    printf("    off against on\n");
+    const bool told_or_not = same_bytes(off, n_off, on, n_on);
+    ASSERT(itself);
+    ASSERT(told_or_not);
 }
 
 int main(int argc, char **argv)
