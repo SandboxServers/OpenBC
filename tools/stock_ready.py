@@ -23,6 +23,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wire_view                                            # noqa: E402
+import stock_lab                                            # noqa: E402
 from stock_roster import browser                            # noqa: E402
 from stock_world import Table                               # noqa: E402
 
@@ -131,15 +132,14 @@ def collisions_off(lab):
     path = os.path.join(lab, "dedi", "options.cfg")
     with open(path, "rb") as f:
         was = f.read()
-    with open(path, "wb") as f:
-        f.write(collisions_set(was, False))
+    stock_lab.write_whole(path, collisions_set(was, False))
+    before = int(re.search(rb"(?m)^Collisions\|(\d+)", was).group(1))
     try:
         yield
     finally:
         with open(path, "rb") as f:     # the game writes this file too
             now = f.read()
-        with open(path, "wb") as f:
-            f.write(collisions_set(now, True))
+        stock_lab.write_whole(path, collisions_set(now, before))
 
 
 def scene(table, a):
