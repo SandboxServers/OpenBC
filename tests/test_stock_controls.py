@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,6 +87,34 @@ def test_bot_seat():
                 process.kill()
 
 
+def test_confirm():
+    """One run that differs is to be confirmed; a second that differs the same way makes
+    it DIFFERENT; what no original does by chance is DIFFERENT at once."""
+    def ammo(n):
+        return changed(SHIELDS, ship("Alpha", gear=f"ammo={n}"), sides=("alpha",))
+
+    for again, expect in (([], stock_controls.TO_CONFIRM), ([SHIELDS], stock_controls.TO_CONFIRM),
+                          ([ammo(3)], DIFFERENT), ([ammo(2)], DIFFERENT)):     # the same way will do
+        found = compare("shields", SHIELDS, ammo(2), again=again)
+        assert found == expect, (len(again), found, expect)
+    def way(ours):
+        line = f"alpha sees Beta's hull: 50.0 | {ours}"
+        return stock_controls.readings([(([line], []),)])[0, "alpha sees Beta's hull"][0]
+
+    assert way(40.0) != way(60.0) and way(60.0) == way(70.0)
+    # what no original does by chance is sure from one run
+    for line, sure in (("alpha sees players: a | b", True), ("beta sees messages: a | b", True),
+                       ("alpha sees deaths: a | b", True),
+                       ("alpha: 'Beta gone' did not happen on ours", True),
+                       ("alpha does not see Beta's hull in every run", True),
+                       ("alpha: 'Beta shield 1 falls' did not happen on ours", False),
+                       ("alpha sees Alpha's ammo: 0 | 2", False)):
+        found = stock_controls.readings([(([line], []),)])
+        assert [s for _, s in found.values()] == [sure], line
+    # originals against originals: nothing to say but that
+    assert compare("shields", SHIELDS, SHIELDS, again=[]) == MATCHED
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -157,9 +186,9 @@ def play(name):
 
 
 def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
-            world=None, starbase=None):
+            world=None, starbase=None, again=None):
     """What the comparison says of these runs. Without more of the original's, two more are
-    like the first."""
+    like the first. Without again, a second run of ours is like the first, to confirm it."""
     runs = [original, ours, *(more or [original, original])]
     with tempfile.TemporaryDirectory() as folder:
         paths = [os.path.join(folder, str(i)) for i in range(len(runs))]
@@ -184,10 +213,19 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
                     json.dump(about(i), f)
+        twins = []
+        for n, steps in enumerate([ours] if again is None else again):
+            twins.append(shutil.copytree(paths[1], os.path.join(folder, f"again{n}")))
+            if again is not None:
+                with open(os.path.join(twins[-1], "steps.json"), "w", encoding="utf-8") as f:
+                    with open(os.path.join(paths[1], "steps.json"), encoding="utf-8") as g:
+                        stamps = json.load(g)
+                    json.dump([{**s, **{k: t[k] for k in ("began", "ended") if k in t}}
+                               for s, t in zip(steps, stamps)], f)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
-                                             None if about else name, calibrate)
+                                             None if about else name, calibrate, twins)
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[line])
         return verdict
@@ -893,6 +931,9 @@ def main():
     test_spoiled()
     test_systems()
     test_bot_seat()
+    results.append(True)
+
+    test_confirm()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
