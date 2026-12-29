@@ -101,6 +101,17 @@ class Originals(unittest.TestCase):
             entry["folder"] = name
         self.assertEqual(runs.originals_for(index["ours"], index), ["older", "good"])
 
+    def test_runs_elsewhere_are_found_and_named_without_the_disk(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as other:
+            for top in (os.path.join(root, "fights-a", "r1"), os.path.join(root, "soak", "r2"),
+                        os.path.join(other, "abc1234", "r3")):
+                os.makedirs(top)
+                open(os.path.join(top, "run.json"), "w", encoding="utf-8").close()
+            self.assertEqual([os.path.basename(f) for f in runs.find(root, [other])], ["r1", "r3"])
+        for path in ("C:/x/build-win/fights-a/r1", "B:/openbc/renew/abc/r3"):
+            self.assertNotIn(":", runs.short(path))
+            self.assertEqual(view.short(path), runs.short(path))
+
     def test_an_unfinished_run_is_not_usable(self):
         self.assertIsNotNone(runs.usable("x", {}, []))
 

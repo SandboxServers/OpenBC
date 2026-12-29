@@ -35,8 +35,13 @@ def read(name):
 
 
 def short(path):
-    """A run as it is named everywhere: the set's folder and the run's."""
-    return path.replace("\\", "/").split("/build-win/")[-1]
+    """A run as it is named everywhere: from the recordings' folder on, without where
+    that is on this PC (as runs.short, which would bring the grader along)."""
+    path = path.replace("\\", "/")
+    for mark in ("/build-win/", "/openbc/"):
+        if mark in path:
+            return path.split(mark)[-1]
+    return path
 
 
 QUANTITY = (("path", "A ship is not where the original had it"),
