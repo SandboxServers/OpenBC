@@ -188,6 +188,11 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.orders.get("join") and "-Name" in self.options:
+            with open(path, "rb") as f:
+                named = with_player_name(f.read(),
+                                         self.options[self.options.index("-Name") + 1])
+            write_whole(path, named)
         if self.settings:
             self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
@@ -383,6 +388,19 @@ def write_whole(path, data):
     with open(path + ".new", "wb") as f:
         f.write(data)
     os.replace(path + ".new", path)
+
+
+def with_player_name(options, name):
+    """options.cfg with this player's name. A game joining through the menus takes it from
+    there, not from -Name, and a farm's copy of the game comes without it."""
+    line = b"Player Name-" + name.encode("utf-16-le") + b"\r\n"
+    found = re.search(rb"(?m)^Player Name-[^\n]*\n", options)
+    if found:
+        return options[:found.start()] + line + options[found.end():]
+    head = re.search(rb"(?m)^\[Multiplayer Options\]\r?\n", options)
+    if head:
+        return options[:head.end()] + line + options[head.end():]
+    return options + b"[Multiplayer Options]\r\n" + line
 
 
 def set_options(path, settings):
