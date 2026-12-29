@@ -688,6 +688,10 @@ static int leavers_kill(u16 port, int back)
                                  : by == killer_number);
     CHECK(kills == 1);
     CHECK(score > 0);
+    /* All they did counts, the last hit too, though who is back has no ship yet. */
+    static i32 whole = 0;
+    if (back == STAYS_AWAY) whole = score;
+    CHECK(whole == 0 || score == whole);
     CHECK(extra == 0);
     if (back == BACK_AFTERWARDS) {
         static i32 told[16];
