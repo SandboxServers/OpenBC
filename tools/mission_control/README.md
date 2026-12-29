@@ -91,6 +91,8 @@ addView('forensics', () => html, after);    // after: optional, runs when that h
 - `signed` false means anybody on the home network: answer without what recordings, sessions or
   people say. Paths of this PC, and fields named as in `PRIVATE` of `web.py` (`path`, `note`,
   `lines`, `said` and others), are taken out of such answers.
+- The telemetry store: the file with its read-only account is named by the environment's
+  `OPENBC_TELEMETRY_STORE`, set from the configuration before views are loaded. Never hand out its content.
 - Heavy sums run on their own and are kept; a route only hands out what is there.
 - Written for people: one plain sentence first, then what is needed to judge it, the rest behind
   `fold()`. Show what differs, fold what is the same. Say on which build, how old, and "not known".
@@ -136,6 +138,19 @@ stands outside every function, and changes in different functions that need each
 numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
 before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
 `producer_health`, `producers`, `growth` and `kept_check` once a minute.
+
+## Battles
+
+`#battle`, or `#battle/RUN` for one flight: a flight drawn again from what the server told the store.
+Ships with their shields, beams, torpedoes, who hurt whom, which shield was hit, the server's time for
+a tick, and each player's line. One that is still being flown is followed as it goes, every two seconds.
+
+- The list is asked for every 10 seconds; a flight only when somebody opens it, and one that is over once.
+- "What stands out" is counted from the rows, with its source beside it. Nothing in it is a guess.
+- A ship its player took along on leaving is not counted as lost.
+- The original server's flights show ships, hull and shields. Hits and losses are "not known" there,
+  because its recordings do not tell them yet.
+- Player names need a sign-in.
 
 ## Who may do what
 

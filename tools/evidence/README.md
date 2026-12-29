@@ -35,6 +35,10 @@ original's runs at another speed, undrawn or drawn, with a bot, on another machi
 not see a shift inside the original's spread, mixes nothing across pilots, and gives no
 verdict: that is `group_judge.py`.
 
+The machine of a run is what its `run.json` says; for older runs it is read from the path,
+against the names in `machines.txt` in the state folder (one a line, kept out of the
+repository). Otherwise it is "not recorded" and no machine is compared.
+
 ## What was tried, and what the flying brought
 
     python tools/evidence tried [--target REF] [--json FILE]
@@ -46,6 +50,12 @@ records name. A machine's passport is the farm's trust file with what has change
 pilot and the clock since, and how its first tries went.
 
 ## How far to trust it
+
+Telemetry that is off is left out of the comparison (`telemetry_off.py`). A test,
+`tests/test_telemetry_wire.c` (not merged yet, branch work/telemetry-why), shows the same
+packets off and on for the message path: join, spawns, chat, a torpedo, a dropped
+explosion, leaving. It does **not** cover the main loop's ticks and what they run
+(movement, combat, repair, state updates) or timing; there this rests on reading the code.
 
 - A change is a function body, a macro or a value that differs between the two builds
   (`csource.py`). Comments, layout, moved files and the shape of a type do not count: a

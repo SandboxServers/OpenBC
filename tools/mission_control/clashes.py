@@ -58,8 +58,20 @@ def changes(patch):
     return out
 
 
+TEXT = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')')
+
+
+def bare(line, path):
+    """A line as it is compared: without white space that means nothing. What stands in quotes
+    keeps its own, two words stay two, and Python keeps how far a line is set in."""
+    parts = TEXT.split(line.strip())
+    parts[::2] = [re.sub(r'(?<=\w) (?=\w)|( )', lambda m: '' if m[1] else ' ', re.sub(r'\s+', ' ', p)) for p in parts[::2]]
+    text = ''.join(parts)
+    return re.match(r'\s*', line)[0].expandtabs(8) + text if text and path.endswith('.py') else text
+
+
 def blocks(patch):
-    """A patch's hunks: (file, the lines taken out, the lines put in), without white space."""
+    """A patch's hunks: (file, the lines as they were, the lines as they became), with those around."""
     out, path, inside = [], None, False
     for line in patch.splitlines():
         if line.startswith('diff --git '):
@@ -67,11 +79,23 @@ def blocks(patch):
         elif line.startswith('@@ '):
             inside = True
             out.append((path, [], []))
-        elif inside and line[:1] in ('+', '-'):
-            bare = ''.join(line[1:].split())
-            if bare:
-                out[-1][1 if line[0] == '-' else 2].append(bare)
-    return [b for b in out if os.path.splitext(b[0])[1] in CODE]
+        elif inside and line[:1] in ('+', '-', ' '):
+            text = bare(line[1:], path)
+            if text:
+                for side in {'-': (1,), '+': (2,)}.get(line[0], (1, 2)):
+                    out[-1][side].append(text)
+    return [b for b in out if os.path.splitext(b[0])[1] in CODE and b[1] != b[2]]
+
+
+def taken(text, before, after):
+    """Whether a hunk is in this text: its lines stand there as they became, among the same
+    neighbours, and nowhere as they were. In doubt no: then a clash is told once too often."""
+    was, now = ('\n' + '\n'.join(x) + '\n' if x else '' for x in (before, after))
+    if not now:
+        return not text.strip()             # the whole file went
+    if now not in text:
+        return False
+    return not was or (text.count(was) <= text.count(now) if was in now else was not in text)
 
 
 def newest_collector(branches):
@@ -103,17 +127,16 @@ class Clashes:
             self.done[key] = False
             for b in base:
                 texts, whole = {}, True
-                for path, gone, new in blocks(git('diff', '-U0', '-w', '--no-color', '--no-ext-diff', '--no-renames',
-                                                  f'{b}...{commit}')):
+                for path, before, after in blocks(git('diff', '-U3', '--no-color', '--no-ext-diff', '--no-renames',
+                                                      f'{b}...{commit}')):
                     if path not in texts:
                         try:
                             text = git('show', f'{b}:{path}')
                         except subprocess.CalledProcessError:       # not there
                             text = ''
-                        bare = [''.join(x.split()) for x in text.splitlines()]
-                        texts[path] = '\n' + '\n'.join(x for x in bare if x) + '\n'
-                    there = '\n' + '\n'.join(new or gone) + '\n' in texts[path]
-                    if (new or gone) and there != bool(new):
+                        lines = [bare(x, path) for x in text.splitlines()]
+                        texts[path] = '\n' + '\n'.join(x for x in lines if x) + '\n'
+                    if not taken(texts[path], before, after):
                         whole = False
                         break
                 if whole:

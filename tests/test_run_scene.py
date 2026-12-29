@@ -78,6 +78,8 @@ def play(scene, speed):
     put(stock_controls.game_clock, "SPEED", int(speed or 1))
     put(stock_controls.stock_lab, "client",
         lambda lab, log, launcher, copy="client", **kw: Game(lab, log, copy))
+    put(stock_controls.stock_lab, "StockGame",     # joining through the menus
+        lambda folder, options, log, *a, **kw: Game(folder, log, os.path.basename(folder)))
     put(stock_controls.stock_lab, "dedi",
         lambda lab, log, *a, **kw: Game(lab, log, "dedi"))
     put(stock_controls, "facts",

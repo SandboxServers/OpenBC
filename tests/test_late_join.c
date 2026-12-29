@@ -1292,6 +1292,25 @@ TEST(an_old_number_taken_again_is_no_longer_removed)
     ASSERT(!named);
 }
 
+/* Who is still in the lobby is told of a ship too, and so has to lose it later. */
+TEST(a_ship_told_in_the_lobby_is_removed_too)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    g_peers.peers[2].state = PEER_LOBBY;
+    seat_one_flies(bc_make_ship_id(0));
+    seat_one_flies(bc_make_ship_id(0) + 0x80);          /* before they are ready */
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(q);
+    u8 restart = BC_MSG_RESTART;
+    bc_handle_payload(1, &restart, 1);
+    const int removed = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(removed, 2);
+}
+
 /* A round restart: each who was given a ship of the round is told to delete it, after the
  * restart itself and once; one who joined later, or is still loading, is told nothing. */
 TEST(a_restart_removes_what_each_was_given)
@@ -1932,6 +1951,7 @@ TEST_MAIN_BEGIN()
     RUN(a_seats_old_ships_are_removed_when_it_is_given_out);
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
+    RUN(a_ship_told_in_the_lobby_is_removed_too);
     RUN(a_restart_removes_what_each_was_given);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
