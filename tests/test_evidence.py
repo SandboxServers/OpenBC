@@ -11,6 +11,7 @@ import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew        # noqa: E402
+import scatter      # noqa: E402
 import scenes       # noqa: E402
 import verdicts     # noqa: E402
 
@@ -191,6 +192,20 @@ def case_judging(repo, base):
         assert renew.read_table(table)[0]["build"] == "abc"
 
 
+def case_variation():
+    """New against what the others showed, and only the builds closest to the target."""
+    def run(x):
+        return {"hull": ("hull", x), "dead": ("", "False")}
+    reference = [run(x) for x in (50, 51, 52, 53, 54, 55)] * 3
+    same = scatter.against(reference, [run(52)] * 8, {"hull": 0})
+    assert same["runs with new"] == 0 and not same["more often"], same
+    other = scatter.against(reference, [run(20)] * 8, {"hull": 0})
+    assert other["runs with new"] == 8 and other["more often"] and other["bigger"][0]["value"] == "hull", other
+    assert scatter.against(reference, [], {})["more often"] is False
+    runs = [("far",)] * 9 + [("near",)] * 7
+    assert {r[0] for r in scatter.nearest({"far": 9, "near": 1}.get, runs)} == {"near"}
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -215,7 +230,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

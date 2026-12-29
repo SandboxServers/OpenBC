@@ -133,16 +133,16 @@ def against(reference, judged, tolerance):
             'original varies in': sum(v[4] for v in table.values())}
 
 
-def newest(git, builds, runs):
-    """Of runs of ours [(commit, ...)], those of the newest builds, enough to read."""
+def nearest(behind, runs):
+    """Of runs of ours [(commit, ...)], those of the builds closest to the target, no more
+    builds than it takes to have enough to read."""
     by = collections.defaultdict(list)
     for run in runs:
         by[run[0]].append(run)
-    dated = sorted(by, key=lambda c: git.run('show', '-s', '--format=%ct', c), reverse=True)
     found = []
-    for commit in dated:
+    for commit in sorted(by, key=behind):
         found += by[commit]
-        if len(found) >= LEAST * 2:
+        if len(found) >= LEAST:
             break
     return found
 
@@ -204,7 +204,7 @@ def report(git, builds, recorded, target, state=None, log=lambda text: None):
         reference = [r for r in reference if (r[3].get('pilot'), r[3].get('client_scripts')) == key]
         ours = [(c, n, v, a) for n, c, v, a in sides['ours']
                 if c and (a.get('pilot'), a.get('client_scripts')) == key]
-        ours = [(n, c, v, a) for c, n, v, a in newest(git, builds, ours)]
+        ours = [(n, c, v, a) for c, n, v, a in nearest(behind, ours)]
         if len(reference) >= LEAST_REFERENCE:
             found.append(scene_report(wanted[version], version, reference, ours if len(ours) >= LEAST else [], behind))
     values.keep()
