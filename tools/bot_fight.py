@@ -32,6 +32,9 @@ def commands(bins, out, port, seed, count, ships, seconds):
     return server, bots
 
 
+SEATS = 8
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -43,6 +46,8 @@ def main(argv=None):
     ap.add_argument("--ships", default=SHIPS)
     ap.add_argument("--seconds", type=int, default=170)
     a = ap.parse_args(argv)
+    if not 1 <= a.count <= SEATS:
+        ap.error(f"--count takes 1 to {SEATS}: a server has no more seats")
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     server_argv, bot_argv = commands(os.path.abspath(a.bin), out, a.port, a.seed, a.count,

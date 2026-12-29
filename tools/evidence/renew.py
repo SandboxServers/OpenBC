@@ -140,7 +140,14 @@ def compare(stock, ours, scatter, again=()):
     return verdict_of(done.stdout)
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable):
+def build_of(label):
+    """The commit a run's own record names, "" where it names none or two."""
+    repo = history.Git(os.path.join(TOOLS, '..'))
+    found = {c for c in (repo.commit(w) for w in re.findall(r'\b[0-9a-f]{7,40}\b', label or '')) if c}
+    return found.pop() if len(found) == 1 else ''
+
+
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
@@ -150,6 +157,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     done = {row['ours'] for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
+    labels = {}
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
@@ -158,7 +166,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:
-                ours[about.get('scene'), about.get('openbc_build')].append(path)
+                labels[path] = about.get('openbc_build')
+                ours[about.get('scene'), labels[path]].append(path)
                 if path not in done:
                     runs[about.get('scene')].append(path)
     lines = []
@@ -177,7 +186,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                                  if scene == job['version'] and path in same), []))
             verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1],
                                [p for p in again if p != path]) if first else none
-            lines.append({'time': int(time.time()), 'build': plan_['target'], 'scene': job['version'],
+            lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
     if lines:
         new = not os.path.exists(table)

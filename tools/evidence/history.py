@@ -202,7 +202,7 @@ class Changes:
             found = [c for c in found if not (c['kind'] == 'data' and areas.ship_of(c['path'])
                                               and areas.ship_of(c['path']) not in ships)]
         hit = [c for c in found if c['areas'] != [areas.NOTHING]
-               and ('*' in judged or judged & set(c['areas']))]
+               and (judged & set(c['areas']) or '*' in judged and c['areas'] != ['bot'])]
         shared = [c for c in found if areas.SHARED in c['areas'] and c not in hit]
         return hit, shared
 

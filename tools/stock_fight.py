@@ -52,6 +52,12 @@ def shut_in(route="/proc/net/route", route6="/proc/net/ipv6_route"):
     return all(name == "lo" for name in four + six)
 
 
+def stalled(watched, now, moved):
+    """A watched server that has written nothing for FROZEN seconds stands still.  Without
+    the launcher nobody writes its frames, so there is nothing to watch it by."""
+    return watched and now - moved > FROZEN
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -114,6 +120,7 @@ def main():
                        "server": "ours" if a.ours else "original", "apart": a.apart,
                        "menus": a.menus,
                        "launcher": not a.no_launcher,
+                       "freeze watched": not a.no_launcher,
                        "joins": sum(joins), "clients lost": sum(lost)}, f)
         os.replace(path("summary.json.new"), path("summary.json"))
 
@@ -132,7 +139,7 @@ def main():
             size = os.path.getsize(seen) if os.path.exists(seen) else 0
             if size != frames:
                 frames, moved = size, now
-            elif now - moved > FROZEN:
+            elif stalled(not a.no_launcher, now, moved):
                 why = "the server froze"
                 break
             if os.path.exists(path("stop")):

@@ -60,7 +60,7 @@ world_check.unseen = lambda folder, views, there, bot=False, kinds=None: \
 grader.load = functools.lru_cache(maxsize=200)(grader.load)
 
 STEP = re.compile(r"(DIFFERS|unclear|same)\s+(.*)")
-VERDICTS = ("MATCHED", "DIFFERENT", "INCONCLUSIVE", "NO COMPARISON")
+VERDICTS = ("MATCHED", "DIFFERENT", "TO BE CONFIRMED", "INCONCLUSIVE", "NO COMPARISON")
 PATH = re.compile(r"(\w+) sees (\w+)'s path (\d+) from the original's: (.*)")
 EVENT = re.compile(r"(\w+): '(.*)' did not happen on ours")
 # the grader names the sides; its older files do not

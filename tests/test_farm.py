@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
 with a stand-in for the fight runner."""
+import argparse
 import glob
 import json
 import os
@@ -2041,8 +2042,29 @@ def test_bot_fights():
         assert argv[argv.index("--ships") + 1] == "galaxy,warbird,sovereign,vorcha"
         job = records[0]["job"]
         for wrong in ({"mark": "bots 1 4 170 ../x"}, {"mark": "bots 1 4 170"},
-                      {"mark": "bots 1 99 170 galaxy"}, {"server": "stock"}, {"draw": True}):
+                      {"mark": "bots 1 99 170 galaxy"},
+                      {"mark": "bots 1 9 170 galaxy"}, {"server": "stock"}, {"draw": True}):
             assert raises(wire.check_job, {**job, **wrong}), wrong
+
+
+def test_bot_fight_limits():
+    """No more bots than a server has seats; and no game copy is needed to hand them in."""
+    with Round() as r:
+        said = subprocess.run(
+            [sys.executable, "-B", os.path.join(farm.ROOT, "tools", "bot_fight.py"), "--bin",
+             r.tmp, "--out", r.tmp, "--port", "1", "--seed", "1", "--count", "9"],
+            capture_output=True, text=True, check=False)
+        assert said.returncode == 2 and "1 to 8" in said.stderr, said.stderr
+        binaries = os.path.join(r.tmp, "bin")
+        os.makedirs(binaries, exist_ok=True)
+        for name in ("openbc-server.exe", "openbc-bot.exe"):
+            with open(os.path.join(binaries, name), "wb") as f:
+                f.write(b"program")
+        assert not os.path.exists(os.path.join(r.state, "game.id"))
+        assert farm.bot_fights(argparse.Namespace(
+            state=r.state, bin=binaries, build="one", against="", against_build="", tag="p",
+            seeds="1", out=os.path.join(r.tmp, "out"), count=8, ships="galaxy", seconds=170,
+            owner="", priority=0, machine="", wait=False)) in (None, 0)
 
 
 def test_third_client():

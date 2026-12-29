@@ -195,7 +195,7 @@ def case_judging(repo, base):
             records = Records([], [])
         more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
         assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
-        lines = renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
+        lines = renew.judge_runs(jobs, folder, table, str, compared, lambda run: True, lambda label: "abc")
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
         assert renew.judge_runs(jobs, folder, table, str, compared, lambda run: True) == []
         assert renew.read_table(table)[0]["build"] == "abc"
@@ -331,6 +331,50 @@ def case_machine_of_a_run():
     assert scatter.machine_of("x/run", {}, []) == "not recorded"
 
 
+def case_review_of_238():
+    """Each of these was once "still holds" though it does not."""
+    body = lambda text: [b for kind, name, b in csource.items(text) if name == "f"]
+    assert body('void f(void) { puts("a  b"); }') != body('void f(void) { puts("a b"); }')
+    assert body('void f(void)  {  puts("a b"); }') == body('void f(void) { puts("a b"); }')
+    one = "#ifdef X\nint f = 1;\n#endif\n"
+    assert body(one) != body(one.replace("ifdef", "ifndef"))
+    two = "void f(void) {\n#ifdef X\n a();\n#endif\n}\n"
+    assert body(two) != body(two.replace("ifdef", "ifndef"))
+    off = "void f(void) { b(); if (bc_tel_on == 0) { a(); } }"
+    assert body(off) != body(off.replace("a();", "c();"))
+    off = "void f(void) { b(); if (bc_tel_on && x) { a(); } }"
+    assert body(off) == body(off.replace("a();", "c();"))
+    assert areas.of_function("bot_mind_tick", "src/bot/bot_mind.c") == ["bot"]
+    assert areas.of_function("main", "src/bot/replay.c") == [areas.NOTHING]
+    with tempfile.TemporaryDirectory() as folder:
+        os.makedirs(os.path.join(folder, "a"))
+        with open(os.path.join(folder, "a", "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v", "openbc_build": "main 1234567"}')
+        jobs = os.path.join(folder, "jobs.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["r"]}]}')
+        lines = renew.judge_runs(jobs, folder, os.path.join(folder, "t.tsv"), str, lambda *a: "MATCHED",
+                                 lambda run: True, lambda label: label.split()[-1])
+        assert [x["build"] for x in lines] == ["1234567"], lines
+    assert renew.build_of("no commit here") == ""
+
+
+def case_values_beside_the_starbase():
+    """values_of is told the run's folder, so places are read relative to the Starbase."""
+    asked = []
+    saved = scatter.grader.load, scatter.grader.outside_limit, scatter.group_judge.values_of, scatter.scenes.find
+    scatter.grader.load = lambda folder: ([1], {"x": 1})
+    scatter.grader.outside_limit = lambda about: None
+    scatter.scenes.find = lambda version: {}
+    scatter.group_judge.values_of = lambda steps, about, scene, folder=None: (
+        asked.append(folder) or {"the run is valid": ("", "yes")})
+    try:
+        scatter.Values().of("some/run", 1, "s v")
+    finally:
+        scatter.grader.load, scatter.grader.outside_limit, scatter.group_judge.values_of, scatter.scenes.find = saved
+    assert asked == ["some/run"], asked
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -355,7 +399,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

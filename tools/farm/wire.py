@@ -30,7 +30,7 @@ OTHERS = ("client", "bot")
 # tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
 RUNNERS = ("scene", "world", "campaign", "bots")
 # "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
-BOTS = re.compile(r"bots (\d{1,6}) ([1-9]|1[0-6]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
+BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
