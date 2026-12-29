@@ -1016,6 +1016,8 @@ def fast(speed=4, halt=30, **of_ours):
 RECORDS = [     # name, run.json, verdict
     ("runs that say what they are", record(), MATCHED),
     ("another pilot", record(pilot="q"), NO_COMPARISON),
+    ("a mod on one side", record(mod="x"), NO_COMPARISON),
+    ("the same mod on both sides", lambda i: {**record()(i), "mod": "x"}, MATCHED),
     ("another clock helper", record(helper="none"), NO_COMPARISON),
     ("another scene", record(scene="deaths 1 00000000"), NO_COMPARISON),
     ("a scene changed since", lambda i: {**record()(i), "scene": "shields 1 00000000"},
