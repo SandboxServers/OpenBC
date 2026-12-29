@@ -13,6 +13,7 @@
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
 #include "openbc/log.h"
 #include "server_updates.h"
 #include "server_tel.h"
@@ -277,11 +278,11 @@ void bc_torpedo_launched(int index, int shooter_slot)
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
-    if (!system || len > (int)sizeof(t->system) || !bc_is_valid_player_id(number))
-        return;
+    if (!bc_is_valid_player_id(number)) return;
+    t->shooter_number = (u8)number;     /* whose it is, also when they have left */
+    if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_number = (u8)number;
     t->shooter_ship = shooter->ship.object_id;
 }
 
@@ -731,7 +732,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         pi.wire_id   = player_id;
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
-        obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
+        obc_event_fire(obc_module_api_current(), OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
     }
 
     /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
@@ -755,7 +756,7 @@ static void reject_checksum(int peer_slot, u8 opcode, const char *text)
     int len = bc_file_refusal_build(msg, sizeof(msg), opcode, text);
 
     g_stats.boots_checksum++;
-    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_S("what", text));
+    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_DATA("what", text));
     LOG_INFO("handshake", "slot=%d refused: %s %s", peer_slot,
              opcode == BC_OP_VERSION_MISMATCH ? "not version" : "wrong file", text);
     if (len > 0) bc_queue_reliable(peer_slot, msg, len);

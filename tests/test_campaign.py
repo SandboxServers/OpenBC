@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
 import argparse
+import collections
+import contextlib
+import io
 import json
 import os
 import sys
@@ -259,7 +262,15 @@ def breaking_off_is_at_full_speed():
             return False
         deeds.append(given["act"])
     deeds = [d.split(" ", 1)[1] for d in deeds]
-    return deeds == ["tow 1"] * long_run.TOW + ["tow 0"] and not watcher.towing
+    if deeds != ["tow 1"] * long_run.TOW + ["tow 0"] or watcher.towing:
+        return False
+    # In a siege the starbase stays the target, also when the tow is ordered from outside.
+    watcher.siege, watcher.towing = True, long_run.TOW
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        if watcher.game.given["target"] != "Starbase":
+            return False
+    return True
 
 
 def a_server_nobody_can_watch_is_not_called_frozen():
@@ -337,6 +348,24 @@ def a_slow_repair_is_seen():
     return ok and count.n["repairs"] == 1
 
 
+def a_new_tow_target_and_an_early_score_are_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "ship", "Cap3", "300", "4", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(1, "gear", "Cap3", "tractor=1/1 target=Cap2"),
+                  row(2, "gear", "Cap3", "tractor=1/1 target=Cap1"),
+                  row(3, "parts", "100", "1", "50.00|"), row(4, "parts", "100", "1", "60.00|"),
+                  row(5, "gear", "Cap3", "tractor=1/0")])
+    tow = count.n["tow_repair"]
+    count = campaign_events.Count()     # the score comes back a line before the player does
+    count.client([row(0, "players", "2:Cap1,3:Cap2"), row(1, "players", "2:Cap1"),
+                  row(9, "scores", "3:1 3:0 3:5 "), row(9, "players", "2:Cap1,3:Cap2")])
+    return tow == 1 and count.n["score_back"] == 1
+
+
 def a_battery_is_run_empty_under_the_cloak():
     class Game:
         acts, said, deeds = 0, None, []
@@ -381,6 +410,95 @@ def a_battery_is_run_empty_under_the_cloak():
     deeds = watcher.game.deeds
     return ("cloak 1" in deeds and deeds[13] == "battery" and not watcher.soak
             and count.n["emptied"] == 1)
+
+
+def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
+    a = argparse.Namespace(siege=True, seed=1, finish=False)
+    attacker = long_run.captain_flying(a, 0, 1)
+    fourth = long_run.captain_flying(a, 3, 1)          # nobody defends in a siege
+    a.siege = False
+    return (attacker[-2:] == ("--weapons", "full") and "Starbase" in attacker
+            and "Starbase" in fourth and long_run.captain_flying(a, 3, 1)[0] == "--mind"
+            and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
+
+
+SHIPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
+                     "vanilla-1.1", "ships")
+
+
+def station_reach():
+    """How far the corner of a filled cell of the starbase's hull is from its origin."""
+    import math
+    with open(os.path.join(SHIPS, "fedstarbase", "hull.json"), encoding="utf-8") as f:
+        hull = json.load(f)
+    low, cells, bits = hull["low"], hull["cells"], bytes.fromhex("".join(hull["filled"]))
+    size = [(hull["high"][i] - low[i]) / cells[i] for i in range(3)]
+    far = 0.0
+    for cell in range(cells[0] * cells[1] * cells[2]):
+        if bits[cell // 8] >> (cell % 8) & 1:
+            at = (cell % cells[0], cell // cells[0] % cells[1], cell // cells[0] // cells[1])
+            far = max(far, math.hypot(*(max(abs(low[i] + at[i] * size[i]),
+                                            abs(low[i] + (at[i] + 1) * size[i]))
+                                        for i in range(3))))
+    return far
+
+
+def widest_ship():
+    widest = 0.0
+    for name in os.listdir(SHIPS):
+        with open(os.path.join(SHIPS, name, "ship.json"), encoding="utf-8") as f:
+            ship = json.load(f)
+        if name != "fedstarbase":
+            widest = max(widest, ship.get("radius", 0.0))
+    return widest
+
+
+def captains_start_clear_of_the_starbase():
+    """Beyond all of the station's hull and a ship's radius, apart from each other, wherever
+    it stands, and about the newest place a client has said."""
+    import math
+    import random
+    chance, clear = random.Random(3), station_reach() + widest_ship()
+    if long_run.STATION_CLEAR < clear + 5:
+        return False
+    for siege in (False, True):
+        for _ in range(50):
+            station = tuple(chance.uniform(-390, 390) for _ in range(3))
+            places = [long_run.station_start(station, i, siege, chance) for i in range(8)]
+            if any(math.dist(station, p) < clear for p in places):
+                return False
+            if not siege and any(math.dist(p, q) < 30 for i, p in enumerate(places)
+                                 for q in places[i + 1:]):
+                return False
+    with tempfile.TemporaryDirectory() as folder:
+        log = os.path.join(folder, "watcher.log")
+        with open(log, "w", encoding="utf-8") as f:
+            for at in ("100", "-200"):      # it stands elsewhere after a restart
+                f.write("\t".join(["1", "1", "ship", "Starbase", "5", "3", at, "0", "0",
+                                   "0"]) + "\n")
+        return long_run.base_seen(log) == (-200.0, 0.0, 0.0)
+
+
+def a_break_in_the_wait_for_a_held_watcher_still_closes():
+    """Ctrl+C while a hung watcher is kept ends the wait; all is closed all the same."""
+    closed = []
+
+    class Held:
+        def leave(self):
+            closed.append("held")
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    sleep, long_run.time.sleep = long_run.time.sleep, interrupt
+    try:
+        long_run.end_run(Held(), long_run.time.time() + 60, "no such file",
+                         [lambda: closed.append("server")])
+    except KeyboardInterrupt:
+        return closed == ["held", "server"]
+    finally:
+        long_run.time.sleep = sleep
+    return False
 
 
 def a_change_of_sides_is_seen():
@@ -439,6 +557,20 @@ def every_kind_of_session_comes_up_and_pairs():
             and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
 
 
+def half_the_sessions_captains_finish():
+    """About half of a host's sessions, on both servers, and the captains are told so."""
+    said = collections.Counter()
+    for session in range(72):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            campaign_session.main(["--host", "somebody", "--session", str(session), "--plan"])
+        facts = json.loads(out.getvalue())
+        said[facts["server"], facts["captains finish"]] += 1
+    a = long_run.parser().parse_args(["--bin", "b", "--out", "o", "--finish"])
+    return (len(said) == 4 and 24 <= said["ours", True] + said["original", True] <= 48
+            and long_run.captain_flying(a, 1, 2)[-1] == "--finish")
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -487,11 +619,20 @@ def main():
              a_server_nobody_can_watch_is_not_called_frozen()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
+            ("a new tow target and an early score are seen",
+             a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
+            ("captains start clear of the starbase",
+             captains_start_clear_of_the_starbase()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a break in the wait for a held watcher closes all",
+             a_break_in_the_wait_for_a_held_watcher_still_closes()),
+            ("a siege fires all it has, and no limit is -1",
+             a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("a cut score line is read from its tables", a_cut_score_line_is_read_from_its_tables()),
-            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
+            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),
+            ("half the sessions' captains finish", half_the_sessions_captains_finish())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

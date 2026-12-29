@@ -3,9 +3,14 @@ never writes them; keeps what it read in a file of its own, since there are thou
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+
+import stock_controls   # noqa: E402
 
 READ = 2    # how a recording is read; what was kept of another way is read again
-KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit')
+KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit', 'capture', 'machine info', 'reference_build', 'client_build', 'menus', 'mod')
 SHIP = re.compile(r'ship initialized: (\w+)')
 
 
@@ -85,6 +90,10 @@ class Recordings:
             with open(self.cache + '.new', 'w', encoding='utf-8') as f:
                 json.dump(self.runs, f)
             os.replace(self.cache + '.new', self.cache)
+        # A modded run is evidence of nothing about the stock game.
+        self.modded = {n: stock_controls.modded(r) for n, r in self.runs.items() if stock_controls.modded(r)}
+        for name in self.modded:
+            del self.runs[name]
 
     def path(self, name):
         """The folder of a recording."""

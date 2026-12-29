@@ -24,9 +24,11 @@ FILES = {
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
+    'src/shared/log/writer.c': [NOTHING],
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
@@ -54,6 +56,7 @@ FILES = {
     'src/shared/game/viewer_update.c': ['updates'],
     'src/shared/game/world.c': ['world'],
     'src/shared/json/*': [SHARED],
+    'src/shared/text/*': [NOTHING],             # "did you mean", for a mistyped option
     'src/shared/protocol/cipher.c': ['transport'],
     'src/shared/protocol/buffer.c': ['transport'],
     'src/shared/protocol/game_builders.c': ['messages'],
@@ -79,7 +82,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'(?:handle|do)_game_message: case .*', 'messages'),
     (r'(?:handle|do)_game_message', SHARED),
     # named by their owners (2026-12-28)
-    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
+    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
     (r'(?:bc_)?handle_packet', 'transport'),
@@ -114,9 +117,9 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*tractor.*', 'tractor'),
     (r'.*repair.*', 'repair'),
     (r'generate_damage_events|total_shields', 'damage repair messages'),
-    (r'same_team_slots|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
+    (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
-    (r'end_game_locked|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
+    (r'end_game_locked|send_end_game|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open', 'round'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
@@ -125,17 +128,18 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
     (r'launch_pulse', 'torpedo weapons'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
-    (r'.*phaser.*|note_start_firing|note_stop_firing|show_who_fires', 'weapons'),
+    (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires', 'weapons'),
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system|newer', 'updates ships'),
+    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),
+    (r'hurtable', 'hits collision damage wrecks'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
-    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
+    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
@@ -198,6 +202,15 @@ GROUPS = {
     'Full match acceptance': ['*'],
     'Interactions': ['*'],
 }
+
+# Single checks that judge more than their group: they compare points or kills that fire or a
+# ram brought, and who gets how many turns on which hit did what (the mates score has two values
+# by whether a torpedo or a phaser ends the warp core).
+FIGHT = ['weapons', 'torpedo', 'hits', 'damage', 'shields', 'power', 'shipdata']
+CHECKS = {check: FIGHT for check in (
+    'HOST-08', 'JOIN-21', 'MODE-02', 'MODE-03', 'MODE-05', 'MODE-06', 'MODE-07', 'MODE-08', 'MODE-11',
+    'END-04', 'END-06', 'END-07', 'END-08', 'END-10', 'END-11', 'END-13')}
+CHECKS.update({check: FIGHT + ['collision'] for check in ('END-02', 'END-05')})
 
 
 def of_function(name, path):

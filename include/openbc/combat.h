@@ -235,7 +235,11 @@ u32 bc_combat_release_past_shields(const bc_ship_state_t *ship);
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
 
-/* Where a phaser bank is, in world space. */
+/* Where a beam at aim leaves the bank: the point of its arc that faces aim. */
+bc_vec3_t bc_combat_beam_start(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               int bank, bc_vec3_t aim);
+/* Where a bank is, for what is asked of the bank and not of its beam: a planet or sun
+ * in the way, sensors. A phaser bank stands at the centre its arc lies around. */
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank);
 
@@ -312,10 +316,21 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * starts they go off at once: the original's ShieldDelay delays the cloaking there. */
 #define BC_CLOAK_SHIELD_DELAY 1.0f
 
+/* One frame of a player's cloaking device. Returns what is to be done to the shield
+ * generator now: -1 switch it off, 1 switch it on, 0 leave it. */
+int bc_cloak_step(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 efficiency,
+                  f32 dt);
+
 /* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
  * but HP preserved. Weapons disabled.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* The owner has switched the cloak on. As the original's host does it, a ship that is
+ * not cloaked starts at its device's next tick (BC_CLOAK_TICK, at any phase:
+ * bc_cloak_device_tick); one still decloaking goes up again at once. False if the
+ * ship cannot cloak. */
+bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 /* Whether the cloaking device is destroyed or too damaged to cloak. */
 bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
@@ -324,10 +339,19 @@ bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
  * is. True when the cloak starts now. */
 bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
+/* The owner has switched the cloak off: stops it, and whatever was still to start. True
+ * if the cloak asked for had started, so that the shields were lowered for it; if not, they
+ * are as their owner left them. */
+bool bc_cloak_cancel(bc_ship_state_t *ship);
+
 /* Begin decloaking. Ship becomes visible but shields/weapons stay offline
  * until transition completes (vulnerability window).
  * Returns false if not cloaked/cloaking. */
 bool bc_cloak_stop(bc_ship_state_t *ship);
+
+/* The idle device's slow tick: call each tick, before bc_cloak_tick. True when a cloak
+ * that was asked for starts now: the shields are down from here. */
+bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
 
 /* Advance cloak state machine timer. Call each tick.
  * cloak_efficiency: 0.0-1.0 power efficiency for the cloaking device.
@@ -389,6 +413,9 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
  * BC_REPAIR_EVT_COMPLETED entry is emitted and the entry is removed; when a
  * queued subsystem is found at 0 HP a BC_REPAIR_EVT_CANNOT entry is emitted and
  * the entry is removed. Pass out_events=NULL / out_count=NULL to ignore. */
+/* Whether the teams work at all: alive, a repair system there, on and not destroyed. */
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,

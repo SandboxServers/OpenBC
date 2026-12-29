@@ -27,11 +27,22 @@ typedef enum {
  * log_file_path: if non-NULL, also write to this file (new file per session). */
 void bc_log_init(bc_log_level_t level, const char *log_file_path);
 
+/* From here on (on) lines are queued for threads of their own, one for the console and
+ * one for the file, so that neither ever holds up the caller. Off writes out what is
+ * queued and goes back to writing each line at once, as at the start. */
+void bc_log_threaded(bool on);
+/* Lines dropped because a writer fell behind, since the program began. */
+void bc_log_dropped(unsigned long *console, unsigned long *file);
+
 /* Flush and close log file (if open). */
 void bc_log_shutdown(void);
 
 /* Core log function. Filtered by level threshold set in bc_log_init(). */
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...);
+
+/* An answer to the owner: shown at every level, queued like any line. Control
+ * characters are taken out of every line, so that no name can steer a terminal. */
+void bc_log_say(const char *tag, const char *fmt, ...);
 
 /* Told of every line of `level` and worse, whatever the console shows. */
 typedef void (*bc_log_hook_t)(bc_log_level_t level, const char *tag, const char *fmt,

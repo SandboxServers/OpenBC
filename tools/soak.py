@@ -133,7 +133,7 @@ def main():
     server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
-                     "--time-limit", str(a.round), "--restart-after", "5",
+                     "--time-limit", str(a.round), "--restart-after", "5", "--tick-report",
                      "--log-file", path("server.log"))
     groups, samples, started, killed, asked, wave = [], [], time.time(), 0, 0, 0
     link_port, late = a.port + 500, None

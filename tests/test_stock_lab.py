@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Tests of the runner of the original game, with no game: what a half-written file of
 the pilot's gives, and that closing ends the game whatever goes wrong."""
+import json
 import os
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import stock_lab                                                  # noqa: E402
 from stock_lab import StockGame, hold, start_with_us, set_options  # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
@@ -252,6 +254,56 @@ def failed_restore_frees_the_folder(folder):
     return free(g.folder)
 
 
+def clock_starts(folder):
+    """No start unless one is asked for; drawn ones are each game's own, within the
+    helper's bounds, and are flown again from what was recorded."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    os.environ.pop("OPENBC_GAME_START", None)
+    stock_lab.STARTS.clear()
+    if stock_lab.clock_start(launcher, "Host") is not None or stock_lab.STARTS:
+        return False
+    os.mkdir(os.path.join(folder, "data"))
+    asked = os.path.join(folder, "data", "start.draw")
+    open(asked, "w").close()
+    chance = stock_lab.random.SystemRandom
+    draws = iter((70000, 80000, 90000))     # not the system's chance: it may repeat
+    stock_lab.random.SystemRandom = lambda: type("D", (), {"randint": lambda self, a, b: next(draws)})()
+    try:
+        drawn = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    finally:
+        stock_lab.random.SystemRandom = chance
+    record = {k: list(v) for k, v in stock_lab.STARTS.items()}
+    with open(asked, "w", encoding="utf-8") as f:
+        json.dump(record, f)
+    stock_lab.STARTS.clear()
+    again = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    return again == drawn == [70000, 80000, 90000]
+
+
+def clock_starts_as_applied(folder):
+    """What is recorded is what the helper does: its bounds, its fallback, or nothing."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    kept = {k: os.environ.pop(k, None) for k in ("OPENBC_GAME_START", "OPENBC_CLOCK_KEEP_ALL")}
+    stock_lab.STARTS.clear()
+    try:
+        got = []
+        for text in ("700000", "90000ms", "5", "600000", " 90000"):
+            os.environ["OPENBC_GAME_START"] = text
+            got.append(stock_lab.clock_start(launcher, "Host"))
+        if got != [60000, 60000, 60000, 600000, 60000] or stock_lab.STARTS != {"Host": got}:
+            return False
+        stock_lab.STARTS.clear()
+        os.environ["OPENBC_GAME_START"] = "90000"
+        os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
+        return stock_lab.clock_start(launcher, "Host") is None and not stock_lab.STARTS
+    finally:
+        stock_lab.STARTS.clear()
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
@@ -261,7 +313,9 @@ def main():
              ("failed starts leave no handle", failed_starts_leave_no_handle),
              ("settings go back exactly", put_back_is_exact),
              ("a failed restore frees the folder", failed_restore_frees_the_folder),
-             ("a killed runner takes its game along", ends_with_its_runner)]
+             ("a killed runner takes its game along", ends_with_its_runner),
+             ("a game's clock start is drawn and repeated", clock_starts),
+             ("the start recorded is the one applied", clock_starts_as_applied)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

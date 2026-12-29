@@ -29,6 +29,7 @@
 #define DODGE_LOOK_SEC   1.5f    /* two ships that close in are seen as nearer */
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
 #define TUBE_ARC         0.5235984f /* 30 degrees to each side, and up or down */
+#define PILOT_COS        0.98480775f /* 10 degrees, the game's own AI (FireScript) */
 #define TORPEDO_RANGE    100.0f
 #define PULSE_LIFETIME   8.0f    /* of a bolt whose script names none */
 /* A stock ship looks at what its cannons and tubes can do this often. */
@@ -219,18 +220,103 @@ f32 bot_ship_engines(const bot_ship_t *s)
     return bc_ship_engine_power(&s->st, s->cls);
 }
 
+/* How much the speed can change in `dt`. */
+static f32 engine_step(const bot_ship_t *s, f32 engines, f32 dt)
+{
+    if (engines > 0.0f) return s->cls->max_accel * engines * dt;
+    return bc_ship_engines_starved(&s->st, s->cls) ? 0.0f : BC_DRIFT_SLOWING * dt;
+}
+
 /* `wanted` is what the helm asks of whole engines at the normal setting; damage and
  * the engine slider scale what they give, and how fast they get there. */
 static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
     f32 engines = bot_ship_engines(s);
     wanted *= engines;
-    /* Without engines it drifts to a stop, as the server has it follow. */
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    /* Without engines it drifts to a stop, as the server has it follow. Engines that
+     * are only out of power for the moment change nothing: the speed stays. */
+    f32 step = engine_step(s, engines, dt);
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
     s->st.speed = fmaxf(s->st.speed + diff, 0.0f);      /* at 125 % past class speed */
+}
+
+/* The way from this ship to another and how much of it is the other: the sphere it is
+ * met as. A station's sphere is far larger than the station, which hangs in the middle
+ * of it (the Starbase: 139 across the radius, its hull as near as 22), so there it is
+ * the way to the nearest of its hull. */
+/* Looking through a station's hull costs some 250 microseconds, so the place found is
+ * kept until the ship has gone this far from where it looked, or the station moved. */
+#define LOOK_AGAIN  2.0f
+
+static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
+{
+    if (o->cls && o->cls->max_speed <= 0.0f && o->cls->hull.known) {
+        if (!s->near_known || bc_vec3_dist(s->near_from, s->st.pos) > LOOK_AGAIN ||
+            bc_vec3_dist(s->near_station, o->pos) > 0.0f) {
+            bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+            bc_hull_nearest(&its, s->st.pos, &s->near_point);
+            s->near_from = s->st.pos;
+            s->near_station = o->pos;
+            s->near_known = true;
+        }
+        *body = 0.0f;
+        return bc_vec3_sub(s->near_point, s->st.pos);
+    }
+    *body = o->radius;
+    return bc_vec3_sub(o->pos, s->st.pos);
+}
+
+#define START_ROOM  5.0f        /* between a new ship and what it appears beside */
+#define START_STEP  4.0f        /* of the search outward from a station */
+
+/* How far from its origin a hull's cells can be. A station's is not in the middle of
+ * it, and reaches far past what two ships are taken to touch at. */
+static f32 hull_extent(const bc_hull_shape_t *h)
+{
+    bc_vec3_t corner = { fmaxf(fabsf(h->low.x), fabsf(h->high.x)),
+                         fmaxf(fabsf(h->low.y), fabsf(h->high.y)),
+                         fmaxf(fabsf(h->low.z), fabsf(h->high.z)) };
+    return bc_vec3_len(corner);
+}
+
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count)
+{
+    for (int i = 0; i < count; i++) {
+        const bot_obstacle_t *o = &others[i];
+        if (!o->cls || o->cls->max_speed > 0.0f || !o->cls->hull.known) continue;
+        bc_vec3_t off = bc_vec3_sub(start, o->pos);
+        f32 at = bc_vec3_len(off);
+        bc_vec3_t out = at > 0.01f ? bc_vec3_scale(off, 1.0f / at)
+                                   : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        /* From beyond all of the hull inward: a hull has hollows, and a place in one
+         * is clear of it without being a way out. */
+        f32 clear = hull_extent(&o->cls->hull) + reach + START_ROOM, t = clear;
+        bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+        bool moved = false;
+        while (t > at) {
+            f32 next = fmaxf(t - START_STEP, at);
+            bc_vec3_t point;
+            if (bc_hull_nearest(&its, bc_vec3_add(o->pos, bc_vec3_scale(out, next)),
+                                &point) < reach + START_ROOM) {
+                moved = true;
+                break;
+            }
+            t = next;
+        }
+        if (!moved) continue;
+        for (int j = 0; j < count; j++) {
+            bc_vec3_t place = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+            if (j == i || bc_vec3_dist(place, others[j].pos) >=
+                          reach + others[j].radius + START_ROOM) continue;
+            t += reach + others[j].radius + START_ROOM;
+            j = -1;                     /* from there, past all of them again */
+        }
+        start = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+    }
+    return start;
 }
 
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
@@ -240,12 +326,13 @@ void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
     s->dodging = false;
     if (s->behavior != BOT_ATTACK) return;
     for (int i = 0; i < count; i++) {
-        bc_vec3_t way = bc_vec3_sub(others[i].pos, s->st.pos);
+        f32 body;
+        bc_vec3_t way = way_to(s, &others[i], &body);
         f32 dist = bc_vec3_len(way);
         if (dist < 0.01f) continue;
         bc_vec3_t vel = bc_vec3_sub(bc_vec3_scale(s->st.fwd, s->st.speed), others[i].vel);
         f32 closing = bc_vec3_dot(vel, way) / dist;
-        f32 gap = dist - others[i].radius - bot_hull_reach(s->cls) -
+        f32 gap = dist - body - bot_hull_reach(s->cls) -
                   fmaxf(closing, 0.0f) * DODGE_LOOK_SEC;
         f32 least = DODGE_GAP + (was ? DODGE_CLEAR : 0.0f);
         if (gap >= least || (s->dodging && gap >= nearest)) continue;
@@ -297,8 +384,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
         if (!target) break;
         aim = target->pos;
         /* Never faster than the ship can still brake from. */
-        f32 left = bc_vec3_dist(aim, s->st.pos) - target->radius -
-                   bot_hull_reach(s->cls) -
+        f32 body;
+        bc_vec3_t way = way_to(s, target, &body);
+        f32 left = bc_vec3_len(way) - body - bot_hull_reach(s->cls) -
                    (s->behavior == BOT_COME ? COME_GAP : ATTACK_GAP);
         if (left > 0.0f)
             wanted = fminf(s->cls->max_speed, sqrtf(2.0f * s->cls->max_accel * left));
@@ -312,6 +400,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
 
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
+    /* Each tick is steered once: what the systems get of it is settled here. */
+    s->st.cloak_requested = s->cloak_on;
+    bc_ship_power_own_tick(&s->st, s->cls, dt);
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
@@ -327,7 +418,7 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_add(s->push, s->apart), dt));
     s->apart = bc_vec3_scale(s->apart, powf(0.5f, dt));
     f32 engines = bot_ship_engines(s);
-    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    f32 step = engine_step(s, engines, dt);
     f32 size = bc_vec3_len(s->push);
     s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
                           : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
@@ -367,6 +458,11 @@ static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
     return bc_hulls_touch(&own, &its, NULL) ? BARELY_APART : APART;
 }
 
+/* A stock client's frame: what one report's push is worth at most. */
+#define CONTACT_FRAME_SEC (1.0f / 60.0f)
+/* The most one tick eases apart, so that a bot that stood still is not thrown out. */
+#define MAX_EASE_SEC      0.1f
+
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit)
 {
@@ -384,8 +480,11 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (dist > 0.01f) away = bc_vec3_scale(apart, 1.0f / dist);
     else dist = 0.01f;
 
+    f32 told = 1.0f;            /* the part of the change the report speaks of */
     if (*touching) {
-        change = bc_vec3_scale(away, (s->cls->radius + other->size) * dt / dist *
+        f32 ease = dt < MAX_EASE_SEC ? dt : MAX_EASE_SEC;
+        if (ease > CONTACT_FRAME_SEC) told = CONTACT_FRAME_SEC / ease;
+        change = bc_vec3_scale(away, (s->cls->radius + other->size) * ease / dist *
                                      0.25f * share);
     } else {
         /* A Galaxy hitting a resting Akira at 7.85 reported 694.55; this gives
@@ -400,7 +499,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (*touching) s->apart = bc_vec3_add(s->apart, change);
     else s->push = bc_vec3_add(s->push, change);
     *touching = true;
-    hit->force = s->cls->mass * bc_vec3_len(change);
+    hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;
     return true;
@@ -459,6 +558,23 @@ bool bot_parse_behavior(const char *word, bot_behavior_t *out)
     for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
         if (bot_same_word(word, words[i].word)) {
             *out = words[i].behavior;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool bot_parse_weapons(const char *word, int *out)
+{
+    /* "all" stays without the pulses: recorded scenes are flown with it. */
+    static const struct { const char *word; int weapons; } words[] = {
+        { "all", BOT_PHASERS | BOT_TORPEDOES },
+        { "full", BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES },
+        { "phasers", BOT_PHASERS }, { "torpedoes", BOT_TORPEDOES }, { "none", 0 },
+    };
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+        if (bot_same_word(word, words[i].word)) {
+            *out = words[i].weapons;
             return true;
         }
     }
@@ -539,6 +655,16 @@ static void emit_firing(i32 group, const bot_target_t *target, int sub,
     if (ok) emit(ctx, msg, (int)b.pos);
 }
 
+/* How far off the target is for opening fire. A station is come up to by its hull
+ * (way_to), so its range is to the hull too: by its middle, a ship at rest beside it
+ * may never be near enough. Whether a shot arrives is the weapon's own range and arc. */
+static f32 range_to(const bot_ship_t *s, const bot_target_t *target)
+{
+    bool station_found = target->cls && target->cls->max_speed <= 0.0f && s->near_known &&
+                         bc_vec3_dist(s->near_station, target->pos) <= 0.0f;
+    return bc_vec3_dist(s->st.pos, station_found ? s->near_point : target->pos);
+}
+
 static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
                          bot_emit_fn emit, void *ctx)
 {
@@ -559,7 +685,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     s->st.phaser_aim = hull >= 0 ? target->cls->subsystems[hull].position
                                  : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     bool lit = false;
-    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < s->phaser_range) {
+    if (s->holding || range_to(s, target) < s->phaser_range) {
         bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
@@ -628,7 +754,12 @@ static bc_vec3_t tube_out(const bc_subsystem_def_t *tube)
 
 /* Is the point aimed at, where it is now, ahead of the tube and within its arc,
  * sideways and up or down each by itself? A tube does not ask where the target
- * will be: the torpedo steers there. */
+ * will be: the torpedo steers there.
+ *
+ * Tried and left out: also holding a shot that a tube could only launch more than
+ * 30 degrees off the target. Four-bot fights, 48 a side: hits per torpedo 0.469 to
+ * 0.485 (p=0.43), hits a fight 22.9 both. 96 mixed fights: 0.412 to 0.433 (p=0.19),
+ * 7 % fewer fired. */
 static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
                        bc_vec3_t point)
 {
@@ -659,11 +790,38 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
 }
 
+/* The game's own pilot starts its torpedoes only with the point aimed at, carried
+ * on for the time a torpedo takes from the ship to the target, within 10 degrees
+ * of the way some tube faces, seen from the ship (AI/Preprocessors.py,
+ * CheckGoodShot). Each tube still asks for itself, see tube_bears(). */
+static bool pilot_would_fire(const bot_ship_t *s, const bot_target_t *target)
+{
+    f32 speed = s->torpedo->launch_speed;
+    if (speed <= 0.0f) return true;
+    f32 sec = bc_vec3_dist(s->st.pos, target->pos) / speed;
+    bc_vec3_t at = bc_vec3_add(aim_point(target, s->aim_sub),
+                               bc_vec3_scale(target->vel, sec));
+    bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(at, s->st.pos));
+    int tube[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, tube);
+    for (int k = 0; k < n; k++) {
+        bc_vec3_t out = bc_vec3_sub(
+            bc_combat_ship_to_world(&s->st, tube_out(&s->cls->subsystems[tube[k]])),
+            s->st.pos);
+        if (bc_vec3_dot(way, bc_vec3_normalize(out)) >= PILOT_COS) return true;
+    }
+    return false;
+}
+
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
-    if (!s->torpedo || bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+    if (!s->torpedo || range_to(s, target) > s->torpedo_range)
         return;
+    if (s->pilot_gate && !pilot_would_fire(s, target)) {
+        s->in_volley = false;
+        return;
+    }
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
     int at[BC_MAX_TORPEDO_TUBES];

@@ -135,13 +135,13 @@ static int run_session(bool telemetry, const char *out)
                                 .personal = true };
     const int before = threads();
     if (telemetry && !bc_tel_start(&c)) return 3;
-#ifndef __APPLE__
-    /* The count sees the sender when there is one, or seeing none would say nothing. */
-    if (before < 1 || (telemetry && threads() != before + 1)) return 7;
+    if (bc_tel_senders() != (telemetry ? 1u : 0u)) return 7;
+#ifdef __linux__
+    if (telemetry && threads() != before + 1) return 7;
 #endif
     const bool ran = session(&heard);
-    if (!telemetry && threads() != before) return 4;
-    if (telemetry) bc_tel_stop(3000);
+    if (!telemetry && (bc_tel_senders() || threads() != before)) return 4;
+    if (telemetry) bc_tel_stop(60000);    /* returns when done; a full machine is slow */
     FILE *f = fopen(out, "wb");
     if (!ran || !f) return 5;
     const bool wrote = fwrite(heard.data, 1, (size_t)heard.len, f) == (size_t)heard.len;
@@ -156,6 +156,7 @@ TEST(off_starts_nothing)
     const bc_tel_config_t none = { .sink = "" };
     ASSERT(!bc_tel_start(&none));
     ASSERT(!bc_tel_on);
+    ASSERT_EQ_INT((int)bc_tel_senders(), 0);
     ASSERT_EQ_INT(threads(), before);
 }
 
@@ -186,5 +187,6 @@ int main(int argc, char **argv)
     RUN(off_starts_nothing);
     RUN(the_wire_is_the_same_with_telemetry_on);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
-    return test_fail ? 1 : 0;
+    /* a filter that chose nothing has tested nothing */
+    return test_fail || !(test_pass + test_fail) ? 1 : 0;
 }

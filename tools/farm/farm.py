@@ -108,7 +108,7 @@ def tools_files(root):
 
 def programs_files(folder, need=("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
                                 "openbc-bot.exe")):
-    out = under(folder, "*.exe", "*.dll", "data/**")
+    out = under(folder, "*.exe", "*.dll", "data/**", "commit.txt")  # what it was built from
     for name in need:
         if name not in out:
             raise ValueError(f"{folder} has no {name}")
@@ -187,7 +187,7 @@ exit /b 1
 
 # What a machine nobody sits at is set to: always working, nothing drawn, few to begin with.
 SERVER = {"idle_minutes": 0, "drawn": 0, "slots": 2}
-SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "show", "campaign", "ahead")      # numbers a kit may set
+SETTABLE = ("slots", "drawn", "idle_minutes", "first_lab", "min_free_lab_gb", "show", "campaign", "ahead")      # numbers a kit may set
 
 
 def make_kit(state, name, address, port, hours, out, python=None, server=False,
@@ -349,7 +349,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
                "scene": scene, "server": server, "other": other, "speed": speed,
                "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
-               "link": link or {}, "tap": tap, "session": 0,
+               "link": link or {}, "tap": tap, "session": 0, "mod": "",
                "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
                "build": build.replace("/", "-"), **marks}    # a branch in it is welcome
         wire.check_job(job)
@@ -367,6 +367,28 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
 def hand_in(state, records):
     path = os.path.join(state, "inbox", records[0]["job"]["id"] + ".json")
     wire.write_json(path, records)
+    for why, n in never_flown(state, {r["job"]["id"] for r in records}).items():
+        print(f"WARNING: {n} of these {len(records)} jobs will not be flown as things are: "
+              f"{why}", flush=True)
+
+
+def never_flown(state, idents, patience=15):
+    """{why: how many} of the jobs just handed in that the scheduler says no machine will
+    fly; {} at once where no scheduler is writing its status."""
+    path = os.path.join(state, "status.json")
+    until = time.time() + patience
+    while True:
+        status = wire.read_json(path, {})
+        if time.time() - status.get("written", 0) > 60:
+            return {}
+        seen = [j for j in status.get("jobs", []) if j.get("id") in idents]
+        if len(seen) >= len(idents) or time.time() > until:
+            found = {}
+            for job in seen:
+                if job.get("stuck"):
+                    found[job["stuck"]] = found.get(job["stuck"], 0) + 1
+            return found
+        time.sleep(1)
 
 
 def wait(state, idents, every=5, say=None):
@@ -384,6 +406,13 @@ def wait(state, idents, every=5, say=None):
         if len(told) < len(idents):
             time.sleep(every)
     return queue
+
+
+def wish_system(records, system):
+    """These jobs go only to machines whose system begins with system, as "Windows-10"."""
+    if system:
+        for record in records:
+            record["system"] = system
 
 
 def pool(tag, words, env=os.environ):
@@ -411,6 +440,7 @@ def pool(tag, words, env=os.environ):
                         draw=bool(env.get("DRAW") or env.get("DRAW_WHY")),
                         why=env.get("DRAW_WHY", ""),
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
+    wish_system(records, env.get("FARM_SYSTEM"))
     hand_in(state, records)
 
     def say(record):
@@ -492,7 +522,7 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
             job = {"id": f"j{stamp}-{i}-{j}", "runner": "bots", "scene": "bots",
                    "server": "ours", "other": "bot", "speed": 1, "seed": 0,
                    "minutes": seconds // 60 + 4, "switches": [], "draw": False, "tap": False,
-                   "link": {}, "session": 0, "build": build.replace("/", "-"),
+                   "link": {}, "session": 0, "mod": "", "build": build.replace("/", "-"),
                    "mark": " ".join(["bots", str(seed), str(count), str(seconds), *ships]),
                    **marks, "programs": programs}
             wire.check_job(job)
@@ -516,7 +546,7 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
                 job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
                        "server": server, "other": "client", "speed": 1, "seed": 0,
                        "minutes": 30, "switches": [], "draw": False, "tap": False,
-                       "link": {}, "session": 0, "mark": word,
+                       "link": {}, "session": 0, "mod": "", "mark": word,
                        "build": build.replace("/", "-"), **marks}
                 wire.check_job(job)
                 records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
@@ -531,6 +561,15 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
 def client_checks(a):
     """farm.py check: hand them in, and with --wait wait for them."""
     marks = register(a.state, argparse.Namespace(bin=a.bin))
+    for word in a.words:
+        tool, told_it = wire.check_words(word)
+        with open(os.path.join(a.tools or ROOT, "tools", tool), encoding="utf-8") as f:
+            text = f.read()
+        unknown = [x for x in told_it if not x.isdigit() and "," not in x
+                   and f'"{x}"' not in text]
+        if unknown:
+            raise ValueError(f"{tool} of {a.tools or ROOT} does not take {unknown[0]}: "
+                             f"{word!r} needs another --tools")
     if a.tools:     # the branch that has the checks, unpacked
         files = tools_files(a.tools)
         missing = sorted({wire.check_words(w)[0] for w in a.words}
@@ -581,6 +620,17 @@ def register(state, args):
         raise ValueError("no game copy yet: farm.py game --from a lab")
     return {"programs": store.add(programs_files(args.bin)),
             "tools": store.add(tools_files(ROOT)), "game": game}
+
+
+def mark_modded(state, records, mod, lab):
+    """These jobs are of a modded game, the copy in lab: its files are kept beside the
+    stock game's and go only to the machines that hold the mod."""
+    if not (mod and lab):
+        raise ValueError("--mod and --game go together")
+    game = wire.Store(os.path.join(state, "store")).add(game_files(lab))
+    for record in records:
+        record["job"].update(mod=mod, game=game)
+        wire.check_job(record["job"])
 
 
 def would_be(state, game, programs, scenes_flown):
@@ -708,6 +758,9 @@ def campaign(args):
             raise ValueError(f"campaign {args.what} takes HOSTS, --bin, --build and --tools")
         if not args.bin or not args.build or not (args.out or config.get("out")):
             raise ValueError("campaign build takes --bin, --build and, the first time, --out")
+        args.build = args.build.replace("/", "-")    # as a job's build is written
+        if not wire.BUILD.fullmatch(args.build):
+            raise ValueError(f"{args.build}: a build's name is letters, digits, . _ ( ) + -")
         marks = register(args.state, args)
         if args.tools:
             files = tools_files(args.tools)
@@ -782,7 +835,8 @@ def qualify(args):
     def fly(keys, tag):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
-                            args.build, args.speed, pin=args.name, draw=args.drawn)
+                            args.build, args.speed, pin=args.name, draw=args.drawn,
+                            why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])
@@ -818,6 +872,54 @@ def qualify(args):
     return 0 if good else 1
 
 
+HALT_MS = 500       # for a scene speed-limits.json says nothing of
+
+
+def release(state, name, write=True, since=0):
+    """A machine judged good with more beside it than before: what it flew with fewer than
+    that, and was marked for, is trusted after all, run by run, where its own halts are
+    within the scene's limit. since: only what began then or later, for a machine that was
+    changed since. {"released", "out": folders}; each run.json says why."""
+    trust = wire.read_json(wire.trust_path(state, name, "1"), {})
+    paired = wire.read_json(os.path.join(state, "machines.json"), {}).get(name, {}).get("paired")
+    if not trust.get("good") or trust.get("paired") != paired or not trust.get("at once"):
+        raise ValueError(f"{name} is not judged good at speed 1 as it is paired now")
+    with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
+              encoding="utf-8") as f:
+        limits = json.load(f)
+    since = max(since, paired or 0)     # before that, the name was another machine's
+    found = {"released": [], "out": []}
+    for record in wire.read_json(os.path.join(state, "queue.json"), {}).values():
+        job = record["job"]
+        # not by the job's worker: one whose lease ran out may have handed a run in
+        if job.get("runner", "scene") != "scene" or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
+            continue
+        for folder in record.get("folders", []):
+            path = os.path.join(folder, "run.json")
+            about = wire.read_json(path)
+            if not isinstance(about, dict) or about.get("machine") != name \
+                    or about.get("machine trusted") is not False:
+                continue
+            if about.get("began", 0) < since:
+                continue        # flown on the machine as it was before
+            beside = about.get("fights beside")
+            halts = [x for x in (about.get("halt ms") or {}).values() if x is not None]
+            limit = limits.get(job["scene"], {}).get("halt_ms", HALT_MS)
+            if type(beside) is not int or beside >= trust["at once"] or about.get("rc") != 0 \
+                    or about.get("spoiled") or not halts or max(halts) > limit:
+                found["out"].append(folder)
+                continue
+            found["released"].append(folder)
+            if write:
+                about["machine trusted"] = True
+                about["trust released"] = {
+                    "when": int(time.time()), "judged at once": trust["at once"],
+                    "beside": beside, "worst halt ms": max(halts), "limit": limit,
+                    "why": "the machine was judged good at this many fights after this run"}
+                wire.write_json(path, about)
+    return found
+
+
 def status(state):
     queue = wire.read_json(os.path.join(state, "queue.json"), {})
     counts = {}
@@ -843,6 +945,8 @@ def status(state):
               + (f", waits: {info['paused']}" if info.get("paused") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
+    for s in wire.read_json(os.path.join(state, "status.json"), {}).get("stuck", []):
+        print(f"not flown: {s['jobs']} jobs of {s['owner']}: {s['why']}")
 
 
 def order(state, kind, said):
@@ -880,7 +984,10 @@ def main(argv=None):
             arg("--slots", type=int), arg("--drawn", type=int),
             arg("--idle-minutes", type=int),
             arg("--first-lab", type=int, help="for a second worker on one machine"),
-            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"),
+            arg("--min-free-lab-gb", type=int,
+                help="no new flights while a seat drive has less free"),
+            arg("--campaign", type=int), arg("--ahead", type=int))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)
@@ -909,6 +1016,7 @@ def main(argv=None):
     command("submit", state, *flown, arg("tag"), arg("jobs", nargs="+"),
             arg("--speed", type=int, default=1), arg("--seed", type=int, default=0),
             arg("--machine", help="only this one"),
+            arg("--system", help="only machines whose system begins so, as Windows-10"),
             arg("--lists", help="folder with undrawn-scenes and speed-scenes to hold to"),
             arg("--wait", action="store_true"), arg("--owner"),
             arg("--priority", type=int, default=0), arg("--minutes", type=int, default=30),
@@ -917,7 +1025,9 @@ def main(argv=None):
             arg("--drawn", action="store_true"),
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
-                help="flown with another pilot than the references': not for the tables"))
+                help="flown with another pilot than the references': not for the tables"),
+            arg("--mod", default="", help="a mod's label: only machines that hold it fly these"),
+            arg("--game", help="with --mod: the lab that has the modded game"))
     command("check", state, *flown, arg("tag"),
             arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
             arg("--runs", type=int, default=1, help="flights of each, a server"),
@@ -935,6 +1045,9 @@ def main(argv=None):
             arg("--wait", action="store_true"))
     command("startup", state, arg("--listen", required=True),
             arg("--port", type=int, default=wire.PORT))
+    command("release", arg("name"), state,
+            arg("--dry-run", action="store_true", help="say only what would be released"),
+            arg("--since", help='only what began then or later, as "2026-12-29 05:05"'))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
             arg("--drawn", action="store_true"),
             arg("--reference", action="append",
@@ -1012,6 +1125,9 @@ def main(argv=None):
                             a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
                             link, tap,
                             a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
+        wish_system(records, a.system)
+        if a.mod or a.game:
+            mark_modded(a.state, records, a.mod, a.game)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:
@@ -1019,6 +1135,12 @@ def main(argv=None):
             return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
     elif a.do == "qualify":
         return qualify(a)
+    elif a.do == "release":
+        since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M")) if a.since else 0
+        found = release(a.state, a.name, not a.dry_run, since)
+        for kind, folders in found.items():
+            print(f"{a.name}: {len(folders)} {kind}")
+        print(*(f"out: {x}" for x in found["out"]), sep="\n")
     return 0
 
 

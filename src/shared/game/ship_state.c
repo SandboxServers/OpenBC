@@ -29,6 +29,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     /* Spawn decloaked with shields active. shield_delay_timer = 0 (no pending
      * change), so bc_cloak_shields_active() returns shield_active_now. */
     ship->shield_active_now = 1;
+    ship->shields_seen = 1;
     ship->shield_delay_pending = 1;
     ship->shield_delay_timer = 0.0f;
 
@@ -92,6 +93,7 @@ void bc_ship_init(bc_ship_state_t *ship,
         ship->power_time[i] = -1.0f;
         ship->subsys_enabled[i] = true;
         ship->efficiency[i] = 1.0f;
+        ship->since_drawn[i] = 0.0f;
     }
 
     /* Phaser intensity: default MEDIUM */
@@ -112,6 +114,10 @@ void bc_ship_shuffle_clocks(bc_ship_state_t *ship)
         ship->phaser_look[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
         ship->phaser_drain[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
     }
+    /* The cloaking device's too, from a draw made already: one more would shift all
+     * later chance. */
+    ship->cloak_clock = ship->phaser_drain[BC_MAX_PHASER_BANKS - 1] / BC_BEAM_STEP_SEC *
+                        BC_CLOAK_TICK;
 }
 
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)

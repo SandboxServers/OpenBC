@@ -38,6 +38,12 @@ typedef struct {
 bool bc_track_open(const char *path);
 void bc_track_close(void);
 bool bc_track_active(void);
+/* From here on (on) rows are queued for a thread of their own; off writes out what is
+ * queued and goes back to writing each row at once. False if a thread was wanted for an
+ * open track and cannot be had: rows are then written directly, and the caller says so. */
+bool bc_track_threaded(bool on);
+/* Rows dropped because that thread fell behind, since the program began. */
+unsigned long bc_track_dropped(void);
 
 /* No-op unless a file is open. */
 void bc_track_write(const bc_track_row_t *row);

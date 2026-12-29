@@ -16,6 +16,10 @@ FOLDER/stop exists, and can be read while it runs.
 
 With --watch a client of the original game, drawing nothing, takes one seat and sits
 there, and the captains take the other seven. What it saw is in FOLDER/watcher.log.
+A watcher whose game hangs can be kept for somebody to look at: a file hold-frozen
+beside the labs keeps the next one that stops dead for up to HOLD seconds (the run
+waits that long at its end), once; the file becomes hold-frozen.held, which names
+the process. No new watcher comes meanwhile, its lab being taken.
 A watcher whose game ends is counted, said with the time, and started again
 (watcher2.log and so on); the lab's crash reports so far are kept as watcher.rpt,
 watcher2.rpt and so on.
@@ -57,6 +61,7 @@ ENOUGH = 100e9
 HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
 DEAF = 90               # seconds without a message: the server has dropped a game
+HOLD = 1800             # how long a hung game is kept when hold-frozen asks for one
 SILENT = 60     # seconds the server may take to give such a player up
 
 TICKS = re.compile(r"Last minute: \d+ ticks, longest (\d+) us, mean \d+ us, "
@@ -105,6 +110,20 @@ def in_game(process, out, seconds=60.0):
         time.sleep(0.2)
 
 
+def round_limit(minutes):
+    """--round as our server takes it: it wants -1, not 0, for a round with no end."""
+    return str(minutes or -1)
+
+
+def captain_flying(a, i, stay):
+    """How captain i fights: by its own mind, or in a siege at the starbase.  Without a mind
+    a bot fires no pulses unless told, and some ships have little else."""
+    stays_on = ("--finish",) if a.finish else ()    # on its target until that is down
+    if a.siege:                                 # nobody defends
+        return ("--behavior", "attack", "--target", "Starbase", "--weapons", "full", *stays_on)
+    return ("--mind", str(a.seed * 1000 + i * 100 + stay), *stays_on)
+
+
 def base_seen(log):
     """Where a client's log last had the starbase, or None."""
     at = None
@@ -115,6 +134,37 @@ def base_seen(log):
                 if len(p) > 8 and p[2] == "ship" and p[3] == "Starbase":
                     at = tuple(float(x) for x in p[6:9])
     return at
+
+
+# FedStarbase's hull reaches 242.3 from where it stands (data's hull.json), and it stands
+# turned any way; the widest ship's radius is 7.5.  Nearer starts have killed ships.
+STATION_CLEAR = 260
+
+
+def station_start(station, seat, siege, chance):
+    """Where a captain appears about a starbase at station: beyond all of its hull
+    however it is turned, spread round it so that captains do not meet; it flies in by
+    itself."""
+    if siege:
+        turn = chance.uniform(0, 2 * math.pi)
+        out, up = STATION_CLEAR, chance.uniform(-10, 40)
+    else:       # a place a seat, the defenders' further out
+        turn = 2 * math.pi * seat / 8 + chance.uniform(-0.2, 0.2)
+        out = STATION_CLEAR + (40 if seat % 4 == 3 else 0)
+        up = chance.uniform(-10, 10)
+    return (round(station[0] + out * math.cos(turn)), round(station[1] + out * math.sin(turn)),
+            round(station[2] + up))
+
+
+def end_run(held, until, stop, ends):
+    """Wait while a hung watcher is being looked at, then close everything: ends and the
+    held one.  Returns what close_all does."""
+    try:
+        while held and time.time() < until and not os.path.exists(stop):
+            time.sleep(5)
+    finally:        # Ctrl+C in that wait ends the wait, not the closing
+        stopped = close_all(([held.leave] if held else []) + ends, every=True)
+    return stopped
 
 
 class Tail:
@@ -148,7 +198,7 @@ class Tally:
 
     def track(self, line):
         p = line.split("\t")
-        if len(p) < 11 or p[1] != "server":
+        if len(p) < 11 or p[1] != "server" or p[4] == "Starbase":    # nobody's flight
             return
         kind, ship, name, cls = p[2], p[3], p[4], p[5]
         if kind == "spawn":
@@ -294,6 +344,7 @@ class Original:
 class Watcher:
     """One stock client in a seat, holding still."""
 
+    siege = False       # it goes for the starbase only
     soak = ()           # what is left of running its battery empty under the cloak
 
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
@@ -317,12 +368,12 @@ class Watcher:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         os.environ["OPENBC_GAME_ADDRESS"] = address
         stock_lab.MINIMIZE = True
-        log = path(f"{name.lower()}{number if number > 1 else ''}.log")
+        log = self.log = path(f"{name.lower()}{number if number > 1 else ''}.log")
         launcher = os.path.join(a.bin, "openbc-play.exe")
         # In a team game whoever comes and goes is on the other side each time it is back.
         team = {}
         if getattr(a, "mission", "Mission1") != "Mission1":
-            team["team"] = number % 2 if name == "Second" else 0
+            team["team"] = number % 2 if name == "Second" and not self.siege else 0
         if getattr(a, "menus", False):
             # From the main menu, as a player: each connect has its own number then, while
             # every -Client start sends the same one.
@@ -352,6 +403,11 @@ class Watcher:
             self.heard, self.since = message[1], time.time()
         return self.since is not None and time.time() - self.since > DEAF
 
+    def frozen(self):
+        """Its process runs on and has written nothing for a while: it hangs."""
+        return self.game.process.poll() is None \
+            and time.time() - os.path.getmtime(self.log) > 45
+
     def look(self):
         """Take what it reported; False once it is gone."""
         self.game.poll()
@@ -361,6 +417,11 @@ class Watcher:
         """One new order, as a captain of no great subtlety would give it."""
         how = chance.choices(("attack", "phasers", "torpedoes", "hold"),
                              (55, 15, 10, 20))[0]
+        if self.siege:          # at the starbase and nothing else: no cloak, no breaking off
+            self.game.acts += 1
+            self.game.order(do="attack", target="Starbase", ship=chance.randint(1, SPECIES),
+                            act=f"{self.game.acts} fly 100")
+            return
         if self.soak and self._soak_on(chance):
             return
         target = chance.choice(captains + ["nearest"])
@@ -452,6 +513,10 @@ def parser():
                     help="all but Mission1 are team games: sides by seat")
     ap.add_argument("--bare", action="store_true",
                     help="the original's server with as little of ours in it as it needs")
+    ap.add_argument("--siege", action="store_true",
+                    help="Mission5, every attacker on the starbase: so that a round ends by it")
+    ap.add_argument("--finish", action="store_true",
+                    help="the captains stay on a target until it is down (openbc-bot --finish)")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
     ap.add_argument("--apart", type=float, default=APART,
@@ -467,6 +532,9 @@ def parser():
 def main():
     ap = parser()
     a = ap.parse_args()
+    if a.siege and a.mission != "Mission5":
+        ap.error("--siege is for --mission Mission5")
+    Watcher.siege = a.siege
     if a.original and not a.watch:
         ap.error("--original needs --watch")
     if a.second and not a.watch:
@@ -513,7 +581,7 @@ def run(a):
         server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
-                     "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
+                     "--time-limit", round_limit(a.round), "--restart-after", "10", "--tick-report",
                      "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
@@ -522,12 +590,14 @@ def run(a):
     stays = [0] * captains
     lives = {}                      # seat -> the tracks of its stays, on the original
     watcher, watchers = None, 1
+    held, held_until = None, 0.0        # a hung watcher kept to be looked at
     watcher_due = quiet_due = 0.0       # when a lost one comes back
     soon = 0 if a.quick_returns else RETURN
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
     think_at = 0.0          # and when it gets its next order
-    doom_at = time.time() + chance.uniform(*FIRST_DOOM)
+    # A siege is to keep every ship it has on the starbase.
+    doom_at = math.inf if a.siege else time.time() + chance.uniform(*FIRST_DOOM)
     tow_at = math.inf
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
@@ -583,23 +653,22 @@ def run(a):
     def side(seat):
         """Which side a captain's seat is on, in a team game."""
         if a.mission == "Mission5":          # few defend, so that the starbase can fall
-            return ("--team", str(int(seat % 4 == 3)))
+            return ("--team", str(int(seat % 4 == 3 and not a.siege)))
         return () if a.mission == "Mission1" else ("--team", str(seat % 2))
 
-    base = []                   # where the starbase is, once a client has said
+    base = None                 # where the starbase last was, as a client said
 
     def start_at(seat):
-        """Where a captain appears.  In Mission5 around the starbase, which is far from
+        """Where a captain appears.  In Mission5 about the starbase, which is far from
         everybody: from elsewhere there is always somebody nearer to fight."""
-        x, y = chance.randint(-35, 35), chance.randint(-35, 35)
-        z = chance.randint(-10, 10)
-        if a.mission == "Mission5" and not base:
-            seen = base_seen(path("watcher.log"))
-            base.extend([seen] if seen else [])
+        nonlocal base
+        if a.mission == "Mission5":     # it stands elsewhere after a restart
+            base = base_seen(watcher.log if watcher else path("watcher.log")) or base
         if base:
-            out = 2 if seat % 4 == 3 else 1          # the defenders further out
-            x, y, z = (round(at + d * out) for at, d in
-                       zip(base[0], (x + (30 if x >= 0 else -30), y, z)))
+            x, y, z = station_start(base, seat, a.siege, chance)
+        else:       # the middle: no starbase stands within 381 of it
+            x, y = chance.randint(-35, 35), chance.randint(-35, 35)
+            z = chance.randint(-10, 10)
         return f"{x},{y},{z}"
 
     def seat_quiet():
@@ -654,7 +723,7 @@ def run(a):
                 seconds += 1
                 second = Watcher(a, path, seconds, a.second, "Second", "127.0.0.21",
                                  "20 90 0")
-                second_at = now + chance.uniform(*SECOND)
+                second_at = math.inf if a.siege else now + chance.uniform(*SECOND)
                 second.quitting = None
                 tally.hour["second joins"] += 1
             elif second and (second.game.process.poll() is not None or second.dropped()):
@@ -687,6 +756,8 @@ def run(a):
             if second and second.quitting is None and now >= think_at:
                 second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]]
                                + ([f"Cap{SEATS}"] if quiet else []))
+                if a.siege and watcher:
+                    watcher.command(chance, [])
                 think_at = now + chance.uniform(*THINK)
             if failed >= HOPELESS:
                 why = f"{failed} joins failed one after another"
@@ -708,13 +779,15 @@ def run(a):
                     stays[i] += 1
                     stay = chance.randint(*a.stay)
                     cut = chance.random() < CUT
+                    if a.siege:             # there to the end
+                        stay, cut = int(a.hours * 3600) + 900, False
                     tag = f"seat{i + 1}-{stays[i]:04d}"
                     proc = program(
                         "openbc-bot", tag + ".out", "--join", f"127.0.0.1:{a.port}",
                         "--data", data, "--answers",
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
-                        "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
+                        *captain_flying(a, i, stays[i]),
                         "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", start_at(i),
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
@@ -751,8 +824,17 @@ def run(a):
                     report = os.path.join(a.watch, "client", "stbc.RPT")
                     if os.path.exists(report):
                         shutil.copy(report, path(f"watcher{watchers}.rpt"))
-                    watcher.leave()
-                    watcher, watcher_due = None, now + soon
+                    ask = a.watch and os.path.join(os.path.dirname(a.watch), "hold-frozen")
+                    if not held and os.path.exists(ask) and watcher.frozen():
+                        held, held_until = watcher, time.time() + HOLD
+                        os.replace(ask, ask + ".held")
+                        with open(ask + ".held", "w", encoding="utf-8") as f:
+                            f.write(f"launcher pid {held.game.process.pid} (the game is its child) until {held_until:.0f} "
+                                    f"log {held.log}\n")
+                        print(f"frozen watcher held: launcher pid {held.game.process.pid}", flush=True)
+                    else:
+                        watcher.leave()
+                    watcher, watcher_due = None, max(now + soon, held_until)
                     if a.original:
                         server.watcher = None
                     watchers += 1
@@ -760,6 +842,9 @@ def run(a):
                     tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
+                if held and time.time() >= held_until:
+                    held.leave()
+                    held = None
                 if a.watch and not watcher and time.time() >= watcher_due:
                     watcher = Watcher(a, path, watchers)
                     if a.original:
@@ -768,9 +853,10 @@ def run(a):
         sum_up(time.time())
     finally:
         procs = [s[0] for s in seats if s] + ([quiet[0]] if quiet else []) + [server]
-        stopped = close_all(([second.leave] if second else []) +
-                            ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
-                            [lambda p=p: p.wait(30) for p in procs], every=True)
+        stopped = end_run(held, held_until, path("stop"),
+                          ([second.leave] if second else []) +
+                          ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
+                          [lambda p=p: p.wait(30) for p in procs])
         if stopped:
             raise stopped
     return why

@@ -82,12 +82,12 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `ship.systems` | server | each tick, for each ship | the health of every system, by name; a ship with more than 40 tells them in two rows |
 | `ship.power` | server | once a second, for each ship | reactor, power made, batteries and conduits with their limits |
 | `power.system` | server | once a second, for each powered system | on, percent, draw, efficiency, health |
-| `repair.queue` | server | a ship's repair list changes | each system's place, whether a team works on it, health, rate |
+| `repair.queue` | server | a ship's repair list changes | each system's place, whether a team works on it (none while repair is off or destroyed), health, rate |
 | `ship.told` | server | a seat is told of a ship | which, why |
 | `ship.removed` | server | a seat is told an object is gone | which, why |
 | `shot.end` | server | a torpedo or pulse hit or ran out | hit, ship, where |
 | `shot.launch` | server | a torpedo or pulse was fired | kind, from, direction, damage |
-| `shot.state` | server | each tick, for each shot in flight | where it is |
+| `shot.state` | server | each tick, for each shot in flight (the original's clients tell theirs too) | where it is |
 | `telemetry.end` | server, bot | the telemetry stops | rows told and lost |
 | `telemetry.heartbeat` | server, bot | every 5 s, by the sender (seq 0) | told, lost, ring use and peak, delay, rows and bytes sent, rows written to the spool in all |
 | `telemetry.lost` | server, bot | rows did not fit or could not be sent | how many |
@@ -97,8 +97,10 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 ## The original's flights
 
 `tools/telemetry/stock.py FOLDER` turns the stock pilot's logs of a recorded flight into rows:
-`ship.state`, `ship.systems` and `shot.launch` in the columns above, every other line as
+`ship.state`, `ship.systems`, `shot.launch` (the first sighting of a shot) and `shot.state` in the columns above, every other line as
 `pilot.<kind>` with its words in `s.text`. `source` is the log (server, alpha, beta),
-`server` is which server the flight was against, `build` is `original`. Hull and shields are
+a flight with `data/capture.on` also has, from each game's packet log, `net.packet.in`/`out`
+and `msg.in`/`out` as ours are (every sending, repeats too; `n.peer` is the lab player's
+number), its producer marked `capture` in `openbc.producers.tags`. `server` is which server the flight was against, `build` is `original`. Hull and shields are
 in per cent (`hull_pct`, `shield_pct.*`), not points. A folder still being written is left
 alone, and a flight loaded once is not loaded twice.

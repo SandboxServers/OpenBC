@@ -1,4 +1,5 @@
 """Which evidence holds for which build: python tests/test_evidence.py"""
+import importlib.util
 import json
 import os
 import subprocess
@@ -230,6 +231,353 @@ def case_references_the_grader_takes():
         assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
 
 
+def case_modded_runs_are_no_stock_evidence():
+    """By the mod a run names, else by a game file that is not the stock one."""
+    stock = dict(renew.stock_controls.STOCK_MARKS)
+    assert renew.stock_controls.modded(stock) is None
+    assert renew.stock_controls.modded({"client_scripts": "None"}) is None
+    assert renew.stock_controls.modded({**stock, "mod": "bcr"}) == "bcr"
+    assert "client_build" in renew.stock_controls.modded({**stock, "client_build": "0123456789ab"})
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, "fights-x", name))
+            with open(os.path.join(folder, "fights-x", name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": "ours", "scene": "s v", **stock, **about}, f)
+            return os.path.join(folder, "fights-x", name)
+        good, named = run("good"), run("named", mod="bcr")
+        unnamed = run("unnamed", client_scripts="0123456789ab")
+        assert [renew.gradable(x) for x in (good, named, unnamed)] == [True, False, False]
+        found = recordings.Recordings([folder])
+        assert sorted(found.runs) == ["fights-x/good"] and sorted(found.modded) == [
+            "fights-x/named", "fights-x/unnamed"], (found.runs, found.modded)
+        jobs = os.path.join(folder, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        lines = renew.judge_runs(jobs, os.path.join(folder, "fights-x"), os.path.join(folder, "t.tsv"), str,
+                                 compared=lambda *a: "MATCHED", takes=lambda run: True,
+                                 built=lambda label: "")
+        assert [os.path.basename(x["ours"]) for x in lines] == ["good"], lines
+
+
+def case_a_row_of_an_untrusted_run_stands_no_longer():
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        good, bad = run("good", speed=4), run("bad", speed=4, **{"machine trusted": False})
+        rows = [{"stock": good, "ours": good}, {"stock": bad, "ours": good}, {"stock": good, "ours": bad},
+                {"stock": "", "ours": os.path.join(folder, "gone")}]
+        assert renew.standing(rows) == [rows[0], rows[3]], renew.standing(rows)
+
+
+def case_references_without_capture():
+    """Originals flown with the packet capture are used only when too few were flown
+    without it, and what they share then says so."""
+    def recorded(captured, plain):
+        class Recorded:
+            runs = {f"{kind}{i}": dict({k: None for k in recordings.KEPT}, server="stock", scene="s v",
+                                       mtime=1, capture=True if kind == "c" else None)
+                    for kind, count in (("c", captured), ("p", plain)) for i in range(count)}
+
+            def path(self, name):
+                return name
+        return renew.references(Recorded(), "s v", 1, takes=lambda run: True)
+
+    names, same = recorded(captured=9, plain=3)
+    assert sorted(names) == ["p0", "p1", "p2"] and same["capture"] == "None"
+    names, same = recorded(captured=9, plain=1)
+    assert len(names) == 9 and same["capture"] == "True"
+
+
+def case_a_failed_run_is_not_judged():
+    """A run that died on its machine is left out, also as the second of another."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, rc in (("a", 0), ("b", 1)):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": "ours", "scene": "s v", "rc": rc}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"]}]}, f)
+        seen = []
+        lines = renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                                 compared=lambda stock, ours, scatter, again: seen.append((ours, again)) or "MATCHED",
+                                 takes=lambda run: True, built=lambda label: "")
+        assert [os.path.basename(x["ours"]) for x in lines] == ["a"] and seen[0][1] == []
+
+
+def case_originals_of_another_round_judge_nothing():
+    """A folder may hold an earlier round's originals, flown with other marks than the plan's."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, pilot in (("a", "stock", "old"), ("b", "ours", "new")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "pilot": pilot}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"],
+                                 "fly with": {"pilot": "new"}}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append(stock) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert seen == ["r"]
+
+
+def case_originals_flown_in_place_of_those_planned():
+    """The farm flies another helper where the planned one is not to be had: the round's
+    originals with it are the reference, not those on disk the plan named."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server in (("a", "stock"), ("b", "ours")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "helper": "built"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"],
+                                 "fly with": {"helper": "gone"}}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append([stock, *scatter]) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert [[os.path.basename(s) for s in x] for x in seen] == [["a"]], seen
+
+
+def case_alerts_compare_one_kind_of_machine():
+    """In a scene with an alert order a run of ours meets originals of its own kind, and
+    none that was flown by a machine not judged for it."""
+    scene = next(n for n in scenes.SCENES if renew.alerts(n))
+
+    class Recorded:
+        runs = {f"{m}{i}": dict({k: None for k in recordings.KEPT}, server="stock", scene="S", mtime=i,
+                               **{"machine info": {"system": m}}) for m in ("Windows-10-a", "Windows-11-a") for i in range(5)}
+
+        def path(self, name):
+            return name
+    version = scenes.name_of(scene, scenes.SCENES[scene][-1])
+    for run in Recorded.runs.values():
+        run["scene"] = version
+    names = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
+    assert [n[:-1] for n in names[:6]] == ["Windows-10-a"] * 3 + ["Windows-11-a"] * 3
+    for name, run in Recorded.runs.items():
+        run["no_draw"] = 64 if name.endswith("0") else None
+    undrawn = renew.references(Recorded(), version, 1, takes=lambda run: True, drawn=False)[0]
+    assert undrawn[0] == "Windows-10-a0" and undrawn[3] == "Windows-11-a0", undrawn
+    two = Recorded()
+    two.runs = {f"{h}{i}": dict(Recorded.runs["Windows-10-a1"], helper=h, mtime=t + i, no_draw=n)
+                for h, t, n in (("drawn", 0, None), ("undrawn", 100, 64)) for i in range(3)}
+    assert renew.references(two, version, 1, takes=lambda run: True)[1]["helper"] == "drawn"
+    assert renew.references(two, version, 1, takes=lambda run: True, drawn=False)[1]["helper"] == "undrawn"
+    drawn = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
+    assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
+    system, some = renew.one_kind(Recorded(), names)
+    assert system == "Windows-10-" and {n[:-1] for n in some} == {"Windows-10-a"} and len(some) >= 3
+    server = Recorded()
+    server.runs = {f"s{i}": {"machine info": {"system": "Windows-2022Server-10.0"}} for i in range(3)}
+    assert renew.one_kind(server, list(server.runs))[0] == "Windows-2022Server-"
+    system, some = renew.one_kind(Recorded(), [n for n in names if "-11-" in n] + names[:2])
+    assert system == "Windows-11-" and {n[:-1] for n in some} == {"Windows-11-a"} and len(some) >= 3
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": version, "rc": 0, "machine info": {"system": machine}}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": version, "references": []}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append(stock) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert [os.path.basename(s) for s in seen] == ["b"]
+        odd = os.path.join(tmp, "a")
+        with open(os.path.join(odd, "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"machine trusted": False}, f)
+        assert not renew.gradable(odd)
+
+
+def case_where_ours_lie_among_many_originals():
+    """Three runs of ours all at one end of the originals are noted, though each passes."""
+    theirs = [{"p": ("points", x), "h": ("hull", 50.0)} for x in [-1700] * 8 + [-1440] * 4]
+    high = [{"p": ("points", -1427), "h": ("hull", 50.0)}] * 3
+    spread = [{"p": ("points", x), "h": ("hull", 50.0)} for x in (-1700, -1440, -1700)]
+    assert renew.one_end(theirs, high, {}) == ["p"]
+    assert renew.one_end(theirs, spread, {}) == []
+    assert renew.place(["r"] * 11, ["o"] * 3, "s", read=lambda *a: []) == ""
+
+
+def case_the_note_reads_past_a_kept_score():
+    """A returning player's kept score is permitted: it does not put ours high among originals."""
+    grader, judge, values = renew.stock_controls, renew.group_judge, renew.scatter.Values
+    saved = grader.load, grader.past_returns, judge.values_of, values.of, renew.scenes.find
+
+    def past(steps, originals, limits=None):
+        assert originals == [["theirs"]], originals
+        steps[:] = ["without the old score"]
+        return ["read past"]
+    grader.load = lambda f: [[f], {}]
+    grader.past_returns = past
+    judge.values_of = lambda steps, about, scene, folder=None: {"p": steps[0]}
+    values.of = lambda self, folder, mtime, version: ({"p": folder}, {})
+    renew.scenes.find = lambda version: {"setup": {}}
+    try:
+        assert renew.values_in(["theirs"], "s v") == [{"p": "theirs"}]
+        assert renew.values_in(["ours"], "s v", ["theirs"]) == [{"p": "without the old score"}]
+    finally:
+        grader.load, grader.past_returns, judge.values_of, values.of, renew.scenes.find = saved
+
+
+def case_the_note_leaves_out_what_the_grader_refuses():
+    """A run of ours from a machine that is not trusted is in no note."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server in (("a", "stock"), ("b", "ours"), ("refused", "ours")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "openbc_build": "b"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        asked = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), str, lambda *a: "MATCHED",
+                         lambda run: os.path.basename(run) != "refused", lambda label: "",
+                         placed=lambda theirs, ours, version: asked.append(
+                             [os.path.basename(f) for f in ours]) or "")
+        assert asked == [["b"]], asked
+
+
+def case_the_set_is_of_like_runs():
+    with tempfile.TemporaryDirectory() as tmp:
+        def run(name, server, helper, build="good"):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "helper": helper, "openbc_build": build}, f)
+            return os.path.join(tmp, name)
+        like, job = lambda label, build: label == "good", {"version": "s v", "fly with": {"helper": "p"}, "references": ["r"]}
+        a, b, c, d = run("a", "ours", "p"), run("b", "ours", "q"), run("c", "ours", "p", "old"), run("d", "stock", "p")
+
+        def of(round_, others):
+            originals, ours = renew.set_of(job, "x", round_, others, like, str, takes=lambda f: True)
+            return [os.path.basename(f) for f in originals], [os.path.basename(f) for f in ours]
+        assert of([], [a, b, c, d, a]) == (["r"], ["a"]), of([], [a, b, c, d, a])
+        # the round's own originals count beside those on disk, also where few runs of ours were asked
+        assert of([d], [a]) == (["d", "r"], ["a"]), of([d], [a])
+        # a round that flew another helper than planned: its marks, and no reference of the planned
+        e, g = run("e", "ours", "new"), run("g", "stock", "new")
+        assert of([e, g], [a]) == (["g"], ["e"]), of([e, g], [a])
+
+
+def case_a_note_is_of_one_kind_of_run():
+    """Runs of ours with other marks were held against other originals: a note of their own."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, helper in (("a", "stock", "p"), ("b", "ours", "p"), ("c", "stock", "q"), ("d", "ours", "q")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "helper": helper, "openbc_build": "b"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        asked = []
+        lines = renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), str, lambda *a: "MATCHED",
+                                 lambda run: True, lambda label: "",
+                                 placed=lambda theirs, ours, version: asked.append(
+                                     ([os.path.basename(f) for f in theirs], [os.path.basename(f) for f in ours]))
+                                 or os.path.basename(ours[0]))
+        assert sorted(asked) == [(["a"], ["b"]), (["c"], ["d"])], asked
+        assert sorted(x["note"] for x in lines) == ["b", "d"], lines
+
+
+def case_a_round_that_flies_a_set_is_judged_alone():
+    """Older runs of ours are not pooled with a round that asked for a set of its own."""
+    spec = importlib.util.spec_from_file_location(
+        "evidence_main", os.path.join(os.path.dirname(os.path.abspath(renew.__file__)), "__main__.py"))
+    command = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(command)
+    with tempfile.TemporaryDirectory() as tmp:
+        round_ = os.path.join(tmp, "round")
+        for run in (os.path.join(round_, "a"), os.path.join(tmp, "b")):
+            os.makedirs(run)
+            with open(os.path.join(run, "run.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+        jobs = os.path.join(round_, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "ours": 12, "references": [], "checks": []}]}, f)
+
+        class Recorded:
+            runs = {"old": {"server": "ours", "scene": "s v"}}
+
+            def path(self, name):
+                return os.path.join(tmp, name)
+        asked = []
+        judge, set_of = command.verdicts.Judge, command.rounds.set_of
+        command.verdicts.Judge = lambda *a: None
+        command.rounds.set_of = lambda job, build, round_, others, like, lab_of: asked.append(round_ + others) or ([], [])
+        try:
+            rows = [{"scene": "s v", "ours": os.path.join(round_, "a")}, {"scene": "s v", "ours": os.path.join(tmp, "b")}]
+
+            class Records:
+                checks = []
+            said = list(command.sets(None, Records(), Recorded(), jobs, [{"scene": "s v", "build": "x"}], rows, str, round_))
+        finally:
+            command.verdicts.Judge, command.rounds.set_of = judge, set_of
+        assert [os.path.basename(f) for f in asked[0]] == ["a"] and "not asked" in said[0], (asked, said)
+
+
+def case_points_from_a_fight_rest_on_the_fight():
+    """A check that compares points of kills turns old with the weapons, a time limit does not."""
+    group = {"group": "Rules, social play and mission scripts"}
+    assert "weapons" in verdicts.judged_areas(dict(group, id="MODE-03"))
+    assert "weapons" not in verdicts.judged_areas(dict(group, id="MODE-09"))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation", "checks.csv"),
+              encoding="utf-8") as f:
+        ids = {line.split(",", 1)[0] for line in f}
+    assert set(areas.CHECKS) <= ids, set(areas.CHECKS) - ids
+
+
+def case_what_the_grader_parts_is_not_put_together():
+    """A reference built another way, or a run over a delayed link, joins no comparison or set."""
+    with tempfile.TemporaryDirectory() as tmp:
+        def run(name, server, **about):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(dict({"server": server, "scene": "s v", "openbc_build": "b"}, **about), f)
+            return os.path.join(tmp, name)
+        near, far = run("r1", "stock", menus=True), run("r2", "stock", menus=None)
+        rounds_ = os.path.join(tmp, "round")
+        os.mkdir(rounds_)
+        os.mkdir(os.path.join(rounds_, "o"))
+        with open(os.path.join(rounds_, "o", "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"server": "ours", "scene": "s v", "menus": True, "link": [0, 0]}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": [near, far]}]}, f)
+        seen = []
+        renew.judge_runs(jobs, rounds_, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append([stock, *scatter]) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert seen == [[near]], seen
+        slow = run("slow", "ours", menus=True, link=[40, 90])
+        fast = run("fast", "ours", menus=True, link=[0, 0])
+        originals, ours = renew.set_of({"version": "s v", "references": [near, far]}, "b",
+                                       [os.path.join(rounds_, "o"), slow, fast], [],
+                                       lambda label, build: True, str, takes=lambda f: True)
+        assert originals == [near] and slow not in ours and fast in ours, (originals, ours)
+
+
+def case_a_scene_added_by_hand_has_its_own_build():
+    spec = importlib.util.spec_from_file_location(
+        "evidence_main", os.path.join(os.path.dirname(os.path.abspath(renew.__file__)), "__main__.py"))
+    command = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(command)
+
+    class Judge:
+        builds = type("B", (), {"resolve": staticmethod(lambda label: (label, ""))})
+        git = type("G", (), {"commit": staticmethod(lambda ref: ref)})
+    like = command.like_builds(Judge(), [], ())
+    assert like("abc", "abc") and not like("def", "abc")
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -450,8 +798,14 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                  (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ())]
+        listed = {case.__name__ for case, _ in cases}
+        left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)
+        if left_out:
+            print(f"not in the list of cases, so never run: {', '.join(left_out)}")
+            return 1
         passed = 0
         for case, args in cases:
             try:

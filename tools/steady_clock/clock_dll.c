@@ -15,6 +15,9 @@
  * run on one PC; the game goes on thinking it is 22101. These two do change the
  * program's table of Windows functions, in memory.
  *
+ * OPENBC_GAME_START, in milliseconds, begins the game's clocks there instead of at
+ * 60000 (game_start.h): games that begin elsewhere draw their random numbers elsewhere.
+ *
  * OPENBC_PACKET_LOG names a file that every datagram the game sends and gets is added to:
  * microseconds since 1970 (real time), the game's own milliseconds, '>' or '<', the other
  * end, the length and the bytes in hex, tabs between. It holds addresses: keep it on the
@@ -26,10 +29,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game_start.h"
 #include "no_draw.h"
-
-/* Not zero: programs use 0 for "never" */
-#define START_MS 60000u
 
 #ifndef _M_IX86
 #ifndef __i386__
@@ -45,6 +46,7 @@ static LONGLONG   g_per_second;
 static counter_fn g_read_counter;      /* ntdll's, which is never replaced */
 
 static int        g_speed = 1;        /* OPENBC_GAME_SPEED: game seconds to a real one */
+static unsigned   g_start = GAME_START_MS;    /* OPENBC_GAME_START, see game_start.h */
 
 static LONGLONG counts_since_start(void)
 {
@@ -55,18 +57,18 @@ static LONGLONG counts_since_start(void)
 
 static DWORD WINAPI steady_tick_count(void)
 {
-    if (g_speed != 1) return (DWORD)(counts_since_start() * 1000 / g_per_second + START_MS);
-    return (DWORD)(GetTickCount64() - g_tick_base + START_MS);
+    if (g_speed != 1) return (DWORD)(counts_since_start() * 1000 / g_per_second + g_start);
+    return (DWORD)(GetTickCount64() - g_tick_base + g_start);
 }
 
 static DWORD WINAPI steady_time(void)
 {
-    return (DWORD)(counts_since_start() * 1000 / g_per_second + START_MS);
+    return (DWORD)(counts_since_start() * 1000 / g_per_second + g_start);
 }
 
 static BOOL WINAPI steady_counter(LARGE_INTEGER *out)
 {
-    out->QuadPart = counts_since_start() + g_per_second * (START_MS / 1000);
+    out->QuadPart = counts_since_start() + g_per_second * g_start / 1000;
     return TRUE;
 }
 
@@ -368,6 +370,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     g_read_counter(&v);
     g_count_base = v.QuadPart;
     g_tick_base = GetTickCount64();
+    char at[12];
+    DWORD given = GetEnvironmentVariableA("OPENBC_GAME_START", at, sizeof(at));
+    if (given && given < sizeof(at)) g_start = openbc_game_start(at);
 
     if (!replace("kernel32.dll", "GetTickCount", (DWORD)(ULONG_PTR)steady_tick_count)) return FALSE;
     if (!replace("winmm.dll", "timeGetTime", (DWORD)(ULONG_PTR)steady_time)) return FALSE;
@@ -384,5 +389,5 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     if (!use_other_port()) return FALSE;
 
     /* winmm must stay loaded: keep a real use of it in the import table */
-    return timeGetTime() >= START_MS;
+    return timeGetTime() >= GAME_START_MS;
 }

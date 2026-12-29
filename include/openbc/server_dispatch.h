@@ -51,11 +51,16 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);
 
+/* End the phasers and the tractor beam a ship holds: its player is put out, and what
+ * they send is no longer heard, their own word to stop included. */
+void bc_let_go_beams(int slot);
+
 /* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
 
-/* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
+/* A player leaves: the ship explodes, lost to nobody. The torpedoes on their way stay
+ * the player number's. */
 void bc_lose_leaving_ship(int slot);
 
 /* Who gets a seat has not been told of any wreck; and once

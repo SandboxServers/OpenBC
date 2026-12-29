@@ -13,7 +13,11 @@ steps during which it is Beta. Exit 1 if any ship is worse or mixed.
 import argparse
 import json
 import os
+import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenes  # noqa: E402
 
 NAMES = ["akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey", "vorcha",
          "warbird", "marauder", "galor", "keldon", "cardhybrid", "kessokheavy",
@@ -40,15 +44,20 @@ def load(folder):
         steps = json.load(f)
     health = {}
     for who in ("Alpha", "Beta"):
-        rows, partial = [], {}
-        with open(os.path.join(folder, who.lower() + ".log"), errors="replace") as f:
-            for line in f:
-                p = line.rstrip("\r\n").split("\t")
-                if len(p) > 5 and p[2] == "parts":
-                    # one look at a ship comes in several rows; the last says 1
-                    partial[p[3]] = partial.get(p[3], "") + p[5]
-                    if p[4] == "1":
-                        rows.append((float(p[1]), p[3], partial.pop(p[3])))
+        rows = []
+        # who leaves and comes back writes alpha2.log and on (stock_controls.log_of)
+        own = re.compile(who.lower() + r"\d*\.log$")
+        for name in sorted(n for n in os.listdir(folder) if own.match(n)):
+            partial = {}
+            with open(os.path.join(folder, name), errors="replace") as f:
+                for line in f:
+                    p = line.rstrip("\r\n").split("\t")
+                    if len(p) > 5 and p[2] == "parts":
+                        # one look at a ship comes in several rows; the last says 1
+                        partial[p[3]] = partial.get(p[3], "") + p[5]
+                        if p[4] == "1":
+                            rows.append((float(p[1]), p[3], partial.pop(p[3])))
+        rows.sort(key=lambda row: row[0])
         at, last, out = 0, {}, []
         for step in steps:
             while at < len(rows) and rows[at][0] <= step["ended"]:
@@ -94,8 +103,12 @@ def blocks(steps, scene):
 def whole(runs):
     """Every run of a scene has to have run to its end: what a broken one lacks would
     otherwise pass as agreement."""
-    steps = max(([s["what"] for s in r["steps"]] for r in runs), key=len)
     for r in runs:
+        # what its own version of the scene asks for, not what the other runs got to
+        try:
+            steps = [s["do"] for s in scenes.find(r["about"]["scene"])["steps"]]
+        except ValueError as error:
+            sys.exit("%s: %s" % (r["folder"], error))
         why = r["about"].get("spoiled") and "is spoiled" \
             or r["about"].get("server stopped") and "lost its server" \
             or [s["what"] for s in r["steps"]] != steps and \

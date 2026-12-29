@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+"""Read the game's compiled scripts (Python 1.5 .pyc) without running them.
+
+    python tools/pyc15.py FILE.pyc
+
+The game's ship and weapon files are straight lines of calls and assignments, and
+most mods ship them compiled only. This gives those lines back as source text, for
+scrape_bc.py and for comparing a mod with the game. Branches, loops and tries come
+back too, for reading what a mod's rules do. What it cannot say as source becomes a
+comment "# not read: OPCODE", never a guess: the lines around it are kept.
+"""
+import decimal
+import struct
+import sys
+
+MAGIC = b"\x99\x4e\r\n"                 # Python 1.5
+
+
+class Code:
+    def __init__(self, **fields):
+        self.__dict__.update(fields)
+
+
+class _Reader:
+    def __init__(self, data):
+        self.data, self.at = data, 0
+
+    def take(self, count):
+        piece = self.data[self.at:self.at + count]
+        if len(piece) != count:
+            raise ValueError("the file ends early")
+        self.at += count
+        return piece
+
+    def number(self, form):
+        return struct.unpack(form, self.take(struct.calcsize(form)))[0]
+
+    def object(self):
+        kind = self.take(1)
+        if kind == b"N":
+            return None
+        if kind == b"i":
+            return self.number("<i")
+        if kind == b"I":
+            return self.number("<q")
+        if kind == b"f":
+            return float(self.take(self.number("<B")))
+        if kind == b"l":
+            size = self.number("<i")
+            value = sum(self.number("<H") << 15 * i for i in range(abs(size)))
+            return value if size >= 0 else -value
+        if kind == b"s":
+            return self.take(self.number("<i")).decode("latin-1")
+        if kind in (b"(", b"["):
+            items = [self.object() for _ in range(self.number("<i"))]
+            return tuple(items) if kind == b"(" else items
+        if kind == b"c":
+            fields = {n: self.number("<h") for n in ("argcount", "nlocals", "stacksize", "flags")}
+            for name in ("code", "consts", "names", "varnames", "filename", "name"):
+                fields[name] = self.object()
+            fields["firstline"] = self.number("<h")
+            fields["lnotab"] = self.object()
+            fields["code"] = fields["code"].encode("latin-1")
+            return Code(**fields)
+        raise ValueError(f"unknown kind {kind!r}")
+
+
+def load(path):
+    """The code object of a .pyc file."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != MAGIC:
+        raise ValueError(f"{path}: not compiled by Python 1.5")
+    reader = _Reader(data)
+    reader.at = 8
+    return reader.object()
+
+
+BINARY = {19: "**", 20: "*", 21: "/", 22: "%", 23: "+", 24: "-",
+          62: "<<", 63: ">>", 64: "&", 65: "^", 66: "|"}
+COMPARE = ("<", "<=", "==", "!=", ">", ">=", "in", "not in", "is", "is not", "exception")
+
+
+UNARY = {10: "+", 11: "-", 12: "not ", 15: "~"}
+
+
+class _Function:
+    def __init__(self, code, defaults=()):
+        self.code, self.defaults = code, tuple(map(str, defaults))
+
+
+def _text(value):
+    if isinstance(value, tuple):
+        return "(" + ", ".join(map(_text, value)) + ("," if len(value) == 1 else "") + ")"
+    if isinstance(value, str):
+        return '"' + value.encode("unicode_escape").decode("ascii").replace('"', '\\"') + '"'
+    if isinstance(value, float):        # written out: the scripts' readers take no exponent
+        text = format(decimal.Decimal(repr(value)), "f")
+        return text if "." in text else text + ".0"
+    return repr(value)
+
+
+def _steps(raw):
+    """Where each opcode is: {place: (opcode, argument, the next one's place)}, in order."""
+    steps, at, extra = {}, 0, 0
+    while at < len(raw):
+        first, op, arg = at, raw[at], None
+        at += 1
+        if op >= 90:
+            arg = raw[at] | raw[at + 1] << 8 | extra
+            at += 2
+        extra = arg << 16 if op == EXTENDED_ARG else 0
+        steps[first] = (op, arg, at)
+    return steps
+
+
+POP_TOP, POP_BLOCK, END_FINALLY, EXTENDED_ARG = 1, 87, 88, 143
+JUMP_FORWARD, JUMP_IF_FALSE, JUMP_IF_TRUE, JUMP_ABSOLUTE = 110, 111, 112, 113
+QUIET = ("@", "import ")                # what is on the stack and no statement
+
+
+class _Body:
+    """The lines of one code object. A branch, a loop and a try are read as the
+    compiler lays them out; anything else is marked and passed over."""
+
+    def __init__(self, code):
+        self.code, self.steps = code, _steps(code.code)
+        self.order = list(self.steps)
+        self.before = dict(zip(self.order[1:], self.order))
+        self.globals = []
+
+    def op(self, at):
+        return self.steps[at][0] if at in self.steps else None
+
+    def branch(self, at, end, stack):
+        """JUMP_IF_FALSE or _TRUE at `at`. Returns its lines and where to go on."""
+        op, arg, after = self.steps[at]
+        target = after + arg
+        test = str(stack.pop() if stack else "?")
+        last = self.before.get(target)
+        if target > end or target not in self.steps and target != len(self.code.code):
+            return [f"# not read: {op}"], after
+        body = self.steps[after][2] if self.op(after) == POP_TOP else after
+        if self.op(target) != POP_TOP:                  # "and", "or" inside an expression
+            inner = []
+            out = self.block(body, target, inner)
+            word = "and" if op == JUMP_IF_FALSE else "or"
+            stack.append(f"({test} {word} {inner[-1] if inner else '?'})")
+            return out, target
+        rest = self.steps[target][2]
+        if self.op(last) == JUMP_ABSOLUTE and self.steps[last][1] <= at:
+            return [f"while {test}:"] + self.inside(body, last), rest
+        if op == JUMP_IF_TRUE:
+            return [f"if not {test}:"] + self.inside(body, target), rest
+        if self.op(last) != JUMP_FORWARD:
+            return [f"if {test}:"] + self.inside(body, target), rest
+        done = min(self.steps[last][2] + self.steps[last][1], end)
+        out = [f"if {test}:"] + self.inside(body, last)
+        other = self.block(rest, done, [])
+        if other:
+            top = [line for line in other if not line.startswith("\t")]
+            if other[0].startswith("if ") and all(
+                    line.startswith(("elif ", "else:")) for line in top[1:]):
+                out += ["el" + other[0]] + other[1:]
+            else:
+                out += ["else:"] + ["\t" + line for line in other]
+        return out, done
+
+    def inside(self, at, end, stack=None):
+        out = self.block(at, end, [] if stack is None else stack)
+        return ["\t" + line for line in out or ["pass"]]
+
+    def loop(self, at, stack):
+        """FOR_LOOP at `at`."""
+        _, arg, after = self.steps[at]
+        done = after + arg
+        if stack:
+            stack.pop()                                 # the count so far
+        over = stack.pop() if stack else "?"
+        body = self.block(after, self.before[done], ["@item"])
+        name = "?"
+        if body and body[0].endswith(" = @item"):
+            name = body.pop(0)[:-len(" = @item")]
+        else:
+            names = []
+            while body and " = @item[" in body[0]:
+                names.append(body.pop(0).split(" = ")[0])
+            name = ", ".join(names) or name
+        return [f"for {name} in {over}:"] + ["\t" + x for x in body or ["pass"]], done
+
+    def attempt(self, at, end):
+        """SETUP_EXCEPT or SETUP_FINALLY at `at`."""
+        op, arg, after = self.steps[at]
+        handler = after + arg
+        if op == 122:
+            stop = handler
+            while self.op(stop) not in (END_FINALLY, None):
+                stop = self.steps[stop][2]
+            out = ["try:"] + self.inside(after, handler) + ["finally:"]
+            return out + self.inside(handler, stop), self.steps[stop][2]
+        leave = self.before[handler]                    # JUMP_FORWARD past the handlers
+        out = ["try:"] + self.inside(after, leave)
+        done = at = handler
+        while at in self.steps and self.op(at) != END_FINALLY:
+            kind, stack = "", ["@", "@", "@"]
+            here = at
+            while self.op(here) not in (POP_TOP, JUMP_IF_FALSE, None):
+                here = self.steps[here][2]
+            following = None
+            if self.op(here) == JUMP_IF_FALSE:
+                self.block(at, here, stack)
+                kind = " " + str(stack.pop()).split(" exception ")[-1]
+                following = self.steps[here][2] + self.steps[here][1]
+                here = self.steps[self.steps[here][2]][2]
+                stack = ["@", "@", "@"]
+                stop = self.before[following]
+            else:
+                stop = here
+                while self.op(stop) != END_FINALLY:
+                    stop = self.steps[stop][2]
+                stop = self.before[stop]
+            out += [f"except{kind}:"] + self.inside(here, stop, stack)
+            if self.op(stop) == JUMP_FORWARD:
+                done = max(done, self.steps[stop][2] + self.steps[stop][1])
+            at = self.steps[following][2] if following else self.steps[stop][2]
+        after = self.steps[at][2] if at in self.steps else end
+        if after < done <= end:
+            out += ["else:"] + self.inside(after, done)
+            after = done
+        return out, after
+
+    def block(self, at, end, stack):
+        """The lines from one place to another; what is left over stays on `stack`."""
+        code, out = self.code, []
+
+        def pop():
+            return stack.pop() if stack else "?"
+
+        def many(count):
+            return [pop() for _ in range(count)][::-1]
+
+        def store(name, value):
+            if isinstance(value, _Function):
+                args = value.code.varnames[:value.code.argcount]
+                plain = len(args) - len(value.defaults)
+                args = args[:plain] + tuple(
+                    f"{a}={d}" for a, d in zip(args[plain:], value.defaults))
+                out.append(f"def {name}({', '.join(args)}):")
+                out.extend(lines(value.code, "\t"))
+            elif value != f"import {name}":
+                out.append(f"{name} = {value}")
+
+        while at < end and at in self.steps:
+            op, arg, after = self.steps[at]
+            if op in (JUMP_IF_FALSE, JUMP_IF_TRUE):
+                piece, at = self.branch(at, end, stack)
+                out += piece
+                continue
+            if op == 114:                               # FOR_LOOP
+                piece, at = self.loop(at, stack)
+                out += piece
+                continue
+            if op in (121, 122):                        # SETUP_EXCEPT, SETUP_FINALLY
+                piece, at = self.attempt(at, end)
+                out += piece
+                continue
+            here, at = at, after
+            if op in (127, 120, POP_BLOCK, END_FINALLY, EXTENDED_ARG, 82, JUMP_FORWARD):
+                pass                    # line numbers, a loop's or a class's frame
+            elif op == 100:                             # LOAD_CONST
+                value = code.consts[arg]
+                stack.append(value if isinstance(value, Code) else _text(value))
+            elif op in (101, 116):                      # LOAD_NAME, LOAD_GLOBAL
+                stack.append(code.names[arg])
+            elif op == 124:                             # LOAD_FAST
+                stack.append(code.varnames[arg])
+            elif op == 105:                             # LOAD_ATTR
+                stack.append(f"{pop()}.{code.names[arg]}")
+            elif op in (90, 97):                        # STORE_NAME, STORE_GLOBAL
+                if op == 97 and code.names[arg] not in self.globals:
+                    self.globals.append(code.names[arg])
+                store(code.names[arg], pop())
+            elif op == 125:                             # STORE_FAST
+                store(code.varnames[arg], pop())
+            elif op == 95:                              # STORE_ATTR
+                owner = pop()
+                out.append(f"{owner}.{code.names[arg]} = {pop()}")
+            elif op == 60:                              # STORE_SUBSCR
+                key, owner = pop(), pop()
+                out.append(f"{owner}[{key}] = {pop()}")
+            elif op in (91, 126, 96, 61):               # DELETE_...
+                if op == 61:
+                    key = pop()
+                    out.append(f"del {pop()}[{key}]")
+                elif op == 96:
+                    out.append(f"del {pop()}.{code.names[arg]}")
+                else:
+                    out.append(f"del {(code.varnames if op == 126 else code.names)[arg]}")
+            elif op == 25:                              # BINARY_SUBSCR
+                key = pop()
+                stack.append(f"{pop()}[{key}]")
+            elif 30 <= op <= 33 or 40 <= op <= 43 or 50 <= op <= 53:    # slices
+                high = pop() if op % 10 >= 2 else ""
+                low = pop() if op % 2 else ""
+                piece = f"{pop()}[{low}:{high}]"
+                if op < 40:
+                    stack.append(piece)
+                else:
+                    out.append(f"{piece} = {pop()}" if op < 50 else f"del {piece}")
+            elif op in BINARY:
+                right = pop()
+                stack.append(f"({pop()} {BINARY[op]} {right})")
+            elif op in UNARY:
+                stack.append(f"{UNARY[op]}{pop()}")
+            elif op == 13:                              # UNARY_CONVERT
+                stack.append(f"`{pop()}`")
+            elif op == 106:                             # COMPARE_OP
+                right = pop()
+                stack.append(f"{pop()} {COMPARE[arg]} {right}")
+            elif op == 102:                             # BUILD_TUPLE
+                items = many(arg)
+                stack.append("(" + ", ".join(map(str, items)) + ("," if arg == 1 else "") + ")")
+            elif op == 103:                             # BUILD_LIST
+                stack.append("[" + ", ".join(map(str, many(arg))) + "]")
+            elif op == 104:                             # BUILD_MAP
+                stack.append("{}")
+            elif op in (92, 93):                        # UNPACK_TUPLE, UNPACK_LIST
+                value = pop()
+                stack.extend(f"{value}[{i}]" for i in reversed(range(arg)))
+            elif op == 4:                               # DUP_TOP
+                stack.append(stack[-1] if stack else "?")
+            elif op == 2:                               # ROT_TWO
+                stack[-2:] = stack[-2:][::-1]
+            elif op == 3:                               # ROT_THREE
+                if len(stack) >= 3:
+                    stack[-3:] = [stack[-1], stack[-3], stack[-2]]
+            elif op == 131:                             # CALL_FUNCTION
+                named = [pop() for _ in range(2 * (arg >> 8))][::-1]
+                args = [str(a) for a in many(arg & 255)]
+                args += [f"{k.strip(chr(34))}={v}" for k, v in zip(named[::2], named[1::2])]
+                called = pop()
+                stack.append(called if isinstance(called, _Function)    # a class's body
+                             else f"{called}({', '.join(args)})")
+            elif op == POP_TOP:
+                value = str(pop())
+                if not value.startswith(QUIET):
+                    out.append(value)
+            elif op == 107:                             # IMPORT_NAME
+                out.append(f"import {code.names[arg]}")
+                stack.append(f"import {code.names[arg].split('.')[0]}")
+            elif op == 108:                             # IMPORT_FROM
+                out.append(f"# imports {code.names[arg]}")
+            elif op == 132:                             # MAKE_FUNCTION
+                function = pop()
+                stack.append(_Function(function, many(arg)))
+            elif op == 89:                              # BUILD_CLASS
+                body, bases, name = pop(), pop(), pop()
+                name = str(name).strip('"')
+                out.append(f"class {name}{bases}:")
+                if isinstance(body, _Function):
+                    out.extend(line for line in lines(body.code, "\t")
+                               if not line.startswith("\treturn"))
+                stack.append(f"import {name}")
+            elif op == 80:
+                out.append("break")
+            elif op == JUMP_ABSOLUTE:
+                out.append("continue")
+            elif op == 71:                              # PRINT_ITEM
+                out.append(f"print {pop()},")
+            elif op == 72:                              # PRINT_NEWLINE
+                out.append("print")
+            elif op == 130:                             # RAISE_VARARGS
+                out.append("raise " + ", ".join(map(str, many(arg))))
+            elif op == 85:                              # EXEC_STMT
+                spaces, names, text = pop(), pop(), pop()
+                out.append(f"exec {text} in {names}, {spaces}")
+            elif op == 83:                              # RETURN_VALUE
+                value = pop()
+                if value not in ("None", "?"):
+                    out.append(f"return {value}")
+                elif here != self.order[-1]:
+                    out.append("return")
+            else:
+                out.append(f"# not read: {op}")
+        return out
+
+
+def lines(code, indent=""):
+    """The source lines of a code object, functions and classes inside it included."""
+    body = _Body(code)
+    out = body.block(0, len(code.code), [])
+    if body.globals:
+        out.insert(0, "global " + ", ".join(body.globals))
+    return [indent + line for line in out]
+
+
+def source(path):
+    """A .pyc file as source text."""
+    try:
+        return "\n".join(lines(load(path))) + "\n"
+    except KeyError:
+        raise ValueError(f"{path}: a jump to nowhere") from None
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    sys.stdout.write(source(sys.argv[1]))
+
+
+if __name__ == "__main__":
+    main()

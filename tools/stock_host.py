@@ -324,6 +324,11 @@ def differences(stock, ours):
         # A pilot without the order flies two stock ships, alike on both servers.
         lines += [f"{who}: nothing was changed" for who, run in
                   (("original", stock), ("ours", ours)) if not run.get("Beta changed")]
+    # two silent servers would be alike: a comparison needs that each one answered
+    needs = {"defaults": ("answered", "at the start", "at the end"), "ports": ("answered",)}
+    for side, run in (("original", stock), ("our", ours)):
+        lines += [f"{what}: nothing read on the {side} side" for what in needs.get(scene, ())
+                  if not run.get(what)]
     for what in HELD[scene]:
         want, got = stock.get(what), ours.get(what)
         if want is None or got is None:

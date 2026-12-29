@@ -10,6 +10,7 @@
 #include "bot/bot_orders.h"
 #include "bot/world_view.h"
 
+#include "openbc/nearest.h"
 #include "openbc/player_ids.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
@@ -34,6 +35,7 @@
 
 #define MAX_BOTS          8
 #define TICK_MS           10
+#define CAPTURE_QUEUE (1u << 23)     /* bytes of capture that may wait for the disk */
 #define UPDATE_MS         125      /* a stock client sends 8 a second */
 #define FULL_UPDATE_MS    1000
 #define FIRST_SPAWN_MS    1500     /* after the mission starts */
@@ -41,7 +43,6 @@
 #define REPORT_MS         125      /* a stock client scraping another ship */
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
-#define MAX_CONTACT_SEC   (1.0f / 60.0f)
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
 #define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
 
@@ -97,6 +98,7 @@ static bot_orders_t g_order;
 static long         g_order_done;    /* the number of the last one carried out */
 static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
+static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
 static int                g_seed = 1;
 static f32                g_rate = 1.0f;
@@ -420,9 +422,17 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
+    /* A place given or found may be where a station is, which in a new round is not
+     * where it was. */
+    bot_obstacle_t there[RC_MAX_SHIPS];
+    int ships = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present)
+            there[ships++] = as_obstacle(b, &b->world.ships[i], now);
+    bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
-                  b->start);
+                  start);
     if (g_team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
@@ -464,8 +474,8 @@ static void spawn(bot_t *b, u32 now)
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
     LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f), player %d",
-             b->net.name, cls->name, (unsigned)id, (double)b->start.x,
-             (double)b->start.y, (double)b->start.z, b->net.slot);
+             b->net.name, cls->name, (unsigned)id, (double)start.x,
+             (double)start.y, (double)start.z, b->net.slot);
 }
 
 static void emit(void *ctx, const u8 *msg, int len)
@@ -700,8 +710,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         bot_obstacle_t other = as_obstacle(b, s, now);
         bot_impact_t hit;
         bool was_touching = b->touching[i];
-        if (!bot_ship_bump(&b->ship, &other, &b->touching[i],
-                           dt < MAX_CONTACT_SEC ? dt : MAX_CONTACT_SEC, &hit) ||
+        if (!bot_ship_bump(&b->ship, &other, &b->touching[i], dt, &hit) ||
             (was_touching && now - b->report_ms[i] < REPORT_MS))
             continue;
         b->report_ms[i] = now;
@@ -829,7 +838,8 @@ static void usage(void)
         "  --behavior LIST      idle, circle, ram, come or attack; one for all, or\n"
         "                       one for each bot (default idle)\n"
         "  --target LIST        Whose ship to go for, by player name\n"
-        "  --weapons LIST       all, phasers, torpedoes or none (default all)\n"
+        "  --weapons LIST       all (phasers and torpedoes), full (pulses too),\n"
+        "                       phasers, torpedoes or none (default all)\n"
         "  --power LIST         Where the power sliders stand, 1-125 percent\n"
         "  --contacts N         Points in a collision report, 1 or 2 (default 1)\n"
         "  --pos X,Y,Z          Where the first bot appears (default 30,0,0), or a\n"
@@ -842,6 +852,8 @@ static void usage(void)
         "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
         "                       fly and what to do with their ship. Implies attack\n"
         "  --rate X             How often they do something of choice (default 1)\n"
+        "  --finish             With --mind: stay on a target until it is down, unless\n"
+        "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
@@ -853,9 +865,10 @@ static void usage(void)
         "  --duration SEC       Leave after this long\n"
         "  -v                   More output\n"
         "  --telemetry TO       Tell all the bots see and do to file:PATH or\n"
-        "                       http://HOST:PORT (also --telemetry-run, -machine,\n"
-        "                       -scene, -build, -user, -personal,\n"
-        "                       -tag K=V)\n"
+        "                       http://HOST:PORT (also --telemetry-run,\n"
+        "                       --telemetry-machine, --telemetry-scene,\n"
+        "                       --telemetry-build, --telemetry-user,\n"
+        "                       --telemetry-personal, --telemetry-tag K=V)\n"
         "\n"
         "In the game's chat, any player can type stop, circle, ram, come or\n"
         "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n"
@@ -897,6 +910,17 @@ static void stop_telemetry(void)
     bc_tel_stop(1000);
 }
 
+/* Every option: a word that is not one of these ends the bot. */
+static const char *const OPTIONS[] = {
+    "-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal", "--join",
+    "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
+    "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
+    "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
+    "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
+    "--spacing", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+};
+#define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
+
 int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
@@ -925,11 +949,25 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
+        size_t known = 0;
+        while (known < OPTION_COUNT && strcmp(opt, OPTIONS[known]) != 0) known++;
+        if (known == OPTION_COUNT) {
+            const char *meant = bc_nearest(opt, OPTIONS, OPTION_COUNT);
+            fprintf(stderr, "openbc-bot: unknown option %s%s%s%s (see --help)\n", opt,
+                    meant ? ", did you mean " : "", meant ? meant : "", meant ? "?" : "");
+            return 2;
+        }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
-        bool ok = val != NULL;
-        if (!val) { /* reported below */ }
-        else if (strcmp(opt, "--join") == 0) join = val;
+        for (size_t o = 0; val && o < OPTION_COUNT; o++)
+            if (strcmp(val, OPTIONS[o]) == 0) val = NULL;
+        if (!val) {
+            fprintf(stderr, "openbc-bot: %s wants a value (see --help)\n", opt);
+            return 2;
+        }
+        bool ok = true;
+        if (strcmp(opt, "--join") == 0) join = val;
         else if (strcmp(opt, "--orders") == 0) g_orders = val;
         else if (strcmp(opt, "--telemetry") == 0) tel.sink = val;
         else if (strcmp(opt, "--telemetry-user") == 0) tel.user = val;
@@ -938,8 +976,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
         else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
         else if (strcmp(opt, "--telemetry-tag") == 0) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", val);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), val);
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) name = val;
@@ -1034,10 +1071,7 @@ int main(int argc, char **argv)
             return 2;
         }
         pick_name(weapons, i, word, sizeof(word));
-        if (bot_same_word(word, "all")) b->ship.weapons = BOT_PHASERS | BOT_TORPEDOES;
-        else if (bot_same_word(word, "phasers")) b->ship.weapons = BOT_PHASERS;
-        else if (bot_same_word(word, "torpedoes")) b->ship.weapons = BOT_TORPEDOES;
-        else if (!bot_same_word(word, "none")) {
+        if (!bot_parse_weapons(word, &b->ship.weapons)) {
             fprintf(stderr, "openbc-bot: unknown weapons \"%s\"\n", word);
             return 2;
         }
@@ -1053,6 +1087,7 @@ int main(int argc, char **argv)
             u32 seed = (u32)g_seed + (u32)i * 7919u;
             for (const char *p = b->net.name; *p; p++) seed = seed * 31u + (u8)*p;
             bot_mind_init(&b->mind, seed, g_rate);
+            b->mind.finishes = g_finish;
             b->ship.behavior = BOT_ATTACK;
             b->ship.weapons = b->ship.weapons ? b->ship.weapons | BOT_PULSES : 0;
         } else if (g_deck) {
@@ -1068,6 +1103,9 @@ int main(int argc, char **argv)
     if (!bc_net_init()) return 1;
     int rc = 1;
     FILE *capture_file = NULL;
+    bc_writer_t *capture_writer = NULL;
+    unsigned long lost_said = 0;
+    u32 lost_said_at = 0;
     bc_addr_t host, own = {0};
     if (from && !bot_resolve(from, &own)) {
         fprintf(stderr, "openbc-bot: cannot find %s\n", from);
@@ -1085,6 +1123,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot write %s\n", capture);
         goto done;
     }
+    /* The recordings are written by threads of their own: a slow disk holds up no bot. */
+    if (capture_file && !(capture_writer = bc_writer_file(capture_file, CAPTURE_QUEUE))) {
+        fprintf(stderr, "openbc-bot: cannot start writing %s\n", capture);
+        goto done;
+    }
+    if (!bc_track_threaded(true))
+        LOG_WARN("bot", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the bots");
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 
@@ -1104,7 +1150,7 @@ int main(int argc, char **argv)
         /* One at a time, so slots follow the bots' order. */
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
-            g_bots[opened].net.capture = capture_file;
+            g_bots[opened].net.capture = capture_writer;
             if (!bot_client_open(&g_bots[opened].net, &host)) goto done;
             opened++;
         }
@@ -1123,7 +1169,14 @@ int main(int argc, char **argv)
         if (now - tracked >= BC_TRACK_INTERVAL_MS) {
             tracked = now;
             if (bc_track_active()) track_world();
-            if (capture_file) fflush(capture_file);
+            unsigned long lost = bc_track_dropped() +
+                                 (capture_writer ? bc_writer_dropped(capture_writer) : 0);
+            if (lost != lost_said && (lost_said == 0 || now - lost_said_at >= 60000)) {
+                lost_said = lost;
+                lost_said_at = now;
+                LOG_WARN("bot", "%lu lines of track or capture dropped so far: "
+                         "their writer fell behind", lost);
+            }
         }
         if (duration > 0 && now - started >= (u32)duration * 1000u) break;
         sleep_ms(TICK_MS);
@@ -1133,8 +1186,17 @@ int main(int argc, char **argv)
 done:
     for (int i = 0; i < g_bot_count; i++)
         if (g_bots[i].net.sock_open) bot_client_leave(&g_bots[i].net);
+    unsigned long track_lost = bc_track_dropped(), capture_lost = 0;
+    if (capture_writer) {
+        capture_lost = bc_writer_dropped(capture_writer);
+        for (int i = 0; i < g_bot_count; i++) g_bots[i].net.capture = NULL;
+        if (!bc_writer_stop(capture_writer, 5000))
+            capture_file = NULL;        /* still in its writer's hands */
+    }
     if (capture_file) fclose(capture_file);
     bc_track_close();
+    if (track_lost || capture_lost)
+        LOG_WARN("bot", "Dropped in all: track %lu, capture %lu", track_lost, capture_lost);
     bc_tel_stop(3000);
     if (bc_tel_dropped())
         LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",

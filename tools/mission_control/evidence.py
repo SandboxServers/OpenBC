@@ -12,7 +12,7 @@ import re
 import subprocess
 import threading
 
-from .flights import read_json
+from .flights import modded, read_json, says_mod
 from .repo import run
 
 FOLDER = 'docs/validation/'
@@ -288,10 +288,18 @@ class Evidence:
                         token = re.sub(r'-(stock|ours)(-client)?$', '', before) + token
                     if not token.strip('.*-') or '..' in token:
                         continue
-                    for d in sorted(glob.glob(os.path.join(glob.escape(base), token)))[:8]:
-                        if os.path.isdir(d) and d not in out:
+                    n = 0
+                    for d in sorted(glob.glob(os.path.join(glob.escape(base), token))):
+                        if n == 8:
+                            break
+                        if not os.path.isdir(d):
+                            continue
+                        before = os.path.basename(d)
+                        if modded(d) or says_mod(d):            # says nothing about the stock game
+                            continue
+                        n += 1
+                        if d not in out:
                             out.append(d)
-                            before = os.path.basename(d)
         return out[:16]
 
     def a_run(self, case, key):

@@ -151,10 +151,20 @@ bool bot_answers_load(bot_answers_t *out, const char *path)
 static void capture_line(bot_client_t *c, char dir, const u8 *data, int len)
 {
     if (!c->capture) return;
-    fprintf(c->capture, "%llu %s %c ", (unsigned long long)bc_wall_ms(),
-            c->name, dir);
-    for (int i = 0; i < len; i++) fprintf(c->capture, "%02X", data[i]);
-    fputc('\n', c->capture);
+    /* Put together here and queued: a slow disk holds up no bot. */
+    static char fixed[8192];
+    size_t need = 80 + 2 * (size_t)(len > 0 ? len : 0);
+    char *line = need <= sizeof(fixed) ? fixed : malloc(need);
+    if (!line) return;
+    int at = snprintf(line, 80, "%llu %s %c ", (unsigned long long)bc_wall_ms(),
+                      c->name, dir);
+    for (int i = 0; i < len; i++) {
+        line[at++] = "0123456789ABCDEF"[data[i] >> 4];
+        line[at++] = "0123456789ABCDEF"[data[i] & 15];
+    }
+    line[at++] = '\n';
+    bc_writer_put(c->capture, line, (size_t)at);
+    if (line != fixed) free(line);
 }
 
 /* What this bot sent or received, told as the server tells its side of the line. */

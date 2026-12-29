@@ -11,6 +11,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "server_ships.h"
+#include "server_console.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
@@ -29,10 +30,12 @@
 #include "openbc/buffer.h"
 #include "openbc/config.h"
 #include "openbc/log.h"
+#include "openbc/writer.h"
 #include "openbc/track.h"
 #include "server_track.h"
 #include "server_updates.h"
 #include "openbc/module_loader.h"
+#include "openbc/nearest.h"
 #include "openbc/event_bus.h"
 #include "server_tel.h"
 
@@ -70,6 +73,8 @@ static obc_module_loader_t g_module_loader;
 /* How long to wait for the players' goodbyes. A second Ctrl+C ends it at once, and
  * Windows gives a closing window 5 seconds. */
 #define CLOSING_WINDOW_LIMIT_MS 4000
+/* Of the 5 s a closing window gives, what goodbyes and writers may take together. */
+#define CLOSING_DRAIN_MS 4700u
 static volatile u32 g_leave_limit_ms = BC_LEAVE_LIMIT_MS;
 
 #ifdef _WIN32
@@ -99,8 +104,9 @@ static BOOL WINAPI console_handler(DWORD type)
 #else
 static void posix_signal_handler(int sig)
 {
-    (void)sig;
-    if (!g_running) g_leave_limit_ms = 0;
+    /* A closing terminal may hang up more than once: only Ctrl+C or a kill, asked a
+     * second time, leaves the players untold. */
+    if (!g_running && sig != SIGHUP) g_leave_limit_ms = 0;
     g_running = false;
 }
 #endif
@@ -145,7 +151,8 @@ static void usage(const char *prog)
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "  --console          Take commands typed here: players, kick NAME\n"
+        "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
@@ -155,7 +162,9 @@ static void usage(const char *prog)
         "  --telemetry <to>   Tell everything the server does to file:<path> or\n"
         "                     http://<host>:<port> of a ClickHouse (default: off).\n"
         "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
-        "  --telemetry-user, -run, -machine, -scene, -build <text>  Who and what\n"
+        "  --telemetry-user <name>    Whom to tell it as\n"
+        "  --telemetry-run, --telemetry-machine <text>   This session and this machine\n"
+        "  --telemetry-scene, --telemetry-build <text>   What is flown, and which build\n"
         "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"
         "  --telemetry-tag K=V   Said once about this process: campaign, pair, ...\n"
         "  -q                 Shorthand for --log-level quiet\n"
@@ -163,6 +172,88 @@ static void usage(const char *prog)
         "  -vv                Shorthand for --log-level trace\n"
         "  -h, --help         Show this help\n",
         prog);
+}
+
+/* Every option, and whether a value follows it. A word that is not one of these, or one
+ * without its value, ends the server: a mistyped --no-master must not be passed over. */
+static const struct { const char *name; bool value; } OPTIONS[] = {
+    { "-p", true },
+    { "--bind", true },
+    { "-n", true },
+    { "-m", true },
+    { "--password", true },
+    { "--console", false },
+    { "--banlist", true },
+    { "--max", true },
+    { "--system", true },
+    { "--time-limit", true },
+    { "--tick-report", false },
+    { "--telemetry", true },
+    { "--telemetry-user", true },
+    { "--telemetry-run", true },
+    { "--telemetry-machine", true },
+    { "--telemetry-scene", true },
+    { "--telemetry-build", true },
+    { "--telemetry-tag", true },
+    { "--telemetry-personal", false },
+    { "--restart-after", true },
+    { "--frag-limit", true },
+    { "--score-limit", false },
+    { "--kill-limit", false },
+    { "--data", true },
+    { "--manifest", true },
+    { "--collision", false },
+    { "--no-collision", false },
+    { "--keep-wrecks", false },
+    { "--friendly-fire", false },
+    { "--no-checksum", false },
+    { "--no-friendly-fire", false },
+    { "--master", true },
+    { "--no-master", false },
+    { "--no-lan", false },
+    { "--lan-port", true },
+    { "--lab-orders", true },
+    { "--log-level", true },
+    { "--log-file", true },
+    { "--track", true },
+    { "--record", true },
+    { "--no-log-file", false },
+    { "-q", false },
+    { "-vv", false },
+    { "-v", false },
+    { "--config", true },
+    { "-h", false },
+    { "--help", false },
+};
+#define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
+
+/* Refused: a word that is no option, one without its value, or one with another option
+ * where its value belongs. */
+static bool options_known(int argc, char **argv)
+{
+    const char *names[OPTION_COUNT];
+    for (size_t o = 0; o < OPTION_COUNT; o++) names[o] = OPTIONS[o].name;
+    for (int i = 1; i < argc; i++) {
+        size_t o = 0;
+        while (o < OPTION_COUNT && strcmp(argv[i], names[o]) != 0) o++;
+        if (o == OPTION_COUNT) {
+            const char *meant = bc_nearest(argv[i], names, OPTION_COUNT);
+            fprintf(stderr, "openbc-server: unknown option %s%s%s%s (see --help)\n",
+                    argv[i], meant ? ", did you mean " : "", meant ? meant : "",
+                    meant ? "?" : "");
+            return false;
+        }
+        if (!OPTIONS[o].value) continue;
+        bool there = i + 1 < argc;
+        for (size_t n = 0; there && n < OPTION_COUNT; n++)
+            there = strcmp(argv[i + 1], names[n]) != 0;
+        if (!there) {
+            fprintf(stderr, "openbc-server: %s wants a value (see --help)\n", argv[i]);
+            return false;
+        }
+        i++;
+    }
+    return true;
 }
 
 /* The number after an option, when it is one from least to most with nothing after it.
@@ -188,7 +279,7 @@ static bool limit_arg(const char *option, const char *text, int *out)
 {
     char *end;
     const long n = strtol(text, &end, 10);
-    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > 254))) {
+    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > OBC_ROUND_LIMIT_MAX))) {
         fprintf(stderr, "%s wants 1 to 254, or -1 for none, not %s\n", option, text);
         return false;
     }
@@ -296,6 +387,7 @@ static void stop_telemetry(void)
 
 int main(int argc, char **argv)
 {
+    bc_console_hold_streams();
     /* Defaults */
     u16 port = BC_DEFAULT_PORT;
     const char *name = "OpenBC Server";
@@ -310,6 +402,7 @@ int main(int argc, char **argv)
     bool no_lan = false;
     u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
+    bool console = false;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -323,33 +416,41 @@ int main(int argc, char **argv)
     bool tel_personal = false;
     char tel_tags[400] = "";
 
+    if (!options_known(argc, argv)) return 1;
+
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
+    bool config_asked_for = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             config_path = argv[i + 1];
+            config_asked_for = true;
             break;
         }
     }
 
     /* Load config file (optional).
      * Layering: hardcoded defaults → config file → CLI args.
-     * Missing file is silently ignored; CLI always wins. */
+     * Without --config a missing server.toml is fine; CLI always wins. */
     obc_config_defaults(&g_server_cfg);
-    obc_config_load(config_path, &g_server_cfg);
+    bool config_read = obc_config_load(config_path, &g_server_cfg);
+    if (config_asked_for && !config_read && !g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: there is no file %s\n", config_path);
+        return 1;
+    }
+    if (g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: not starting with %s as it is\n", config_path);
+        return 1;
+    }
 
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
-    if (max_players < 1)             max_players = 1;
-    if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
-    if (g_system_index < 1) g_system_index = 1;
-    if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
@@ -373,12 +474,17 @@ int main(int argc, char **argv)
     if (g_server_cfg.log_file[0])
         log_file_path = g_server_cfg.log_file;
 
+    /* [gamespy] in server.toml does what --no-master and --no-lan do. */
+    const bool file_no_gamespy = !g_server_cfg.gamespy_enabled;
+    const bool file_no_lan = file_no_gamespy || !g_server_cfg.lan_discovery;
+    bool cli_lan_port_seen = false;
+
     /* Parse args */
     bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("-p", argv[++i], 1, 65535, &n)) return 1;
+            if (!number_arg("-p", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
             port = (u16)n;
         } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
             unsigned a, b, c, d;
@@ -396,16 +502,18 @@ int main(int argc, char **argv)
             map = argv[++i];
         } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
             g_password = argv[++i];
+        } else if (strcmp(argv[i], "--console") == 0) {
+            console = true;
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--max", argv[++i], 1, BC_MAX_PLAYERS, &n)) return 1;
+            if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
             max_players = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--system", argv[++i], 1, 9, &n)) return 1;
+            if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
             g_system_index = (int)n;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
@@ -424,13 +532,12 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--telemetry-build") == 0 && i + 1 < argc) {
             tel_build = argv[++i];
         } else if (strcmp(argv[i], "--telemetry-tag") == 0 && i + 1 < argc) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", argv[++i]);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), argv[++i]);
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--restart-after", argv[++i], 0, 86400, &n)) return 1;
+            if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
             g_restart_after = (int)n;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
@@ -469,20 +576,23 @@ int main(int argc, char **argv)
             no_lan = true;
         } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--lan-port", argv[++i], 1, 65535, &n)) return 1;
+            if (!number_arg("--lan-port", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
             lan_port = (u16)n;
+            cli_lan_port_seen = true;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
             log_file_path = argv[++i];
+            no_log_file = false;
         } else if (strcmp(argv[i], "--track") == 0 && i + 1 < argc) {
             track_path = argv[++i];
         } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {
             record_path = argv[++i];
         } else if (strcmp(argv[i], "--no-log-file") == 0) {
             no_log_file = true;
+            log_file_path = NULL;
         } else if (strcmp(argv[i], "-q") == 0) {
             log_level = LOG_QUIET;
         } else if (strcmp(argv[i], "-vv") == 0) {
@@ -496,6 +606,11 @@ int main(int argc, char **argv)
             return 0;
         }
     }
+
+    /* The command line wins: a master or a LAN port named there switches back on what
+     * the file switched off, and --no-master and --no-lan hold whatever else is said. */
+    if (file_no_gamespy && !cli_master_seen) no_master = true;
+    if (file_no_lan && !cli_lan_port_seen) no_lan = true;
 
     /* Issue #203: configure friendly-fire tracking from config (CLI flags
      * --friendly-fire/--no-friendly-fire only gate whether FF damage applies;
@@ -575,6 +690,8 @@ int main(int argc, char **argv)
         return 1;
     }
     bc_lab_orders_start(lab_orders);
+    if (console && !bc_console_start())
+        LOG_WARN("console", "cannot read commands: no thread");
 
     {
         const bc_tel_config_t tel = {
@@ -672,7 +789,7 @@ int main(int argc, char **argv)
         g_no_checksum = true;
     }
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
         TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
         TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
@@ -949,6 +1066,12 @@ int main(int argc, char **argv)
     /* Register POSIX signal handlers */
     signal(SIGINT,  posix_signal_handler);
     signal(SIGTERM, posix_signal_handler);
+    /* A terminal that closes ends the server as Ctrl+C does; nohup's ignoring of it
+     * stands. A pipe that closed with the terminal must not end it before that. */
+    struct sigaction hangup;
+    if (sigaction(SIGHUP, NULL, &hangup) == 0 && hangup.sa_handler != SIG_IGN)
+        signal(SIGHUP, posix_signal_handler);
+    signal(SIGPIPE, SIG_IGN);
 #endif
 
     /* Startup banner (raw printf, not a log message) */
@@ -1037,6 +1160,17 @@ int main(int argc, char **argv)
     struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
     minute.since = last_tick;
 
+    /* While the game runs, nothing it writes may hold it up. */
+    bc_log_threaded(true);
+    if (!bc_track_threaded(true))
+        LOG_WARN("track", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the game");
+    if (!bc_record_threaded(true))
+        LOG_WARN("record", "No thread to write the recording: it is written directly, "
+                 "and a slow disk can hold up the game");
+    unsigned long dropped_said = 0;
+    u32 dropped_said_at = 0;
+
     while (g_running) {
         /* Receive all pending packets on game port */
         bc_addr_t from;
@@ -1080,6 +1214,17 @@ int main(int argc, char **argv)
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
+                unsigned long console, file;
+                bc_log_dropped(&console, &file);
+                unsigned long tracked = bc_track_dropped(), recorded = bc_record_dropped();
+                if (console + file + tracked + recorded != dropped_said &&
+                    (dropped_said == 0 || bc_ms_now() - dropped_said_at >= 60000)) {
+                    dropped_said_at = bc_ms_now();
+                    dropped_said = console + file + tracked + recorded;
+                    LOG_WARN("log", "Lines dropped because their writer fell behind: "
+                             "console %lu, log %lu, track %lu, recording %lu",
+                             console, file, tracked, recorded);
+                }
                 bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
@@ -1101,6 +1246,7 @@ int main(int argc, char **argv)
             f32 dt = (f32)(now - last_tick) / 1000.0f;
 
             /* === Simulation tick (every 100ms when registry loaded) === */
+            bc_console_tick();
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
@@ -1149,14 +1295,8 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    bool shielded = bc_cloak_shields_active(&p->ship);
-                    bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
-                                 /* dt */ dt);
-                    if (bc_cloak_resume(&p->ship, cls))
-                        bc_cloak_switches_shields(&p->ship, cls, false);
-                    /* Not under a ship whose owner still says it is cloaked. */
-                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
-                        bc_cloak_switches_shields(&p->ship, cls, true);
+                    int shields = bc_cloak_step(&p->ship, cls, clk_eff, dt);
+                    if (shields) bc_cloak_switches_shields(&p->ship, cls, shields > 0);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -1316,6 +1456,9 @@ int main(int argc, char **argv)
             bc_stel_part("us.tell");
             u32 gap = now - last_tick;
             last_tick = now;
+            /* That the server stood still, whatever it then sent: tests read this. */
+            if (gap > 3u * BC_TICK_MS)
+                LOG_DEBUG("tick", "Late tick: %u ms after the one before", (unsigned)gap);
 
             u64 took = bc_us_now() - began;
             /* Waiting on the disk, on another program, or working? */
@@ -1361,15 +1504,14 @@ int main(int argc, char **argv)
         loop_wait();
     }
 
+    /* What is written stays queued until the players have been told: they come first. */
+    u32 leaving = bc_ms_now();
     LOG_INFO("shutdown", "Shutting down...");
 
     /* Shut down modules before network teardown (shutdown callbacks may
      * fire events or send messages that need the network layer alive). */
     obc_module_loader_shutdown(&g_module_loader);
     obc_event_bus_shutdown();
-
-    bc_track_close();
-    bc_record_close();
 
     /* Log session summary before tearing down */
     bc_log_session_summary();
@@ -1412,6 +1554,20 @@ int main(int argc, char **argv)
     /* Unregister console handler */
     SetConsoleCtrlHandler(console_handler, FALSE);
 #endif
+
+    /* The players are gone; now what is queued gets written. A closing window gives 5 s
+     * in all, and the writers share what is left of them. */
+    if (g_leave_limit_ms == CLOSING_WINDOW_LIMIT_MS) {
+        u32 gone = bc_ms_now() - leaving;
+        bc_writer_leave_within(gone < CLOSING_DRAIN_MS ? CLOSING_DRAIN_MS - gone : 0);
+    }
+    bc_record_close();
+    bc_track_close();
+    unsigned long console_lost, file_lost;
+    bc_log_dropped(&console_lost, &file_lost);
+    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
+        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
+                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
 
     LOG_INFO("shutdown", "Server stopped.");
     TEL("server.stop", -1, TEL_N("game_time", g_game_time));

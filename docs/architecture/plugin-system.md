@@ -1,5 +1,8 @@
 # Plugin System Architecture
 
+> **Status: Planned, mostly not built** (checked 2026-12-29). The loader for module DLLs is real. The stock game is not made of
+> modules: its rules are in `src/server` and `src/shared/game`, and nothing asks a module.
+
 OpenBC's game functionality is delivered through a modular DLL plugin system. The stock game's combat, scoring, movement, power, repair -- ALL game logic -- lives in DLLs loaded via TOML config. The stock DLLs are not special. They use the exact same API as mod DLLs. A total conversion mod replaces any stock module and the engine doesn't know the difference.
 
 ## Design Principle: Eat Our Own Dogfood

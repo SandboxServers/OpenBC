@@ -53,6 +53,7 @@ class Count:
         left, died = [], None
         fought = False
         fresh = []          # (player number, when) of names that came back
+        shown = None, []    # when the scores last changed, and what they were
         side = {}           # name -> the team it was last on
         whole = {}          # which score table -> its text, from "table" lines
         for line in lines:
@@ -73,7 +74,12 @@ class Count:
                         n["seat_reused"] += any(t - when <= BACK for when in left)
                         n["join_burning"] += died is not None and t - died <= BURN
                         if name in known:
-                            fresh.append((number, t))
+                            # the pilot writes the scores before the players: maybe just did
+                            if shown[0] is not None and t - shown[0] <= 1 and any(
+                                    table.get(number, "0") != "0" for table in shown[1][:2]):
+                                n["score_back"] += 1
+                            else:
+                                fresh.append((number, t))
                     left += [t for number in players if number not in now]
                     for number, name in players.items():
                         if number not in now:       # its cloak ends unsaid
@@ -132,7 +138,7 @@ class Count:
                 else:
                     cloaked.discard(name)
                 if gear.get("tractor", "/0").endswith("/1"):
-                    towing.setdefault(name, [gear.get("target"), False])
+                    towing.setdefault(name, [None, False])[0] = gear.get("target")
                 elif name in towing:
                     n["tow_repair"] += towing.pop(name)[1]
             elif kind == "table" and len(p) > 4:    # a long "scores" line, whole
@@ -143,6 +149,7 @@ class Count:
                 whole = {}
                 tables = [dict(x.split(":") for x in table.split(",") if ":" in x)
                           for table in texts]
+                shown = t, tables
                 some = any(v != "0" for table in tables[:2] for v in table.values())
                 for number, team in (tables[3] if len(tables) > 3 else {}).items():
                     name = (players or {}).get(number)

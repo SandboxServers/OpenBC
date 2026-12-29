@@ -36,6 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
+| src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
 | src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
@@ -57,10 +58,12 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |
 | src/shared/game/torpedo_tracker.c | told | each shot's launch, path and end | |
 | src/shared/game/track.c | none | writes the track file | |
+| src/shared/log/writer.c | none | writes on a thread of its own what the log, the track and the recording hand it; what it drops is told by the log | |
 | src/shared/game/tractor.c | todo | | what the beam did to speed, shields and power |
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |
 | src/shared/game/world.c | todo | | planets and nebulae acting on ships |
 | src/shared/json/json_parse.c | none | parsing; its callers tell of failures | |
+| src/shared/text/nearest.c | none | pure arithmetic on a mistyped option | |
 | src/shared/protocol/buffer.c | todo | | reads past the end |
 | src/shared/protocol/cipher.c | none | pure arithmetic | |
 | src/shared/protocol/client_transport.c | todo | | the test clients' side |

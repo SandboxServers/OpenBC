@@ -648,18 +648,103 @@ Choose your era at the top of the page: the warm television look, the film look,
 
 It also answers the other classic: why didn't it fire? Out of its arc, out of charge, or out of luck.
 
-## pr 240 | open | 2026-12-29T08:54Z | Torpedoes that keep going
-= Still being tested. A torpedo that breaks through a shield flies on and hits the hull behind it, as in the original.
+## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
+= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
+
+Not every experiment is meant to come home.
+
+## pr 240 | merged | 2026-12-29T10:37Z | Torpedoes that keep going
+= A torpedo that breaks through a shield flies on and hits the hull behind it, as in the original.
 
 Until now, whatever got past a shield did its damage on the spot. In the original the torpedo keeps flying and strikes what's really behind the hole, a moment later. It's a small thing, until it's your warp core.
 
 The Ambassador, the Galaxy and both Kessok ships also get finer hull shapes, so shots land closer to where the original puts them. And our computer pilots now find their way into the next round when one ends.
 
-Our long exercises, up to three hours with teams and the starbase, now run alike on both servers.
+Our long exercises, up to three hours with teams and the starbase, now run alike on both servers. And the judge got stricter: a flight that was spoiled, too slow or broken off counts for neither side.
 
 > Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
 
-## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
-= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
+## pr 243 | merged | 2026-12-29T11:36Z | Papers, please
+= Shots land closer to where the original has them, on every ship, and a player with an altered ship is put out, as in the original.
 
-Not every experiment is meant to come home.
+Four ships got finer hull shapes last time, and the other eleven were jealous. Now all fifteen have them. The Keldon gained the most.
+
+The dockmaster checks papers now, too. If your ship isn't the stock one, you're shown the airlock, just as the original does. Phasers and tractor beam let go the moment you leave. We held the check against about 356,000 recorded positions of stock ships, and it would have turned none of them away.
+
+If you run a server: a wrong setting is now refused with a message that says which one and what's allowed. A settings file that can't be read, or that you name and isn't there, stops the start. Before, the server shrugged and opened its doors without your password. A file that used to work may be refused now, because we no longer quietly correct odd values.
+
+> Ever stood still for half a minute in a starbase game with the original? It wasn't your connection. It was the game's own music script. We found the cause, but it's in the original, so it stays there.
+
+> Known and still open: a ship that's rammed and then shot at is lost later here than on the original in 11 of 16 fights; there it's 3 of 12. The finer hulls brought us closer, not all the way. And in one scene with a ship that has just decloaked, a tractor beam takes less harm here than it should.
+
+## pr 245 | merged | 2026-12-29T15:40Z | Parting shots
+= Hits reach the systems behind the hull as in the original, and a torpedo still earns you the kill if you leave before it lands.
+
+Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands, even with no new ship yet, and the kill and its points are yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
+
+Last time we admitted that a tractor beam got off too lightly on a ship that had just decloaked. Our finer hulls were to blame: hits were ending at a point too deep inside the ship. Now a hit ends where we measured the hull, and that tractor beam suffers exactly as much as it does in the original.
+
+The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you. Their cloak runs on real power now, too. When that runs out they appear in front of everybody, and fight on.
+
+If you run a server on a busy Windows machine: when it stops, it no longer loses the last lines of its black box.
+
+> A near miss, for honesty's sake: the first version of the new hit point could put a hit beside the hull, and about one torpedo in forty would have flown through the starbase without a scratch. The review caught it before anybody had to play it.
+
+> The night watch compared 79 scenes with the original. 50 matched. Six came out different, and in two of those the culprit was our own test. It's humbling to put the exam on trial and find it guilty.
+
+> Known and still open: phasers here fire from the middle of their arc, not from the point that faces the target. We found it while testing this one, and the fix comes next. And a ship that's rammed and then shot at is still lost later here: in 9 of 12 fights with this change, against 3 of 12 on the original.
+
+## pr 246 | merged | 2026-12-29T18:43Z | Shields linger
+= Phaser beams start at the point of the bank that faces the target, and a cloaking ship's shields hold for a moment longer.
+
+Look closely the next time you fire. A phaser bank is a long strip, and the beam should leave it at the spot nearest your target. Ours always left from the middle, like a gunner who refuses to walk. The gunner now walks. How hard a phaser hits depends on the distance, so the damage changes a little with it.
+
+Then there's the oldest trick in the book: catch them as they cloak. Until now the shields were gone the instant somebody touched the switch. As we read the original, the shield generator works in beats, and weapons only notice at the next one. So shields that go down, by cloaking, at green alert or by hand, hold for a moment, on our server never more than about two thirds of a second. Shields that come up need that moment as well. Raise them early.
+
+The computer pilots had a rough week. Some would bump into another ship on a busy PC and grind against it until nothing was left. Some reached the starbase and just hung there without firing a shot, like tourists. And now and then one could appear inside the station. All three are cured. They let go, they attack, and they arrive outside. If you run some yourself, `--finish` makes them stay on one target until it's down, unless it hides or gets away.
+
+> We flew the cloak against the original. From the switch to the first damage on the hull takes 1.23 seconds on the original, on average. Here it was 0.87 before this change, and it's 1.15 now. What's left could still be real, or just luck. An earlier version of this entry said we were only halfway there. We'd timed the two ships with two different stopwatches. The stopwatches have been spoken to.
+
+> Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.
+
+## pr 247 | merged | 2026-12-29T20:27Z | The scribe gets a desk
+= The server no longer stumbles while it writes its log, and a called-off cloak can't leave your shields down for good.
+
+Today we held a public match, with two people and six computer captains, and now and then the whole battle held its breath. The culprit was our own scribe. The officer who steers the server also wrote the log by hand, and whenever the disk was slow to take the page, everybody waited. The scribe now has a desk of its own. If the disk dawdles, the pen waits and the ship flies on.
+
+A nastier one turned up in review. Switch the cloak on again shortly after coming out of it, change your mind at just the wrong moment, and the shields stayed off. Not for a second or two. For good. That's cured.
+
+And a torpedo that's still flying when the round ends now counts, if it kills. It does on the original. The dead may appeal, but the paperwork is in order. The one exception is the starbase match: once the station has fallen, nothing counts any more.
+
+If you run a server: when you close it, the players are told first, and only then does the scribe finish the page.
+
+> After the end of a round with a limit, the original's server says "the end" again at each late kill that still finds the limit reached. It looks like a slip, and we copied it faithfully. The next round still starts on time, and once.
+
+> People who play Bridge Commander Remastered may wonder: we've started looking at mods. Nothing about that is in this change except labels, so that a modded battle is never mistaken for the original game.
+
+> Counted, but not yet graded: the late kills matched the original in every flight we made, with a newer version of our test pilot. They'll be flown again for the record once that pilot is licensed everywhere.
+
+## pr 248 | open | 2026-12-29T21:29Z | The owner has the bridge
+= If you host, you can remove a player from the server's own window, and a mistyped setting stops the start instead of being ignored. The computer captains fly and shoot more like people, and others see a warp start again.
+
+Until now, a host with a troublemaker aboard couldn't remove just that one in the middle of a match. Start the server with `--console` and its window listens. Type `players` and it says who's there. Type `kick` and a name, and that captain is shown the airlock. If you don't ask for it, the window stays as deaf as it always was.
+
+It's an airlock, not a ban. They can come straight back, and they get their old score back too, like anybody who rejoins. To keep somebody out for good, there's `--banlist`.
+
+The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant.
+
+Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship leap far out and come back. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original.
+
+The computer captains went back to flight school. They used to potter about at half speed; now they fly about as fast as people do. They've also learned to wait until the torpedo tube points the right way before they fire, so 68 to 79 percent of their torpedoes hit, where it was 34 to 60. Don't panic. They fire fewer of them, so no more land on you per minute than before.
+
+And no more gifts: a player could go down and name a friend as the one who did it, and the friend got the kill without firing a shot. The server now wants to have seen at least one hit.
+
+Some captains have creative names. A name could carry hidden characters that make a host's window change color, jump or wipe itself. They're taken out now before anything is written.
+
+If you make your own ships: there's room for a lot more systems and weapons, and when something still doesn't fit, the server says so and won't load the data. Before, it quietly cut the ship down to size, or gave you a gun that never fired. Ships from the big mods aren't playable here yet.
+
+> We've known the word "warp_drive" for ten months. No ship in the game has ever answered to it.
+
+> The original believes a player who names their own killer. This is one of the few places where we chose not to copy it.
+
+> Known and still open: on her first warp, the others lose sight of a ship for about 14 to 20 seconds on the original. Here she's back almost at once. We're looking into it.

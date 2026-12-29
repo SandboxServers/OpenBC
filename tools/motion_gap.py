@@ -17,6 +17,9 @@ The control is the owner's own report, held against the same rows. It is what th
 itself is worth, and it sets the small shift between the two clocks of each run. A run
 whose control is bad is left out and counted.
 
+The last table matches like with like, which the two columns above it do not: only a motion,
+scene and species with enough samples on both servers, each weighted alike on both.
+
 Told apart by what the owner's ship was doing: straight, turning, changing speed, just
 stopped, at rest, and in contact (another ship near), and by the ship's species.
 """
@@ -28,6 +31,7 @@ import json
 import math
 import multiprocessing
 import os
+import random
 import struct
 import sys
 
@@ -67,6 +71,11 @@ class Track:
         self.at.append(at)
         self.alive.append(alive)
 
+    def jumped(self, i):
+        """The ship appeared, or was put somewhere, at row i."""
+        k = bisect.bisect_left(self.breaks, self.t[i])
+        return k < len(self.breaks) and self.breaks[k] == self.t[i]
+
     def where(self, t):
         """On a curve through the rows either side: the games write one to ten a second."""
         i = bisect.bisect_right(self.t, t)
@@ -84,8 +93,9 @@ class Track:
 
     def slope(self, i):
         """Units a second at row i, from the rows about it."""
-        a = i - 1 if i > 0 and self.t[i] - self.t[i - 1] <= ROW_GAP else i
-        b = i + 1 if i + 1 < len(self.t) and self.t[i + 1] - self.t[i] <= ROW_GAP else i
+        joined = lambda k: self.t[k] - self.t[k - 1] <= ROW_GAP and not self.jumped(k)
+        a = i - 1 if i > 0 and joined(i) else i
+        b = i + 1 if i + 1 < len(self.t) and joined(i + 1) else i
         return tuple((y - x) / max(self.t[b] - self.t[a], 1e-3)
                      for x, y in zip(self.at[a], self.at[b]))
 
@@ -343,6 +353,107 @@ def line(values):
                                          percent_of(values, 0.95), max(values))
 
 
+CELL = 20               # samples a server needs for a motion, scene and species to be matched
+
+
+def matched(used, about):
+    """{doing: (cells, {server: [(miss, weight)]})}: like held against like. A cell, one
+    motion of one species in one scene, counts as much on both servers."""
+    cells = collections.defaultdict(lambda: {"stock": [], "ours": []})
+    for run, _, _, samples in used:
+        server, scene = about[run][0], about[run][1]
+        for _, kind, doing, miss, _, _ in samples:
+            if doing != "at rest" and server in ("stock", "ours"):
+                cells[doing, scene, kind][server].append(miss)
+    out = {}
+    for (doing, _, _), by in cells.items():
+        least = min(len(v) for v in by.values())
+        if least < CELL:
+            continue
+        count, pooled = out.setdefault(doing, [0, {"stock": [], "ours": []}])
+        out[doing][0] += 1
+        for server, values in by.items():
+            pooled[server] += [(x, least / len(values)) for x in values]
+    return out
+
+
+def weighted(pairs, share):
+    """The least value with that share of the weight at or below it. A share met exactly
+    must not tip over by the rounding of the sum: equal halves give the lower value."""
+    total, sofar = math.fsum(w for _, w in pairs), 0.0
+    for value, weight in sorted(pairs):
+        sofar += weight
+        if sofar >= (share - 1e-9) * total:
+            return value
+    return max(v for v, _ in pairs)
+
+
+DRAWS = 200             # resamplings of the original's runs for its own spread
+SHARES = (0.5, 0.95)    # graded; the worst is not
+
+
+def limits(used, about, draws=DRAWS):
+    """{doing: (median, 95%)}: how far out the original's own runs put these figures.
+    Its runs are drawn again with replacement; the limit is the figure that 97.5 of 100
+    drawings stay under. The same cells and weights as matched(): a run is only drawn in
+    place of one that feeds the same cells, so no drawing loses a cell or its weight."""
+    cells = collections.defaultdict(lambda: {"stock": collections.defaultdict(list),
+                                             "ours": []})
+    for run, _, _, samples in used:
+        server, scene = about[run][0], about[run][1]
+        for _, kind, doing, miss, _, _ in samples:
+            if doing != "at rest" and server == "stock":
+                cells[doing, scene, kind]["stock"][run].append(miss)
+            elif doing != "at rest" and server == "ours":
+                cells[doing, scene, kind]["ours"].append(miss)
+    by_doing = collections.defaultdict(list)
+    for (doing, _, _), by in cells.items():
+        least = min(sum(map(len, by["stock"].values())), len(by["ours"]))
+        if least >= CELL:
+            by_doing[doing].append((least, by["stock"]))
+    dice = random.Random(1)
+    out = {}
+    for doing, mine in sorted(by_doing.items()):
+        flat = sorted((v, c, r) for c, (_, stock) in enumerate(mine)
+                      for r, values in stock.items() for v in values)
+        feeds = collections.defaultdict(list)
+        for c, (_, stock) in enumerate(mine):
+            for r in stock:
+                feeds[r].append(c)
+        alike = collections.defaultdict(list)
+        for r in sorted(feeds):
+            alike[tuple(feeds[r])].append(r)
+        seen = [[] for _ in SHARES]
+        for _ in range(draws):
+            times = collections.Counter()
+            for _, runs in sorted(alike.items()):
+                times.update(dice.choices(runs, k=len(runs)))
+            size = [sum(times[r] * len(v) for r, v in stock.items()) for _, stock in mine]
+            weight = [least / n if n else 0.0 for (least, _), n in zip(mine, size)]
+            total = math.fsum(w * n for w, n in zip(weight, size))
+            sofar, at = 0.0, 0
+            for v, c, r in flat:
+                sofar += weight[c] * times[r]
+                while at < len(SHARES) and sofar >= (SHARES[at] - 1e-9) * total and total:
+                    seen[at].append(v)
+                    at += 1
+                if at == len(SHARES):
+                    break
+        out[doing] = tuple(percent_of(x, 0.975) for x in seen)
+    return out
+
+
+def verdict(ours, limit):
+    """Ours may not be farther off than the original's runs themselves reach. Closer
+    than the original is no fault of what this check asks."""
+    return "MATCHED" if all(o <= x + 1e-9 for o, x in zip(ours, limit)) else "DIFFERENT"
+
+
+def once(runs):
+    """Each folder once, however often and however it was named."""
+    return list({os.path.normcase(os.path.realpath(r)): r for r in runs}.values())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -357,6 +468,7 @@ def main():
     if a.list:
         with open(a.list, encoding="utf-8") as f:
             runs += [x.strip() for x in f if x.strip()]
+    runs = once(runs)
     with multiprocessing.Pool(a.jobs) as pool:
         judged = pool.map(judge_screen if a.screen else judge, runs, chunksize=1)
 
@@ -398,6 +510,17 @@ def main():
         for name in sorted(groups):
             if len(groups[name]) >= 30:
                 print("%-32s %s" % (name, line(groups[name])))
+    print("\nmatched by motion, scene and species; median / 95% / worst")
+    print("%-18s %5s  %-24s %-24s %-14s %s" % ("", "cells", "stock", "ours", "limit",
+                                                "verdict"))
+    limit = limits(used, about)
+    for doing, (count, pooled) in sorted(matched(used, about).items()):
+        ours = tuple(weighted(pooled["ours"], s) for s in SHARES)
+        print("%-18s %5d  %-24s %-24s %-14s %s" % ((doing, count) + tuple(
+            "%.2f / %.2f / %.2f" % (weighted(pooled[s], 0.5), weighted(pooled[s], 0.95),
+                                    max(v for v, _ in pooled[s]))
+            for s in ("stock", "ours")) + ("%.2f / %.2f" % limit[doing],
+                                           verdict(ours, limit[doing]))))
     return 0
 
 

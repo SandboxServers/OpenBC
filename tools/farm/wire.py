@@ -444,7 +444,9 @@ def restore(store, files, folder, made, shared=lambda rel: False):
 
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
           "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
-          "session"]
+          "session", "mod"]
+# A modded game's name (run.json "mod"), "" for the game as sold.
+MOD = re.compile(r"([a-z0-9][a-z0-9.+_-]{0,59})?")
 
 
 def check_link(link):
@@ -487,7 +489,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}, "session": 0}
+            "link": {}, "session": 0, "mod": ""}
 
 
 def filled(job):
@@ -501,6 +503,9 @@ def for_worker(job, fields):
     if any(k not in fields and job[k] != OPTIONAL.get(k) for k in job):
         return None
     return {k: v for k, v in job.items() if k in fields}
+
+
+FAST_SEATS = 3      # what an undrawn fight at speed takes of a machine's seats
 
 
 def kind_of(job):
@@ -534,14 +539,17 @@ def needs_third(setup):
     return False
 
 
+BUILD = re.compile(r"[A-Za-z0-9 ._()+-]{0,80}")     # a build's name in a job
+
+
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
             "mark": re.compile(r"[a-z0-9 _-]{0,200}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
-            "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
-            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
+            "build": BUILD,
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int, "mod": MOD}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():

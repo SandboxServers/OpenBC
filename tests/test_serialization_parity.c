@@ -167,8 +167,8 @@ TEST(reactor_entry_format_is_power)
 /* Write a synthetic registry JSON whose serialization tree exceeds
  * BC_MAX_SUBSYSTEMS.  The ship has ZERO real subsystems, so every
  * serialization entry is a synthetic container that consumes a fresh HP slot.
- * With (BC_MAX_SUBSYSTEMS + 8) parent entries the loader must saturate
- * next_hp_slot and STOP -- it must never emit hp_index == BC_MAX_SUBSYSTEMS. */
+ * With (BC_MAX_SUBSYSTEMS + 8) parent entries the loader must refuse the ship,
+ * and never emit hp_index == BC_MAX_SUBSYSTEMS on the way. */
 static const char *write_oversized_registry(void)
 {
     static const char *path = "test_oversized_ship.json";
@@ -190,7 +190,7 @@ static const char *write_oversized_registry(void)
     return path;
 }
 
-TEST(oversized_tree_never_emits_oob_hp_index)
+TEST(oversized_tree_is_refused)
 {
     const char *path = write_oversized_registry();
     ASSERT(path != NULL);
@@ -198,23 +198,16 @@ TEST(oversized_tree_never_emits_oob_hp_index)
     static bc_game_registry_t reg;      /* too large for the stack on Windows */
     bool ok = bc_registry_load(&reg, path);
     remove(path);
-    ASSERT(ok);
-    ASSERT(reg.ship_count == 1);
+    ASSERT(!ok);
+    ASSERT(!reg.loaded);
 
-    const bc_ship_class_t *cls = &reg.ships[0];
-    const bc_ss_list_t *sl = &cls->ser_list;
-
-    /* Truncated safely: never more entries than the list can hold. */
-    ASSERT(sl->count <= BC_SS_MAX_ENTRIES);
-    /* HP slot accounting must never exceed the backing array. */
+    /* What was read before that still points nowhere outside its arrays. */
+    const bc_ss_list_t *sl = &reg.ships[0].ser_list;
+    ASSERT(sl->count > 0 && sl->count <= BC_SS_MAX_ENTRIES);
     ASSERT(sl->total_hp_slots <= BC_MAX_SUBSYSTEMS);
-
-    /* The core invariant: NO entry may carry an out-of-bounds hp_index.
-     * subsystem_hp[] has exactly BC_MAX_SUBSYSTEMS slots (indices 0..63). */
     for (int i = 0; i < sl->count; i++) {
-        int hp = sl->entries[i].hp_index;
-        ASSERT(hp >= 0);
-        ASSERT(hp < BC_MAX_SUBSYSTEMS);
+        ASSERT(sl->entries[i].hp_index >= 0);
+        ASSERT(sl->entries[i].hp_index < BC_MAX_SUBSYSTEMS);
     }
 }
 
@@ -373,7 +366,7 @@ TEST_MAIN_BEGIN()
     RUN(cycle_bytes_match);
     RUN(children_are_the_right_mounts);
     RUN(reactor_entry_format_is_power);
-    RUN(oversized_tree_never_emits_oob_hp_index);
+    RUN(oversized_tree_is_refused);
     RUN(all_ships_hp_index_in_range);
     RUN(nesting_matches_authored_tree);
     RUN(ship_folders_match_manifest_order);

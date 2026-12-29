@@ -160,6 +160,14 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     memset(srv, 0, sizeof(*srv));
     srv->port = port;
 
+    /* A server of another test on this port would answer in ours' place. */
+    bc_socket_t taken;
+    if (!bc_socket_open_at(&taken, htonl(0x7F000001), port)) {
+        fprintf(stderr, "  HARNESS: port %u is in use, by another test?\n", port);
+        return false;
+    }
+    bc_socket_close(&taken);
+
 #ifdef _WIN32
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
@@ -178,8 +186,11 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
 
+    /* No console: nobody reads it, and writing every trace line to a hidden one took
+     * 20 ms a line on a busy machine, so that the server fell seconds behind and its
+     * clients gave it up. The log goes to the file all the same. */
     if (!CreateProcess(NULL, cmd, NULL, NULL, FALSE,
-                       CREATE_NO_WINDOW, NULL, NULL, &si, &srv->pi)) {
+                       DETACHED_PROCESS, NULL, NULL, &si, &srv->pi)) {
         fprintf(stderr, "  HARNESS: CreateProcess failed (err=%lu)\n",
                 GetLastError());
         return false;
@@ -252,6 +263,22 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 
     if (!ready) {
         fprintf(stderr, "  HARNESS: server didn't respond to probe in 30s\n");
+        test_server_stop(srv);
+        return false;
+    }
+#ifdef _WIN32
+    DWORD code = 0;
+    bool ended = GetExitCodeProcess(srv->pi.hProcess, &code) && code != STILL_ACTIVE;
+#else
+    bool ended = waitpid(srv->pid, NULL, WNOHANG) == srv->pid;
+    if (ended) {
+        test_server_registry_remove(srv->pid);
+        srv->pid = -1;
+    }
+#endif
+    if (ended) {
+        fprintf(stderr, "  HARNESS: the server on port %u ended, and another answers there\n",
+                port);
         test_server_stop(srv);
         return false;
     }
@@ -352,6 +379,9 @@ static void tc_keep_line_alive(bc_test_client_t *c)
  * answers; this only bounds one that does not, on a machine with more to run than
  * processors to run it. */
 #define TC_HANDSHAKE_MS 10000
+
+/* The bits a client's NewPlayerInGame says; 0x21 is a player on a modem. */
+static u8 tc_new_player_bits = 0x20;
 
 /* Internal: receive and decrypt a packet from the server. Returns length, 0 if none.
  * What others send to this port is not for this client. */
@@ -516,10 +546,10 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
  * Connect -> ConnectAck (batched with ChecksumReq round 0) -> keepalive name
  * -> 4 more checksum rounds -> receive Settings/GameInit -> send 0x2A ->
  * receive MissionInit. */
-static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
-                                         const char *name, u8 slot,
-                                         const char *game_dir,
-                                         tc_msg_hook_t on_msg, void *ctx)
+static bool tc_connect(bc_test_client_t *c, u16 port,
+                       const char *name, u8 slot,
+                       const char *game_dir,
+                       tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
     c->sock.fd = -1;            /* 0 would be somebody else's to close */
@@ -701,7 +731,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     }
 
     /* 6. Send NewPlayerInGame (client -> server) */
-    u8 npig[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    u8 npig[2] = { BC_OP_NEW_PLAYER_IN_GAME, tc_new_player_bits };
     u8 npig_pkt[64];
     int npig_len = bc_client_build_reliable(npig_pkt, sizeof(npig_pkt), slot,
                                               npig, 2, c->seq_out++);
@@ -734,6 +764,17 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
 
     c->connected = true;
     return true;
+}
+
+/* As tc_connect; one that fails leaves no socket open. */
+static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
+                                         const char *name, u8 slot,
+                                         const char *game_dir,
+                                         tc_msg_hook_t on_msg, void *ctx)
+{
+    if (tc_connect(c, port, name, slot, game_dir, on_msg, ctx)) return true;
+    bc_socket_close(&c->sock);
+    return false;
 }
 
 /* Connect without observing messages. */

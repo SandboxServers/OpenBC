@@ -26,6 +26,38 @@ from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # no
 NUMBERS = {"Alpha": 2, "Beta": 3}
 
 
+def test_drop_answers():
+    """A player dropped or closed is answered "gone"; a scene that expects another
+    word can never complete."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs",
+                        "validation", "scenes.json")
+    with open(path, encoding="utf-8") as f:
+        scenes = json.load(f)
+    wrong = [f"{name} {v['version']}: {s['do']} -> {s['answer']}"
+             for name, versions in scenes.items() for v in versions for s in v["steps"]
+             if s["do"].split()[0] in ("drop", "close") and s["answer"] != "gone"]
+    assert not wrong, wrong
+
+
+def test_shared_addresses():
+    """No scene puts two who are in the game on one address: the original takes one."""
+    wrong = {name: said for name, versions in scenes.SCENES.items()
+             if (said := scenes.shared_addresses(versions[-1]))}
+    assert not wrong, wrong
+
+    def said(*steps):
+        return scenes.shared_addresses({"steps": [{"do": s} for s in steps]})
+
+    first = "crowd 3 90 galaxy 0,40,0"      # .3 to .5
+    assert said(first, "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.4")
+    assert not said(first, "crowd 2 40 galaxy 0,-40,0 1 Delta 127.0.0.13")
+    assert said(first, "join Gamma") and said("join Gamma", first)
+    assert said("captains 2 60", "crowd 1 90")
+    assert said("crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2")     # Beta's
+    assert not said(first, "wait for the bots to go", "crowd 1 90")
+    assert not said("join Gamma", "leave Gamma", "join Gamma")
+
+
 def test_spoiled():
     """A run something outside it may have hit counts as not flown, at any speed."""
     assert stock_controls.outside_limit({"speed": None}) is None
@@ -51,6 +83,76 @@ def test_past_ghosts():
     assert said and ships[0] == old
     assert [(s["id"], s["at"], s["as"]) for s in ships[1:]] == [("65", [0.0, 15.0, 0.0], "Beta1")] * 2
     assert "systems" not in ships[1]
+
+
+def test_ghost_place():
+    """The pilot sets a new ship back where the ghost stands: read at its own place."""
+    scene = {"steps": [{"do": "do hold"}, {"do": "restart"}]}
+    steps = [{"ended": 100.0 + i, "alpha": {"ships": {"Beta": {"id": "31", "at": [0.0, 15.0, 0.0]}}}}
+             for i in range(2)]
+    row = ["1", "100.5", "ship", "Beta1", "65", "3", "-10.0", "15.0", "0.0", "0", "0", "0", "*",
+           "100.00", "0", "0 1 0"]
+    with tempfile.TemporaryDirectory() as folder:
+        for name, line in (("alpha.log", row), ("beta.log", ["1", "100.4", "moved over", "10.0"])):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write("\t".join(line) + "\n")
+        theirs, _ = stock_controls.past_ghosts(steps, scene, {"server": "stock"}, folder)
+    assert theirs[1]["alpha"]["ships"]["Beta"]["at"] == [0.0, 15.0, 0.0]
+
+
+def test_round_over():
+    """After the round no ship is asked about; over on one side only is a difference."""
+    def screen(state, points, at):
+        return {"state": state, "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": f"2:0 2:0 2:{points} ",
+                "ships": {"Alpha": {"at": at, "hull": None, "shields": None, "dead": None,
+                                    "gear": None, "id": None}}}
+
+    def grade(original, ours):
+        rules = [{"do": "wait", "look": "place hurt scores", "events": ["Alpha moves"]}]
+        runs = [[{"alpha": original}], [{"alpha": original}], [{"alpha": ours}]]
+        (events, numbers, path, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], ["a", "b", "c"], {}, stock_controls.collections.Counter())
+        return events, numbers, path, evidence
+
+    over = screen("round over", 100, None)
+    nothing = ([], [])
+    assert grade(over, over) == (nothing, nothing, nothing, nothing)
+    # the score is still compared
+    assert grade(over, screen("round over", 90, None))[1][0]
+    flying = screen("flying", 100, [0.0, 0.0, 0.0])
+    assert any("the round is on on ours, over on the original" in line
+               for line in grade(over, flying)[1][0])
+    assert any("the round is over on ours" in line for line in grade(flying, over)[1][0])
+
+
+def test_events_some_originals_show():
+    """An event only some originals show is judged like a number."""
+    def screen(hull):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": None,
+                                    "dead": "0", "gear": "x=1", "id": "1"}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "", "events": ["Alpha hull falls"]}]
+        runs = [[{"alpha": screen(hull)}] for hull in originals + [ours]]
+        (events, _, _, _), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return events
+
+    hit, whole = "50.00", "*"
+    assert grade([hit, hit, whole, whole], whole) == ([], [])
+    assert grade([hit, hit, hit, whole], whole)[1]
+    assert grade([hit, hit], whole)[0]
+    assert "never on the original" in grade([whole, whole], hit)[0][0]
+    assert grade([whole, whole], whole)[1]
+
+
+def test_server_rounds():
+    assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
+    assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
 
 
 def test_past_returns():
@@ -83,6 +185,113 @@ def test_past_returns():
     for s in other[2:]:
         s["alpha"]["players"] = "2:Alpha,4:Gamma"
     assert not stock_controls.past_returns(other, [theirs])
+
+    # A new round empties the table: nothing is left to take off, and what is earned
+    # after it is compared as it is.
+    fresh = step("2:0,3:0,4:0 2:0,3:0,4:0 2:0,4:0", "2:Alpha,4:Beta")
+    scored = step("2:1,3:0,4:0 2:0,3:0,4:1 2:1500,4:0", "2:Alpha,4:Beta")
+    original = [step("2:0,3:0,4:0 2:0,3:0,4:0 2:0", "2:Alpha,4:Beta"),
+                step("2:1,3:0,4:0 2:0,3:0,4:1 2:1500", "2:Alpha,4:Beta")]
+    ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + copy.deepcopy([fresh, scored])
+    assert stock_controls.past_returns(ours, [theirs + original])
+    assert [s["alpha"]["scores"] for s in ours[4:]] == [s["alpha"]["scores"] for s in original]
+
+    # The first look at the new round may already show what was earned in it: a count
+    # below the carried one says the round is new, and so does a round that was over
+    for scores, state in (("2:0,3:0,4:0 2:0,3:0,4:0 2:0,4:1500", None),
+                          ("2:0,3:0,4:1 2:0,3:0,4:1 2:0,4:1500", "over")):
+        fresh = step(scores, "2:Alpha,4:Beta")
+        ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + [copy.deepcopy(fresh)]
+        original = theirs + [copy.deepcopy(fresh)]
+        if state:
+            ours[3]["alpha"]["state"] = original[3]["alpha"]["state"] = "round over"
+        assert stock_controls.past_returns(ours, [original])
+        assert ours[4] == original[4], scores
+
+    # A bot's name comes back like any other, and its row is still read past when it is gone
+    def bot(back):
+        return [step("2:0,4:0 2:0,4:1 ", "2:Alpha,4:Gamma"),
+                step("2:0,4:0 2:0,4:1 ", "2:Alpha"),
+                step(back, "2:Alpha,5:Gamma"),
+                step(back, "2:Alpha")]
+
+    original, ours = bot("2:0,4:0,5:0 2:0,4:1,5:0 "), bot("2:0,4:0,5:0 2:0,4:1,5:1 5:0")
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
+    # Damage paid to an earlier number after its player came back goes on with them
+    def paid(tables):
+        return [step(x, "2:Alpha" if x is None else f"2:Alpha,{n}:Beta") for n, x in tables]
+
+    original = paid([(3, "2:0,3:0 2:0,3:1 2:0"), (4, "2:0,3:0,4:0 2:0,3:1,4:0 2:0"),
+                     (4, "2:0,3:0,4:0 2:0,3:1,4:1 2:0,3:400"),
+                     (5, "2:0,3:0,4:0,5:0 2:0,3:1,4:1,5:0 2:0,3:400")])
+    ours = paid([(3, "2:0,3:0 2:0,3:1 2:0"), (4, "2:0,3:0,4:0 2:0,3:1,4:1 2:0"),
+                 (4, "2:0,3:0,4:0 2:0,3:1,4:2 2:0,3:400"),
+                 (5, "2:0,3:0,4:0,5:0 2:0,3:1,4:2,5:2 2:0,3:400,5:400")])
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
+    # One who has left keeps their place in the new round's table, where the original has one
+    def gone(back, table):
+        return [step("2:0,4:0 2:0,4:1 4:0", "2:Alpha,4:Gamma"),
+                step("2:0,4:0 2:0,4:1 4:0", "2:Alpha"),
+                step(back, "2:Alpha,5:Gamma"),
+                step(table, "2:Alpha,6:Gamma")]
+
+    original = gone("2:0,4:0,5:0 2:0,4:1,5:0 4:0", "2:0,4:0,5:0,6:0 2:0,4:0,5:0,6:0 4:0")
+    ours = gone("2:0,4:0,5:0 2:0,4:1,5:1 4:0,5:0", "2:0,4:0,5:0,6:0 2:0,4:0,5:0,6:0 4:0,5:0")
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
+
+def test_early_end():
+    """A kept score ends our round sooner: exactly the messages of what did not happen."""
+    def step(table, state, scored):
+        return {"alpha": {"scores": table, "players": "3:Alpha,4:Beta", "state": state,
+                          "messages": [["54", ""]] * scored
+                          + ([["56", ""]] if state == "round over" else [])}}
+
+    def run(first, back, end, scored, state="round over"):
+        opening = {"alpha": {"scores": first, "players": "2:Alpha,4:Beta", "state": "flying",
+                             "messages": []}}
+        return [opening, step(back, "flying", 0), step(end, state, scored)]
+
+    def check(limits, original, ours, excused):
+        for bad, scored, state in ours:
+            one = bad(scored, state)
+            messages = copy.deepcopy(one[2]["alpha"]["messages"])
+            stock_controls.past_returns(one, [original], limits)
+            if excused:
+                assert one[2]["alpha"]["messages"] == original[2]["alpha"]["messages"]
+                excused = False
+            else:
+                assert one[2]["alpha"]["messages"] == messages, (limits, scored, state)
+
+    # Alpha had one kill and 1500 points under number 2, ours keeps them. A limit of
+    # 1 is 10000 points: the original needs seven kills of 1500, ours six.
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:7 2:0,3:6,4:7 2:1500,3:10500", 13)
+
+    def scored_ours(end="2:1,3:7 2:0,3:5,4:6 2:1500,3:10500"):
+        return lambda scored, state: run("2:1 2:0 2:1500", "2:1,3:1 2:0 2:1500,3:1500",
+                                         end, scored, state)
+
+    six = scored_ours()
+    check({"frags": 1}, original, [(six, 11, "round over"),
+                                   (six, 10, "round over"), (six, 12, "round over"),
+                                   (six, 11, "flying")], True)
+    # two kills short where the kept points are worth one; a limit not reached with them
+    two = scored_ours("2:1,3:6 2:0,3:4,4:5 2:1500,3:9000")
+    check({"frags": 1}, original, [(two, 9, "round over")], False)
+    check({"frags": 2}, original, [(six, 11, "round over")], False)
+    check(None, original, [(six, 11, "round over")], False)
+    # A limit of three kills: the kept one is one of them
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:3 2:0,3:2,4:3 2:1500,3:4500", 5)
+    kills = scored_ours("2:1,3:3 2:0,3:1,4:2 2:1500,3:4500")
+    check({"frags": 3, "points": 0}, original,
+          [(kills, 3, "round over"), (kills, 2, "round over")], True)
 
 
 def test_ineligible_repeats():
@@ -276,6 +485,17 @@ def test_what_stops():
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
         == NO_COMPARISON
+    # nothing that counts neither way says that ours differs
+    for more in ({"spoiled": "ended by hand"}, {"kept up": False}):
+        assert compare("shields", SHIELDS, cut,
+                       about=about(**{"server stopped": True}, **more)) == NO_COMPARISON, more
+    ran = {"openbc_build": "a", "games crashed": 1, "server": "ours"}
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(dict(record()(1), **ran, **{"kept up": False})))
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke([record()(0), dict(record()(1), **ran)], [folder],
+                                        "a", "b") == stock_controls.TO_CONFIRM
     # a further run of another build that crashed confirms nothing
     ours = {"openbc_build": "a", "games crashed": 1}
     with tempfile.TemporaryDirectory() as folder:
@@ -283,12 +503,17 @@ def test_what_stops():
         for n, (build, server) in enumerate((("b", "ours"), ("a", "stock"), ("a", "ours"))):
             os.mkdir(os.path.join(folder, str(n)))
             with open(os.path.join(folder, str(n), "run.json"), "w", encoding="utf-8") as f:
-                json.dump(dict(runs[0], openbc_build=build, server=server), f)
+                f.write(json.dumps(dict(runs[0], openbc_build=build, server=server)))
         again = [os.path.join(folder, str(n)) for n in range(3)]
         judged = [runs[1], runs[0]]
         with contextlib.redirect_stdout(io.StringIO()):
             assert stock_controls.broke(judged, again[:2], "a", "b") == stock_controls.TO_CONFIRM
             assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
+        # nor one of a machine that was not judged fit to fly it
+        with open(os.path.join(again[2], "run.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(dict(runs[0], **{"machine trusted": False})))
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
 def test_capture():
@@ -380,9 +605,9 @@ def play(name):
         words = rule["do"].split()
         if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
-        elif words[0] in ("leave", "drop", "close"):
-            there.remove(words[1])
-            numbers[words[1]] += 1          # the next one to come gets another
+        elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:
+            there.remove(words[-1])
+            numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
             if who not in NUMBERS and who != "round":      # a bot of a crowd
@@ -460,11 +685,11 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                     f.write("1000\tstock:client\tship\t0x3FFFFFFF\tStarbase\t-\t"
                             + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
-                json.dump(steps, f)
+                f.write(json.dumps(steps))
                 f.write("\n" * i)       # each run is a recording of its own
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
-                    json.dump(about(i), f)
+                    f.write(json.dumps(about(i)))
         twins = []
         for n, steps in enumerate([ours] if again is None else again):
             twins.append(shutil.copytree(paths[1], os.path.join(folder, f"again{n}")))
@@ -810,6 +1035,8 @@ def fast(speed=4, halt=30, **of_ours):
 RECORDS = [     # name, run.json, verdict
     ("runs that say what they are", record(), MATCHED),
     ("another pilot", record(pilot="q"), NO_COMPARISON),
+    ("a mod on one side", record(mod="x"), NO_COMPARISON),
+    ("the same mod on both sides", lambda i: {**record()(i), "mod": "x"}, MATCHED),
     ("another clock helper", record(helper="none"), NO_COMPARISON),
     ("another scene", record(scene="deaths 1 00000000"), NO_COMPARISON),
     ("a scene changed since", lambda i: {**record()(i), "scene": "shields 1 00000000"},
@@ -972,7 +1199,21 @@ def scene_by_itself(name):
                         starbase=middle) == MATCHED]
 
 
+def case(at):
+    """The verdict on the at-th of CASES and then ALTERED, for a process of the pool."""
+    _, scene, original, ours, more, _ = (CASES + ALTERED)[at]
+    return compare(scene, original, ours, *more)
+
+
 def main():
+    # A hundred scenes and the cases take minutes in a row
+    with ProcessPoolExecutor(4) as together:
+        ahead = together.map(case, range(len(CASES) + len(ALTERED)))
+        scenes_ahead = together.map(scene_by_itself, scenes.SCENES)
+        return checks(ahead, scenes_ahead)
+
+
+def checks(verdicts, by_scene):
     results = []
 
     def check(name, got, want):
@@ -981,10 +1222,13 @@ def main():
 
     test_past_ghosts()
     test_past_returns()
-    for name, scene, original, ours, more, want in CASES:
-        check(name, compare(scene, original, ours, *more), want)
-    for name, scene, original, ours, more, want in ALTERED:
-        check(name, compare(scene, original, ours, *more), want)
+    test_ghost_place()
+    test_server_rounds()
+    test_early_end()
+    test_round_over()
+    test_events_some_originals_show()
+    for (name, *_, want), got in zip(CASES + ALTERED, verdicts):
+        check(name, got, want)
     for name, got, want in starbases(results):
         check(name, got, want)
     helped = record()
@@ -1036,11 +1280,10 @@ def main():
     check("what was seen takes no difference away",
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
-    with ProcessPoolExecutor(4) as together:        # a hundred scenes take minutes in a row
-        for name, whole, idle in together.map(scene_by_itself, scenes.SCENES):
-            check(f"{name}: all that has to happen does", whole, MATCHED)
-            if idle is not None:
-                check(f"{name}: no step may come to nothing on both", idle, [])
+    for name, whole, idle in by_scene:
+        check(f"{name}: all that has to happen does", whole, MATCHED)
+        if idle is not None:
+            check(f"{name}: no step may come to nothing on both", idle, [])
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",
@@ -1188,6 +1431,7 @@ def main():
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
 
+    test_drop_answers()
     test_spoiled()
     test_telemetry_is_asked_for_by_a_file()
     test_systems()

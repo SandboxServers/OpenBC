@@ -6,12 +6,14 @@
 #include "ship_systems.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define LAB_PORT      29951
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 #define GAME_DIR      "tests/fixtures/"
 #define ORDERS        "test_lab_orders.txt"
+#define TRACK         "test_lab_orders.tsv"
 
 #ifdef _WIN32
 #define SERVER "build\\openbc-server.exe"
@@ -137,6 +139,28 @@ TEST(an_order_sets_that_system_and_tells_it_as_damage)
     ASSERT_EQ(g_listed, 2);
 }
 
+/* The hull in the last row the server recorded of this ship, or -1. */
+static f32 track_hull(const char *name)
+{
+    static char line[4096];
+    f32 hull = -1.0f;
+    FILE *f = fopen(TRACK, "rb");
+    while (f && fgets(line, sizeof(line), f)) {
+        char *field = line;
+        bool ship = false, named = false;
+        for (int n = 0; field; n++) {
+            char *end = strchr(field, '\t');
+            if (end) *end = '\0';
+            if (n == 2) ship = strcmp(field, "ship") == 0;
+            if (n == 4) named = strcmp(field, name) == 0;
+            if (n == 10 && ship && named) hull = (f32)atof(field);
+            field = end ? end + 1 : NULL;
+        }
+    }
+    if (f) fclose(f);
+    return hull;
+}
+
 TEST(the_starbase_takes_orders_too)
 {
     bc_test_server_t srv;
@@ -149,6 +173,9 @@ TEST(the_starbase_takes_orders_too)
     g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
     g_test_server_args[0] = "--lab-orders";
     g_test_server_args[1] = ORDERS;
+    g_test_server_args[2] = "--track";
+    g_test_server_args[3] = TRACK;
+    remove(TRACK);
     bool up = test_server_start(&srv, LAB_PORT + 3, MANIFEST_PATH);
     bool in = up && test_client_connect(&cli, LAB_PORT + 3, "Watcher", 0, GAME_DIR);
     if (in) {
@@ -157,18 +184,51 @@ TEST(the_starbase_takes_orders_too)
         static char orders[512];
         memset(orders, 'x', 300);
         memcpy(orders, "1 ", 2);
-        strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n");
+        strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n3 hull Starbase 6000\n");
         write_orders(orders);
         watch(&cli, 3000);
         test_client_disconnect(&cli);
     }
     if (up) test_server_stop(&srv);
     g_test_server_mission = NULL;
-    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    remove(ORDERS);
+    bc_net_shutdown();
+    f32 hull = track_hull("Starbase");
+    remove(TRACK);
+    ASSERT(in);
+    ASSERT(hull > 2.0f && hull < 3.5f);     /* 6000 of 220000 */
+    ASSERT_EQ(g_listed, 2);     /* the sensors, destroyed, and the hull */
+}
+
+TEST(an_order_ends_the_round_as_a_limit_does)
+{
+    bc_test_server_t srv;
+    bc_test_client_t cli;
+    int ends = 0;
+    memset(&cli, 0, sizeof(cli));
+    remove(ORDERS);
+    ASSERT(bc_net_init());
+    g_test_server_args[0] = "--lab-orders";
+    g_test_server_args[1] = ORDERS;
+    bool up = test_server_start(&srv, LAB_PORT + 4, MANIFEST_PATH);
+    bool in = up && test_client_connect(&cli, LAB_PORT + 4, "Watcher", 0, GAME_DIR);
+    if (in) {
+        write_orders("1 end\n");
+        u32 start = bc_ms_now();
+        while ((int)(bc_ms_now() - start) < 3000) {
+            int len = 0;
+            const u8 *msg = test_client_recv_msg(&cli, &len, 100);
+            if (msg && len >= 5 && msg[0] == BC_MSG_END_GAME && msg[1] == 1) ends++;
+        }
+        test_client_disconnect(&cli);
+    }
+    if (up) test_server_stop(&srv);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
     remove(ORDERS);
     bc_net_shutdown();
     ASSERT(in);
-    ASSERT_EQ(g_listed, 1);             /* a destroyed system is announced as well */
+    ASSERT_EQ(ends, 1);         /* once, with the reason "time is up" */
 }
 
 TEST(a_server_that_announces_itself_takes_no_orders)
@@ -190,5 +250,6 @@ TEST_MAIN_BEGIN()
     RUN(without_the_option_a_file_changes_nothing);
     RUN(an_order_sets_that_system_and_tells_it_as_damage);
     RUN(the_starbase_takes_orders_too);
+    RUN(an_order_ends_the_round_as_a_limit_does);
     RUN(a_server_that_announces_itself_takes_no_orders);
 TEST_MAIN_END()

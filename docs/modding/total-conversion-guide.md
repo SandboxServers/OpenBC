@@ -1,5 +1,10 @@
 # Total Conversion Guide
 
+> **Status: Planned, not built** (checked 2026-12-29). The stock game is not made of modules, so none can be replaced.
+> What works for a mod today: `--data DIR` for ship, weapon and map data of its own,
+> `--manifest FILE` (made with `openbc-hash generate`) for the player's files, and
+> `-m` for the mission a player's game loads.
+
 A total conversion mod replaces every stock game system with its own implementation. OpenBC's module architecture makes this straightforward -- you replace the stock DLLs, provide your own ship data, and the engine doesn't know the difference.
 
 ## What "Total Conversion" Means in OpenBC

@@ -154,6 +154,8 @@ def main(argv=None):
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed,
              "mission": mission}
+    if mission == "Mission5":   # sessions of different rules are not compared
+        facts["starts"] = "clear of the station"
     if telling:
         facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
@@ -162,6 +164,10 @@ def main(argv=None):
     quiet = server != "ours" or (a.session // 3 + a.session) % 3 != 0
     quiet = quiet and not a.first_seat_fires
     facts["seating"] = "quiet first" if quiet else "first seat fires"
+    # Half the sessions' captains stay on a target until it is down, to compare kills,
+    # deaths and freezes; drawn from host and number, so that no kind of session has it.
+    finish = zlib.crc32(f"finish {a.host}:{a.session}".encode()) % 2 == 0
+    facts["captains finish"] = finish
     # What the captains sent and got is large, so one session in three keeps it even
     # with nothing found: each host then has some for both servers.
     keep_traffic = a.session % 3 == 0
@@ -201,6 +207,8 @@ def main(argv=None):
     second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
     if second:
         options += ["--second", labs[1]]
+    if finish:
+        options += ["--finish"]
     if quiet:
         options += ["--quiet"]
     if quick:

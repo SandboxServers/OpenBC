@@ -184,7 +184,7 @@ static void tell_power(int slot, const bc_ship_state_t *s, const bc_ship_class_t
         reactor = s->subsystem_hp[sl->entries[sl->reactor_entry_idx].hp_index] /
                   sl->entries[sl->reactor_entry_idx].max_condition;
     TEL("ship.power", slot, TEL_SHIP(s->instance), TEL_N("output", cls->power_output),
-        TEL_N("reactor", reactor), TEL_N("made", cls->power_output * reactor),
+        TEL_N("reactor", reactor), TEL_N("made", bc_ship_power_made(s, cls)),
         TEL_N("main", s->main_battery), TEL_N("main_limit", cls->main_battery_limit),
         TEL_N("backup", s->backup_battery), TEL_N("backup_limit", cls->backup_battery_limit),
         TEL_N("main_conduit", s->main_conduit_remaining),
@@ -197,7 +197,7 @@ static void tell_power(int slot, const bc_ship_state_t *s, const bc_ship_class_t
         const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
         /* The host never leaves another player's ship short: what is asked is given. */
         TEL("power.system", slot, TEL_SHIP(s->instance),
-            TEL_S("system", part ? part->name : "group"), TEL_N("on", s->subsys_enabled[i]),
+            TEL_DATA("system", part ? part->name : "group"), TEL_N("on", s->subsys_enabled[i]),
             TEL_N("percent", s->power_pct[i]), TEL_N("at_full", e->normal_power),
             TEL_N("asked", s->subsys_enabled[i] ? e->normal_power * s->power_pct[i] / 100.0f : 0),
             TEL_N("efficiency", s->efficiency[i]), TEL_N("from", e->power_mode),
@@ -207,9 +207,11 @@ static void tell_power(int slot, const bc_ship_state_t *s, const bc_ship_class_t
 
 static void tell_repairs(int slot, const bc_ship_state_t *s, const bc_ship_class_t *cls)
 {
-    static struct { u32 ship; int count; u8 queue[BC_MAX_SUBSYSTEMS]; } was[BC_SHIP_SLOTS];
+    static struct { u32 ship; int count; bool working; u8 queue[BC_MAX_SUBSYSTEMS]; }
+        was[BC_SHIP_SLOTS];
+    const bool working = bc_repair_working(s, cls);
     int count = s->repair_count < BC_MAX_SUBSYSTEMS ? s->repair_count : BC_MAX_SUBSYSTEMS;
-    if (was[slot].ship == s->instance && was[slot].count == count &&
+    if (was[slot].ship == s->instance && was[slot].count == count && was[slot].working == working &&
         memcmp(was[slot].queue, s->repair_queue, (size_t)count) == 0) return;
     int before = was[slot].ship == s->instance ? was[slot].count : 0;
     for (int i = 0; i < before; i++)        /* what has left the list */
@@ -223,15 +225,16 @@ static void tell_repairs(int slot, const bc_ship_state_t *s, const bc_ship_class
         TEL("repair.queue", slot, TEL_SHIP(s->instance),
             TEL_S("why", memchr(was[slot].queue, s->repair_queue[i], (size_t)before)
                          ? "on the list" : "added"),
-            TEL_S("system", part ? part->name : "group"), TEL_N("index", s->repair_queue[i]),
+            TEL_DATA("system", part ? part->name : "group"), TEL_N("index", s->repair_queue[i]),
             TEL_N("place", i), TEL_N("teams", cls->num_repair_teams),
-            TEL_N("worked_on", i < cls->num_repair_teams),
+            TEL_N("worked_on", working && i < cls->num_repair_teams),
             TEL_N("points_per_s", cls->max_repair_points),
             TEL_N("complexity", part ? part->repair_complexity : 0),
             TEL_N("health", s->subsystem_hp[s->repair_queue[i]]), TEL_N("max_health", most));
     }
     was[slot].ship = s->instance;
     was[slot].count = count;
+    was[slot].working = working;
     memcpy(was[slot].queue, s->repair_queue, (size_t)count);
 }
 
@@ -317,7 +320,7 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
 {
     TEL("ship.state", slot, TEL_SHIP(s->instance),
         TEL_N("object", s->object_id), TEL_N("team", s->team_id),
-        TEL_N("alive", s->alive), TEL_S("class", cls->name),
+        TEL_N("alive", s->alive), TEL_DATA("class", cls->name),
         TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
         TEL_N("fx", s->fwd.x), TEL_N("fy", s->fwd.y), TEL_N("fz", s->fwd.z),
         TEL_N("ux", s->up.x), TEL_N("uy", s->up.y), TEL_N("uz", s->up.z),
