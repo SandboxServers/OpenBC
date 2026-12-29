@@ -460,6 +460,10 @@ class Farm(lane.SchedulerLane):
             return f"the job wants {record['system']}"
         if not self.may_take(worker, record):
             return "not trusted for this kind of fight on this game copy"
+        word = {True: "drawn", False: "undrawn"}.get(wire.kind_of(job))     # not bots
+        if word and wire.read_json(os.path.join(self.folder, "caps.json"),
+                                   {}).get(worker, {}).get(word) == 0:
+            return f"caps.json lets it fly none {word}"
         if self.cannot_start(worker, job):
             return "openbc-clock.dll of these programs is from before 1079ac0 and starts " \
                 "no game under a service account: rebuild the helper"
@@ -487,7 +491,8 @@ class Farm(lane.SchedulerLane):
             return "no machine takes it: " + ("; ".join(
                 f"{why} ({', '.join(names)})" for why, names in reasons.items())
                 or "none has joined")
-        if not any(self.alive(n, now) and n not in self.paused() for n in able):
+        if not any(self.alive(n, now) and n not in self.paused()
+                   and not (self.machines[n].get("info") or {}).get("paused") for n in able):
             return f"only {', '.join(able)} could take it: not heard from, or paused"
         return ""
 
