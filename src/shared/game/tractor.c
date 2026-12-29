@@ -91,7 +91,7 @@ bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t 
     if (observer->power_pct[i] > 120 && !in_nebula) return true;
     if (cls->sensor_range <= 0.0f) return true;
     f32 range = bc_ship_sensor_range(observer, cls);
-    if (in_nebula) {
+    if (in_nebula && nebula_sensors < 1.0f) {
         if (observer->power_pct[i] > 100) range *= 100.0f / (f32)observer->power_pct[i];
         range *= nebula_sensors;
     }

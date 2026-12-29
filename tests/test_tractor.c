@@ -244,7 +244,8 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     ASSERT(sensors >= 0);
     int slot = cls.ser_list.entries[sensors].hp_index;
 #define SEEN_AT(at, nebula) \
-    (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula, 0.5f))
+    (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula, \
+                                        (nebula) ? 0.5f : 1.0f))
 
     ASSERT(SEEN_AT(1000.0f, false));
     ASSERT(!SEEN_AT(1001.0f, false));
@@ -264,6 +265,11 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     ASSERT(!SEEN_AT(100000.0f, true));
     ASSERT(SEEN_AT(500.0f, true));              /* half of it, and no more for the power */
     ASSERT(!SEEN_AT(501.0f, true));
+    /* From inside a nebula to a target outside: all of the range. */
+    it.pos.x = 1200.0f;
+    ASSERT(bc_ship_sees_target(&me, &cls, &it, true, 1.0f));
+    it.pos.x = 1300.0f;
+    ASSERT(!bc_ship_sees_target(&me, &cls, &it, true, 1.0f));
     me.power_pct[sensors] = 50;                 /* less power, less there too */
     ASSERT(SEEN_AT(250.0f, true));
     ASSERT(!SEEN_AT(251.0f, true));
