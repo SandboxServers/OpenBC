@@ -126,6 +126,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int)
     ap.add_argument("--out")
     ap.add_argument("--floor", type=float, default=10.0, metavar="GB")
+    ap.add_argument("--bare", action="store_true",
+                    help="see long_run.py; such a session is not one for the comparison")
+    ap.add_argument("--first-seat-fires", action="store_true",
+                    help="no quiet captain in the first seat, whatever the number says")
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
@@ -137,6 +141,7 @@ def main(argv=None):
     # compare. One of our sessions in three leaves it to whoever takes it, to try our
     # server with a first seat that fires; those are not for the comparison.
     quiet = server != "ours" or (a.session // 3 + a.session) % 3 != 0
+    quiet = quiet and not a.first_seat_fires
     facts["seating"] = "quiet first" if quiet else "first seat fires"
     # What the captains sent and got is large, so one session in three keeps it even
     # with nothing found: each host then has some for both servers.
@@ -172,6 +177,12 @@ def main(argv=None):
         options += ["--second", labs[1]]
     if quiet:
         options += ["--quiet"]
+    if a.bare:
+        if server != "original":
+            print("cannot start: --bare is of the original's server")
+            return 2
+        options += ["--bare"]
+        facts["bare"] = True
     facts.update({"build": build, "undrawn": True, "speed": 1,
                   "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet,
                   "round minutes": int(options[options.index("--round") + 1]),
