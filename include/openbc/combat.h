@@ -213,6 +213,8 @@ typedef struct {
                                * in the target's own frame */
     f32 radius;               /* of the blast at the hull; 0 if none got there */
     int facing;               /* the shield it met, -1 = none */
+    f32 flies_on;             /* damage a torpedo still carries: it got through the
+                               * shields and has yet to reach the hull */
 } bc_hits_t;
 typedef struct {
     bc_vec3_t from, to;       /* world space; to is past what is aimed at */
@@ -387,6 +389,9 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
  * BC_REPAIR_EVT_COMPLETED entry is emitted and the entry is removed; when a
  * queued subsystem is found at 0 HP a BC_REPAIR_EVT_CANNOT entry is emitted and
  * the entry is removed. Pass out_events=NULL / out_count=NULL to ignore. */
+/* Whether the teams work at all: alive, a repair system there, on and not destroyed. */
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,

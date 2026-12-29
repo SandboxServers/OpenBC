@@ -92,7 +92,8 @@ class SchedulerLane:
                 self.save_queue()
             else:
                 mine = True
-        build = host.get("once") or config.get("build")   # once: for its next session only
+        # once: for its next session only; a host's own build goes before the campaign's
+        build = host.get("once") or host.get("build") or config.get("build")
         if mine or not said.get("free campaign") or not host.get("on") or not build \
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
@@ -104,7 +105,11 @@ class SchedulerLane:
                "minutes": 240, "switches": [], "draw": False, "tap": False, "link": {},
                "session": number, "build": build["name"],
                **{k: build[k] for k in ("programs", "tools", "game")}}
-        wire.check_job(job)
+        try:        # what was set by hand or by an older farm.py: this host's loss only
+            wire.check_job(job)
+        except ValueError as error:
+            self.log(f"campaign for {worker}: {build['name']!r} cannot be flown: {error}")
+            return [], end
         counts[worker] = number + 1
         wire.write_json(self.path("campaign-next.json"), counts)
         self.queue[job["id"]] = {

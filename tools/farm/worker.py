@@ -661,6 +661,13 @@ class Worker(lane.WorkerLane):
                     "--bin", programs, "--out", out, "--port", str(self.ports[number]),
                     "--seed", seed, "--count", count, "--seconds", seconds,
                     "--ships", ",".join(ships.split())]
+        if job["runner"] == "check":    # farm.py's own words, the rest filled in here
+            tool, words = wire.check_words(job["mark"])
+            return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", tool), lab,
+                    "--server", job["server"], *words,
+                    "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
+                    "--port", str(self.ports.get(number, 22600 + number)),
+                    "--lane", str(number - self.config["first_lab"]), "--out", out]
         runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
@@ -715,6 +722,8 @@ class Worker(lane.WorkerLane):
                 tree.kill(process)      # nothing a fight started outlives it
 
     def takes_third(self, job, tools):
+        if job["runner"] == "check":
+            return not job["mark"].startswith("join ")
         if job["runner"] != "scene" or job["other"] != "client":
             return False
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
@@ -763,12 +772,19 @@ class Worker(lane.WorkerLane):
         ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
         unpacked = None         # a try begun whose recording is not yet packed
+        own = None              # a folder of programs no other fight runs from
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
+            if job["runner"] == "check" and job["mark"].startswith("host "):
+                # stock_host measures what runs from this folder: only its own may
+                own = self.path("own", ident)
+                shutil.rmtree(own, ignore_errors=True)
+                shutil.copytree(programs, own)
+                programs = own
             bots = job["runner"] == "bots"
             lab = None if bots else self.lab(number, job["game"])
             # Gamma, while Beta is still there, plays from a second lab of this seat
@@ -835,6 +851,8 @@ class Worker(lane.WorkerLane):
             note = f"{type(error).__name__}: {error}"
             rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
+        if own:
+            shutil.rmtree(own, ignore_errors=True)
         if unpacked:        # what there is of a try that broke off is handed over too
             try:
                 self.pack(unpacked[1], unpacked[2])
@@ -988,6 +1006,7 @@ class Worker(lane.WorkerLane):
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
+                "checks": True,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],

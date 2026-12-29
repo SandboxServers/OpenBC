@@ -32,6 +32,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
@@ -242,7 +243,8 @@ def facts(a, data):
     if getattr(a, "third", None):               # Gamma's, from another lab
         games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
-    return {"scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+    return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
+            "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
                      *([link_faults(a)] if link_faults(a) else [])]
@@ -354,20 +356,22 @@ def close_all(closers, every=False):
 
 
 def telemetry_options(a, name, before):
-    """What makes our server or a bot tell telemetry into the run's folder: asked for by a
-    file data/telemetry.on among the programs, which are the same either way, for pairs.
-    before: how many of this run's programs tell already."""
-    if name not in ("openbc-server.exe", "openbc-bot.exe") or \
-            not os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
-        return []
+    """(options, environment) that make our server or a bot tell telemetry: asked for by a
+    file data/telemetry.on among the programs (bot_fight.telemetry_sink), which are the
+    same either way. before: how many of this run's programs tell already."""
+    if name not in ("openbc-server.exe", "openbc-bot.exe"):
+        return [], {}
     out = os.path.abspath(a.out)
-    return ["--telemetry", "file:" + os.path.join(out, f"telemetry-{name[7:-4]}-{before}.jsonl"),
-            "--telemetry-run", os.path.basename(out),
+    sink, secret = bot_fight.telemetry_sink(
+        a.bin, os.path.join(out, f"telemetry-{name[7:-4]}-{before}.jsonl.zst"))
+    if not sink:
+        return [], {}
+    return [*sink, "--telemetry-run", bot_fight.run_name(out),
             "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
             # which text of the scenes this was flown by
             "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
-            "--telemetry-tag", "records=%s" % RECORDS]
+            "--telemetry-tag", "records=%s" % RECORDS], secret
 
 
 def run(a):
@@ -398,11 +402,11 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
-    telling = []
+    telling = []        # the programs started with telemetry, for their files' names
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
-        extra = telemetry_options(a, name, len(telling))
+        extra, secret = telemetry_options(a, name, len(telling))
         if extra:
             telling.append(name)
             options = (*options, *extra)
@@ -413,6 +417,8 @@ def run(a):
             own = {k: v for k, v in os.environ.items() if k not in
                    ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
                     "OPENBC_FRAME_LOG")}
+        if secret:
+            own = dict(os.environ if own is None else own, **secret)
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
@@ -432,6 +438,10 @@ def run(a):
     done = []
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
+    if scenes.SCENES[a.scene][-1].get("menus"):
+        about["menus"] = True
+        if not os.environ.get("OPENBC_NO_DRAW"):     # see stock_lab.SHOWN
+            about["minimized"] = False
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
@@ -448,11 +458,37 @@ def run(a):
         joins[name] += 1
         return path(name.lower() + (str(joins[name]) if joins[name] > 1 else "") + ".log")
 
+    # A scene in which somebody comes back joins through the menus: a game started with
+    # -Client sends the same connect key every time, a player a new one.
+    menus = bool(scene.get("menus"))
+    os.environ.pop("OPENBC_GAME_SEARCH", None)
+    if menus:
+        os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
+    patience = 90 if menus else 40      # the way through the menus takes longer
+    stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
+
+    def client(lab, log, copy="client", **orders):
+        if not menus:
+            return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
+        name = orders.pop("name")
+        if stock_lab.SHOWN:                 # the host has to be up to be found
+            for game in games:
+                if game.role == "dedi":
+                    game.window.bring_up()
+        return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
+                                   a.launcher, join="1", **orders)
+
+    def in_now(game):
+        """A menu join is through: the windows go away again, as in any other run."""
+        if stock_lab.SHOWN:
+            for each in [game, *(x for x in games if x.role == "dedi")]:
+                each.window.put_away()
+
     def join_alpha():
-        alpha = start(stock_lab.client(a.lab, log_of("Alpha"), a.launcher,
-                                       copy=a.copy, **pilot("Alpha")))
-        if not alpha.state("flying", 40):
+        alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
+        if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
+        in_now(alpha)
         return alpha
 
     def join_beta(choosing=False):
@@ -460,10 +496,11 @@ def run(a):
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
-            beta = start(stock_lab.client(a.lab, log_of("Beta"), a.launcher,
-                                          copy="client2", **orders), "127.0.0.2")
-            if not beta.state("choosing" if choosing else "flying", 40):
+            beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
+                         "127.0.0.2")
+            if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
+            in_now(beta)
             return beta
         bots.append(None)
         # What a bot that comes again writes does not go over what it wrote before.
@@ -501,10 +538,10 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(stock_lab.client(lab, log_of("Gamma"), a.launcher,
-                                       copy=copy, **pilot("Gamma")), "127.0.0.3")
-        if not gamma.state("flying", 40):
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
+        if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
+        in_now(gamma)
         return gamma
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
@@ -654,9 +691,8 @@ def run(a):
                 answer = "ordered"
             elif words[0] == "knock":       # knock NAME: try to come in, and go again
                 name = words[1]
-                game = start(stock_lab.client(
-                    a.lab, log_of(name), a.launcher, copy="client2", **pilot(name)),
-                    "127.0.0.2")
+                game = start(client(a.lab, log_of(name), copy="client2", **pilot(name)),
+                             "127.0.0.2")
                 since = game_clock.now()
                 step["got in"] = bool(game.state("flying", 30))
                 step["heard"] = [f[2:4] for f in game.lines
@@ -738,6 +774,13 @@ def run(a):
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
+        # Before anything is closed: what stopped by itself. A run in which no game ever
+        # reached the server says nothing about it.
+        if any(g.last("network") for g in games if g.role != "dedi"):
+            about["server stopped"] = bool(
+                programs and a.server == "ours" and programs[0].poll() is not None
+                or any(g.role == "dedi" and g.process.poll() is not None for g in games))
+            about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
         stopped = close_all([g.__exit__ for g in reversed(games)]
                             + [lambda p=p: end(p) for p in programs]
                             + [link.__exit__ for link in links])
@@ -794,7 +837,7 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed")
+              "client_build", "link", "speed", "menus", "capture")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
@@ -1185,6 +1228,13 @@ def invalid(steps, scene, bot=False):
         # That nobody died or won is a result, not a failed order.
         if step["answer"] != rule["answer"] and not step["answer"].startswith("never"):
             return f"the order '{what}' was not carried out: {step['answer']}"
+    # A game under another name is nobody to any reading.
+    for name in sorted({n for there in present(scene) for n in there}):
+        screens = [x for x in SCREENS if x != name.lower() and any(s.get(x) for s in steps)] \
+            or [name.lower()]
+        lists = [s[x]["players"] for s in steps for x in screens if s.get(x)]
+        if lists and not any(p.partition(":")[2] == name for l in lists for p in l.split(",")):
+            return f"{name} never appears in a player list under that name"
     return None
 
 
@@ -1216,11 +1266,116 @@ def with_systems(steps, folder):
                 except (TypeError, ValueError):
                     continue
                 last = [sample for view in mine
-                        for sample in view.ships.get((number, name), ())
+                        for sample in view.ships.get((number, ship.get("as", name)), ())
                         if sample.t <= step["ended"] and sample.systems is not None]
                 if last:
                     ship["systems"] = max(last, key=lambda x: x.t).systems
     return steps
+
+
+def past_ghosts(steps, scene, about, folder):
+    """The known difference "restart ghost". At a round's restart an original's game
+    passes over ships while it removes them (original-defects.md), so a player's old ship
+    can stay on a screen under the player's name, with the new one beside it as NAME1.
+    Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
+    ship is read as the player's. Nothing is changed in a run on ours: a ghost there is
+    a difference. Gives the steps, changed in place, and what was read otherwise."""
+    at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
+    found = []
+    if at is None or at == 0 or len(steps) <= at or about.get("server") != "stock":
+        return steps, found
+    for side in SCREENS:
+        path = os.path.join(folder, side + ".log")
+        if not steps[at - 1].get(side) or not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            rows = [x for x in (line.rstrip("\r\n").split("\t") for line in f)
+                    if len(x) >= SHIP_ROW and x[2] == "ship"]
+        for name in ("Alpha", "Beta"):
+            old = steps[at - 1][side]["ships"].get(name, {}).get("id")
+            for step in steps[at:]:
+                ship = (step.get(side) or {}).get("ships", {}).get(name)
+                if not ship or old is None or ship.get("id") != old or step.get("ended") is None:
+                    continue
+                new = [x for x in rows if x[3].startswith(name) and x[3][len(name):].isdigit()
+                       and x[4] != old and float(x[1]) <= step["ended"]]
+                if not new or step["ended"] - float(new[-1][1]) > FRESH:
+                    continue
+                row = new[-1]
+                ship.pop("systems", None)
+                ship.update({"hull": row[12], "shields": row[13], "id": row[4],
+                             "at": [float(x) for x in row[6:9]], "player": row[5],
+                             "dead": row[14], "age": step["ended"] - float(row[1]),
+                             "as": row[3]})
+                note = f"{side} reads {name}'s new ship {row[3]}, the old one left as a ghost"
+                if note not in found:
+                    found.append(note)
+    return steps, found
+
+
+OWN_SCORES = SCORES[:3]       # kills, deaths, points: by player number
+
+
+def past_returns(ours, originals):
+    """The known difference "returner's score" (DIFF-01, JOIN-22): a player who comes back
+    under the same name gets the old kills, deaths and points on ours and starts at zero on
+    the original. Read past only where exactly that is seen at the return: ours under the
+    new number equals the old row, which is not empty, and every original has nothing
+    there. From then on that old row, and no more, is taken off ours, so that anything
+    else is compared as before. ours is changed in place; gives what was read otherwise."""
+    found = []
+    for side in SCREENS:
+        for name in ("Alpha", "Beta"):
+            last, old, row = None, None, {}     # number; returner's number and old row
+            for i, step in enumerate(ours):
+                s = step.get(side)
+                n = s and number(s, name)
+                if not n:
+                    continue
+                if last and n != last:
+                    now = tally(s)          # the old number's row stays in the table
+                    had = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
+                    zero = []
+                    for run in originals:
+                        theirs = run[i].get(side) if i < len(run) else None
+                        m = theirs and number(theirs, name)
+                        zero.append(bool(m) and not any(tally(theirs)[kind].get(m, 0)
+                                                        for kind in OWN_SCORES))
+                    if (any(had.values()) and all(zero) and zero
+                            and all(now[kind].get(n, 0) == had[kind] for kind in OWN_SCORES)):
+                        old, row = n, had
+                        found.append(f"{side}: {name} is back with the old "
+                                     + ", ".join(f"{v} {k}" for k, v in had.items()))
+                    else:
+                        old = None
+                last = n
+                if n != old:
+                    continue
+                # A kind with nothing left is dropped where no original lists the number
+                drop = set()
+                for kind in OWN_SCORES:
+                    listed = False
+                    for run in originals:
+                        theirs = run[i].get(side) if i < len(run) else None
+                        m = theirs and number(theirs, name)
+                        listed = listed or bool(m) and m in tally(theirs)[kind]
+                    if not listed:
+                        drop.add(kind)
+                parts = (s["scores"] or "").split(" ")
+                for k, kind in enumerate(SCORES):
+                    if kind not in OWN_SCORES or k >= len(parts):
+                        continue
+                    entries = []
+                    for entry in filter(None, parts[k].split(",")):
+                        who, _, value = entry.partition(":")
+                        if int(who) == n:
+                            value = int(value) - row[kind]
+                            if not value and kind in drop:
+                                continue
+                        entries.append(f"{who}:{value}")
+                    parts[k] = ",".join(entries)
+                s["scores"] = " ".join(parts)
+    return found
 
 
 def either(values):
@@ -1469,6 +1624,38 @@ def readings(found):
     return out
 
 
+def broke(about, again, one, two):
+    """The verdict on a run of ours in which something stopped that should not have, else
+    None. Our server stopping is no chance; games crash on the original too, so one crash
+    is to be confirmed by a second run that has one."""
+    ours = about[-1]
+    if ours.get("server") != "ours":
+        return None
+    theirs = sum(bool(x.get("games crashed")) for x in about[:-1])
+    if ours.get("server stopped"):
+        print(f"{DIFFERENT}: our server stopped ({one} | {two})")
+        return DIFFERENT
+    if not ours.get("games crashed"):
+        return None
+    # only a run that could confirm anything else: ours, of the same build and set up alike
+    like = []
+    for run in again:
+        try:
+            x = load(run)[1]
+        except (OSError, ValueError):
+            x = {}
+        if x and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
+                                        for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
+            like.append(x)
+        else:
+            print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
+    more = sum(bool(x.get("games crashed")) for x in like)
+    verdict = DIFFERENT if more else TO_CONFIRM
+    print(f"{verdict}: a game crashed on ours, and in {more} of {len(like)} further runs "
+          f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
+    return verdict
+
+
 def recording(folder):
     """What tells a recording from every other: its records' contents, which hold their
     own times. A copy of a folder gives the same, under any name. None for a folder with
@@ -1563,6 +1750,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
+    # a run that is spoiled, too slow or outside its limit counts neither way: refused below
+    if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
+        verdict = broke(about, others, one, two)
+        if verdict:
+            return verdict
     if any(behind(x) for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
     outside = [f"{run}: {why}" for run, x in zip(names, about)
@@ -1600,8 +1792,16 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     if maps:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
+    ghosts = [past_ghosts(steps, scene, x, folder)
+              for steps, x, folder in zip(runs, about, names)]
+    for folder, (_, notes) in zip(names, ghosts):
+        for note in notes:
+            print(f"known difference 'restart ghost' in {folder}: {note}")
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
-            for steps, folder in zip(runs, names)]
+            for (steps, _), folder in zip(ghosts, names)]
+    if about[-1].get("server") == "ours":
+        for note in past_returns(runs[-1], runs[:-1]):
+            print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
@@ -1653,6 +1853,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
                unfit(steps, x, scene) if about[0] else
                invalid(steps, scene, x.get("other") == "bot"))
         if not why:
+            steps, _ = past_ghosts(steps, scene, x, run)
             steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
             if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
                     and announced(steps, kind) != announced(runs[-1], kind):

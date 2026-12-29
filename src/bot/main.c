@@ -75,6 +75,8 @@ typedef struct {
     int  dealt;               /* of them */
     bool cloak_told;          /* the cloak as the last full update had it */
     int  shown_move;
+    u64  died_trace;            /* of the packet that showed its ship lost */
+    u32  died_conn;
     u32  told_view[RC_MAX_SHIPS];   /* telemetry: the view of each as last told */
 } bot_t;
 
@@ -231,7 +233,7 @@ static void on_torpedo(bot_t *b, const u8 *payload, int len)
     }
 }
 
-static void on_message(void *ctx, const u8 *payload, int len)
+static void take_message(void *ctx, const u8 *payload, int len)
 {
     bot_t *b = (bot_t *)ctx;
     u32 now = bc_ms_now();
@@ -240,6 +242,8 @@ static void on_message(void *ctx, const u8 *payload, int len)
         LOG_INFO("bot", "%s: game restarted", b->net.name);
         for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
         b->flying = false;
+        b->died_trace = 0;              /* a loss not yet told goes with the ship */
+        b->died_conn = 0;
         b->round_over = false;
         b->spawn_due = true;
         /* A seat's stock client has its ship at once, and the game goes by who
@@ -250,6 +254,14 @@ static void on_message(void *ctx, const u8 *payload, int len)
     if (payload[0] == BC_MSG_END_GAME) {
         LOG_INFO("bot", "%s: game over", b->net.name);
         b->round_over = true;
+        /* A player's game deletes every ship and torpedo here, its own with them
+         * (ClearShips in MissionShared.py): from now until the restart it has
+         * nothing to fly, fire, bump or bring back. */
+        for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
+        b->flying = false;
+        b->died_trace = 0;
+        b->died_conn = 0;
+        b->spawn_due = false;
         return;
     }
     if (payload[0] == BC_MSG_MISSION_INIT && b->spawns == 0) {
@@ -267,6 +279,17 @@ static void on_message(void *ctx, const u8 *payload, int len)
             snprintf(hex + 3 * i, sizeof(hex) - (size_t)(3 * i), " %02X", payload[i]);
         LOG_WARN("bot", "%s: could not decode a message (opcode 0x%02X, "
                  "%d bytes):%s", b->net.name, payload[0], len, hex);
+    }
+}
+
+static void on_message(void *ctx, const u8 *payload, int len)
+{
+    bot_t *b = (bot_t *)ctx;
+    take_message(ctx, payload, len);
+    /* The death is told at the bot's next step: keep what showed it. */
+    if (b->flying && !b->died_trace) {
+        const rc_ship_t *me = own_ship(b);
+        if (!me || me->exploding) bc_tel_cause_get(&b->died_trace, &b->died_conn);
     }
 }
 
@@ -540,9 +563,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     learn_health(b, me);
     const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
                                                 count, dt, emit, b);
-    if (b->mind.move_count > moves)
-        TEL("bot.move", b->net.slot, TEL_WHO("bot", b->net.name), TEL_N("move", b->mind.move),
-            TEL_S("name", bot_move_name(b->mind.move)), TEL_N("seconds", b->mind.move_sec));
+    bot_mind_tell(&b->mind, b->net.slot, b->net.name, moves);
     if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
         b->shown_move = (int)b->mind.move;
         LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
@@ -627,8 +648,12 @@ static void fly(bot_t *b, u32 now, f32 dt)
 {
     rc_ship_t *me = own_ship(b);
     if (!me || me->exploding) {
+        bc_tel_cause(b->died_trace, b->died_conn);
         LOG_INFO("bot", "%s: destroyed by player %d", b->net.name,
                  me ? (int)me->killer : -1);
+        bc_tel_cause(0, 0);
+        b->died_trace = 0;
+        b->died_conn = 0;
         b->flying = false;
         b->spawn_due = true;
         /* Not into its own wreck: the game throws overlapping ships far apart. */
@@ -702,7 +727,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         b->shown_hull = (int)hull;
     }
 
-    if ((i32)(now - b->update_ms) < UPDATE_MS || b->round_over) return;
+    if ((i32)(now - b->update_ms) < UPDATE_MS) return;
     bool full = (i32)(now - b->full_ms) >= FULL_UPDATE_MS ||
                 b->ship.cloak_on != b->cloak_told;
     u8 msg[128];
@@ -731,7 +756,8 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
     bc_tel_cause(0, 0);
     if (g_orders) read_orders(b, now);
     if (b->flying) fly(b, now, dt);
-    else if (b->spawn_due && (i32)(now - b->spawn_at_ms) >= 0) spawn(b, now);
+    else if (b->spawn_due && !b->round_over && (i32)(now - b->spawn_at_ms) >= 0)
+        spawn(b, now);
     bot_client_update(&b->net, now);      /* send what was just queued */
     tell_view(b);
 }

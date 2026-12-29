@@ -37,12 +37,25 @@ import long_run                                           # noqa: E402
 LENGTHS = (1, 2, 3)
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
+# Of eight sessions of a host: five free for all, two team games, one with the starbase.
+KINDS = ("Mission1", "Mission1", "Mission2", "Mission1", "Mission1", "Mission3", "Mission1",
+         "Mission5")
 
 
 def plan(host, session):
     """(hours, server) of a host's session, counted from 0."""
     first = zlib.crc32(f"lane {host}".encode()) % 3
     return (LENGTHS[(session + first) % 3], SERVERS[(session // 3 + first) % 3])
+
+
+def kind(host, session):
+    """(mission, seed) of a host's session.  A host's nine sessions have each length on
+    ours twice and on the original once; those three fly the same mission from the same
+    seed, so that they pair up.  Over 72 sessions each length gets every mission."""
+    block, length = session // 9, session % 3
+    first = zlib.crc32(f"kind {host}".encode()) % len(KINDS)
+    return (KINDS[(3 * block + length + first) % len(KINDS)],
+            zlib.crc32(f"{host}:{block}:{length}".encode()) % 100000)
 
 
 def build_of(folder):
@@ -130,13 +143,19 @@ def main(argv=None):
                     help="see long_run.py; such a session is not one for the comparison")
     ap.add_argument("--first-seat-fires", action="store_true",
                     help="no quiet captain in the first seat, whatever the number says")
+    ap.add_argument("--mission", choices=sorted(set(KINDS)), help="instead of the plan's")
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
+    telling = bool(a.bin) and os.path.exists(os.path.join(a.bin, "data", "telemetry.on"))
     hours, server = a.hours or hours, a.server or server
-    seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
+    mission, seed = kind(a.host, a.session)
+    mission = a.mission or mission
     facts = {"host": a.host, "session": a.session, "server": server,
-             "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+             "hours": hours, "planned seconds": round(hours * 3600), "seed": seed,
+             "mission": mission}
+    if telling:
+        facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
     # compare. One of our sessions in three leaves it to whoever takes it, to try our
     # server with a first seat that fires; those are not for the comparison.
@@ -176,7 +195,7 @@ def main(argv=None):
     os.environ.pop("OPENBC_GAME_EPOCH", None)
     options = ["--bin", a.bin, "--out", a.out, "--hours", str(hours), "--seed", str(seed),
                "--port", str(a.port), "--watch", labs[0], "--floor", str(a.floor),
-               "--round", str(0 if server == "original" else ROUND)]
+               "--round", str(0 if server == "original" else ROUND), "--mission", mission]
     if server == "original":
         options += ["--original", labs[0]]
     second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
@@ -214,7 +233,7 @@ def main(argv=None):
     began, why, status = time.time(), None, 1
     try:
         why = long_run.run(long_run.parser().parse_args(options))
-        status = 0 if why == "the hours are up" else \
+        status = 0 if why in ("the hours are up", long_run.OVER) else \
             3 if why == "stop is there" or why.startswith("less than") else 1
     except KeyboardInterrupt:
         why, status = "interrupted", 3

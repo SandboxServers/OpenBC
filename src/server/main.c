@@ -46,6 +46,21 @@
 #  include <sys/stat.h> /* For stat(), S_ISDIR() */
 #endif
 
+/* The loop's only waits. A test names its own, to step the loop on a clock of its own. */
+#ifdef BC_LOOP_WAIT
+void BC_LOOP_WAIT(void);
+#endif
+static void loop_wait(void)
+{
+#ifdef BC_LOOP_WAIT
+    BC_LOOP_WAIT();
+#elif defined(_WIN32)
+    Sleep(1);
+#else
+    usleep(1000);
+#endif
+}
+
 /* --- Module loader --- */
 
 static obc_module_loader_t g_module_loader;
@@ -128,6 +143,8 @@ static void usage(const char *prog)
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
+        "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
+        "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
         "  --lab-orders <path>  For tests: set ships' health as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -259,6 +276,8 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    bool no_lan = false;
+    u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
@@ -411,6 +430,17 @@ int main(int argc, char **argv)
                 user_masters[user_master_count++] = argv[++i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
+        } else if (strcmp(argv[i], "--no-lan") == 0) {
+            no_lan = true;
+        } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
+            char *end;
+            const long n = strtol(argv[++i], &end, 10);    /* too big saturates */
+            if (end == argv[i] || *end != '\0' || n < 1 || n > 65535) {
+                fprintf(stderr, "--lan-port wants a port from 1 to 65535, not %s\n",
+                        argv[i]);
+                return 1;
+            }
+            lan_port = (u16)n;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -497,6 +527,15 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+
+    /* The game's own port answers LAN queries too. */
+    if (no_lan && port == lan_port) {
+        fprintf(stderr, "openbc-server: --no-lan leaves port %u alone, -p %u takes it\n",
+                lan_port, port);
+        LOG_ERROR("init", "--no-lan with -p %u: not starting", port);
+        bc_log_shutdown();
+        return 1;
+    }
 
     /* A lab's server is never one that players are sent to. */
     if (lab_orders && !no_master) {
@@ -775,16 +814,20 @@ int main(int argc, char **argv)
     }
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
-     * Non-fatal if port is in use (e.g., another server instance). */
-    if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
+     * Non-fatal if port is in use (e.g., another server instance).
+     * --no-lan leaves it to another server on this machine. */
+    if (no_lan) {
+        LOG_INFO("init", "LAN query port %u left alone (--no-lan)",
+                 lan_port);
+    } else if (port != lan_port) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, lan_port)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         } else {
             LOG_WARN("init", "Could not bind LAN query port %u "
                      "(LAN browser discovery may not work)",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         }
     }
 
@@ -1285,11 +1328,7 @@ int main(int argc, char **argv)
         }
 
         /* Don't burn CPU -- sleep 1ms between polls */
-#ifdef _WIN32
-        Sleep(1);
-#else
-        usleep(1000);
-#endif
+        loop_wait();
     }
 
     LOG_INFO("shutdown", "Shutting down...");
@@ -1321,11 +1360,7 @@ int main(int argc, char **argv)
         bc_goodbye_start(start);
         while (!bc_goodbye_step(bc_ms_now()) &&
                bc_ms_now() - start < g_leave_limit_ms) {
-#ifdef _WIN32
-            Sleep(1);
-#else
-            usleep(1000);
-#endif
+            loop_wait();
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);

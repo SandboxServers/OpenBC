@@ -75,6 +75,8 @@ def values_of(steps, about, scene, folder=None):
     if why:
         return {"the run is valid": ("", "no")}
     out = {"the run is valid": ("", "yes")}
+    if folder:
+        steps, _ = grader.past_ghosts(steps, scene, about, folder)
     steps = grader.sound(steps, scene)
     if folder:
         steps = grader.from_starbase(steps, scene, folder)
@@ -284,12 +286,13 @@ def judge(reference, runs):
     if same:    # counted twice it would weigh twice
         return NO_COMPARISON, [f"NO COMPARISON: one recording is given twice: {same[0]} | "
                                f"{same[1]}"]
-    groups = []
+    groups, abouts = [], ([], [])       # of every run, the ones left out too
     for number, folders in enumerate((reference, runs)):
         group = []
         for folder in folders:
             try:
                 steps, about = grader.load(folder)
+                abouts[number].append((folder, about))
                 why = (grader.outside_limit(about) if about else "no run.json") \
                     or (None if steps else "no record") \
                     or (halted(about) if number == 0 else None)
@@ -305,19 +308,35 @@ def judge(reference, runs):
             else:
                 group.append((folder, steps, about))
         groups.append(group)
-    if not all(groups):
-        return NO_COMPARISON, lines + ["NO COMPARISON: a group has no run to judge"]
-    every = groups[0] + groups[1]
+    # What stopped is counted in runs left out for being unfinished too, but a run that is
+    # spoiled, too slow or outside its limit counts neither way (stock_controls.py).
+    abouts = tuple([(f, a) for f, a in x
+                    if a and not grader.behind(a) and not grader.outside_limit(a)] for x in abouts)
+    # ...and only runs that compare at all can say that ours differs
+    flown_alike = [a for x in abouts for _, a in x]
     for key in grader.ALIKE_RUNS:
         if key in ("speed", "server"):      # what is judged may be the speed
             continue
-        values = {str(a.get(key)) for _, _, a in every}
+        values = {str(a.get(key)) for a in flown_alike}
         if len(values) > 1:
             return NO_COMPARISON, lines + [f"NO COMPARISON: not the same {key}: "
                                            + " | ".join(sorted(values))]
-    if len({a.get("server") for _, _, a in groups[1]}) > 1 or \
-            len({a.get("server") for _, _, a in groups[0]}) > 1:
+    if any(len({a.get("server") for _, a in x}) > 1 for x in abouts):
         return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
+    stopped = [f for f, a in abouts[1]
+               if a.get("server") == "ours" and a.get("server stopped")]
+    if stopped:     # no chance in that, whatever the others did
+        return grader.DIFFERENT, lines + [f"DIFFERENT: our server stopped: {stopped[0]}"]
+    theirs, ours = (sum(bool(a.get("games crashed")) for _, a in x) for x in abouts)
+    if theirs or ours:
+        lines.append(f"a game crashed in {ours} of {len(abouts[1])} runs of ours and in "
+                     f"{theirs} of {len(abouts[0])} of the original")
+        # Games crash on the original too: twice, and at over twice its rate, is ours.
+        if ours >= 2 and ours * len(abouts[0]) > 2 * theirs * len(abouts[1]):
+            return grader.DIFFERENT, lines + ["DIFFERENT: a game crashed"]
+    if not all(groups):
+        return NO_COMPARISON, lines + ["NO COMPARISON: a group has no run to judge"]
+    every = groups[0] + groups[1]
     scene = scenes.find(every[0][2]["scene"])
     reference, judged = ([values_of(s, a, scene, f) for f, s, a in g] for g in groups)
     blind = without_base([[(f, v) for (f, _, _), v in zip(g, values)]
@@ -345,6 +364,8 @@ def judge(reference, runs):
     said = (f"no difference found that {len(judged)} runs would show from "
             f"{shows(len(judged), len(reference))} of {len(judged)} on; "
             if verdict == MATCHED else "")
+    if verdict == MATCHED and ours and groups[1][0][2].get("server") == "ours":
+        verdict, said = grader.TO_CONFIRM, "a game crashed; "
     lines.append(f"{verdict}: {said}{counts} from {flown} sittings, {len(found)} values "
                  f"that are not the same in every run, family p {family:.4f}")
     return verdict, lines

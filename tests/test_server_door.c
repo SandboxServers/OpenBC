@@ -3,6 +3,7 @@
 #include "test_harness.h"
 #include "openbc/access.h"
 #include "openbc/handshake.h"
+#include "openbc/gamespy.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/game_builders.h"
@@ -10,6 +11,15 @@
 #include "openbc/server_door.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
+#include "openbc/telemetry.h"
+
+#ifdef _WIN32
+#define SD_SERVER "build\\openbc-server.exe"
+#define popen  _popen
+#define pclose _pclose
+#else
+#define SD_SERVER "build/openbc-server"
+#endif
 
 /*
  * Coming and going, with the server's own code in this process, so that 45 seconds
@@ -18,6 +28,8 @@
 
 #define SD_SERVER_PORT test_part_port(29985)
 #define SD_PORT        ((u16)test_part_port(29986))
+#define SD_LAN_PORT    test_part_port(29987)
+#define SD_TEL         "test_door_tel.jsonl"
 #define SD_MANIFEST    "tests/fixtures/manifest.json"
 #define SD_GAME_DIR    "tests/fixtures/"
 
@@ -188,6 +200,21 @@ done:
     close_server();
 }
 
+/* Whether the file has a row of this event that holds this. */
+static bool told(const char *path, const char *event, const char *held)
+{
+    static char line[4096];
+    char name[64];
+    bool found = false;
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    snprintf(name, sizeof(name), "\"event\":\"%s\"", event);
+    while (!found && fgets(line, sizeof(line), f))
+        found = strstr(line, name) != NULL && strstr(line, held) != NULL;
+    fclose(f);
+    return found;
+}
+
 TEST(full_server_says_so)
 {
     static got_t got;
@@ -196,6 +223,12 @@ TEST(full_server_says_so)
     int i;
     ASSERT(open_server(1));
     ASSERT(open_guest(&a) && open_guest(&b));
+    const bc_tel_config_t tel = {
+        .sink = "file:" SD_TEL, .run = "r", .machine = "m", .scene = "s",
+        .build = "b", .source = "server", .key = "k",
+    };
+    remove(SD_TEL);
+    ASSERT(bc_tel_start(&tel));
     ask_in(&a, 1);
     CHECK(g_peers.peers[1].state == PEER_CHECKSUMMING);
 
@@ -213,6 +246,10 @@ TEST(full_server_says_so)
     CHECK(got.m[2].body[4] > BC_MAX_PLAYERS);    /* nobody else's */
     CHECK(g_peers.count == 2);
     b.dir = got.m[1].body[3];
+    bc_tel_stop(3000);
+    /* one player on one seat: the server's own entry takes none of them */
+    CHECK(told(SD_TEL, "player.connect", "\"seats_taken\":1,"));
+    CHECK(told(SD_TEL, "player.refused", "\"seats_taken\":1,"));
 
     /* Lost: told again after a second, until it is acknowledged */
     bc_door_tick(now + 500);
@@ -248,6 +285,8 @@ TEST(full_server_says_so)
     ask_in(&b, 3);
     CHECK(g_peers.count == 3);
 done:
+    bc_tel_stop(3000);
+    remove(SD_TEL);
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
     close_server();
@@ -701,6 +740,84 @@ done:
     close_server();
 }
 
+/* Whether a server answers a LAN query sent to this port. It is asked for as long
+ * as the harness waits for a server, or for a second when no answer is expected. */
+static bool answers_on(u16 port, int tries)
+{
+    const bc_addr_t at = { htonl(0x7F000001), htons(port) };
+    const u8 query[] = "\\status\\";
+    u8 buf[512];
+    bc_addr_t from;
+    bc_socket_t s;
+    bool said = false;
+    if (!bc_socket_open(&s, 0)) return false;
+    for (int i = 0; i < tries && !said; i++) {
+        bc_socket_send(&s, &at, query, sizeof(query) - 1);
+        Sleep(100);
+        said = bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0;
+    }
+    bc_socket_close(&s);
+    return said;
+}
+
+/* --no-lan leaves the LAN query port to others. Tried on a port of this test's own
+ * (--lan-port), as other servers on the machine may hold 6500. */
+TEST(no_lan_leaves_the_query_port_alone)
+{
+    bc_test_server_t srv;
+    bc_socket_t mine;
+    char number[8];
+    memset(&srv, 0, sizeof(srv));
+    CHECK(bc_net_init());
+    snprintf(number, sizeof(number), "%d", SD_LAN_PORT);
+    g_test_server_args[0] = "--lan-port";
+    g_test_server_args[1] = number;
+
+    g_test_server_lan = true;       /* without the flag it is answered there */
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(answers_on((u16)SD_LAN_PORT, 50));
+    test_server_stop(&srv);
+
+    g_test_server_lan = false;      /* with it the port stays free for another */
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(bc_socket_open_at(&mine, htonl(0x7F000001), (u16)SD_LAN_PORT));
+    bc_socket_close(&mine);
+    CHECK(!answers_on((u16)SD_LAN_PORT, 10));
+done:
+    g_test_server_lan = false;
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
+/* Whether the server, given these, says this and ends by itself. Should it start
+ * after all, this waits and the runner's limit ends it. */
+static bool refuses(const char *args, const char *says)
+{
+    char command[256], line[512];
+    bool said = false;
+    snprintf(command, sizeof(command),
+             SD_SERVER " --no-master --bind 127.0.0.1 --no-log-file %s 2>&1", args);
+    FILE *p = popen(command, "r");
+    if (!p) return false;
+    while (fgets(line, sizeof(line), p))
+        if (strstr(line, says)) said = true;
+    return pclose(p) != 0 && said;
+}
+
+TEST(a_lan_port_that_is_none_is_refused)
+{
+    ASSERT(refuses("-p 29989 --lan-port bad", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 0", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 72036", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 6500x", "1 to 65535"));
+}
+
+TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
+{
+    ASSERT(refuses("--no-lan -p 6500", "takes it"));
+}
+
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
@@ -716,6 +833,9 @@ TEST_MAIN_BEGIN()
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);
     RUN(silent_player_is_dropped_after_45_seconds);
+    RUN(no_lan_leaves_the_query_port_alone);
+    RUN(a_lan_port_that_is_none_is_refused);
+    RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);
 #endif
