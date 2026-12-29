@@ -14714,5 +14714,143 @@
     }
    ]
   }
+ ],
+  "lastbeam": [{
+   "version": 1,
+   "about": "Phasers held on Alpha when the host ends the round; then Alpha is left next to no hull. Does the held beam still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -25 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastram": [{
+   "version": 1,
+   "about": "Beta flies into Alpha, and the host ends the round before they meet, then leaves Alpha next to no hull. Does the collision still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -30 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
  ]
 }
