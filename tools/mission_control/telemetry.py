@@ -59,8 +59,8 @@ def state_of(p):
 
 
 def losses(senders, told):
-    """By run and source: rows lost for certain, and rows that have not arrived though nobody
-    told of a loss. A program's own count can be behind, so the higher one of the two holds."""
+    """By run and source: rows lost for good, and rows that have not arrived: a sender that
+    gets no answer writes them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
     out = {}
 
     def of(run, source):

@@ -169,8 +169,8 @@ def of_sending(snap, now):
     losing = [x for x in t.get('lost', []) if x['run'] in late and (x['share'] or 0) > 0.05]    # less may be on its way
     if losing:
         runs = sorted({x['run'] for x in losing})
-        yield alarm('watch', 'sending:lost', f'Telemetry is missing from {len(runs)} flight{"s" if len(runs) > 1 else ""} of the last hour',
-                    f'up to {100 * max(x["share"] for x in losing):.0f} % of the rows: ' + ', '.join(runs[:3]), 0, 'telemetry')
+        yield alarm('watch', 'sending:lost', f'Telemetry of {len(runs)} flight{"s" if len(runs) > 1 else ""} of the last hour is not all in the store',
+                    f'up to {100 * max(x["share"] for x in losing):.0f} % of the rows wait in a file or are lost: ' + ', '.join(runs[:3]), 0, 'telemetry')
     ahead = [p for p in senders if p['state'] == 'clock']
     if ahead:
         yield alarm('watch', 'sending:clock', f'A clock runs {ago(max(p["ahead"] for p in ahead))} ahead of the store',

@@ -139,9 +139,9 @@ numbered has arrived. Gaps are judged only once a program is done, since a batch
 before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
 `producer_health`, `producers`, `growth`, `kept_check`, `lost_by_session`, `store_forecast` and `store_now` once a minute.
 
-"Rows lost" keeps two things apart: *lost for certain*, which a program reported itself, and *not arrived*,
-which only shows as holes in the numbering. The second can be the larger one by far, so a flight that
-reported no loss has not proved that it lost none. More than 5 % of either in a flight of the last hour is an
+Two things are kept apart: *lost*, dropped for good and reported by the program itself, and *waiting or lost*,
+holes in the numbering. A sender that gets no answer from the store writes its rows to a file on its machine,
+and they arrive when that is loaded. The report of a loss can lie in such a file too. More than 5 % of either in a flight of the last hour is an
 alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
 
 ## Battles
