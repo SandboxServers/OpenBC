@@ -41,7 +41,7 @@ def scrub(value):
 
 
 # Fields that hold a place on this PC or words somebody typed, wherever they are.
-PRIVATE = {'path', 'out', 'trees', 'tree', 'cwd', 'note', 'stopped', 'by_hand'}
+PRIVATE = {'path', 'out', 'trees', 'tree', 'cwd', 'note', 'stopped', 'by_hand', 'lines', 'said'}
 
 
 def public(snap):

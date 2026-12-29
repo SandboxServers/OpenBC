@@ -168,3 +168,5 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12
 .sq.seen { background: var(--bad); border-color: var(--bad); border-radius: 50%; }
 .sq.fixed { background: var(--warn); border-color: var(--warn); transform: rotate(45deg) scale(.8); }
 @media (max-width: 600px) { .mile { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+pre.full { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 600px) { nav { flex-wrap: wrap; } }

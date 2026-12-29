@@ -1,10 +1,11 @@
 """Reads every source on its own thread and at its own pace, and keeps for each what it read,
 when, and what went wrong. A page is never better than its oldest number, so every number
 travels with its age."""
+import os
 import threading
 import time
 
-from . import alarms, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, builds, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -45,6 +46,7 @@ class Board:
         self.host = machines.Host(config)
         self.sessions = sessions.Sessions(config)
         self.flights = flights.Flights(config)
+        self.builds = builds.Builds(config)
         self.history = history.History(config)
         self.sources = [Source(*a) for a in (
             ('processes', 'the running programs', 5, self.read_processes),
@@ -61,6 +63,8 @@ class Board:
             ('records', 'the validation tables', 120, lambda: records.look(config), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
+            ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),
+            ('builds', 'the builds', 15, self.read_builds, 120),
         )]
         if config.telemetry:
             self.sources.append(Source('telemetry', 'the telemetry store', 60,
@@ -78,6 +82,15 @@ class Board:
         if not self.processes:
             raise NotYet()
         return self.flights.look(self.processes, self.by_name['sessions'].data or [])
+
+    def read_builds(self):
+        sessions, farm = self.by_name['sessions'].data, self.by_name['farm'].data
+        if sessions is None or not self.by_name['recordings'].at:
+            raise NotYet()
+        live = {m['name']: ((m.get('campaign') or {}).get('live') or {}).get('build')
+                for m in (farm or {}).get('machines', [])}
+        jobs = (flights.read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
+        return self.builds.look(sessions, self.flights.ends, jobs, live)
 
     def read_unshipped(self):
         branches, listed = self.by_name['repo'].data, self.by_name['pulls'].data
