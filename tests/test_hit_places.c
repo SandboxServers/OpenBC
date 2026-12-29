@@ -178,7 +178,7 @@ TEST(lines_meet_the_hulls_where_the_original_says)
 {
     FILE *f = fopen("tests/fixtures/hull_lines.txt", "r");
     ASSERT(f != NULL);
-    int species, lines = 0, met = 0, wrong = 0, far = 0;
+    int species, lines = 0, met = 0, wrong = 0, astray = 0;
     f32 near_hull = 0.0f;
     bc_vec3_t from, to;
     char part[16];
@@ -196,15 +196,15 @@ TEST(lines_meet_the_hulls_where_the_original_says)
         bc_vec3_t way = bc_vec3_sub(to, from);
         f32 off = bc_vec3_dist(at, bc_vec3_add(from, bc_vec3_scale(way, strtof(part, NULL))));
         met++;
-        if (off > 0.2f) far++;
+        if (off > 0.2f) astray++;
         if (off <= 0.05f) near_hull += 1.0f;
     }
     fclose(f);
     printf("    %d lines: %d met by one only, %d of %d over 0.2 off, %.0f%% within 0.05\n",
-           lines, wrong, far, met, 100.0f * near_hull / (f32)met);
+           lines, wrong, astray, met, 100.0f * near_hull / (f32)met);
     ASSERT(lines > 800);
     ASSERT(wrong * 100 < lines * 1);
-    ASSERT(far * 100 < met * 2);
+    ASSERT(astray * 100 < met * 2);
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
