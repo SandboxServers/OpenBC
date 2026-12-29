@@ -63,8 +63,8 @@ QUANTITY = (("path", "A ship is not where the original had it"),
 
 # What repeats and has been looked into by the stream that owns it: (cause, scene) -> what
 # they found. The grader's verdict stands; this only says it is no lead.
-TIMING = ("read timing: the scene reads the shield while beams still drain it; on both "
-          "servers it follows the same course (combat, 2026-12-28)")
+TIMING = ("counts as inconclusive: the scene reads the shield while beams still drain it; "
+          "on both servers it follows the same course (combat, 2026-12-28)")
 EXPLAINED = {
     ("a server decision: deaths", "late"):
         "wanted: a player who comes back keeps the old score (JOIN-22)",
@@ -73,42 +73,25 @@ EXPLAINED = {
     ("a number: shield N on its own screen", "contribreturns"): TIMING,
     ("order of events: shield N", "nolock"):
         "torpedo flight time from 400 units; the original's runs vary too (combat, 2026-12-28)",
+    ("a number: points of N", "rammed"):
+        "the points of the six newest runs of ours lie inside the original's own three "
+        "clusters; the flagged ones are older builds (combat, 2026-12-28)",
+    ("a client's action: target on its own screen", "decloaks"):
+        "chance: read 1 s into a decloak, the target is held in 4 of 11 runs of the "
+        "original and 5 of 12 of ours (forensics, 2026-12-28)",
 }
-
-
-def sentence(cause):
-    """A cause in words a person reads once."""
-    kind, _, rest = cause.partition(": ")
-    spread = " (within the original's spread)"
-    if rest.endswith(spread):
-        return sentence(cause.removesuffix(spread)) + ", inside the original's own spread"
-    whose = ""
-    for tail, said in ((" as the other sees it", ", as the other player sees it"),
-                       (" on its own screen", ", on the player's own screen")):
-        if rest.endswith(tail):
-            rest, whose = rest[:-len(tail)], said
-    if rest.startswith("event "):
-        return f"'{rest[6:]}' did not happen on ours"
-    text = next((said for start, said in QUANTITY if rest.startswith(start)),
-                f"'{rest}' differs")
-    if kind == "order of events":
-        whose += ", right again a step later"
-    return text + whose
-
 
 # Who has a difference and how it stands, as the streams have said: (cause, scene) ->
 # (the stream's name in shared/status, one plain sentence). Nobody's word is guessed.
+NEW_SCENE = "Chance in when the scene reads; combat is to make it wait, then both fly again."
 OWNERS = {
-    ("a number: points of N", "rammed"): ("combat", "Combat has been told; no answer yet."),
+    ("a number: points of N", "rammed"): ("combat", "Settled: inside the original's spread."),
     ("a client's action: target on its own screen", "decloaks"):
-        ("combat", "Combat has been told; no answer yet."),
+        ("forensics", "Chance: both outcomes happen on both servers."),
     ("a server decision: deaths", "late"): ("life", "Wanted, nothing to fix."),
-    ("a number: shield N as the other sees it", "contribdies"):
-        ("combat", "Chance in when the scene reads; the scene needs a wait."),
-    ("a number: shield N on its own screen", "contribleaves"):
-        ("combat", "Chance in when the scene reads; the scene needs a wait."),
-    ("a number: shield N on its own screen", "contribreturns"):
-        ("combat", "Likely chance in when the scene reads; not flown again."),
+    ("a number: shield N as the other sees it", "contribdies"): ("combat", NEW_SCENE),
+    ("a number: shield N on its own screen", "contribleaves"): ("combat", NEW_SCENE),
+    ("a number: shield N on its own screen", "contribreturns"): ("combat", NEW_SCENE),
     ("order of events: shield N", "nolock"):
         ("combat", "Chance in how long a torpedo flies."),
     ("a number: path on its own screen", "starbasefull"):
