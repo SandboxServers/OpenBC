@@ -424,7 +424,7 @@ def captains_start_clear_of_the_starbase():
     stands, and about the newest place a client has said."""
     import math
     import random
-    chance, clear = random.Random(3), 139 + 10
+    chance, clear = random.Random(3), 190
     for siege in (False, True):
         for _ in range(50):
             station = tuple(chance.uniform(-390, 390) for _ in range(3))

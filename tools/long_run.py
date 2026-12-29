@@ -139,11 +139,12 @@ def station_start(station, seat, siege, chance):
     """Where a captain appears about a starbase at station: outside its sphere (139)
     and its own, spread round it so that captains do not meet; it flies in by itself."""
     if siege:
-        # Some 45 off the rim of the saucer, which reaches 102 from the middle.
-        turn, out, up = chance.uniform(0, 2 * math.pi), 150, chance.uniform(-10, 40)
+        # 150 was not enough: the station stands rolled any way, and ships still died
+        # on it there.
+        turn, out, up = chance.uniform(0, 2 * math.pi), 200, chance.uniform(-10, 40)
     else:       # a place a seat, the defenders' further out
         turn = 2 * math.pi * seat / 8 + chance.uniform(-0.2, 0.2)
-        out, up = 220 if seat % 4 == 3 else 160, chance.uniform(-10, 10)
+        out, up = 260 if seat % 4 == 3 else 200, chance.uniform(-10, 10)
     return (round(station[0] + out * math.cos(turn)), round(station[1] + out * math.sin(turn)),
             round(station[2] + up))
 
