@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import divergence  # noqa: E402
 import flight  # noqa: E402
 import runs  # noqa: E402
+import undecided
 import view  # noqa: E402
 
 PRINTED = """note: something
@@ -136,6 +137,15 @@ class Page(unittest.TestCase):
         self.assertEqual(view.owner("a number: hull", ["x"], []), ("", ""))
         self.assertEqual(view.owner("a number: points of N", ["rammed"], ["rammed"])[0],
                          "combat")
+
+    def test_why_a_run_is_undecided(self):
+        line = ("the original's own runs differ: beta sees Alpha's shield 1: 98.9 or 94.9 "
+                "| 94.9")
+        self.assertEqual(undecided.cause_of(line, "r"), ("original varies", "Alpha's shield N"))
+        line = "alpha: 'Alpha phasers=1' did not happen on the original"
+        self.assertEqual(undecided.cause_of(line, "r"), ("nothing happens", "Alpha phasers=1"))
+        found = {"originals": 3, "steps": [], "notes": ["a match takes 3 runs", "world:  yes"]}
+        self.assertEqual(list(undecided.reasons("r", found)), [("few", "", "")])
 
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)
