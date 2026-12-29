@@ -148,17 +148,6 @@ def test_list():
             assert f.read() == b"ram\r\ncloaks\r\nhull\r\n"
 
 
-def main():
-    tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
-             test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
-             test_old_version_is_left_out, test_list]
-    for test in tests:
-        test()
-        print("ok  ", test.__name__)
-    print(f"{len(tests)}/{len(tests)} passed")
-    return 0
-
-
 def test_six():
     """Six of each, all of them; fewer is waiting, and the book says it once."""
     runs = {k: [f"{k}{i}" for i in range(n)] for k, n in (("p[de]", 6), ("pu", 5))}
@@ -189,6 +178,18 @@ def test_six():
         pass
     else:
         raise AssertionError("--six without scenes")
+
+
+def main():
+    tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
+             test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
+             test_old_version_is_left_out, test_list,
+             test_six]
+    for test in tests:
+        test()
+        print("ok  ", test.__name__)
+    print(f"{len(tests)}/{len(tests)} passed")
+    return 0
 
 
 if __name__ == "__main__":
