@@ -1,5 +1,6 @@
 """The first divergence has to say what the grader says, and no more:
 python tests/test_forensics.py"""
+import collections
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools",
                                 "forensics"))
 import divergence  # noqa: E402
+import far_side  # noqa: E402
 import flight  # noqa: E402
 import runs  # noqa: E402
 import sweep  # noqa: E402
@@ -69,6 +71,19 @@ class Reading(unittest.TestCase):
         line = "alpha sees Beta's hull: 90 | 95"
         self.assertEqual(self.kinds(line, after=[]), [divergence.ORDER])
         self.assertEqual(self.kinds(line, after=[line]), [divergence.NUMBER])
+
+    def test_the_graders_words_before_a_reading(self):
+        for prefix in divergence.PREFIXES:
+            item = divergence.what(prefix + "alpha sees Beta's shield 1: original 90 | ours 80")
+            self.assertEqual((item["screen"], item["ship"], item["quantity"]),
+                             ("alpha", "Beta", "shield 1"), prefix)
+        line = "alpha sees Beta's shield 1: original 90 | ours 80"
+        self.assertNotEqual(self.kinds(line, after=["seen once on the original: " + line]),
+                            [divergence.ORDER])
+
+    def test_another_ships_reading_is_not_the_own_screen(self):
+        self.assertEqual(self.kinds("beta sees Alpha's target: 1 | 2",
+                                    "alpha sees Beta's target: 1 | 2"), [divergence.PASSED] * 2)
 
     def test_a_step_that_does_not_look_says_nothing(self):
         steps = [{"do": "a", "wrong": ["alpha sees Beta's hull: 90 | 95"], "unclear": []},
@@ -138,6 +153,31 @@ class Page(unittest.TestCase):
         self.assertEqual(view.owner("a number: hull", ["x"], []), ("", ""))
         self.assertEqual(view.owner("a number: points of N", ["rammed"], ["rammed"])[0],
                          "combat")
+
+    def test_seen_once_on_the_original_is_sorted(self):
+        line = "seen once on the original: beta sees Alpha's shield 1: original 98 or 94 | ours 94"
+        self.assertEqual(undecided.cause_of(line, "r"), ("seen once", "Alpha's shield N"))
+        self.assertIn("seen once", undecided.CAUSES)
+
+    def test_a_sweep_of_a_part_leaves_the_sums_alone(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as out:
+            kept, argv, quietly = os.path.join(out, "causes.json"), sys.argv, sweep.quietly
+            with open(kept, "w", encoding="utf-8") as f:
+                f.write("whole")
+            sys.argv, sweep.quietly = ["sweep", root, out, "--only", "x"], lambda: None
+            try:
+                sweep.main()
+            finally:
+                sys.argv, sweep.quietly = argv, quietly
+            with open(kept, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "whole")
+
+    def test_a_player_called_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "server.tsv"), "w", encoding="utf-8") as f:
+                f.write("t\tside\tkind\tnumber\tname\tclass\thull\n"
+                        "1\ts\tship\t1\tname\tGalaxy\t100\n")
+            self.assertEqual(far_side.classes(folder), {"name": "Galaxy"})
 
     def test_why_a_run_is_undecided(self):
         line = ("the original's own runs differ: beta sees Alpha's shield 1: 98.9 or 94.9 "
@@ -240,6 +280,17 @@ class Recorder(unittest.TestCase):
 
     def test_one_record_cannot_disagree_with_itself(self):
         self.assertIsNone(flight.disagreements({"alpha": None}, lambda t: t))
+
+    def test_the_starbase_of_the_round_the_ship_was_put_in(self):
+        steps = [{"what": "restart", "ended": 5.0},
+                 {"what": "beside Starbase 0 250 0", "ended": 9.0}]
+        self.assertEqual(flight.base_time(steps), 9.0)
+
+    def test_a_new_ship_ends_the_wrecks_track(self):
+        sample = collections.namedtuple("Sample", "t")
+        ships = {(2, "Beta"): [sample(5), sample(6)],
+                 (1, "Beta"): [sample(1), sample(5), sample(7)]}
+        self.assertEqual([s.t for s in flight.by_name(ships)["Beta"]], [1, 5, 6])
 
     def test_who_is_put_beside_the_starbase(self):
         steps = [{"what": "beta beside Starbase 0 250 0"}, {"what": "do hold"}]

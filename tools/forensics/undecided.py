@@ -22,6 +22,8 @@ import sweep                                        # noqa: E402
 # The causes, cheapest to repair first: key -> what it takes.
 CAUSES = {
     "few": "more runs of the original (the reference round gives them)",
+    "seen once": "another run of the original: it can show whether what only one run did "
+                 "comes again",
     "old record": "nothing: an old recording lacks something; new runs have it",
     "world": "look at the runs: only the whole-run check of what was seen says no",
     "nothing happens": "repair the step: what the scene expects does not happen on the "
@@ -33,6 +35,7 @@ CAUSES = {
     "other": "unsorted",
 }
 VARIES = re.compile(r"the original's own runs (?:differ|are too far apart): (\w+) sees (.+?): ")
+ONCE = re.compile(r"seen once on the original: (\w+) sees (.+?): ")
 LACKS = re.compile(r"insufficient evidence: (\w+) has no (.+?) in (.+)")
 
 
@@ -41,6 +44,9 @@ def cause_of(line, ours):
     found = VARIES.match(line)
     if found:
         return "original varies", re.sub(r"\b\d+\b", "N", found.group(2))
+    found = ONCE.match(line)
+    if found:
+        return "seen once", re.sub(r"\b\d+\b", "N", found.group(2))
     found = LACKS.match(line)
     if found:
         return "old record", found.group(2)

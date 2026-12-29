@@ -2,7 +2,8 @@
 // The flight recorder: ours over one run of the original, seen from above, on one clock.
 {
   const COLOUR = {original: '#8a8a8a', ours: '#338ced'};
-  const kept = {};
+  let kept = {};
+  window.fxForget = () => { kept = {}; };
 
   // The row of a ship at a time: between two rows its place is in between.
   function at(rows, t) {
@@ -11,17 +12,22 @@
     while (low < high) { const m = (low + high) >> 1; if (rows[m][0] <= t) low = m + 1; else high = m; }
     const a = rows[Math.max(0, low - 1)], b = rows[low];
     if (!b) return t - a[0] > 3 ? null : a;
-    if (low === 0 || b[0] - a[0] > 3) return a;
+    if (low === 0) return a;
+    if (b[0] - a[0] > 3) return t - a[0] > 3 ? null : a;
     const f = (t - a[0]) / (b[0] - a[0]), out = a.slice();
     for (let i = 1; i <= 3; i++) out[i] = a[i] + (b[i] - a[i]) * f;
     return out;
   }
 
   // Which game's word is taken for a ship: its own player's, or the one picked.
-  function rowsOf(run, ship, observer) {
+  // A player who came back writes a second record (beta2): the one that has this moment.
+  function rowsOf(run, ship, observer, t) {
     if (!run) return null;
     if (observer !== 'own') return run.seen[observer]?.[ship];
-    return run.seen[ship.toLowerCase()]?.[ship] || run.seen.server?.[ship] || Object.values(run.seen).map(s => s[ship]).find(Boolean);
+    const name = ship.toLowerCase();
+    const theirs = Object.keys(run.seen).filter(k => k.startsWith(name) && /^\d*$/.test(k.slice(name.length)));
+    const tracks = [...theirs, 'server', ...Object.keys(run.seen)].map(k => run.seen[k]?.[ship]).filter(Boolean);
+    return tracks.find(rows => at(rows, t)) || tracks[0];
   }
 
   const WHAT = {place: 'where it is', speed: 'how fast it goes', facing: 'which way it faces', hull: 'its hull', shields: 'its shields', systems: 'its systems', missing: 'that it is there', leftover: 'that it is gone', twice: 'that there is one of it', clash: 'which ship it is'};
@@ -94,7 +100,7 @@
       for (const ship of ships) {
         const here = {};
         for (const [side, run] of Object.entries(runs)) {
-          const track = rowsOf(run, ship, observer), row = at(track, t);
+          const track = rowsOf(run, ship, observer, t), row = at(track, t);
           if (!row) continue;
           here[side] = row;
           c.strokeStyle = c.fillStyle = COLOUR[side];
@@ -148,13 +154,16 @@
 
   window.fxFlight = async (box, run, judged) => {
     box.innerHTML = '<p class="quiet">Reading the recording…</p>';
+    let data;
     try {
-      kept[run] ||= await api('api/forensics/flight?run=' + encodeURIComponent(run));
+      const cache = kept;                   // an answer of an earlier sign-in stays with it
+      data = cache[run] || await api('api/forensics/flight?run=' + encodeURIComponent(run));
+      if (!data.error) cache[run] = data;
       judged ||= await api('api/forensics/run?run=' + encodeURIComponent(run)).catch(() => null);
     } catch (e) { box.innerHTML = `<p class="quiet">${esc(e.message)}</p>`; return; }
     if (!box.isConnected) return;
-    if (kept[run].error) { box.innerHTML = `<p class="quiet">${esc(kept[run].error)}</p>`; return; }
+    if (data.error) { box.innerHTML = `<p class="quiet">${esc(data.error)}</p>`; return; }
     const first = judged?.found?.first;
-    build(box, kept[run], first ? first.step : null, first?.items);
+    build(box, data, first ? first.step : null, first?.items);
   };
 }

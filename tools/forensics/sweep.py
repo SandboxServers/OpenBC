@@ -6,7 +6,8 @@ against.
 
 ROOT holds the fights-* folders, OUT gets index.json, results.json and report.md. What
 was judged before is kept and judged again only when the run, the originals or the judge
-changed. It runs below normal priority: the same PC flies the fights.
+changed. With --only it writes report-only.md and leaves the sums of the whole alone.
+It runs below normal priority: the same PC flies the fights.
 """
 import argparse
 import collections
@@ -191,12 +192,14 @@ def main():
                 print(f"{n} of {len(jobs)}, {last - started:.0f} s", flush=True)
     save()
     causes = grouped(results, index)
-    with open(os.path.join(a.out, "causes.json"), "w", encoding="utf-8") as f:
-        json.dump({"made": time.time(), "causes": causes, "counts": collections.Counter(
-            r["found"]["verdict"] for r in results.values())}, f)
-    with open(os.path.join(a.out, "report.md"), "w", encoding="utf-8") as f:
+    if not a.only:
+        with open(os.path.join(a.out, "causes.json"), "w", encoding="utf-8") as f:
+            json.dump({"made": time.time(), "causes": causes, "counts": collections.Counter(
+                r["found"]["verdict"] for r in results.values())}, f)
+    written = os.path.join(a.out, "report-only.md" if a.only else "report.md")
+    with open(written, "w", encoding="utf-8") as f:
         f.write(report(results, causes, index))
-    print(f"done in {time.time() - started:.0f} s: {a.out}/report.md")
+    print(f"done in {time.time() - started:.0f} s: {written}")
 
 
 if __name__ == "__main__":
