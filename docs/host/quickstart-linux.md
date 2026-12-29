@@ -69,3 +69,5 @@ The server stops when you press Ctrl+C, and also when you close the terminal. To
 - [Troubleshooting](troubleshooting.md)
 
 *Applies to the main branch (there are no releases yet), on Linux.*
+
+<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home -->

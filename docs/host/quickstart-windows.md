@@ -77,3 +77,5 @@ To stop the server, press Ctrl+C in its window. If Windows asks whether to end t
 - [Troubleshooting](troubleshooting.md)
 
 *Applies to the main branch (there are no releases yet), on Windows.*
+
+<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home; --version with the exact build -->

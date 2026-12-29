@@ -44,3 +44,5 @@ To leave the local network search alone as well, add `--no-lan`.
 - [Privacy and telemetry](privacy-and-telemetry.md)
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

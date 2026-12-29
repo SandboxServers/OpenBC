@@ -61,3 +61,5 @@ We fly the same scripted games against the original server and against openbc-se
 [Validation](../validation/README.md) explains the method and lists what has been checked and what hasn't.
 
 *Applies to the main branch. There are no releases yet.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

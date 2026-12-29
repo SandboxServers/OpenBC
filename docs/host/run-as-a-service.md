@@ -60,3 +60,5 @@ and it isn't restarted if it stops.
 **Check:** sign out and in again. The server's window opens.
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

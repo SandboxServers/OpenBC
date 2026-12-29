@@ -164,3 +164,5 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
 
 *Applies to the main branch. There are no releases yet.*
+
+<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home; --version with the exact build; --help works with a broken server.toml -->

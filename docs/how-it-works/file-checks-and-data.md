@@ -57,3 +57,5 @@ does nothing yet.
 - [What happens when a player joins](a-player-joins.md)
 
 *Applies to the main branch. There are no releases yet.*
+
+<!-- to revisit when in main: no start without ship data or file list -->

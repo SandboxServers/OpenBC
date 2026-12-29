@@ -114,3 +114,5 @@ enabled = false                # friends join by address
 ```
 
 *Applies to the main branch. There are no releases yet.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home; --version with the exact build; shipped server.toml complete -->

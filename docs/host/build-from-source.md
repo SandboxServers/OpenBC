@@ -81,3 +81,5 @@ On Windows, run `.\openbc-server.exe --help` in the server folder. You see the l
 - [Upgrade and roll back](upgrade-and-roll-back.md)
 
 *Applies to the main branch (there are no releases yet), on Windows, Linux and macOS.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home; --help works with a broken server.toml -->

@@ -44,3 +44,5 @@ The server never deletes old logs. Delete the ones you no longer need.
 - [Privacy and telemetry](privacy-and-telemetry.md)
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: a named log is appended to -->

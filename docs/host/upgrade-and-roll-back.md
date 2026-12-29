@@ -46,3 +46,5 @@ On Windows, update the shortcut in the Startup folder if you made one.
 - [Report a bug](report-a-bug.md), if the new version does something worse.
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: --version with the exact build -->

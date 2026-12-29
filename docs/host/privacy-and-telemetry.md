@@ -28,3 +28,5 @@ Tell your players what you keep, and remove addresses, names and chat before you
 - [Read the log](read-the-log.md)
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

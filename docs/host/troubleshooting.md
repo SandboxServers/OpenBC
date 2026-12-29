@@ -75,3 +75,5 @@ Look for `Long tick` in the log, and see [Sizing and performance](sizing-and-per
 [Report a bug](report-a-bug.md).
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
+
+<!-- to revisit when in main: server.toml setting: unlisted but found at home -->
