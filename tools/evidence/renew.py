@@ -62,7 +62,7 @@ def alerts(current):
     return bool(scene) and any('alert' in step['do'].split() for step in scene[-1]['steps'])
 
 
-def references(recorded, current, speed, takes=gradable):
+def references(recorded, current, speed, takes=gradable, drawn=True):
     """The runs of the original of this scene at this speed that are alike among
     themselves, the largest such set, and what they share. Those flown without the packet
     capture go first while there are enough of them: the grader holds only like against
@@ -78,6 +78,8 @@ def references(recorded, current, speed, takes=gradable):
         return [], {}
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
     key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
+    # those flown as ours will be, drawn or not, go first
+    names = sorted(names, key=lambda n: bool(recorded.runs[n].get('no_draw')) == drawn)
     if alerts(current):     # some of each kind, to hold each run of ours against its own
         names = sorted(names, key=lambda n: not stock_controls.silent_at_alert_0(recorded.runs[n]))
         each = [[n for n in names if stock_controls.silent_at_alert_0(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
@@ -113,7 +115,7 @@ def plan(judge, renew, shared):
         if not job:
             current = scenes.name_of(name, scenes.SCENES[name][-1])
             speed, drawn = how_to_fly(name, shared)
-            found, same = references(judge.recorded, current, speed)
+            found, same = references(judge.recorded, current, speed, drawn=drawn)
             system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found[:PAIRS])
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
