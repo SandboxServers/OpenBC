@@ -33,7 +33,8 @@ RUNNERS = ("scene", "world", "campaign", "bots")
 BOTS = re.compile(r"bots (\d{1,6}) ([1-9]|1[0-6]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
-SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
+SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
+            "packet-log": "OPENBC_PACKET_LOG"}      # tracing: set to 1 for the runner
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 

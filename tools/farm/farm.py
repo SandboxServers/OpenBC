@@ -404,7 +404,7 @@ def pool(tag, words, env=os.environ):
     records = make_jobs(tag, words, env["OUT"], register(state, args), env.get("BUILD", ""),
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
-                        switches=["clear-wreck"] if env.get("OPENBC_CLEAR_WRECK") else [],
+                        switches=[k for k, name in sorted(wire.SWITCHES.items()) if env.get(name)],
                         paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap,
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
