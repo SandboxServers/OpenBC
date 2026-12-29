@@ -11,6 +11,7 @@
 
 #include "test_util.h"
 #include "test_harness.h"
+#include "event_message.h"
 #include "stock_spawns.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
@@ -20,20 +21,6 @@
 /* ======================================================================
  * Captured payloads (byte-for-byte from packet_trace.log)
  * ====================================================================== */
-
-/* StartFiring event data (from line 2178, 24 bytes after opcode 0x07) */
-static const u8 START_FIRING_DATA[] = {
-    0x28, 0x81, 0x00, 0x00, 0xD8, 0x00, 0x80, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x40,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-
-/* SetPhaserLevel event data (from line 26040, 17 bytes after opcode 0x12) */
-static const u8 SET_PHASER_LEVEL_DATA[] = {
-    0x05, 0x01, 0x00, 0x00, 0xE0, 0x00, 0x80, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x40,
-    0x00,
-};
 
 /* CollisionEffect data (from line 15597, 25 bytes after opcode 0x15) */
 static const u8 COLLISION_EFFECT_DATA[] = {
@@ -212,13 +199,11 @@ static int run_battle(void)
     printf("    Phase 4: SetPhaserLevel...\n");
     {
         u8 buf[32];
-        int len = bc_build_event_forward(buf, sizeof(buf),
-                                          BC_OP_SET_PHASER_LEVEL,
-                                          SET_PHASER_LEVEL_DATA,
-                                          sizeof(SET_PHASER_LEVEL_DATA));
-        BATTLE_ASSERT(len > 0);
+        int len = test_event_message(buf, BC_OP_SET_PHASER_LEVEL,
+                                     (u32)bc_make_ship_id(1) + 6);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-
+        len = test_event_message(buf, BC_OP_SET_PHASER_LEVEL,
+                                 (u32)bc_make_ship_id(0) + 6);
         BATTLE_ASSERT(test_client_send_reliable(&g_cady, buf, len));
 
         Sleep(200);
@@ -240,18 +225,12 @@ static int run_battle(void)
         int len;
 
         /* StartFiring, with a weapon system of Kirk's own */
-        u8 firing[sizeof(START_FIRING_DATA)];
-        memcpy(firing, START_FIRING_DATA, sizeof(firing));
-        i32 system = bc_make_ship_id(1) + 6;
-        for (int i = 0; i < 4; i++) firing[12 + i] = (u8)((u32)system >> (8 * i));
-        len = bc_build_event_forward(buf, sizeof(buf), BC_OP_START_FIRING,
-                                      firing, sizeof(firing));
-        BATTLE_ASSERT(len > 0);
+        len = test_event_message(buf, BC_OP_START_FIRING, (u32)bc_make_ship_id(1) + 6);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         /* TorpedoFire x2 (built with proper builder) */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                     bc_make_ship_id(1), 6,
+                                     bc_make_ship_id(1) + 14, 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
@@ -259,25 +238,13 @@ static int run_battle(void)
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
-        /* PulseFire */
-        len = bc_build_pulse_fire(buf, sizeof(buf),
-                                  bc_make_ship_id(1), 0x01,
-                                  0.0f, 0.0f, 1.0f,
-                                  true, bc_make_ship_id(2));
-        BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-
         /* StopFiring */
-        u8 stop_data[] = { 0x28, 0x81, 0x00, 0x00, 0xD8, 0x00, 0x80, 0x00 };
-        len = bc_build_event_forward(buf, sizeof(buf),
-                                      BC_OP_STOP_FIRING,
-                                      stop_data, sizeof(stop_data));
-        BATTLE_ASSERT(len > 0);
+        len = test_event_message(buf, BC_OP_STOP_FIRING, (u32)bc_make_ship_id(1) + 6);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         Sleep(300);
 
-        /* Sep receives all 5 messages */
+        /* Sep receives all 4 messages */
         int msg_len = 0;
         const u8 *msg;
 
@@ -298,13 +265,6 @@ static int run_battle(void)
         msg = test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-
-        msg = test_client_expect_opcode(&g_sep, BC_OP_PULSE_FIRE,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        bc_pulse_event_t bev;
-        BATTLE_ASSERT(bc_parse_pulse_fire(msg, msg_len, &bev));
-        BATTLE_ASSERT(bev.has_target);
 
         msg = test_client_expect_opcode(&g_sep, BC_OP_STOP_FIRING,
                                          &msg_len, TIMEOUT);
@@ -334,18 +294,10 @@ static int run_battle(void)
 
         Sleep(200);
 
-        /* Kirk receives the explosion */
+        /* Only a host draws damage: the original passes a client's 0x29 to nobody */
         int msg_len = 0;
-        const u8 *msg = test_client_expect_opcode(&g_kirk, BC_OP_EXPLOSION,
-                                                    &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-
-        /* Roundtrip verify */
-        bc_explosion_event_t eev;
-        BATTLE_ASSERT(bc_parse_explosion(msg, msg_len, &eev));
-        BATTLE_ASSERT(bc_object_id_to_slot(eev.object_id) == 2);
-        BATTLE_ASSERT(fabsf(eev.damage - 150.0f) < 3.0f);
-        BATTLE_ASSERT(fabsf(eev.radius - 25.0f) < 1.0f);
+        BATTLE_ASSERT(test_client_expect_opcode(&g_kirk, BC_OP_EXPLOSION,
+                                                &msg_len, 200) == NULL);
     }
 
     /* === Phase 7: SEP RETALIATES === */
@@ -354,17 +306,10 @@ static int run_battle(void)
         u8 buf[64];
 
         int len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                         bc_make_ship_id(2), 6,
+                                         bc_make_ship_id(2) + 14, 6,
                                          1.0f, 0.0f, 0.0f,
                                          true, bc_make_ship_id(1),
                                          (bc_hull_point_t){ 0, -120, -40, 92 });
-        BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
-
-        len = bc_build_pulse_fire(buf, sizeof(buf),
-                                  bc_make_ship_id(2), 0x01,
-                                  1.0f, 0.0f, 0.0f,
-                                  true, bc_make_ship_id(1));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
 
@@ -377,27 +322,19 @@ static int run_battle(void)
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         /* SubsysStatus event from Kirk */
-        u8 subsys_data[] = { 0xFF, 0xFF, 0xFF, 0x3F, 0x05, 0x00, 0xD0, 0x42 };
-        len = bc_build_event_forward(buf, sizeof(buf),
-                                      BC_OP_SUBSYS_STATUS,
-                                      subsys_data, sizeof(subsys_data));
-        BATTLE_ASSERT(len > 0);
+        len = test_event_message(buf, BC_OP_SUBSYS_STATUS, (u32)bc_make_ship_id(1) + 1);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         Sleep(300);
 
-        /* Cady receives torpedo + beam from Sep */
+        /* Cady receives the torpedo from Sep */
         int msg_len = 0;
         const u8 *msg;
         msg = test_client_expect_opcode(&g_cady, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_PULSE_FIRE,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_EXPLOSION,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
+        BATTLE_ASSERT(test_client_expect_opcode(&g_cady, BC_OP_EXPLOSION,
+                                                &msg_len, 200) == NULL);
     }
 
     /* === Phase 8: REPAIR === */
@@ -405,52 +342,36 @@ static int run_battle(void)
     {
         u8 buf[32];
 
-        /* AddToRepairList: Kirk queues subsystem 5 for repair */
-        u8 repair_data[] = { 0xFF, 0xFF, 0xFF, 0x3F, 0x05, 0x00 };
-        int len = bc_build_event_forward(buf, sizeof(buf),
-                                          BC_OP_ADD_REPAIR_LIST,
-                                          repair_data, sizeof(repair_data));
-        BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        /* 0x0B: no stock client sends it, so it goes to nobody */
+        u8 queue[32];
+        int len = test_event_message(queue, BC_OP_ADD_REPAIR_LIST,
+                                     (u32)bc_make_ship_id(1) + 5);
+        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, queue, len));
 
         /* RepairPriority: Kirk reorders repair queue */
-        u8 priority_data[] = { 0xFF, 0xFF, 0xFF, 0x3F, 0x05, 0x01 };
-        len = bc_build_event_forward(buf, sizeof(buf),
-                                      BC_OP_REPAIR_PRIORITY,
-                                      priority_data, sizeof(priority_data));
-        BATTLE_ASSERT(len > 0);
+        len = test_event_message(buf, BC_OP_REPAIR_PRIORITY, (u32)bc_make_ship_id(1) + 5);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         Sleep(200);
 
-        /* Sep receives both — verify byte-identical payload */
+        /* Sep and Cady receive it byte-identical */
         int msg_len = 0;
         const u8 *msg;
-        msg = test_client_expect_opcode(&g_sep, BC_OP_ADD_REPAIR_LIST,
-                                         &msg_len, TIMEOUT);
+        const u32 since = bc_ms_now();
+        do {
+            msg = test_client_recv_msg(&g_sep, &msg_len, 200);
+            BATTLE_ASSERT(!msg || msg_len < 1 || msg[0] != BC_OP_ADD_REPAIR_LIST);
+        } while ((!msg || msg_len < 1 || msg[0] != BC_OP_REPAIR_PRIORITY) &&
+                 bc_ms_now() - since < TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(msg_len == 1 + (int)sizeof(repair_data));
-        BATTLE_ASSERT(msg[0] == BC_OP_ADD_REPAIR_LIST);
-        BATTLE_ASSERT(memcmp(msg + 1, repair_data, sizeof(repair_data)) == 0);
-
-        msg = test_client_expect_opcode(&g_sep, BC_OP_REPAIR_PRIORITY,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(msg_len == 1 + (int)sizeof(priority_data));
         BATTLE_ASSERT(msg[0] == BC_OP_REPAIR_PRIORITY);
-        BATTLE_ASSERT(memcmp(msg + 1, priority_data,
-                             sizeof(priority_data)) == 0);
-
-        /* Cady also receives both (N-1 relay) */
-        msg = test_client_expect_opcode(&g_cady, BC_OP_ADD_REPAIR_LIST,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(msg[0] == BC_OP_ADD_REPAIR_LIST);
-
+        BATTLE_ASSERT(msg_len == len);
+        BATTLE_ASSERT(memcmp(msg, buf, (size_t)len) == 0);
         msg = test_client_expect_opcode(&g_cady, BC_OP_REPAIR_PRIORITY,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(msg[0] == BC_OP_REPAIR_PRIORITY);
+        BATTLE_ASSERT(test_client_expect_opcode(&g_sep, BC_OP_ADD_REPAIR_LIST,
+                                                &msg_len, 200) == NULL);
     }
 
     /* === Phase 9: COLLISION === */
@@ -485,7 +406,7 @@ static int run_battle(void)
 
         /* Kirk fires 2 more torpedoes */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                     bc_make_ship_id(1), 6,
+                                     bc_make_ship_id(1) + 14, 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
@@ -693,7 +614,7 @@ TEST(full_join_flow_multi_client)
                                                       rmsg->payload_len, &req));
             CHECK_EQ(req.round, (u8)round);
 
-            bc_client_dir_scan_t scan;
+            static bc_client_dir_scan_t scan;
             CHECK(bc_client_scan_directory(GAME_DIR, req.directory,
                                              req.filter, req.recursive, &scan));
 

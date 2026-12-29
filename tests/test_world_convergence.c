@@ -13,6 +13,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
+#include "ship_systems.h"
 #include <math.h>
 
 #define WC_PORT      29970
@@ -184,7 +185,7 @@ static void lab_pump(int ms)
 /* The ship of the player on client i, who sits in that seat (from 0). */
 static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
-    u8 blob[21], msg[64];
+    u8 blob[256], msg[320];
     i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
@@ -195,7 +196,8 @@ static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
     memcpy(blob + 17, &z, 4);
     int len = bc_build_object_create_team(msg, sizeof(msg), (u8)seat,
                                           (u8)(BC_DIR_CLIENT + g_lab.c[i].slot),
-                                          blob, sizeof(blob));
+                                          blob,
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
@@ -305,11 +307,14 @@ static bool send_stop_firing(int i, int part)
 }
 
 /* Launched along (0, 0.6, 0.8). */
+/* The number of the shooter's torpedo tube, above its ship's */
+static int g_tube_part = PART_TUBE;
+
 static bool send_torpedo(int i, i32 target, aim_t aim)
 {
     u8 msg[] = { 0x19, 0, 0, 0, 0, 0, 0x01, 0x00, 0x4C, 0x65,
                  0, 0, 0, 0, 0, 0, 0, 0 };
-    i32 tube = bc_make_ship_id(i) + PART_TUBE;
+    i32 tube = bc_make_ship_id(i) + g_tube_part;
     memcpy(msg + 1, &tube, 4);
     msg[5] = (u8)(i + 2);               /* the player's number */
     memcpy(msg + 10, &target, 4);
@@ -646,9 +651,17 @@ TEST(leaving_ends_ship_and_player)
           rc_player_count(&g_lab.w[2]) == before[2]);
     CHECK(seen(2, 1) && !seen(2, 1)->exploding);        /* the other ship stays */
 
-    /* Nothing may keep talking about the ship that left. */
+    /* As on a stock server the others go on being told of the wreck while it burns,
+     * 5 to 15 s, and then nothing more is said of the ship. */
     memset(g_moves, 0, sizeof(g_moves));
-    lab_pump(500);
+    EVENTUALLY(g_moves[1].all > 0 && g_moves[2].all > 0);  /* far ships come rarely */
+    {
+        u32 since = bc_ms_now();
+        do {
+            memset(g_moves, 0, sizeof(g_moves));
+            lab_pump(1000);
+        } while ((g_moves[1].all || g_moves[2].all) && bc_ms_now() - since < 20000);
+    }
     CHECK(g_moves[1].all == 0 && g_moves[2].all == 0);
     CHECK(clean_decode());
 cleanup:
@@ -860,10 +873,10 @@ TEST(held_phasers_hurt_until_released)
     CHECK(send_stop_firing(0, PART_TRACTORS));
 
     CHECK(send_start_firing(0, PART_PHASERS, bc_make_ship_id(1), AIM_HULL));
-    EVENTUALLY(stern_loss(0) > 10 && stern_loss(2) > 10);
+    EVENTUALLY_IN(WC_PHASER_MS, stern_loss(0) > 10 && stern_loss(2) > 10);
     {
         int early = stern_loss(2);
-        EVENTUALLY(stern_loss(2) > early + 10);
+        EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
     CHECK(send_stop_firing(0, PART_PHASERS));
     lab_pump(WC_HEALTH_CYCLE_MS);
@@ -931,7 +944,7 @@ TEST(tractor_beam_ends_for_everyone_with_its_system)
     u8 off[24];             /* its only projector cannot be hit, but switched off */
     bc_buffer_t b;
     bc_buf_init(&b, off, sizeof(off));
-    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+    CHECK(bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
           bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
           bc_buf_write_i32(&b, tractors) && bc_buf_write_u8(&b, 0) &&
           test_client_send_reliable(&g_lab.c[0], off, (int)b.pos));
@@ -1168,7 +1181,9 @@ TEST(a_shot_ends_the_cloak_for_everyone)
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
     lab_pump((int)(BC_CLOAK_TRANSITION_TIME * 1000.0f) + 500);
+    g_tube_part = 8;                            /* a Bird of Prey's */
     CHECK(send_torpedo(0, bc_make_ship_id(1), AIM_HULL));
+    g_tube_part = PART_TUBE;
     EVENTUALLY(seen(1, 0)->cloak_bit == 0);
     for (int i = 0; i < 5; i++) {
         CHECK(send_cloak_bit(0, true));

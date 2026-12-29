@@ -5,6 +5,8 @@
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_state.h"
+#include "openbc/tractor.h"
+#include "openbc/world.h"
 
 #include <string.h>
 
@@ -31,6 +33,24 @@ static bool can_be_aimed_at(i32 target_id)
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->has_ship && p->ship.object_id == target_id)
             return p->ship.alive && bc_cloak_can_fire(&p->ship);
+    }
+    return false;
+}
+
+/* A ship the server flies picks only what its own sensors show: the original's
+ * weapons keep a list of the targets their ship can see, and only a player's sensors
+ * also remember what they have identified. */
+static bool shows(int slot, i32 target_id)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (int i = 1; cls && i < BC_SHIP_SLOTS; i++) {
+        const bc_peer_t *t = &g_peers.peers[i];
+        if (!t->has_ship || t->ship.object_id != target_id) continue;
+        const bc_ship_class_t *other = bc_registry_get_ship(&g_registry, t->class_index);
+        bool nebula = bc_world_in_nebula(&g_world, p->ship.pos, cls->radius) ||
+            (other && bc_world_in_nebula(&g_world, t->ship.pos, other->radius));
+        return bc_ship_sees_target(&p->ship, cls, &t->ship, nebula);
     }
     return false;
 }
@@ -71,6 +91,17 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
         return;
     }
     if (g->at >= kept) g->at = 0;
+
+    int unseen = 0;                 /* go on to one that shows */
+    while (unseen < kept && !shows(slot, g->targets[g->at])) {
+        g->at = (g->at + 1) % kept;
+        unseen++;
+    }
+    if (unseen == kept) {
+        g->idle = 0.0f;
+        bc_phaser_aim_at(slot, -1);
+        return;
+    }
 
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
     bool reaches = false;

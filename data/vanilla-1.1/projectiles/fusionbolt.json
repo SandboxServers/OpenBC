@@ -8,5 +8,6 @@
   "lifetime": 8.0,
   "damage_radius_factor": 0.08,
   "net_type_id": 9,
+  "wire_kind": 9,
   "script": "FusionBolt"
 }

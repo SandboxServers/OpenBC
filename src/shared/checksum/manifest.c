@@ -39,28 +39,43 @@ static int parse_files(const json_value_t *arr,
     return (int)count;
 }
 
-/* Parse a JSON subdirs array. */
-static int parse_subdirs(const json_value_t *arr,
-                         bc_manifest_subdir_t *out, int max_subdirs)
+/* Parse a JSON subdirs array into one list after the `used` entries there are. With
+ * `deep`, those inside them too, named by their path; `parent` is the path so far.
+ * Only the last file check is judged so: the four rounds keep one level of folders.
+ * Returns the new count, or -1. */
+static int parse_subdirs(const json_value_t *arr, const char *parent, bool deep,
+                         bc_manifest_subdir_t *out, int used, int max_subdirs)
 {
     size_t count = json_array_len(arr);
-    if ((int)count > max_subdirs) {
-        LOG_ERROR("manifest", "too many subdirs (%d, max %d)",
-                  (int)count, max_subdirs);
-        return -1;
-    }
 
     for (size_t i = 0; i < count; i++) {
+        if (used >= max_subdirs) {
+            LOG_ERROR("manifest", "too many subdirs (max %d)", max_subdirs);
+            return -1;
+        }
         const json_value_t *sd = json_array_get(arr, i);
-        copy_text(out[i].name, sizeof(out[i].name), json_string(json_get(sd, "name")));
-        out[i].name_hash = hex_to_u32(json_string(json_get(sd, "name_hash")));
+        bc_manifest_subdir_t *s = &out[used++];
+        const char *name = json_string(json_get(sd, "name"));
+        int n = snprintf(s->name, sizeof(s->name), "%s%s%s", parent, *parent ? "/" : "",
+                         name ? name : "");
+        /* A path cut short would be taken for another folder's. */
+        if (n < 0 || n >= (int)sizeof(s->name)) {
+            LOG_ERROR("manifest", "folder path too long: %s/%s", parent, name ? name : "");
+            return -1;
+        }
+        s->name_hash = hex_to_u32(json_string(json_get(sd, "name_hash")));
 
         const json_value_t *files = json_get(sd, "files");
-        int fc = parse_files(files, out[i].files, BC_MANIFEST_MAX_SUB_FILES);
+        int fc = parse_files(files, s->files, BC_MANIFEST_MAX_SUB_FILES);
         if (fc < 0) return -1;
-        out[i].file_count = fc;
+        s->file_count = fc;
+
+        if (!deep) continue;
+        used = parse_subdirs(json_get(sd, "subdirs"), s->name, deep, out, used,
+                             max_subdirs);
+        if (used < 0) return -1;
     }
-    return (int)count;
+    return used;
 }
 
 bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
@@ -140,7 +155,8 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
 
         /* Parse subdirs */
         const json_value_t *subdirs = json_get(d, "subdirs");
-        int sc = parse_subdirs(subdirs, md->subdirs, BC_MANIFEST_MAX_SUBDIRS);
+        int sc = parse_subdirs(subdirs, "", i == BC_MANIFEST_MULTIPLAYER,
+                               md->subdirs, 0, BC_MANIFEST_MAX_SUBDIRS);
         if (sc < 0) { json_free(root); return false; }
         md->subdir_count = sc;
     }

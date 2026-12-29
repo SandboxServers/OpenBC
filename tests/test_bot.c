@@ -6,6 +6,9 @@
 #include "stock_spawns.h"
 #include "bot/bot_client.h"
 #include "bot/bot_ship.h"
+#include "bot/bot_mind.h"
+#include "openbc/combat.h"
+#include "openbc/opcodes.h"
 #include "bot/world_view.h"
 #include "openbc/ship_power.h"
 #include "openbc/cipher.h"
@@ -81,6 +84,78 @@ static bool same_as_captured(const u8 *body, int body_len, u8 slot, u8 team,
         }
     }
     return true;
+}
+
+/* --- A ship that fights by itself --- */
+
+typedef struct { u32 sum; int count, bad; } said_t;
+
+static void hear(void *ctx, const u8 *msg, int len)
+{
+    static const u8 known[] = {
+        BC_OP_START_FIRING, BC_OP_STOP_FIRING, BC_OP_SUBSYS_STATUS,
+        BC_OP_REPAIR_PRIORITY, BC_OP_SET_PHASER_LEVEL, BC_OP_TORPEDO_FIRE,
+        BC_OP_PULSE_FIRE, BC_OP_TORP_TYPE_CHANGE, BC_OP_STATE_UPDATE,
+    };
+    said_t *said = ctx;
+    bool ok = false;
+    for (size_t i = 0; i < sizeof(known); i++) ok = ok || msg[0] == known[i];
+    said->bad += ok ? 0 : 1;
+    for (int i = 0; i < len; i++) said->sum = said->sum * 31u + msg[i];
+    said->count++;
+}
+
+/* A minute of one ship against another that stands still. */
+static said_t a_minute(int ship, u32 seed)
+{
+    static bot_ship_t s;
+    bot_mind_t mind;
+    said_t said = { 0, 0, 0 };
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, ship);
+    memset(&s, 0, sizeof(s));
+    s.behavior = BOT_ATTACK;
+    s.weapons = BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES;
+    bot_ship_init(&s, cls, ship, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    s.pulse_speed = 30.0f;
+    bot_mind_init(&mind, seed, 3.0f);
+
+    bot_contact_t other = { 0 };
+    other.ship.object_id = bc_make_ship_id(1);
+    other.ship.cls = cls;
+    other.ship.pos = (bc_vec3_t){ 0, 40, 0 };
+    other.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    other.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    other.radius = bot_hull_reach(cls);
+    other.hull = other.shields = 1.0f;
+    other.enemy = true;
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    for (int i = 0; i < 1200; i++) {
+        if (i == 600) { self.hull = 0.2f; self.shields[0] = 0.1f; }
+        if (i % 200 == 0) bot_mind_threat(&mind, other.ship.pos);
+        bot_mind_tick(&mind, &s, &self, &other, 1, 0.05f, hear, &said);
+    }
+    return said;
+}
+
+TEST(a_mind_is_the_same_from_the_same_seed)
+{
+    ASSERT(load_ships());
+    said_t a = a_minute(0, 7), b = a_minute(0, 7), c = a_minute(0, 8);
+    ASSERT_EQ_INT(a.count, b.count);
+    ASSERT(a.sum == b.sum);
+    ASSERT(a.sum != c.sum);
+}
+
+TEST(every_ship_fights_and_says_only_what_a_client_says)
+{
+    ASSERT(load_ships());
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        if (g_reg.ships[i].server_only) continue;
+        said_t said = a_minute(i, 3);
+        ASSERT_EQ_INT(said.bad, 0);
+        ASSERT(said.count > 0);
+    }
 }
 
 TEST(spawn_matches_stock_akira_and_galaxy)
@@ -202,6 +277,7 @@ TEST(players_and_ships_are_known_after_hours)
         w.ships[i].id = 1000 + i;
     }
     w.ships[5].exploding = true;
+    w.ships[5].transform_updates = 1;
     bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
     int len = bot_build_spawn(s, "Bot", "Multi1", msg, sizeof(msg));
     ASSERT(len > 0);
@@ -209,6 +285,12 @@ TEST(players_and_ships_are_known_after_hours)
     ASSERT_EQ_INT(0, w.malformed);
     ASSERT_EQ_INT(s->st.object_id, w.ships[5].id);
     ASSERT_EQ_INT(1004, w.ships[4].id);
+
+    /* A new place shows in the count, also when the new ship moves before anybody looked. */
+    len = bot_build_update(s, 0.1f, true, msg, sizeof(msg));
+    ASSERT(len > 0);
+    rc_on_message(&w, msg, len);
+    ASSERT(w.ships[5].transform_updates > 1);
 }
 
 TEST(updates_place_the_ship_where_it_is)
@@ -735,8 +817,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT);
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -745,7 +827,7 @@ static bool bot_start(const char *behavior, int seconds)
     test_server_registry_add(g_bot.pi.hProcess);
 #else
     char track[64];
-    snprintf(track, sizeof(track), "bot_test_%d.tsv", TB_PORT);
+    snprintf(track, sizeof(track), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -901,7 +983,7 @@ static bool track_shows_hull_loss(const char *ship_name)
 {
     char path[64];
     static char line[2048];
-    snprintf(path, sizeof(path), "bot_test_%d.tsv", TB_PORT);
+    snprintf(path, sizeof(path), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     FILE *f = fopen(path, "r");
     bool found = false;
     while (f && fgets(line, sizeof(line), f)) {
@@ -1042,7 +1124,65 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* Damage and the slider limit a bot's flying as they do a player's. */
+TEST(worn_engines_fly_the_bot_slower)
+{
+    ASSERT(load_ships());
+    f32 flown[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0, 0, 0);
+        for (int i = 0; i < s->cls->subsystem_count; i++)
+            if (k == 1 && strcmp(s->cls->subsystems[i].type, "impulse_engine") == 0)
+                s->st.subsystem_hp[i] = 0.0f;
+        if (k == 2)
+            for (int i = 0; i < s->cls->ser_list.count; i++)
+                bc_ship_set_power(&s->st, s->cls, i, 125);
+        for (int i = 0; i < 600; i++)
+            bot_ship_steer(s, (bc_vec3_t){ 0, 10000.0f, 0 }, s->cls->max_speed, true, 0.1f);
+        flown[k] = s->st.speed / s->cls->max_speed;
+    }
+    ASSERT(flown[0] > 0.99f && flown[0] < 1.01f);
+    ASSERT(flown[1] == 0.0f);
+    ASSERT(flown[2] > 1.24f && flown[2] < 1.26f);
+}
+
+/* A bot goes for what its sensors show, or once did from near enough to know it. */
+TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = s->cls;
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    said_t said = { 0, 0, 0 };
+#define GOES_FOR(y, seconds) \
+    (c.ship.pos = (bc_vec3_t){ 0, (y), 0 }, s->st.pos = (bc_vec3_t){ 0, 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, &c, 1, (seconds), hear, &said) != NULL)
+
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));           /* a Galaxy's sensors reach 2000 */
+    ASSERT(GOES_FOR(1999.0f, 0.1f));
+    ASSERT(!GOES_FOR(2001.0f, 5.0f));           /* never near: not remembered */
+    ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
+    c.in_nebula = true;
+    ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.in_nebula = false;
+    c.ship.cloaked = true;
+    ASSERT(!GOES_FOR(100.0f, 0.1f));
+#undef GOES_FOR
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_mind_is_the_same_from_the_same_seed);
+    RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
@@ -1063,4 +1203,6 @@ TEST_MAIN_BEGIN()
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(worn_engines_fly_the_bot_slower);
+    RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
 TEST_MAIN_END()

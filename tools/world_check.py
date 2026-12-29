@@ -753,10 +753,9 @@ def unseen(folder, views, there, bot=False, kinds=None):
     return out
 
 
-def longest(folder):
+def longest(views):
     """({quantity: seconds of its longest disagreement}, what was looked at) of a run,
     or None if it has no two records to hold against each other."""
-    views = views_of(folder)
     if len(views) < 2:
         return None
     episodes, looked, _ = check(views)
@@ -770,13 +769,13 @@ def against_originals(originals, ours, there=None, bot=False, kinds=None):
     """Why a run on our server cannot count as seeing the world as the original's runs
     did; nothing if it can. With there (see unseen), the records of every run have to be
     of everybody and of all the time."""
-    theirs = [longest(folder) for folder in originals]
-    mine = longest(ours)
+    views = [views_of(folder) for folder in [*originals, ours]]     # each log read once
+    *theirs, mine = [longest(of) for of in views]
     out = [f"no records of what was seen in {folder}" for folder, found
            in zip([*originals, ours], [*theirs, mine]) if found is None]
     if there is not None:
-        for folder in [*originals, ours]:
-            out += unseen(folder, views_of(folder), there, bot, kinds)
+        for folder, of in zip([*originals, ours], views):
+            out += unseen(folder, of, there, bot, kinds)
     if out:
         return out
     # Not facing: our host's track has none, so a scene with one ship could never have it.

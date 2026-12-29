@@ -12,6 +12,7 @@
 #include "openbc/movement.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_data.h"
+#include "openbc/ship_power.h"
 #include "openbc/viewer_update.h"
 #include <math.h>
 
@@ -39,7 +40,7 @@ static const bc_ship_class_t *ship_class(int species)
 static int spawn_message(u8 *msg, int size, int player, int species, f32 x,
                          const char *star_system)
 {
-    u8 blob[80];
+    u8 blob[256];
     bc_buffer_t b;
     bc_buf_init(&b, blob, sizeof(blob));
     bool ok = bc_buf_write_i32(&b, 0x8008) && bc_buf_write_i32(&b, bc_make_ship_id(player)) &&
@@ -51,13 +52,16 @@ static int spawn_message(u8 *msg, int size, int player, int species, f32 x,
     ok = ok && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_u8(&b, 1) &&
          bc_buf_write_u8(&b, 'A') && bc_buf_write_u8(&b, (u8)strlen(star_system)) &&
          bc_buf_write_bytes(&b, (const u8 *)star_system, strlen(star_system));
-    return ok ? bc_build_object_create_team(msg, size, (u8)player, (u8)player, blob,
-                                            (int)b.pos) : -1;
+    const bc_ship_class_t *cls = ship_class(species);
+    int systems = ok && cls ? bc_ship_build_spawn_health(NULL, cls, blob + b.pos,
+                                                         (int)(sizeof(blob) - b.pos)) : -1;
+    return systems > 0 ? bc_build_object_create_team(msg, size, (u8)player, (u8)player, blob,
+                                            (int)b.pos + systems) : -1;
 }
 
 static bool new_ship(bc_ship_state_t *ship, int species, f32 x)
 {
-    u8 msg[128];
+    u8 msg[320];
     const bc_ship_class_t *cls = ship_class(species);
     if (!cls) return false;
     bc_ship_init(ship, cls, 0, bc_make_ship_id(0), 1, 0);
@@ -290,11 +294,20 @@ static struct {
     } \
 } while (0)
 
+/* A server makes a ship once, so each new one of a player takes a new number, as a
+ * game's does. */
+static int g_lives[VR_CLIENTS];
+
+static i32 ship_of(int i)
+{
+    return bc_make_ship_id(i) + (g_lives[i] > 0 ? g_lives[i] - 1 : 0) * 64;
+}
+
 static void on_message(void *ctx, const u8 *msg, int len)
 {
     int viewer = (int)((rc_world_t *)ctx - g_lab.w);
     for (int s = 0; len > 9 && msg[0] == 0x1C && s < VR_CLIENTS; s++) {
-        i32 id = bc_make_ship_id(s);
+        i32 id = ship_of(s);
         if (memcmp(msg + 1, &id, 4) == 0) g_lab.updates[viewer][s]++;
     }
     rc_on_message(ctx, msg, len);
@@ -315,6 +328,11 @@ static bool spawn(int i, int species, f32 x, const char *star_system)
 {
     u8 msg[128];
     int len = spawn_message(msg, sizeof(msg), i, species, x, star_system);
+    g_lives[i]++;
+    if (len > 10) {
+        const i32 id = ship_of(i);
+        for (int n = 0; n < 4; n++) msg[7 + n] = (u8)((u32)id >> (8 * n));
+    }
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
@@ -358,7 +376,7 @@ TEST(a_server_keeps_these_rates)
         CHECK(about(g_lab.updates[0][2], want[round][1]));
         /* Bob and Cat are 120 units apart: each hears of the other at the full rate. */
         CHECK(about(g_lab.updates[1][2], 100) && about(g_lab.updates[2][1], 100));
-        CHECK(fabsf(rc_find_ship(&g_lab.w[0], bc_make_ship_id(2))->pos[0] -
+        CHECK(fabsf(rc_find_ship(&g_lab.w[0], ship_of(2))->pos[0] -
                     away[round][1]) < 0.1f);
     }
 

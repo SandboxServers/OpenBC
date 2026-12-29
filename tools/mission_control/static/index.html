@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>OpenBC mission control</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23338ced'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div id="headline" role="status" aria-live="polite">Loading…</div>
+  <nav id="tabs" aria-label="Views"></nav>
+  <div id="tools"><span id="fresh"></span><button id="sign" type="button" hidden></button></div>
+</header>
+<div id="lost" role="alert" hidden></div>
+<main id="view"></main>
+<dialog id="dialog"><form method="dialog" id="dialogform"></form></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

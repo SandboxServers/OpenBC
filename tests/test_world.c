@@ -13,6 +13,7 @@
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
 #include "openbc/world.h"
+#include "ship_systems.h"
 
 #include <math.h>
 #include <string.h>
@@ -45,15 +46,25 @@ static void one_sun(void)
     g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25 };
 }
 
+/* The registry and every map. main() calls it, so that each case stands by itself. */
+static bool load_data(void)
+{
+    static bool loaded;
+    if (loaded) return true;
+    if (!bc_registry_load_dir(&g_reg, DATA)) return false;
+    g_galaxy = bc_registry_find_ship(&g_reg, 3);
+    for (int m = 1; m <= MAPS; m++)
+        if (!bc_world_load(&g_maps[m], DATA, m)) return false;
+    loaded = g_galaxy != NULL;
+    return loaded;
+}
+
 TEST(data_loads)
 {
     static const int bodies[MAPS + 1] = { 0, 54, 20, 0, 10, 0, 54, 10, 2, 2 };
     static const int nebulae[MAPS + 1] = { 0, 0, 0, 0, 0, 4, 1, 0, 0, 0 };
-    ASSERT(bc_registry_load_dir(&g_reg, DATA));
-    g_galaxy = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(g_galaxy != NULL);
+    ASSERT(load_data());
     for (int m = 1; m <= MAPS; m++) {
-        ASSERT(bc_world_load(&g_maps[m], DATA, m));
         ASSERT_EQ_INT(bodies[m], g_maps[m].body_count);
         ASSERT_EQ_INT(nebulae[m], g_maps[m].nebula_count);
     }
@@ -273,7 +284,7 @@ static bc_test_client_t g_cli[3];
 static bool spawn_at(int slot, bc_vec3_t at)
 {
     bc_test_client_t *c = &g_cli[slot];
-    u8 blob[44], msg[96];
+    u8 blob[256] = { 0 }, msg[320];
     bc_buffer_t b;
     bc_buf_init(&b, blob, sizeof(blob));
     bool ok = bc_buf_write_i32(&b, 0x8008) && bc_buf_write_i32(&b, bc_make_ship_id(slot)) &&
@@ -282,7 +293,7 @@ static bool spawn_at(int slot, bc_vec3_t at)
               bc_buf_write_f32(&b, 1.0f);
     for (int i = 0; i < 3; i++) ok = ok && bc_buf_write_f32(&b, 0.0f);
     int len = bc_build_object_create_team(msg, sizeof(msg), (u8)slot, (u8)(slot + 2), blob,
-                                          (int)b.pos);
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     return ok && len > 0 && test_client_send_reliable(c, msg, len);
 }
 
@@ -313,12 +324,13 @@ static bool play(int port, const char *system, const bc_vec3_t *places, int ship
                  bool fire, int seconds)
 {
     static const char *const names[] = { "Ann", "Ben", "Cat" };
-    const char *args[] = { "--system", system, "--no-collision", "--track",
-                           "build/world_test.tsv" };
+    static char track[64];
+    snprintf(track, sizeof(track), "build/world_test%s.tsv", test_part_tag());
+    const char *args[] = { "--system", system, "--no-collision", "--track", track };
     memset(g_test_server_args, 0, sizeof(g_test_server_args));
     memcpy(g_test_server_args, args, sizeof(args));
     memset(g_cli, 0, sizeof(g_cli));
-    remove("build/world_test.tsv");
+    remove(track);
 
     if (!bc_net_init()) return false;
     bool ok = test_server_start(&g_srv, (u16)port, MANIFEST);
@@ -340,7 +352,7 @@ static bool play(int port, const char *system, const bc_vec3_t *places, int ship
         bc_buffer_t b;
         bc_buf_init(&b, msg, sizeof(msg));
         ok = shields < akira->subsystem_count &&
-             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x105) &&
+             bc_buf_write_u8(&b, BC_OP_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0x104) &&
              bc_buf_write_i32(&b, BC_EVENT_SUBSYS_STATUS) && bc_buf_write_i32(&b, 0) &&
              bc_buf_write_i32(&b, g_ship.subsys_obj_id[shields]) &&
              bc_buf_write_u8(&b, 0) && test_client_send_reliable(&g_cli[0], msg, (int)b.pos);
@@ -381,7 +393,9 @@ static f32 weakest_shield(const char *name)
 {
     static char line[8192];
     f32 least = -1.0f;
-    FILE *f = fopen("build/world_test.tsv", "r");
+    char track[64];
+    snprintf(track, sizeof(track), "build/world_test%s.tsv", test_part_tag());
+    FILE *f = fopen(track, "r");
     if (!f) return least;
     while (fgets(line, sizeof(line), f)) {
         char kind[16], who[32], sides[128];
@@ -401,7 +415,7 @@ static f32 weakest_shield(const char *name)
 static int log_lines(int port, const char *text)
 {
     char path[64], line[1024];
-    snprintf(path, sizeof(path), "server_test_%d.log", port);
+    snprintf(path, sizeof(path), "server_test_%d%s.log", port, test_part_tag());
     FILE *f = fopen(path, "r");
     int found = 0;
     while (f && fgets(line, sizeof(line), f))
@@ -477,6 +491,7 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
 }
 
 TEST_MAIN_BEGIN()
+    if (!load_data()) return 1;
     RUN(data_loads);
     RUN(a_map_without_data_is_empty);
     RUN(asteroids_are_where_stock_ships_hit_them);

@@ -101,13 +101,19 @@ TEST(file_hash_pyc_timestamp_insensitive)
 
 TEST(file_hash_remainder_sign_extension)
 {
-    /* Pins what our code does. A stock client treats the 1-3 bytes after the
-     * last whole DWORD some other way, not yet known: see file_hash.c. */
     /* Byte 0x80 = -128 as signed, sign-extends to 0xFFFFFF80 */
     u8 data[] = { 0x80 };
     u32 h = file_hash(data, 1);
     /* hash = 0 ^ 0xFFFFFF80 = 0xFFFFFF80, ROL 1 = 0xFFFFFF01 */
     ASSERT_EQ(h, 0xFFFFFF01);
+}
+
+TEST(file_hash_remainder_is_its_first_byte)
+{
+    /* As the original: it does not advance over the tail, so three bytes 1, 2, 3
+     * hash as 1, 1, 1: rol(0^1)=2, rol(2^1)=6, rol(6^1)=14 */
+    u8 data[] = { 0x01, 0x02, 0x03 };
+    ASSERT_EQ(file_hash(data, 3), 14);
 }
 
 TEST(file_hash_remainder_positive_byte)
@@ -132,15 +138,52 @@ TEST(file_hash_deterministic)
 
 TEST(manifest_load_vanilla)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
-    ASSERT_EQ_INT(m.dir_count, 4);
+    ASSERT_EQ_INT(m.dir_count, 5);
     ASSERT_EQ(m.version_hash, 0x7E0CE243);
+}
+
+/* A manifest of five folders, each with these subfolders. */
+static bool load_folders(bc_manifest_t *m, const char *subdirs)
+{
+    const char *path = "test_manifest_folders.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fprintf(f, "{\"version_string\": \"60\", \"directories\": [");
+    for (int i = 0; i < 5; i++)
+        fprintf(f, "%s{\"path\": \"d\", \"files\": [], \"subdirs\": %s}",
+                i ? ", " : "", subdirs);
+    fprintf(f, "]}");
+    fclose(f);
+    bool ok = bc_manifest_load(m, path);
+    remove(path);
+    return ok;
+}
+
+/* The four rounds' answers keep one level of folders, so a folder inside one is not
+ * asked for there; the last round's are all named by their path. */
+TEST(manifest_folders_in_folders_are_the_last_rounds)
+{
+    static bc_manifest_t m;
+    ASSERT(load_folders(&m, "[{\"name\": \"a\", \"subdirs\": [{\"name\": \"b\"}]}]"));
+    for (int i = 0; i < BC_MANIFEST_MULTIPLAYER; i++)
+        ASSERT_EQ_INT(m.dirs[i].subdir_count, 1);
+    ASSERT_EQ_INT(m.dirs[BC_MANIFEST_MULTIPLAYER].subdir_count, 2);
+    ASSERT(strcmp(m.dirs[BC_MANIFEST_MULTIPLAYER].subdirs[1].name, "a/b") == 0);
+}
+
+TEST(manifest_refuses_a_path_too_long_to_keep)
+{
+    static bc_manifest_t m;
+    ASSERT(!load_folders(&m,
+        "[{\"name\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"subdirs\": "
+        "[{\"name\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}]"));
 }
 
 TEST(manifest_dir_hashes)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 0: scripts/ */
     ASSERT_EQ(m.dirs[0].dir_name_hash, 0x4DAFCB2F);
@@ -152,7 +195,7 @@ TEST(manifest_dir_hashes)
 
 TEST(manifest_file_count)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 0: 1 file (App.pyc) */
     ASSERT_EQ_INT(m.dirs[0].file_count, 1);
@@ -164,7 +207,7 @@ TEST(manifest_file_count)
 
 TEST(manifest_known_hashes)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* App.pyc in round 0 */
     ASSERT_EQ(m.dirs[0].files[0].name_hash, 0x373EB677);
@@ -176,7 +219,7 @@ TEST(manifest_known_hashes)
 
 TEST(manifest_subdirs)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Round 2 has 1 subdir: Hardpoints */
     ASSERT_EQ_INT(m.dirs[2].subdir_count, 1);
@@ -186,7 +229,7 @@ TEST(manifest_subdirs)
 
 TEST(manifest_find_file)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Find App.pyc by hash */
     const bc_manifest_file_t *f = bc_manifest_find_file(&m.dirs[0], 0x373EB677);
@@ -198,7 +241,7 @@ TEST(manifest_find_file)
 
 TEST(manifest_find_subdir)
 {
-    bc_manifest_t m;
+    static bc_manifest_t m;
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
     /* Find Hardpoints subdir */
     const bc_manifest_subdir_t *sd = bc_manifest_find_subdir(&m.dirs[2], 0xCAAFFDD4);
@@ -226,11 +269,14 @@ TEST_MAIN_BEGIN()
     RUN(file_hash_skip_dword1);
     RUN(file_hash_pyc_timestamp_insensitive);
     RUN(file_hash_remainder_sign_extension);
+    RUN(file_hash_remainder_is_its_first_byte);
     RUN(file_hash_remainder_positive_byte);
     RUN(file_hash_deterministic);
 
     /* Manifest */
     RUN(manifest_load_vanilla);
+    RUN(manifest_folders_in_folders_are_the_last_rounds);
+    RUN(manifest_refuses_a_path_too_long_to_keep);
     RUN(manifest_dir_hashes);
     RUN(manifest_file_count);
     RUN(manifest_known_hashes);

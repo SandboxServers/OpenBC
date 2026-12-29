@@ -62,6 +62,13 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
  * and by another it loses the charge of so much firing at once. A full bank of
  * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
 #define BC_BEAM_STEP_SEC   0.33f
+/* A bank that is not firing opens up only on what is this near (PhaserBank's maximum
+ * range, which no script of the game changes); one that fires goes on beyond it. */
+#define BC_PHASER_MAX_RANGE 700.0f
+
+/* A beam is that long, from where it leaves the bank to what it meets first: what is
+ * farther takes nothing, though the bank goes on firing. */
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point);
 
 /* Let the discharge clocks run while the phasers are not held. */
 void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
@@ -205,9 +212,16 @@ typedef struct {
     f32       damage;
     f32       damage_radius;
     bool      shrinks;        /* a torpedo's blast shrinks with the damage it has left */
+    bool      past_shields;   /* goes to the hull though the facing holds, see below */
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
+
+/* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
+ * that fires but the first. In the original the target holds which facing the line
+ * test last found, the first damage done takes it and the next is a hull hit
+ * (PhaserBank::ApplyDamage, ShipClass::HandleWeaponHit). Ask before letting go. */
+u32 bc_combat_release_past_shields(const bc_ship_state_t *ship);
 
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);

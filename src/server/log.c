@@ -15,6 +15,7 @@
 static bc_log_level_t g_log_level = LOG_INFO;
 static FILE          *g_log_file  = NULL;
 static u32            g_start_time = 0;
+static u64            g_log_us = 0;
 
 u32 bc_ms_now(void)
 {
@@ -40,6 +41,25 @@ u64 bc_us_now(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (u64)ts.tv_sec * 1000000u + (u64)ts.tv_nsec / 1000u;
 #endif
+}
+
+u64 bc_cpu_us(void)
+{
+#ifdef _WIN32
+    FILETIME born, died, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &born, &died, &kernel, &user)) return 0;
+    return ((((u64)kernel.dwHighDateTime + user.dwHighDateTime) << 32) +
+            kernel.dwLowDateTime + user.dwLowDateTime) / 10u;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (u64)ts.tv_sec * 1000000u + (u64)ts.tv_nsec / 1000u;
+#endif
+}
+
+u64 bc_log_us(void)
+{
+    return g_log_us;
 }
 
 static const char *level_names[] = {
@@ -89,6 +109,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
              hr, min, sec, ms, level_names[level], tag);
 
     va_list args;
+    u64 began = bc_us_now();
 
     /* Write to stdout */
     va_start(args, fmt);
@@ -107,6 +128,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
         fflush(g_log_file);
         va_end(args);
     }
+    g_log_us += bc_us_now() - began;
 }
 
 /* Whole payload as hex. Never cut it short: these logs are how we get captures
