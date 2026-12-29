@@ -2043,6 +2043,27 @@
       {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
       {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}
     ]
+  }, {
+    "version": 7,
+    "about": "A Warbird is shot at from astern with torpedoes and 35 s of phasers, aimed at its cloaking device, then asks to cloak; after its crews have had time it asks once more. What a damaged device lets it do and whether its shields stay up. Version 5, torpedoes alone, did not break the face.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 8, "at": "0 0 0", "team": 0, "draws": 1}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 8.0, "shield": 8.0},
+    "tolerance_from": "Bursts take a little more or less each time.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta aim Cloaking_Device", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 35, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "cloak 0", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "cloak 1", "watch": 10, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}
+    ]
   }],
   "birdburst": [{"version": 1, "about": "A Sovereign fires its phasers for 9 s from astern at a Bird of Prey, aimed at its cloaking device: how much of the rear face is left (the burst of cloakdamage 2, flown three times over).", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 6, "at": "0 0 0", "team": 0, "draws": 1}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 8.0}, "tolerance_from": "Bursts take a little more or less each time.",
     "steps": [
