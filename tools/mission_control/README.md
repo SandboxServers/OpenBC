@@ -30,6 +30,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
 | `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
+| `views` | `view.py` files of views not merged yet | none |
 | `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
 | `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
 
@@ -51,6 +52,106 @@ lines that failed are added when a session saw the run's output. A build made by
 terminal is not listed. What the telemetry store's `builds` table
 holds is shown beside them.
 
+## Progress, level by level
+
+Goal, milestone, area, check, run, step (or file) of its recording: each opens inside the last and
+says what it is. The address holds the path, `#progress/M5/<area>/END-02/<run>/step%203`, so any
+level can be linked to; parts are percent-encoded. Left and right go to the one beside, Esc one out.
+
+The words are those of `docs/validation` at the newest records (`records_refs`): what a status
+means, when a milestone is done, what is known, runs, proofs, rules and when a check changed its
+state. Only the areas have no description there; theirs stand in `evidence.py`. The sentence that
+says why a check stands as it does is put together from those records and judges nothing itself.
+Recordings are found by the names a run gives in its `evidence`; one that is not on this PC is said
+to be missing. Without a sign-in everything down to the run is shown, the recordings are not.
+
+## Adding a view
+
+Put a `view.py` in a folder of your own, `tools/<name>/`. It is found by itself; while it is not
+merged, name its path in the configuration (`"views": [...]`). The server has to be started again
+after a change to Python; static files are read anew each time.
+
+```python
+ID = 'forensics'                                    # small letters; also the first part of the address
+LABEL = 'Forensics'                                 # the tab
+ROUTES = {'/api/forensics/list': lambda query, signed: {...}}   # a dict or list; None: 404
+STATIC = {'/forensics.js': 'static/forensics.js'}   # files of your folder: js, css, svg, png
+```
+
+```js
+addView('forensics', () => html, after);    // after: optional, runs when that html was put in
+```
+
+- `html()` runs with every reading, each 5 s, so it returns a string and nothing more. Fetch your
+  own data once, keep it, then call `draw()`. A canvas or anything alive: leave an empty element in
+  the string and fill it in `after`.
+- To hand: `api(path)`, `esc()` (around everything that is not yours), `panel()`, `row()`, `fold()`,
+  `brief()`, `dur()`, `age()`, `me.signed_in`. No inline scripts and nothing from outside: the
+  page's policy refuses both.
+- `signed` false means anybody on the home network: answer without what recordings, sessions or
+  people say. Paths of this PC, and fields named as in `PRIVATE` of `web.py` (`path`, `note`,
+  `lines`, `said` and others), are taken out of such answers.
+- The telemetry store: the file with its read-only account is named by the environment's
+  `OPENBC_TELEMETRY_STORE`, set from the configuration before views are loaded. Never hand out its content.
+- Heavy sums run on their own and are kept; a route only hands out what is there.
+- Written for people: one plain sentence first, then what is needed to judge it, the rest behind
+  `fold()`. Show what differs, fold what is the same. Say on which build, how old, and "not known".
+
+Addresses to link to, each part percent-encoded:
+
+| What | Address |
+|---|---|
+| a check, its run, a step | `#progress/<milestone>/<area>/<check>/<run>/step%20N`, cut off at any level; `toCheck(id)` makes it |
+| a session | `#sessions/<name>` |
+| a machine | `#fleet/<name>` |
+| a flight, step, ship or shot | `#forensics/<flight>/<step>/<ship or shot>` |
+
+## Who waits for whom, findings, and what changed
+
+The Sessions view draws `waiting for: SESSION: what` of `shared/status/<stream>.md`, one per line, SESSION
+a stream or `owner`. A line in another form is listed, not guessed at. Findings are the files
+`shared/findings/<date>-<session>-<short-name>.md`; one with `taken back:` stays and says why.
+
+"Since you last looked" counts from the end of the last visit: a visit ends when nobody signed in has
+touched the page for half an hour. What was closed, reopened, found, taken back, merged and solved
+is taken from the validation tables' history, the findings and the page's own log.
+
+"Still differs from the original" on the front page is the Forensics view's list: the causes with
+`repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
+gives them, else "nobody named yet".
+
+## Two branches, one function
+
+The Code page names the branches that change the same function, before anybody merges them,
+and the front page lists those in work under "watch" (`clashes.py`). It reads the commits of
+the last three days that are neither in main nor in the newest `work/pr-N`, and tries each
+merge without writing to the repository. "git would merge this without asking" is the case to
+look at: nothing stops it, and the two changes may not fit together.
+
+A change both branches have word for word is no clash, nor is white space or a line end. A
+branch whose code is all in main or the collecting branch already is listed as superseded. Not seen: what is not committed, what
+stands outside every function, and changes in different functions that need each other.
+
+## Telemetry health
+
+`#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
+numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
+before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
+`producer_health`, `producers`, `growth` and `kept_check` once a minute.
+
+## Battles
+
+`#battle`, or `#battle/RUN` for one flight: a flight drawn again from what the server told the store.
+Ships with their shields, beams, torpedoes, who hurt whom, which shield was hit, the server's time for
+a tick, and each player's line. One that is still being flown is followed as it goes, every two seconds.
+
+- The list is asked for every 10 seconds; a flight only when somebody opens it, and one that is over once.
+- "What stands out" is counted from the rows, with its source beside it. Nothing in it is a guess.
+- A ship its player took along on leaving is not counted as lost.
+- The original server's flights show ships, hull and shields. Hits and losses are "not known" there,
+  because its recordings do not tell them yet.
+- Player names need a sign-in.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only
@@ -62,7 +163,7 @@ when asked for by their own address.
 | alarms | that there is one; for sessions, decisions and failing sources without its words | all |
 | decisions | their numbers | the questions, options, answers |
 | tests, machines, campaign | numbers, names of runs and machines, states | also file paths, notes and why something was paused or broke |
-| code, progress | branches, pull requests, checks, differences | the same, with folders |
+| code, progress | branches, pull requests, checks with their evidence and runs | also folders, and the recordings step by step |
 | event log | pull requests and progress | everything |
 | scheduler's report (`/fleet`) | no | yes |
 | any action | no | yes |

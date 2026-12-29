@@ -48,6 +48,15 @@ jobs:
     condition: eq(variables['Agent.OS'], 'Windows_NT')
     displayName: 'Build and test (MSYS2)'
 
+  # The board needs only Python itself, on every system
+  - script: python3 -B tests/test_mission_control.py
+    condition: and(succeeded(), ne(variables['Agent.OS'], 'Windows_NT'))
+    displayName: 'Test mission control'
+
+  - script: python -B tests/test_mission_control.py
+    condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
+    displayName: 'Test mission control (Windows)'
+
   # Stage binaries for publishing
   - task: CopyFiles@2
     inputs:

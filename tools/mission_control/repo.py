@@ -64,12 +64,13 @@ def look(config):
         there = remote.get(b['name'])
         b['tree'] = os.path.basename(trees[b['name']]) if b['name'] in trees else ''
         b['pushed'] = bool(there)
-        # Commits (merges not counted, as below) that this PC alone has.
+        # Commits (merges not counted, as below) that this PC alone has: on no branch of the server,
+        # whatever its name there.
         if there and there['commit'] == b['commit']:
             b['unpushed'] = 0
         else:
             b['unpushed'] = int(run(['git', 'rev-list', '--count', '--no-merges', b['name'], '--not',
-                                     f'origin/{b["name"]}' if there else 'origin/main'], repo))
+                                     '--remotes=origin'], repo))
     return {'local': local, 'trees': trees, 'main': run(['git', 'log', '-1', '--format=%h%x09%ct%x09%s',
                                                           'origin/main'], repo).strip().split('\t')}
 
@@ -79,7 +80,8 @@ def pulls(config):
     repo = config.repo
     fields = 'number,title,state,headRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,' \
              'updatedAt,mergedAt,url,latestReviews'
-    listed = {}                 # all that are open, however many, and some that no longer are
+    # 200 is no limit we could reach: gh wants a number, and a dozen are open at most.
+    listed = {}                 # all that are open, and some that no longer are
     for state, most in (('closed', '15'), ('open', '200')):
         for pr in json.loads(run(['gh', 'pr', 'list', '--state', state, '--limit', most, '--json', fields], repo)):
             listed[pr['number']] = pr
