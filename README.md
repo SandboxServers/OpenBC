@@ -262,6 +262,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 - [PythonEvent Wire Format](docs/wire-formats/pythonevent-wire-format/) -- Factory IDs, event types, subsystem and explosion events
 
 **Modding** (mostly planned, each page says what works today):
+- [Modded games](tools/README.md) -- `tools/mod_data.py` makes the server's data from an installed modded game; not there yet: what a mod's special weapons do beyond their plain damage, maps numbered above 9, and mods with more ship files than the hash check has room for
 - [Getting Started](docs/modding/getting-started.md) -- Overview: TOML config, Lua scripting, C DLL development
 - [DLL Module Guide](docs/modding/dll-module-guide.md) -- Writing C module DLLs, building, replacing stock systems
 - [Lua Scripting Guide](docs/modding/lua-scripting-guide.md) -- Sandbox API reference, examples, resource limits
