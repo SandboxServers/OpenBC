@@ -117,6 +117,52 @@ def test_past_returns():
         s["alpha"]["players"] = "2:Alpha,4:Gamma"
     assert not stock_controls.past_returns(other, [theirs])
 
+    # A new round empties the table: nothing is left to take off, and what is earned
+    # after it is compared as it is.
+    fresh = step("2:0,3:0,4:0 2:0,3:0,4:0 2:0,4:0", "2:Alpha,4:Beta")
+    scored = step("2:1,3:0,4:0 2:0,3:0,4:1 2:1500,4:0", "2:Alpha,4:Beta")
+    original = [step("2:0,3:0,4:0 2:0,3:0,4:0 2:0", "2:Alpha,4:Beta"),
+                step("2:1,3:0,4:0 2:0,3:0,4:1 2:1500", "2:Alpha,4:Beta")]
+    ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + copy.deepcopy([fresh, scored])
+    assert stock_controls.past_returns(ours, [theirs + original])
+    assert [s["alpha"]["scores"] for s in ours[4:]] == [s["alpha"]["scores"] for s in original]
+
+    # A bot's name comes back like any other, and its row is still read past when it is gone
+    def bot(back):
+        return [step("2:0,4:0 2:0,4:1 ", "2:Alpha,4:Gamma"),
+                step("2:0,4:0 2:0,4:1 ", "2:Alpha"),
+                step(back, "2:Alpha,5:Gamma"),
+                step(back, "2:Alpha")]
+
+    original, ours = bot("2:0,4:0,5:0 2:0,4:1,5:0 "), bot("2:0,4:0,5:0 2:0,4:1,5:1 5:0")
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
+    # Damage paid to an earlier number after its player came back goes on with them
+    def paid(tables):
+        return [step(x, "2:Alpha" if x is None else f"2:Alpha,{n}:Beta") for n, x in tables]
+
+    original = paid([(3, "2:0,3:0 2:0,3:1 2:0"), (4, "2:0,3:0,4:0 2:0,3:1,4:0 2:0"),
+                     (4, "2:0,3:0,4:0 2:0,3:1,4:1 2:0,3:400"),
+                     (5, "2:0,3:0,4:0,5:0 2:0,3:1,4:1,5:0 2:0,3:400")])
+    ours = paid([(3, "2:0,3:0 2:0,3:1 2:0"), (4, "2:0,3:0,4:0 2:0,3:1,4:1 2:0"),
+                 (4, "2:0,3:0,4:0 2:0,3:1,4:2 2:0,3:400"),
+                 (5, "2:0,3:0,4:0,5:0 2:0,3:1,4:2,5:2 2:0,3:400,5:400")])
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
+    # One who has left keeps their place in the new round's table, where the original has one
+    def gone(back, table):
+        return [step("2:0,4:0 2:0,4:1 4:0", "2:Alpha,4:Gamma"),
+                step("2:0,4:0 2:0,4:1 4:0", "2:Alpha"),
+                step(back, "2:Alpha,5:Gamma"),
+                step(table, "2:Alpha,6:Gamma")]
+
+    original = gone("2:0,4:0,5:0 2:0,4:1,5:0 4:0", "2:0,4:0,5:0,6:0 2:0,4:0,5:0,6:0 4:0")
+    ours = gone("2:0,4:0,5:0 2:0,4:1,5:1 4:0,5:0", "2:0,4:0,5:0,6:0 2:0,4:0,5:0,6:0 4:0,5:0")
+    assert stock_controls.past_returns(ours, [original])
+    assert ours == original
+
 
 def test_ineligible_repeats():
     """A copy, or a run that would not be judged, confirms nothing."""
