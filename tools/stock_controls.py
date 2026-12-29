@@ -597,6 +597,8 @@ def run(a):
                 sides[words[1].lower()].order(do=words[2], target=words[3] if words[3:]
                                               else "nearest")
                 answer = "ordered"
+            elif words[0] in ("ship", "team") and words[1] == "Beta" and a.other == "bot":
+                answer = "not for a bot"   # it has no menu; the run is not valid
             elif words[0] == "ship":        # ship NAME N: what to take at the next menu
                 sides[words[1].lower()].order(ship=int(words[2]))
                 answer = "ordered"
