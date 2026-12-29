@@ -122,7 +122,8 @@ static void usage(const char *prog)
         "  -p <port>          Listen port (default: 22101)\n"
         "  --bind <address>   Listen on this address of the PC only (default: all of them)\n"
         "  -n <name>          Server name (default: \"OpenBC Server\")\n"
-        "  --password <text>  Ask players for this password (default: none)\n"
+        "  --password <text>  Ask players for this password (default: none).\n"
+        "                     --password=<text> takes one that looks like an option\n"
         "  --banlist <path>   Addresses or host names that may not join, one to a line,\n"
         "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
@@ -234,12 +235,16 @@ static bool options_known(int argc, char **argv)
     const char *names[OPTION_COUNT];
     for (size_t o = 0; o < OPTION_COUNT; o++) names[o] = OPTIONS[o].name;
     for (int i = 1; i < argc; i++) {
+        if (strncmp(argv[i], "--password=", 11) == 0) continue;
         size_t o = 0;
         while (o < OPTION_COUNT && strcmp(argv[i], names[o]) != 0) o++;
         if (o == OPTION_COUNT) {
-            const char *meant = bc_nearest(argv[i], names, OPTION_COUNT);
+            /* Not what follows a '=': that may be a password with its option mistyped. */
+            char word[64];
+            snprintf(word, sizeof(word), "%.*s", (int)strcspn(argv[i], "="), argv[i]);
+            const char *meant = bc_nearest(word, names, OPTION_COUNT);
             fprintf(stderr, "openbc-server: unknown option %s%s%s%s (see --help)\n",
-                    argv[i], meant ? ", did you mean " : "", meant ? meant : "",
+                    word, meant ? ", did you mean " : "", meant ? meant : "",
                     meant ? "?" : "");
             return false;
         }
@@ -248,7 +253,9 @@ static bool options_known(int argc, char **argv)
         for (size_t n = 0; there && n < OPTION_COUNT; n++)
             there = strcmp(argv[i + 1], names[n]) != 0;
         if (!there) {
-            fprintf(stderr, "openbc-server: %s wants a value (see --help)\n", argv[i]);
+            fprintf(stderr, "openbc-server: %s wants a value (see --help)%s\n", argv[i],
+                    strcmp(argv[i], "--password") != 0 ? "" :
+                    "; --password=TEXT takes one that looks like an option");
             return false;
         }
         i++;
@@ -502,6 +509,8 @@ int main(int argc, char **argv)
             map = argv[++i];
         } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
             g_password = argv[++i];
+        } else if (strncmp(argv[i], "--password=", 11) == 0) {
+            g_password = argv[i] + 11;
         } else if (strcmp(argv[i], "--console") == 0) {
             console = true;
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {

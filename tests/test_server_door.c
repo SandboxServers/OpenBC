@@ -845,6 +845,40 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
     ASSERT(refuses("-p 29989 stray", "unknown option stray"));
     ASSERT(refuses("-p 29989 --password", "--password wants a value"));
     ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
+    ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
+    /* Taken as the password, not as the option: the run ends at the bad port after it. */
+    ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --pasword=sesame", "unknown option --pasword, did you mean --password?"));
+    ASSERT(!refuses("-p 29989 --pasword=sesame", "sesame"));
+}
+
+/* Which of the [[modules]] is at fault, and not a line inside a text of several lines. */
+TEST(a_warning_names_the_right_line_of_several_that_look_alike)
+{
+    static const char *const says[] = {
+        "test_door_lines.toml line 1: gamespy wants a section, [gamespy], and is passed over",
+        "line 8: [game].difficulty is not used yet",
+        "line 14: [modules].dll is not of the kind it takes",
+    };
+    FILE *f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("gamespy = false\n[server]\nmotd = \"\"\"\n[game]\ndifficulty = 9\n\"\"\"\n"
+          "[game]\ndifficulty = 2\n"
+          "[[modules]]\nname = \"a\"\ndll = \"a.so\"\n[[modules]]\nname = \"b\"\ndll = 23\n", f);
+    fclose(f);
+    size_t i = 0;
+    while (i < sizeof(says) / sizeof(says[0]) &&
+           refuses("-p 29989 --config test_door_lines.toml --lan-port bad", says[i]))
+        i++;
+    f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[modules]\nname = \"a\"\n", f);
+    fclose(f);
+    bool single = refuses("-p 29989 --config test_door_lines.toml --lan-port bad",
+                          "line 1: [modules] wants [[modules]] sections");
+    remove("test_door_lines.toml");
+    ASSERT_EQ_INT((int)(sizeof(says) / sizeof(says[0])), (int)i);
+    ASSERT(single);
 }
 
 /* Warned about with its line, and passed over. The bad --lan-port ends the run after
@@ -1001,6 +1035,7 @@ TEST_MAIN_BEGIN()
     RUN(settings_at_the_ends_of_their_ranges_are_taken);
     RUN(an_unknown_option_or_one_without_its_value_is_refused);
     RUN(what_the_file_holds_that_is_no_setting_is_named_with_its_line);
+    RUN(a_warning_names_the_right_line_of_several_that_look_alike);
     RUN(gamespy_switched_off_in_the_file_is_off);
     RUN(no_log_file_holds_against_a_file_named_in_server_toml);
     RUN(a_module_hears_of_a_connection_with_the_engines_table);
