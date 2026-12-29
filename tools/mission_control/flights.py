@@ -94,6 +94,13 @@ def rates(ended, now, hours=24):
     return out
 
 
+def kind_of(draw, speed):
+    """drawn, headless or accelerated; '' where nobody said whether it was drawn."""
+    if speed and str(speed) != '1':
+        return 'accelerated'
+    return '' if draw is None else 'drawn' if draw else 'headless'
+
+
 def ended_jobs(jobs):
     """The scheduler's fights that have ended. One called off was not flown, and a campaign session is no fight."""
     return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']
@@ -136,6 +143,7 @@ class Flights:
         self.recordings = Recordings(config)
         self.ends = {}
         self.about = {}
+        self.draws, self.kinds = {}, {}
         self.about_at = 0.0
 
     def scenes(self):
@@ -148,6 +156,27 @@ class Flights:
                         d[k] = re.split(r'(?<=[.:]) ', v.get('about', ''))[0].rstrip(':')
             self.about, self.about_at = d, time.time()
         return self.about
+
+    def drawn(self, jobs):
+        """id -> whether the fight is drawn. status.json does not say it, the scheduler's queue does; that
+        is large, so it is read again only for a job not seen before."""
+        for j in jobs:
+            if j.get('draw') is not None:
+                self.draws[j['id']] = j['draw']
+        if any(j['id'] not in self.draws for j in jobs):
+            queue = read_json(os.path.join(self.config.farm, 'queue.json')) or {}
+            self.draws = {j['id']: self.draws.get(j['id'], ((queue.get(j['id']) or {}).get('job') or {}).get('draw'))
+                          for j in jobs if j['id'] in self.draws or j['id'] in queue}
+        return self.draws
+
+    def kind_of_recording(self, folder):
+        """From the run.json of a fight flown without the scheduler. One from before it said so tells nothing."""
+        if folder not in self.kinds:
+            run = read_json(os.path.join(folder, 'run.json'))
+            if not isinstance(run, dict):
+                return ''
+            self.kinds[folder] = kind_of(not run['no_draw'] if 'no_draw' in run else None, run.get('speed'))
+        return self.kinds[folder]
 
     def look_recordings(self):
         self.ends = self.recordings.look()
@@ -185,6 +214,7 @@ class Flights:
             return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed,
                          'typical': typ.get((scene, server), usual), 'about': about.get(scene, '')}, **more)
 
+        undrawn = read_text(os.path.join(shared, 'undrawn-scenes')).split()
         queues, taken = [], set()
         for p in sorted(ps.values(), key=lambda p: p['since']):
             words = p['cmd'].split()
@@ -211,7 +241,7 @@ class Flights:
                 elif d:
                     jobs.append(job(name, scene, server, 'bad' if d[2] else 'done', d[1]))
                 else:
-                    jobs.append(job(name, scene, server, 'wait'))
+                    jobs.append(job(name, scene, server, 'wait', kind=kind_of(scene not in undrawn, 1)))
             queues.append({'id': f'local-{p["pid"]}', 'where': 'this-pc', 'mark': tag, 'since': p['since'],
                            'lanes': len(labs), 'jobs': jobs,
                            'session': session_of(ps, p, pids, [f['out'] for f in kids], sessions)})
@@ -231,6 +261,7 @@ class Flights:
             slots[kind] = {'limit': number(os.path.join(shared, name)),
                            'taken': sum(keys(i) and pid in ps for i, pid in owners.items())}
         status = (read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
+        draws = self.drawn(status.get('jobs', []))
         queues += self.farm_queues(status, now, job, sessions, sum(k['taken'] for k in slots.values()))
 
         # The scheduler keeps its recordings where its jobs say, often outside the trees: those
@@ -238,12 +269,17 @@ class Flights:
         over = ended_jobs(status.get('jobs', []))
         names = {j['name'] for j in over}
         direct = {d: e for d, e in ends.items() if re.sub(r'-r\d+$', '', os.path.basename(d)) not in names}
-        recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d,
-                   'end': e[0], 'seconds': e[1], 'bad': e[2]} for d, e in direct.items()]
+        recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d, 'end': e[0], 'seconds': e[1], 'bad': e[2],
+                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else ''} for d, e in direct.items()]
         recent += [{'name': j['name'], 'folder': f'on {j.get("machine") or "no machine"}', 'path': '', 'end': j['ended'],
-                    'seconds': j['ended'] - j['started'] if j.get('started') else None, 'bad': j['state'] == 'failed'} for j in over]
+                    'seconds': j['ended'] - j['started'] if j.get('started') else None, 'bad': j['state'] == 'failed',
+                    'kind': kind_of(draws.get(j['id']), j.get('speed'))} for j in over]
+        hour = {}
+        for r in recent:
+            if not r['bad'] and 0 <= now - r['end'] < 3600:          # those the last number of per_hour counts
+                hour[r['kind']] = hour.get(r['kind'], 0) + 1
         return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': sorted(recent, key=lambda r: -r['end'])[:60],
-                'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'on_record': len(recent)}
+                'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour, 'on_record': len(recent)}
 
     def farm_queues(self, status, now, job, sessions, here):
         groups, waits = {}, set()
@@ -267,6 +303,7 @@ class Flights:
                 shown.append(job(j['name'], j['scene'], j['server'], state,
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
                                  machine=j.get('machine') or '', speed=j.get('speed') or 1,
+                                 kind=kind_of(self.draws.get(j['id']), j.get('speed')),
                                  note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
                         'since': min(j.get('submitted') or now for j in jobs), 'lanes': 64, 'jobs': shown})
