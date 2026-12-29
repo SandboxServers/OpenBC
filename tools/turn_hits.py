@@ -8,10 +8,13 @@ held against the way the shooter lay from the ship at that moment as the ship's 
 had it: its place and the way its nose points, from the pilot's log. The difference is how
 far round the hull the server put the shot from where the ship itself had it. It does not
 depend on when a shot was fired, so two servers can be compared over runs that were not in
-step. The ship has to fly level: only its heading is read.
+step. The ship has to fly level: only its heading is read. "late" is the difference in the
+direction of the turn (plus: the shot lands as on a nose that has not come round yet),
+"late s" that in seconds of the turn. The hull is long, so even a still ship is not at 0.
 
 The hits are the original host's own (limits survey=5, server.log) or ours (the debug
-lines of server.log, timed by the first ship of server.tsv).
+lines of server.log). Our log counts from its start; it is set on the PC's clock by the
+moments the shooter's game pressed fire and the server logged the StartFiring.
 """
 import argparse
 import bisect
@@ -23,7 +26,7 @@ import sys
 
 OURS = re.compile(r"\[(\d+):(\d+):([\d.]+)\] \[DEBUG\] \[combat\] (\w+) at (\S+) (\S+) (\S+) ")
 TARGET = re.compile(r"\[combat\] (\w+) counts: \S+ -> (\S+),")
-READY = re.compile(r"\[(\d+):(\d+):([\d.]+)\] .*ship initialized")
+FIRING = re.compile(r"\[(\d+):(\d+):([\d.]+)\] .* opcode=0x07 \(StartFiring\)")
 FACES = ("ahead", "right", "astern", "left")
 GAP = 0.5       # seconds; further apart, two rows do not say which way a ship faced
 
@@ -50,33 +53,48 @@ def stock_hits(run, target):
                 yield float(field[1]), "phaser" if field[5] == "0" else "torpedo", x, y
 
 
-def our_hits(run, target):
-    def seconds(match):
-        return int(match[1]) * 3600 + int(match[2]) * 60 + float(match[3])
+def our_zero(run, shooter):
+    """The PC's time at our log's 0, or None."""
+    with open(os.path.join(run, shooter.lower() + ".log"), encoding="latin-1") as f:
+        pressed = [float(x[1]) for x in (line.rstrip("\n").split("\t") for line in f)
+                   if len(x) > 4 and x[2] == "act" and x[3] == "fire primary 1"]
+    with open(os.path.join(run, "server.log"), encoding="utf-8", errors="replace") as f:
+        logged = [seconds(m) for m in map(FIRING.search, f) if m]
+    if not pressed or len(pressed) != len(logged):
+        return None
+    return middle([p - q for p, q in zip(pressed, logged)])
 
-    zero = None
-    with open(os.path.join(run, "server.tsv"), encoding="utf-8") as f:
-        for line in f:
-            field = line.split("\t")
-            if len(field) > 2 and field[2] == "spawn":
-                first = int(field[0]) / 1000.0
-                break
-        else:
-            return
+
+def seconds(match):
+    return int(match[1]) * 3600 + int(match[2]) * 60 + float(match[3])
+
+
+def our_hits(run, target, shooter):
+    zero = our_zero(run, shooter)
+    if zero is None:
+        return
     who = None
     with open(os.path.join(run, "server.log"), encoding="utf-8", errors="replace") as f:
         for line in f:
-            if zero is None and (m := READY.search(line)):
-                zero = first - seconds(m)
             if m := TARGET.search(line):
                 who = m[2]
-            elif zero is not None and who == target and (m := OURS.search(line)):
+            elif who == target and (m := OURS.search(line)):
                 yield (zero + seconds(m), "phaser" if m[4] == "phasers" else "torpedo",
                        float(m[5]), float(m[6]))
 
 
+def turning(poses_, times, i):
+    """Degrees a second clockwise (towards the right) over the second before row i."""
+    j = max(bisect.bisect_left(times, times[i] - 1.0) - 1, 0)
+    if times[i] - times[j] < 0.5:
+        return 0.0
+    a, b = (math.degrees(math.atan2(p[3], p[4])) for p in (poses_[j], poses_[i]))
+    return ((b - a + 180.0) % 360.0 - 180.0) / (times[i] - times[j])
+
+
 def judge(run, target, shooter):
-    """[(weapon, degrees round, face hit, face by the ship's own pose)] of one run."""
+    """[(weapon, degrees round, face hit, face by the ship's own pose, degrees late,
+    seconds late)] of one run. The last two are None where the ship was not turning."""
     mine = poses(os.path.join(run, target.lower() + ".log"), target)
     theirs = poses(os.path.join(run, shooter.lower() + ".log"), shooter)
     if not mine or not theirs:
@@ -84,7 +102,8 @@ def judge(run, target, shooter):
     ours = "-ours" in os.path.basename(run.rstrip("/\\"))
     times, other = [p[0] for p in mine], [p[0] for p in theirs]
     out = []
-    for t, weapon, x, y in (our_hits if ours else stock_hits)(run, target):
+    for t, weapon, x, y in (our_hits(run, target, shooter) if ours
+                            else stock_hits(run, target)):
         i = bisect.bisect_right(times, t)
         if i == 0 or i == len(times) or times[i] - times[i - 1] > GAP:
             continue
@@ -100,8 +119,11 @@ def judge(run, target, shooter):
         true = math.degrees(math.atan2(dx * hy - dy * hx, dx * hx + dy * hy))
         hit = math.degrees(math.atan2(x, y))
         round_ = (hit - true + 180.0) % 360.0 - 180.0
+        rate = turning(mine, times, i)
+        late = round_ * math.copysign(1.0, rate) if abs(rate) > 5.0 else None
         out.append((weapon, round_, int(((hit + 45.0) % 360.0) // 90),
-                    int(((true + 45.0) % 360.0) // 90)))
+                    int(((true + 45.0) % 360.0) // 90), late,
+                    None if late is None else late / abs(rate)))
     return out
 
 
@@ -118,8 +140,8 @@ def main():
     ap.add_argument("--from", dest="shooter", default="Alpha")
     a = ap.parse_args()
     pooled = collections.defaultdict(list)
-    print("%-44s %-8s %5s %8s %8s %s" % ("run", "weapon", "hits", "round", "|round|",
-                                         "same face"))
+    print("%-44s %-8s %5s %8s %8s %8s %s" % ("run", "weapon", "hits", "late", "late s",
+                                             "|round|", "same face"))
     for run in a.run:
         hits = judge(run.rstrip("/\\"), a.target, a.shooter)
         name = os.path.basename(run.rstrip("/\\"))
@@ -135,15 +157,16 @@ def main():
     for (server, weapon), hits in sorted(pooled.items()):
         row(server, weapon, hits)
         counts = collections.Counter(FACES[h[2]] for h in hits)
-        print("%54s %s" % ("faces hit:", "  ".join("%s %d%%" % (n, 100 * counts[n] / len(hits))
+        print("%63s %s" % ("faces hit:", "  ".join("%s %d%%" % (n, 100 * counts[n] / len(hits))
                                                    for n in FACES)))
     return 0
 
 
 def row(name, weapon, hits):
-    """round: the median way round, signed; |round|: the median size of it."""
-    print("%-44s %-8s %5d %8.1f %8.1f %8.0f%%" % (
-        name, weapon, len(hits), middle([h[1] for h in hits]),
+    late = [h[4] for h in hits if h[4] is not None]
+    print("%-44s %-8s %5d %8s %8s %8.1f %8.0f%%" % (
+        name, weapon, len(hits), "%.1f" % middle(late) if late else "-",
+        "%.1f" % middle([h[5] for h in hits if h[5] is not None]) if late else "-",
         middle([abs(h[1]) for h in hits]),
         100.0 * sum(h[2] == h[3] for h in hits) / len(hits)))
 

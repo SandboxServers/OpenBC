@@ -398,14 +398,17 @@ the other, while a standing Sovereign holds low phasers and then torpedoes on it
 shooter lay from the ship by the ship's own pose. The difference in the direction of the
 turn, in seconds of the turn:
 
-| 40 to 90 ms late each way, not drawn, 3 runs a server | Original | OpenBC |
-|---|---|---|
-| Phaser hits | 277 | 260 |
-| Lands on the nose of so long ago (median) | 4.1 s | 4.2 s |
-| On the face the ship's own pose gives | 31% | 27% |
-| Torpedo hits, and the same | 15, 4.1 s | 17, 4.3 s |
+| 3 runs a server | Drawn, no delay: original | OpenBC | Not drawn, 40 to 90 ms late each way: original | OpenBC |
+|---|---|---|---|---|
+| Phaser hits | 273 | 259 | 277 | 260 |
+| Lands on the nose of so long ago (median) | 3.9 s | 4.0 s | 4.1 s | 4.1 s |
+| On the face the ship's own pose gives | 33% | 32% | 31% | 30% |
+| Torpedo hits, and the same | 15, 4.0 s | 16, 4.3 s | 15, 4.1 s | 17, 4.2 s |
 
-A shot at a hard-turning ship lands about 66 degrees round the hull from where the ship
+A shot at a hard-turning ship lands about 65 degrees round the hull from where the ship
 itself has it, on both servers alike: the host's copy turns that late. On still ships the
-same measure gives 2.8 degrees on both. The drawn flights on a normal line are not flown
-yet, and an undrawn result counts once they agree.
+same measure gives 2.8 degrees on both.
+
+Our log counts from its start, so its hits are put on the PC's clock by the moment the
+shooter pressed fire and the server logged the StartFiring. The first ship's row in the
+track, used at first, is up to 0.2 s late and made ours look that much later.
