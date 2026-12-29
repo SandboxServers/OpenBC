@@ -14,6 +14,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 STATE = os.path.join(os.path.expanduser('~'), '.openbc', 'evidence')
 MADE = os.path.join(STATE, 'view.json')
 SPREAD = os.path.join(STATE, 'scatter.json')    # how much the original varies
+TRIED = os.path.join(STATE, 'tried.json')       # what was tried, and the machines
 ID = 'holds'
 LABEL = 'Still true?'
 STATIC = {'/holds.js': 'static/holds.js'}
@@ -44,9 +45,13 @@ def _make(next_ref):
         os.makedirs(STATE, exist_ok=True)
         done = subprocess.run(command, capture_output=True, text=True, timeout=1800, creationflags=LOW, cwd=ROOT)
         _state['failed'] = None if done.returncode == 0 else (done.stderr.strip().splitlines() or ['failed'])[-1]
-        if done.returncode == 0 and _age(SPREAD) > 6 * 3600:    # thousands of recordings: four times a day
-            done = subprocess.run([sys.executable, '-B', HERE, 'scatter', '--records', next_ref, '--json', SPREAD],
-                                  capture_output=True, text=True, timeout=3600, creationflags=LOW, cwd=ROOT)
+        # thousands of recordings are read for these: not as often
+        for what, path, hours in (('tried', TRIED, 1), ('scatter', SPREAD, 6)):
+            if _age(path) < hours * 3600:
+                continue
+            done = subprocess.run([sys.executable, '-B', HERE, what, '--records', next_ref, '--target', next_ref,
+                                   '--json', path], capture_output=True, text=True, timeout=3600,
+                                  creationflags=LOW, cwd=ROOT)
             if done.returncode:
                 _state['failed'] = (done.stderr.strip().splitlines() or ['failed'])[-1]
     except (OSError, subprocess.SubprocessError) as error:
@@ -77,7 +82,7 @@ def _read(path):
 def _stale(refs, next_ref):
     """Whether the kept report is old, or was made of other commits than the branches
     name now."""
-    if _age(MADE) > 3600 or _age(SPREAD) > 6 * 3600:
+    if _age(MADE) > 3600 or _age(SPREAD) > 6 * 3600 or _age(TRIED) > 3600:
         return True
     try:
         with open(MADE, encoding='utf-8') as f:
@@ -105,7 +110,7 @@ def _keep_fresh():
 
 def answer(query, signed):
     _keep_fresh()
-    return {'report': _read(MADE), 'spread': _read(SPREAD), 'making': _state['running'],
+    return {'report': _read(MADE), 'spread': _read(SPREAD), 'tried': _read(TRIED), 'making': _state['running'],
             'failed': _state['failed'] if signed else bool(_state['failed'])}
 
 

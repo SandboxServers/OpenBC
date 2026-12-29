@@ -35,6 +35,16 @@ original's runs at another speed, undrawn or drawn, with a bot, on another machi
 not see a shift inside the original's spread, mixes nothing across pilots, and gives no
 verdict: that is `group_judge.py`.
 
+## What was tried, and what the flying brought
+
+    python tools/evidence tried [--target REF] [--json FILE]
+
+Ships, weapons fired, maps, modes, numbers of players and links, tried on both servers, on
+one, or never, from the scene each recording names; long sessions are not counted yet. Per
+machine: flights, failures, second tries, verdicts against several originals and runs the
+records name. A machine's passport is the farm's trust file with what has changed in the
+pilot and the clock since, and how its first tries went.
+
 ## How far to trust it
 
 - A change is a function body, a macro or a value that differs between the two builds

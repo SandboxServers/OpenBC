@@ -4,6 +4,7 @@
     python tools/evidence renew --target REF --json JOBS       what to fly after a merge
     python tools/evidence judge --json JOBS FOLDER             judge the runs that came back
     python tools/evidence scatter [--json FILE]                how much the original varies by itself
+    python tools/evidence tried [--json FILE]                  what was tried, useful work, machines' trust
 """
 import argparse
 import collections
@@ -14,11 +15,13 @@ import time
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')]
 
+import atlas        # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew as rounds      # noqa: E402
 import scatter      # noqa: E402
 import verdicts     # noqa: E402
+import work         # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
@@ -40,7 +43,7 @@ def on_disk(entry):
 def main(argv=None):
     p = argparse.ArgumentParser(prog='evidence', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['holds', 'renew', 'judge', 'scatter'])
+    p.add_argument('what', choices=['holds', 'renew', 'judge', 'scatter', 'tried'])
     p.add_argument('checks', nargs='*', help='holds: only these; judge: the folder of the runs that came back')
     p.add_argument('--target', default='origin/main')
     p.add_argument('--records', help='the commit whose records are read; else the files here')
@@ -49,6 +52,7 @@ def main(argv=None):
                    help='a folder that holds recordings (fights-*), more than once for more; by default\n'
                         'build-win of OBC-wt-lab beside this tree and B:/openbc')
     p.add_argument('--state', default=os.path.join(os.path.expanduser('~'), '.openbc', 'evidence'))
+    p.add_argument('--farm', default='B:/openbc/farm/scheduler', help="the scheduler's folder")
     p.add_argument('--json', help='holds: the report; renew: the job file; judge: the job file to judge')
     p.add_argument('--shared', default=os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win', 'shared'),
                    help="the sessions' shared folder: scene lists and renewals.tsv")
@@ -63,6 +67,26 @@ def main(argv=None):
             return next((os.path.join(x, name) for x in labs if os.path.isdir(os.path.join(x, name))), name)
         for line in rounds.judge_runs(a.json, a.checks[0], table, lab_of):
             print(line['verdict'], line['scene'], line['ours'])
+        return
+    if a.what == 'tried':
+        ref = git.commit(a.target)
+        out = {'made': time.time(), 'atlas': atlas.atlas(git, ref, recorded),
+               'work': work.report(git, ref, a.farm, records.runs, rounds.read_table(table))}
+        if a.json:
+            with open(a.json + '.new', 'w', encoding='utf-8') as f:
+                json.dump(out, f)
+            os.replace(a.json + '.new', a.json)
+        for d in out['atlas']['dimensions']:
+            never = [r['value'] for r in d['rows'] if not r['stock'] and not r['ours']]
+            alone = [f"{r['value']} ({'original' if r['stock'] else 'ours'} only)" for r in d['rows']
+                     if bool(r['stock']) != bool(r['ours'])]
+            print(f"{d['dimension']}: {d['both']} on both, {d['one']} on one, {d['never']} never. "
+                  f"Never: {', '.join(never)[:300]}. One: {', '.join(alone)[:300]}")
+        for m in out['work']['day']:
+            print(m)
+        for p_ in out['work']['passports']:
+            print(p_['machine'], p_['kind'], 'good' if p_['good'] else 'NOT', p_['at once'], len(p_['changes since']),
+                  'changes since;', p_['first tries failed since'], 'of', p_['flights since'], 'failed first')
         return
     if a.what == 'scatter':
         builds = history.Builds(git, [r['openbc_build'] for r in records.runs] + recorded.all_labels())

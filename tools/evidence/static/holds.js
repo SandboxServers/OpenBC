@@ -61,6 +61,30 @@ function holdsSpread(spread) {
     <p class="faint">Worked out ${age(spread.made)} ago from recordings on this PC.</p>`;
 }
 
+// What was tried at all.
+function holdsAtlas(t) {
+  if (!t) return '<p class="quiet">Not worked out yet.</p>';
+  const d = Object.fromEntries(t.atlas.dimensions.map(x => [x.dimension, x]));
+  const never = x => x.rows.filter(r => !r.stock && !r.ours).map(r => r.value);
+  return `<p style="font-size:15px">${d.ship.never ? `<b class="bad">${d.ship.never}</b> of ${d.ship.rows.length} ships have never been flown in a lab scene` : 'Every ship has been flown in a lab scene'}${never(d.players).length ? `, and no scene has had more than ${Math.max(...d.players.rows.filter(r => r.stock || r.ours).map(r => +r.value))} players` : ''}.</p>
+    <p class="dim">Long sessions and recordings without a scene are not counted.</p>
+    ${t.atlas.dimensions.map(x => `<details data-k="holds:tried:${x.dimension}"><summary>${esc(x.dimension)} <span class="faint">${x.open ? `${x.rows.length} tried` : `${x.both} on both, ${x.one} on one, ${x.never} never`}</span></summary>
+      <div class="scroll"><table><thead><tr><th></th><th>runs on the original</th><th>on ours</th></tr></thead><tbody>${x.rows.map(r => `<tr><td>${!r.stock && !r.ours ? '<span class="bad">▲ </span>' : ''}${esc(r.value)}</td><td class="num">${r.stock || '–'}</td><td class="num">${r.ours || '–'}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}`;
+}
+
+// Useful work, and what each machine is trusted for.
+function holdsMachines(t) {
+  if (!t) return '<p class="quiet">Not worked out yet.</p>';
+  const w = t.work, sum = k => w.day.reduce((n, m) => n + m[k], 0);
+  const table = rows => `<div class="scroll"><table><thead><tr><th>machine</th><th>flights</th><th>failed</th><th>needed another try</th><th>matched / different against several originals</th><th>named in the records</th></tr></thead><tbody>${rows.map(m => `<tr><td>${esc(m.machine)}</td><td class="num">${m.flights} <span class="faint">in ${m.hours} h</span></td><td class="num">${m.failed || '–'}</td><td class="num">${m['needed another try'] || '–'}</td><td class="num">${m['pairs settled'] ? `${m['pairs settled'] - m['pairs different']} / ${m['pairs different']}` : '–'}</td><td class="num">${m['in the records'] || '–'}</td></tr>`).join('')}</tbody></table></div>`;
+  const pass = w.passports.map(p => `<tr><td>${esc(p.machine)}</td><td>${p.kind === 'drawn' ? 'drawn' : p.kind + 'x'}</td><td>${p.good ? '<span class="good">✓ trusted</span>' : '<span class="bad">▲ not</span>'}${p['at once'] ? ` <span class="faint">${p['at once']} at once</span>` : ''}</td><td>${age(p.when)} ago <span class="faint">${esc(p.by)}</span></td>
+    <td class="num">${p['first tries failed since']} of ${p['flights since']}</td><td>${p['changes since'].length ? `<details data-k="holds:pass:${p.machine}${p.kind}"><summary class="warn">${p['changes since'].length} changes</summary>${p['changes since'].map(c => `<p class="faint">${esc(c)}</p>`).join('')}</details>` : '<span class="faint">none</span>'}</td></tr>`).join('');
+  return `<p style="font-size:15px">In the last day ${sum('flights')} flights, ${sum('failed')} failed; <b>${sum('in the records')}</b> of them are named as proof of a result.</p>
+    <details data-k="holds:work"><summary class="dim">By machine, the last day</summary>${table(w.day)}</details>
+    <details data-k="holds:workall"><summary class="dim">By machine, since ${age(w.since)} ago</summary>${table(w.all)}</details>
+    <details data-k="holds:passports"><summary class="dim">What each machine is trusted for, and what has changed since</summary><div class="scroll"><table><thead><tr><th>machine</th><th>speed</th><th>trust</th><th>found</th><th>first tries failed since</th><th>pilot or clock changes since</th></tr></thead><tbody>${pass}</tbody></table></div></details>`;
+}
+
 function holdsPage() {
   holdsFetch();
   const d = holdsData, r = d && d.report;
@@ -105,7 +129,7 @@ function holdsPage() {
     <p>Which function belongs to which area is a map written by hand (tools/evidence/areas.py), not a measurement. It errs towards “changed”. A change in common code (the dispatcher, the transport, joining) is shown as “only common code changed” and does not count as old.</p></details>`;
 
   return `<div class="col">${panel('', 'Still true?', null, `<p style="margin-bottom:8px">${pick}</p>${top}${about}`)}
-    ${panel('', 'What would renew them', null, renew)}${panel('', 'What made them old', null, why)}${panel('', 'Is it more than the original varies by itself?', null, holdsSpread(d.spread))}${panel('', 'Every result', null, list)}</div>`;
+    ${panel('', 'What would renew them', null, renew)}${panel('', 'What made them old', null, why)}${panel('', 'Is it more than the original varies by itself?', null, holdsSpread(d.spread))}${panel('', 'What has been tried', null, holdsAtlas(d.tried))}${panel('', 'What the flying brought', null, holdsMachines(d.tried))}${panel('', 'Every result', null, list)}</div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-holds]');
