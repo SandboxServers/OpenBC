@@ -217,6 +217,7 @@ class Side:
         self.joins = collections.Counter()
         self.order = collections.Counter()
         self.runs = collections.defaultdict(set)
+        self.delivered = collections.defaultdict(set)   # runs the server sent the kind in
         self.files = 0
 
     def seen(self, key, run):
@@ -379,6 +380,7 @@ def audit(side, run, messages, bots=frozenset()):
         if way != "S>C" or body[0] == STATE:
             continue
         key = key_of(body)
+        side.delivered[key].add(run)
         if i not in taken:
             side.seen(key, run)
             side.lengths["own", key][len(body)] += 1
