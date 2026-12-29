@@ -95,7 +95,7 @@ static bool loads_with_sensors(const char *sensors)
     fprintf(f, "{\"name\":\"t\",\"nebulae\":[{\"spheres\":[[0,0,0,10]]%s%s}]}",
             sensors ? ",\"sensors\":" : "", sensors ? sensors : "");
     fclose(f);
-    const bool ok = bc_world_load(&g_world, "test_map_data", 1);
+    const bool ok = bc_world_load(&g_world, "test_map_data", 1, &g_damaged);
     remove("test_map_data/maps/system-1.json");
     return ok;
 }
