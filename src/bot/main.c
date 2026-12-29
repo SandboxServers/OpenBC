@@ -420,9 +420,17 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
+    /* A place given or found may be where a station is, which in a new round is not
+     * where it was. */
+    bot_obstacle_t there[RC_MAX_SHIPS];
+    int ships = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present)
+            there[ships++] = as_obstacle(b, &b->world.ships[i], now);
+    bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
-                  b->start);
+                  start);
     if (g_team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);

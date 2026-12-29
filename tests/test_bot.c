@@ -1543,6 +1543,8 @@ static bc_test_client_t g_ann;
 static rc_world_t       g_world;
 static bool g_srv_up, g_ann_up;
 
+static const char *g_bot_pos = "30,0,0";    /* where the next bot is told to appear */
+
 static bool bot_start(const char *behavior, int seconds)
 {
     char host[32], duration[16];
@@ -1553,8 +1555,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv --pos %s",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag(), g_bot_pos);
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -1571,7 +1573,7 @@ static bool bot_start(const char *behavior, int seconds)
               "--name", "Rammy", "--behavior", behavior, "--duration", duration,
               "--respawn", "2",
               "--game-dir", TB_GAME_DIR,
-              "--track", track, (char *)NULL);
+              "--track", track, "--pos", g_bot_pos, (char *)NULL);
         _exit(1);
     }
     bc_test_watch_child(pid);
@@ -2301,6 +2303,59 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
     ASSERT(bc_ship_sensor_range(&s->st, s->cls) < whole);
 }
 
+/* In a new round a station is somewhere else, and may be where a bot was told to
+ * appear: it died of that again and again, all round. */
+TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
+{
+    bool failed = false;
+    const i32 bot_ship = bc_make_ship_id(1);
+    char place[96];
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    g_srv_up = g_ann_up = false;
+    memset(&g_bot, 0, sizeof(g_bot));
+    g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 0,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    {
+        const rc_ship_t *base = NULL;
+        for (int tries = 0; !base && tries < 250; tries++) {
+            pump(20);
+            for (int i = 0; i < RC_MAX_SHIPS; i++)
+                if (g_world.ships[i].present && g_world.ships[i].species == 30)
+                    base = &g_world.ships[i];
+        }
+        CHECK(base != NULL);
+        snprintf(place, sizeof(place), "%.0f,%.0f,%.0f", (double)base->pos[0],
+                 (double)base->pos[1], (double)base->pos[2]);
+        g_bot_pos = place;
+        /* Health is told to players with a ship. Not the first of Ann's numbers: the
+         * starbase has that one. */
+        CHECK(ann_spawns(bc_make_ship_id(0) + 0x80, base->pos[0] + 250.0f));
+        CHECK(bot_start("idle", 30));
+        WITHIN(TB_JOIN_MS, rc_find_ship(&g_world, bot_ship) != NULL);
+        pump(5000);
+        const rc_ship_t *s = rc_find_ship(&g_world, bot_ship);
+        CHECK(s != NULL && !s->exploding);
+        WITHIN(TB_WAIT_MS, health(bot_ship) == 255);
+        CHECK(hypotf(hypotf(s->pos[0] - base->pos[0], s->pos[1] - base->pos[1]),
+                     s->pos[2] - base->pos[2]) > 20.0f);
+    }
+
+cleanup:
+    g_bot_pos = "30,0,0";
+    g_test_server_mission = NULL;
+    test_server_stop(&g_bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
 TEST_MAIN_BEGIN()
     RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(every_manoeuvre_begun_is_told_once);
@@ -2327,6 +2382,7 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);

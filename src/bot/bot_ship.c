@@ -267,6 +267,47 @@ static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
     return bc_vec3_sub(o->pos, s->st.pos);
 }
 
+#define START_ROOM  5.0f        /* between a new ship and what it appears beside */
+#define START_STEP  4.0f        /* of the search outward from a station */
+
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count)
+{
+    for (int i = 0; i < count; i++) {
+        const bot_obstacle_t *o = &others[i];
+        if (!o->cls || o->cls->max_speed > 0.0f || !o->cls->hull.known) continue;
+        bc_vec3_t off = bc_vec3_sub(start, o->pos);
+        f32 at = bc_vec3_len(off);
+        bc_vec3_t out = at > 0.01f ? bc_vec3_scale(off, 1.0f / at)
+                                   : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        /* From beyond all of the hull inward: a hull has hollows, and a place in one
+         * is clear of it without being a way out. */
+        f32 clear = bot_hull_reach(o->cls) + reach + START_ROOM, t = clear;
+        bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+        bool moved = false;
+        while (t > at) {
+            f32 next = fmaxf(t - START_STEP, at);
+            bc_vec3_t point;
+            if (bc_hull_nearest(&its, bc_vec3_add(o->pos, bc_vec3_scale(out, next)),
+                                &point) < reach + START_ROOM) {
+                moved = true;
+                break;
+            }
+            t = next;
+        }
+        if (!moved) continue;
+        for (int j = 0; j < count; j++) {
+            bc_vec3_t place = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+            if (j == i || bc_vec3_dist(place, others[j].pos) >=
+                          reach + others[j].radius + START_ROOM) continue;
+            t += reach + others[j].radius + START_ROOM;
+            j = -1;                     /* from there, past all of them again */
+        }
+        start = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+    }
+    return start;
+}
+
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
 {
     bool was = s->dodging;
