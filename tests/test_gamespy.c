@@ -376,7 +376,7 @@ TEST(player_names_covers_all_slots)
  * Integration tests: server responds to GameSpy queries
  * ====================================================================== */
 
-#define GS_PORT      29877
+#define GS_PORT      29830
 #define GS_TIMEOUT   2000  /* ms */
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 
