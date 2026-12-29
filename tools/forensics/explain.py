@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 
 STORE = os.environ.get("OPENBC_TELEMETRY_STORE")     # no default: it is this PC's own
-EVENTS = ("fire.decision", "phaser.damage", "ship.lost", "player.refused", "repair.queue")
+EVENTS = ("fire.decision", "phaser.damage", "ship.lost", "player.refused", "repair.queue", "player.leave")
 NAME = re.compile(r"[A-Za-z0-9._ -]{1,100}")
 MOST = 20000
 
@@ -146,10 +146,40 @@ def merged(rows):
             line["text"] = (f"{name[0].upper() + name[1:]}: put on the repair list "
                             f"{line['added']} time{'s' * (line['added'] != 1)}, left it "
                             f"{line['left']}{now}.")
+        elif row.get("left"):
+            line["text"] = f"The {s.get('class', 'ship')} left the game with its player."
         else:
             line["text"] = sentence(event, n, s)
     return [{k: line[k] for k in ("from", "to", "times", "text", "detail")}
             for line in lines.values()]
+
+
+def gone_with_player(rows):
+    """Every ship goes when its player leaves: no loss. Said in the row, or for a build
+    that does not say, by the player leaving at the same moment."""
+    left = [(r["slot"], r["time"]) for r in rows if r["event"] == "player.leave"]
+    for row in rows:
+        if row["event"] == "ship.lost" and (
+                row["s"].get("why") == "player left"
+                or not row["s"].get("why") and any(
+                    slot == row["slot"] and abs(time - row["time"]) < 1 for slot, time in left)):
+            row["left"] = True
+    return [r for r in rows if r["event"] != "player.leave"]
+
+
+def summed(rows):
+    """What a player's closed fold says about itself."""
+    counts = collections.Counter()
+    for row in rows:
+        if row["event"] == "fire.decision":
+            counts["refusal"] += not row["n"].get("may")
+        elif row["event"] == "repair.queue":
+            counts["repair"] += row["s"].get("why") == "added"
+        elif row["event"] == "ship.lost":
+            counts["ship lost"] += not row.get("left")
+    plural = {"ship lost": "ships lost"}
+    return ", ".join(f"{n} {word if n == 1 else plural.get(word, word + 's')}"
+                     for word, n in counts.items() if n)
 
 
 def stood_out(players):
@@ -160,7 +190,7 @@ def stood_out(players):
         for row in rows:
             if row["event"] == "fire.decision" and not row["n"].get("may"):
                 no[row["s"].get("why", "?")] += 1
-            elif row["event"] == "ship.lost":
+            elif row["event"] == "ship.lost" and not row.get("left"):
                 out.append(f"Player {player}'s {row['s'].get('class', 'ship')} was lost: "
                            f"{row['s'].get('why', 'no reason told')}.")
             elif row["event"] == "player.refused":
@@ -170,7 +200,7 @@ def stood_out(players):
             refusals.append((sum(no.values()), player, BECAUSE.get(why, why)))
     first = [f"Player {player}'s weapons turned to “may not fire” {count} times, mostly because "
              f"{why}." for count, player, why in sorted(refusals, reverse=True)[:2]]
-    return first + out[:3] + (["There are more losses or refusals below."]
+    return first + out[:3] + ([f"{len(out) - 3} more like these are in the folds below."]
                               if len(out) > 3 else [])
 
 
@@ -185,15 +215,17 @@ def explain(run, query=ask):
                  + "') AND NOT (event = 'repair.queue' AND s['why'] = 'on the list') AND NOT "
                  "(event = 'phaser.damage' AND s['why'] = 'reached') ORDER BY ts, seq LIMIT "
                  + str(MOST), run=run)
+    cut = rows[-1]["time"] if rows and len(rows) >= MOST else None
     players = {}
-    for row in rows:
+    for row in gone_with_player(rows):
         players.setdefault(row["slot"], []).append(row)
     out = []
     for player, own in sorted(players.items()):
         kinds = {}
         for row in own:
-            kinds.setdefault(KINDS[row["event"]], []).append(row)
-        out.append({"player": player, "kinds": [
+            kind = "Left the game" if row.get("left") else KINDS[row["event"]]
+            kinds.setdefault(kind, []).append(row)
+        out.append({"player": player, "summed": summed(own), "kinds": [
             {"kind": kind, "lines": merged(of)} for kind, of in sorted(kinds.items())]})
     return {"run": run, "lead": stood_out(players), "players": out,
-            "until": rows[-1]["time"] if rows and len(rows) >= MOST else None}
+            "until": cut}

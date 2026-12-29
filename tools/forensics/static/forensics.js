@@ -100,7 +100,7 @@
       d.runs.map(r => `<div class="row"><a class="grow one" href="#forensics/explain/${encodeURIComponent(r.run)}">${esc(r.run || '(no name)')}</a><span class="faint">${esc(r.began.slice(0, 16))} UTC</span></div>`).join(''));
     if (!d.players.length) return panel('', esc(run), null, back + '<p>This flight told no decisions.</p>');
     const line = l => `<div class="row"><span class="faint">${l.from.toFixed(0)}${l.to - l.from >= 1 ? '–' + l.to.toFixed(0) : ''} s${l.times > 1 ? ' · ' + l.times + '×' : ''}</span><span class="grow" title="${esc(l.detail)}">${esc(l.text)}</span></div>`;
-    const players = d.players.map(p => det(`fx-why:${run}:${p.player}`, 'fold', p.player < 0 ? 'The server' : `Player ${p.player}`,
+    const players = d.players.map(p => det(`fx-why:${run}:${p.player}`, 'fold', (p.player < 0 ? 'The server' : `Player ${p.player}`) + (p.summed ? ` <span class="dim">${esc(p.summed)}</span>` : ''),
       p.kinds.map(k => det(`fx-why:${run}:${p.player}:${k.kind}`, 'fold', `${esc(k.kind)} <span class="dim">${k.lines.length}</span>`, k.lines.map(line).join(''))).join(''))).join('');
     return panel('', esc(run), null, back +
       (d.until !== null ? `<p><b>Only up to ${d.until.toFixed(0)} s is shown; the flight has more.</b></p>` : '') +

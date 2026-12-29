@@ -192,6 +192,17 @@ class Page(unittest.TestCase):
         self.assertIsNone(explain.explain("x'; DROP", lambda *a, **k: self.fail()))
         self.assertEqual(list(view.why({"run": "a-run"}, False)), ["error"])
 
+    def test_a_ship_that_goes_with_its_player_is_no_loss(self):
+        def row(event, s):
+            return {"event": event, "time": 9.0, "slot": 1, "n": {}, "s": s}
+        for rows in ([row("ship.lost", {"why": "player left", "class": "Galaxy"})],
+                     [row("ship.lost", {"class": "Galaxy"}), row("player.leave", {})]):
+            found = explain.explain("a-run", lambda *a, **k: rows)
+            self.assertEqual((found["lead"], found["players"][0]["summed"]), ([], ""))
+            self.assertEqual(found["players"][0]["kinds"][0]["kind"], "Left the game")
+        found = explain.explain("a-run", lambda *a, **k: [row("ship.lost", {"class": "Galaxy"})])
+        self.assertEqual(found["players"][0]["summed"], "1 ship lost")
+
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)
         self.assertEqual(list(said), ["error"])
