@@ -2296,6 +2296,9 @@ def main():
     if not slow_link.possible(a.lose / 100, a.burst):
         ap.error("so much loss cannot come in runs that short: a longer --burst")
     a.scene = a.scene or "controls"
+    clashes = scenes.shared_addresses(scenes.SCENES[a.scene][-1])
+    if clashes:
+        ap.error(f"scene {a.scene}: two on one address: " + "; ".join(sorted(set(clashes))))
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
         if other or a.minimize:
