@@ -5,6 +5,7 @@
 
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
+#include "shared/telemetry/zstd/zstd.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -15,6 +16,9 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#  include <sys/statvfs.h>
+#endif
 #include <time.h>
 
 #ifdef _WIN32
@@ -50,6 +54,7 @@ typedef int tel_socket_t;
 #define BEAT_MS        5000u
 #define SOCKET_MS      3000
 #define TRIES          5
+#define SPOOL_RETRY_MS 5000     /* how often a store that did not answer is asked again */
 
 typedef struct {
     u32         size;           /* of the whole record */
@@ -107,6 +112,16 @@ static u32      g_stop_limit_ms;
 static char g_run[128], g_machine[64], g_scene[64], g_build[64], g_source[32];
 static char g_user[64], g_password[256], g_host[128], g_port[8];
 static FILE *g_file;
+static bool g_file_packed;      /* its name ends in .zst: each batch is a frame */
+static ZSTD_CCtx *g_zstd;       /* the sender's, used again for every batch */
+static bool g_file_broken;      /* nothing more goes to it: see deliver */
+static char g_file_path[512];
+static u64  g_keep_free;        /* bytes the file's disk is left with */
+/* For a store: where rows go while it does not answer (OPENBC_TELEMETRY_SPOOL). Its name
+ * is in g_file_path, and the two above count for it as for a file. */
+static FILE *g_spool;
+static bool g_spooling;         /* the store did not answer last time */
+static u32  g_spool_asked;
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -396,6 +411,7 @@ typedef struct {
     size_t len, size;
     u32    rows;
     u32    own;         /* of them, the program's own numbered rows */
+    bool   cut;         /* no memory for a part of the row being written */
 } buf_t;
 
 static void put(buf_t *b, const char *s, size_t n)
@@ -404,7 +420,10 @@ static void put(buf_t *b, const char *s, size_t n)
         size_t size = b->size ? b->size * 2 : BATCH_BYTES * 2;
         while (size < b->len + n + 1) size *= 2;
         char *data = realloc(b->data, size);
-        if (!data) return;
+        if (!data) {
+            b->cut = true;
+            return;
+        }
         b->data = data;
         b->size = size;
     }
@@ -480,10 +499,21 @@ static void put_row_start(buf_t *b, u64 mono_us, u64 seq, const char *event)
 }
 
 /* One record as one line. */
-static void put_record(buf_t *b, const u8 *rec)
+/* The row begun at `at` is whole, or gone again. */
+static bool whole(buf_t *b, size_t at)
+{
+    if (!b->cut) return true;
+    b->cut = false;
+    b->len = at;
+    if (b->data) b->data[at] = '\0';
+    return false;
+}
+
+static bool put_record(buf_t *b, const u8 *rec)
 {
     rec_head_t h;
     memcpy(&h, rec, sizeof(h));
+    const size_t at = b->len;
     put_row_start(b, h.mono_us, h.seq, h.event);
     putf(b, ",\"tick\":%llu,\"game_time\":%.3f,\"slot\":%d,\"other\":%d",
          (unsigned long long)h.tick, h.game_time, (int)h.slot, (int)h.other);
@@ -518,8 +548,10 @@ static void put_record(buf_t *b, const u8 *rec)
         put(b, "}", 1);
     }
     puts_(b, "}\n");
+    if (!whole(b, at)) return false;
     b->rows++;
     b->own++;
+    return true;
 }
 
 static bool ring_take(u8 *rec)
@@ -603,10 +635,37 @@ static bool send_all(tel_socket_t s, const char *p, size_t n)
     return true;
 }
 
+/* The batch as one zstd frame at level 1. NULL without memory: it then goes as it is. */
+static const char *pack(const buf_t *b, size_t *len)
+{
+    static char *frame;
+    static size_t size;
+    const size_t need = ZSTD_compressBound(b->len);
+    if (need > size) {
+        char *more = realloc(frame, need);
+        if (!more) return NULL;
+        frame = more;
+        size = need;
+    }
+    if (!g_zstd) g_zstd = ZSTD_createCCtx();
+    if (!g_zstd) return NULL;
+    const size_t made = ZSTD_compressCCtx(g_zstd, frame, size, b->data, b->len, 1);
+    if (ZSTD_isError(made)) return NULL;
+    *len = made;
+    return frame;
+}
+
 static bool http_post(const buf_t *b)
 {
     tel_socket_t s = http_connect();
     if (s == TEL_NO_SOCKET) return false;
+    size_t len = 0;
+    const char *body = pack(b, &len);
+    const char *encoding = body ? "Content-Encoding: zstd\r\n" : "";
+    if (!body) {
+        body = b->data;
+        len = b->len;
+    }
     char head[1024];
     int n = snprintf(head, sizeof(head),
         "POST /?query=INSERT%%20INTO%%20openbc.events%%20FORMAT%%20JSONEachRow"
@@ -614,13 +673,13 @@ static bool http_post(const buf_t *b)
         "&async_insert_deduplicate=1&deduplicate_blocks_in_dependent_materialized_views=1"
         "&insert_deduplication_token=%llu-%llu HTTP/1.1\r\n"
         "Host: %s:%s\r\nX-ClickHouse-User: %s\r\nX-ClickHouse-Key: %s\r\n"
-        "Content-Type: application/x-ndjson\r\nContent-Length: %lu\r\n"
+        "Content-Type: application/x-ndjson\r\n%sContent-Length: %lu\r\n"
         "Connection: close\r\n\r\n",
         (unsigned long long)g_proc, (unsigned long long)g_batch,
         g_host, g_port, g_user[0] ? g_user : "default", g_password,
-        (unsigned long)b->len);
+        encoding, (unsigned long)len);
     bool ok = n > 0 && (size_t)n < sizeof(head) && send_all(s, head, (size_t)n) &&
-              send_all(s, b->data, b->len);
+              send_all(s, body, len);
     if (ok) {
         char reply[64];
         int got = 0;
@@ -635,13 +694,68 @@ static bool http_post(const buf_t *b)
     return ok;
 }
 
+/* What the disk that holds the file still takes; all there could be if that is not told. */
+static u64 room_for_file(void)
+{
+#ifdef _WIN32
+    char folder[sizeof(g_file_path)];
+    memcpy(folder, g_file_path, sizeof(folder));
+    size_t n = strlen(folder);
+    while (n && folder[n - 1] != '\\' && folder[n - 1] != '/') n--;
+    folder[n] = '\0';
+    ULARGE_INTEGER room;
+    return GetDiskFreeSpaceExA(n ? folder : NULL, &room, NULL, NULL) ? room.QuadPart
+                                                                     : UINT64_MAX;
+#else
+    struct statvfs disk;
+    return statvfs(g_file_path, &disk) == 0 ? (u64)disk.f_bavail * disk.f_frsize : UINT64_MAX;
+#endif
+}
+
+static bool write_batch(FILE *f, const buf_t *b, bool packed)
+{
+    if (g_file_broken) return false;
+    if (room_for_file() < g_keep_free) {
+        g_file_broken = true;
+        LOG_ERROR("telemetry", "TELEMETRY STOPPED: the disk of %s has less than %llu MB left",
+                  g_file_path, (unsigned long long)(g_keep_free >> 20));
+        return false;
+    }
+    if (!packed) {
+        bool ok = fwrite(b->data, 1, b->len, f) == b->len;
+        return fflush(f) == 0 && ok;
+    }
+    size_t len = 0;
+    const char *frame = pack(b, &len);
+    if (!frame) return false;
+    bool ok = fwrite(frame, 1, len, f) == len;
+    if (fflush(f) == 0 && ok) return true;
+    g_file_broken = true;
+    LOG_ERROR("telemetry", "Cannot write %s: nothing more is told to it", g_file_path);
+    return false;
+}
+
+/* A batch the store did not take, kept on this disk to be loaded later. */
+static bool spool(const buf_t *b)
+{
+    if (g_file || !g_file_path[0]) return false;
+    if (!g_spool) g_spool = fopen(g_file_path, "ab");
+    if (!g_spool || !write_batch(g_spool, b, true)) return false;
+    if (!g_spooling) {
+        LOG_WARN("telemetry", "The store does not answer: telemetry goes to %s", g_file_path);
+        g_spooling = true;
+    }
+    g_spool_asked = bc_ms_now();
+    return true;
+}
+
 static bool deliver(const buf_t *b)
 {
-    if (g_file) {
-        bool ok = fwrite(b->data, 1, b->len, g_file) == b->len;
-        return fflush(g_file) == 0 && ok;
-    }
-    return http_post(b);
+    if (g_file) return write_batch(g_file, b, g_file_packed);
+    if (!http_post(b)) return false;
+    if (g_spooling) LOG_INFO("telemetry", "The store answers again");
+    g_spooling = false;
+    return true;
 }
 
 static void sleep_ms(u32 ms)
@@ -661,7 +775,7 @@ static void *sender(void *unused)
 {
     (void)unused;
     static u8 rec[RECORD_MAX];
-    buf_t b = { NULL, 0, 0, 0, 0 };
+    buf_t b = { NULL, 0, 0, 0, 0, false };
     u32 began = 0, stop_began = 0;
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
@@ -678,7 +792,10 @@ static void *sender(void *unused)
         if (!tries) {
             while (b.len < BATCH_BYTES && ring_take(rec)) {
                 if (!b.len) began = now;
-                put_record(&b, rec);
+                if (!put_record(&b, rec)) {
+                    lost_rows++;
+                    atomic_fetch_add(&g_undelivered, 1);
+                }
                 rec_head_t h;
                 memcpy(&h, rec, sizeof(h));
                 u64 age = bc_us_now() - h.mono_us;
@@ -687,16 +804,18 @@ static void *sender(void *unused)
             u64 dropped = atomic_load(&g_dropped) + lost_rows;
             if (dropped != reported) {
                 if (!b.len) began = now;
+                const size_t at = b.len;
                 put_row_start(&b, bc_us_now(), 0, "telemetry.lost");
                 putf(&b, ",\"n\":{\"rows\":%llu,\"in_all\":%llu}}\n",
                      (unsigned long long)(dropped - reported), (unsigned long long)dropped);
-                b.rows++;
+                if (whole(&b, at)) b.rows++;
                 reported = dropped;
             }
         }
         /* How the telling itself goes. seq 0: not one of the program's own rows. */
         if (!tries && now - beat >= BEAT_MS) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.heartbeat");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu,\"ring\":%llu,\"ring_peak\":%llu,"
                      "\"ring_size\":%u,\"lag_ms\":%.3f,\"sent_rows\":%llu,\"sent_bytes\":%llu,"
@@ -706,7 +825,7 @@ static void *sender(void *unused)
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
                  (unsigned long long)sent_bytes, (now - beat) / 1000.0);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             beat = now;
             lag_us = 0;
             sent_rows = sent_bytes = 0;     /* of each interval, as "seconds" is */
@@ -714,15 +833,31 @@ static void *sender(void *unused)
         bool empty = atomic_load(&g_head) == atomic_load(&g_tail);
         if (stopping && empty && !said_end && !tries) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.end");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu}}\n",
                  (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             said_end = true;
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (!tries) g_batch++;
-            if (deliver(&b)) {
+            /* A store that was silent a moment ago is not asked again yet. */
+            const bool resting = g_spooling && !stopping &&
+                                 bc_ms_now() - g_spool_asked < SPOOL_RETRY_MS;
+            bool done = false;
+            if (resting) {
+                const u32 asked = g_spool_asked;
+                done = spool(&b);
+                g_spool_asked = asked;
+            } else {
+                done = deliver(&b);
+                /* With a spool, one that is silent already or a program that is ending
+                 * does not wait for more tries. */
+                if (!done && !g_file && (g_spooling || stopping || tries + 1 >= TRIES))
+                    done = spool(&b);
+            }
+            if (done) {
                 sent_rows += b.rows;
                 atomic_fetch_add(&g_delivered, b.own);
                 b.own = 0;
@@ -730,8 +865,9 @@ static void *sender(void *unused)
                 b.len = 0;
                 b.rows = 0;
                 tries = 0;
-            } else if (g_file || ++tries >= TRIES) {
-                if (g_file) {           /* part of it may be there: end that line */
+            } else if (g_file || resting || ++tries >= TRIES) {
+                if (g_file && !g_file_packed && !g_file_broken) {
+                    /* part of it may be there: end that line */
                     clearerr(g_file);
                     fputc('\n', g_file);
                 }
@@ -765,9 +901,24 @@ static void copy(char *to, size_t size, const char *from)
     snprintf(to, size, "%s", from ? from : "");
 }
 
+/* The connection is not encrypted. */
+static bool this_machine(const char *host)
+{
+    if (!strcmp(host, "localhost") || !strcmp(host, "::1") || !strcmp(host, "[::1]"))
+        return true;
+    return !strncmp(host, "127.", 4) && strspn(host, "0123456789.") == strlen(host);
+}
+
 static bool open_sink(const char *sink)
 {
+    g_file_broken = g_spooling = false;
+    const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
+    g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
+        const size_t n = strlen(sink);
+        /* .lz4: runners from before zstd; the loader tells a file by its content. */
+        g_file_packed = n > 4 && (!strcmp(sink + n - 4, ".zst") || !strcmp(sink + n - 4, ".lz4"));
+        copy(g_file_path, sizeof(g_file_path), sink + 5);
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;
@@ -785,6 +936,7 @@ static bool open_sink(const char *sink)
             g_host[colon - host] = '\0';
             copy(g_port, sizeof(g_port), colon + 1);
             g_port[strcspn(g_port, "/")] = '\0';
+            copy(g_file_path, sizeof(g_file_path), getenv("OPENBC_TELEMETRY_SPOOL"));
             return true;
         }
     }
@@ -806,6 +958,12 @@ static void reap(void)
         fclose(g_file);
         g_file = NULL;
     }
+    if (g_spool) {
+        fclose(g_spool);
+        g_spool = NULL;
+    }
+    ZSTD_freeCCtx(g_zstd);
+    g_zstd = NULL;
     free(g_ring);
     g_ring = NULL;
 }
@@ -816,6 +974,13 @@ bool bc_tel_start(const bc_tel_config_t *c)
     /* g_ring still there: a stop gave up on a stuck sender, which still owns it. */
     if (bc_tel_on || g_ring || !c || !c->sink || !c->sink[0]) return false;
     if (!open_sink(c->sink)) return false;
+    const char *plain = getenv("OPENBC_TELEMETRY_PLAIN_PASSWORD");
+    if (!g_file && c->password && c->password[0] && !this_machine(g_host) &&
+        !(plain && !strcmp(plain, "1"))) {
+        LOG_ERROR("telemetry", "The password would cross the network unencrypted: go through "
+                               "a tunnel to 127.0.0.1, or set OPENBC_TELEMETRY_PLAIN_PASSWORD=1");
+        return false;
+    }
 
     u32 want = c->ring_bytes ? c->ring_bytes : RING_DEFAULT;
     g_ring_size = 4096;

@@ -70,6 +70,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/protocol/opcodes.c | none | names | |
 | src/shared/telemetry/telemetry.c | told | what it lost and how much it told | |
 | src/shared/telemetry/wire.c | told | one transport message | |
+| src/shared/telemetry/zstd/zstdenc.c | none | | the sender's compressor, unchanged from zstd |
 
 ## Outside the program
 

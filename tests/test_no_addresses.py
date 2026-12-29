@@ -47,10 +47,16 @@ def files():
     return out
 
 
+# zstd's source, unchanged: its numbers are its own.
+VENDORED = "src/shared/telemetry/zstd/zstdenc.c"
+
+
 def test_the_tree():
     wrong, read = [], 0
     for name in files():
         path = os.path.join(ROOT, name)
+        if name == VENDORED:
+            continue
         if not os.path.isfile(path):
             continue
         with open(path, "rb") as f:
