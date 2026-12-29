@@ -17,6 +17,7 @@ import argparse
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -118,6 +119,30 @@ def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
                 say(f"{record['name']}: {record['state']} on {record['worker']}, "
                     f"rc={record['rc']} {record['note']}", flush=True)
     return ended
+
+
+CONFIRM = 2         # more runs of ours for one the grader will not judge alone
+
+
+def to_confirm(out, records):
+    """For every run under out that the grader marked TO BE CONFIRMED: CONFIRM more records
+    of the same job. Once for each job: what still asks after that is for a person."""
+    named = {record["name"]: record for record in records}
+    more = {}
+    for folder in sorted(os.listdir(out)):
+        try:
+            with open(os.path.join(out, folder, "compared-renewal.txt"), encoding="utf-8",
+                      errors="replace") as f:
+                asked = any(line.startswith("TO BE CONFIRMED") for line in f)
+        except OSError:
+            continue
+        name = re.sub(r"(-again\d+|-r\d+)+$", "", folder)
+        record = named.get(name)
+        if asked and record and name not in more:
+            more[name] = [{**record, "name": f"{name}-confirm{n}",
+                           "job": {**record["job"], "id": f"{record['job']['id']}-c{n}"}}
+                          for n in range(1, CONFIRM + 1)]
+    return [x for some in more.values() for x in some]
 
 
 def git(*words, **more):
@@ -240,8 +265,18 @@ def round_of(a, commit):
 
     ended = fly(records, a.slots, lambda x: farm.hand_in(a.state, x),
                 lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
-    judged = subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
-                             "--json", plan_file], cwd=a.evidence, check=False).returncode
+    def judge():
+        return subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
+                               "--json", plan_file], cwd=a.evidence, check=False).returncode
+
+    judged = judge()
+    more = to_confirm(out, records)
+    if more:
+        print(len(more), "more runs to confirm what one run cannot say")
+        ended.update(fly(more, a.slots, lambda x: farm.hand_in(a.state, x),
+                         lambda: wire.read_json(os.path.join(a.state, "queue.json"), {})))
+        records += more
+        judged = judge()
     summary = {"commit": commit, "slots": a.slots, "runs": len(records),
                "flew": sum(x["state"] == "done" for x in ended.values()),
                "minutes": round((time.time() - began) / 60, 1), "judge rc": judged}
