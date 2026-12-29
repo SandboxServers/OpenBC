@@ -125,9 +125,9 @@ void obc_config_defaults(obc_server_cfg_t *cfg);
  * current values; absent fields are left untouched.
  *
  * Returns true on success.
- * Returns false (silently) if the file cannot be opened — the file is
- * optional; a missing server.toml is not an error.
- * Returns false (with stderr message) if the file cannot be read or parsed, or holds
+ * Returns false (silently) if there is no such file: a missing server.toml is
+ * not an error. A file that was asked for by name is the caller's to insist on.
+ * Returns false (with stderr message) if the file cannot be opened, read or parsed, or holds
  * a number that is not allowed; cfg->refused is then set and nothing should start.
  */
 bool obc_config_load(const char *path, obc_server_cfg_t *cfg);

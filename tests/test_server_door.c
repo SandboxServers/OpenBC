@@ -862,6 +862,13 @@ TEST(a_wrong_number_in_the_file_is_refused)
     ASSERT(refused);
 }
 
+/* On its defaults the server would have no password. */
+TEST(a_file_that_is_not_there_or_cannot_be_read_is_refused)
+{
+    ASSERT(refuses("-p 29989 --config test_door_none.toml", "no file test_door_none.toml"));
+    ASSERT(refuses("-p 29989 --config tests", "not starting with tests"));
+}
+
 TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
 {
     ASSERT(refuses("--no-lan -p 6500", "takes it"));
@@ -886,6 +893,7 @@ TEST_MAIN_BEGIN()
     RUN(a_lan_port_that_is_none_is_refused);
     RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
     RUN(a_wrong_number_in_the_file_is_refused);
+    RUN(a_file_that_is_not_there_or_cannot_be_read_is_refused);
     RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);
     RUN(settings_at_the_ends_of_their_ranges_are_taken);
 #ifndef _WIN32

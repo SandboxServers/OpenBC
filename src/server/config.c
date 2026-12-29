@@ -420,7 +420,12 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
     if (!path || !cfg) return false;
 
     FILE *fp = fopen(path, "r");
-    if (!fp) return false;  /* Missing file is silently OK */
+    if (!fp) {
+        if (errno == ENOENT) return false;  /* Missing file is silently OK */
+        fprintf(stderr, "config: cannot open '%s': %s\n", path, strerror(errno));
+        cfg->refused = true;
+        return false;
+    }
     g_reading = path;
 
     if (fseek(fp, 0, SEEK_END) != 0) {

@@ -281,6 +281,18 @@ TEST(every_ship_fights_and_says_only_what_a_client_says)
     }
 }
 
+TEST(weapon_words_say_whether_pulses_fire)
+{
+    int w = -1;
+    ASSERT(bot_parse_weapons("all", &w));
+    ASSERT_EQ_INT(w, BOT_PHASERS | BOT_TORPEDOES);
+    ASSERT(bot_parse_weapons("Full", &w));
+    ASSERT_EQ_INT(w, BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES);
+    ASSERT(bot_parse_weapons("none", &w));
+    ASSERT_EQ_INT(w, 0);
+    ASSERT(!bot_parse_weapons("pulses", &w));
+}
+
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
@@ -2127,4 +2139,5 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_without_engines_drifts_to_a_stop);
     RUN(the_last_torpedo_goes_though_a_volley_is_two);
     RUN(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own);
+    RUN(weapon_words_say_whether_pulses_fire);
 TEST_MAIN_END()

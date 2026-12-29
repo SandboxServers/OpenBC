@@ -5,6 +5,7 @@
 #include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_door.h"
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
@@ -521,6 +522,33 @@ TEST(held_phasers_wait_for_the_sensors)
         for (int i = 0; i < 100; i++) bc_combat_charge_tick(s, cls, 1.0f, 0.1f);
         ASSERT(phasers_do(30) > 0.0f);
     }
+    one_ship();
+}
+
+/* A game that ignores being put out must not go on hurting others until it is gone. */
+TEST(a_player_put_out_holds_no_beams)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 2; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        bc_ship_place(&p->ship, 0.0f, slot == 1 ? 0.0f : 40.0f, 0.0f);
+    }
+    bc_ship_state_t *s = &g_peers.peers[1].ship;
+    s->phaser_target_id = s->tractor_target_id = g_peers.peers[2].ship.object_id;
+    ASSERT(phasers_do(30) > 0.0f);
+
+    bc_throw_out(1);
+    ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);
+    ASSERT(phasers_do(30) == 0.0f);
+    ASSERT_EQ(s->phaser_target_id, -1);
+    ASSERT_EQ(s->tractor_target_id, -1);
     one_ship();
 }
 
@@ -2009,6 +2037,7 @@ TEST_MAIN_BEGIN()
     RUN(the_round_ends_with_the_starbase);
     RUN(killing_the_starbase_scores);
     RUN(held_phasers_wait_for_the_sensors);
+    RUN(a_player_put_out_holds_no_beams);
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);

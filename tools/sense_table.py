@@ -5,7 +5,8 @@
 A RUN is a client folder with steps.json and alpha.log. Each cell: Alpha's sensor
 range, the other ship's distance, whether it is visible, near, far and known, and
 T while Alpha has it targeted. Exit 1 if any run of ours differs from all of the
-original's in the range, a flag or the target.
+original's in the range, a flag or the target, 2 if there is nothing to compare: a
+run holds no readings, or the runs do not have the same steps in the same order.
 """
 import argparse
 import json
@@ -59,6 +60,18 @@ def differing(original, ours):
     return out
 
 
+def blind(run):
+    """Whether a run lacks sensor readings: two such would be alike without a comparison."""
+    return (all(reach is None for _, (reach, _, _), _ in run)
+            or not any(flags for _, (_, flags, _), _ in run))
+
+
+def other_steps(runs):
+    """Whether the runs do not all have the same steps in the same order: they are
+    compared by place, so only runs of one scene, all of it, can be."""
+    return len({tuple(row[0] for row in run) for run in runs}) != 1
+
+
 def cell(row):
     _, (reach, flags, target), distance = row
     return f"{reach} d={distance} {flags or '----'}{'T' if target else '-'}"
@@ -70,6 +83,15 @@ def main():
     p.add_argument("--ours", nargs="+", required=True)
     a = p.parse_args()
     original, ours = [read(x) for x in a.original], [read(x) for x in a.ours]
+    unread = [x for x, run in zip(a.original + a.ours, original + ours) if blind(run)]
+    if unread:
+        print("NO COMPARISON, no sensor readings in:", *unread)
+        return 2
+    if other_steps(original + ours):
+        print("NO COMPARISON, the runs do not have the same steps:")
+        for folder, run in zip(a.original + a.ours, original + ours):
+            print(" ", len(run), "steps", folder)
+        return 2
     bad = differing(original, ours)
     for i, row in enumerate(original[0]):
         print("%2d %-28s original %-20s ours %-20s %s" % (
