@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**71 of 344 checks are closed.** 719 runs are on record.
+**71 of 344 checks are closed.** 725 runs are on record.
 
 ## By milestone
 
@@ -10,12 +10,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 35 | 1 | 19 | 8 |  | 1 |  |  | 6 |
-| M2 World consistency | 102 | 7 | 55 |  | 30 |  |  | 10 |  |
-| M3 Ship simulation | 37 | 12 | 23 | 2 |  |  |  |  |  |
+| M2 World consistency | 102 | 6 | 56 |  | 30 |  |  | 10 |  |
+| M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 29 | 53 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **80** | **190** | **11** | **42** | **2** | **1** | **10** | **8** |
+| **All** | **344** | **78** | **192** | **11** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -165,11 +165,13 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
+| MOTION-08 | Check reachability of in-system warp and cancellation under damage or tow | Reachable: the helm Intercept warps in system. Scene warp1 2, three pairs (build 9d74301, pilot-next): distance over time, stopping place, the other client's view and breaking off half way agree. To do: interruption by damage or tractor, firing during warp |  |
 | VIEW-04 | Hold still then turn one axis, alter speed and move far enough to renew base | Scene farflight, 3 flights each (fights-world/r7d*, bin10): still, turning one axis, then out to 615 units from the watcher at full ahead, a turn and a stop there. The watcher's picture against the owner's path, ours and original alike: within 0.1 units up to 343 units (median at most 0.12 beyond, most 3.4 and 3.5), nose 99th percentile 38 and 39 degrees beyond 343 (the turn made there) and at most 2 closer. Not checked in the packets: when each side renewed the position's base |  |
 | VIEW-05 | Damage many parts and cloak while near and distant observers join | Scene latehealth, flown as version 1 and judged by version 2: a player who leaves and rejoins while a damaged ship is cloaked sees its cloak, hull and the health of every system as its owner does, 3 of 3 on ours, graded MATCHED against 3 runs of the original (docs/validation/world-consistency.md). Not flown: an observer far away, joining while the damage is still being done, the age of a full update cycle |  |
 | VIEW-06 | Drop short streaks of absolute, health and cloak updates separately | Scene cloakdamage with 10% of packets lost in bursts of about 8 (10 ms link), 3 runs a server: what every screen holds of hull, systems, cloak and position matched at every step but one, a torpedo volley where the number of hits that arrived differs from run to run (Alpha's shield 58.8 to 86.3 on the original, 72.6 on ours each time). Not flown: dropping only positions, only health or only the cloak; a drop of seconds; recovery time and the owner's correction measured by themselves (docs/validation/world-consistency.md) |  |
 | SENSE-01 | Approach detection and identification boundaries slowly then leave and return | Scene sense1 2, three pairs: detection within 2400, identification within 1200, loss and reacquisition, an identified ship staying visible beyond range, the same at every step. Identification takes 4.0 s after coming within 1200, in all six runs. To do: ships were placed, not flown across the boundaries |  |
 | SENSE-02 | Damage, switch off, restore and boost sensors mid-identification | Scenes sense1 2 and sense2 6, three pairs each: sensor power 0, 50, 125 percent the same; above 120 percent a ship never identified is seen at 5000; an identification broken off after 2 s still completes; sensors burned by aimed phasers lose range in proportion on both (final range 966 to 1054 on the original, 1023 to 1042 on ours; where a burst lands is chance). To do: disabled and switched-off sensors, the other client |  |
+| SENSE-04 | Cycle nearest, next, previous, friendly, hostile, clear and switch while holding fire | Scene warp1 2, three pairs: next, previous, nearest and clear with one other ship leave the same target, also while firing; within half a second of clearing, the game targets the ship again on both. To do: friendly and hostile cycling, more than one other ship |  |
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides Scenes alerts 1 and 2, three pairs each (build 9d74301): levels while idle, firing and cloaked read the same, except after a decloak and alert green. In this scene (Warbird) the original host sent no shield switch in 6 of 6 and others see the shields on for at least 65 s; ours always sends it, as the original does in other recordings (CLOAK-03, original-defects.md); deliberate, no code change. To do: manual overrides |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
@@ -356,12 +358,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| defaults2 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
-| defaults3 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
-| ports4 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
-| ports5 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
-| ports6 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
-| states2 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 | states3 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 | states4 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 | altered3 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
@@ -376,3 +372,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | am1-alerts | SENSE-06 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
 | am2-alerts | SENSE-06 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
 | am3-alerts | SENSE-06 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Deviation | After decloak and alert green the other client is shown the shields on for 71 s on the original, off on ours |
+| wb1-warp1-MOTION-08 | MOTION-08 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Distance, timing, stopping place and what the other client is shown agree; breaking off half way agrees |
+| wb2-warp1-MOTION-08 | MOTION-08 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Distance, timing, stopping place and what the other client is shown agree; breaking off half way agrees |
+| wb3-warp1-MOTION-08 | MOTION-08 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Distance, timing, stopping place and what the other client is shown agree; breaking off half way agrees |
+| wb1-warp1-SENSE-04 | SENSE-04 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Next, previous, nearest and clear leave the same target, also while firing |
+| wb2-warp1-SENSE-04 | SENSE-04 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Next, previous, nearest and clear leave the same target, also while firing |
+| wb3-warp1-SENSE-04 | SENSE-04 | 2026-12-29 | 9d74301 (sweeps-bin-11) 4542429dfd9e | Matched | Next, previous, nearest and clear leave the same target, also while firing |
