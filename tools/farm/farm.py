@@ -834,10 +834,11 @@ def qualify(args):
 HALT_MS = 500       # for a scene speed-limits.json says nothing of
 
 
-def release(state, name, write=True):
+def release(state, name, write=True, since=0):
     """A machine judged good with more beside it than before: what it flew with fewer than
     that, and was marked for, is trusted after all, run by run, where its own halts are
-    within the scene's limit. {"released", "out": folders}; each run.json says why."""
+    within the scene's limit. since: only what began then or later, for a machine that was
+    changed since. {"released", "out": folders}; each run.json says why."""
     trust = wire.read_json(wire.trust_path(state, name, "1"), {})
     paired = wire.read_json(os.path.join(state, "machines.json"), {}).get(name, {}).get("paired")
     if not trust.get("good") or trust.get("paired") != paired or not trust.get("at once"):
@@ -857,6 +858,8 @@ def release(state, name, write=True):
             if not isinstance(about, dict) or about.get("machine") != name \
                     or about.get("machine trusted") is not False:
                 continue
+            if about.get("began", 0) < since:
+                continue        # flown on the machine as it was before
             beside = about.get("fights beside")
             halts = [x for x in (about.get("halt ms") or {}).values() if x is not None]
             limit = limits.get(job["scene"], {}).get("halt_ms", HALT_MS)
@@ -993,7 +996,8 @@ def main(argv=None):
     command("startup", state, arg("--listen", required=True),
             arg("--port", type=int, default=wire.PORT))
     command("release", arg("name"), state,
-            arg("--dry-run", action="store_true", help="say only what would be released"))
+            arg("--dry-run", action="store_true", help="say only what would be released"),
+            arg("--since", help='only what began then or later, as "2026-12-29 05:05"'))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
             arg("--drawn", action="store_true"),
             arg("--reference", action="append",
@@ -1079,7 +1083,8 @@ def main(argv=None):
     elif a.do == "qualify":
         return qualify(a)
     elif a.do == "release":
-        found = release(a.state, a.name, not a.dry_run)
+        since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M")) if a.since else 0
+        found = release(a.state, a.name, not a.dry_run, since)
         for kind, folders in found.items():
             print(f"{a.name}: {len(folders)} {kind}")
         print(*(f"out: {x}" for x in found["out"]), sep="\n")

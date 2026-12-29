@@ -83,6 +83,7 @@ class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
         self.store = wire.Store(self.path("store"))
+        self.old_helpers = {}       # programs bundle: whether its helper is too old
         self.lock = threading.Lock()
         self.guard = wire.Guard()
         self.log = log
@@ -415,6 +416,26 @@ class Farm(lane.SchedulerLane):
         return bool(said) and said.get("good") is False \
             and said.get("paired") == self.machines.get(worker, {}).get("paired")
 
+    def cannot_start(self, worker, job):
+        """An openbc-clock.dll from before it could run under a service account (1079ac0;
+        old reference runs still name them): no Windows machine that works as one starts a
+        game with it. The dll tells by not importing what that change brought."""
+        if not self.machines.get(worker, {}).get("info", {}).get("system", "").startswith(
+                "Windows") or os.path.exists(self.path("keys", worker + ".local")):
+            return False
+        mark = job.get("programs")
+        if mark not in self.old_helpers:
+            try:
+                with open(self.store.bundle_path(mark), "rb") as f:
+                    dll = wire.manifest(f.read(), mark).get("openbc-clock.dll")
+                if dll:
+                    with open(self.store.blob(dll[0]), "rb") as f:
+                        data = f.read()
+                self.old_helpers[mark] = bool(dll) and b"_wcsnicmp" not in data
+            except (OSError, ValueError, TypeError):
+                return False        # nothing to tell it by
+        return self.old_helpers[mark]
+
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
         fights of this kind come out as this PC's do."""
@@ -452,6 +473,7 @@ class Farm(lane.SchedulerLane):
                         and not self.machines.get(worker, {}).get("checks")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
+                    or self.cannot_start(worker, record["job"]) \
                     or (record.get("grouped") not in (None, worker)
                         and self.alive(record["grouped"], now)):
                 continue
@@ -547,6 +569,14 @@ class Farm(lane.SchedulerLane):
                 machine["asked"] = int(now)
             if worker in self.paused():
                 free = {False: 0, True: 0, "bots": 0}
+            # caps.json, read as it is now: {machine: {"undrawn": n, "drawn": n}}, fewer at
+            # once than it asks for, without touching the machine.
+            caps = wire.read_json(os.path.join(self.folder, "caps.json"), {}).get(worker, {})
+            for drawn, word in ((False, "undrawn"), (True, "drawn")):
+                if word in caps:
+                    flying = sum(r["state"] == "leased" and r["worker"] == worker
+                                 and wire.kind_of(r["job"]) is drawn for r in self.queue.values())
+                    free[drawn] = max(0, min(free[drawn], caps[word] - flying))
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             # A fight at speed costs what three do: the worker counts it as one.

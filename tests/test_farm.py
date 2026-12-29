@@ -1122,6 +1122,52 @@ def test_damaged_list_and_shared_room():
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
 
 
+def test_lab_roots():
+    """Seats are shared among the drives, each with its own copy of the game's files to
+    link to; a third client's lab is with its seat; starts keep their gap."""
+    with Round() as r, tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.config.update(lab_roots=[a, b], start_gap=0.3)
+        one, two = w.lab(40, r.marks["game"]), w.lab(41, r.marks["game"])
+        assert one.startswith(a) and two.startswith(b) and w.home(140) == a
+        assert os.listdir(os.path.join(a, "cache", "blobs"))
+        assert w.lab(40, r.marks["game"]) == one, "restored from the drive's own files"
+        assert w.check() == 0
+        stop, began = threading.Event(), time.monotonic()
+        for _ in range(3):
+            w.space_starts(stop)
+        assert time.monotonic() - began >= 0.55
+        w.config["lab_roots"] = []
+        assert w.lab_folder(40) == w.path("labs", "stock-lab40")
+
+
+def test_caps():
+    """A machine asks for more than caps.json allows it and gets what that says."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.submit({"speed": 2}, {"scene": "arcs"}, {"scene": "ram"}, {"scene": "deaths"})
+        w = worker.Worker(folder)
+        w.config.update(slots=8)
+        wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 1}})
+        w.once()
+        assert len(w.running) == 1, list(w.running)
+        for record in w.running.values():
+            record["stop"].set()
+            record["thread"].join(30)
+
+
+def test_old_helper():
+    """A helper from before the service-account fix goes to no Windows machine that joined."""
+    with Round() as r:
+        for n, text in enumerate((b"MZ old", b"MZ _wcsnicmp")):
+            mark = r.farm.store.add({"openbc-clock.dll": text})
+            r.farm.machines["mars"] = {"info": {"system": "Windows-2019Server"}}
+            assert r.farm.cannot_start("mars", {"programs": mark}) is (n == 0)
+            r.farm.machines["mars"] = {"info": {"system": "Linux-6"}}
+            assert not r.farm.cannot_start("mars", {"programs": mark})
+
+
 def test_desktop_script_order():
     """What runs as administrator runs from a folder nobody else can write to."""
     with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:
@@ -2334,6 +2380,7 @@ def test_release():
         assert [os.path.basename(x) for x in farm.release(state, "a", False)["released"]] \
             == ["clean"]
         assert not wire.read_json(os.path.join(t, "clean", "run.json"))["machine trusted"]
+        assert farm.release(state, "a", False, since=1) == {"released": [], "out": []}
         found = farm.release(state, "a")
         assert len(found["out"]) == 3 and len(found["released"]) == 1
         about = wire.read_json(os.path.join(t, "clean", "run.json"))
