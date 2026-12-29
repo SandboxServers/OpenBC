@@ -246,6 +246,10 @@ static bool load_hull(bc_hull_shape_t *h, const json_value_t *obj)
         if (!text || !(packed ? load_runs : load_digits)(h, z * layer, layer, text))
             return false;
     }
+    /* A shape with nothing in it has no place nearest to anything: as no shape. */
+    bool any = false;
+    for (int i = 0; i < (total + 7) / 8; i++) any = any || h->filled[i] != 0;
+    if (!any) return false;
     h->has_shield_box = load_vec3(json_get(obj, "shield_low"), &h->shield_low) &&
                         load_vec3(json_get(obj, "shield_high"), &h->shield_high);
     if (h->has_shield_box && !bc_hull_box_ok(h->shield_low, h->shield_high)) {

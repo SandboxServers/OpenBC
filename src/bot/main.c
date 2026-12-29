@@ -472,8 +472,8 @@ static void spawn(bot_t *b, u32 now)
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
     LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f), player %d",
-             b->net.name, cls->name, (unsigned)id, (double)b->start.x,
-             (double)b->start.y, (double)b->start.z, b->net.slot);
+             b->net.name, cls->name, (unsigned)id, (double)start.x,
+             (double)start.y, (double)start.z, b->net.slot);
 }
 
 static void emit(void *ctx, const u8 *msg, int len)
