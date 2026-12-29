@@ -16,6 +16,7 @@ from . import telemetry
 NAME = re.compile(r'[\w.:+-]{1,160}')
 FACES = ('front', 'rear', 'top', 'bottom', 'left', 'right')
 LIVE = 20               # seconds without a row after which a flight no longer counts as live
+SILENT = 6 * 3600         # a flight that never said it ended, and told nothing for so long, is over
 MOST = 20000            # rows of one kind for one flight
 
 RUNS = ('SELECT p.run AS run, any(p.server) AS server, any(p.scene) AS scene, any(p.machine) AS machine, '
@@ -30,6 +31,9 @@ ENDS = ("SELECT run, max(toUnixTimestamp64Milli(last_ts)) / 1000 AS last, min(en
 LOST = ("SELECT run, uniqExact(ship) AS n FROM openbc.events WHERE event = 'ship.lost' AND source = 'server' AND run IN (%s) "
         "AND s['why'] != 'player left' AND (other > 0 OR (run, ship) NOT IN "
         "(SELECT run, ship FROM openbc.events WHERE event = 'player.leave' AND source = 'server' AND run IN (%s))) GROUP BY run FORMAT JSON")
+LOST_DAY = ("SELECT uniqExact(run, ship) AS n FROM openbc.events WHERE event = 'ship.lost' AND source = 'server' AND ts > now() - INTERVAL 1 DAY "
+            "AND s['why'] != 'player left' AND (other > 0 OR (run, ship) NOT IN (SELECT run, ship FROM openbc.events "
+            "WHERE event = 'player.leave' AND source = 'server' AND ts > now() - INTERVAL 25 HOUR)) FORMAT JSON")
 PULSE = ('SELECT toUnixTimestamp(minute) AS at, sum(rows) AS n FROM openbc.event_minute '
          'WHERE minute > now() - INTERVAL 1 HOUR GROUP BY minute ORDER BY minute FORMAT JSON')
 DAY = ('SELECT event, server, sum(rows) AS n FROM openbc.event_minute WHERE minute > now() - INTERVAL 1 DAY '
@@ -76,7 +80,7 @@ def look(path, ask=telemetry.ask_store):
             day[r['server']][r['event']] += int(r['n'])
         tick = rows(TICKS)[0]
         ticks = float(tick['ticks'] or 0)
-        return {'runs': out, 'lost_day': sum(r['lost'] or 0 for r in out if now - r['started'] < 86400), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(PULSE)],
+        return {'runs': out, 'lost_day': int(rows(LOST_DAY)[0]['n']), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(PULSE)],
                 'day': {s: dict(e) for s, e in day.items()},
                 'ticks': {'n': int(ticks), 'mean_us': float(tick['took'] or 0) / ticks if ticks else None,
                           'worst_us': float(tick['worst'] or 0) if ticks else None, 'late': int(tick['late'] or 0)}}
@@ -89,7 +93,7 @@ HEAD = ("SELECT any(server) AS server, any(scene) AS scene, any(machine) AS mach
 SHIP = "if(ship > 0, ship, toUInt32(n['object']))"
 OF = "FROM openbc.events WHERE event = '{event}' AND source = 'server' AND run = '{run}' AND {t} > {since}"
 TRACK = (f"SELECT {SHIP} AS k, floor({{t}} / {{step}}) AS b, any(slot) AS slot, anyIf(s['class'], s['class'] != '') AS class, "
-         "anyIf(s['name'], s['name'] != '') AS name, any(n['team']) AS team, "
+         "anyIf(s['name'], s['name'] != '') AS name, any(n['team']) AS team, any(conn) AS conn, "
          + ', '.join(f"argMin(n['{c}'], ts) AS {c}" for c in ('x', 'y', 'z', 'fx', 'fy', 'fz', 'speed', 'cloak', 'dying')) +
          ", argMin(if(mapContains(n, 'hull'), n['hull'], n['hull_pct']), ts) AS hull, "
          + ', '.join(f"argMin(if(mapContains(n, 'shield.{f}'), n['shield.{f}'], n['shield_pct.{f}']), ts) AS s{i}" for i, f in enumerate(FACES)) +
@@ -125,8 +129,8 @@ def percent(value, full):
 def ships_of(rows, original):
     """The rows of the tracks, by ship. Health is per cent of the most the ship was seen with."""
     ships = {}
-    for k, b, slot, cls, name, team, *v in rows:
-        s = ships.setdefault(int(k), {'key': int(k), 'slot': int(slot) if int(slot) >= 0 else None, 'class': '', 'name': '',
+    for k, b, slot, cls, name, team, conn, *v in rows:
+        s = ships.setdefault(int(k), {'key': int(k), 'slot': int(slot) if int(slot) >= 0 else None, 'conn': int(conn), 'class': '', 'name': '',
                                       'team': None if original else int(team), 'rows': []})
         s['class'], s['name'] = s['class'] or cls, s['name'] or name
         s['rows'].append([float(b)] + [round(float(x), 3) for x in v])
@@ -147,10 +151,11 @@ def shares(ships, full=None):
 
 
 def by_player(ships):
-    """One player may fly several ships after another. Each ship learns its player: the first of the ships."""
+    """One player may fly several ships after another. Each ship learns its player: the
+    first of the ships. A seat may be taken by somebody else later, so the connection tells who it is."""
     players = {}
     for s in ships.values():
-        who = s['slot'] if s['slot'] is not None else s['name'] or s['key']
+        who = ('conn', s['conn']) if s['conn'] else ('slot', s['slot']) if s['slot'] is not None else ('name', s['name'] or s['key'])
         p = players.setdefault(who, {'key': s['key'], 'slot': s['slot'], 'name': s['name'], 'classes': []})
         s['player'] = p['key']
         if s['class'] and s['class'] not in p['classes']:
@@ -223,7 +228,7 @@ def findings(d):
         if a != b:
             dealt[a] += damage
         taken[b] += damage
-    if dealt:
+    if sum(dealt.values()):
         k, most = dealt.most_common(1)[0]
         share = 100 * most / sum(dealt.values())
         out.append([f'{name(k)} did the most damage: {most:,.0f}, {share:.0f} % of all.', 'every hit the server counted'])
@@ -231,7 +236,7 @@ def findings(d):
     if losses:
         out.append([f'{len(losses)} ship{"s" if len(losses) > 1 else ""} lost, the first after {losses[0][0]:.0f} s ({name(losses[0][2])}).', 'ship.lost'])
     faces = [(v, k, i) for k, f in t['faces'].items() for i, v in enumerate(f)]
-    if faces:
+    if faces and max(faces)[0]:
         v, k, i = max(faces)
         whole = sum(t['faces'][k])
         out.append([f'{name(k)} took {100 * v / whole:.0f} % of its damage on the {FACES[i]} shield.', 'the face each hit met'])
@@ -248,7 +253,7 @@ def findings(d):
         if s['worst'] > limit:
             slow += f' Its worst took {s["worst"] / 1000:.0f} ms, after {s["at"]:.0f} s.'
         out.append([slow, f'{s["n"]:,} ticks'])
-    if d['words']:
+    if sum(w[1] for w in d['words']):
         whole, top = sum(w[1] for w in d['words']), d['words'][0]
         out.append([f'{top[0]} is {100 * top[1] / whole:.0f} % of what the ten largest kinds of message take.', 'bytes of messages sent'])
     trips = [n for n in d['net'] if n['rtt'] is not None]
@@ -272,7 +277,7 @@ class Battles:
         at, report = self.told
         if last and (not report or report['run'] != last) and time.time() - at > 300:
             d = self.get(last)
-            report = d and {'run': last, 'findings': d['findings'], 'long': d['long'], 'classes': [c for p in d['players'] for c in p['classes']]}
+            report = d and {'run': last, 'findings': d['findings'], 'plain': public(d)['findings'], 'long': d['long'], 'classes': [c for p in d['players'] for c in p['classes']]}
             self.told = (time.time(), report)
         return dict(out, report=report)
 
@@ -281,16 +286,19 @@ class Battles:
         if not NAME.fullmatch(run or ''):
             return None
         key = (run, since)
+
+        def fresh(at, d):       # over: once and for all; silent but not over: rows may still come
+            return d and time.time() - at < (float('inf') if d['over'] else 1.5 if d['live'] else 15)
         with self.lock:
             at, d = self.kept.get(key, (0, None))
-            if d and (not d['live'] or time.time() - at < 1.5):
+            if fresh(at, d):
                 self.kept.move_to_end(key)
                 return d
             gate = self.running.setdefault(run, threading.Lock())
         with gate:
             with self.lock:
                 at, d = self.kept.get(key, (0, None))
-                if d and (not d['live'] or time.time() - at < 1.5):
+                if fresh(at, d):
                     return d
             d = self.read(run, since)
             with self.lock:
@@ -309,6 +317,8 @@ class Battles:
                 return {'none': True}
             original = head['server'] != 'ours' or not float(head['game'])
             first, last = float(head['first']), float(head['last'])
+            ends = rows(ENDS % quoted([run]))
+            over = bool(ends and int(ends[0]['ended'])) or time.time() - last > SILENT
             t = f'(toUnixTimestamp64Milli(ts) / 1000 - {first})' if original else 'game_time'
             long = last - first if original else float(head['game'])
             step = next((s for s in (.2, .5, 1, 2, 5, 10) if long / s <= 1500), 30)
@@ -325,7 +335,7 @@ class Battles:
             ships = ships_of(got['track'], original)
             d = {'run': run, 'server': head['server'], 'scene': head['scene'], 'machine': head['machine'], 'build': head['build'],
                  'first': first, 'last': last, 'long': long, 'step': step, 'clock': 'wall' if original else 'game',
-                 'live': time.time() - last < LIVE, 'since': since,
+                 'over': over, 'live': not over and time.time() - last < LIVE, 'since': since,
                  'hits': [[float(r[0]), int(r[1]), int(r[2]), r[3], *(round(float(x), 2) for x in r[4:7]), int(r[7]), *(round(float(x), 2) for x in r[8:11]), int(r[11])] for r in got['hits']],
                  'shots': [[float(r[0]), int(r[1]), int(r[2]), r[3], *(round(float(x), 2) for x in r[4:])] for r in got['shots']],
                  'flying': [[float(r[0]), int(r[1]), *(round(float(x), 2) for x in r[2:])] for r in got['flying']],
@@ -362,5 +372,10 @@ class Battles:
 
 
 def public(d):
-    """Without the players' names."""
-    return None if d is None else dict(d, ships=[dict(s, name='') for s in d['ships']], players=[dict(p, name='') for p in d.get('players', [])])
+    """Without the players' names, also in what stands out."""
+    if d is None:
+        return None
+    d = dict(d, ships=[dict(s, name='') for s in d['ships']], players=[dict(p, name='') for p in d.get('players', [])])
+    if 'findings' in d:
+        d['findings'] = findings(d)
+    return d
