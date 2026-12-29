@@ -626,7 +626,8 @@ static void on_row(void *ctx, const u8 *p, int len)
 }
 
 /* What the server's own log says the victim's hits counted, shields and hull, and how
- * many there were. */
+ * many full torpedoes of 200 hit. What gets through a shield can have a line of its own,
+ * so the lines themselves are not the hits. */
 static f32 logged_damage(u16 port, int *hits)
 {
     char name[64], line[1024];
@@ -636,12 +637,12 @@ static f32 logged_damage(u16 port, int *hits)
     FILE *f = fopen(name, "r");
     if (!f) return 0.0f;
     while (fgets(line, (int)sizeof(line), f)) {
+        if (strstr(line, "torpedo hit: ") && strstr(line, " -> Stays, 200.0 dmg")) ++*hits;
         const char *at = strstr(line, "torpedo counts: ");
         if (!at || !(at = strstr(at, " -> Stays, shields "))) continue;
         f32 shields, hull;
         if (sscanf(at, " -> Stays, shields %f, hull %f", &shields, &hull) != 2) continue;
         sum += shields + hull;
-        ++*hits;
     }
     fclose(f);
     return sum;
