@@ -1194,16 +1194,19 @@ def with_systems(steps, folder):
     for step in steps:
         if step.get("ended") is None:       # an older recording: no telling which row
             continue
-        for side in [x for x in SCREENS if step.get(x) and x in views]:
+        for side in [x for x in SCREENS if step.get(x)]:
+            # A player who comes back may do so with another copy of the game: beta2.
+            mine = [v for v in views.values() if v.player == side.capitalize()]
             for name, ship in step[side]["ships"].items():
                 try:
                     number = int(ship["id"]) & 0xFFFFFFFF
                 except (TypeError, ValueError):
                     continue
-                for sample in reversed(views[side].ships.get((number, name), ())):
-                    if sample.t <= step["ended"] and sample.systems is not None:
-                        ship["systems"] = sample.systems
-                        break
+                last = [sample for view in mine
+                        for sample in view.ships.get((number, name), ())
+                        if sample.t <= step["ended"] and sample.systems is not None]
+                if last:
+                    ship["systems"] = max(last, key=lambda x: x.t).systems
     return steps
 
 

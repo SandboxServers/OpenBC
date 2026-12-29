@@ -109,14 +109,15 @@ static void on_message(void *ctx, const u8 *msg, int len)
         memcpy(&g_switches[i].system[g_switches[i].n], msg + 13, 4);
         g_switches[i].on[g_switches[i].n++] = msg[17];
     }
-    /* No hull is told as 1, so this shows whether the message gave one. */
+    /* entry_seen only ever turns on: off beforehand, it shows whether this message
+     * gave the hull. */
     rc_ship_t *told = rc_find_ship(&g_lab.w[i], zero);
-    u8 held = told ? told->entry_cond[0][0] : 0;
-    if (told) told->entry_cond[0][0] = 1;
+    bool seen_before = told && told->entry_seen[0];
+    if (told) told->entry_seen[0] = false;
     rc_on_message(ctx, msg, len);
     rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
-    bool gave_hull = first && first->entry_cond[0][0] != 1;
-    if (first && !gave_hull) first->entry_cond[0][0] = held;
+    bool gave_hull = first && first->entry_seen[0];
+    if (first && !gave_hull) first->entry_seen[0] = seen_before;
     if (i == 1 && first && len > 9 && msg[0] == 0x1C &&
         memcmp(msg + 1, &zero, 4) == 0) {
         f32 stamp;

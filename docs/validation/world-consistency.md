@@ -259,8 +259,16 @@ leaves and joins again; Alpha decloaks. Three runs on each server, original clie
 
 - Every run of both: the rejoined game shows Alpha's hull (83.5 to 84.3 across runs) and
   the two damaged systems as Alpha's own game does.
-- Each of ours graded MATCHED against the three of the original (12 steps, events, numbers,
-  what every screen saw).
+- Scene version 1 compares nothing by step, so its MATCHED only said that every screen saw
+  the same over the whole run. The same flights were judged by version 2, which compares
+  hull, shields, systems and settings after the damage, the cloak and the return, and
+  demands the damage and the cloak: each of ours MATCHED the three of the original. A
+  newcomer's screen altered to another hull, or to no cloak, is reported.
+- Version 2 was changed once after a first judging: a reading 2 s after the torpedoes left
+  showed one hit or two on a screen, on either server, so values are compared only from
+  the end of the firing on.
+- The grader read a returner's systems from the game that had left, not from the one that
+  joined. Fixed in `stock_controls.py`.
 - Not covered: an observer far away, a join while the damage is still coming in, how old
   the oldest part of the health cycle is.
 

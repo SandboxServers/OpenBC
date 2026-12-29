@@ -83,6 +83,15 @@ def test_systems():
         # A screen without the other ship's settings still has its systems.
         lacking = {("alpha", "Beta", "gear")}
         assert stock_controls.known_of(found, "alpha", lacking) == found
+        # A player who came back may run another copy of the game: its rows count,
+        # not the last ones of the game that left.
+        for stem, ms, systems in (("beta", 1000, "10|10,10"), ("beta2", 2500, "100|70,100")):
+            with open(os.path.join(folder, stem + ".tsv"), "w", encoding="utf-8") as f:
+                f.write(f"header\n{ms}\tstock:client\tship\t0x00000001\tAlpha\t-\t0\t0\t0"
+                        f"\t0\t100\t100,100,100,100,100,100\t{systems}\t-\n")
+        back = {"ended": 3.0, "alpha": None, "beta": {"ships": {"Alpha": {"id": "1"}}}}
+        stock_controls.with_systems([back], folder)
+        assert back["beta"]["ships"]["Alpha"]["systems"] == [100.0, 70.0, 100.0]
 
 
 FAKE_BOT = """
