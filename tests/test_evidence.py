@@ -319,6 +319,10 @@ def case_alerts_compare_one_kind_of_machine():
         run["scene"] = version
     names = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
     assert [n[:-1] for n in names[:6]] == ["Windows-10-a"] * 3 + ["Windows-11-a"] * 3
+    system, some = renew.one_kind(Recorded(), names)
+    assert system == "Windows-10-" and [n[:-1] for n in some] == ["Windows-10-a"] * 3
+    system, some = renew.one_kind(Recorded(), [n for n in names if "-11-" in n] + names[:2])
+    assert system == "Windows-11-" and [n[:-1] for n in some] == ["Windows-11-a"] * 3
     with tempfile.TemporaryDirectory() as tmp:
         for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
             os.mkdir(os.path.join(tmp, name))
