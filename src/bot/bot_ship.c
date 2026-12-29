@@ -671,7 +671,7 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         t->fired = s->torpedo_fired = s->weapon_time;
         if (s->store[s->st.torpedo_type] > 0) s->store[s->st.torpedo_type]--;
         for (int place = 0; place < tube_holds(ss); place++) {
-            if (t->reload[place] > 0.0f) continue;
+            if (t->reload[place] >= 0.0f) continue;     /* 0: just begun */
             t->reload[place] = 0.0f;
             break;
         }
@@ -761,7 +761,7 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx)
 {
-    bc_combat_charge_tick(&s->st, s->cls, 1.0f, dt);
+    bc_combat_charge_own_tick(&s->st, s->cls, 1.0f, dt);
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);

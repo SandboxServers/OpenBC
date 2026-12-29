@@ -56,6 +56,7 @@ typedef struct {
     const bot_answers_t *answers;     /* file check answers, or NULL */
     const char *game_dir;             /* folder to hash instead, or NULL */
     u32 from_ip;                      /* own address to use, 0 = any */
+    u32 say_key;                      /* for connect_key, 0 = one of its own */
     FILE *capture;                    /* log of every message, or NULL */
     bot_message_fn on_message;
     bool        came_reliably;        /* how the message now with on_message came */
@@ -78,6 +79,7 @@ typedef struct {
     u32         local_ip;             /* network order */
     u8          wire_slot;            /* direction byte once connected */
     u32         opened_ms, connect_ms, sent_ms, heard_ms;
+    u32         connect_key;          /* tells this connection from the last one */
     u16         game_counter, low_counter;
     bot_pending_t pending[BOT_MAX_PENDING];
     bc_inbox_t  inbox;                /* reliable messages coming in */

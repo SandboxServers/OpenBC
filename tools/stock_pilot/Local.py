@@ -50,8 +50,8 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
-         "join", "collisions", "draws", "apart",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
+         "join", "collisions", "draws", "apart", "dialog",
          "shots")
 g_dOrders = {}
 g_iLine = 0
@@ -171,6 +171,49 @@ def ReadOrders():
         TryAct()
 
 
+# A question in a box over the menus, as the one before a host's file is taken: report
+# its buttons, and press the one the order "dialog" names.
+g_sDialog = ""
+
+
+def Buttons(pPane, lFound):
+    for i in range(pPane.GetNumChildren()):
+        pChild = pPane.GetNthChild(i)
+        pButton = App.STButton_Cast(pChild)
+        if pButton is not None and not App.IsNull(pButton):
+            kName = App.TGString()
+            pButton.GetName(kName)
+            lFound.append((kName.GetCString(), pButton))
+            continue
+        pInner = App.TGPane_Cast(pChild)
+        if pInner is not None and not App.IsNull(pInner):
+            Buttons(pInner, lFound)
+
+
+def Dialog():
+    global g_sDialog
+    pTop = App.TopWindow_GetTopWindow()
+    if pTop is None or App.IsNull(pTop):
+        return
+    pWindow = App.ModalDialogWindow_Cast(pTop.FindMainWindow(App.MWT_MODAL_DIALOG))
+    if pWindow is None or App.IsNull(pWindow) or not pWindow.IsVisible():
+        g_sDialog = ""
+        return
+    lFound = []
+    Buttons(pWindow, lFound)
+    sNew = string.join(map(lambda t: t[0], lFound), "/")
+    if sNew != g_sDialog:
+        g_sDialog = sNew
+        Log("dialog", "shown", sNew)
+    sWant = string.lower(Order("dialog", ""))
+    for sName, pButton in lFound:
+        if sWant and string.lower(sName) == sWant:
+            Log("dialog", "pressed", sName)
+            g_dOrders["dialog"] = ""
+            pButton.SendActivationEvent()
+            return
+
+
 def Order(sName, sDefault):
     if g_dOrders.has_key(sName):
         return g_dOrders[sName]
@@ -203,8 +246,9 @@ def Start(pTopWindow):
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
     pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
-    App.g_kEventManager.AddBroadcastPythonFuncHandler(
-        App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
+    if Order("bare", "0") != "1":
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(
+            App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
     AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
 
 
@@ -260,15 +304,25 @@ def Begin(pTopWindow, pOldEvent):
     pTopWindow.CallNextHandler(pOldEvent)
 
 
+# A bare host, to see how the game does with as little of this file in it as can be:
+# once it hosts, nothing more is read, asked of the game or written.
+g_bDone = 0
+
+
 def Tick(pObject, pEvent):
-    global g_iTicks
+    global g_iTicks, g_bDone
+    if g_bDone:
+        pObject.CallNextHandler(pEvent)
+        return
     g_iTicks = g_iTicks + 1
     try:
         if g_iTicks % 10 == 0:
             ReadOrders()
             Hush()
         Pilot()
-        if g_iTicks % 10 == 0 or Order("often", "0") == "1":
+        if Order("bare", "0") == "1" and g_sState == "hosting":
+            g_bDone = 1
+        elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
     except:
         Error()
@@ -281,6 +335,7 @@ def Tick(pObject, pEvent):
 # searched unless LAN is chosen, or the game would ask a server on the internet.
 g_iJoin = 0
 g_iWait = 0
+g_iSettle = 20                          # ticks of a tenth of a second between presses
 
 
 def Joined(sStep, sWhat=""):
@@ -322,7 +377,7 @@ def Listed(pMenus):
 def Join():
     global g_iWait
     g_iWait = g_iWait + 1
-    if g_iWait < 20:                    # two seconds for the menu to settle
+    if g_iWait < g_iSettle:             # for the menu to settle
         return
     import MainMenu.mainmenu
     import Multiplayer.MultiplayerMenus
@@ -423,6 +478,7 @@ def Pilot():
     try:
         Link()
         Told()
+        Dialog()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()
@@ -444,9 +500,10 @@ def Pilot():
         Joined("in")
 
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
-        Guard(pMenus)
-        import MissionLib
-        GuardDamage(MissionLib.GetMission())
+        if Order("bare", "0") != "1":
+            Guard(pMenus)
+            import MissionLib
+            GuardDamage(MissionLib.GetMission())
         if not pShared.g_bGameStarted:
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
@@ -869,6 +926,9 @@ def Cells(pShip, lLow, lHigh, iZ, iPart, lFound):
     return string.join(lOut, "")
 
 
+MARGIN = 0.001             # around the box found for a ship
+
+
 def Shapes():
     global g_lShape, g_vFrom, g_vTo
     import Multiplayer.SpeciesToShip
@@ -905,6 +965,10 @@ def Shapes():
             if g_lShape[3] == RAYS:
                 g_lShape[2:4] = [iStep + 1, 0]
         elif iStep == 6:
+            # A flat face at the very edge would lie just outside the grid and be
+            # in no cell of it: the Shuttle's nose was lost so.
+            for i in range(6):
+                lBox[i] = lBox[i] + MARGIN
             Log("box", iShip, "%.4f %.4f %.4f" % (-lBox[1], -lBox[3], -lBox[5]),
                 "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
             g_lShape[2:4] = [7, 0]
@@ -1250,7 +1314,19 @@ def Face(pShip, pOther):
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "rejoin":
+        # Out to the main menu as the results screen's Okay button goes, and in again
+        # through the menus, in the same game, half a second a press: the server is to
+        # be asked again within a few seconds.
+        import Multiplayer.MultiplayerMenus
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 0
+        g_iWait = 0
+        if lArgs:                       # seconds more at the menu before the first press
+            g_iWait = -int(10 * string.atof(lArgs[0]))
+        g_iSettle = 5
+        return "sent"
     if sWhat in ("chat", "teamchat"):
         kStream = App.TGBufferStream()
         kStream.OpenBuffer(256)
