@@ -12,7 +12,6 @@ First says ready, and says it again. steps.json has what each was sent, stage by
 and what the server browser was told. Loopback only.
 """
 import argparse
-import contextlib
 import json
 import os
 import re
@@ -118,30 +117,6 @@ def heard(out):
     return clients
 
 
-def collisions_set(options, on):
-    """The original host's options file with player collisions on or off."""
-    changed, n = re.subn(rb"(?m)^Collisions\|\d+", b"Collisions|%d" % on, options)
-    if not n:
-        raise ValueError("the options file does not say whether there are collisions")
-    return changed
-
-
-@contextlib.contextmanager
-def collisions_off(lab):
-    """The original host of this lab copy with collisions off, and as before after."""
-    path = os.path.join(lab, "dedi", "options.cfg")
-    with open(path, "rb") as f:
-        was = f.read()
-    stock_lab.write_whole(path, collisions_set(was, False))
-    before = int(re.search(rb"(?m)^Collisions\|(\d+)", was).group(1))
-    try:
-        yield
-    finally:
-        with open(path, "rb") as f:     # the game writes this file too
-            now = f.read()
-        stock_lab.write_whole(path, collisions_set(now, before))
-
-
 def scene(table, a):
     found = table.found
     with open(table.path("said.tsv"), "w", encoding="ascii", newline="\n") as f:
@@ -228,10 +203,10 @@ def main():
     if not all((a.lab, a.launcher, a.server, a.record, a.out)):
         ap.error("a run needs LAB, --launcher, --server, --record and --out")
     off = a.collisions == "off"
-    host = collisions_off(a.lab) if off and a.server == "stock" else contextlib.nullcontext()
     table = Table(a, 3)
     table.words = ["--no-collision"] if off else []
-    with host, table:
+    table.settings = {b"Collisions|": b"0" if off else b"1"}
+    with table:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         table.found["collisions"] = a.collisions
         scene(table, a)

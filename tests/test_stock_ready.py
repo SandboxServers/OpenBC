@@ -5,7 +5,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_ready import (collisions_off, collisions_set, FIRST_AGAIN, FIRST_READY, differences, evened, heard,  # noqa: E402
+from stock_lab import set_options                           # noqa: E402
+from stock_ready import (FIRST_AGAIN, FIRST_READY, differences, evened, heard,  # noqa: E402
                          script)
 
 done = []
@@ -80,30 +81,37 @@ check("who is deleted is not evened out, the destination is",
       not alike("17" + "00" * 16 + "02", "17" + "00" * 16 + "03"))
 
 had = b"[General Options]\r\nStock Collisions|1\r\nCollisions|1\r\nCollision Alert|1\r\n"
-check("the host's collisions are switched, nothing else",
-      collisions_set(had, False) == had.replace(b"\nCollisions|1", b"\nCollisions|0")
-      and collisions_set(collisions_set(had, False), True) == had)
+with tempfile.TemporaryDirectory() as folder:
+    path = os.path.join(folder, "options.cfg")
+    with open(path, "wb") as f:
+        f.write(had)
+    set_options(path, {b"Collisions|": b"0"})
+    with open(path, "rb") as f:
+        check("the host's collisions are switched, nothing else",
+              f.read() == had.replace(b"\nCollisions|1", b"\nCollisions|0"))
 with tempfile.TemporaryDirectory() as lab:
-    os.mkdir(os.path.join(lab, "dedi"))
-    path = os.path.join(lab, "dedi", "options.cfg")
+    path = os.path.join(lab, "options.cfg")
 
     def written(data=None):
         with open(path, "rb" if data is None else "wb") as f:
             return f.read() if data is None else f.write(data)
 
     for had in (b"0", b"1"):
-        written(b"Collisions|" + had + b"\r\n")
-        with collisions_off(lab):
-            check("collisions off inside", written() == b"Collisions|0\r\n")
-        check(f"afterwards as before ({had.decode()})",
-              written() == b"Collisions|" + had + b"\r\n")
+        written(b"A|1\r\nCollisions|" + had + b"\r\n")
+        were = set_options(path, {b"Collisions|": b"0"})
+        check("the line is set", written() == b"A|1\r\nCollisions|0\r\n")
+        written(b"A|2\r\nCollisions|0\r\n")             # the game writes its file too
+        set_options(path, were)
+        check(f"only that line goes back ({had.decode()})",
+              written() == b"A|2\r\nCollisions|" + had + b"\r\n")
     written(b"nothing of it\r\n")
     try:
-        with collisions_off(lab):
-            pass
+        set_options(path, {b"Collisions|": b"0"})
+        refused = False
     except ValueError:
-        pass
-    check("a file without the line is left whole", written() == b"nothing of it\r\n")
+        refused = True
+    check("a file without the line is refused", refused)
+    check("and left whole", written() == b"nothing of it\r\n")
 
 print(f"{sum(done)}/{len(done)} passed")
 sys.exit(0 if all(done) else 1)
