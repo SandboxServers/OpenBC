@@ -283,6 +283,11 @@ $(TICKS)/net.o: src/server/network/net.c
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
 
+# Which ship a hit is for is the server's own to say: the test links the server.
+$(BUILD)/tests/test_hit_ship$(EXE): tests/test_hit_ship.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
 # The wire's test takes the same network, and the real clock.
 $(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/net.o $(filter-out %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
