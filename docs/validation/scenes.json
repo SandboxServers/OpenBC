@@ -15632,5 +15632,83 @@
     }
    ]
   }
+ ],
+ "proberam": [
+  {
+   "version": 1,
+   "about": "Whether a probe can be rammed. The launcher's own ship cannot collide with it (the launch script), so Alpha launches one and gets out of the way, and Beta flies into it. Read: the probe's and Beta's hull and shields, and whether the probe stays listed.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded: what each game lists is read.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "probe",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "place 0 -400 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta beside Probe_1 0 -12 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta face Probe_1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 50",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 0",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
