@@ -261,6 +261,9 @@ $(BUILD)/tests/test_%$(EXE): tests/test_%.c $(LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
+# A changed test header builds the tests again (the recipes leave the headers out).
+$(TEST_BIN): $(wildcard tests/*.h)
+
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)
 
