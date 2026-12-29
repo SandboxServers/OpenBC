@@ -69,7 +69,7 @@ class Game:
         return 0
 
 
-def play(scene, speed):
+def play(scene, speed, server="stock"):
     """(run.json, steps.json) of a scene played with games that do nothing."""
     saved, environment = {}, dict(os.environ)
 
@@ -99,7 +99,7 @@ def play(scene, speed):
             out = os.path.join(folder, "run")
             a = argparse.Namespace(
                 out=out, lab=folder, bin=folder, port=stock_controls.PORT, lane=0,
-                minimize=True, own_clock=False, launcher=None, scene=scene, server="stock",
+                minimize=True, own_clock=False, launcher=None, scene=scene, server=server,
                 other="client", copy="client", link=None, tap=False, manual=False,
                 build=None)
             with contextlib.redirect_stdout(io.StringIO()):
@@ -116,6 +116,39 @@ def play(scene, speed):
         os.environ.update(environment)
 
 
+class Started(Exception):
+    """The made-up server was started; its command line."""
+
+
+def server_of(scene):
+    """What our server would be started with for a scene."""
+    def popen(command, *args, **kw):
+        if kw.get("stdout"):
+            kw["stdout"].close()        # or the folder cannot be removed on Windows
+        raise Started(command)
+    saved = stock_controls.subprocess.Popen
+    stock_controls.subprocess.Popen = popen
+    try:
+        play(scene, None, "ours")
+    except Started as started:
+        return started.args[0]
+    finally:
+        stock_controls.subprocess.Popen = saved
+    return ()
+
+
+def flown_on_unchanged_data(scene):
+    """A starbase scene lowers the starbase by the host's order, never in the data: the
+    games read a share of their own maximum, so ours must have the same."""
+    args = server_of(scene)
+    data = args[args.index("--data") + 1]
+    with open(os.path.join(data, "ships", "fedstarbase", "ship.json"), encoding="utf-8") as f:
+        hull = json.load(f)["hull_hp"]
+    shipped = os.path.join(stock_controls.ROOT, "data", "vanilla-1.1")
+    return (os.path.abspath(data) == os.path.abspath(shipped) and hull == 220000.0
+            and "--lab-orders" in args)
+
+
 def main():
     good = cases = 0
     for name, speed in (("takeover", None), ("takeover", "2"), ("match", "2")):
@@ -128,6 +161,15 @@ def main():
             ok, name = False, f"{name}: {error!r}"
         good += ok
         print("ok  " if ok else "FAIL", name, f"speed {speed}")
+    for name in ("starbasefalls", "starbaseshared", "starbaserestart", "starbaseburning",
+                 "starbasedyingkill", "starbasetimeup"):
+        cases += 1
+        try:
+            ok = flown_on_unchanged_data(name)
+        except Exception as error:
+            ok, name = False, f"{name}: {error!r}"
+        good += ok
+        print("ok  " if ok else "FAIL", name, "on unchanged data, lowered by an order")
     print(f"{good}/{cases} passed")
     return 0 if good == cases else 1
 
