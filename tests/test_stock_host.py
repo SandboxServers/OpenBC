@@ -28,6 +28,8 @@ late = {"scene": "states", **{what: {"got in": True, "seconds": 3} if "newcomer"
                               else True for what in HELD["states"]}}
 check("when a newcomer got in is not held against",
       differences(late, {**late, "full: a newcomer": {"got in": True, "seconds": 9}}) == [])
+silent = {"scene": "defaults", "answered": False, "at the start": {}, "at the end": {}}
+check("two servers that never answered are not alike", differences(silent, dict(silent)))
 check("two scenes are not compared", differences({"scene": "ports"}, {"scene": "states"}))
 print(f"{sum(done)}/{len(done)} passed")
 sys.exit(0 if all(done) else 1)

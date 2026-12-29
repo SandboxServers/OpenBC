@@ -337,6 +337,24 @@ def a_slow_repair_is_seen():
     return ok and count.n["repairs"] == 1
 
 
+def a_new_tow_target_and_an_early_score_are_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "ship", "Cap3", "300", "4", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(1, "gear", "Cap3", "tractor=1/1 target=Cap2"),
+                  row(2, "gear", "Cap3", "tractor=1/1 target=Cap1"),
+                  row(3, "parts", "100", "1", "50.00|"), row(4, "parts", "100", "1", "60.00|"),
+                  row(5, "gear", "Cap3", "tractor=1/0")])
+    tow = count.n["tow_repair"]
+    count = campaign_events.Count()     # the score comes back a line before the player does
+    count.client([row(0, "players", "2:Cap1,3:Cap2"), row(1, "players", "2:Cap1"),
+                  row(9, "scores", "3:1 3:0 3:5 "), row(9, "players", "2:Cap1,3:Cap2")])
+    return tow == 1 and count.n["score_back"] == 1
+
+
 def a_battery_is_run_empty_under_the_cloak():
     class Game:
         acts, said, deeds = 0, None, []
@@ -473,6 +491,8 @@ def main():
              a_server_nobody_can_watch_is_not_called_frozen()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
+            ("a new tow target and an early score are seen",
+             a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
