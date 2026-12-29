@@ -10,9 +10,11 @@ import time
 import urllib.error
 import urllib.request
 
-QUERY = ('SELECT room_bytes, ours_bytes, stopped, '
+QUERY = ('SELECT room_bytes, ours_bytes, stopped, over_cap, '
          '(SELECT cap_bytes FROM openbc.store_health ORDER BY ts DESC LIMIT 1) AS cap_bytes '
          'FROM openbc.store_now FORMAT JSON')
+# This view and lost_by_session came later than the rest: a store without them is read all the same.
+FORECAST = 'SELECT hours_left FROM openbc.store_forecast FORMAT JSON'
 BUILDS = ('SELECT toUnixTimestamp(ts) AS at, machine, build, kind, name, ok, seconds, said '
           'FROM openbc.builds ORDER BY ts DESC LIMIT 60 FORMAT JSON')
 
@@ -21,7 +23,7 @@ SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machi
            'p.scene AS scene, toUnixTimestamp(h.first_ts) AS first, toUnixTimestamp(h.last_ts) AS last, '
            'h.ended AS ended, h.connected AS connected, h.rows_told AS told, h.rows_missing AS missing, '
            'h.lost_at_producer AS lost, h.ring_worst AS buffer_worst, h.ring_now AS buffer, '
-           'h.delay_now_ms AS delay_ms, h.delay_worst_ms AS delay_worst_ms, h.rows_per_s_in_all AS rate '
+           'dateDiff(\'second\', now(), h.last_ts) AS ahead, h.delay_now_ms AS delay_ms, h.delay_worst_ms AS delay_worst_ms, h.rows_per_s_in_all AS rate '
            'FROM (SELECT * FROM openbc.producer_health WHERE run IN '
            '(SELECT run FROM openbc.producers WHERE started > now() - INTERVAL 1 DAY)) AS h '
            'LEFT JOIN openbc.producers AS p ON p.proc = h.proc AND p.run = h.run '
@@ -29,6 +31,13 @@ SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machi
 GROWTH = 'SELECT ours_bytes, cap_bytes, bytes_per_day, bytes_per_flight_hour, days_of_room FROM openbc.growth FORMAT JSON'
 KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged FROM '
         '(SELECT run, min(complete) AS whole FROM openbc.kept_check GROUP BY run) FORMAT JSON')
+# Only what a program told itself; what else is missing shows in SENDERS alone.
+LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
+        'FROM openbc.lost_by_session FORMAT JSON')
+# How many rows a program wrote to its file; older builds do not tell.
+FILED = ("SELECT run, source, sum(rows) AS filed FROM (SELECT run, source, proc, max(n['spooled_in_all']) AS rows FROM openbc.events "
+         "WHERE event = 'telemetry.heartbeat' AND ts > now() - INTERVAL 2 DAY AND mapContains(n, 'spooled_in_all') GROUP BY run, source, proc) "
+         'GROUP BY run, source FORMAT JSON')
 WORDS = ('run', 'source', 'server', 'machine', 'build', 'scene')
 
 
@@ -45,11 +54,46 @@ ask_store = urllib.request.build_opener(Stay).open
 def state_of(p):
     """What became of one program's rows. While it sends, a gap may only be a batch still
     on its way, so gaps are counted once it is done."""
+    if p['ahead'] > 60:                 # stamped in the store's future: "just now" says nothing
+        return 'clock' if not p['ended'] else 'gaps' if p['missing'] > 0 or p['lost'] > 0 else 'whole'
     if p['connected']:
         return 'sending'
     if not p['ended']:
         return 'silent'
     return 'gaps' if p['missing'] > 0 or p['lost'] > 0 else 'whole'
+
+
+def may(rows, query):
+    """The rows of a view a store may not have; none then. Whatever else goes wrong still does."""
+    try:
+        return rows(query)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:                   # what ClickHouse answers for a table it does not know
+            raise
+        return []
+
+
+def losses(senders, told, filed=()):
+    """By run and source: rows lost for good, and rows that have not arrived: some
+    builds write them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
+    out = {}
+
+    def of(run, source):
+        return out.setdefault((run, source), {'run': run, 'source': source, 'lost': 0, 'away': 0, 'told': 0, 'last': None})
+    for p in senders:
+        x = of(p['run'], p['source'])
+        for k in ('lost', 'told'):
+            x[k] += p[k]
+        x['away'] += max(p['missing'] - p['lost'], 0)       # by program: what one lost explains no hole of another
+    for r in told:
+        x = of(r['run'], r['source'])
+        more = max(float(r['lost']) - x['lost'], 0)
+        x['lost'], x['away'], x['last'] = x['lost'] + more, max(x['away'] - more, 0), float(r['last'])
+    files = {(r['run'], r['source']): float(r['filed']) for r in filed}
+    for x in out.values():
+        x['filed'] = files.get((x['run'], x['source']))
+        x['share'] = min((x['lost'] + x['away']) / x['told'], 1) if x['told'] else None
+    return sorted((x for x in out.values() if x['lost'] or x['away']), key=lambda x: -x['lost'] - x['away'])
 
 
 def health(path, ask=ask_store):
@@ -63,7 +107,7 @@ def health(path, ask=ask_store):
             p = {k: r[k] if k in WORDS else number(r[k]) for k in r}
             p['state'] = state_of(p)
             runs.setdefault(p['run'], []).append(p)
-        order = ('silent', 'gaps', 'sending', 'whole')
+        order = ('silent', 'gaps', 'clock', 'sending', 'whole')
         out = []
         for run, senders in runs.items():
             told, missing = (sum(p[k] for p in senders) for k in ('told', 'missing'))
@@ -71,7 +115,8 @@ def health(path, ask=ask_store):
                         'state': min((p['state'] for p in senders), key=order.index),
                         'arrived': 1 - missing / told if told else None})
         growth, kept = rows(GROWTH)[0], rows(KEPT)[0]
-        return {'runs': sorted(out, key=lambda r: -r['last']), 'kept': int(kept['kept']), 'damaged': int(kept['damaged']),
+        return {'lost': losses([p for r in out for p in r['senders']], may(rows, LOST), rows(FILED)),
+                'runs': sorted(out, key=lambda r: -r['last']), 'kept': int(kept['kept']), 'damaged': int(kept['damaged']),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)
 
@@ -101,7 +146,9 @@ def look(path, ask=ask_store):
         row = rows(QUERY)[0]
         # ClickHouse gives 64-bit numbers as strings.
         out = {k: int(row[k] or 0) for k in ('room_bytes', 'ours_bytes', 'cap_bytes')}
-        out['full'] = bool(int(row['stopped']))
+        out['full'], out['over_cap'] = bool(int(row['stopped'])), bool(int(row['over_cap'] or 0))
+        left = next((r['hours_left'] for r in may(rows, FORECAST)), None)
+        out['hours_left'] = None if left is None else float(left)
         out['builds'] = [dict(b, at=int(b['at']), ok=bool(int(b['ok']))) for b in rows(BUILDS) if 'build' in b]
         return out
     return reading(path, ask, read)

@@ -116,7 +116,7 @@ typedef struct {
  * passes through, one bit each, going right, then forward, then up. */
 #define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
-#define BC_HULL_MAX_POINTS (1 << 15)
+#define BC_HULL_MAX_POINTS (1 << 17)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -127,7 +127,7 @@ typedef struct {
      * cells before each 64. None if points is 0. */
     int       points;
     u16       point[BC_HULL_MAX_POINTS];
-    u16       points_before[BC_HULL_MAX_CELLS / 64 + 1];
+    u32       points_before[BC_HULL_MAX_CELLS / 64 + 1];
     /* The box the shield bubble is made from, the collision model's on the original:
      * measured apart, as parts too thin for the survey of the hull reach past it */
     bool      has_shield_box;

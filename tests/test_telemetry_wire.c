@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "memory_net.h"
 #include "openbc/server_handshake.h"
 #include "openbc/cipher.h"
 #include "openbc/client_transport.h"
@@ -64,12 +65,14 @@ static bool session(heard_t *heard)
     g_game_time = 10.0f;
     g_system_index = 3;
     memset(&g_player_ids, 0, sizeof(g_player_ids));
+    /* both, before anything settles: that reads both */
+    for (int i = 0; i < 2; i++)
+        if (!bc_socket_open(&g[i].sock, (u16)(WIRE_PORT + 1 + i))) return false;
     for (int i = 0; i < 2; i++) {
         u8 ask[sizeof(connect)];
         memcpy(ask, connect, sizeof(ask));
         ask[9] = (u8)(i + 1);
         g[i].dir = BC_DIR_INIT;
-        if (!bc_socket_open(&g[i].sock, (u16)(WIRE_PORT + 1 + i))) return false;
         say(&g[i], WIRE_PORT, ask, (int)sizeof(ask), 1);
         settle(g, heard);
         g[i].dir = (u8)(i + 2);
@@ -132,6 +135,10 @@ static int run_session(bool telemetry, const char *out)
                                 .personal = true };
     const int before = threads();
     if (telemetry && !bc_tel_start(&c)) return 3;
+#ifndef __APPLE__
+    /* The count sees the sender when there is one, or seeing none would say nothing. */
+    if (before < 1 || (telemetry && threads() != before + 1)) return 7;
+#endif
     const bool ran = session(&heard);
     if (!telemetry && threads() != before) return 4;
     if (telemetry) bc_tel_stop(3000);
@@ -179,5 +186,6 @@ int main(int argc, char **argv)
     RUN(off_starts_nothing);
     RUN(the_wire_is_the_same_with_telemetry_on);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
-    return test_fail ? 1 : 0;
+    /* a filter that chose nothing has tested nothing */
+    return test_fail || !(test_pass + test_fail) ? 1 : 0;
 }

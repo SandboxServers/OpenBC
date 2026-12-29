@@ -101,6 +101,33 @@ class GroupJudge(unittest.TestCase):
                     verdict, lines = group_judge.judge(folders[:36], folders[36:])
                 self.assertNotEqual(verdict, group_judge.MATCHED, (list(bad)[:3], lines))
 
+    def test_what_counts_neither_way_does_not_fail_a_group(self):
+        """Spoiled and too slow runs say nothing; runs set up otherwise do not compare."""
+        name = next(iter(group_judge.scenes.SCENES))
+        about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]),
+                 "began": 0, "pilot": "p"}
+        began = iter(range(0, 10 ** 9, 7200))
+        with tempfile.TemporaryDirectory() as top:
+            folders = [os.path.join(top, str(i)) for i in range(50)]
+            for folder in folders:
+                os.mkdir(folder)
+            for more, expect in (({"spoiled": "operator"}, group_judge.MATCHED),
+                                 ({"kept up": False}, group_judge.MATCHED),
+                                 ({"pilot": "q"}, group_judge.NO_COMPARISON)):
+                def load(f):
+                    hit = folders.index(f) == 40
+                    return [hit], dict(about, began=next(began),
+                                       server="ours" if folders.index(f) >= 36 else "stock",
+                                       **({"server stopped": True, **more} if hit else {}))
+                values = lambda steps, *a: {"the run is valid": ("", "yes")}
+                with mock.patch.object(group_judge.grader, "load", load), \
+                        mock.patch.object(group_judge.grader, "invalid",
+                                          lambda steps, *a: "cut short" if steps[0] else None), \
+                        mock.patch.object(group_judge, "values_of", values), \
+                        mock.patch.object(group_judge, "recording", lambda f: f):
+                    verdict, lines = group_judge.judge(folders[:36], folders[36:])
+                self.assertEqual(verdict, expect, (more, lines))
+
     def test_what_stops_is_counted_though_the_run_is_left_out(self):
         name = next(iter(group_judge.scenes.SCENES))
         about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]),

@@ -320,7 +320,7 @@ def scene_lists(shared):
 
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
-              link=None, tap=False, new_pilot=False):
+              link=None, tap=False, new_pilot=False, why=""):
     """Records for the inbox, from n:scene:server[:other] as pool.py has them; the folders
     are named as pool.py names them, so that the same scripts grade them. paired: the
     jobs of one n and scene are flown on one machine. With lists, a scene not listed as
@@ -359,6 +359,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
                         "owner": owner or tag, "priority": priority,
                         **({"third": True} if third else {}),
                         **({"new_pilot": True} if new_pilot else {}),
+                        **({"drawn why": why[:200]} if why and drawn else {}),
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
     return records
 
@@ -374,7 +375,8 @@ def wait(state, idents, every=5, say=None):
         queue = wire.read_json(os.path.join(state, "queue.json"), {})
         for ident in idents:
             record = queue.get(ident)
-            if record and record["state"] in ("done", "failed") and ident not in told:
+            if record and (record["state"] in ("done", "failed") or record.get("held")) \
+                    and ident not in told:
                 told.add(ident)
                 print(say(record) if say else
                       f"{record['name']}: {record['state']} on {record['worker']}, "
@@ -405,7 +407,9 @@ def pool(tag, words, env=os.environ):
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
                         switches=[k for k, name in sorted(wire.SWITCHES.items()) if env.get(name)],
-                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap,
+                        paired=True, link=link, tap=tap,
+                        draw=bool(env.get("DRAW") or env.get("DRAW_WHY")),
+                        why=env.get("DRAW_WHY", ""),
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
 
@@ -497,6 +501,60 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
                             "priority": priority,
                             "group": f"{stamp}-{seed}" if len(builds) > 1 else None})
     return records
+
+
+def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours"),
+                    pin=None, owner=None, priority=0):
+    """Records for the client checks: each of words ("seats race"), runs times a server,
+    the two of a run on one machine. host ports asks Windows, so it flies on this PC."""
+    records = []
+    stamp = f"{int(time.time()):x}{secrets.token_hex(2)}"
+    for i, word in enumerate(words):
+        label = word.replace(" ", "-")
+        for n in range(1, runs + 1):
+            for server in servers:
+                job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
+                       "server": server, "other": "client", "speed": 1, "seed": 0,
+                       "minutes": 30, "switches": [], "draw": False, "tap": False,
+                       "link": {}, "session": 0, "mark": word,
+                       "build": build.replace("/", "-"), **marks}
+                wire.check_job(job)
+                records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
+                                "out": os.path.abspath(out),
+                                "pin": pin or ("this-pc" if word == "host ports" else None),
+                                "owner": owner or tag, "priority": priority,
+                                "third": not word.startswith("join "),
+                                "new_pilot": True, "group": f"{stamp}-{i}-{n}"})
+    return records
+
+
+def client_checks(a):
+    """farm.py check: hand them in, and with --wait wait for them."""
+    marks = register(a.state, argparse.Namespace(bin=a.bin))
+    for word in a.words:
+        tool, told_it = wire.check_words(word)
+        with open(os.path.join(a.tools or ROOT, "tools", tool), encoding="utf-8") as f:
+            text = f.read()
+        unknown = [x for x in told_it if not x.isdigit() and "," not in x
+                   and f'"{x}"' not in text]
+        if unknown:
+            raise ValueError(f"{tool} of {a.tools or ROOT} does not take {unknown[0]}: "
+                             f"{word!r} needs another --tools")
+    if a.tools:     # the branch that has the checks, unpacked
+        files = tools_files(a.tools)
+        missing = sorted({wire.check_words(w)[0] for w in a.words}
+                         - {os.path.basename(x) for x in files})
+        if missing:
+            raise ValueError(f"{a.tools} has no {', '.join(missing)}")
+        marks["tools"] = wire.Store(os.path.join(a.state, "store")).add(files)
+    records = make_check_jobs(a.tag, a.words, a.runs, a.out, marks, a.build,
+                              a.servers.split(","), a.machine, a.owner, a.priority)
+    hand_in(a.state, records)
+    print(f"{len(records)} checks handed in")
+    if a.wait:
+        queue = wait(a.state, [r["job"]["id"] for r in records])
+        return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
+    return 0
 
 
 def bot_fights(a):
@@ -659,6 +717,9 @@ def campaign(args):
             raise ValueError(f"campaign {args.what} takes HOSTS, --bin, --build and --tools")
         if not args.bin or not args.build or not (args.out or config.get("out")):
             raise ValueError("campaign build takes --bin, --build and, the first time, --out")
+        args.build = args.build.replace("/", "-")    # as a job's build is written
+        if not wire.BUILD.fullmatch(args.build):
+            raise ValueError(f"{args.build}: a build's name is letters, digits, . _ ( ) + -")
         marks = register(args.state, args)
         if args.tools:
             files = tools_files(args.tools)
@@ -733,7 +794,8 @@ def qualify(args):
     def fly(keys, tag):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
-                            args.build, args.speed, pin=args.name, draw=args.drawn)
+                            args.build, args.speed, pin=args.name, draw=args.drawn,
+                            why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])
@@ -775,6 +837,11 @@ def status(state):
     for record in queue.values():
         state_of = "not flown (setup)" if report.setup(record) else record["state"]
         counts[state_of] = counts.get(state_of, 0) + 1
+    try:
+        with open(os.path.join(state, "ALARM.txt"), encoding="utf-8") as f:
+            print("ALARM:", f.read().strip())
+    except OSError:
+        pass
     print("jobs:", ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "none")
     for name, m in sorted(wire.read_json(os.path.join(state, "machines.json"), {}).items()):
         heard = m.get("heard")
@@ -864,6 +931,13 @@ def main(argv=None):
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
                 help="flown with another pilot than the references': not for the tables"))
+    command("check", state, *flown, arg("tag"),
+            arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
+            arg("--runs", type=int, default=1, help="flights of each, a server"),
+            arg("--servers", default="stock,ours"),
+            arg("--tools", help="a tree whose tools/ have the checks"),
+            arg("--owner"), arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--wait", action="store_true"))
     command("bots", state, *flown, arg("tag"),
             arg("--seeds", required=True, help="as 1-12: a fight each"),
             arg("--against", help="a second build's programs: every seed with both"),
@@ -916,6 +990,8 @@ def main(argv=None):
         tunnel(a.state, a.hosts, a.port)
     elif a.do == "bots":
         return bot_fights(a)
+    elif a.do == "check":
+        return client_checks(a)
     elif a.do == "pool":
         return pool(a.tag, a.jobs)
     elif a.do == "cancel":

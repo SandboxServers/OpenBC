@@ -1,4 +1,4 @@
-/* The battle page. The stage is dark in every theme: it is space. */
+/* The battle page. The stage is dark in every design: it is space. */
 .battle { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .stagebox { padding: 10px; } .stagetop { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 8px; } .stagetop select { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; max-width: min(74vw, 460px); } .stagetop option { color: #111; background: #fff; } .stagetop span { color: var(--ink2); } .stagetop .good { color: var(--goodtext); }
 #stage { position: relative; height: clamp(320px, 62vh, 760px); background: #070b12; border-radius: 4px; overflow: hidden; }
@@ -21,3 +21,11 @@
 .bticks { width: 100%; height: auto; } .bticks text { font-size: 11px; fill: var(--ink2); } .blegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .bwords { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto auto; gap: 6px 12px; align-items: center; } .bwords .track i { display: block; height: 9px; background: var(--blue); border-radius: 0 3px 3px 0; } .bwords .num { text-align: right; }
 @media (max-width: 700px) { #stage { height: 48vh; } #bships { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bship { grid-template-columns: minmax(0, 1fr); padding: 8px; } .faces em { font-size: 9.5px; } .bwords { grid-template-columns: auto minmax(30px, 1fr) auto; } .bwords .dim { display: none; } .stagebox { padding: 6px; } }
+#bseen:empty { display: none; } #bseen section > p { max-width: 82ch; margin-bottom: 7px; } #bseen .now { min-height: 2.9em; }
+#bschart { position: relative; height: 230px; cursor: crosshair; margin: 4px 0; } #bschart svg { width: 100%; height: 100%; display: block; } #bschart span { position: absolute; left: 0; font-size: 12.5px; color: var(--ink2); background: var(--card); padding-right: 6px; pointer-events: none; }
+#bschart .when { left: auto; right: 0; padding: 0 0 0 6px; } #bseen .bmoments + p { margin-top: 9px; } #bsfire { margin: 6px 0 10px; } #bsfire table { width: auto; } #bsfire td { padding-right: 26px; }
+#bschart output { position: absolute; top: 18px; background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 13px; pointer-events: none; max-width: 28%; } #bschart .hole { fill: var(--line); } .blegend i.hole { background: var(--line); }
+.bmoments { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); } .bmoments button { display: flex; gap: 12px; text-align: left; padding: 8px 11px; } .bmoments em { display: block; font-style: normal; color: var(--ink2); font-size: 13px; }
+
+/* Names joined without a space (A/B/C) may break anywhere, or a phone scrolls sideways. */
+#bsay, #bwhat, #bships, #bmore, #bseen { overflow-wrap: anywhere; }

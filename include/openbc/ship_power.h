@@ -40,6 +40,9 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
 
 /* Tick the reactor/power simulation: generate power, distribute to consumers,
  * compute efficiency ratios. Call once per frame. */
+/* What the reactor makes in one second as it is now: nothing when it is disabled. */
+f32 bc_ship_power_made(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
                         f32 dt);

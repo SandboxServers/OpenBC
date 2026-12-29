@@ -143,6 +143,8 @@ static void usage(const char *prog)
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
+        "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
+        "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
         "  --lab-orders <path>  For tests: set ships' health as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -161,6 +163,37 @@ static void usage(const char *prog)
         "  -vv                Shorthand for --log-level trace\n"
         "  -h, --help         Show this help\n",
         prog);
+}
+
+/* The number after an option, when it is one from least to most with nothing after it.
+ * The original offers no free number for any of these settings, so there is nothing to
+ * round a wrong one to: it is refused. Too big for a long saturates, and is out of range. */
+static bool number_arg(const char *option, const char *text, long least, long most,
+                       long *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || n < least || n > most) {
+        fprintf(stderr, "%s wants a number from %ld to %ld, not %s\n",
+                option, least, most, text);
+        return false;
+    }
+    *out = n;
+    return true;
+}
+
+/* A round's limit: -1 for none, else what fits the byte the clients are told it in,
+ * where 255 means none. */
+static bool limit_arg(const char *option, const char *text, int *out)
+{
+    char *end;
+    const long n = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > OBC_ROUND_LIMIT_MAX))) {
+        fprintf(stderr, "%s wants 1 to 254, or -1 for none, not %s\n", option, text);
+        return false;
+    }
+    *out = (int)n;
+    return true;
 }
 
 static bc_log_level_t parse_log_level(const char *str)
@@ -274,6 +307,8 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    bool no_lan = false;
+    u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
@@ -290,31 +325,37 @@ int main(int argc, char **argv)
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
+    bool config_asked_for = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             config_path = argv[i + 1];
+            config_asked_for = true;
             break;
         }
     }
 
     /* Load config file (optional).
      * Layering: hardcoded defaults → config file → CLI args.
-     * Missing file is silently ignored; CLI always wins. */
+     * Without --config a missing server.toml is fine; CLI always wins. */
     obc_config_defaults(&g_server_cfg);
-    obc_config_load(config_path, &g_server_cfg);
+    bool config_read = obc_config_load(config_path, &g_server_cfg);
+    if (config_asked_for && !config_read && !g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: there is no file %s\n", config_path);
+        return 1;
+    }
+    if (g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: not starting with %s as it is\n", config_path);
+        return 1;
+    }
 
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
-    if (max_players < 1)             max_players = 1;
-    if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
-    if (g_system_index < 1) g_system_index = 1;
-    if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
@@ -342,7 +383,9 @@ int main(int argc, char **argv)
     bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
-            port = (u16)atoi(argv[++i]);
+            long n;
+            if (!number_arg("-p", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            port = (u16)n;
         } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
             unsigned a, b, c, d;
             char more;
@@ -363,15 +406,15 @@ int main(int argc, char **argv)
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
-            max_players = atoi(argv[++i]);
-            if (max_players < 1) max_players = 1;
-            if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
+            long n;
+            if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
+            max_players = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
-            g_system_index = atoi(argv[++i]);
-            if (g_system_index < 1) g_system_index = 1;
-            if (g_system_index > 9) g_system_index = 9;
+            long n;
+            if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
+            g_system_index = (int)n;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
-            g_time_limit = atoi(argv[++i]);
+            if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
         } else if (strcmp(argv[i], "--tick-report") == 0) {
             tick_report = true;
         } else if (strcmp(argv[i], "--telemetry") == 0 && i + 1 < argc) {
@@ -392,9 +435,11 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
-            g_restart_after = atoi(argv[++i]);
+            long n;
+            if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
+            g_restart_after = (int)n;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
-            g_frag_limit = atoi(argv[++i]);
+            if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
             score_limit_asked = true;
@@ -426,6 +471,12 @@ int main(int argc, char **argv)
                 user_masters[user_master_count++] = argv[++i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
+        } else if (strcmp(argv[i], "--no-lan") == 0) {
+            no_lan = true;
+        } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--lan-port", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            lan_port = (u16)n;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -512,6 +563,15 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+
+    /* The game's own port answers LAN queries too. */
+    if (no_lan && port == lan_port) {
+        fprintf(stderr, "openbc-server: --no-lan leaves port %u alone, -p %u takes it\n",
+                lan_port, port);
+        LOG_ERROR("init", "--no-lan with -p %u: not starting", port);
+        bc_log_shutdown();
+        return 1;
+    }
 
     /* A lab's server is never one that players are sent to. */
     if (lab_orders && !no_master) {
@@ -790,16 +850,20 @@ int main(int argc, char **argv)
     }
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
-     * Non-fatal if port is in use (e.g., another server instance). */
-    if (port != BC_GAMESPY_QUERY_PORT) {
-        if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
+     * Non-fatal if port is in use (e.g., another server instance).
+     * --no-lan leaves it to another server on this machine. */
+    if (no_lan) {
+        LOG_INFO("init", "LAN query port %u left alone (--no-lan)",
+                 lan_port);
+    } else if (port != lan_port) {
+        if (bc_socket_open_at(&g_query_socket, bind_ip, lan_port)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         } else {
             LOG_WARN("init", "Could not bind LAN query port %u "
                      "(LAN browser discovery may not work)",
-                     BC_GAMESPY_QUERY_PORT);
+                     lan_port);
         }
     }
 

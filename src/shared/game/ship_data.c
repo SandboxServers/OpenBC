@@ -152,7 +152,7 @@ static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
         size_t at = 0, len = strlen(text);
         for (int i = 0; i < layer; i++) {
             int cell = z * layer + i;
-            if (cell % 64 == 0) h->points_before[cell / 64] = (u16)n;
+            if (cell % 64 == 0) h->points_before[cell / 64] = (u32)n;
             if (!((h->filled[cell / 8] >> (cell % 8)) & 1)) continue;
             if (at + 3 > len || n >= BC_HULL_MAX_POINTS) return false;
             int across = hex_digit(text[at]), forward = hex_digit(text[at + 1]);

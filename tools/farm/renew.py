@@ -114,7 +114,7 @@ def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
         now = queue()
         for ident in sorted(flying):
             record = now.get(ident)
-            if record and record["state"] in ("done", "failed"):
+            if record and (record["state"] in ("done", "failed") or record.get("held")):
                 flying.discard(ident)
                 ended[ident] = record
                 say(f"{record['name']}: {record['state']} on {record['worker']}, "
@@ -137,10 +137,12 @@ def to_confirm(out, records):
                 asked = any(line.startswith("TO BE CONFIRMED") for line in f)
         except OSError:
             continue
-        name = re.sub(r"(-again\d+|-r\d+)+$", "", folder)
+        name = re.sub(r"(-again\d+|-r\d+|-slow\d+)+$", "", folder)
         record = named.get(name)
         if asked and record and name not in more:
-            more[name] = [{**record, "name": f"{name}-confirm{n}",
+            why = {"drawn why": "confirms a run the grader will not judge alone"} \
+                if record["job"].get("draw") else {}
+            more[name] = [{**record, **why, "name": f"{name}-confirm{n}",
                            "job": {**record["job"], "id": f"{record['job']['id']}-c{n}"}}
                           for n in range(1, CONFIRM + 1)]
     return [x for some in more.values() for x in some]

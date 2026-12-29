@@ -98,8 +98,9 @@ def scene(table, a):
         if a.names:
             gamma.act("selfdestruct")   # a death on the renamed player's row
             table.watch(10)
-            for game in (first_game, beta, gamma):
-                table.found[f"score rows as {game.what} is told"] = rows(game.lines)
+            # by seat: two that asked for one name have one title
+            for seat, game in enumerate((first_game, beta, gamma), 1):
+                table.found[f"score rows as player {seat} ({game.what}) is told"] = rows(game.lines)
             end(table)
             return
         beta.act("quit", 3)

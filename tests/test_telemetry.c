@@ -6,7 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#  include <io.h>
 #  include <windows.h>
+#  define dup _dup
+#  define dup2 _dup2
+#  define close _close
+#  define fileno _fileno
 #else
 #  include <unistd.h>
 #endif
@@ -243,6 +248,70 @@ TEST(a_long_silent_store_loses_no_row)
     remove("telemetry_long.jsonl.zst");
 }
 
+static bool holds(const char *path, const char *what)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    const size_t n = fread(g_text, 1, sizeof(g_text) - 1, f);
+    fclose(f);
+    g_text[n] = '\0';
+    return strstr(g_text, what) != NULL;
+}
+
+/* The sending thread says its own lines, to stderr: the telling thread writes nothing for
+ * it, so a full pipe behind the log cannot stop the game over telemetry. */
+TEST(the_sender_says_its_own_lines)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "said" };
+    remove("telemetry_said.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_said.jsonl.zst");
+    bc_log_init(LOG_WARN, "telemetry_said.log");
+    fflush(stderr);
+    const int was = dup(fileno(stderr));
+    ASSERT(was >= 0 && freopen("telemetry_said.err", "wb", stderr) != NULL);
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bool said = false;                          /* with nothing more told meanwhile */
+    for (int i = 0; i < 3000 && !said; i++) {
+        pause_ms(10);
+        said = holds("telemetry_said.err", "does not answer");
+    }
+    TEL("two", -1, TEL_N("x", 2));
+    const bool logged = holds("telemetry_said.log", "does not answer");
+    bc_tel_stop(20000);
+    const bool summed = holds("telemetry_said.log", "rows kept in telemetry_said.jsonl.zst");
+    fflush(stderr);
+    dup2(was, fileno(stderr));
+    close(was);
+    bc_log_shutdown();
+    bc_log_init(LOG_QUIET, NULL);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    ASSERT(said);
+    ASSERT(!logged);
+    ASSERT(summed);                             /* one line at the end, in the log */
+    remove("telemetry_said.jsonl.zst");
+    remove("telemetry_said.log");
+    remove("telemetry_said.err");
+}
+
+/* A file from before zstd gets no frames behind it: neither could be read then. */
+TEST(frames_are_not_added_to_another_format)
+{
+    static const u8 lz4[] = { 0x04, 0x22, 0x4D, 0x18, 1, 2, 3 };
+    FILE *f = fopen("telemetry_old.jsonl.lz4", "wb");
+    ASSERT(f != NULL);
+    fwrite(lz4, 1, sizeof(lz4), f);
+    fclose(f);
+    const bc_tel_config_t c = { .sink = "file:telemetry_old.jsonl.lz4", .run = "r" };
+    ASSERT(!bc_tel_start(&c));
+    u8 now[32];
+    f = fopen("telemetry_old.jsonl.lz4", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT((int)fread(now, 1, sizeof(now), f), (int)sizeof(lz4));
+    fclose(f);
+    remove("telemetry_old.jsonl.lz4");
+}
+
 TEST(a_password_stays_on_this_machine)
 {
     const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
@@ -321,6 +390,8 @@ TEST_MAIN_BEGIN()
     RUN(a_full_disk_stops_the_file);
     RUN(a_silent_store_fills_the_spool);
     RUN(a_long_silent_store_loses_no_row);
+    RUN(the_sender_says_its_own_lines);
+    RUN(frames_are_not_added_to_another_format);
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);

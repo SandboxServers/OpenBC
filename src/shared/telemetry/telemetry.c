@@ -123,7 +123,9 @@ static FILE *g_spool;
 static bool g_spooling;         /* the store did not answer last time */
 static u32  g_spool_asked;
 static bool g_spool_said;       /* the warning was given: a paced store is often silent */
-static u64  g_spooled;          /* rows written to the spool in all */
+static atomic_ullong g_spooled;         /* rows written to the spool in all */
+/* When the store first did not answer, in seconds since 1970; 0 while it always has. */
+static atomic_ullong g_silent_since;
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -714,13 +716,35 @@ static u64 room_for_file(void)
 #endif
 }
 
+/* What the sender has to say, on its own thread and to stderr. Not through bc_log(): that
+ * is the telling thread's, which a full pipe or a slow disk would then stop for the sake of
+ * telemetry, and its file is closed under a sender that is still running. */
+static void say(const char *fmt, ...)
+{
+    char line[768];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    fprintf(stderr, "[telemetry] %s\n", line);
+    fflush(stderr);
+}
+
+/* A packed file that can take no more, said once. */
+static bool broken(void)
+{
+    g_file_broken = true;
+    say("Cannot write %s: nothing more is told to it", g_file_path);
+    return false;
+}
+
 static bool write_batch(FILE *f, const buf_t *b, bool packed)
 {
     if (g_file_broken) return false;
     if (room_for_file() < g_keep_free) {
         g_file_broken = true;
-        LOG_ERROR("telemetry", "TELEMETRY STOPPED: the disk of %s has less than %llu MB left",
-                  g_file_path, (unsigned long long)(g_keep_free >> 20));
+        say("TELEMETRY STOPPED: the disk of %s has less than %llu MB left", g_file_path,
+            (unsigned long long)(g_keep_free >> 20));
         return false;
     }
     if (!packed) {
@@ -729,25 +753,38 @@ static bool write_batch(FILE *f, const buf_t *b, bool packed)
     }
     size_t len = 0;
     const char *frame = pack(b, &len);
-    if (!frame) return false;
+    if (!frame) return broken();
     bool ok = fwrite(frame, 1, len, f) == len;
     if (fflush(f) == 0 && ok) return true;
-    g_file_broken = true;
-    LOG_ERROR("telemetry", "Cannot write %s: nothing more is told to it", g_file_path);
-    return false;
+    return broken();
+}
+
+/* Whether frames may be added to what is there: nothing yet, or frames. A file from before
+ * zstd (LZ4) with them behind it could not be read at all. */
+static bool may_add_frames(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return true;
+    u8 head[4];
+    const size_t n = fread(head, 1, sizeof(head), f);
+    fclose(f);
+    return n == 0 || (n == 4 && !memcmp(head, "\x28\xb5\x2f\xfd", 4));
 }
 
 /* A batch the store did not take, kept on this disk to be loaded later. */
 static bool spool(const buf_t *b)
 {
     if (g_file || !g_file_path[0]) return false;
-    if (!g_spool) g_spool = fopen(g_file_path, "ab");
+    if (!g_spool && !g_file_broken) {
+        if (!may_add_frames(g_file_path)) return broken();
+        g_spool = fopen(g_file_path, "ab");
+    }
     if (!g_spool || !write_batch(g_spool, b, true)) return false;
     if (!g_spool_said)
-        LOG_WARN("telemetry", "The store does not answer: until it does, telemetry goes to %s "
-                              "(said once)", g_file_path);
+        say("The store does not answer: until it does, telemetry goes to %s (said once)",
+            g_file_path);
     g_spool_said = g_spooling = true;
-    g_spooled += b->rows;
+    atomic_fetch_add(&g_spooled, b->rows);
     g_spool_asked = bc_ms_now();
     return true;
 }
@@ -755,8 +792,12 @@ static bool spool(const buf_t *b)
 static bool deliver(const buf_t *b)
 {
     if (g_file) return write_batch(g_file, b, g_file_packed);
-    if (!http_post(b)) return false;
-    if (g_spooling) LOG_DEBUG("telemetry", "The store answers again");
+    if (!http_post(b)) {
+        if (!atomic_load(&g_silent_since))
+            atomic_store(&g_silent_since,
+                         (g_start_wall_us + (bc_us_now() - g_start_mono_us)) / 1000000u);
+        return false;
+    }
     g_spooling = false;
     return true;
 }
@@ -827,7 +868,7 @@ static void *sender(void *unused)
                  (unsigned long long)(atomic_load(&g_head) - atomic_load(&g_tail)),
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
-                 (unsigned long long)sent_bytes, (unsigned long long)g_spooled,
+                 (unsigned long long)sent_bytes, (unsigned long long)atomic_load(&g_spooled),
                  (now - beat) / 1000.0);
             if (whole(&b, at)) b.rows++;
             beat = now;
@@ -915,7 +956,8 @@ static bool this_machine(const char *host)
 static bool open_sink(const char *sink)
 {
     g_file_broken = g_spooling = g_spool_said = false;
-    g_spooled = 0;
+    atomic_store(&g_spooled, 0);
+    atomic_store(&g_silent_since, 0);
     const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
     g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
@@ -923,6 +965,11 @@ static bool open_sink(const char *sink)
         /* .lz4: runners from before zstd; the loader tells a file by its content. */
         g_file_packed = n > 4 && (!strcmp(sink + n - 4, ".zst") || !strcmp(sink + n - 4, ".lz4"));
         copy(g_file_path, sizeof(g_file_path), sink + 5);
+        if (g_file_packed && !may_add_frames(sink + 5)) {
+            LOG_ERROR("telemetry", "%s holds something else than zstd frames: name another file",
+                      sink + 5);
+            return false;
+        }
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;
@@ -1075,6 +1122,27 @@ fail:
     return false;
 }
 
+/* One line for whoever reads only the program's log, if the telling did not all go well.
+ * On the telling thread, at the end: there a write may wait. */
+static void sum_up(void)
+{
+    const u64 since = atomic_load(&g_silent_since), lost = bc_tel_dropped(),
+              kept = atomic_load(&g_spooled);
+    if (!since && !lost && !kept && !g_file_broken) return;
+    char silent[64] = "";
+    if (since) {
+        const time_t when = (time_t)since;
+        const struct tm *utc = gmtime(&when);
+        if (utc)
+            strftime(silent, sizeof(silent), ", the store silent first at %Y-%m-%d %H:%M:%S UTC",
+                     utc);
+    }
+    LOG_WARN("telemetry", "Telemetry: %llu rows lost, %llu rows kept in %s%s%s",
+             (unsigned long long)lost, (unsigned long long)kept,
+             kept ? g_file_path : "no file", silent,
+             g_file_broken ? ", the file could not be written" : "");
+}
+
 void bc_tel_stop(u32 limit_ms)
 {
     if (!bc_tel_on) return;
@@ -1086,6 +1154,7 @@ void bc_tel_stop(u32 limit_ms)
     u32 began = bc_ms_now();
     const u32 grace = limit_ms ? 1000u : 100u;     /* 0: there is no time to give */
     while (!atomic_load(&g_done) && bc_ms_now() - began < limit_ms + grace) sleep_ms(5);
+    sum_up();
     if (!atomic_load(&g_done)) return;      /* left running; the program is ending */
     reap();
 }
