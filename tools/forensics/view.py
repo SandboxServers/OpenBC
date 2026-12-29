@@ -35,8 +35,13 @@ def read(name):
 
 
 def short(path):
-    """A run as it is named everywhere: the set's folder and the run's."""
-    return path.replace("\\", "/").split("/build-win/")[-1]
+    """A run as it is named everywhere: from the recordings' folder on, without where
+    that is on this PC (as runs.short, which would bring the grader along)."""
+    path = path.replace("\\", "/")
+    for mark in ("/build-win/", "/openbc/"):
+        if mark in path:
+            return path.split(mark)[-1]
+    return path
 
 
 QUANTITY = (("path", "A ship is not where the original had it"),
@@ -56,10 +61,25 @@ QUANTITY = (("path", "A ship is not where the original had it"),
             ("cloak", "A cloak is in another state"),
             ("round", "The round stands differently"))
 
-# What repeats and is known to be wanted: (cause, scene) -> why.
-WANTED = {("a server decision: deaths", "late"):
-          "wanted: a player who comes back keeps the old score (JOIN-22)"}
-
+# What repeats and has been looked into by the stream that owns it: (cause, scene) -> what
+# they found. The grader's verdict stands; this only says it is no lead.
+TIMING = ("counts as inconclusive: the scene reads the shield while beams still drain it; "
+          "on both servers it follows the same course (combat, 2026-12-28)")
+EXPLAINED = {
+    ("a server decision: deaths", "late"):
+        "wanted: a player who comes back keeps the old score (JOIN-22)",
+    ("a number: shield N as the other sees it", "contribdies"): TIMING,
+    ("a number: shield N on its own screen", "contribleaves"): TIMING,
+    ("a number: shield N on its own screen", "contribreturns"): TIMING,
+    ("order of events: shield N", "nolock"):
+        "torpedo flight time from 400 units; the original's runs vary too (combat, 2026-12-28)",
+    ("a number: points of N", "rammed"):
+        "the points of the six newest runs of ours lie inside the original's own three "
+        "clusters; the flagged ones are older builds (combat, 2026-12-28)",
+    ("a client's action: target on its own screen", "decloaks"):
+        "chance: read 1 s into a decloak, the target is held in 4 of 11 runs of the "
+        "original and 5 of 12 of ours (forensics, 2026-12-28)",
+}
 
 def sentence(cause):
     """A cause in words a person reads once."""
@@ -81,6 +101,34 @@ def sentence(cause):
     return text + whose
 
 
+# Who has a difference and how it stands, as the streams have said: (cause, scene) ->
+# (the stream's name in shared/status, one plain sentence). Nobody's word is guessed.
+NEW_SCENE = "Chance in when the scene reads; combat is to make it wait, then both fly again."
+OWNERS = {
+    ("a number: points of N", "rammed"): ("combat", "Settled: inside the original's spread."),
+    ("a client's action: target on its own screen", "decloaks"):
+        ("forensics", "Chance: both outcomes happen on both servers."),
+    ("a server decision: deaths", "late"): ("life", "Wanted, nothing to fix."),
+    ("a number: shield N as the other sees it", "contribdies"): ("combat", NEW_SCENE),
+    ("a number: shield N on its own screen", "contribleaves"): ("combat", NEW_SCENE),
+    ("a number: shield N on its own screen", "contribreturns"): ("combat", NEW_SCENE),
+    ("order of events: shield N", "nolock"):
+        ("combat", "Chance in how long a torpedo flies."),
+    ("a number: path on its own screen", "starbasefull"):
+        ("forensics", "Too few runs of the original; new ones are to be flown."),
+    ("a number: fallen shields on its own screen", "repairqueue"):
+        ("eng", "Both outcomes happen on both servers: chance."),
+}
+
+
+def owner(cause, scenes_of, repeating):
+    """(stream, state) of a cause: of what repeats if anything does, else of any scene."""
+    for scene in [*repeating, *scenes_of]:
+        if (cause, scene) in OWNERS:
+            return OWNERS[cause, scene]
+    return "", ""
+
+
 def repeats(cause, newest):
     """The scenes on whose newest build a difference shows again and again: twice or more,
     and in most of the runs, of three or more. Once is more likely chance, and so is
@@ -89,7 +137,7 @@ def repeats(cause, newest):
         return []
     return sorted(s for s, n in newest.items()
                   if n["showing"] >= 2 and n["flown"] >= 3 and 2 * n["showing"] > n["flown"]
-                  and n.get("originals", 0) >= 3 and (cause, s) not in WANTED)
+                  and n.get("originals", 0) >= 3 and (cause, s) not in EXPLAINED)
 
 
 def causes(query, signed):
@@ -99,11 +147,14 @@ def causes(query, signed):
     out = []
     for name, cause in data["causes"].items():
         runs = sorted(cause["folders"].items(), key=lambda r: r[0])
+        repeating = repeats(name, cause["newest"])
+        stream, state = owner(name, cause["scenes"], repeating)
         out.append({"cause": name, "text": sentence(name), "kind": name.partition(": ")[0],
                     "runs": len(runs), "still": cause["still"],
                     "scenes": cause["scenes"],
-                    "newest": cause["newest"], "repeats": repeats(name, cause["newest"]),
-                    "wanted": next((why for (c, s), why in WANTED.items()
+                    "newest": cause["newest"], "repeats": repeating,
+                    "stream": stream, "state": state,
+                    "explained": next((why for (c, s), why in EXPLAINED.items()
                                     if c == name and s in cause["scenes"]), None),
                     "list": [{"run": short(f), "step": x["step"], "do": x["do"]} for f, x in runs]})
     return {"made": data["made"], "age": time.time() - at, "causes": out,

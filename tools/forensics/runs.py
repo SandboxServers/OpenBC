@@ -17,12 +17,13 @@ def read_json(path):
         return None
 
 
-def find(root):
-    """Every folder below root that holds a run.json, however deep the sets are."""
-    for top in sorted(os.listdir(root)):
-        if not top.startswith(("fights-", "flight-", "farm")):
-            continue
-        for folder, below, files in os.walk(os.path.join(root, top)):
+def find(root, also=()):
+    """Every folder that holds a run.json, however deep the sets are: below the recording
+    sets of root, and anywhere below the folders in also."""
+    sets = [os.path.join(root, top) for top in sorted(os.listdir(root))
+            if top.startswith(("fights-", "flight-", "farm"))]
+    for top in [*sets, *also]:
+        for folder, below, files in os.walk(top):
             if "run.json" in files:
                 below.clear()
                 yield folder.replace("\\", "/")
@@ -81,7 +82,17 @@ def stamp(folder):
     return out
 
 
-def index(root, cache=None):
+def short(path):
+    """A run as it is named everywhere: from the recordings' folder on, without where
+    that is on this PC."""
+    path = path.replace("\\", "/")
+    for mark in ("/build-win/", "/openbc/"):
+        if mark in path:
+            return path.split(mark)[-1]
+    return path
+
+
+def index(root, cache=None, also=()):
     """describe() of every run, read again only when its records changed."""
     kept = read_json(cache) if cache else None
     kept, out = kept or {}, {}
@@ -89,7 +100,7 @@ def index(root, cache=None):
     if kept.get("judge") != list(judge):
         kept = {}
     old = kept.get("runs", {})
-    for folder in find(root):
+    for folder in find(root, also):
         mark = stamp(folder)
         was = old.get(folder)
         out[folder] = was if was and was["stamp"] == mark else {**describe(folder), "stamp": mark}

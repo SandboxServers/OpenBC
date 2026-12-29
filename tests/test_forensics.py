@@ -101,6 +101,17 @@ class Originals(unittest.TestCase):
             entry["folder"] = name
         self.assertEqual(runs.originals_for(index["ours"], index), ["older", "good"])
 
+    def test_runs_elsewhere_are_found_and_named_without_the_disk(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as other:
+            for top in (os.path.join(root, "fights-a", "r1"), os.path.join(root, "soak", "r2"),
+                        os.path.join(other, "abc1234", "r3")):
+                os.makedirs(top)
+                open(os.path.join(top, "run.json"), "w", encoding="utf-8").close()
+            self.assertEqual([os.path.basename(f) for f in runs.find(root, [other])], ["r1", "r3"])
+        for path in ("C:/x/build-win/fights-a/r1", "B:/openbc/renew/abc/r3"):
+            self.assertNotIn(":", runs.short(path))
+            self.assertEqual(view.short(path), runs.short(path))
+
     def test_an_unfinished_run_is_not_usable(self):
         self.assertIsNotNone(runs.usable("x", {}, []))
 
@@ -120,6 +131,11 @@ class Page(unittest.TestCase):
                   "e": {"showing": 3, "flown": 3, "originals": 1}}
         self.assertEqual(view.repeats("a number: hull", newest), ["b"])
         self.assertEqual(view.repeats("x (within the original's spread)", newest), [])
+
+    def test_nobody_is_named_without_their_word(self):
+        self.assertEqual(view.owner("a number: hull", ["x"], []), ("", ""))
+        self.assertEqual(view.owner("a number: points of N", ["rammed"], ["rammed"])[0],
+                         "combat")
 
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)

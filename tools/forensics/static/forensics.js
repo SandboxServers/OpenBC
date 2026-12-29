@@ -23,9 +23,9 @@
     const rows = c.list.slice(0, 40).map(r =>
       `<div class="row"><a class="grow one" href="${link(r.run)}">${named(r.run)}</a><span class="faint">step ${r.step + 1} · ${esc(r.do)}</span></div>`).join('');
     const more = c.list.length > 40 ? `<p class="quiet">and ${c.list.length - 40} more</p>` : '';
-    const tag = c.wanted && !c.repeats.length ? `<span class="tag">${esc(c.wanted)}</span>` : c.repeats.length ? `<span class="tag warn">repeats in ${esc(c.repeats.join(', '))}</span>` : `<span class="tag">${c.still ? 'seen on a newest build, not repeating' : 'only on older builds'}</span>`;
+    const tag = c.explained && !c.repeats.length ? `<span class="tag">explained</span>` : c.repeats.length ? `<span class="tag warn">repeats in ${esc(c.repeats.join(', '))}</span>` : `<span class="tag">${c.still ? 'seen on a newest build, not repeating' : 'only on older builds'}</span>`;
     return det('fx:' + c.cause, 'fold', `${esc(c.text)} ${tag} <span class="dim">${c.runs} run${c.runs > 1 ? 's' : ''}</span>`,
-      `<p class="dim">Kind: ${esc(c.kind)}. Scenes: ${scenes(c.scenes)}.</p><table><thead><tr><th>Scene</th><th>Newest build flown</th><th>Build</th></tr></thead><tbody>${newest}</tbody></table>${rows}${more}`);
+      `${c.explained ? `<p>${esc(c.explained)}.</p>` : ''}<p class="dim">Kind: ${esc(c.kind)}. Scenes: ${scenes(c.scenes)}.</p><table><thead><tr><th>Scene</th><th>Newest build flown</th><th>Build</th></tr></thead><tbody>${newest}</tbody></table>${rows}${more}`);
   }
 
   function regraded() {
@@ -46,7 +46,7 @@
       `<p class="fx-lead">${still.length} difference${still.length === 1 ? ' repeats' : 's repeat'} on the newest build flown, in ${places} scene${places === 1 ? '' : 's'}.</p>
        <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
        <div class="folds">${still.map(cause).join('')}</div>
-       <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: once, by chance perhaps, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
+       <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: explained, seen once, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
 
   function item(i) {

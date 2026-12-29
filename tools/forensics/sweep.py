@@ -126,7 +126,7 @@ def report(results, causes, index):
             f"{s} {n['showing']} of {n['flown']} ({n['build']})"
             for s, n in list(cause["newest"].items())[:6]))
         folder, at = max(cause["folders"].items(), key=lambda f: index[f[0]]["began"] or 0)
-        lines.append(f"latest: {folder.split('/build-win/')[-1]}, step {at['step'] + 1} "
+        lines.append(f"latest: {runs.short(folder)}, step {at['step'] + 1} "
                      f"'{at['do']}'")
         found = results[folder]["found"]
         first = found.get("first")
@@ -153,10 +153,12 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--only", default="", help="folders with this in their name")
+    ap.add_argument("--also", action="append", default=[], metavar="DIR",
+                    help="another folder of recordings, as B:/openbc/renew; may be repeated")
     a = ap.parse_args()
     quietly()
     os.makedirs(a.out, exist_ok=True)
-    index = runs.index(a.root, os.path.join(a.out, "index.json"))
+    index = runs.index(a.root, os.path.join(a.out, "index.json"), a.also)
     path = os.path.join(a.out, "results.json")
     kept = runs.read_json(path) or {}
     mark, results, jobs = judge_mark(), {}, []
