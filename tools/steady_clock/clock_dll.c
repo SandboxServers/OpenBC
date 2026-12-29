@@ -18,10 +18,15 @@
  * OPENBC_PACKET_LOG names a file that every datagram the game sends and gets is added to:
  * microseconds since 1970 (real time), the game's own milliseconds, '>' or '<', the other
  * end, the length and the bytes in hex, tabs between. It holds addresses: keep it on the
- * machine. Off unless named. */
+ * machine. Off unless named.
+ *
+ * OPENBC_GAME_MODEM=1 has the game believe the PC is on a dial-up connection: the two
+ * functions of rasapi32 it asks with answer with one connected line. There is no modem
+ * to have, and the game tells the others which it is on. */
 #include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include <ras.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -341,12 +346,50 @@ static BOOL use_other_port(void)
            redirect(theirs[2], (DWORD)(ULONG_PTR)recvfrom_there);
 }
 
+/* --- A dial-up connection where there is none --- */
+
+#define FAKE_LINE ((HRASCONN)(ULONG_PTR)0x0BC0DEu)
+
+typedef DWORD (APIENTRY *lines_fn)(LPRASCONNA, LPDWORD, LPDWORD);
+
+/* Never called: it has rasapi32 loaded with us, so it is there to be changed */
+static volatile lines_fn g_keep_rasapi = RasEnumConnectionsA;
+
+static DWORD APIENTRY one_line(LPRASCONNA lines, LPDWORD bytes, LPDWORD count)
+{
+    if (!bytes || !count) return ERROR_INVALID_PARAMETER;
+    *count = 1;
+    if (!lines || *bytes < sizeof(lines->dwSize) + sizeof(lines->hrasconn))
+        return ERROR_INSUFFICIENT_BUFFER;
+    lines->hrasconn = FAKE_LINE;
+    return 0;
+}
+
+static DWORD APIENTRY line_connected(HRASCONN line, LPRASCONNSTATUSA status)
+{
+    if (line != FAKE_LINE || !status) return ERROR_INVALID_HANDLE;
+    status->rasconnstate = RASCS_Connected;
+    status->dwError = 0;
+    return 0;
+}
+
+static BOOL use_modem(void)
+{
+    char text[2];
+    if (GetEnvironmentVariableA("OPENBC_GAME_MODEM", text, sizeof(text)) != 1 ||
+        text[0] != '1')
+        return TRUE;
+    return g_keep_rasapi != NULL &&
+           replace("rasapi32.dll", "RasEnumConnectionsA", (DWORD)(ULONG_PTR)one_line) &&
+           replace("rasapi32.dll", "RasGetConnectStatusA", (DWORD)(ULONG_PTR)line_connected);
+}
+
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(self);
-    if (!use_no_draw()) return FALSE;
+    if (!use_no_draw() || !use_modem()) return FALSE;
 
     /* For tests: how is the game with Windows' own clocks? */
     char speed[8];
