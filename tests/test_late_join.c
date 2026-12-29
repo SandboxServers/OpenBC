@@ -986,10 +986,25 @@ TEST(a_client_fires_no_weapon_its_ship_does_not_have)
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
     int count = g_registry.ships[0].subsystem_count;
     g_registry.ships[0].subsystem_count = 0x40;
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x40);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x41);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
+    /* A group of weapons is a system too, and the data may give any the last number. */
+    bc_ss_entry_t *group = &g_registry.ships[0].ser_list.entries[0];
+    u8 *numbered[] = { &group->part, &group->child_part[0] };
+    int children = group->child_count;
+    group->child_count = 1;
+    for (int i = 0; i < 2; i++) {
+        u8 was = *numbered[i];
+        *numbered[i] = BC_MAX_SUBSYSTEMS;
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        *numbered[i] = was;
+    }
+    group->child_count = children;
     g_registry.ships[0].subsystem_count = count;
 
     bc_reliable_clear(heard);
