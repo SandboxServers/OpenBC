@@ -197,7 +197,7 @@ static void tell_power(int slot, const bc_ship_state_t *s, const bc_ship_class_t
         const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
         /* The host never leaves another player's ship short: what is asked is given. */
         TEL("power.system", slot, TEL_SHIP(s->instance),
-            TEL_S("system", part ? part->name : "group"), TEL_N("on", s->subsys_enabled[i]),
+            TEL_DATA("system", part ? part->name : "group"), TEL_N("on", s->subsys_enabled[i]),
             TEL_N("percent", s->power_pct[i]), TEL_N("at_full", e->normal_power),
             TEL_N("asked", s->subsys_enabled[i] ? e->normal_power * s->power_pct[i] / 100.0f : 0),
             TEL_N("efficiency", s->efficiency[i]), TEL_N("from", e->power_mode),
@@ -225,7 +225,7 @@ static void tell_repairs(int slot, const bc_ship_state_t *s, const bc_ship_class
         TEL("repair.queue", slot, TEL_SHIP(s->instance),
             TEL_S("why", memchr(was[slot].queue, s->repair_queue[i], (size_t)before)
                          ? "on the list" : "added"),
-            TEL_S("system", part ? part->name : "group"), TEL_N("index", s->repair_queue[i]),
+            TEL_DATA("system", part ? part->name : "group"), TEL_N("index", s->repair_queue[i]),
             TEL_N("place", i), TEL_N("teams", cls->num_repair_teams),
             TEL_N("worked_on", working && i < cls->num_repair_teams),
             TEL_N("points_per_s", cls->max_repair_points),
@@ -320,7 +320,7 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
 {
     TEL("ship.state", slot, TEL_SHIP(s->instance),
         TEL_N("object", s->object_id), TEL_N("team", s->team_id),
-        TEL_N("alive", s->alive), TEL_S("class", cls->name),
+        TEL_N("alive", s->alive), TEL_DATA("class", cls->name),
         TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
         TEL_N("fx", s->fwd.x), TEL_N("fy", s->fwd.y), TEL_N("fz", s->fwd.z),
         TEL_N("ux", s->up.x), TEL_N("uy", s->up.y), TEL_N("uz", s->up.z),

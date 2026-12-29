@@ -546,10 +546,10 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
  * Connect -> ConnectAck (batched with ChecksumReq round 0) -> keepalive name
  * -> 4 more checksum rounds -> receive Settings/GameInit -> send 0x2A ->
  * receive MissionInit. */
-static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
-                                         const char *name, u8 slot,
-                                         const char *game_dir,
-                                         tc_msg_hook_t on_msg, void *ctx)
+static bool tc_connect(bc_test_client_t *c, u16 port,
+                       const char *name, u8 slot,
+                       const char *game_dir,
+                       tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
     c->sock.fd = -1;            /* 0 would be somebody else's to close */
@@ -764,6 +764,17 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
 
     c->connected = true;
     return true;
+}
+
+/* As tc_connect; one that fails leaves no socket open. */
+static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
+                                         const char *name, u8 slot,
+                                         const char *game_dir,
+                                         tc_msg_hook_t on_msg, void *ctx)
+{
+    if (tc_connect(c, port, name, slot, game_dir, on_msg, ctx)) return true;
+    bc_socket_close(&c->sock);
+    return false;
 }
 
 /* Connect without observing messages. */

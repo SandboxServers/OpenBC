@@ -755,7 +755,7 @@ static void reject_checksum(int peer_slot, u8 opcode, const char *text)
     int len = bc_file_refusal_build(msg, sizeof(msg), opcode, text);
 
     g_stats.boots_checksum++;
-    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_S("what", text));
+    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_DATA("what", text));
     LOG_INFO("handshake", "slot=%d refused: %s %s", peer_slot,
              opcode == BC_OP_VERSION_MISMATCH ? "not version" : "wrong file", text);
     if (len > 0) bc_queue_reliable(peer_slot, msg, len);

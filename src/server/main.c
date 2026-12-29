@@ -29,6 +29,7 @@
 #include "openbc/buffer.h"
 #include "openbc/config.h"
 #include "openbc/log.h"
+#include "openbc/writer.h"
 #include "openbc/track.h"
 #include "server_track.h"
 #include "server_updates.h"
@@ -70,6 +71,8 @@ static obc_module_loader_t g_module_loader;
 /* How long to wait for the players' goodbyes. A second Ctrl+C ends it at once, and
  * Windows gives a closing window 5 seconds. */
 #define CLOSING_WINDOW_LIMIT_MS 4000
+/* Of the 5 s a closing window gives, what goodbyes and writers may take together. */
+#define CLOSING_DRAIN_MS 4700u
 static volatile u32 g_leave_limit_ms = BC_LEAVE_LIMIT_MS;
 
 #ifdef _WIN32
@@ -145,7 +148,7 @@ static void usage(const char *prog)
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --lab-orders <path>  For tests: set ships' health as the file says\n"
+        "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
@@ -377,8 +380,7 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--telemetry-build") == 0 && i + 1 < argc) {
             tel_build = argv[++i];
         } else if (strcmp(argv[i], "--telemetry-tag") == 0 && i + 1 < argc) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", argv[++i]);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), argv[++i]);
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
@@ -626,7 +628,7 @@ int main(int argc, char **argv)
         g_no_checksum = true;
     }
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
         TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
         TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
@@ -1009,6 +1011,17 @@ int main(int argc, char **argv)
     struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
     minute.since = last_tick;
 
+    /* While the game runs, nothing it writes may hold it up. */
+    bc_log_threaded(true);
+    if (!bc_track_threaded(true))
+        LOG_WARN("track", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the game");
+    if (!bc_record_threaded(true))
+        LOG_WARN("record", "No thread to write the recording: it is written directly, "
+                 "and a slow disk can hold up the game");
+    unsigned long dropped_said = 0;
+    u32 dropped_said_at = 0;
+
     while (g_running) {
         /* Receive all pending packets on game port */
         bc_addr_t from;
@@ -1052,6 +1065,17 @@ int main(int argc, char **argv)
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
+                unsigned long console, file;
+                bc_log_dropped(&console, &file);
+                unsigned long tracked = bc_track_dropped(), recorded = bc_record_dropped();
+                if (console + file + tracked + recorded != dropped_said &&
+                    (dropped_said == 0 || bc_ms_now() - dropped_said_at >= 60000)) {
+                    dropped_said_at = bc_ms_now();
+                    dropped_said = console + file + tracked + recorded;
+                    LOG_WARN("log", "Lines dropped because their writer fell behind: "
+                             "console %lu, log %lu, track %lu, recording %lu",
+                             console, file, tracked, recorded);
+                }
                 bc_waiting_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
@@ -1121,16 +1145,8 @@ int main(int argc, char **argv)
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    bool shielded = bc_cloak_shields_active(&p->ship);
-                    if (bc_cloak_device_tick(&p->ship, cls, dt))
-                        bc_cloak_switches_shields(&p->ship, cls, false);
-                    bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
-                                 /* dt */ dt);
-                    if (bc_cloak_resume(&p->ship, cls))
-                        bc_cloak_switches_shields(&p->ship, cls, false);
-                    /* Not under a ship whose owner still says it is cloaked. */
-                    if (!shielded && bc_cloak_shields_active(&p->ship) && !p->ship.cloak_said)
-                        bc_cloak_switches_shields(&p->ship, cls, true);
+                    int shields = bc_cloak_step(&p->ship, cls, clk_eff, dt);
+                    if (shields) bc_cloak_switches_shields(&p->ship, cls, shields > 0);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -1338,15 +1354,14 @@ int main(int argc, char **argv)
         loop_wait();
     }
 
+    /* What is written stays queued until the players have been told: they come first. */
+    u32 leaving = bc_ms_now();
     LOG_INFO("shutdown", "Shutting down...");
 
     /* Shut down modules before network teardown (shutdown callbacks may
      * fire events or send messages that need the network layer alive). */
     obc_module_loader_shutdown(&g_module_loader);
     obc_event_bus_shutdown();
-
-    bc_track_close();
-    bc_record_close();
 
     /* Log session summary before tearing down */
     bc_log_session_summary();
@@ -1389,6 +1404,20 @@ int main(int argc, char **argv)
     /* Unregister console handler */
     SetConsoleCtrlHandler(console_handler, FALSE);
 #endif
+
+    /* The players are gone; now what is queued gets written. A closing window gives 5 s
+     * in all, and the writers share what is left of them. */
+    if (g_leave_limit_ms == CLOSING_WINDOW_LIMIT_MS) {
+        u32 gone = bc_ms_now() - leaving;
+        bc_writer_leave_within(gone < CLOSING_DRAIN_MS ? CLOSING_DRAIN_MS - gone : 0);
+    }
+    bc_record_close();
+    bc_track_close();
+    unsigned long console_lost, file_lost;
+    bc_log_dropped(&console_lost, &file_lost);
+    if (console_lost + file_lost + bc_track_dropped() + bc_record_dropped())
+        LOG_WARN("log", "Dropped in all: console %lu, log %lu, track %lu, recording %lu",
+                 console_lost, file_lost, bc_track_dropped(), bc_record_dropped());
 
     LOG_INFO("shutdown", "Server stopped.");
     TEL("server.stop", -1, TEL_N("game_time", g_game_time));

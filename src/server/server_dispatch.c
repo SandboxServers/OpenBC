@@ -363,17 +363,36 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
     g_gone_damage[target_slot][number] += shields + hull;
 }
 
-static void end_game_locked(i32 reason, const char *why)
+static void send_end_game(i32 reason)
 {
-    if (g_game_ended) return;
     u8 eg[8];
     int eglen = bc_build_end_game(eg, sizeof(eg), reason);
     if (eglen > 0) bc_send_to_all(eg, eglen, true);
+}
+
+static void end_game_locked(i32 reason, const char *why)
+{
+    if (g_game_ended) return;
+    send_end_game(reason);
     g_game_ended = true;
     g_accept_new_players = false;
     TEL("round.end", -1, TEL_N("reason", reason), TEL_S("why", why ? why : "?"),
         TEL_N("game_time", g_game_time));
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
+}
+
+/* The end, as the original's scripts say it: every time they find reason to, after the
+ * end too (a limit a later kill still finds reached, measured in three runs; the
+ * starbase's loss after the clock ran out, read from Mission5's script). The round stays
+ * over, and the clock to the next round goes on. */
+static void end_or_say_again(i32 reason, const char *why)
+{
+    if (!g_game_ended) {
+        end_game_locked(reason, why);
+        return;
+    }
+    send_end_game(reason);
+    LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
 void bc_check_time_limit(void)
@@ -386,7 +405,7 @@ void bc_check_time_limit(void)
 
 void bc_end_round(i32 reason, const char *why)
 {
-    end_game_locked(reason, why);
+    end_or_say_again(reason, why);
 }
 
 /* --- Friendly-fire tracking (Issue #203) --- */
@@ -452,13 +471,13 @@ bool bc_mission_limit_rules(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying()) return;
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
     if (bc_mode()->starbase) {
         if (g_team_kills[1] >= g_frag_limit)
-            end_game_locked(BC_END_REASON_FRAG_LIMIT, "frag_limit");
+            end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
         return;
     }
 
@@ -495,8 +514,8 @@ static void check_limit_after_kill(void)
 
     if (reached) {
         /* The other missions say "score limit reached" for a limit of kills too. */
-        end_game_locked(BC_END_REASON_SCORE_LIMIT,
-                        g_use_score_limit ? "score_limit" : "frag_limit");
+        end_or_say_again(BC_END_REASON_SCORE_LIMIT,
+                     g_use_score_limit ? "score_limit" : "frag_limit");
     }
 }
 
@@ -572,10 +591,13 @@ static bool g_losing_a_leaver;
  * afterwards; 0 otherwise. The original names that number and counts the kill. */
 static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
 {
-    /* The original's dedicated host is not sent its own end of the round, so it goes on
-     * counting: who leaves with a ship after it still has one death more, and everybody
-     * is told (measured, three pairs). Other losses after the end are not measured. */
-    if (g_game_ended && !g_losing_a_leaver) return;
+    /* A kill after the end of the round counts, and everybody is told. The original's
+     * scripts stop scoring once they are sent the end, which its dedicated host is not
+     * sent: measured of who leaves with a ship (three pairs) and of a torpedo still in
+     * the air. Mission5's script is the exception: when the starbase dies it marks the game
+     * over itself, whether or not the round had ended before, and from then on counts no
+     * loss at all, of who leaves with a ship neither. */
+    if (g_base_lost) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -602,6 +624,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     }
 
     i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
+    if (base) g_base_lost = true;
     sync_peer_score_slot(victim_slot);
 
     if (gone) {
@@ -1047,7 +1070,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
-    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name), TEL_S("why", why),
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_DATA("class", cls->name), TEL_S("why", why),
         TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
         TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
@@ -1105,6 +1128,7 @@ static void reset_round_for_restart(void)
 
     bc_torpedo_mgr_init(&g_torpedoes);
     memset(g_holes, 0, sizeof(g_holes));
+    g_base_lost = false;
     g_peers.peers[BC_BASE_SLOT].has_ship = false;
     bc_server_ships_start();
 
@@ -1270,7 +1294,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     }
 
     if (bc_tel_on) {
-        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_S("weapon", weapon),
+        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
             TEL_N("damage", damage), TEL_N("radius", damage_radius),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("local_x", local_hit.x), TEL_N("local_y", local_hit.y),
@@ -1288,7 +1312,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
             if (hp_snap[i] == target->ship.subsystem_hp[i]) continue;
             const bc_subsystem_def_t *part = bc_ship_own_part(target_cls, i);
             TEL("damage.system", target_slot, TEL_OTHER(shooter_slot), TEL_N("index", i),
-                TEL_S("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
+                TEL_DATA("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
                 TEL_N("after", target->ship.subsystem_hp[i]));
         }
     }

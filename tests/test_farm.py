@@ -14,6 +14,8 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor
 import urllib.error
 import zipfile
 import urllib.request
@@ -1122,6 +1124,25 @@ def test_damaged_list_and_shared_room():
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
 
 
+def test_seat_drive_floor():
+    """A worker takes nothing while a drive of its lab_roots is below its floor."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.submit({}, {"scene": "arcs"})
+        w = worker.Worker(folder)
+        root = os.path.join(folder, "other-drive")
+        w.config.update(lab_roots=[root], min_free_lab_gb=10 ** 9)
+        assert "seat drive" in w.paused(), w.paused()      # not made yet: its drive counts
+        w.once()
+        assert not w.running
+        w.config.update(min_free_lab_gb=None, min_free_disk_gb=0)
+        assert w.full_seat_drive() is None
+        w.config.update(lab_roots=[], min_free_lab_gb=10 ** 9)
+        assert w.full_seat_drive() is None
+        w.config.update(lab_roots=[root], min_free_lab_gb=0, min_free_disk_gb=10 ** 9)
+        assert w.full_seat_drive() is None      # a floor of 0 is not "unsaid"
+
+
 def test_lab_roots():
     """Seats are shared among the drives, each with its own copy of the game's files to
     link to; a third client's lab is with its seat; starts keep their gap."""
@@ -1235,6 +1256,24 @@ def test_no_seat_by_caps_or_pause_is_told():
         assert "caps.json" in r.farm.stuck(record)
 
 
+def test_no_undrawn_seat_is_told():
+    """A machine that says it has no seats takes no undrawn job; one that says nothing of
+    its seats counts as before, and drawn jobs have seats of their own."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={"slots": 0})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        assert "no seat" in r.farm.stuck(record)
+        drawn = {**record, "job": {**record["job"], "draw": True}}
+        assert "no seat" not in r.farm.never("kitchen", drawn)
+        bots = {**record, "job": {**record["job"], "runner": "bots"}}
+        assert "no seat" not in (r.farm.never("kitchen", bots) or "")
+        r.farm.machines["kitchen"]["info"] = {}
+        assert not r.farm.stuck(record)
+
+
 def test_stuck_jobs_are_told():
     """A job no machine will take says why: in the status, and to whoever hands it in. A
     wish for a system is one such reason, and full seats are none."""
@@ -1279,7 +1318,10 @@ def test_renewal_draws_starts():
     runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
                         {"mates"})
     assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
-        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+        [("mates", True, None)] * 4 + [("ram", False, "had")] * 2
+    assert [x["server"] for x in runs[:4]] == ["ours"] + ["stock"] * 3
+    more = renew.wanted({"jobs": [{**job, "scene": "mates", "originals": 12}]}, {"mates"})
+    assert sum(x["server"] == "stock" for x in more) == 12
 
 
 def test_dry_run_names_each_helper():
@@ -2104,6 +2146,13 @@ def test_server_kit():
         assert kit["slots"] == "5" and "drawn" not in kit
 
 
+def test_kit_takes_every_setting():
+    """Each number a kit may set has its word on the command line."""
+    text = open(farm.__file__, encoding="utf-8").read()
+    for key in farm.SETTABLE:
+        assert f'arg("--{key.replace("_", "-")}"' in text, key
+
+
 def test_pool_needs_an_owner():
     for env in ({"FARM": "x"}, {"FARM": "x", "FARM_OWNER": ""},
                 {"FARM": "x", "FARM_OWNER": "two words"}):
@@ -2545,19 +2594,41 @@ def test_third_client():
         assert lab.endswith("stock-lab140") and os.path.isdir(os.path.join(lab, "client"))
 
 
-def main():
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    passed = 0
-    for test in tests:
+# Those that take the real ports of the seats: one after another, in one process.
+PORTS = ("test_campaign_port_is_the_fights_table", "test_leftovers",
+         "test_trust_and_yield")
+LONG = ("test_campaign_worker", "test_round", "test_scheduler_lost", "test_bot_fights")
+
+
+def run(names):
+    """(name, None or why it failed) of each, in a process of the pool."""
+    told = []
+    for name in names:
         try:
-            test()
-            passed += 1
+            globals()[name]()
+            told.append((name, None))
         except Exception:
-            import traceback
-            traceback.print_exc()
-            print("FAILED", test.__name__)
-    print(f"{passed}/{len(tests)} passed")
-    return 0 if passed == len(tests) else 1
+            told.append((name, traceback.format_exc()))
+        sys.stdout.flush()
+    return told
+
+
+def main():
+    # Each case has folders of its own, and most of their time is waiting.
+    names = sorted(k for k in globals() if k.startswith("test_"))
+    groups = [list(PORTS)] + [[n] for n in sorted(
+        (n for n in names if n not in PORTS), key=lambda n: n not in LONG)]
+    with ProcessPoolExecutor(2) as together:
+        told = dict(one for some in together.map(run, groups) for one in some)
+    passed = 0
+    for name in names:
+        if told[name] is None:
+            passed += 1
+        else:
+            print(told[name], end="", file=sys.stderr)
+            print("FAILED", name)
+    print(f"{passed}/{len(names)} passed")
+    return 0 if passed == len(names) else 1
 
 
 if __name__ == "__main__":

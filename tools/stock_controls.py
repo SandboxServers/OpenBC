@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -34,6 +35,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
+from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
@@ -41,7 +43,8 @@ import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
-BOT_SHIPS = {3: "galaxy", 5: "sovereign"}
+BOT_SHIPS = {3: "galaxy", 5: "sovereign", 7: "vorcha", 8: "warbird", 12: "cardhybrid",
+             13: "kessokheavy"}
 
 # The game never sets whether a system tells the others that it goes on or off, except
 # for the phasers (docs/validation/original-defects.md), so for all others that is by
@@ -520,6 +523,18 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
+    def captains(count, seconds):
+        """Captains in one program, as on a public game: they fight by themselves, and
+        write down what each was sent and where it saw every ship."""
+        crowds.append(None)
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--finish", "--deck", "--duration", str(seconds),
+                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
+                output="openbc-bot-captains.out")
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -553,7 +568,8 @@ def run(a):
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
-                      else []))
+                      else []),
+                    *(["--kill-limit"] if limits.get("points") == 0 else []))
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
@@ -659,6 +675,9 @@ def run(a):
                 answer = "gone" if out else "never gone"
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
+                answer = "started"
+            elif words[0] == "captains":    # captains COUNT SECONDS
+                captains(int(words[1]), int(words[2]))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
@@ -1770,11 +1789,13 @@ def step_halts(folder):
             with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
-                # A game the scene tells to leave has nothing to tell from then on.
-                until = ended
+                # A game the scene tells to leave has nothing to tell from then on, nor has
+                # one it drops, which is killed and writes no line about it.
+                until = min([ended] + [s["began"] for s in steps
+                                       if s.get("what", "").lower() == f"drop {game}"])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
-                        until = min(ended, float(row[1]))
+                        until = min(until, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
         worst, last = None, at
@@ -1848,11 +1869,6 @@ def silent_at_alert_0(about):
     shields went off at alert 0; on every other it sometimes does (original-defects.md).
     Scenes with an alert order are compared within one kind."""
     return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
-
-
-def known(value):
-    """Whether a fact of run.json is there: "None" is a digest of nothing."""
-    return value not in (None, "") and "None" not in str(value).split()
 
 
 # One run of ours that differs may differ by chance: an original held against the other
@@ -1994,9 +2010,10 @@ def unfit(steps, about, scene, folder=None):
     return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
 
 
-def compare(one, two, more=(), name=None, calibrate=False, again=()):
+def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None):
     """Hold a run on our server against one on the original, and more of the original's.
-    To calibrate, the second is a run on the original too, made under other conditions."""
+    To calibrate, the second is a run on the original too, made under other conditions.
+    found: a dict to take what was read as different, {(step, reading): way}."""
     names = [one, *more, two]
     others = list(again)
     try:
@@ -2120,6 +2137,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     # What is recorded as known neither needs confirming nor confirms.
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
                           collections.Counter(), differences, []))
+    if found is not None:
+        found.update({key: way for key, (way, _) in mine.items()})
     confirmed = {key for key, (_, sure) in mine.items() if sure}
     for run in others:
         try:

@@ -18,9 +18,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import stock                                                      # noqa: E402
 import tunnel                                                     # noqa: E402
-import stock_lab                                                  # noqa: E402
+import stock_lab
+import wire_view                                                  # noqa: E402
 import store                                                      # noqa: E402
 import bot_fight                                                  # noqa: E402
+import mods                                                       # noqa: E402
 import campaign_session                                           # noqa: E402
 
 
@@ -82,9 +84,39 @@ def main():
     by = {r["event"]: r for r in rows}
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("\n".join(log))
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            f.write('{"mod": "A Mod, 1.0"}')
+        modded = list(stock.rows(folder, species))
+    texts = sorted({(r["event"], k, v) for r in modded for k, v in r["s"].items()})
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            json.dump(dict(mods.STOCK_MARKS, scene="x"), f)
+        as_stock = stock.mod_of(folder)
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            json.dump(dict(mods.STOCK_MARKS, client_scripts="0123456789ab"), f)
+        other_files = stock.mod_of(folder)
+    with mock.patch.dict(os.environ, {"OPENBC_MOD": "A Mod, 1.0"}), \
+            tempfile.TemporaryDirectory() as folder:
+        os.mkdir(os.path.join(folder, "data"))
+        with open(os.path.join(folder, "data", "telemetry.on"), "w"):
+            pass
+        told_argv = bot_fight.telemetry_sink(folder, "rows.jsonl")[0]
+    with mock.patch.dict(os.environ, {"OPENBC_MOD": ""}):
+        untold_argv = mods.tag()
+    keys = next(r["n"] for r in modded if r["event"] == "ship.systems")
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
             f.write("0\t104.000\tpower\t8.0\tAlpha\t100.0\t50.0\t900.0\t400.0\n")
         power = [r for r in stock.rows(folder, species) if r["event"] == "ship.power"]
     done = [
+        check("an unlabelled flight with other game files than stock counts as modded",
+              as_stock == "" and other_files == "unnamed"),
+        check("OPENBC_MOD tags every program the lab starts with telemetry",
+              told_argv[-2:] == ["--telemetry-tag", "mod=A Mod 1.0"] and untold_argv == []),
+        check("a modded flight says the mod's name and version, and none of its texts",
+              texts == [("producer.start", "from", "pilot log"), ("producer.start", "mod", "A Mod 1.0")]
+              and "system1" in keys and "Impulse Engines" not in keys),
         check("the flight's record names the scene", rows[0]["scene"] == "controls"),
         check("a power line is told as ours is",
               len(power) == 1 and power[0]["n"]["main"] == 100.0
@@ -165,6 +197,31 @@ def main():
         done.append(check("a trace renamed and not moved at once is moved on the next try",
                           os.path.exists(os.path.join(folder, "alpha.packets.trace"))
                           and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as folder:
+        # a connect that ends in a password, then a reliable chat and its acknowledgement
+        connect = bytes([0x03, 17]) + bytes(11) + b"s\0e\0"
+        chat = bytes([0x32, 8, 0x80, 5, 0, 0x2C, 1, 2])
+        lines = []
+        for way, body in ((">", bytes([0xFF, 1]) + connect), ("<", bytes([1, 1]) + chat),
+                          (">", bytes([2, 1, 0x01, 5, 0, 0x80]))):
+            sealed = wire_view.decrypt(body, sealing=True)
+            lines.append("1798500000000000\t100\t%s\t127.0.0.2:5\t%d\t%s\n"
+                         % (way, len(sealed), sealed.hex().upper()))
+        with open(os.path.join(folder, "alpha.packets.trace"), "w", newline="\n") as f:
+            f.write("".join(lines))
+        told = list(stock.rows(folder, species))
+    msgs = [r for r in told if r["event"].startswith("msg.")]
+    done += [
+        check("a packet log gives each message, both ways, and each packet",
+              [r["event"] for r in msgs] == ["msg.out", "msg.in", "msg.out"]
+              and [r["event"] for r in told].count("net.packet.out") == 2),
+        check("a message is read as ours reads it",
+              msgs[1]["n"]["opcode"] == 0x2C and msgs[1]["n"]["seq"] == 5
+              and msgs[1]["s"]["name"] == "ChatMessage" and msgs[1]["n"]["peer"] == 2
+              and msgs[2]["s"]["kind"] == "ACK" and msgs[2]["n"]["seq"] == 5),
+        check("the password is not told",
+              msgs[0]["s"]["bytes"] == bytes(11).hex()),
+    ]
     # A store that takes one batch and then fails, as a load broken off.
     taken, fail = [], [True]
 

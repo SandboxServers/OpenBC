@@ -197,7 +197,7 @@ class WorldCheck(unittest.TestCase):
                         f.writelines(x for x in lines if float(x.split("\t")[1]) < T0 + 8
                                      or parts_only and "\tship\t" in x)
             with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                json.dump(steps, f)
+                f.write(json.dumps(steps))
             return world_check.unseen(folder, world_check.views_of(folder),
                                       there or [{"Alpha", "Beta"}] * 4, bot)
 
@@ -222,7 +222,7 @@ class WorldCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             run(folder, change)
             with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                json.dump(steps, f)
+                f.write(json.dumps(steps))
             why = world_check.unseen(folder, world_check.views_of(folder),
                                      [{"Alpha", "Beta"}] * 4)
         ships = [x for x in why if "ship is not in the record" in x]
@@ -257,7 +257,7 @@ class WorldCheck(unittest.TestCase):
                     with open(path, "w", encoding="latin-1") as f:
                         f.writelines(x for x in lines if float(x.split("\t")[1]) < T0 + 21)
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                    json.dump(steps, f)
+                    f.write(json.dumps(steps))
                 return world_check.unseen(folder, world_check.views_of(folder),
                                           [{"Alpha", "Beta"}] * 4)
         self.assertEqual(missed(()), [])
@@ -277,7 +277,7 @@ class WorldCheck(unittest.TestCase):
                               encoding="latin-1") as f:
                         f.write(f"99\t{T0 + 25.5:.3f}\tstate\tround over\n")
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                    json.dump(steps, f)
+                    f.write(json.dumps(steps))
                 return world_check.unseen(folder, world_check.views_of(folder),
                                           [{"Alpha", "Beta"}] * 4)
         self.assertEqual(missed(True), [])
@@ -293,7 +293,7 @@ class WorldCheck(unittest.TestCase):
                 with open(os.path.join(folder, "alpha.log"), "a", encoding="latin-1") as f:
                     f.write(f"99\t{T0 + over:.3f}\tstate\tround over\n")
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                    json.dump(steps, f)
+                    f.write(json.dumps(steps))
                 return world_check.unseen(folder, world_check.views_of(folder),
                                           [{"Alpha", "Beta"}] * 4)
         self.assertEqual(missed(19.5), [])
@@ -309,7 +309,7 @@ class WorldCheck(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 run(folder, change)
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                    json.dump(steps, f)
+                    f.write(json.dumps(steps))
                 return world_check.unseen(folder, world_check.views_of(folder),
                                           [{"Alpha", "Beta"}] * 4, kinds=kinds)
         self.assertEqual(missed(), [])
@@ -334,7 +334,7 @@ class WorldCheck(unittest.TestCase):
                         f.writelines(x for x in lines if float(x.split("\t")[1]) < T0 + 8)
                 steps = [{"alpha": {"ships": {"Alpha": {"at": [0, 0, 0]}}}}] * 4
                 with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
-                    json.dump(steps, f)
+                    f.write(json.dumps(steps))
                 return world_check.unseen(folder, world_check.views_of(folder),
                                           [{"Alpha", "Beta"}] * 4)
         self.assertEqual(missed(()), [])

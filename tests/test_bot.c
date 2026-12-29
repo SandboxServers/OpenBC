@@ -2488,7 +2488,57 @@ cleanup:
     if (failed) { test_fail++; return; }
 }
 
+typedef struct {
+    bool   hung;
+    char   got[4096];
+    size_t len;
+} capture_sink_t;
+
+/* A disk that takes a second over the first write. */
+static void hung_capture(void *ctx, const char *data, size_t len)
+{
+    capture_sink_t *s = ctx;
+    if (!s->hung) {
+        s->hung = true;
+        Sleep(1000);
+    }
+    if (s->len + len < sizeof(s->got)) {
+        memcpy(s->got + s->len, data, len);
+        s->len += len;
+    }
+}
+
+TEST(a_hung_capture_holds_up_no_bot)
+{
+    ASSERT(bc_net_init());
+    static capture_sink_t sink;
+    static bot_client_t c;
+    memset(&c, 0, sizeof(c));
+    snprintf(c.name, sizeof(c.name), "Recorded");
+    c.capture = bc_writer_start(hung_capture, &sink, 1 << 16);
+    bc_addr_t nobody;
+    bool opened = c.capture && bot_resolve("127.0.0.1:9", &nobody);
+    u32 began = bc_ms_now();
+    if (opened) opened = bot_client_open(&c, &nobody);  /* records what it sends */
+    for (int i = 0; opened && i < 20; i++)
+        bot_client_update(&c, bc_ms_now() + 1000u * (u32)i);
+    u32 took = bc_ms_now() - began;
+
+    /* Cleared away whatever happened, and only then judged. */
+    bool stopped = c.capture && bc_writer_stop(c.capture, 5000);
+    c.capture = NULL;
+    if (c.sock_open) bot_client_leave(&c);
+    bc_net_shutdown();
+    ASSERT(opened);
+    ASSERT(took < 800);
+    ASSERT(stopped);
+    sink.got[sink.len] = '\0';
+    ASSERT(strstr(sink.got, " Recorded } ") != NULL ||
+           strstr(sink.got, " Recorded { ") != NULL);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_hung_capture_holds_up_no_bot);
     RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(every_manoeuvre_begun_is_told_once);
     RUN(a_run_without_torpedoes_turns_away_when_it_arrives);

@@ -385,7 +385,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
-DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -1031,8 +1031,27 @@ class Worker(lane.WorkerLane):
             return "memory is short"
         if shutil.disk_usage(self.folder).free < self.config["min_free_disk_gb"] * 1e9:
             return "the disk is too full"
+        full = self.full_seat_drive()
+        if full:
+            return full
         if self.waiting_mb() > 1000 * self.config["max_results_gb"]:
             return "too many recordings wait to be handed over"
+        return None
+
+    def full_seat_drive(self):
+        """Why the drives of lab_roots take no more, None if they do. They may hold other
+        people's data, so each keeps min_free_lab_gb free (min_free_disk_gb if unsaid)."""
+        floor = self.config.get("min_free_lab_gb")
+        if floor is None:       # 0 is a floor too: none
+            floor = self.config["min_free_disk_gb"]
+        for root in self.roots():
+            while not os.path.exists(root) and os.path.dirname(root) != root:
+                root = os.path.dirname(root)        # not made yet: its drive
+            try:
+                if shutil.disk_usage(root).free < floor * 1e9:
+                    return f"a seat drive has less than {floor:g} GB free"
+            except OSError:
+                return "a seat drive cannot be read"
         return None
 
     def turn(self, draw):

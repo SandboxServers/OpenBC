@@ -77,6 +77,7 @@ bool        g_dedi_listed = true;
 
 /* Win condition */
 bool g_game_ended = false;
+bool g_base_lost = false;       /* Mission5's starbase has been destroyed */
 
 /* Friendly-fire tracking (Issue #203). Defaults to PERMISSIVE (no tracking).
  * Stock default is WARNING with warning_points=100. Configured at startup via

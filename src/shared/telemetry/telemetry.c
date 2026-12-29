@@ -105,6 +105,7 @@ static u64    g_trace, g_next_trace;
 static u32    g_conn;
 
 static bool     g_personal;
+static bool     g_modded;       /* tagged mod=<name version>: numbers, not the mod's texts */
 static u64      g_key0, g_key1;
 static u64      g_start_wall_us, g_start_mono_us;
 static u32      g_stop_limit_ms;
@@ -252,10 +253,11 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
             h.ship = (u32)f->num;
             continue;
         }
+        if (f->kind == BC_TEL_DATA && g_modded) continue;
         rec_field_t out;
         memset(&out, 0, sizeof(out));
         out.key = f->key;
-        out.kind = f->kind;
+        out.kind = f->kind == BC_TEL_DATA ? BC_TEL_STR : f->kind;
         out.num = f->num;
         const void *data = f->data;
         char hashed[24];
@@ -364,6 +366,14 @@ static u64 binary_hash(void)
     return hash;
 }
 
+/* The tag "mod=" with something behind it among the tags, NULL for none: empty is stock. */
+static const char *mod_tag(const char *tags)
+{
+    for (const char *at = tags; at && (at = strstr(at, "mod=")) != NULL; at += 4)
+        if ((at == tags || at[-1] == ',') && at[4] && at[4] != ',') return at;
+    return NULL;
+}
+
 /* The first row of a process: what is the same for all its rows is told here, once. */
 static void tell_producer(const char *tags)
 {
@@ -375,12 +385,16 @@ static void tell_producer(const char *tags)
     fields[count++] = (bc_tel_field_t)TEL_N("personal", g_personal);
     fields[count++] = (bc_tel_field_t)TEL_N("ring_bytes", g_ring_size);
     /* The keys stay in g_tags for as long as the ring may point at them. */
-    snprintf(g_tags, sizeof(g_tags), "%s", tags ? tags : "");
+    const char *mod = mod_tag(tags);
+    /* The mod goes first: neither the room for tags nor the count of fields cuts it off. */
+    if (mod) snprintf(g_tags, sizeof(g_tags), "%.*s,%s", (int)strcspn(mod, ","), mod, tags);
+    else snprintf(g_tags, sizeof(g_tags), "%s", tags ? tags : "");
     for (char *at = g_tags; *at && count < 24; ) {
         char *end = at + strcspn(at, ","), *value = at + strcspn(at, "=,");
         bool more = *end == ',';
         *end = '\0';
-        if (value < end) {
+        /* told once: the one put in front */
+        if (value < end && !(mod && at != g_tags && !strncmp(at, "mod=", 4))) {
             *value = '\0';
             fields[count++] = (bc_tel_field_t)TEL_S(at, value + 1);
         }
@@ -1022,6 +1036,24 @@ static void reap(void)
     g_ring = NULL;
 }
 
+void bc_tel_add_tag(char *tags, size_t size, const char *tag)
+{
+    const size_t have = strlen(tags), more = strlen(tag);
+    if (!size) return;
+    if (strncmp(tag, "mod=", 4) != 0) {
+        snprintf(tags + have, size - have, "%s%s", have ? "," : "", tag);
+        return;
+    }
+    const size_t front = more < size - 1 ? more : size - 1;
+    const size_t comma = have && front + 1 < size ? 1 : 0;
+    const size_t room = size - 1 - front - comma;
+    const size_t kept = have < room ? have : room;
+    memmove(tags + front + comma, tags, kept);
+    memcpy(tags, tag, front);
+    if (comma) tags[front] = ',';
+    tags[front + comma + kept] = '\0';
+}
+
 static u32 g_senders;
 
 u32 bc_tel_senders(void) { return g_senders; }
@@ -1046,7 +1078,9 @@ bool bc_tel_start(const bc_tel_config_t *c)
     g_ring = malloc(g_ring_size);
     if (!g_ring) goto fail;
 
-    g_personal = c->personal;
+    /* A mod's names and messages hold its texts, so a modded process tells none. */
+    g_modded = mod_tag(c->tags) != NULL;
+    g_personal = c->personal && !g_modded;
     if (c->key && c->key[0]) {
         g_key0 = siphash(0x6f70656e6263ULL, 1, c->key, strlen(c->key));
         g_key1 = siphash(0x6f70656e6263ULL, 2, c->key, strlen(c->key));

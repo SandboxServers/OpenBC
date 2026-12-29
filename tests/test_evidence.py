@@ -259,6 +259,19 @@ def case_modded_runs_are_no_stock_evidence():
         assert [os.path.basename(x["ours"]) for x in lines] == ["good"], lines
 
 
+def case_a_row_of_an_untrusted_run_stands_no_longer():
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        good, bad = run("good", speed=4), run("bad", speed=4, **{"machine trusted": False})
+        rows = [{"stock": good, "ours": good}, {"stock": bad, "ours": good}, {"stock": good, "ours": bad},
+                {"stock": "", "ours": os.path.join(folder, "gone")}]
+        assert renew.standing(rows) == [rows[0], rows[3]], renew.standing(rows)
+
+
 def case_references_without_capture():
     """Originals flown with the packet capture are used only when too few were flown
     without it, and what they share then says so."""
@@ -392,7 +405,46 @@ def case_where_ours_lie_among_many_originals():
     spread = [{"p": ("points", x), "h": ("hull", 50.0)} for x in (-1700, -1440, -1700)]
     assert renew.one_end(theirs, high, {}) == ["p"]
     assert renew.one_end(theirs, spread, {}) == []
-    assert renew.place(["r"] * 11, ["o"] * 3, "s", read=lambda f, v: []) == ""
+    assert renew.place(["r"] * 11, ["o"] * 3, "s", read=lambda *a: []) == ""
+
+
+def case_the_note_reads_past_a_kept_score():
+    """A returning player's kept score is permitted: it does not put ours high among originals."""
+    grader, judge, values = renew.stock_controls, renew.group_judge, renew.scatter.Values
+    saved = grader.load, grader.past_returns, judge.values_of, values.of, renew.scenes.find
+
+    def past(steps, originals, limits=None):
+        assert originals == [["theirs"]], originals
+        steps[:] = ["without the old score"]
+        return ["read past"]
+    grader.load = lambda f: [[f], {}]
+    grader.past_returns = past
+    judge.values_of = lambda steps, about, scene, folder=None: {"p": steps[0]}
+    values.of = lambda self, folder, mtime, version: ({"p": folder}, {})
+    renew.scenes.find = lambda version: {"setup": {}}
+    try:
+        assert renew.values_in(["theirs"], "s v") == [{"p": "theirs"}]
+        assert renew.values_in(["ours"], "s v", ["theirs"]) == [{"p": "without the old score"}]
+    finally:
+        grader.load, grader.past_returns, judge.values_of, values.of, renew.scenes.find = saved
+
+
+def case_the_note_leaves_out_what_the_grader_refuses():
+    """A run of ours from a machine that is not trusted is in no note."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server in (("a", "stock"), ("b", "ours"), ("refused", "ours")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "openbc_build": "b"}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        asked = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), str, lambda *a: "MATCHED",
+                         lambda run: os.path.basename(run) != "refused", lambda label: "",
+                         placed=lambda theirs, ours, version: asked.append(
+                             [os.path.basename(f) for f in ours]) or "")
+        assert asked == [["b"]], asked
 
 
 def case_the_set_is_of_like_runs():
@@ -746,7 +798,8 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_modded_runs_are_no_stock_evidence, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                  (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)

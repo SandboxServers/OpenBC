@@ -8,9 +8,37 @@
 #include "openbc/track.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include "openbc/writer.h"
 #include <string.h>
 
 static FILE *g_record;
+
+#define RECORD_QUEUE (1u << 22)
+#define STOP_WAIT_MS 5000u
+static bc_writer_t  *g_record_writer;
+static unsigned long g_record_dropped;
+
+unsigned long bc_record_dropped(void)
+{
+    return g_record_dropped +
+           (g_record_writer ? bc_writer_dropped(g_record_writer) : 0);
+}
+
+bool bc_record_threaded(bool on)
+{
+    if (on) {
+        if (!g_record_writer && g_record)
+            g_record_writer = bc_writer_file(g_record, RECORD_QUEUE);
+        return g_record_writer || !g_record;
+    }
+    if (!g_record_writer) return true;
+    g_record_dropped = bc_record_dropped();
+    if (!bc_writer_stop(g_record_writer, STOP_WAIT_MS))
+        g_record = NULL;                /* still in its writer's hands */
+    g_record_writer = NULL;
+    return true;
+}
 
 bool bc_record_open(const char *path)
 {
@@ -20,6 +48,7 @@ bool bc_record_open(const char *path)
 
 void bc_record_close(void)
 {
+    bc_record_threaded(false);
     if (g_record) fclose(g_record);
     g_record = NULL;
 }
@@ -27,11 +56,25 @@ void bc_record_close(void)
 void bc_record_message(int slot, bool reliable, const u8 *payload, int len)
 {
     if (!g_record) return;
-    fprintf(g_record, "%.3f\tC>S\t%d\t%c\t", (double)bc_ms_now() / 1000.0, slot - 1,
-            reliable ? 'r' : 'u');
-    for (int i = 0; i < len; i++) fprintf(g_record, "%02x", payload[i]);
-    fputc('\n', g_record);
-    fflush(g_record);
+    /* One message, at most a payload put together from its fragments, as hex. */
+    static char fixed[8192];
+    size_t need = 64 + 2 * (size_t)(len > 0 ? len : 0);
+    char *line = need <= sizeof(fixed) ? fixed : malloc(need);
+    if (!line) return;
+    int at = snprintf(line, 64, "%.3f\tC>S\t%d\t%c\t", (double)bc_ms_now() / 1000.0,
+                      slot - 1, reliable ? 'r' : 'u');
+    for (int i = 0; i < len; i++) {
+        line[at++] = "0123456789abcdef"[payload[i] >> 4];
+        line[at++] = "0123456789abcdef"[payload[i] & 15];
+    }
+    line[at++] = '\n';
+    if (g_record_writer) {
+        bc_writer_put(g_record_writer, line, (size_t)at);
+    } else {
+        fwrite(line, 1, (size_t)at, g_record);
+        fflush(g_record);
+    }
+    if (line != fixed) free(line);
 }
 
 static f32 percent(f32 value, f32 max)
