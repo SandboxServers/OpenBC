@@ -161,10 +161,9 @@ def names(entries, out):
 
 
 def missing(made, subs, ser):
-    """Systems the script registers that neither of our two lists has. Our engine
-    lists write out "Starboard" where the scripts say "Star"."""
+    """Systems the script registers that neither of our two lists has, by the game's
+    own name for them."""
     ours = names(subs, set()) | names(ser, set())
-    ours |= {n.replace("Starboard ", "Star ", 1) for n in ours}
     return [t.name for t in made if t.kind not in NOT_SYSTEMS and t.name not in ours]
 
 
@@ -254,7 +253,7 @@ def compare(scripts, data):
         # (Its damage_point is surveyed from the hull, not set by a script.)
         def listed(entries):
             for s in entries:
-                t = by_name.get(s["name"]) or by_name.get(s["name"].replace("Starboard ", "Star ", 1))
+                t = by_name.get(s["name"])
                 if t is None:
                     bad.append((ship, s["name"] + " (serialization)",
                                 "not registered by its script", "listed"))

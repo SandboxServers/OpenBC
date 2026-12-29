@@ -36,7 +36,7 @@ Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 `python tools/script_values.py <bc-scripts-dir>` runs each hardpoint script against a
 stand-in App and holds our ship data against every value the script set on a system it
 registers. A system a script registers that our data lacks is a difference too (ship-level
-properties and places aside; our lists may write "Starboard" for "Star"). It exits 1 if
+properties and places aside; names must be the game's own). It exits 1 if
 anything differs. Run it after changing ship data.
 
 ## scrape_bc.py
