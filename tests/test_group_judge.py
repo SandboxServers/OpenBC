@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import group_judge  # noqa: E402
@@ -77,6 +78,28 @@ class GroupJudge(unittest.TestCase):
                 self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
                 self.assertIn("twice", lines[0])
             self.assertIsNone(group_judge.twice([a, b]))
+
+    def test_too_few_valid_runs_are_never_matched(self):
+        """Two groups that fail alike were once told MATCHED."""
+        about = {"scene": next(iter(group_judge.scenes.SCENES)), "began": 0}
+        began = iter(range(0, 10 ** 9, 7200))
+        with tempfile.TemporaryDirectory() as top:
+            folders = [os.path.join(top, str(i)) for i in range(48)]
+            for folder in folders:
+                os.mkdir(folder)
+            # which runs fail: all, all of the judged, all of the reference, all but a few
+            for bad in (range(48), range(36, 48), range(36), [*range(33), *range(36, 45)]):
+                failing = {folders[i] for i in bad}
+                load = lambda f: ([f in failing], dict(about, began=next(began)))
+                values = lambda steps, *a: {"the run is valid": ("", "no" if steps[0] else "yes")}
+                with mock.patch.object(group_judge.grader, "load", load), \
+                        mock.patch.object(group_judge.grader, "outside_limit", lambda a: None), \
+                        mock.patch.object(group_judge.grader, "invalid",
+                                          lambda steps, *a: "silent" if steps[0] else None), \
+                        mock.patch.object(group_judge, "values_of", values), \
+                        mock.patch.object(group_judge, "recording", lambda f: f):
+                    verdict, lines = group_judge.judge(folders[:36], folders[36:])
+                self.assertNotEqual(verdict, group_judge.MATCHED, (list(bad)[:3], lines))
 
     def test_the_reference_split_passes(self):
         draw = random.Random(3)

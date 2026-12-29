@@ -2,9 +2,11 @@
 // Every value from the server goes through esc(); sessions write free text.
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
-  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log']];
-let S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
+  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet']];     // a third word: no tab of its own, opened from that one
+let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
 const now = () => Date.now() / 1000 + skew;
 function dur(s) {
@@ -17,7 +19,8 @@ function dur(s) {
 const ago = t => t ? dur(now() - t) : '–';
 const age = t => `<span class="num" data-t="${t || 0}">${ago(t)}</span>`;
 const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-const view = () => VIEWS.some(v => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'now';
+// "#progress/M4/…" is the progress view, opened that far (dolls.js).
+const view = () => { const v = location.hash.slice(1).split('/')[0]; return VIEWS.some(x => x[0] === v) ? v : 'now'; };
 
 // A panel names its source and how old that is.
 function panel(cls, title, source, body) {
@@ -50,9 +53,16 @@ function alarmRow(a) {
   }
   return det('al:' + a.key, `alarm ${a.kind}`, `<span class="k">${KIND[a.kind]}</span><span class="t ${a.kind === 'you' ? '' : 'two'}">${esc(a.title)}${a.key.startsWith('decision:') && me.signed_in ? ' <span class="tag">open to answer</span>' : ''}</span><span class="dim since">${a.since ? age(a.since) : ''}</span>`, body);
 }
+// Several flights that run too long are one thing to look at.
+function grouped(list) {
+  const slow = list.filter(a => a.key.startsWith('stuck:'));
+  if (slow.length < 2) return list.map(alarmRow).join('');
+  const at = list.indexOf(slow[0]), rest = list.filter(a => !slow.includes(a));
+  return rest.slice(0, at).map(alarmRow).join('') + det('al:slow', 'alarm broken', `<span class="k">${KIND.broken}</span><span class="t">${slow.length} flights run far too long</span><span class="dim since">${age(Math.min(...slow.map(a => a.since)))}</span>`, slow.map(alarmRow).join('')) + rest.slice(at).map(alarmRow).join('');
+}
 function needPanel(all) {
   const list = S.alarms.filter(a => all || a.kind !== 'watch'), watch = S.alarms.filter(a => a.kind === 'watch');
-  let body = list.map(alarmRow).join('') || '<p class="quiet">Nothing needs you, and nothing is broken.</p>';
+  let body = grouped(list) || '<p class="quiet">Nothing needs you, and nothing is broken.</p>';
   if (!all && watch.length) body += det('watch', 'alarm watch', `<span class="k">○ watch</span><span class="t">${watch.length} thing${watch.length > 1 ? 's' : ''} worth a look</span><span></span>`, watch.map(alarmRow).join(''));
   const noted = (S.decisions?.open || []).filter(d => d.note);
   if (noted.length) body += noted.map(d => `<p class="quiet">✓ ${esc(d.id)}: you answered “${esc(d.note.answer)}”, not yet taken over</p>`).join('');
@@ -110,13 +120,12 @@ const nowText = s => s.file?.now || s.ask?.text || s.said?.text || s.doing?.text
 function sessionRow(s, open) {
   const [g, word] = GLYPH[s.status] || ['?', s.status];
   const statusOld = s.file && s.last - s.file.at > 1800;
-  const waits = s.file?.waiting_for && !/^(nothing|nobody|-)?\.?$/i.test(s.file.waiting_for) ? s.file.waiting_for : '';
+  const waits = (s.file?.waits || []).filter(w => w.on === 'owner').map(w => w.what).join('; ') || (s.for_owner ? s.file.waiting_for : '');
   const stuck = S.alarms.find(a => a.key === 'silent:' + s.name);
   const forYou = s.status === 'waiting' || s.for_owner;
-  const next = s.file?.next && !/^(nothing|-)?\.?$/i.test(s.file.next) ? s.file.next : '';
   const summary = `<span class="g" title="${stuck ? 'stuck' : word}" aria-label="${stuck ? 'stuck' : word}">${stuck ? '▲' : g}</span><span class="name one">${esc(s.short)}</span>
     <span class="strip">${spark(s.activity || [], 'a', 'work over the last 12 hours')}</span>
-    <span class="now two ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits ? `<span class="${forYou ? 'warn' : 'faint'}"> · waits for ${esc(waits)}</span>` : ''}${next ? `<span class="faint next"> · next: ${esc(next)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
+    <span class="now one ${me.signed_in ? '' : 'faint'}">${me.signed_in ? `${stuck ? `<span class="bad">silent ${ago(s.last)} · </span>` : ''}${esc(nowText(s))}${waits && forYou ? `<span class="warn"> · waits for you: ${esc(waits)}</span>` : ''}` : word + (s.agents ? `, ${s.agents} helpers` : '')}</span>
     <span class="age num">${age(s.last)}</span>`;
   const block = (title, x, extra) => x ? `<div><h4>${title}${extra || ''}</h4><div class="full">${esc(x)}</div></div>` : '';
   const tok = s.tokens || {}, hour = s.tokens_hour || {};
@@ -176,21 +185,85 @@ function burnup(history) {
     <path d="${d}H300" fill="none" stroke="var(--good)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
 }
-/* one square per check: colour AND shape say where it stands */
-const CLOSED = ['Matched', 'Proven', 'Excluded', 'Deviation'];
-const stands = c => c[3] === 'seen' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? 'done' : c[2] === 'Open' ? 'open' : 'doing';
-const RANK = {seen: 0, fixed: 1, done: 2, doing: 3, open: 4};
-const KEY = [['done', 'closed'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
-function checkGrid(r) {
-  const key = `<div class="grid-key">${KEY.map(([k, t]) => `<span><i class="sq ${k}"></i>${t}</span>`).join('')}</div>`;
-  return key + r.milestones.map(m => {
-    const own = (r.cells || []).filter(c => c[1] === m.id).sort((a, b) => RANK[stands(a)] - RANK[stands(b)]);
-    return `<div class="mile"><div><b>${esc(m.id)}</b> ${esc(m.title)}<div class="dim num">${m.closed} of ${m.checks} closed</div></div>
-      <div class="squares" role="img" aria-label="${KEY.map(([k, t]) => `${own.filter(c => stands(c) === k).length} ${t}`).join(', ')}">${own.map(c => `<i class="sq ${stands(c)}" title="${esc(c[0] + ' ' + c[4])}"></i>`).join('')}</div></div>`;
-  }).join('');
-}
 /* what changed while you were away */
+let away = null, touched = Date.now();
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, () => { touched = Date.now(); }, {passive: true}));
+const shut = (key, title, n, body) => n ? det('since:' + key, 'fold', `<span>${title}</span>`, body) : '';
+const findingRow = f => det('find:' + f.id, 'fold', `<span>${f.taken_back ? '↩ ' : ''}${esc(f.saw || f.name)}</span>`,
+  `${f.taken_back ? `<p><b>Taken back:</b> ${esc(f.taken_back)}</p>` : ''}<dl class="setup">${[['from', f.from], ['how sure', f.sure], ['build', f.build], ['evidence', f.evidence], ['to repeat', f.repeat], ['next', f.next], ['touches', f.touches]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>written</dt><dd>${age(f.at)} ago</dd></dl>`);
+function handoverPanel() {
+  const a = away, hours = Math.max(1, Math.min(24, Math.ceil((now() - a.since) / 3600)));
+  const flown = S.flights?.on_record ? S.flights.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : '–';
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  const list = l => l.map(x => `<p>${esc(x)}</p>`).join('');
+  const checks = l => l.map(c => `<div class="row"><span class="grow">${checkLink(c.id)} <span class="dim">${esc(c.why)}</span></span></div>`).join('');
+  const back = a.withdrawn.length + a.again.length;
+  return panel('p-since', a.known ? `Since you last looked, ${ago(a.since)} ago` : 'Last six hours', null, `<div class="sum">${stat(flown, `flights ended${hours === 24 ? ', last 24 h' : ''}`)}${stat(a.closed.length, 'checks closed')}${stat(a.merged.length, 'merged into main')}</div>
+    ${shut('merged', 'What entered main', a.merged.length, list(a.merged))}
+    ${shut('closed', `${plural(a.closed.length, 'check')} closed`, a.closed.length, checks(a.closed))}
+    ${shut('found', `${a.found.length} new finding${a.found.length === 1 ? '' : 's'}`, a.found.length, a.found.map(findingRow).join(''))}
+    ${shut('back', `<span class="warn">${back} taken back or corrected</span>`, back, a.withdrawn.map(findingRow).join('') + checks(a.again))}
+    ${shut('over', `${a.over.length} problem${a.over.length === 1 ? '' : 's'} solved`, a.over.length, list(a.over))}`);
+}
+/* who waits for whom: each at the root holds up those below it */
+function waitTree(sessions) {
+  const by = Object.fromEntries(sessions.map(s => [s.stream.toLowerCase(), s]));
+  const edges = sessions.flatMap(s => (s.file?.waits || []).filter(w => w.on && w.on !== s.stream.toLowerCase()).map(w => ({from: s.stream.toLowerCase(), on: w.on, what: w.what})));
+  const under = (on, path) => edges.filter(e => e.on === on).map(e => ({...e, loop: path.includes(e.from), kids: path.includes(e.from) ? [] : under(e.from, [...path, e.from])}));
+  const size = t => new Set(t.flatMap(function all(e) { return [e.from, ...e.kids.flatMap(all)]; })).size;
+  const depth = t => t.length ? 1 + Math.max(...t.map(e => depth(e.kids))) : 0;
+  const waits = new Set(edges.map(e => e.from));
+  let roots = [...new Set(edges.map(e => e.on))].filter(on => !waits.has(on));
+  // Those who wait for each other in a circle have no root: begin with each not shown yet.
+  const shown = new Set(), mark = t => t.forEach(e => { shown.add(e.from); mark(e.kids); });
+  roots.forEach(r => mark(under(r, [r])));
+  edges.forEach(e => { if (!shown.has(e.from)) { roots.push(e.on); mark(under(e.on, [e.on])); } });
+  return {by, edges, roots: roots.map(on => ({on, kids: under(on, [on])})).map(r => ({...r, size: size(r.kids), depth: depth(r.kids)})).sort((a, z) => (z.on === 'owner') - (a.on === 'owner') || z.size - a.size || z.depth - a.depth)};
+}
+function waitPanel() {
+  if (!me.signed_in) return panel('', 'Who waits for whom', 'sessions', signText('who waits for whom'));
+  const t = waitTree((S.sessions || []).filter(s => s.status !== 'ended')), name = id => id === 'owner' ? 'You' : esc(t.by[id]?.short || id);
+  const kids = l => l.length ? `<ul class="waits">${l.map(e => `<li><b>${name(e.from)}</b>${e.loop ? ' <span class="bad">▲ they wait for each other</span>' : ''} <span class="dim">${esc(e.what)}</span>${kids(e.kids)}</li>`).join('')}</ul>` : '';
+  const other = (S.sessions || []).flatMap(s => (s.file?.waits || []).filter(w => !w.on).map(w => `<p>${esc(s.short)}: <span class="dim">${esc(w.what)}</span></p>`));
+  // One that only waits, with nobody behind it, is told once with all it waits for.
+  const chains = t.roots.filter(r => r.size > 1), told = new Set(chains.flatMap(r => r.kids.map(e => e.from + '>' + r.on)));
+  const single = Object.entries(t.roots.filter(r => r.size === 1).flatMap(r => r.kids).filter(e => !told.has(e.from + '>' + e.on)).reduce((g, e) => ((g[e.from] ||= []).push(e), g), {}));
+  return panel('', 'Who waits for whom', 'sessions', (chains.map(r => `<div class="holds"><b>${name(r.on)}</b> ${r.on === 'owner' ? 'hold' : 'holds'} up ${r.size}${kids(r.kids)}</div>`).join('')
+    + single.map(([from, l]) => `<div class="holds"><b>${name(from)}</b> waits for<ul class="waits">${l.map(e => `<li><b>${name(e.on)}</b> <span class="dim">${esc(e.what)}</span></li>`).join('')}</ul></div>`).join('') || '<p class="quiet">No session waits for another.</p>')
+    + (other.length ? det('waits:other', 'fold', `<span>${other.length} wait for something else, such as flights</span>`, other.join('')) : ''));
+}
+const findingsPanel = () => panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
+/* what is still wrong with the server: the differences that repeat, from the Forensics view */
+let causes = null;
+function clashPanel() {
+  const c = S.clashes;
+  if (!c) return panel('', 'Same function, two branches', 'clashes', 'Not read yet.');
+  const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${!p.tried ? 'a trial merge was not possible' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
+    p.functions.map(f => `<p>${esc(f.name)} <span class="faint">${esc(f.file)}</span></p>`).join(''));
+  const live = c.pairs.filter(p => p.live), old = c.pairs.filter(p => p.superseded.length), rest = c.pairs.filter(p => !p.live && !p.superseded.length);
+  return panel('', `Same function, two branches${live.length ? ' · ' + live.length : ''}`, 'clashes',
+    (live.map(row).join('') || '<p>No two branches in work change the same function.</p>')
+    + (rest.length ? det('clash:rest', 'fold', `<span>${rest.length} more with a branch nobody has open</span>`, rest.map(row).join('')) : '')
+    + (old.length ? det('clash:old', 'fold', `<span>${old.length} superseded</span>`, old.map(p => `<p><b>${esc(p.superseded.join(' and '))}</b>: all its code is in main or ${esc(c.since)} already</p>`).join('')) : '')
+    + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}.</p>`);
+}
+
+function wrongPanel() {
+  if (!causes) return '';
+  const list = causes.causes.filter(c => c.repeats.length);
+  const known = causes.causes.filter(c => !c.repeats.length && c.stream);
+  const rows = list.map(c => {
+    const n = c.repeats.map(s => c.newest[s]).filter(Boolean), sum = k => n.reduce((a, x) => a + x[k], 0);
+    return `<a class="dollrow" href="#forensics" data-f="${esc('wrong:' + c.cause)}"><span class="grow">${esc(c.text)}<span class="why">${sum('showing')} of ${sum('flown')} runs of the scene${c.repeats.length > 1 ? 's' : ''} ${esc(c.repeats.join(' and '))} · ${c.stream ? `<b>${esc(c.stream)}</b>` : 'nobody named yet'}${c.state ? ': ' + esc(c.state) : ''}</span></span><span class="go">›</span></a>`;
+  }).join('');
+  const said = causes.counts || {}, total = Object.values(said).reduce((a, b) => a + b, 0), many = k => (said[k] || 0).toLocaleString();
+  return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p>No difference repeats without an explanation.</p>')
+    + (known.length ? det('wrong:known', 'fold', `<span>${known.length} explained or waiting for new flights</span>`, known.map(c => `<p>${esc(c.text)}<span class="why" style="display:block"><b>${esc(c.stream)}</b>: ${esc(c.state)}</span></p>`).join('')) : '')
+    + (total ? `<p>Of ${total.toLocaleString()} runs, ${many('INCONCLUSIVE')} settle nothing and ${many('NO COMPARISON')} had nothing to be compared with.</p>` : '')
+    + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
+}
 function sincePanel() {
+  if (me.signed_in && away) return handoverPanel();
   const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
   const flown = f?.on_record ? f.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : null;
   const before = r?.history?.filter(h => h[0] < from).pop() || r?.history?.[0];
@@ -301,15 +374,34 @@ function buildsView() {
 }
 
 /* ---------- views ---------- */
+// What the flights send to the store, and whether it arrived.
+const SENT = {sending: ['●', 'sending now'], whole: ['✓', 'arrived whole'], gaps: ['▲', 'has gaps'], silent: ['◆', 'stopped without an end']};
+const percent = x => x == null ? 'not known' : x >= 1 ? '100 %' : Math.min(99.9, Math.floor(x * 1000) / 10) + ' %';
+function telemetryView() {
+  const t = S.sending;
+  if (!t) return panel('', 'Telemetry', 'sending', `<p class="quiet">${S.sources.sending ? 'Not read yet.' : 'No store is set up.'}</p>`);
+  const n = k => t.runs.filter(r => r.state === k).length, g = t.growth;
+  const count = ['sending', 'whole', 'gaps', 'silent'].filter(n).map(k => `${n(k)} ${SENT[k][1]}`).join(', ');
+  const from = new Set(t.runs.flatMap(r => r.senders.map(p => p.machine))), quiet = (S.farm?.machines || []).map(m => m.name).filter(m => !from.has(m));
+  const flights = t.runs.map(r => det('sent:' + r.run, 'sess', `<span class="g${r.state === 'gaps' || r.state === 'silent' ? ' warn' : ''}">${SENT[r.state][0]}</span><span class="name one">${esc(r.run)}</span><span class="strip"></span><span class="now">${SENT[r.state][1]}${r.state === 'gaps' || r.state === 'silent' ? `, ${percent(r.arrived)} arrived` : ''}</span><span class="age num">${age(r.last)}</span>`,
+    `<div class="scroll"><table><thead><tr><th>program</th><th>arrived</th><th>rows missing</th><th>last word</th><th>rows a second</th><th>delay</th><th>buffer, fullest</th></tr></thead><tbody>${r.senders.map(p => `<tr><td>${esc(p.source)}<div class="faint">${esc([p.machine, p.build].filter(Boolean).join(', '))}</div></td><td class="num">${percent(p.told ? 1 - p.missing / p.told : null)}</td><td class="num">${Math.round(p.missing).toLocaleString()}</td><td class="num">${age(p.last)}</td>${p.rate ? `<td class="num">${Math.round(p.rate).toLocaleString()}</td><td class="num">${Math.round(p.delay_ms)} ms</td><td class="num">${(100 * p.buffer_worst).toFixed(1)} %</td>` : '<td class="faint" colspan="3">not told</td>'}</tr>`).join('')}</tbody></table></div>`)).join('');
+  const room = g.days_of_room == null ? 'not known' : g.days_of_room > 365 ? 'more than a year' : Math.floor(g.days_of_room) + ' days';
+  return `<div class="stack">${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
+      ${quiet.length ? `<p class="dim">Nothing yet from ${esc(quiet.join(', '))}.</p>` : ''}`)}
+    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">Room for ${room}, at the pace of the last day</span></div>
+      <div class="row"><span class="grow">${t.kept ? `${t.kept - t.damaged} of ${t.kept} flights kept as evidence are still whole` : 'No flight is kept as evidence yet'}</span></div>
+      <div class="row dim"><span class="grow">${(g.ours_bytes / 1e9).toFixed(2)} of ${(g.cap_bytes / 1e9).toFixed(0)} GB used${g.bytes_per_flight_hour ? ` · one hour of flight takes ${(g.bytes_per_flight_hour / 1e6).toFixed(0)} MB` : ''}</span></div>`)}</div>`;
+}
+
 const VIEW = {
   builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
-  sessions: () => `<div class="stack">${sessionPanel()}</div>`,
+  sessions: () => `<div class="stack">${waitPanel()}${sessionPanel()}${findingsPanel()}</div>`,
   tests: () => {
     const f = S.flights;
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
@@ -322,7 +414,7 @@ const VIEW = {
       return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
         `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
     }).join('');
-    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
+    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
     const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
     return `<div class="grid2"><div class="stack">${capPanel()}${slots ? panel('', 'Limits', null, slots) : ''}${panel('', 'Queues', 'flights', queues || '<p class="quiet">Nothing is queued.</p>')}</div>
@@ -333,50 +425,82 @@ const VIEW = {
     const machines = (S.farm?.machines || []).map(m => {
       const live = m.campaign.live, last = m.campaign.last, lost = now() - m.heard > 180;
       return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : m.flying || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(m.flying, m.slots, live)}</span>
-          <span class="now dim">${live ? `campaign ${esc(live.name.split('-').pop())}: ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h, ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths, ${live.findings ? `<span class="warn">${live.findings} findings</span>` : 'no findings'}` : 'just started'} · ` : ''}${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
+          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${esc(m.system)} · ${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
           trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
-          ${live ? `<br>campaign build ${esc(live.build)}` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
+          ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
         <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
           ${m.campaign.on ? btn('campaign off', 'campaign_host', {machine: m.name, on: false}, `Stop the campaign on ${esc(m.name)} after its present session?`) : btn('campaign on', 'campaign_host', {machine: m.name, on: true}, `Start campaign sessions on ${esc(m.name)}?`)}</div>`);
     }).join('') || '<p class="quiet">No scheduler is set up.</p>';
-    const v = c.verdicts || {};
+    const v = c.verdicts || {}, said = x => Object.entries(x || {}).sort((a, z) => z[1] - a[1]).map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(' · ');
     const pairs = `<div class="row"><span class="grow">${c.alive ? '● running' : c.held ? '‖ held by its stop mark' : '○ not running'} · ${c.pairs} pairs this run · last ${esc(c.last)} ${age(c.at)} ago</span>${c.held ? btn('release', 'pairs_campaign', {on: true}) : btn('stop', 'pairs_campaign', {on: false}, 'Stop the pairs campaign after the pairs in the air? Somebody has to start it again.', 'danger')}</div>
-      <div class="row dim"><span class="grow">All pairs on record: ${Object.entries(v).filter(x => x[0] && x[0] !== 'verdict').map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(' · ')}</span></div>
-      <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length} times</span><span class="now dim">${l.length} times, last ${ago(l[0].at)} ago, first in this list ${ago(l[l.length - 1].at)} ago</span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
+      <div class="row"><span class="grow">Against all runs of the original: ${said(c.verdicts_all) || 'none judged yet'}</span></div>
+      ${det('pairs1', '', `<div class="row dim">Each pair by itself, ${c.counted} pairs ▸</div>`, `<p>${said(v)}</p><p class="dim">One run of the original is too few to show a match, so these say less. ${c.refused} pairs that never flew are left out.</p>`)}
+      <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length === 1 ? 'once' : l.length + ' times'}</span><span class="now"></span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
     const h = S.host || {};
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
-      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span></div>` : ''}
+      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
     return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
   },
+  battle: battleView,
   campaign: campaignView,
+  telemetry: telemetryView,
   code: () => {
     const only = (S.unshipped || []).filter(b => b.unpushed);
     const un = [...only, ...(S.unshipped || []).filter(b => !b.unpushed)].map(b => `<tr><td class="full"><b>${esc(b.name)}</b><div class="faint">${esc(b.tree)}${b.holds.length ? ` · holds also ${esc(b.holds.join(', '))}` : ''}</div></td><td class="num">${b.commits}</td><td class="num">${b.unpushed ? `<span class="warn">${b.unpushed} not pushed</span>` : 'pushed'}</td><td class="num">${age(b.at)}</td></tr>`).join('');
     const all = S.pulls?.pulls || [], done = all.filter(p => p.state !== 'open');
-    const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branches ▸`, esc(p.holds.join(', '))) : '')).join('')
+    const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branch${p.holds.length === 1 ? '' : 'es'} ▸`, esc(p.holds.join(', '))) : '')).join('')
       + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''));
     const l = S.lanes || {held: [], waiting: [], builds: []};
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
-    return `<div class="grid2"><div class="stack">${panel('', 'Pull requests', 'pulls', pulls)}${panel('', 'Build lanes of this PC', 'lanes', lanes)}</div>
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', 'Build lanes of this PC', 'lanes', lanes)}</div>
       ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only this PC has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },
   progress: () => {
     const r = S.records;
     if (!r) return panel('', 'Progress', 'records', 'Not read yet.');
-    const list = staged(stageShown).map(d => det('d:' + d.id, 'sess', `<span class="g">○</span><span class="name">${esc(d.id)}</span><span class="strip faint">${esc(d.build)}</span><span class="now two">${esc(d.title)}</span><span class="age">${d.issue ? esc(d.issue) : ''}</span>`, `<div class="full">${esc(d.what)}</div>`)).join('') || '<p class="quiet">None.</p>';
+    if (dollPath().length) return dolls();
+    const list = staged(stageShown).map(d => `<a class="dollrow" href="${toCheck(d.id)}" data-f="df${esc(d.id)}"><i class="sq ${d.stage === 'checked' ? 'doing' : esc(d.stage)}"></i><span class="grow"><b>${esc(d.id)}</b> ${esc(d.title)}</span><span class="go">›</span></a>`).join('') || '<p class="quiet">None.</p>';
     const d = S.decisions || {open: [], answered: [], off: []};
     const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
       + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
-    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Every check, by milestone', 'records', checkGrid(r))}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+    return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
   log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
 };
+
+/* ---------- views of others (README.md, "Adding a view") ---------- */
+const AFTER = {};
+function addView(id, html, after) {
+  VIEW[id] = html;
+  if (after) AFTER[id] = after;
+  shown = null; draw();
+}
+api('api/views').then(list => list.forEach(v => {
+  VIEWS.push([v.id, v.label]);
+  VIEW[v.id] ||= () => panel('', esc(v.label), null, '<p class="quiet">Loading…</p>');
+  v.files.forEach(f => {
+    const e = document.createElement(f.endsWith('.css') ? 'link' : 'script');
+    if (f.endsWith('.css')) { e.rel = 'stylesheet'; e.href = f; } else e.src = f;
+    document.head.append(e);
+  });
+  if (v.id === 'forensics') api('api/forensics/causes').then(c => { causes = c; draw(); }, () => {});
+  draw();
+})).catch(() => {});
+// "#sessions/NAME" and "#fleet/MACHINE" open that one.
+let named = '';
+function openNamed() {
+  const [v, name] = location.hash.slice(1).split('/'), key = {sessions: 's:', fleet: 'm:'}[v];
+  if (!key || !name || named === location.hash) return;
+  let want; try { want = decodeURIComponent(name); } catch { return; }
+  const d = [...document.querySelectorAll('details')].find(e => [key + want, key + 'OpenBC ' + want].includes(e.dataset.k));
+  if (d) { d.open = true; d.scrollIntoView({block: 'center'}); named = location.hash; }
+}
 
 function headline() {
   const you = S.alarms.filter(a => a.kind === 'you').length, broken = S.alarms.filter(a => a.kind === 'broken').length;
@@ -395,15 +519,21 @@ function draw() {
   if ($('#view input:focus, #view textarea:focus')) return;
   $('#headline').innerHTML = headline();
   document.title = (S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
-  $('#view').innerHTML = VIEW[view()]();
+  // Left alone when only ages moved, so that text can be read and marked in peace.
+  const html = VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
+  const anew = bare !== shown;
+  if (anew) { $('#view').innerHTML = html; shown = bare; }
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
-  if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
+  if (anew && AFTER[view()]) AFTER[view()]();
+  if (view() === 'battle') battleMount();
+  if (anew) openNamed();
   tabs();
+  if (focus && document.activeElement?.dataset?.f !== focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   $('#sign').hidden = false;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
 }
 function tabs() {
-  $('#tabs').innerHTML = VIEWS.map(([id, label], i) => `<button type="button" data-view="${id}" ${view() === id ? 'aria-current="page"' : ''}>${label}<kbd>${i + 1}</kbd></button>`).join('');
+  $('#tabs').innerHTML = VIEWS.filter(v => !v[2]).map(([id, label], i) => `<button type="button" data-view="${id}" data-f="tab:${id}" ${view() === id || VIEWS.find(v => v[0] === view())[2] === id ? 'aria-current="page"' : ''}>${esc(label)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
 }
 // Ages count on between readings, and a lost connection is said loudly.
 function tick() {
@@ -431,6 +561,8 @@ async function refresh() {
     S = await api('api/state');
     skew = S.now - Date.now() / 1000;
     if (round % 3 === 0) events = await api('api/events');
+    if (round % 6 === 0) away = me.signed_in ? await api('api/handover' + (Date.now() - touched < 120000 ? '?here=1' : '')).catch(() => null) : null;
+    if (round % 12 === 0 && VIEWS.some(v => v[0] === 'forensics')) causes = await api('api/forensics/causes').catch(() => causes);
     got = Date.now(); round++;
     draw();
   } catch (e) {
@@ -448,8 +580,9 @@ function ask(title, field, secret) {
   return new Promise(done => {
     const d = $('#dialog');
     $('#dialogform').innerHTML = `<h3>${esc(title)}</h3>${field ? `<input id="answer" aria-label="${esc(title)}" type="${secret ? 'password' : 'text'}" autocomplete="${secret ? 'current-password' : 'off'}" autofocus>` : ''}
-      <menu><button value="no">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
+      <menu><button type="button" id="cancel">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
     d.returnValue = 'no';
+    $('#cancel').onclick = () => d.close('no');     // not a submit button: Enter means OK
     d.onclose = () => done(d.returnValue === 'yes' ? (field ? $('#answer').value : true) : null);
     d.showModal();
   });
@@ -481,11 +614,13 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || $('#dialog').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (view() === 'progress' && dollKey(e.key)) { e.preventDefault(); return; }
+  if (view() === 'battle' && battleKey(e)) { e.preventDefault(); return; }
   const i = +e.key - 1;
   if (VIEWS[i]) location.hash = VIEWS[i][0];
 });
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { named = ''; shown = null; draw(); if (!named) scrollTo(0, 0); });
 matchMedia('(min-width: 1900px)').addEventListener('change', draw);
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

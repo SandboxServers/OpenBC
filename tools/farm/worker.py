@@ -765,6 +765,8 @@ class Worker(lane.WorkerLane):
                 finally:
                     beside = self.takes_off(ident, False)
                     self.clear(number)
+                    with self.counting:     # ended: what still holds it, port_free sees
+                        self.ports.pop(number, None)
                     if slot:
                         self.gate.give(slot)
                     if turn:
@@ -805,7 +807,7 @@ class Worker(lane.WorkerLane):
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
-        about = wire.read_json(run)
+        about = wire.read_json(run) if os.path.exists(run) else {}  # stock_world has none
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)

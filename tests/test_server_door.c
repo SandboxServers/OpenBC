@@ -1,3 +1,4 @@
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/access.h"
@@ -15,8 +16,8 @@
  * need not pass. The last two cases need the real program.
  */
 
-#define SD_SERVER_PORT 29985
-#define SD_PORT        29986
+#define SD_SERVER_PORT test_part_port(29985)
+#define SD_PORT        ((u16)test_part_port(29986))
 #define SD_MANIFEST    "tests/fixtures/manifest.json"
 #define SD_GAME_DIR    "tests/fixtures/"
 
@@ -381,6 +382,38 @@ done:
     close_server();
 }
 
+/* Leaving and asking again at once, as a player does who comes straight back. The
+ * original's own host is harmed by that within 15 s; ours ends each time with one
+ * entry for them and nothing else. */
+TEST(player_who_comes_straight_back_ten_times_leaves_one_entry)
+{
+    guest_t a;
+    int slot = 1, entries;
+    ASSERT(open_server(8));
+    ASSERT(open_guest(&a));
+    ask_in(&a, 1);
+    for (int round = 2; round <= 11; round++) {
+        a.dir = (u8)(slot + 1);
+        say_goodbye(&a, a.dir);
+        take_packets();
+        CHECK(g_peers.count == 1);
+        a.dir = BC_DIR_INIT;
+        /* Ignored for the first 2 s, a limit of ours; the game goes on asking. */
+        for (int tries = 0; tries < 12 && g_peers.count == 1; tries++) {
+            ask_in(&a, (u8)round);
+            if (g_peers.count == 1) Sleep(250);
+        }
+        entries = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (g_peers.peers[i].state != PEER_EMPTY) { entries++; slot = i; }
+        CHECK(entries == 1 && g_peers.count == 2);
+        CHECK(g_peers.peers[slot].connect_key == (0x01010100u | (u32)round));
+    }
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 TEST(long_message_reaches_a_player)
 {
     static got_t got;
@@ -678,6 +711,7 @@ TEST_MAIN_BEGIN()
     RUN(between_rounds_refused_after_45_seconds);
     RUN(who_waits_is_not_told_to_the_browser);
     RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);

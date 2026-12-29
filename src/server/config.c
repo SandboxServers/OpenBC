@@ -396,6 +396,30 @@ static void process_modules_section(toml_table_t *root, obc_server_cfg_t *cfg)
  * All fields present in root override the current cfg values; absent
  * fields are left untouched.
  */
+static void process_telemetry_section(toml_table_t *root, obc_server_cfg_t *cfg)
+{
+    toml_table_t *section = toml_table_table(root, "telemetry");
+    if (!section) return;
+
+    const struct { const char *key; char *to; size_t size; } texts[] = {
+#define TEXT(key, field) { key, cfg->field, sizeof(cfg->field) }
+        TEXT("address", telemetry_address), TEXT("user", telemetry_user),
+        TEXT("password", telemetry_password), TEXT("key", telemetry_key),
+        TEXT("run", telemetry_run), TEXT("machine", telemetry_machine),
+        TEXT("scene", telemetry_scene), TEXT("build", telemetry_build),
+#undef TEXT
+    };
+    for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+        toml_value_t value = toml_table_string(section, texts[i].key);
+        if (value.ok) {
+            str_copy(texts[i].to, texts[i].size, value.u.s);
+            free(value.u.s);
+        }
+    }
+    toml_value_t personal = toml_table_bool(section, "personal");
+    if (personal.ok) cfg->telemetry_personal = personal.u.b;
+}
+
 static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     process_server_section(root, cfg);
@@ -404,6 +428,7 @@ static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
     process_gamespy_section(root, cfg);
     process_master_section(root, cfg);
     process_modules_section(root, cfg);
+    process_telemetry_section(root, cfg);
 }
 
 /* -------------------------------------------------------------------------

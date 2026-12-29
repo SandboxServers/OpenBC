@@ -7,9 +7,11 @@
 #include "openbc/opcodes.h"
 #include "openbc/player_ids.h"
 #include "openbc/track.h"
+#include "openbc/telemetry.h"
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #  include <winsock2.h>
@@ -155,6 +157,23 @@ static void capture_line(bot_client_t *c, char dir, const u8 *data, int len)
     fputc('\n', c->capture);
 }
 
+/* What this bot sent or received, told as the server tells its side of the line. */
+static void tell_packet(const bot_client_t *c, bool out, const u8 *data, int len)
+{
+    static bc_packet_t pkt;
+    if (!bc_tel_on || !bc_transport_parse(data, len, &pkt)) return;
+    u64 trace;
+    u32 conn;
+    bc_tel_cause_get(&trace, &conn);
+    bc_tel_cause(bc_tel_new_trace(), 0);
+    TEL(out ? "net.packet.out" : "net.packet.in", c->slot, TEL_WHO("bot", c->name),
+        TEL_N("len", len), TEL_N("msgs", pkt.msg_count), TEL_N("direction", pkt.direction),
+        TEL_N("wire_slot", c->wire_slot));
+    for (int i = 0; i < pkt.msg_count; i++)
+        bc_tel_message(out ? "msg.out" : "msg.in", c->slot, &pkt.msgs[i]);
+    if (out) bc_tel_cause(trace, conn);     /* what comes in is the cause of what follows */
+}
+
 /* Whole packets, before encryption, with directions of their own */
 #define CAPTURE_PACKET_SENT     '}'
 #define CAPTURE_PACKET_RECEIVED '{'
@@ -165,6 +184,7 @@ static void flush_packet(bot_client_t *c)
     c->out[0] = c->state == BOT_CONNECTING ? BC_DIR_INIT : c->wire_slot;
     c->out[1] = (u8)c->out_count;
     capture_line(c, CAPTURE_PACKET_SENT, c->out, c->out_len);
+    tell_packet(c, true, c->out, c->out_len);
     alby_cipher_encrypt(c->out, (size_t)c->out_len);
     bc_socket_send(&c->sock, &c->host, c->out, c->out_len);
     c->sent_ms = bc_ms_now();
@@ -304,6 +324,7 @@ static void send_connect(bot_client_t *c, u32 now)
     msg[1] = (u8)sizeof(msg);
     msg[2] = 0xC0;                    /* reliable, counter 0 */
     memcpy(msg + 5, &c->local_ip, 4);
+    memcpy(msg + 9, &c->connect_key, 4);
     put_message(c, msg, (int)sizeof(msg));
     flush_packet(c);
     c->low_counter = 1;               /* this message was 0 */
@@ -410,6 +431,8 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
 {
     if (len < 1) return;
     capture_line(c, '<', p, len);
+    TEL("game.in", c->slot, TEL_WHO("bot", c->name), TEL_N("opcode", p[0]),
+        TEL_N("len", len), TEL_BYTES("bytes", p, len));
 
     switch (p[0]) {
     case BC_OP_CHECKSUM_REQ:
@@ -530,6 +553,19 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
     }
 }
 
+/* A stock client sends a fresh random number with every connect, never 0.  A host
+ * takes a connect from the same address with the same number for the old connection,
+ * and does not answer a player who comes back before that one is gone. */
+static u32 new_connect_key(const bot_client_t *c)
+{
+    static u32 made;
+    u32 x = (u32)time(NULL) * 0x9E3779B1u ^ bc_ms_now() * 0x85EBCA6Bu ^
+            c->local_ip ^ ++made * 0xC2B2AE35u;
+    x = (x ^ (x >> 16)) * 0x45D9F3Bu;
+    x = (x ^ (x >> 16)) & 0x7FFFFFFu;
+    return x ? x : 1;
+}
+
 bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
 {
     c->host = *host;
@@ -541,6 +577,7 @@ bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
     c->out_len = 2;
     c->out_count = 0;
     c->opened_ms = c->heard_ms = bc_ms_now();
+    c->connect_key = c->say_key ? c->say_key : new_connect_key(c);
     send_connect(c, c->opened_ms);
     return true;
 }
@@ -557,6 +594,7 @@ void bot_client_update(bot_client_t *c, u32 now)
         if (!bc_addr_equal(&from, &c->host)) continue;
         alby_cipher_decrypt(buf, (size_t)got);
         capture_line(c, CAPTURE_PACKET_RECEIVED, buf, got);
+        tell_packet(c, false, buf, got);
         if (!bc_transport_parse(buf, got, &pkt)) {
             char hex[3 * 48 + 1] = "";
             for (int i = 0; i < got && i < 48; i++)

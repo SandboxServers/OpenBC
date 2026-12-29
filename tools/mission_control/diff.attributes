@@ -1,0 +1,4 @@
+# Lets git name the function a change is in; read by clashes.py only.
+*.py diff=python
+*.c diff=cpp
+*.h diff=cpp

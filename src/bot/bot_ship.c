@@ -1,6 +1,7 @@
 #include "bot/bot_ship.h"
 
 #include "openbc/ship_power.h"
+#include "openbc/ship_state.h"
 #include "openbc/buffer.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -154,7 +155,7 @@ void bot_ship_load_kind(bot_ship_t *s, int kind)
 
 /* A top-level system's kind: its own type, or its first child's when it is
  * only a container for weapons. */
-int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
+int bot_build_power(bot_ship_t *s, f32 game_time, int percent, u8 *buf,
                     int size)
 {
     u8 pairs[2 * BC_SS_MAX_ENTRIES];
@@ -162,6 +163,8 @@ int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
     for (int i = 0; i < s->cls->ser_list.count; i++) {
         int format = s->cls->ser_list.entries[i].format;
         if (format != BC_SS_FORMAT_POWERED && format != BC_SS_FORMAT_SHIELD) continue;
+        /* Its own reckoning goes by what it tells. */
+        bc_ship_set_power(&s->st, s->cls, i, (u8)percent);
         pairs[len++] = (u8)i;
         pairs[len++] = (u8)((percent * 255 + 124) / 125);
     }
@@ -223,7 +226,8 @@ static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
     f32 engines = bot_ship_engines(s);
     wanted *= engines;
-    f32 step = s->cls->max_accel * engines * dt;
+    /* Without engines it drifts to a stop, as the server has it follow. */
+    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
@@ -456,14 +460,22 @@ bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *beh
 
 /* --- Weapons --- */
 
+/* The system aimed at, a pod or nacelle too; else the hull. NULL if there is neither. */
+static const bc_subsystem_def_t *aimed_part(const bc_ship_class_t *cls, int sub)
+{
+    const bc_subsystem_def_t *part = sub >= 0 ? bc_ship_own_part(cls, sub) : NULL;
+    int hull = bc_ship_hull_index(cls);
+    return part ? part : hull >= 0 ? &cls->subsystems[hull] : NULL;
+}
+
 /* The middle of a ship's hull, which is what a client aims at, as packed on the
  * wire. */
 static bc_hull_point_t hull_aim(const bc_ship_class_t *cls, int sub)
 {
     bc_hull_point_t aim = { 0, 0, 0, 0 };
-    int hull = sub >= 0 && sub < cls->subsystem_count ? sub : bc_ship_hull_index(cls);
-    if (hull < 0 || cls->radius <= 0.0f) return aim;
-    bc_vec3_t at = cls->subsystems[hull].position;
+    const bc_subsystem_def_t *part = aimed_part(cls, sub);
+    if (!part || cls->radius <= 0.0f) return aim;
+    bc_vec3_t at = part->position;
     f32 len = bc_vec3_len(at);
     if (len < 1e-3f) return aim;
     aim.dir_x = (i8)(at.x / len * 127.0f);
@@ -563,9 +575,9 @@ static bc_vec3_t own_velocity(const bot_ship_t *s)
 static bc_vec3_t aim_point(const bot_target_t *target, int sub)
 {
     const bc_ship_class_t *cls = target->cls;
-    int i = sub >= 0 && sub < cls->subsystem_count ? sub : bc_ship_hull_index(cls);
-    if (i < 0) return target->pos;
-    bc_vec3_t at = cls->subsystems[i].position;
+    const bc_subsystem_def_t *part = aimed_part(cls, sub);
+    if (!part) return target->pos;
+    bc_vec3_t at = part->position;
     bc_vec3_t right = bc_vec3_cross(target->fwd, target->up);
     bc_vec3_t world = bc_vec3_add(target->pos, bc_vec3_scale(right, at.x));
     world = bc_vec3_add(world, bc_vec3_scale(target->fwd, at.y));
@@ -619,6 +631,10 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
     for (int k = 0; k < tubes; k++) ready += tube_loaded(s, k) ? 1 : 0;
     /* Half of them bear at most, ahead or astern. */
     int need = tubes > 2 ? tubes / 2 : tubes;
+    /* The last ones go as they are: with none outside the tubes, no more will load. */
+    int left = s->store[s->st.torpedo_type], in_tubes = 0;
+    for (int i = 0; i < BC_MAX_TORPEDO_TUBES; i++) in_tubes += s->tube[i].ready;
+    if (left >= 0 && left <= in_tubes && ready > 0) return true;
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
 }
 
@@ -664,7 +680,7 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         t->fired = s->torpedo_fired = s->weapon_time;
         if (s->store[s->st.torpedo_type] > 0) s->store[s->st.torpedo_type]--;
         for (int place = 0; place < tube_holds(ss); place++) {
-            if (t->reload[place] > 0.0f) continue;
+            if (t->reload[place] >= 0.0f) continue;     /* 0: just begun */
             t->reload[place] = 0.0f;
             break;
         }
@@ -754,7 +770,7 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx)
 {
-    bc_combat_charge_tick(&s->st, s->cls, 1.0f, dt);
+    bc_combat_charge_own_tick(&s->st, s->cls, 1.0f, dt);
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
