@@ -205,8 +205,9 @@ class Original:
             os.environ.pop("OPENBC_NO_DRAW", None)
             os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
             orders["bare"] = 1
-        self.game = stock_lab.dedi(
-            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"), **orders)
+        launcher = None if getattr(a, "no_launcher", False) \
+            else os.path.join(a.bin, "openbc-play.exe")
+        self.game = stock_lab.dedi(a.original, path("server.log"), launcher, **orders)
         self.game.together = [self.game]
         try:
             self.game.__enter__()
