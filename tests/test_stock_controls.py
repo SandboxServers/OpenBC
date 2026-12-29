@@ -200,6 +200,21 @@ def test_confirm_readings():
         stock_controls.recorded = real
 
 
+def test_what_stops():
+    """Our server stopping is DIFFERENT at once; a crashed game is to be confirmed."""
+    def about(**ours):
+        return lambda i: {**record()(i), **(ours if i == 1 else {})}
+
+    cut = SHIELDS[:3]                                   # the scene did not get to its end
+    assert compare("shields", SHIELDS, cut, about=about(**{"server stopped": True})) \
+        == DIFFERENT
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1}),
+                   again=[]) == stock_controls.TO_CONFIRM
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
+    assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
+        == NO_COMPARISON
+
+
 def play(name):
     """A made-up run of a scene in which everything happens that has to."""
     scene, steps = scenes.SCENES[name][0], []
@@ -1022,6 +1037,7 @@ def main():
     results.append(True)
 
     test_confirm()
+    test_what_stops()
     test_confirm_readings()
     results.append(True)
 

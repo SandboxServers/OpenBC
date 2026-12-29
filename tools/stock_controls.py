@@ -756,6 +756,13 @@ def run(a):
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
+        # Before anything is closed: what stopped by itself. A run in which no game ever
+        # reached the server says nothing about it.
+        if any(g.last("network") for g in games if g.role != "dedi"):
+            about["server stopped"] = bool(
+                programs and a.server == "ours" and programs[0].poll() is not None
+                or any(g.role == "dedi" and g.process.poll() is not None for g in games))
+            about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
         stopped = close_all([g.__exit__ for g in reversed(games)]
                             + [lambda p=p: end(p) for p in programs]
                             + [link.__exit__ for link in links])
@@ -1509,6 +1516,26 @@ def readings(found):
     return out
 
 
+def broke(about, again, one, two):
+    """The verdict on a run of ours in which something stopped that should not have, else
+    None. Our server stopping is no chance; games crash on the original too, so one crash
+    is to be confirmed by a second run that has one."""
+    ours = about[-1]
+    if ours.get("server") != "ours":
+        return None
+    theirs = sum(bool(x.get("games crashed")) for x in about[:-1])
+    if ours.get("server stopped"):
+        print(f"{DIFFERENT}: our server stopped ({one} | {two})")
+        return DIFFERENT
+    if not ours.get("games crashed"):
+        return None
+    more = sum(bool(load(run)[1].get("games crashed")) for run in again)
+    verdict = DIFFERENT if more else TO_CONFIRM
+    print(f"{verdict}: a game crashed on ours, and in {more} of {len(again)} further runs "
+          f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
+    return verdict
+
+
 def compare(one, two, more=(), name=None, calibrate=False, again=()):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
@@ -1539,6 +1566,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
+    if about[-1] and not calibrate:
+        verdict = broke(about, others, one, two)
+        if verdict:
+            return verdict
     if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
            for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
