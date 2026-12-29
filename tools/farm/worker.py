@@ -28,6 +28,8 @@ import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
 AT_ONCE = 3             # requests for the game at the same time
+BOT_SEATS = 70          # fights of bots count from here: no lab, port 22600 + seat
+BOTS = 2                # of them at once, unless worker.json says otherwise
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -647,6 +649,12 @@ class Worker(lane.WorkerLane):
 
     def command(self, job, tools, programs, lab, number, out):
         """What is run, made here from the job's checked values: our own runner only."""
+        if job["runner"] == "bots":
+            seed, count, seconds, ships = wire.BOTS.fullmatch(job["mark"]).groups()
+            return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", "bot_fight.py"),
+                    "--bin", programs, "--out", out, "--port", str(self.ports[number]),
+                    "--seed", seed, "--count", count, "--seconds", seconds,
+                    "--ships", ",".join(ships.split())]
         runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
@@ -749,15 +757,17 @@ class Worker(lane.WorkerLane):
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
-            lab = self.lab(number, job["game"])
+            bots = job["runner"] == "bots"
+            lab = None if bots else self.lab(number, job["game"])
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
-                turn = self.turn(job["draw"])
+                turn = None if bots else self.turn(job["draw"])
                 while turn and not turn.acquire(timeout=1):
                     if stop.is_set():
                         return
-                slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
+                slot = self.gate.take(undrawn=not job["draw"]) \
+                    if self.gate and not bots else None
                 began = time.time()
                 if self.take_port(number) is None:
                     if slot:
@@ -766,7 +776,8 @@ class Worker(lane.WorkerLane):
                         turn.release()
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
-                self.takes_off(ident, True)
+                if not bots:
+                    self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
                          f"{len(self.aloft) - 1} beside")
                 try:
@@ -774,7 +785,7 @@ class Worker(lane.WorkerLane):
                                        self.environment(job), tools, out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
-                    beside = self.takes_off(ident, False)
+                    beside = None if bots else self.takes_off(ident, False)
                     self.clear(number)
                     with self.counting:     # ended: what still holds it, port_free sees
                         self.ports.pop(number, None)
@@ -940,17 +951,23 @@ class Worker(lane.WorkerLane):
                 self.log(f"could not tidy the cache: {error}")
         self.check_when_due()
         why = self.paused()
-        drawn = sum(r["draw"] for r in self.fights())
+        games = [r for r in self.fights() if not r.get("bots")]
+        drawn = sum(r["draw"] for r in games)
         if self.config["show"]:     # between fights too: a locked screen takes no more
             keep_screen_on(not on_battery())
-        room = MOST - len(self.fights())    # the labs, for both kinds together
+        room = MOST - len(games)    # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
             free_drawn = max(0, min(self.config["drawn"] - drawn, room))
         free = 0 if why else max(0, min(self.config["slots"] + (self.ahead() if self.config["slots"] else 0)
-                                            - (len(self.fights()) - drawn),
+                                            - (len(games) - drawn),
                                         room - free_drawn))
-        said = {"fields": wire.FIELDS, "free": free,
+        seats = self.config.get("bots")
+        if seats is None:       # a worker for drawn fights only takes none
+            seats = BOTS if self.config["slots"] else 0
+        free_bots = 0 if why else max(0, min(seats, 20)
+                                      - (len(self.fights()) - len(games)))
+        said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
@@ -980,14 +997,15 @@ class Worker(lane.WorkerLane):
                 thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
-            number = free_seat(self.config["first_lab"], taken)
+            bots = job["runner"] == "bots"
+            number = free_seat(BOT_SEATS if bots else self.config["first_lab"], taken)
             if number is None:
                 self.log(f"{job['id']}: no seat is free; the job's lease will run out")
                 continue
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
             self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
-                                       "draw": job["draw"], "speed": job["speed"]}
+                                       "draw": job["draw"], "speed": job["speed"], "bots": bots}
             thread.start()
         return why
 

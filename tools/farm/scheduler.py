@@ -209,7 +209,7 @@ class Farm(lane.SchedulerLane):
         state, note = "queued", ""
         try:
             wire.check_job(job)
-            pilot = self.pilot_of(job["tools"])
+            pilot = None if job["runner"] == "bots" else self.pilot_of(job["tools"])
             if pilot not in (None, REFERENCE_PILOT) and record.get("new_pilot") is not True:
                 raise ValueError(
                     f"its pilot {pilot} is not the references' {REFERENCE_PILOT}: submit from "
@@ -326,7 +326,8 @@ class Farm(lane.SchedulerLane):
     def withdrawn(self, worker, job):
         """Whether it was said of this machine that its fights of this kind do not come out
         right, which holds for the reference too."""
-        kind = "drawn" if job.get("draw") else str(job.get("speed"))
+        kind = "bots" if job.get("runner") == "bots" else \
+            "drawn" if job.get("draw") else str(job.get("speed"))
         said = wire.read_json(wire.trust_path(self.folder, worker, kind))
         return bool(said) and said.get("good") is False \
             and said.get("paired") == self.machines.get(worker, {}).get("paired")
@@ -338,6 +339,8 @@ class Farm(lane.SchedulerLane):
             return True
         if self.withdrawn(worker, record["job"]):
             return False
+        if record["job"].get("runner") == "bots":   # no game of the original is in it
+            return True
         if not self.machines.get(worker, {}).get("newcomer") \
                 or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
@@ -356,7 +359,7 @@ class Farm(lane.SchedulerLane):
         best = None
         for order, (ident, record) in enumerate(self.queue.items()):
             if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
-                    or record["job"].get("draw", False) not in kinds \
+                    or wire.kind_of(record["job"]) not in kinds \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
                     or (record.get("grouped") not in (None, worker)
@@ -394,12 +397,13 @@ class Farm(lane.SchedulerLane):
             jobs = []
             # False: fights that draw nothing; True: drawn ones, where it can.
             free = {False: min(int(said.get("free", 0)), 20),
-                    True: min(int(said.get("free drawn", 0)), 20)}
+                    True: min(int(said.get("free drawn", 0)), 20),
+                    "bots": min(int(said.get("free bots", 0)), 20)}
             machine["free"] = max(0, free[False]) + max(0, free[True])
             if any(n > 0 for n in free.values()):
                 machine["asked"] = int(now)
             if worker in self.paused():
-                free = {False: 0, True: 0}
+                free = {False: 0, True: 0, "bots": 0}
             # A worker says which fields of a job it knows; the first did not.
             fields = said.get("fields") or FIRST_FIELDS
             while True:
@@ -407,7 +411,7 @@ class Farm(lane.SchedulerLane):
                                        fields, now, set(running))
                 if not record:
                     break
-                free[record["job"]["draw"]] -= 1
+                free[wire.kind_of(record["job"])] -= 1
                 record.update(state="leased", worker=worker, heard=now, started=int(now))
                 record["had"] = sorted({*record.get("had", []), worker})
                 for other in self.queue.values():       # its group comes to the same
@@ -487,7 +491,8 @@ class Farm(lane.SchedulerLane):
             if record["worker"] == worker:      # not another's lease
                 record["heard"] = time.time()
             # trust is for a machine at a speed; farm.py qualify gives it
-            trusted = self.trusts(worker, record["job"])
+            trusted = self.trusts(worker, record["job"]) if record["job"]["runner"] != "bots" \
+                else None if self.withdrawn(worker, record["job"]) else {"good": True}
             split = bool(record.get("group")) and any(
                 other is not record and other.get("group") == record["group"]
                 and other.get("worker") not in (None, worker)
