@@ -367,6 +367,28 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
 def hand_in(state, records):
     path = os.path.join(state, "inbox", records[0]["job"]["id"] + ".json")
     wire.write_json(path, records)
+    for why, n in never_flown(state, {r["job"]["id"] for r in records}).items():
+        print(f"WARNING: {n} of these {len(records)} jobs will not be flown as things are: "
+              f"{why}", flush=True)
+
+
+def never_flown(state, idents, patience=15):
+    """{why: how many} of the jobs just handed in that the scheduler says no machine will
+    fly; {} at once where no scheduler is writing its status."""
+    path = os.path.join(state, "status.json")
+    until = time.time() + patience
+    while True:
+        status = wire.read_json(path, {})
+        if time.time() - status.get("written", 0) > 60:
+            return {}
+        seen = [j for j in status.get("jobs", []) if j.get("id") in idents]
+        if len(seen) >= len(idents) or time.time() > until:
+            found = {}
+            for job in seen:
+                if job.get("stuck"):
+                    found[job["stuck"]] = found.get(job["stuck"], 0) + 1
+            return found
+        time.sleep(1)
 
 
 def wait(state, idents, every=5, say=None):
@@ -384,6 +406,13 @@ def wait(state, idents, every=5, say=None):
         if len(told) < len(idents):
             time.sleep(every)
     return queue
+
+
+def wish_system(records, system):
+    """These jobs go only to machines whose system begins with system, as "Windows-10"."""
+    if system:
+        for record in records:
+            record["system"] = system
 
 
 def pool(tag, words, env=os.environ):
@@ -411,6 +440,7 @@ def pool(tag, words, env=os.environ):
                         draw=bool(env.get("DRAW") or env.get("DRAW_WHY")),
                         why=env.get("DRAW_WHY", ""),
                         new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
+    wish_system(records, env.get("FARM_SYSTEM"))
     hand_in(state, records)
 
     def say(record):
@@ -846,11 +876,12 @@ def release(state, name, write=True, since=0):
     with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
               encoding="utf-8") as f:
         limits = json.load(f)
+    since = max(since, paired or 0)     # before that, the name was another machine's
     found = {"released": [], "out": []}
     for record in wire.read_json(os.path.join(state, "queue.json"), {}).values():
         job = record["job"]
-        if record.get("worker") != name or job.get("runner", "scene") != "scene" \
-                or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
+        # not by the job's worker: one whose lease ran out may have handed a run in
+        if job.get("runner", "scene") != "scene" or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
             continue
         for folder in record.get("folders", []):
             path = os.path.join(folder, "run.json")
@@ -903,6 +934,8 @@ def status(state):
               + (f", waits: {info['paused']}" if info.get("paused") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
+    for s in wire.read_json(os.path.join(state, "status.json"), {}).get("stuck", []):
+        print(f"not flown: {s['jobs']} jobs of {s['owner']}: {s['why']}")
 
 
 def order(state, kind, said):
@@ -969,6 +1002,7 @@ def main(argv=None):
     command("submit", state, *flown, arg("tag"), arg("jobs", nargs="+"),
             arg("--speed", type=int, default=1), arg("--seed", type=int, default=0),
             arg("--machine", help="only this one"),
+            arg("--system", help="only machines whose system begins so, as Windows-10"),
             arg("--lists", help="folder with undrawn-scenes and speed-scenes to hold to"),
             arg("--wait", action="store_true"), arg("--owner"),
             arg("--priority", type=int, default=0), arg("--minutes", type=int, default=30),
@@ -1075,6 +1109,7 @@ def main(argv=None):
                             a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
                             link, tap,
                             a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
+        wish_system(records, a.system)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:

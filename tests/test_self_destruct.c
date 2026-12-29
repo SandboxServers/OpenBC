@@ -624,6 +624,8 @@ static void on_row(void *ctx, const u8 *p, int len)
     if (id >= 0 && id < 16) ((i32 *)ctx)[id] = read_i32_le(p + 5);
 }
 
+static i32 g_whole_score;      /* what the kill brings who stays away */
+
 static int leavers_kill(u16 port, int back)
 {
     bool net_ok = false, srv_ok = false, killer_ok = false, victim_ok = false;
@@ -689,9 +691,8 @@ static int leavers_kill(u16 port, int back)
     CHECK(kills == 1);
     CHECK(score > 0);
     /* All they did counts, the last hit too, though who is back has no ship yet. */
-    static i32 whole = 0;
-    if (back == STAYS_AWAY) whole = score;
-    CHECK(whole == 0 || score == whole);
+    if (back == STAYS_AWAY) g_whole_score = score;
+    CHECK(score == g_whole_score);
     CHECK(extra == 0);
     if (back == BACK_AFTERWARDS) {
         static i32 told[16];
@@ -726,11 +727,13 @@ TEST(leavers_torpedo_kill_is_theirs)
 
 TEST(leavers_torpedo_kill_follows_them_back_in_flight)
 {
+    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
     ASSERT(leavers_kill(SD_LEAVER_PORT + 1, BACK_IN_FLIGHT) == 0);
 }
 
 TEST(leavers_torpedo_kill_is_theirs_when_they_come_back)
 {
+    if (!g_whole_score) ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
     ASSERT(leavers_kill(SD_LEAVER_PORT + 2, BACK_AFTERWARDS) == 0);
 }
 

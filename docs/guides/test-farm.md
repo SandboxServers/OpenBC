@@ -67,13 +67,14 @@ silent and with their windows minimized; the windows are still there to be seen.
 
 `lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
 copies and what their fights write among several drives, and `start_gap` keeps fight starts
-that many seconds apart.
+that many seconds apart. A relative root is one under the worker's folder.
 
 `caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
 machine to fewer flights at once without touching it; it is read at every poll.
 
 `slots` is read again while the worker runs: raise or lower it in `worker.json` and no
-restart is needed. An undrawn fight at speed counts as three. What flies with more beside
+restart is needed. Not from or to 0: that takes a restart. An undrawn fight at speed counts as three; a machine with fewer seats than that
+takes one when nothing else flies on it, and nothing beside it. What flies with more beside
 it than the machine was qualified with is marked as not from a trusted machine. When the
 machine is then judged good with more, `farm.py release NAME --state S` (`--dry-run`
 first) trusts what flew below that count, run by run, where its halts are within the limit.
@@ -272,6 +273,12 @@ and the queue.
     python tools/farm/farm.py submit --state S --bin BIN --out OUT --build "abc123 (name)" \
         --lists <shared folder> --wait TAG 1:controls:stock 1:controls:ours
     python tools/farm/farm.py status --state S
+
+A queued job that no joined machine will take says why: `submit` and `pool` warn of it,
+`status` counts such jobs by owner and reason, and mission control shows them. `--system
+Windows-10` (`FARM_SYSTEM` for `pool`) keeps jobs to machines whose system begins so
+(`Windows-11`, `Windows-2022Server`, `Linux`), for runs that are only compared with
+originals of the same kind.
 
 `n:scene:server[:other]` and the folder names are those of the shared `pool.py`, so the
 same grading works on them. `--lists` holds a submission to the scenes listed as the same

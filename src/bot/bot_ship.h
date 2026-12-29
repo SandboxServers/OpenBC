@@ -59,6 +59,8 @@ typedef struct {
     bc_vec3_t home;               /* centre of the circle */
     bool dodging, dodge_ahead;    /* too near a ship; it is in front */
     bc_vec3_t dodge;              /* the way clear of it */
+    bool near_known;              /* the place on a station's hull last found, */
+    bc_vec3_t near_point, near_from, near_station;     /* from where, and of which */
     bc_vec3_t sent_abs;           /* last absolute position sent */
     bot_behavior_t behavior;
     int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES */

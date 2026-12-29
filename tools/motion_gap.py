@@ -395,7 +395,8 @@ SHARES = (0.5, 0.95)    # graded; the worst is not
 def limits(used, about, draws=DRAWS):
     """{doing: (median, 95%)}: how far out the original's own runs put these figures.
     Its runs are drawn again with replacement; the limit is the figure that 97.5 of 100
-    drawings stay under. The same cells and weights as matched()."""
+    drawings stay under. The same cells and weights as matched(): a run is only drawn in
+    place of one that feeds the same cells, so no drawing loses a cell or its weight."""
     cells = collections.defaultdict(lambda: {"stock": collections.defaultdict(list),
                                              "ours": []})
     for run, _, _, samples in used:
@@ -410,15 +411,23 @@ def limits(used, about, draws=DRAWS):
         least = min(sum(map(len, by["stock"].values())), len(by["ours"]))
         if least >= CELL:
             by_doing[doing].append((least, by["stock"]))
-    runs = sorted({r for r, _, _, _ in used if about[r][0] == "stock"})
     dice = random.Random(1)
     out = {}
     for doing, mine in sorted(by_doing.items()):
         flat = sorted((v, c, r) for c, (_, stock) in enumerate(mine)
                       for r, values in stock.items() for v in values)
+        feeds = collections.defaultdict(list)
+        for c, (_, stock) in enumerate(mine):
+            for r in stock:
+                feeds[r].append(c)
+        alike = collections.defaultdict(list)
+        for r in sorted(feeds):
+            alike[tuple(feeds[r])].append(r)
         seen = [[] for _ in SHARES]
         for _ in range(draws):
-            times = collections.Counter(dice.choices(runs, k=len(runs)))
+            times = collections.Counter()
+            for _, runs in sorted(alike.items()):
+                times.update(dice.choices(runs, k=len(runs)))
             size = [sum(times[r] * len(v) for r, v in stock.items()) for _, stock in mine]
             weight = [least / n if n else 0.0 for (least, _), n in zip(mine, size)]
             total = math.fsum(w * n for w, n in zip(weight, size))
@@ -440,6 +449,11 @@ def verdict(ours, limit):
     return "MATCHED" if all(o <= x + 1e-9 for o, x in zip(ours, limit)) else "DIFFERENT"
 
 
+def once(runs):
+    """Each folder once, however often and however it was named."""
+    return list({os.path.normcase(os.path.realpath(r)): r for r in runs}.values())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -454,6 +468,7 @@ def main():
     if a.list:
         with open(a.list, encoding="utf-8") as f:
             runs += [x.strip() for x in f if x.strip()]
+    runs = once(runs)
     with multiprocessing.Pool(a.jobs) as pool:
         judged = pool.map(judge_screen if a.screen else judge, runs, chunksize=1)
 

@@ -77,6 +77,7 @@ def farm(config):
             builds[j.get('owner') or '?'] = builds.get(j.get('owner') or '?', 0) + 1
     return {'written': d.get('written', 0), 'machines': machines, 'refused': refusal(config.farm), 'queued_by': builds,
             'queued': sum(j['state'] == 'queued' for j in jobs),
+            'stuck': d.get('stuck', []),                        # queued, and no machine will fly them as things are
             'campaign_build': (campaign.get('build') or {}).get('name', '')}
 
 

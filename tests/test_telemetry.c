@@ -17,6 +17,9 @@
 #endif
 
 #define FILE_OUT "telemetry_test.jsonl"
+/* The stop's limit where all is to arrive. It returns as soon as the sender is done, so
+ * the length costs nothing, and on a full machine the sender may be long in coming. */
+#define PATIENT  60000
 
 static char g_text[4 * 1024 * 1024];
 
@@ -81,7 +84,7 @@ TEST(events_are_written_as_rows)
     bc_tel_at(7, 1.5f);
     bc_tel_cause(42, 3);
     TEL("shot.hit", 2, TEL_OTHER(4), TEL_N("damage", 12.5), TEL_S("weapon", "a \"b\"\n"));
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     const char *t = read_out();
     ASSERT(strstr(t, "\"run\":\"test-run\"") != NULL);
     ASSERT(strstr(t, "\"server\":\"ours\"") != NULL);
@@ -98,7 +101,7 @@ TEST(names_and_bytes_are_hidden_unless_asked_for)
     ASSERT(start(false, 0));
     TEL("player", 1, TEL_WHO("name", "Jean-Luc"), TEL_BYTES("bytes", bytes, 4));
     LOG_INFO("net", "player %s joined", "Jean-Luc");
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     const char *t = read_out();
     ASSERT(strstr(t, "Jean") == NULL);
     ASSERT(strstr(t, "4a65616e") == NULL);
@@ -108,7 +111,7 @@ TEST(names_and_bytes_are_hidden_unless_asked_for)
     ASSERT(start(true, 0));
     TEL("player", 1, TEL_WHO("name", "Jean-Luc"), TEL_BYTES("bytes", bytes, 4));
     LOG_INFO("net", "player %s joined", "Jean-Luc");
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     t = read_out();
     ASSERT(strstr(t, "\"name\":\"Jean-Luc\"") != NULL);
     ASSERT(strstr(t, "\"bytes\":\"4a65616e\"") != NULL);
@@ -121,7 +124,7 @@ TEST(what_does_not_fit_is_dropped_and_counted)
     ASSERT(start(false, 4096));
     for (int i = 0; i < 20000; i++) TEL("flood", -1, TEL_N("i", i));
     u64 dropped = bc_tel_dropped();
-    bc_tel_stop(5000);
+    bc_tel_stop(PATIENT);
     ASSERT(dropped > 0);
     ASSERT(strstr(read_out(), "\"event\":\"telemetry.lost\"") != NULL);
     remove(FILE_OUT);
@@ -132,14 +135,14 @@ TEST(the_heartbeat_is_a_whole_row)
 {
     ASSERT(start(false, 0));
     TEL("one", -1, TEL_N("x", 1));
-    for (int i = 0; i < 600 && !strstr(read_out(), "\"telemetry.heartbeat\""); i++) {
+    for (int i = 0; i < 1200 && !strstr(read_out(), "\"telemetry.heartbeat\""); i++) {
 #ifdef _WIN32
         Sleep(50);
 #else
         usleep(50000);
 #endif
     }
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     const char *t = read_out(), *beat = strstr(t, "\"event\":\"telemetry.heartbeat\"");
     ASSERT(beat != NULL);
     const char *end = strchr(beat, '\n'), *last = strstr(beat, "\"seconds\":");
@@ -162,7 +165,7 @@ TEST(a_packed_file_is_whole_zstd_frames)
     remove("telemetry_packed.jsonl.zst");
     ASSERT(bc_tel_start(&c));
     for (int i = 0; i < 2000; i++) TEL("packed", -1, TEL_N("i", i));
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     FILE *f = fopen("telemetry_packed.jsonl.zst", "rb");
     ASSERT(f != NULL);
     const size_t len = fread(packed, 1, sizeof(packed), f);
@@ -203,7 +206,7 @@ TEST(a_full_disk_stops_the_file)
     set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "4000000000");
     ASSERT(bc_tel_start(&c));
     TEL("one", -1, TEL_N("x", 1));
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "0");
     FILE *f = fopen("telemetry_full.jsonl", "rb");
     ASSERT(f != NULL);
@@ -220,7 +223,7 @@ TEST(a_silent_store_fills_the_spool)
     set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_spool.jsonl.zst");
     ASSERT(bc_tel_start(&c));
     TEL("one", -1, TEL_N("x", 1));
-    bc_tel_stop(20000);
+    bc_tel_stop(PATIENT);
     set_env("OPENBC_TELEMETRY_SPOOL", "");
     FILE *f = fopen("telemetry_spool.jsonl.zst", "rb");
     ASSERT(f != NULL);
@@ -238,11 +241,20 @@ TEST(a_long_silent_store_loses_no_row)
     remove("telemetry_long.jsonl.zst");
     set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_long.jsonl.zst");
     ASSERT(bc_tel_start(&c));
+#ifdef _WIN32
+    /* The sender runs below normal, and on a full machine gets next to no processor:
+     * rows are dropped then, as meant, and this would test the machine. The whole test is
+     * raised a class for its length: the sender stays under the teller, over the load. */
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+#endif
     for (int i = 0; i < 700; i++) {             /* 20,000 rows a second for 7 s and more */
         for (int j = 0; j < 200; j++) TEL("row", -1, TEL_N("i", j));
         pause_ms(10);
     }
-    bc_tel_stop(30000);
+    bc_tel_stop(PATIENT);
+#ifdef _WIN32
+    SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+#endif
     set_env("OPENBC_TELEMETRY_SPOOL", "");
     ASSERT_EQ_INT((int)bc_tel_dropped(), 0);
     remove("telemetry_long.jsonl.zst");
@@ -278,7 +290,7 @@ TEST(the_sender_says_its_own_lines)
     }
     TEL("two", -1, TEL_N("x", 2));
     const bool logged = holds("telemetry_said.log", "does not answer");
-    bc_tel_stop(20000);
+    bc_tel_stop(PATIENT);
     const bool summed = holds("telemetry_said.log", "rows kept in telemetry_said.jsonl.zst");
     fflush(stderr);
     dup2(was, fileno(stderr));
@@ -331,15 +343,15 @@ TEST(what_never_arrives_is_counted)
     /* A refused connection is slow on some systems: the sender may still be at it, and
      * a new start waits for it to end. */
     int waits = 0;
-    while (!start(false, 0) && waits++ < 1000) {
+    while (!start(false, 0) && waits++ < 6000) {
 #ifdef _WIN32
         Sleep(10);
 #else
         usleep(10000);
 #endif
     }
-    ASSERT(waits < 1000 && bc_tel_on);
-    bc_tel_stop(3000);
+    ASSERT(waits < 6000 && bc_tel_on);
+    bc_tel_stop(PATIENT);
     remove(FILE_OUT);
 }
 
@@ -363,7 +375,7 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     bc_tel_shot(0, -1, 0);
     TEL("new", 2, TEL_N("x", 4));
     bc_tel_cause(0, 0);
-    bc_tel_stop(3000);
+    bc_tel_stop(PATIENT);
     const char *t = read_out(), *late = strstr(t, "\"event\":\"late\""),
                *now = strstr(t, "\"event\":\"new\"");
     ASSERT(late != NULL && now != NULL);

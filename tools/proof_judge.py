@@ -7,9 +7,11 @@
 Under ROOT the run folders are named p[de]-*-SCENE-stock-client* (drawn) and
 pu-*-SCENE-stock-client* (undrawn). The first three of each that count are taken: not
 spoiled, flown by a machine that may be believed (stock_controls.untrusted), within the
-limits and valid. Each undrawn run is held against the three drawn ones; a difference
-another undrawn run repeats makes the scene NOT PROVEN. The verdict is added to --book,
-a scene already there is not judged again, and a PROVEN one is added to --list.
+limits and valid; a drawn one on this PC also under the drawn rule. Each undrawn run is
+held against the three drawn ones. PROVEN takes all three MATCHED; a difference another
+undrawn run repeats makes the scene NOT PROVEN, anything else leaves it UNDECIDED. The
+verdict is added to --book, a scene already there is not judged again, and a PROVEN one
+is added to --list.
 """
 import argparse
 import contextlib
@@ -26,6 +28,25 @@ import stock_controls as grader
 EACH = 3
 
 
+def outside_drawn_rule(about, folder):
+    """Why a drawn run on this PC does not count, whatever its trust says."""
+    if about.get("machine") == "this-pc" and about.get("no_draw") is None \
+            and not about.get("speed") and not grader.drawn_baseline(about, folder):
+        return "outside the drawn rule (pictures, or a halt)"
+    return None
+
+
+def not_of_the_scene(steps, about):
+    """Why the record itself does not count: none, another version's, or invalid."""
+    if not steps:
+        return "no steps"
+    try:
+        flown = scenes.find(about["scene"])
+    except ValueError as error:
+        return str(error)
+    return grader.invalid(steps, flown, False)
+
+
 def counted(root, pattern, scene):
     """The first runs of a kind that count, and why the others do not."""
     good, bad = [], []
@@ -34,7 +55,7 @@ def counted(root, pattern, scene):
         if str(about.get("scene", "")).split(" ")[0] != scene:
             continue
         why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
-            or (grader.invalid(steps, scenes.find(about["scene"]), False) if steps else "no steps")
+            or outside_drawn_rule(about, folder) or not_of_the_scene(steps, about)
         if why:
             bad.append(f"{os.path.basename(folder)}: {why}")
         else:
@@ -57,6 +78,8 @@ def judge(drawn, undrawn):
     if grader.NO_COMPARISON in verdicts:
         return "NO COMPARISON", next((x.strip() for x in text.splitlines()
                                       if "NO COMPARISON" in x), "")
+    if set(verdicts) != {grader.MATCHED}:
+        return "UNDECIDED", " ".join(verdicts)
     return "PROVEN", " ".join(verdicts)
 
 
@@ -93,8 +116,9 @@ def main(argv=None):
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
             continue
         verdict, why = judge(drawn, undrawn)
+        # asked anew: nothing writes the reason into a run's record
         halted = [os.path.basename(x) for x in drawn
-                  if "over 500" in str(grader.load(x)[1].get("trust reason"))]
+                  if "over 500" in str(grader.drawn_baseline(grader.load(x)[1], x))]
         if halted:
             why = why[:200] + "; drawn with a halt over 500 ms: " + " ".join(halted)
         with open(a.book, "a", encoding="utf-8") as f:

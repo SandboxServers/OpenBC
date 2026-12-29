@@ -179,6 +179,16 @@ static f32 meets_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec
     return (in + out) * 0.5f;
 }
 
+/* How far a line that is in the hull's cells stays in them. */
+static f32 stretch_end(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way,
+                       f32 last, f32 step)
+{
+    while (last + step <= 1.0f && last + step > last &&
+           filled_or_gap(h, cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, last + step)))))
+        last += step;
+    return last;
+}
+
 /* Where a line that comes to a cell of the hull meets the hull. On its way along a flat
  * hull it goes through a stretch of such cells, and the plane through the first ones only
  * tells roughly in which of them: look again from there until it stays in one. */
@@ -186,10 +196,7 @@ static f32 follow_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_ve
                        f32 first, f32 step)
 {
     enum { TRIES = 6 };
-    f32 last = first, met = first;
-    while (last + step <= 1.0f && last + step > last &&
-           filled_or_gap(h, cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, last + step)))))
-        last += step;
+    f32 last = stretch_end(h, from, way, first, step), met = first;
     for (int i = 0; i < TRIES; i++) {
         met = meets_hull(h, cell, from, way, first);
         if (cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, met))) == cell) break;
@@ -198,6 +205,20 @@ static f32 follow_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_ve
         if (next < 0 || next == cell) break;
         cell = next;
     }
+    return met;
+}
+
+/* With a point measured in each cell the plane through them places the hull, and the
+ * first cell the line comes to says where. That plane goes on past the cells it was
+ * fitted to: a point off the line, or in a cell the hull is not in, is not the hull,
+ * and the cells are followed instead. */
+static f32 on_measured_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from,
+                            bc_vec3_t way, f32 first, f32 step)
+{
+    f32 met = meets_hull(h, cell, from, way, first);
+    if (!(met >= 0.0f && met <= 1.0f) ||
+        !filled_or_gap(h, cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, met)))))
+        met = fminf(fmaxf(follow_hull(h, cell, from, way, first, step), 0.0f), 1.0f);
     return met;
 }
 
@@ -216,9 +237,8 @@ static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool 
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
         if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {
             /* The plane through cells' middles only tells roughly in which cell of a
-             * stretch the line meets the hull, so the stretch is followed. A point
-             * measured in each cell places the plane, and the first cell's says where. */
-            *at = h->points > 0 ? meets_hull(h, cell, from, way, t)
+             * stretch the line meets the hull, so the stretch is followed. */
+            *at = h->points > 0 ? on_measured_hull(h, cell, from, way, t, step)
                                 : follow_hull(h, cell, from, way, t, step);
             return true;
         }
@@ -503,6 +523,33 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
     }
     for (int n = 0; n < total; n++)
         if (!bit(outside, n)) set_bit(h->solid, n);
+}
+
+f32 bc_hull_nearest(const bc_hull_pose_t *ship, bc_vec3_t from, bc_vec3_t *point)
+{
+    const bc_hull_shape_t *h = &ship->cls->hull;
+    bc_vec3_t local = seen_from(ship, bc_vec3_sub(from, ship->pos));
+    bc_vec3_t near = { 0.0f, 0.0f, 0.0f };
+    f32 best = -1.0f;
+    int count = h->cells[0] * h->cells[1] * h->cells[2];
+    for (int cell = 0; cell < count; cell++) {
+        if (h->filled[cell / 8] == 0) {
+            cell |= 7;
+            continue;
+        }
+        if (!filled(h, cell)) continue;
+        bc_vec3_t p = filled_middle(h, cell);
+        bc_vec3_t d = bc_vec3_sub(p, local);
+        f32 off = bc_vec3_dot(d, d);
+        if (best >= 0.0f && off >= best) continue;
+        best = off;
+        near = p;
+    }
+    bc_vec3_t at = bc_vec3_scale(bc_vec3_cross(ship->fwd, ship->up), near.x);
+    at = bc_vec3_add(at, bc_vec3_scale(ship->fwd, near.y));
+    at = bc_vec3_add(at, bc_vec3_scale(ship->up, near.z));
+    *point = bc_vec3_add(ship->pos, at);
+    return best > 0.0f ? sqrtf(best) : 0.0f;
 }
 
 /* The corners of one hull in the solid of the other: how many, and the sum of their

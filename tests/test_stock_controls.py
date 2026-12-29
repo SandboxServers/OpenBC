@@ -81,6 +81,56 @@ def test_ghost_place():
     assert theirs[1]["alpha"]["ships"]["Beta"]["at"] == [0.0, 15.0, 0.0]
 
 
+def test_round_over():
+    """After the round no ship is asked about; over on one side only is a difference."""
+    def screen(state, points, at):
+        return {"state": state, "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": f"2:0 2:0 2:{points} ",
+                "ships": {"Alpha": {"at": at, "hull": None, "shields": None, "dead": None,
+                                    "gear": None, "id": None}}}
+
+    def grade(original, ours):
+        rules = [{"do": "wait", "look": "place hurt scores", "events": ["Alpha moves"]}]
+        runs = [[{"alpha": original}], [{"alpha": original}], [{"alpha": ours}]]
+        (events, numbers, path, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], ["a", "b", "c"], {}, stock_controls.collections.Counter())
+        return events, numbers, path, evidence
+
+    over = screen("round over", 100, None)
+    nothing = ([], [])
+    assert grade(over, over) == (nothing, nothing, nothing, nothing)
+    # the score is still compared
+    assert grade(over, screen("round over", 90, None))[1][0]
+    flying = screen("flying", 100, [0.0, 0.0, 0.0])
+    assert any("the round is on on ours, over on the original" in line
+               for line in grade(over, flying)[1][0])
+    assert any("the round is over on ours" in line for line in grade(flying, over)[1][0])
+
+
+def test_events_some_originals_show():
+    """An event only some originals show is judged like a number."""
+    def screen(hull):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": None,
+                                    "dead": "0", "gear": "x=1", "id": "1"}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "", "events": ["Alpha hull falls"]}]
+        runs = [[{"alpha": screen(hull)}] for hull in originals + [ours]]
+        (events, _, _, _), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return events
+
+    hit, whole = "50.00", "*"
+    assert grade([hit, hit, whole, whole], whole) == ([], [])
+    assert grade([hit, hit, hit, whole], whole)[1]
+    assert grade([hit, hit], whole)[0]
+    assert "never on the original" in grade([whole, whole], hit)[0][0]
+    assert grade([whole, whole], whole)[1]
+
+
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
@@ -126,6 +176,18 @@ def test_past_returns():
     ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + copy.deepcopy([fresh, scored])
     assert stock_controls.past_returns(ours, [theirs + original])
     assert [s["alpha"]["scores"] for s in ours[4:]] == [s["alpha"]["scores"] for s in original]
+
+    # The first look at the new round may already show what was earned in it: a count
+    # below the carried one says the round is new, and so does a round that was over
+    for scores, state in (("2:0,3:0,4:0 2:0,3:0,4:0 2:0,4:1500", None),
+                          ("2:0,3:0,4:1 2:0,3:0,4:1 2:0,4:1500", "over")):
+        fresh = step(scores, "2:Alpha,4:Beta")
+        ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + [copy.deepcopy(fresh)]
+        original = theirs + [copy.deepcopy(fresh)]
+        if state:
+            ours[3]["alpha"]["state"] = original[3]["alpha"]["state"] = "round over"
+        assert stock_controls.past_returns(ours, [original])
+        assert ours[4] == original[4], scores
 
     # A bot's name comes back like any other, and its row is still read past when it is gone
     def bot(back):
@@ -428,6 +490,11 @@ def test_what_stops():
         with contextlib.redirect_stdout(io.StringIO()):
             assert stock_controls.broke(judged, again[:2], "a", "b") == stock_controls.TO_CONFIRM
             assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
+        # nor one of a machine that was not judged fit to fly it
+        with open(os.path.join(again[2], "run.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(runs[0], **{"machine trusted": False}), f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
 def test_capture():
@@ -1123,6 +1190,8 @@ def main():
     test_ghost_place()
     test_server_rounds()
     test_early_end()
+    test_round_over()
+    test_events_some_originals_show()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
