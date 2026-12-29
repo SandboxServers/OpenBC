@@ -56,6 +56,7 @@ def classes(folder):
     seen = collections.defaultdict(set)
     try:
         with open(os.path.join(folder, "server.tsv"), encoding="utf-8", errors="replace") as f:
+            next(f, None)                       # the column names
             for line in f:
                 row = line.split("\t", 6)
                 if len(row) > 5 and row[5] != "-":

@@ -71,6 +71,9 @@ START, ACTION, DECISION, NUMBER, ORDER, PASSED, SAW, UNKNOWN = (
     "what was passed on", "what a client saw", "not enough evidence")
 
 PLACING = ("beside", "place", "do hold")
+# what the grader puts before a reading to say how it stands
+PREFIXES = ("never on the original, whose runs differ: ", "seen once on the original: ",
+            "not even on the original: ", "the original's own runs differ: ")
 
 
 def read(text):
@@ -101,6 +104,8 @@ def read(text):
 def what(line):
     """One line of the grader taken apart: the screen, whose ship, the quantity, and the
     original's and our value where the line has them."""
+    for prefix in PREFIXES:
+        line = line.removeprefix(prefix)
     found = PATH.fullmatch(line)
     if found:
         screen, ship, off, at = found.groups()
@@ -123,8 +128,8 @@ def kind_of(item, do, everything):
     """What kind of difference one line of the first differing step is. everything is all
     of them: a thing wrong on a player's own screen too is not a fault of passing it on."""
     own = item["ship"] is not None and item["screen"] == (item["ship"] or "").lower()
-    own_too = any(o["screen"] == (item["ship"] or "").lower() and o["quantity"] == item["quantity"]
-                  for o in everything if o is not item)
+    own_too = any(o["screen"] == (item["ship"] or "").lower() and o["ship"] == item["ship"]
+                  and o["quantity"] == item["quantity"] for o in everything if o is not item)
     quantity = item["quantity"]
     if quantity == "path":
         if do.startswith(PLACING):
@@ -198,9 +203,8 @@ def analyse(steps, looks=None):
             continue
         items = [what(line) for line in step["wrong"]]
         after = steps[number + 1] if number + 1 < len(steps) else None
-        later = {(o["screen"], o["ship"], o["quantity"]) for o in map(what, [
-            x.removeprefix("the original's own runs differ: ")
-            for x in (after["wrong"] + after["unclear"] if after else [])])}
+        later = {(o["screen"], o["ship"], o["quantity"]) for o in map(
+            what, after["wrong"] + after["unclear"] if after else [])}
         for item in items:
             item["kind"] = kind_of(item, step["do"], items)
             if inside(item):
