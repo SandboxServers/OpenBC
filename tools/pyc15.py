@@ -10,7 +10,6 @@ back too, for reading what a mod's rules do. What it cannot say as source become
 comment "# not read: OPCODE", never a guess: the lines around it are kept.
 """
 import decimal
-import re
 import struct
 import sys
 
@@ -151,6 +150,14 @@ def _steps(raw):
     return steps
 
 
+class _Part(str):
+    """One of the parts a value is taken into; they are told of together."""
+
+
+class _Row(str):
+    """The names on the left of a, b = ...: in brackets when it is one of such itself."""
+
+
 POP_TOP, ROT_TWO, POP_BLOCK, END_FINALLY, EXTENDED_ARG = 1, 2, 87, 88, 143
 JUMP_FORWARD, JUMP_IF_FALSE, JUMP_IF_TRUE, JUMP_ABSOLUTE = 110, 111, 112, 113
 QUIET = ("@", "import ")                # what is on the stack and no statement
@@ -251,14 +258,7 @@ class _Body:
             stack.pop()                                 # the count so far
         over = stack.pop() if stack else "?"
         body = self.block(after, self.before[done], ["@item"])
-        name = "?"
-        if body and body[0].endswith(" = @item"):
-            name = body.pop(0)[:-len(" = @item")]
-        else:
-            names = []
-            while body and " = @item[" in body[0]:
-                names.append(body.pop(0).split(" = ")[0])
-            name = ", ".join(names) or name
+        name = body.pop(0)[:-len(" = @item")] if body and body[0].endswith(" = @item") else "?"
         return self.otherwise([f"for {name} in {over}:"] + ["\t" + x for x in body or ["pass"]],
                               done, loop_end, end)
 
@@ -289,11 +289,9 @@ class _Body:
             else:
                 stop = self.before[self.closing(here)]
             body = self.block(here, stop, stack)
-            caught = []                                 # except Error, caught
-            while body and re.search(r" = @(\[\d+\])?$", body[0]):
-                caught.append(body.pop(0).rsplit(" = ", 1)[0])
-            if caught:
-                kind += ", " + (caught[0] if len(caught) == 1 else f"({', '.join(caught)})")
+            if body and body[0].endswith(" = @"):       # except Error, caught
+                caught = body.pop(0)[:-len(" = @")]
+                kind += ", " + (f"({caught})" if ", " in caught else caught)
             out += [f"except{kind}:"] + ["\t" + line for line in body or ["pass"]]
             if self.op(stop) == JUMP_FORWARD:
                 done = max(done, self.steps[stop][2] + self.steps[stop][1])
@@ -306,7 +304,7 @@ class _Body:
 
     def block(self, at, end, stack):
         """The lines from one place to another; what is left over stays on `stack`."""
-        code, out = self.code, []
+        code, out, names = self.code, [], []            # names: a = b = ..., so far
 
         def pop():
             return stack.pop() if stack else "?"
@@ -314,12 +312,26 @@ class _Body:
         def many(count):
             return [pop() for _ in range(count)][::-1]
 
+        def assign(target, value):
+            if isinstance(value, _Part):                # a, b = ...: with the last of them
+                value.group[value.place] = f"({target})" if isinstance(target, _Row) else target
+                if None in value.group:
+                    return
+                row = ", ".join(value.group)
+                row += "," if len(value.group) == 1 else ""
+                return assign(f"[{row}]" if value.a_list else _Row(row), value.whole)
+            names.append(target)
+            if stack and stack[-1] is value and not str(value).startswith("@"):
+                return                                  # DUP_TOP: another name comes
+            out.append(" = ".join(names + [str(value)]))
+            names.clear()
+
         def store(name, value):
             if isinstance(value, _Function):
                 out.append(f"def {name}({value.signature()}):")
                 out.extend(lines(value.code, "\t") or ["\tpass"])
             elif value != f"import {name}":
-                out.append(f"{name} = {value}")
+                assign(name, value)
 
         while at < end and at in self.steps:
             op, arg, after = self.steps[at]
@@ -357,13 +369,13 @@ class _Body:
                 store(code.varnames[arg], pop())
             elif op == 95:                              # STORE_ATTR
                 owner = pop()
-                out.append(f"{owner}.{code.names[arg]} = {pop()}")
+                assign(f"{owner}.{code.names[arg]}", pop())
             elif op == 60:                              # STORE_SUBSCR
                 key, owner = pop(), pop()
                 if isinstance(owner, _Dict) and stack[-2:-1] == [owner]:
                     owner.items.append((key, pop()))    # {key: ...}, still being made
                 else:
-                    out.append(f"{owner}[{key}] = {pop()}")
+                    assign(f"{owner}[{key}]", pop())
             elif op in (91, 126, 96, 61):               # DELETE_...
                 if op == 61:
                     key = pop()
@@ -382,7 +394,7 @@ class _Body:
                 if op < 40:
                     stack.append(piece)
                 else:
-                    out.append(f"{piece} = {pop()}" if op < 50 else f"del {piece}")
+                    assign(piece, pop()) if op < 50 else out.append(f"del {piece}")
             elif op in BINARY:
                 right, left = pop(), pop()
                 stack.append(f"({_tight(left, op == 19)} {BINARY[op]} {_tight(right)})")
@@ -402,8 +414,11 @@ class _Body:
             elif op == 104:                             # BUILD_MAP
                 stack.append(_Dict())
             elif op in (92, 93):                        # UNPACK_TUPLE, UNPACK_LIST
-                value = pop()
-                stack.extend(f"{value}[{i}]" for i in reversed(range(arg)))
+                value, group = pop(), [None] * arg
+                for i in reversed(range(arg)):
+                    part = _Part(f"{value}[{i}]")
+                    part.whole, part.group, part.place, part.a_list = value, group, i, op == 93
+                    stack.append(part)
             elif op == 4:                               # DUP_TOP
                 stack.append(stack[-1] if stack else "?")
             elif op == 2:                               # ROT_TWO

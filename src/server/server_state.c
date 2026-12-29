@@ -42,8 +42,10 @@ bc_world_t         g_world;
  * Keys come from Multiplayer/SpeciesToSystem.py.
  * Display names come from the BC multiplayer system selector (observable).
  * Multi1 = Asteroids confirmed.  Other mappings are alphabetical best-guess
- * and may need correction from live testing. */
-const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
+ * and may need correction from live testing.
+ * A mod has others, and counts them its own way: the name in the data of the map that is
+ * played replaces what is here. */
+bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
     [0] = { NULL,       NULL },            /* unused (1-based indexing) */
     [1] = { "Multi1",   "Asteroids" },     /* confirmed */
     [2] = { "Multi2",   "Cloudy" },

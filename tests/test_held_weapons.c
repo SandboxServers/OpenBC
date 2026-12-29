@@ -472,6 +472,27 @@ TEST(banks_fire_until_their_charge_is_gone)
     ASSERT(fire(1.0f) > 0.0f);
 }
 
+/* The original lets every bank discharge alike, whatever its property says. Stock's all say
+ * 1; mods write 150 or 200, and their beams last as long as any. */
+TEST(the_discharge_rate_of_a_ship_changes_no_beam)
+{
+    static bc_ship_class_t modded;
+    const bc_ship_class_t *galaxy = g_galaxy;
+    face_off(0, 30, 0);
+    f32 stock = fire(3.0f);
+
+    modded = *galaxy;
+    for (int i = 0; i < modded.subsystem_count; i++)
+        if (strcmp(modded.subsystems[i].type, "phaser") == 0)
+            modded.subsystems[i].discharge_rate = 200.0f;
+    face_off(0, 30, 0);
+    g_galaxy = &modded;
+    f32 with200 = fire(3.0f);
+    g_galaxy = galaxy;
+    ASSERT(stock > 0.0f);
+    ASSERT(near(with200, stock, 0.001f));
+}
+
 TEST(firing_banks_do_not_recharge)
 {
     face_off(0, 30, 0);
@@ -687,6 +708,7 @@ TEST_MAIN_BEGIN()
     RUN(a_beam_is_no_longer_than_the_maximum_range);
     RUN(a_power_plant_all_but_gone_feeds_no_beam);
     RUN(banks_fire_until_their_charge_is_gone);
+    RUN(the_discharge_rate_of_a_ship_changes_no_beam);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
     RUN(torpedo_with_damage_left_flies_on);

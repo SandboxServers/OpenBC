@@ -66,6 +66,11 @@ static int parse_subdirs(const json_value_t *arr, const char *parent, bool deep,
         s->name_hash = hex_to_u32(json_string(json_get(sd, "name_hash")));
 
         const json_value_t *files = json_get(sd, "files");
+        size_t room = json_array_len(files);
+        if (room > 0 && room <= BC_MANIFEST_MAX_SUB_FILES) {
+            s->files = calloc(room, sizeof(*s->files));
+            if (!s->files) return -1;
+        }
         int fc = parse_files(files, s->files, BC_MANIFEST_MAX_SUB_FILES);
         if (fc < 0) return -1;
         s->file_count = fc;
@@ -78,9 +83,17 @@ static int parse_subdirs(const json_value_t *arr, const char *parent, bool deep,
     return used;
 }
 
+void bc_manifest_free(bc_manifest_t *manifest)
+{
+    for (int i = 0; i < BC_MANIFEST_MAX_DIRS; i++)
+        for (int s = 0; s < BC_MANIFEST_MAX_SUBDIRS; s++)
+            free(manifest->dirs[i].subdirs[s].files);
+    memset(manifest, 0, sizeof(*manifest));
+}
+
 bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
 {
-    memset(manifest, 0, sizeof(*manifest));
+    bc_manifest_free(manifest);
 
     /* Read entire file into memory */
     FILE *fp = fopen(path, "rb");
@@ -163,6 +176,12 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
 
     json_free(root);
     return true;
+}
+
+bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest)
+{
+    return manifest->dir_count > BC_MANIFEST_MULTIPLAYER &&
+           manifest->dirs[BC_MANIFEST_MULTIPLAYER].file_count > 0;
 }
 
 void bc_manifest_print_summary(const bc_manifest_t *manifest)
