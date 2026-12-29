@@ -563,6 +563,9 @@ def run(a):
                     pass
             process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
+                    # a mod's data brings the list of its files (tools/mod_data.py)
+                    *(["--manifest", os.path.join(data, "hashes.json")]
+                      if os.path.isfile(os.path.join(data, "hashes.json")) else []),
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
                     *(["--lab-orders", path("host.orders")] if host_orders else []),

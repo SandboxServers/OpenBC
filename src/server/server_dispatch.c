@@ -4,6 +4,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -480,7 +481,7 @@ static void broadcast_team_scores(void)
 
 bool bc_mission_limit_rules(void)
 {
-    if (!strstr(g_map_name, "Mission5") || !g_use_score_limit) return false;
+    if (!bc_mode()->starbase || !g_use_score_limit) return false;
     g_use_score_limit = false;
     return true;
 }
@@ -491,7 +492,7 @@ static void check_limit_after_kill(void)
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
-    if (strstr(g_map_name, "Mission5")) {
+    if (bc_mode()->starbase) {
         if (g_team_kills[1] >= g_frag_limit)
             end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
         return;
@@ -661,7 +662,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
             u8 team = g_player_teams[killer_slot];
             if (g_team_mode && team < 2) g_team_kills[team]++;
         }
-    } else if (!base && strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
+    } else if (!base && bc_mode()->starbase && g_player_teams[victim_slot] == 0) {
         /* Only where team 1 defends the starbase: an attacker lost to nobody, by its own
          * hand or a collision, counts for the defenders. Elsewhere it counts for nobody. */
         g_team_kills[1]++;
@@ -1068,7 +1069,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     bc_peer_t *peer = &g_peers.peers[slot];
 
     /* The game's own explosion script burns a ship for 5 to 14.9 seconds. */
-    f32 seconds = 5.0f + (f32)(rand() % 100) / 10.0f;
+    f32 seconds = g_registry.burn_least + (f32)(rand() % 100) * g_registry.burn_more / 100.0f;
 
     u8 expl[25];
     int len = bc_build_python_exploding_event(
@@ -1305,12 +1306,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
-     * hurts a system or is more than the ship had left. Without a hull shape the
-     * health lost has to do. */
-    if (!target_cls->hull.known) {
-        hits.shields = fmaxf(shield_before - total_shields(&target->ship), 0.0f);
-        hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
-    }
+     * hurts a system or is more than the ship had left. */
+    if (!target_cls->hull.known)
+        bc_combat_count_hit(&hits, damage, shield_before - total_shields(&target->ship),
+                            memcmp(hp_snap, target->ship.subsystem_hp, sizeof(hp_snap)) != 0 ||
+                            target->ship.hull_hp < hull_before);
 
     if (bc_tel_on) {
         TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
@@ -1375,6 +1375,19 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     return hits.flies_on;
 }
 
+/* The pulse cannon a message names, or NULL if the ship has none such in one piece. */
+static const bc_subsystem_def_t *pulse_weapon(const bc_peer_t *shooter, i32 id)
+{
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, shooter->class_index);
+    const bc_subsystem_def_t *weapon = NULL;
+    for (int i = 0; cls && i < cls->subsystem_count; i++)
+        if (shooter->ship.subsys_obj_id[i] == id && shooter->ship.subsystem_hp[i] > 0.0f &&
+            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
+            weapon = &cls->subsystems[i];
+    return weapon;
+}
+
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
  * to where its target will be, as the original does on receiving it (CreateNetPulse): the
  * direction in the message only counts without a target. Says false if the ship cannot
@@ -1383,13 +1396,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     const bc_ship_state_t *ship = &shooter->ship;
-    const bc_ship_class_t *cls =
-        bc_registry_get_ship(&g_registry, shooter->class_index);
-    const bc_subsystem_def_t *weapon = NULL;
-    for (int i = 0; cls && i < cls->subsystem_count; i++)
-        if (ship->subsys_obj_id[i] == ev->shooter_id && ship->subsystem_hp[i] > 0.0f &&
-            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
-            weapon = &cls->subsystems[i];
+    const bc_subsystem_def_t *weapon = pulse_weapon(shooter, ev->shooter_id);
     const bc_projectile_def_t *kind =
         weapon ? bc_registry_find_projectile(&g_registry, weapon->projectile) : NULL;
     if (!kind) return false;
@@ -2799,11 +2806,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (g_registry_loaded && peer->has_ship) {
             show_who_fires(&peer->ship);
 
-            /* A ship may fire a torpedo every 0.3 s on average. Shots held up on
-             * the way arrive together, so up to eight may come at once: the time
-             * is that up to which the shots so far are paid for. */
+            /* A ship may fire a torpedo every 0.3 s on average, or as fast as its
+             * tubes load. Shots held up on the way arrive together, so up to eight,
+             * or all its tubes hold, may come at once: the time is that up to which
+             * the shots so far are paid for. */
             {
-                const u32 shot_ms = 300, saved_ms = 8 * shot_ms;
+                const bc_ship_class_t *cls =
+                    bc_registry_get_ship(&g_registry, peer->class_index);
+                const u32 shot_ms = cls ? cls->torpedo_ms : 300;
+                const u32 saved_ms = (cls ? (u32)cls->torpedo_burst : 8) * shot_ms;
                 u32 now = bc_ms_now();
                 u32 *paid = &peer->last_torpedo_time[0];
                 if (now - peer->violation_window_start >= 60000u) {
@@ -2875,10 +2886,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         show_who_fires(&peer->ship);
 
-        /* Each cannon may fire once in 0.25 s on average. Shots held up on the way
-         * arrive together: the time is that up to which they are paid for. */
+        /* Each cannon may fire once in 0.25 s on average. The game looks at one that is
+         * not ready again after 0.33 s, so nothing shorter counts, unless it is ready again
+         * within a picture: some mods' are, stock's shortest takes 0.2 s. Shots held up
+         * on the way arrive together: the time is that up to which they are paid for. */
         {
-            const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
+            const bc_subsystem_def_t *cannon = pulse_weapon(peer, ev.shooter_id);
+            const f32 own_ms = cannon ? cannon->cooldown_time * 1000.0f : 250.0f;
+            const u32 shot_ms = own_ms >= 200.0f ? 250 : own_ms > 10.0f ? (u32)own_ms : 10;
+            const u32 saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
             u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
@@ -3119,6 +3135,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                             g_system_index,
                                             total_slots,
                                             g_time_limit, end_time, g_frag_limit);
+        if (mi_len > 0 && bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);

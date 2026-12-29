@@ -87,6 +87,33 @@
       {"do": "fly 0", "watch": 5, "answer": "done", "look": "place", "events": ["Alpha alive", "Beta alive"]}
     ]
   }],
+  "killonce": [{
+    "version": 1,
+    "about": "The kill of the scene deaths alone, with fresh ships: how long it takes, and what it scores.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"points": 35},
+    "tolerance_from": "As in the scene deaths.",
+    "steps": [
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "birdfires": [{
+    "version": 1,
+    "about": "A Bird of Prey holds its pulse cannons for ten seconds: how far apart are the shots of one cannon? Not graded: read the messages.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "fire tertiary 1", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "fire tertiary 0", "watch": 5, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "deaths": [{
     "version": 1,
     "about": "Ways to lose a ship, and coming back. Who rams dies long before the other does.",
@@ -15846,6 +15873,169 @@
       {"do": "course", "watch": 3, "answer": "done", "look": "", "events": []},
       {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []},
       {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "nebula3": [{
+    "version": 1,
+    "about": "Map 5: the watcher inside the nebula and the target in open space, the other way round from nebula1. Predicted by our server's rule: seen at 1150, not at 1250; near at 550; not at 1450 at 125 percent. Then both outside, 1300 apart with the nebulae on the line between them: predicted seen.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1100 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1250 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 650 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1450 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1300 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1300 0", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "Map 5: the watcher inside the nebula and the target in open space, the other way round from nebula1. Predicted by our server's rule: seen at 1150, not at 1250; near at 550; not at 1450 at 125 percent. Then both outside, 1300 apart with the nebulae on the line between them: predicted seen. Version 2 moves the target out to y 650 before the watcher crosses to y -650 (in version 1 the target was still inside), then reads at 1100 too.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1100 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1250 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 650 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 125", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1450 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1550 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 150 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 650 0", "watch": 8, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1300 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1100 0", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "nebula4": [{
+    "version": 1,
+    "about": "Map 5, the watcher inside the nebula, the target first seen at 1300 in open space (never nearer), then 2700, 2200 and 1300 again: the control for nebula3, so that nothing rests on the target having been identified up close.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2700 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2200 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2700 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1300 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "nebula5": [{
+    "version": 1,
+    "about": "Map 5, the watcher inside the nebula, the target in open space. The watcher's lists only follow when the watcher moves, so here the watcher moves, inside the nebula. Half range predicts: not seen at 1250, seen at 1150; full range: seen at both. At 2550 it must not be seen under either (the control).",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 1300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 -1250 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1150 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1250 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1150 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 2450 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2550 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -2450 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "nebula6": [{
+    "version": 1,
+    "about": "Map 5: the target far out (y 5000). The watcher moves inside the nebula, then out of it, then in again: whether a watcher inside ever loses a ship that is far beyond its range.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 5000 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 -4900 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5650 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1100 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1100 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -4900 0", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangewatch": [{
+    "version": 1,
+    "about": "Map 5, no teleports: the watcher flies away from a ship standing in the nebula.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 900 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangetarget": [{
+    "version": 1,
+    "about": "Map 5, no teleports: the watcher stands in the nebula and the other ship flies away from it in open space.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 900 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangeopen": [{
+    "version": 1,
+    "about": "Map 3, the control, no nebula and no teleports: a ship flies away from 2200; the sensors must lose it at their range of 2400.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 2200 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangeinfar": [{
+    "version": 1,
+    "about": "rangeopen on map 5 with the watcher inside the nebula: lost at 2400 if a watcher inside keeps the full range, never seen if it is halved.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 2200 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "rangeopennear": [{
+    "version": 1,
+    "about": "rangetarget in open space (map 3): whether near breaks at 1200 there, so that its not breaking for a watcher inside a nebula says something.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 900 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which the watcher's sensors say the ship is no longer in range.",
+    "steps": [
+      {"do": "wait", "watch": 6, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
   }]
 }

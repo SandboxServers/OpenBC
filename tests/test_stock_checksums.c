@@ -220,7 +220,9 @@ TEST(our_client_answers_for_folders_inside_folders)
         "Episode", "Episode/Mission1", "Episode/Mission2", "Episode/Mission2/A",
         "Episode/Mission2/A/B", "Episode/Mission2/A/B/C" };
     static const char *const last[] = { "Episode", "Mission1", "Mission2", "A", "B", "C" };
+    static bc_manifest_file_t in_folder[6];
     for (int s = 0; s < 6; s++) {
+        dir.subdirs[s].files = &in_folder[s];
         snprintf(dir.subdirs[s].name, sizeof(dir.subdirs[s].name), "%s", names[s]);
         dir.subdirs[s].name_hash = string_hash(last[s]);
         ASSERT(expect_file(&dir.subdirs[s].files[0], g_files[2 + s]));
