@@ -1980,7 +1980,8 @@ def test_bot_fights():
     tried, and only as many at once as it offers."""
     with Round() as r:
         out = os.path.join(r.tmp, "out")
-        marks = {"tools": r.farm.store.add({"tools/bot_fight.py": RUNNER.encode()}),
+        marks = {"tools": r.farm.store.add({"tools/bot_fight.py": RUNNER.encode(),
+                                            "tools/stock_pilot/Local.py": b"any pilot"}),
                  "game": r.marks["game"]}
         builds = [("a", r.marks["programs"], "one"), ("b", r.marks["programs"], "two")]
         records = farm.make_bot_jobs("p", range(1, 4), out, marks, builds)

@@ -209,7 +209,7 @@ class Farm(lane.SchedulerLane):
         state, note = "queued", ""
         try:
             wire.check_job(job)
-            pilot = self.pilot_of(job["tools"])
+            pilot = None if job["runner"] == "bots" else self.pilot_of(job["tools"])
             if pilot not in (None, REFERENCE_PILOT) and record.get("new_pilot") is not True:
                 raise ValueError(
                     f"its pilot {pilot} is not the references' {REFERENCE_PILOT}: submit from "
