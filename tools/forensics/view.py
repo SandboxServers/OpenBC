@@ -234,6 +234,8 @@ def why(query, signed):
     if not signed:
         return {"error": "sign in to read the flights"}
     import explain
+    if not explain.STORE:
+        return {"error": "no telemetry store is set up"}
     run = query.get("run", "")
     try:
         return explain.explain(run) if run else {"runs": explain.runs()}

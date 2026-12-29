@@ -5,6 +5,7 @@ nothing, why a ship went and who was turned away. This only reads them out; it d
 nothing. The store is the one tools/telemetry writes; its login stays outside the project
 (OPENBC_TELEMETRY_STORE names the file).
 """
+import collections
 import json
 import math
 import os
@@ -12,10 +13,10 @@ import re
 import urllib.parse
 import urllib.request
 
-STORE = os.environ.get("OPENBC_TELEMETRY_STORE", "B:/openbc/telemetry/reader.json")
+STORE = os.environ.get("OPENBC_TELEMETRY_STORE")     # no default: it is this PC's own
 EVENTS = ("fire.decision", "phaser.damage", "ship.lost", "player.refused", "repair.queue")
 NAME = re.compile(r"[A-Za-z0-9._ -]{1,100}")
-MOST = 3000
+MOST = 20000
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -26,6 +27,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def ask(sql, **values):
     """Rows of the store's answer. Values go in as the store's own parameters ({x:String}),
     never into the question's text."""
+    if not STORE:
+        raise FileNotFoundError("no store is set up")
     with open(STORE, encoding="utf-8-sig") as f:
         store = json.load(f)
     given = {f"param_{k}": v for k, v in values.items()}
@@ -89,21 +92,17 @@ def sentence(event, n, s):
         teams = (f", place {n['place'] + 1:.0f} of the list for {n['teams']:.0f} teams"
                  + (", being worked on" if n.get("worked_on") else ", waiting")) \
             if "place" in n else ""
-        health = f", at {num(n['health'])} of {num(n['max_health'])}" \
-            if "health" in n and "max_health" in n else ""
+        health = f", at {100 * n['health'] / n['max_health']:.0f} %" \
+            if "health" in n and n.get("max_health") else ""
         return f"Repair list: {s.get('system', 'a system')} {s.get('why', '')}{teams}{health}."
     return event
 
 
-def label(event, n, s):
-    """What rows that say the same have in common, to count them."""
-    if event == "fire.decision":
-        return f"{s.get('weapon', 'a weapon')}: {'may fire' if n.get('may') else s.get('why', '?')}"
-    if event == "phaser.damage":
-        return f"phaser damage: {s.get('why', '?')}"
-    if event == "repair.queue":
-        return f"repair list: {s.get('system', 'a system')} {s.get('why', '')}".rstrip()
-    return sentence(event, n, s)
+BECAUSE = {"outside arc": "the target was outside their arc", "charging": "they were still "
+           "charging", "empty": "they had run out of charge", "out of range": "the target was "
+           "out of range"}
+KINDS = {"fire.decision": "Shots", "phaser.damage": "Shots", "repair.queue": "Repairs",
+         "ship.lost": "Losses", "player.refused": "Refused"}
 
 
 def runs(query=ask):
@@ -111,22 +110,90 @@ def runs(query=ask):
                  "GROUP BY run ORDER BY min(ts) DESC LIMIT 40")
 
 
+def merged(rows):
+    """One player's rows of one kind, what says the same as one line: a weapon and its
+    reason, a damage that did not land, a system's goings on the repair list."""
+    lines, systems, full = {}, {}, {}
+    for row in rows:
+        event, n, s = row["event"], row["n"], row["s"]
+        detail = ""
+        if event == "repair.queue":
+            index = n.get("index")
+            if s.get("system"):
+                systems[index] = s["system"]
+            if n.get("max_health"):
+                full[index] = n["max_health"]
+            name = systems.get(index, "a system")
+            key = name
+            if "health" in n and full.get(index):
+                detail = f"last at {num(n['health'])} of {num(full[index])}"
+        elif event == "fire.decision":
+            key = (s.get("weapon"), bool(n.get("may")), s.get("why"))
+        elif event == "phaser.damage":
+            key = ("damage", s.get("why"))
+        else:
+            key = (event, row["time"])
+        line = lines.setdefault(key, {"from": row["time"], "times": 0, "added": 0, "left": 0})
+        line["to"] = row["time"]
+        line["times"] += 1
+        line["detail"] = detail or line.get("detail", "")
+        if event == "repair.queue":
+            line["added"] += s.get("why") == "added"
+            line["left"] += s.get("why") == "left the list"
+            health = n.get("health")
+            now = f", at {100 * health / full[index]:.0f} % at the end" \
+                if health is not None and full.get(index) else ""
+            line["text"] = (f"{name[0].upper() + name[1:]}: put on the repair list "
+                            f"{line['added']} time{'s' * (line['added'] != 1)}, left it "
+                            f"{line['left']}{now}.")
+        else:
+            line["text"] = sentence(event, n, s)
+    return [{k: line[k] for k in ("from", "to", "times", "text", "detail")}
+            for line in lines.values()]
+
+
+def stood_out(players):
+    """A few sentences to start with: who could not fire and why, and what was lost."""
+    out, refusals = [], []
+    for player, rows in players.items():
+        no = collections.Counter()
+        for row in rows:
+            if row["event"] == "fire.decision" and not row["n"].get("may"):
+                no[row["s"].get("why", "?")] += 1
+            elif row["event"] == "ship.lost":
+                out.append(f"Player {player}'s {row['s'].get('class', 'ship')} was lost: "
+                           f"{row['s'].get('why', 'no reason told')}.")
+            elif row["event"] == "player.refused":
+                out.append(f"Somebody was not let in: {row['s'].get('why', 'no reason told')}.")
+        if no:
+            why, _ = no.most_common(1)[0]
+            refusals.append((sum(no.values()), player, BECAUSE.get(why, why)))
+    first = [f"Player {player}'s weapons turned to “may not fire” {count} times, mostly because "
+             f"{why}." for count, player, why in sorted(refusals, reverse=True)[:2]]
+    return first + out[:3] + (["There are more losses or refusals below."]
+                              if len(out) > 3 else [])
+
+
 def explain(run, query=ask):
-    """The decisions of a flight's server: each row in words, oldest first, and how often
-    each thing was said. A phaser's damage that did land is counted and not listed."""
+    """The decisions of a flight's server, a player at a time, and what stood out."""
     if not NAME.fullmatch(run):
         return None
-    rows = query("SELECT event, game_time, slot, n, s FROM openbc.events WHERE run = "
-                 "{run:String} AND source = 'server' AND event IN ('"
-                 + "','".join(EVENTS) + "') ORDER BY ts, seq LIMIT " + str(MOST), run=run)
-    said, counts = [], {}
+    # The repair list tells every place again at each change, and most damage lands:
+    # neither is asked for.
+    rows = query("SELECT event, game_time AS time, slot, n, s FROM openbc.events WHERE run = "
+                 "{run:String} AND source = 'server' AND event IN ('" + "','".join(EVENTS)
+                 + "') AND NOT (event = 'repair.queue' AND s['why'] = 'on the list') AND NOT "
+                 "(event = 'phaser.damage' AND s['why'] = 'reached') ORDER BY ts, seq LIMIT "
+                 + str(MOST), run=run)
+    players = {}
     for row in rows:
-        text = sentence(row["event"], row["n"], row["s"])
-        landed = row["event"] == "phaser.damage" and row["s"].get("why") == "reached"
-        key = label(row["event"], row["n"], row["s"])
-        counts[key] = counts.get(key, 0) + 1
-        if not landed:
-            said.append({"time": row["game_time"], "player": row["slot"], "event": row["event"],
-                         "text": text})
-    return {"run": run, "rows": said, "cut": len(rows) >= MOST,
-            "counts": sorted(counts.items(), key=lambda x: -x[1])}
+        players.setdefault(row["slot"], []).append(row)
+    out = []
+    for player, own in sorted(players.items()):
+        kinds = {}
+        for row in own:
+            kinds.setdefault(KINDS[row["event"]], []).append(row)
+        out.append({"player": player, "kinds": [
+            {"kind": kind, "lines": merged(of)} for kind, of in sorted(kinds.items())]})
+    return {"run": run, "lead": stood_out(players), "players": out,
+            "until": rows[-1]["time"] if rows and len(rows) >= MOST else None}

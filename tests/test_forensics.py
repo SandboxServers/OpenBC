@@ -170,13 +170,23 @@ class Page(unittest.TestCase):
              "forward_z": 0}
         self.assertAlmostEqual(explain.off_the_way_it_faces(n), 90.0)
 
-    def test_the_store_gets_names_as_parameters(self):
+    def test_repeats_are_one_line_and_names_go_as_parameters(self):
         asked = []
-        found = explain.explain("a-run", lambda sql, **v: asked.append((sql, v)) or [
-            {"event": "phaser.damage", "game_time": 1.0, "slot": 0,
-             "n": {"damage": 5}, "s": {"why": "reached"}}])
-        self.assertEqual((found["rows"], found["counts"]),
-                         ([], [("phaser damage: reached", 1)]))
+        def row(event, time, n, s):
+            return {"event": event, "time": time, "slot": 1, "n": n, "s": s}
+        rows = [row("phaser.damage", t, {"damage": 5}, {"why": "a body is in the way"})
+                for t in (1.0, 2.0)]
+        rows += [row("repair.queue", 3.0, {"index": 4, "health": 50, "max_health": 100},
+                     {"why": "added", "system": "Hull"}),
+                 row("repair.queue", 4.0, {"index": 4, "health": 100}, {"why": "left the list"})]
+        rows += [row("fire.decision", 5.0, {"may": 0}, {"why": "empty", "weapon": "Disruptor"})]
+        found = explain.explain("a-run", lambda sql, **v: asked.append((sql, v)) or rows)
+        kinds = {k["kind"]: k["lines"] for k in found["players"][0]["kinds"]}
+        self.assertEqual([line["times"] for line in kinds["Shots"]], [2, 1])
+        self.assertEqual(kinds["Repairs"][0]["text"],
+                         "Hull: put on the repair list 1 time, left it 1, at 100 % at the end.")
+        self.assertIn("they had run out of charge", found["lead"][0])
+        self.assertIsNone(found["until"])
         self.assertIn("{run:String}", asked[0][0])
         self.assertEqual(asked[0][1], {"run": "a-run"})
         self.assertIsNone(explain.explain("x'; DROP", lambda *a, **k: self.fail()))

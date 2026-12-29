@@ -98,11 +98,13 @@
     if (d.error) return panel('', 'Why did that happen?', null, back + `<p>${esc(d.error)}</p>`);
     if (!run) return panel('', 'Why did that happen?', null, back + '<p>Flights whose server told its decisions, newest first.</p>' +
       d.runs.map(r => `<div class="row"><a class="grow one" href="#forensics/explain/${encodeURIComponent(r.run)}">${esc(r.run || '(no name)')}</a><span class="faint">${esc(r.began.slice(0, 16))} UTC</span></div>`).join(''));
-    if (!d.rows.length) return panel('', esc(run), null, back + '<p>This flight told no decisions.</p>');
-    const counts = d.counts.map(([text, n]) => `<tr><td>${esc(text)}</td><td>${n}</td></tr>`).join('');
-    const rows = d.rows.slice(0, 300).map(r => `<div class="row"><span class="faint">${r.time.toFixed(1)} s · player ${r.player}</span><span class="grow">${esc(r.text)}</span></div>`).join('');
-    return panel('', esc(run), null, back + det('fx-why-counts:' + run, 'fold', 'How often each thing was said', `<table><tbody>${counts}</tbody></table>`) +
-      rows + (d.rows.length > 300 || d.cut ? `<p class="quiet">The first ${Math.min(300, d.rows.length)} are shown.</p>` : ''));
+    if (!d.players.length) return panel('', esc(run), null, back + '<p>This flight told no decisions.</p>');
+    const line = l => `<div class="row"><span class="faint">${l.from.toFixed(0)}${l.to - l.from >= 1 ? '–' + l.to.toFixed(0) : ''} s${l.times > 1 ? ' · ' + l.times + '×' : ''}</span><span class="grow" title="${esc(l.detail)}">${esc(l.text)}</span></div>`;
+    const players = d.players.map(p => det(`fx-why:${run}:${p.player}`, 'fold', p.player < 0 ? 'The server' : `Player ${p.player}`,
+      p.kinds.map(k => det(`fx-why:${run}:${p.player}:${k.kind}`, 'fold', `${esc(k.kind)} <span class="dim">${k.lines.length}</span>`, k.lines.map(line).join(''))).join(''))).join('');
+    return panel('', esc(run), null, back +
+      (d.until !== null ? `<p><b>Only up to ${d.until.toFixed(0)} s is shown; the flight has more.</b></p>` : '') +
+      d.lead.map(t => `<p class="fx-lead">${esc(t)}</p>`).join('') + `<div class="folds">${players}</div>`);
   }
 
   function asked() {
