@@ -98,9 +98,9 @@ static bool run(u16 port, bool with_option, int *count, int *worst)
     if (cli_ok && len > 0 && test_client_send_reliable(&cli, spawn, len)) {
         rc_on_message(&g_shown, spawn, len);
         watch(&cli, 500);
-        /* Half a pod's condition; a ship that is not there; a line not yet whole. */
+        /* A quarter of a pod, the other by the game's name; a line not yet whole. */
         write_orders("1 condition Akira 500 Port_Impulse\n"
-                     "2 condition Nobody 1 Port_Impulse\n"
+                     "2 condition Akira 500 Star_Impulse\n"
                      "3 hull Akira 1");
         watch(&cli, 3000);
         *count = hurt(worst);
@@ -131,9 +131,9 @@ TEST(an_order_sets_that_system_and_tells_it_as_damage)
     bool ran = run(LAB_PORT + 1, true, &count, &worst);
     bc_net_shutdown();
     ASSERT(ran);
-    ASSERT_EQ(count, 1);                /* 500 of the pod's 2000, and nothing else */
+    ASSERT_EQ(count, 2);        /* two pods, each 500 of 2000, and nothing else */
     ASSERT(worst >= 62 && worst <= 75); /* repair works on it while we look */
-    ASSERT_EQ(g_listed, 1);
+    ASSERT_EQ(g_listed, 2);
 }
 
 TEST(a_server_that_announces_itself_takes_no_orders)
