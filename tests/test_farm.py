@@ -1241,6 +1241,13 @@ def test_dry_run():
             scheduler.Farm.room = room
 
 
+def test_roster_names_may_have_capitals():
+    """Players' names are what the check is about, capitals and all; nothing else gets in."""
+    assert wire.CHECK.fullmatch("roster names Rook Rook rook")
+    assert not wire.CHECK.fullmatch("roster names Ro;ok b c")
+    assert not wire.CHECK.fullmatch("Roster")
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:
