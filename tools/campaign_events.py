@@ -39,7 +39,7 @@ class Count:
         dead = {}           # ship id -> is it
         lost = {}           # name -> (ship id, size) of the ship it was destroyed in
         names = {}          # ship id -> name
-        parts, sizes = {}, {}
+        low, sizes = {}, {}     # (ship, piece) -> the worst each part was since it last rose
         cloaked = set()     # who has its cloak on
         towing = {}         # name -> [target, a repair seen meanwhile]
         repaired = {}       # name -> when last
@@ -94,11 +94,16 @@ class Count:
             elif kind == "parts" and len(p) > 5:
                 ship, piece = p[3], p[4]
                 new = [float(x) for x in re.split(r"[|,]", p[5]) if x not in ("", "*")]
-                old = parts.get((ship, piece))
-                parts[(ship, piece)] = new
+                was = low.get((ship, piece))
                 name = names.get(ship)
-                if old and len(old) == len(new) and name and not dead.get(ship) \
-                        and any(b >= a + 1 and a > 0 for a, b in zip(old, new)):
+                if was is None or len(was) != len(new) or dead.get(ship):
+                    low[(ship, piece)] = new
+                    continue
+                # Repair is slow: measured from the worst, not from one look to the next.
+                up = [0 < w and v >= w + 1 for w, v in zip(was, new)]
+                low[(ship, piece)] = [v if rose or v < w else w
+                                      for w, v, rose in zip(was, new, up)]
+                if name and any(up):
                     if t - repaired.get(name, 0) > 10:
                         n["repairs"] += 1
                     repaired[name] = t

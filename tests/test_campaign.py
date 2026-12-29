@@ -214,12 +214,29 @@ def breaking_off_is_at_full_speed():
     watcher = long_run.Watcher.__new__(long_run.Watcher)
     watcher.game = Game()
     sent = []
-    for cloaked, towing in ((False, False), (True, True)):
+    for cloaked, towing in ((False, 0), (True, 0)):
         for what in (0.05, 0.15, 0.3, 0.47, 0.9):
             watcher.cloaked, watcher.towing = cloaked, towing
             watcher.command(Chance(what), [])
             sent.append(watcher.game.given["act"].split(" ", 1)[1])
-    return set(sent) == {"fly 100"}
+    if set(sent) != {"fly 100"}:
+        return False
+    # A tractor beam once wanted is pressed again, on whoever is nearest, then let go.
+    class Attacks(Chance):
+        def choices(self, of, weights):
+            return ["attack"]
+
+    watcher.cloaked, watcher.towing = False, 0
+    watcher.command(Attacks(0.15), [])
+    deeds = [watcher.game.given["act"]]
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        given = watcher.game.given
+        if (given["do"], given["target"]) != ("attack", "nearest"):
+            return False
+        deeds.append(given["act"])
+    deeds = [d.split(" ", 1)[1] for d in deeds]
+    return deeds == ["tow 1"] * long_run.TOW + ["tow 0"] and not watcher.towing
 
 
 def only_a_shut_in_machine_runs_without_the_launcher():
@@ -272,6 +289,18 @@ def a_leavers_ship_blowing_up_is_no_death():
     return (n["deaths"], n["new_class"], n["seat_reused"], n["join_burning"]) == (1, 1, 1, 0)
 
 
+def a_slow_repair_is_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(100 + t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "gear", "Cap1", "tractor=1/1 target=Cap2")]
+                 + [row(t, "parts", "100", "1", f"*|{40 + 0.3 * t:.2f},*|") for t in range(9)]
+                 + [row(9, "gear", "Cap1", "tractor=1/0")])
+    return count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -315,7 +344,8 @@ def main():
             ("no launcher only where nothing gets out",
              only_a_shut_in_machine_runs_without_the_launcher()),
             ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
-            ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death())]
+            ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
+            ("a slow repair is seen", a_slow_repair_is_seen())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
