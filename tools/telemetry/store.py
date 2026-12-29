@@ -208,7 +208,7 @@ def load(store, path, given=None, table="openbc.events"):
             for frame in zstd_frames(f):
                 summary = post(store, f"INSERT INTO {table} FORMAT JSONEachRow", frame,
                                encoding="zstd", input_format_skip_unknown_fields=1,
-                               wait_end_of_query=1)
+                               wait_end_of_query=1, async_insert=0)
                 total += summary
         return total
     for body, count in batches(path, given or {}):
