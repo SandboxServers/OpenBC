@@ -29,7 +29,8 @@ EVENTS = (("deaths", "1 deaths"), ("new_class", "2 respawn in another class"),
           ("join_burning", "9 joins during an explosion"),
           ("restarts", "10 round restarts lived through"),
           ("score_back", "11 score given back"),
-          ("team_changes", "11 team changes, in team games"))
+          ("team_changes", "11 team changes, in team games"),
+          ("base_dead", "12 starbase destroyed, in Mission5"))
 
 
 class Count:
@@ -86,7 +87,9 @@ class Count:
                 names[ship] = name
                 size = sizes.get(ship)
                 # A leaver's ship blows up too, and looks no different: not a death.
-                if is_dead and not dead.get(ship) and (
+                if name == "Starbase":          # nobody's, so it is in no list
+                    n["base_dead"] += is_dead and not dead.get(ship)
+                elif is_dead and not dead.get(ship) and (
                         players is None or name in players.values()):
                     n["deaths"] += 1
                     n["together"] += died is not None and t - died <= AT_ONCE

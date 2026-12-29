@@ -38,6 +38,7 @@ from what each captain saw of its own ship; kills, hull and ticks are not known.
 import argparse
 import collections
 import json
+import math
 import os
 import random
 import re
@@ -67,11 +68,15 @@ HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "errors", "kinds")
 SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
+OVER = "the starbase is gone: the round is over"
+DOOM = (300, 600)       # seconds between the times both clients blow themselves up at once,
+FIRST_DOOM = (120, 300)     # and until the first: two deaths at the same moment
 APART = 10              # seconds between first joins: at once, the original's server can stand still
 RETURN = 20             # seconds at least before anybody is back from the same address: within
                         # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
 TOW = 8          # orders in a row it wants the tractor beam: about a minute
+HURT = 90        # s from the forced double death to the tractor beam
 EMPTY = 3000     # a backup battery under this has run out (the smallest holds 40,000)
 SOAK = 40        # orders at most it stays cloaked to run a battery empty: about five minutes
 SPECIES = 15            # ships an original client can take: not the freighter, the 16th
@@ -98,6 +103,18 @@ def in_game(process, out, seconds=60.0):
         if ended or time.time() >= until:
             return False
         time.sleep(0.2)
+
+
+def base_seen(log):
+    """Where a client's log last had the starbase, or None."""
+    at = None
+    if os.path.exists(log):
+        with open(log, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                p = line.split("\t")
+                if len(p) > 8 and p[2] == "ship" and p[3] == "Starbase":
+                    at = tuple(float(x) for x in p[6:9])
+    return at
 
 
 class Tail:
@@ -392,6 +409,11 @@ class Watcher:
                         act=f"{self.game.acts} {deed}")
         return True
 
+    def act(self, deed):
+        """One deed by hand, on top of whatever it was last ordered."""
+        self.game.acts += 1
+        self.game.order(act=f"{self.game.acts} {deed}")
+
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
         self.game.acts += 1
@@ -426,8 +448,8 @@ def parser():
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
     ap.add_argument("--second", metavar="LAB")
-    ap.add_argument("--mission", default="Mission1", choices=("Mission1", "Mission2", "Mission3"),
-                    help="Mission2 and 3 are team games: sides by seat")
+    ap.add_argument("--mission", default="Mission1", choices=("Mission1", "Mission2", "Mission3", "Mission5"),
+                    help="all but Mission1 are team games: sides by seat")
     ap.add_argument("--bare", action="store_true",
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
@@ -505,6 +527,8 @@ def run(a):
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
     think_at = 0.0          # and when it gets its next order
+    doom_at = time.time() + chance.uniform(*FIRST_DOOM)
+    tow_at = math.inf
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
     number = 0
@@ -558,7 +582,25 @@ def run(a):
 
     def side(seat):
         """Which side a captain's seat is on, in a team game."""
+        if a.mission == "Mission5":          # few defend, so that the starbase can fall
+            return ("--team", str(int(seat % 4 == 3)))
         return () if a.mission == "Mission1" else ("--team", str(seat % 2))
+
+    base = []                   # where the starbase is, once a client has said
+
+    def start_at(seat):
+        """Where a captain appears.  In Mission5 around the starbase, which is far from
+        everybody: from elsewhere there is always somebody nearer to fight."""
+        x, y = chance.randint(-35, 35), chance.randint(-35, 35)
+        z = chance.randint(-10, 10)
+        if a.mission == "Mission5" and not base:
+            seen = base_seen(path("watcher.log"))
+            base.extend([seen] if seen else [])
+        if base:
+            out = 2 if seat % 4 == 3 else 1          # the defenders further out
+            x, y, z = (round(at + d * out) for at, d in
+                       zip(base[0], (x + (30 if x >= 0 else -30), y, z)))
+        return f"{x},{y},{z}"
 
     def seat_quiet():
         """A captain with its weapons off, seated before anybody: the original's server
@@ -598,6 +640,10 @@ def run(a):
             if server.poll() is not None:
                 why = f"the server ended with {server.returncode}"
                 break
+            if a.mission == "Mission5" and a.original and watcher \
+                    and watcher.game.in_state("round over"):
+                why = OVER              # the original takes nobody new after a restart
+                break
             if os.path.exists(path("stop")):
                 why = "stop is there"
                 break
@@ -629,6 +675,15 @@ def run(a):
             elif second and second.quitting is not None and now - second.quitting >= 30:
                 second.leave()                      # cut, or it would not quit
                 second, second_at = None, now + max(soon, chance.uniform(*AWAY))
+            if now >= doom_at and watcher and second and second.quitting is None:
+                for client in (watcher, second):
+                    client.act("selfdestruct")
+                # Then the tractor beam, once the new ships have had time to be hurt:
+                # every session is to have it while something is under repair.
+                second.soak, tow_at = (), now + HURT
+                doom_at, think_at = now + chance.uniform(*DOOM), now + THINK[1]
+            if second and second.quitting is None and now >= tow_at:
+                second.towing, tow_at = TOW, math.inf
             if second and second.quitting is None and now >= think_at:
                 second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]]
                                + ([f"Cap{SEATS}"] if quiet else []))
@@ -661,8 +716,7 @@ def run(a):
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
                         "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
                         "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
-                        "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},"
-                                 f"{chance.randint(-10, 10)}",
+                        "--pos", start_at(i),
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
                         "--duration", str(stay + 600 if cut else stay))
                     seats[i] = (proc, path(tag + ".out"),
