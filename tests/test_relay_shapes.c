@@ -47,6 +47,8 @@ static void two_players(void)
     memset(&g_peers, 0, sizeof(g_peers));
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[2].state = PEER_IN_GAME;
+    g_peers.peers[1].object_id = bc_make_ship_id(0);
+    g_peers.peers[2].object_id = bc_make_ship_id(1);
 }
 
 /* What player 1 sends; how many messages player 2 then gets. */
@@ -128,6 +130,13 @@ TEST(kinds_no_client_sends_reach_nobody)
     ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
     msg[0] = BC_OP_EXPLOSION;
     ASSERT_EQ_INT(reaches(msg, 14), 0);
+    /* What only a host says. The original's host takes these from a player, and with them
+     * its game time, its collision setting and its player number. */
+    static const u8 host_only[] = { BC_OP_SETTINGS, BC_OP_GAME_INIT, BC_OP_UI_SETTINGS };
+    for (int i = 0; i < (int)sizeof(host_only); i++) {
+        msg[0] = host_only[i];
+        ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
+    }
 }
 
 /* A ship of a class a game cannot build would be built of nothing and used. */
@@ -264,7 +273,7 @@ TEST(the_ships_original_clients_made_are_sound)
         ships++;
     }
     fclose(f);
-    ASSERT_EQ(ships, 15);
+    ASSERT_EQ(ships, 16);
 }
 
 TEST(a_setting_in_a_ships_systems_has_a_range)
@@ -346,7 +355,40 @@ TEST(a_warp_to_a_name_too_long_reaches_nobody)
     ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
 }
 
+TEST(a_state_message_must_name_a_system)
+{
+    u8 msg[sizeof(SWITCH)];
+    memcpy(msg, SWITCH, sizeof(SWITCH));
+    u32 own = (u32)bc_make_ship_id(0), other = (u32)bc_make_ship_id(1);
+    const u32 ships[] = { own, other };
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)(ships[s] >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    }
+    /* nor what is near no ship */
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((other + 0x1000) >> (8 * i));
+    two_players();
+    g_peers.peers[1].ship.object_id = (int)own;
+    g_peers.peers[2].ship.object_id = (int)other;
+    bc_handle_payload(1, msg, (int)sizeof(msg));
+    ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    /* a system of either ship passes */
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((ships[s] + 5) >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first != NULL);
+    }
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_state_message_must_name_a_system);
     RUN(a_warp_to_a_name_too_long_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);

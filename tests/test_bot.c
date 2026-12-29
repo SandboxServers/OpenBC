@@ -817,8 +817,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT);
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -827,7 +827,7 @@ static bool bot_start(const char *behavior, int seconds)
     test_server_registry_add(g_bot.pi.hProcess);
 #else
     char track[64];
-    snprintf(track, sizeof(track), "bot_test_%d.tsv", TB_PORT);
+    snprintf(track, sizeof(track), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -983,7 +983,7 @@ static bool track_shows_hull_loss(const char *ship_name)
 {
     char path[64];
     static char line[2048];
-    snprintf(path, sizeof(path), "bot_test_%d.tsv", TB_PORT);
+    snprintf(path, sizeof(path), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     FILE *f = fopen(path, "r");
     bool found = false;
     while (f && fgets(line, sizeof(line), f)) {

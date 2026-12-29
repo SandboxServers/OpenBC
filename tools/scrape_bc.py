@@ -616,8 +616,8 @@ def scrape_ships(scripts_dir):
         parts = {found: number for number, found in
                  enumerate(re.findall(r'FindByName\("([^"]+)"', loads), 1)}
         # Right only while no property that makes no system comes before the last
-        # system, which holds for these and not for every ship.
-        if species_id > 16:
+        # system, which holds for the freighter and those above it and not for every ship.
+        if species_id >= 16:
             number_parts(data["subsystems"], parts)
             number_parts(data["serialization_list"], parts)
 

@@ -4,7 +4,7 @@
 **Severity**: HIGH (architectural — bandwidth efficiency, burst absorption, ack-outbox interaction)
 **Status**: NOT FIXED — architectural change requiring per-peer drain state + buffer management redesign.
 **Affected Systems**: Outbound transport, ACK throughput, peer bandwidth accounting, reliable retransmit pacing
-**Verified Against**: STBC.exe `TGWinsockNetwork_SendOutgoingPackets` at 0x006B55B0 (271 lines, byte-confirmed)
+**Verified Against**: STBC.exe `TGWinsockNetwork_SendOutgoingPackets` (271 lines, byte-confirmed)
 
 ---
 
@@ -50,34 +50,34 @@ secondary effects (peer-level bandwidth tracking, stale-peer detection, ACK paci
 
 ## Evidence
 
-### Stock binary anchors — `TGWinsockNetwork_SendOutgoingPackets` @ 0x006B55B0
+### Stock binary anchors — `TGWinsockNetwork_SendOutgoingPackets`
 
 **Datagram size budget (BYTE-CONFIRMED)**:
 
-| Field | Value | Address |
-|-------|-------|---------|
-| MTU (subclass override) | **512 bytes** | 0x006B9C13: `MOV [param_1+0xAC],0x200` |
-| Header reservation | **2 bytes** | 0x006B5672: `ADD EAX,0x2` / 0x006B5675: `SUB EBX,0x2` |
+| Field | Value | Instruction / note |
+|-------|-------|--------------------|
+| MTU (subclass override) | **512 bytes** | `MOV [param_1+0xAC],0x200` |
+| Header reservation | **2 bytes** | `ADD EAX,0x2` / `SUB EBX,0x2` |
 | Usable payload | 510 bytes | derived |
-| Header layout | `[u8 senderPeerId][u8 messageCount]` | 0x006B5B08-0x006B5B0E |
-| Per-datagram message cap | **255** | 0x006B570F, 0x006B5834, 0x006B59D4, 0x006B5AC7 |
+| Header layout | `[u8 senderPeerId][u8 messageCount]` | |
+| Per-datagram message cap | **255** | checked in four places |
 | Cipher operates on | `(buf+1, len-1)` | byte 0 stays plaintext for sender lookup |
-| Bandwidth-overhead constant | 34 bytes (0x22) | 0x006BAC50 (stats only — NOT on wire) |
+| Bandwidth-overhead constant | 34 bytes (0x22) | stats only — NOT on wire |
 
 **4-pass drain algorithm (BYTE-CONFIRMED)**:
 
-| Pass | Queue | Count field | Iterator | Retx gate | Per-msg break? | Address |
-|------|-------|-------------|----------|-----------|----------------|---------|
-| 1: Priority (fresh) | peer+0x9C | peer+0xB4 | peer+0xA8 / peer+0xAC | retx < 3 | until cap or end | 0x006B5696-0x006B5740 |
-| 2: Reliable (one-shot) | peer+0x80 | peer+0x98 | peer+0x8C / peer+0x90 | none | **unconditional break** | 0x006B5744-0x006B5825 |
-| 3: Unreliable (drain) | peer+0x64 | peer+0x7C | peer+0x70 / peer+0x74 | none | until cap or end; dequeue+free each | 0x006B5829-0x006B5A01 |
-| 4: Priority retx (stale) | peer+0x9C | peer+0xB4 | peer+0xA8 / peer+0xAC | retx >= 3; free at >= 9 | until cap or end | 0x006B5A25-0x006B5AF4 |
+| Pass | Queue | Count field | Iterator | Retx gate | Per-msg break? |
+|------|-------|-------------|----------|-----------|----------------|
+| 1: Priority (fresh) | peer+0x9C | peer+0xB4 | peer+0xA8 / peer+0xAC | retx < 3 | until cap or end |
+| 2: Reliable (one-shot) | peer+0x80 | peer+0x98 | peer+0x8C / peer+0x90 | none | **unconditional break** |
+| 3: Unreliable (drain) | peer+0x64 | peer+0x7C | peer+0x70 / peer+0x74 | none | until cap or end; dequeue+free each |
+| 4: Priority retx (stale) | peer+0x9C | peer+0xB4 | peer+0xA8 / peer+0xAC | retx >= 3; free at >= 9 | until cap or end |
 
-**Pass 2 is one-shot** — the `break` at 0x006B57E5 is unconditional, regardless of
+**Pass 2 is one-shot** — the `break` is unconditional, regardless of
 whether the message fit. At most **one reliable message per datagram**. This is the
 design intent that makes ACK throughput tractable.
 
-**Pass 4 gate** at 0x006B5A01:
+**Pass 4 gate**:
 ```
 (iStack_28 > 0 OR peer+0xBC != 0) AND peer+0xB4 > 0
 ```
@@ -88,9 +88,9 @@ described in `docs/bugs/ack-outbox-deadlock.md`.
 
 **Fragmentation (decided at queue time, not drain time)**:
 
-- Driver: `TGWinsockNetwork::QueueMessageForPeer` @ 0x006B5080
+- Driver: `TGWinsockNetwork::QueueMessageForPeer`
 - Max chunk byte budget: `WSN+0xAC - 100` = **412 bytes** payload per fragment
-- Fragmentation impl: `TGBufferStream::Fragment` @ 0x006B8720 (vtable[7])
+- Fragmentation impl: `TGBufferStream::Fragment` (vtable[7])
 - Per-fragment overhead: ~5-7 bytes (3 base + 2 seqID + 2 fragment indices)
 - On-wire per-fragment: ~415-420 bytes
 - The "-100" safety margin accommodates the 2-byte datagram header + ACK envelopes + one

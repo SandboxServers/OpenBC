@@ -4,7 +4,7 @@
 **Severity**: MEDIUM (drift accumulation if dirty-flag-only emission is dropped)
 **Status**: NOT FIXED — surgical addition: ~30 LoC in main tick loop.
 **Affected Systems**: StateUpdate (opcode 0x1C) emission, position anchor resync
-**Verified Against**: STBC.exe live decompile (Ship__WriteStateUpdate at 0x005B17F0), .rdata constant at 0x00888860
+**Verified Against**: STBC.exe live decompile (Ship__WriteStateUpdate), .rdata constant for the interval
 
 ---
 
@@ -34,12 +34,12 @@ authoritative state — there is no resync trigger.
 
 ### Stock binary anchors
 
-| Item | Value | Address |
-|------|-------|---------|
-| Force-resend interval | **1.0 second** | `_DAT_00888860 = 0x3F800000 = 1.0f` at 0x00888860 |
-| Function | `Ship__WriteStateUpdate` | 0x005B17F0 |
-| Gate (full force-resend) | `gameTime - tracker+0x4 > 1.0s` -> sets bForceResendPos flag | 0x005B17F0 |
-| Gate (position-anchor force) | `gameTime - tracker+0x24 > 1.0s` -> position-anchor force | 0x005B17F0 |
+| Item | Value |
+|------|-------|
+| Force-resend interval | **1.0 second** (`0x3F800000 = 1.0f`) |
+| Function | `Ship__WriteStateUpdate` |
+| Gate (full force-resend) | `gameTime - tracker+0x4 > 1.0s` -> sets bForceResendPos flag |
+| Gate (position-anchor force) | `gameTime - tracker+0x24 > 1.0s` -> position-anchor force |
 
 The tracker structure has TWO timestamps gated by this same 1.0s constant:
 - `tracker+0x4` — last full force-resend (drives bForceResendPos)
@@ -72,9 +72,9 @@ individual dirty-bit values — effectively a periodic full sync.
 
 `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tick-rate-inventory-validation-20260528.md`
 
-The memo's "Rate-Limit Gates Discovered" table lists `_DAT_00888860 = 1.0f` and identifies
-both `tracker+0x4` (full force-resend) and `tracker+0x24` (position anchor) gates at
-0x005B17F0.
+The memo's "Rate-Limit Gates Discovered" table lists the 1.0f force-resend constant and identifies
+both `tracker+0x4` (full force-resend) and `tracker+0x24` (position anchor) gates in
+`Ship__WriteStateUpdate`.
 
 ---
 

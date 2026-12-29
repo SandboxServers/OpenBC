@@ -169,20 +169,20 @@ different factory classes:
 
 > **Wire-emission clarification (2026-05-29, Pass 1)**: REPAIR_COMPLETED and
 > REPAIR_CANNOT_BE_COMPLETED **DO** emit on the wire as opcode 0x06 PythonEvent in
-> stock STBC.exe (host-only via `HostEventHandler FUN_006A1150` under the
-> `DAT_0097fa8a != 0` IS_MULTIPLAYER gate). Earlier OpenBC working memos contained
+> stock STBC.exe (host-only via `HostEventHandler` under the
+> `g_IsMultiplayer != 0` IS_MULTIPLAYER gate). Earlier OpenBC working memos contained
 > a contradiction suggesting these were local-only; Pass 1's binary-truth catalog
 > resolves this definitively.
 >
-> Byte-anchored emission sites (stock `RepairSubsystem::Update @ 0x005652A0`):
+> Byte-anchored emission sites (stock `RepairSubsystem::Update`):
 >
-> | Event | Site address | Branch condition |
-> |-------|--------------|-------------------|
-> | REPAIR_COMPLETED (0x00800074) | 0x00565447 | `curCondition / maxCondition >= 1.0f` |
-> | REPAIR_CANNOT_BE_COMPLETED (0x00800075) | 0x005653A4 | `curCondition <= 0.0f` (in-queue branch) |
-> | REPAIR_CANNOT_BE_COMPLETED (0x00800075) | 0x005654E0 | `curCondition <= 0.0f` (post-queue-scan branch) |
+> | Event | Branch condition |
+> |-------|-------------------|
+> | REPAIR_COMPLETED (0x00800074) | `curCondition / maxCondition >= 1.0f` |
+> | REPAIR_CANNOT_BE_COMPLETED (0x00800075) | `curCondition <= 0.0f` (in-queue branch) |
+> | REPAIR_CANNOT_BE_COMPLETED (0x00800075) | `curCondition <= 0.0f` (post-queue-scan branch) |
 >
-> Subscription is installed at `MultiplayerGame_Ctor @ 0x0069E590` to the
+> Subscription is installed at `MultiplayerGame_Ctor` to the
 > HostEventHandler vtable slot for both event IDs.
 >
 > **OpenBC currently does NOT emit these.** The `bc_repair_tick` in
