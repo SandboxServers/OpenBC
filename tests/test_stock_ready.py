@@ -5,6 +5,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from stock_lab import set_options                           # noqa: E402
 from stock_ready import (FIRST_AGAIN, FIRST_READY, differences, evened, heard,  # noqa: E402
                          script)
 
@@ -78,6 +79,39 @@ check("a turn's tail is evened out, a turn is not",
 check("who is deleted is not evened out, the destination is",
       alike("17" + "00" * 12 + "59030000" + "02", "17" + "00" * 12 + "ffffff3f" + "02") and
       not alike("17" + "00" * 16 + "02", "17" + "00" * 16 + "03"))
+
+had = b"[General Options]\r\nStock Collisions|1\r\nCollisions|1\r\nCollision Alert|1\r\n"
+with tempfile.TemporaryDirectory() as folder:
+    path = os.path.join(folder, "options.cfg")
+    with open(path, "wb") as f:
+        f.write(had)
+    set_options(path, {b"Collisions|": b"0"})
+    with open(path, "rb") as f:
+        check("the host's collisions are switched, nothing else",
+              f.read() == had.replace(b"\nCollisions|1", b"\nCollisions|0"))
+with tempfile.TemporaryDirectory() as lab:
+    path = os.path.join(lab, "options.cfg")
+
+    def written(data=None):
+        with open(path, "rb" if data is None else "wb") as f:
+            return f.read() if data is None else f.write(data)
+
+    for had in (b"0", b"1"):
+        written(b"A|1\r\nCollisions|" + had + b"\r\n")
+        were = set_options(path, {b"Collisions|": b"0"})
+        check("the line is set", written() == b"A|1\r\nCollisions|0\r\n")
+        written(b"A|2\r\nCollisions|0\r\n")             # the game writes its file too
+        set_options(path, were)
+        check(f"only that line goes back ({had.decode()})",
+              written() == b"A|2\r\nCollisions|" + had + b"\r\n")
+    written(b"nothing of it\r\n")
+    try:
+        set_options(path, {b"Collisions|": b"0"})
+        refused = False
+    except ValueError:
+        refused = True
+    check("a file without the line is refused", refused)
+    check("and left whole", written() == b"nothing of it\r\n")
 
 print(f"{sum(done)}/{len(done)} passed")
 sys.exit(0 if all(done) else 1)

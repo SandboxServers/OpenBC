@@ -14,7 +14,7 @@ freshly started PC and nothing else running.
 3. In a PowerShell window:
 
    ```
-   pwsh -File C:\Users\Steve\source\projects\OBC-wt-lab\build-win\shared\lab04.ps1
+   pwsh -File $HOME\source\projects\OBC-wt-lab\build-win\shared\lab04.ps1
    ```
 
 4. Press Enter, click Alpha's window, and do what the terminal says when it says NOW.
@@ -40,8 +40,8 @@ press **Win+PrtScn** at every *Photo* (the pictures land in Pictures\Screenshots
 8. In a second PowerShell window, give the game somebody to shoot at:
 
    ```
-   cd C:\Users\Steve\source\projects\OBC-wt-m0
-   $bin = 'C:\Users\Steve\source\projects\OBC-wt-lab\build-win\m0-bin-quiet'
+   cd $HOME\source\projects\OBC-wt-m0
+   $bin = "$HOME\source\projects\OBC-wt-lab\build-win\m0-bin-quiet"
    & "$bin\openbc-bot.exe" --join 127.0.0.1:22101 --from 127.0.0.2 --name Bot `
        --data "$bin\data\vanilla-1.1" --answers manifests\vanilla-1.1-answers.txt `
        --behavior idle --weapons none --respawn 15

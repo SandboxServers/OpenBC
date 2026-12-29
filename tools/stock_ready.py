@@ -14,6 +14,7 @@ and what the server browser was told. Loopback only.
 import argparse
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -21,6 +22,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wire_view                                            # noqa: E402
+import stock_lab                                            # noqa: E402
 from stock_roster import browser                            # noqa: E402
 from stock_world import Table                               # noqa: E402
 
@@ -186,6 +188,7 @@ def main():
     ap.add_argument("--bin", default="build-win")
     ap.add_argument("--server", choices=("ours", "stock"))
     ap.add_argument("--record")
+    ap.add_argument("--collisions", choices=("on", "off"), default="on")
     ap.add_argument("--owner-speaks", choices=("yes", "no"), default="no",
                     help="the second's ship also sends its recorded state updates")
     ap.add_argument("--port", type=int, default=22101)
@@ -199,8 +202,13 @@ def main():
         return 1 if lines else 0
     if not all((a.lab, a.launcher, a.server, a.record, a.out)):
         ap.error("a run needs LAB, --launcher, --server, --record and --out")
-    with Table(a, 3) as table:
+    off = a.collisions == "off"
+    table = Table(a, 3)
+    table.words = ["--no-collision"] if off else []
+    table.settings = {b"Collisions|": b"0" if off else b"1"}
+    with table:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
+        table.found["collisions"] = a.collisions
         scene(table, a)
 
 

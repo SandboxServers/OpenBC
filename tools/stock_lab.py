@@ -106,12 +106,14 @@ def start_with_us(command, **how):
 class StockGame:
     """One running copy of the game."""
 
-    def __init__(self, folder, options, log, launcher=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.settings = settings or {}  # lines of options.cfg for as long as it runs
+        self.were = {}
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
         self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
@@ -144,7 +146,10 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
-            self.lock.close()
+            try:
+                self.put_back()
+            finally:
+                self.lock.close()
             raise
         return self
 
@@ -172,6 +177,8 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.settings:
+            self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
         self.order()
         self.crashed_before = self.reports()
@@ -202,11 +209,18 @@ class StockGame:
             self.let_go()
         try:
             self.keep_device()
+            self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
             if getattr(self, "lock", None):
                 self.lock.close()
             self.log.close()
             self.track.close()
+
+    def put_back(self):
+        """The lines set for this game, as they were; the rest is the game's to write."""
+        if self.were:
+            set_options(os.path.join(self.folder, "options.cfg"), self.were, self.settings)
+            self.were = {}
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""
@@ -339,6 +353,38 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      ["-Dedicated", "-Mission", mission]
                      + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
+
+
+def write_whole(path, data):
+    """The file with these bytes, in one step: it is never left cut short."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+    os.replace(path + ".new", path)
+
+
+def set_options(path, settings, wrote=None):
+    """Set lines of a game's options file, each named by what it begins with, and say what
+    they held. Every line has to be there once; else the file is left as it was.
+    With wrote, what was set before: a line still holding exactly that is replaced as a
+    whole, even where a byte of it is that of a line's end."""
+    with open(path, "rb") as f:
+        data = f.read()
+    were = {}
+    for start, value in settings.items():
+        line = rb"(?m)^(" + re.escape(start) + rb")([^\r\n]*)"
+        found = re.findall(line, data)
+        if len(found) != 1:
+            raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
+        were[start] = found[0][1]
+        if wrote and start in wrote:
+            exact = rb"(?m)^(" + re.escape(start) + rb")" + re.escape(wrote[start]) \
+                    + rb"(?=\r\n|\n|\Z)"
+            if len(re.findall(exact, data)) == 1:
+                data = re.sub(exact, lambda m, value=value: m.group(1) + value, data)
+                continue
+        data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
+    write_whole(path, data)
+    return were
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",

@@ -34,6 +34,9 @@
 #include <math.h>
 #include <ctype.h>
 
+/* The shortest time between two sendings of the game's state to one player */
+#define STATE_AGAIN_MS 5000u
+
 #ifdef _WIN32
 #  include <windows.h>
 #endif
@@ -1539,9 +1542,11 @@ static void note_system_switch(int peer_slot, const u8 *payload, int len)
         release_phasers(peer_slot);
     /* A weapon group has no name of its own: use its first weapon's. */
     const bc_ss_entry_t *e = &cls->ser_list.entries[entry];
-    int named = e->hp_index < cls->subsystem_count ? e->hp_index : e->child_hp_index[0];
+    const bc_subsystem_def_t *named = bc_ship_own_part(cls, e->hp_index);
+    if (!named && e->child_count > 0)
+        named = bc_ship_own_part(cls, e->child_hp_index[0]);
     LOG_INFO("combat", "%s switches %s %s", peer_name(peer_slot),
-             cls->subsystems[named].name, on ? "on" : "off");
+             named ? named->name : "a system", on ? "on" : "off");
 }
 
 void bc_phaser_hold_step(int shooter_slot, f32 dt)
@@ -2013,9 +2018,9 @@ static void make_name_unique(int slot)
     char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
     for (int n = 1; name_taken(slot, peer->name); n++) {
-        /* The others are told 27 characters of a name: the number has to be in them. */
+        /* A name at its longest keeps all its letters and takes one digit more. */
         int digits = snprintf(number, sizeof(number), "%d", n % 1000);
-        snprintf(peer->name, sizeof(peer->name), "%.*s%s", 27 - digits, asked, number);
+        snprintf(peer->name, sizeof(peer->name), "%.*s%s", (int)sizeof(peer->name) - 1 - digits, asked, number);
         peer->renamed = true;
     }
     if (peer->renamed)
@@ -2883,6 +2888,12 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
+        /* The original tells a player who has not said "ready" too, and tells again
+         * when they do. */
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY &&
+                bc_queue_reliable(i, payload, payload_len) && appearing)
+                bc_note_ship_held(i, peer_slot);    /* to be taken away later */
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
@@ -2941,9 +2952,13 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_queue_reliable(peer_slot, mi, mi_len);
         }
 
-        /* Scores and existing ships.  Once per join: a repeated 0x2A must not
-         * create the same ships twice on the client. */
-        if (first_join) bc_send_late_join_state(peer_slot);
+        /* Scores and existing ships. A repeated "ready" gets them again, as from the
+         * original, which sets no limit; ours does, so that one client cannot keep
+         * the server sending them. */
+        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
+            peer->state_sent_ms = bc_ms_now();
+            bc_send_late_join_state(peer_slot, !first_join);
+        }
 
         /* DeletePlayerUI (0x17) with new-player event code.
          * Adds the player to the engine's internal player list, which
@@ -3332,7 +3347,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                     const u8 *name_start = tmsg->payload + 8;
                     int name_bytes = tmsg->payload_len - 8;
                     int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < 30; k += 2) {
+                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
                         u8 lo = name_start[k];
                         u8 hi = name_start[k + 1];
                         if (lo == 0 && hi == 0) break;
@@ -3373,6 +3388,26 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot, false);
     }
+}
+
+/* --- Set from outside the game --- */
+
+void bc_set_condition(int slot, int hp_index, f32 value)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &peer->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    f32 max = 0.0f;
+    if (!cls || !ship->alive || !bc_ship_part(cls, hp_index, &max)) return;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
+    value = fminf(fmaxf(value, 0.0f), max);
+    if (hp_index == bc_ship_hull_index(cls)) bc_ship_set_hull_hp(ship, cls, value);
+    else ship->subsystem_hp[hp_index] = value;
+    bc_combat_check_lost(ship, cls);
+    if (ship->alive) generate_damage_events(slot, hp_snap, cls);
+    else lose_ship(slot, cls, hp_snap, -1);
 }
 
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)

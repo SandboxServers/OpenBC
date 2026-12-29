@@ -27,7 +27,8 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
     with lock:              # the store is written one bundle at a time
         marks = farm.register(state, argparse.Namespace(bin=programs))
     records = farm.make_jobs(tag, [f":{scene}:{server}"], out, marks, build, speed,
-                             pin=MACHINE, owner=owner, priority=priority)
+                             pin=MACHINE, owner=owner, priority=priority,
+                             new_pilot=bool(os.environ.get("OPENBC_NEW_PILOT")))
     farm.hand_in(state, records)
     ident, end = records[0]["job"]["id"], time.time() + PATIENCE
     record, taken = None, time.time() + TAKEN
@@ -36,6 +37,8 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
         if not record and time.time() > taken:
             raise RuntimeError("the scheduler has not taken the job in; see its scheduler.log")
         if record and record["state"] in ("done", "failed"):
+            if str(record.get("note")).startswith("refused:"):
+                raise RuntimeError(f"the farm took no job: {record['note']}")
             break
         time.sleep(3)
     else:

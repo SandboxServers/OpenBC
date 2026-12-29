@@ -45,7 +45,7 @@ def run(a):
     if a.port != stock_controls.PORT:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
     os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
-    stock_lab.MINIMIZE = a.minimize
+    stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, a.minimize
     games, programs = [], []
 
     def start(game):
@@ -74,12 +74,25 @@ def run(a):
             os.path.join(a.lab, "client"), ["-Name", "Stock"], path("alpha.log"), a.launcher,
             join="1", ship=3, do="hold"))
         flew = player.state("flying", a.seconds)
+        again, after = None, {}
+        if flew and a.again:
+            mark = len(player.lines)
+            player.act(f"rejoin {a.again_wait}")
+            left = time.time()
+            # When each step was seen: from "start" to "in" is what a server's answer takes.
+            for step, kind, what in (("start", "join", "start"), ("in", "join", "in"),
+                                     ("flying", "state", "flying")):
+                again = bool(player.wait(lambda f: f[2] == kind and f[3] == what
+                                         and f in player.lines[mark:], a.seconds))
+                after[step] = round(time.time() - left, 1) if again else None
+            again = None not in after.values()      # a step not seen is not passed over
+            flew = again
         for game in games:
             game.poll()
         done, shown = reached(player.lines)
         listed = [f[3:6] for f in player.lines if f[2] == "listed"]    # mission, ping, players
         result = dict(server=a.server, reached=done, shown=shown, listed=listed,
-                      flew=bool(flew),
+                      flew=bool(flew), again=again, after_leaving=after,
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done])
     finally:
@@ -106,6 +119,11 @@ def main():
     ap.add_argument("--port", type=int, default=stock_controls.PORT)
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")
+    ap.add_argument("--again-wait", type=float, default=0.0,
+                    help="seconds more at the main menu before going in again")
+    ap.add_argument("--lane", type=int, default=0, help="where its windows go, beside others")
+    ap.add_argument("--again", action="store_true",
+                    help="once flying, back to the main menu and in again in the same game")
     return run(ap.parse_args())
 
 

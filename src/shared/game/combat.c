@@ -85,9 +85,8 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
 
 /* --- Charge / Cooldown ticks --- */
 
-void bc_combat_charge_tick(bc_ship_state_t *ship,
-                           const bc_ship_class_t *cls,
-                           f32 power_level, f32 dt)
+static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         f32 power_level, f32 dt, f32 phaser_factor)
 {
     if (!ship->alive || dt <= 0.0f) return;
 
@@ -103,8 +102,8 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
         if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
-                       power_level * bc_ship_power_to(ship, cls, i) *
-                       BC_RECHARGE_FACTOR;
+                       power_level * bc_ship_power_to(ship, cls, i);
+            if (strcmp(ss->type, "phaser") == 0) rate *= phaser_factor;
             ship->phaser_charge[bank_idx] += rate * dt;
             if (ship->phaser_charge[bank_idx] > ss->max_charge) {
                 ship->phaser_charge[bank_idx] = ss->max_charge;
@@ -112,6 +111,20 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
         }
         bank_idx++;
     }
+}
+
+void bc_combat_charge_tick(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR);
+}
+
+void bc_combat_charge_own_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, 1.0f);
 }
 
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
@@ -576,7 +589,7 @@ static f32 lose_health(f32 *hp, f32 damage)
 
 /* A ship is lost with its hull or its first critical system. Its weapon groups
  * go with it: that is why stock showed all of them at zero after every kill. */
-static void check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
+void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
@@ -709,7 +722,7 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 hull_hp = target->hull_hp;
     left += lose_health(&hull_hp, damage);
     bc_ship_set_hull_hp(target, cls, hull_hp);
-    check_lost(target, cls);
+    bc_combat_check_lost(target, cls);
     return left;
 }
 
@@ -724,7 +737,7 @@ bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (!open || hull <= 0.0f || !ship->alive) return false;
 
     bc_ship_set_hull_hp(ship, cls, ship->hull_hp - hull);
-    check_lost(ship, cls);
+    bc_combat_check_lost(ship, cls);
     return true;
 }
 
@@ -816,14 +829,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 damage = shot->damage, radius = shot->damage_radius;
     if (!target->alive || damage <= 0.0f) return false;
 
-    bc_strike_t strike;
-    if (shot->past_shields) {
-        strike = bc_hull_trace(cls, world_to_ship(target, bc_vec3_sub(shot->from, target->pos)),
-                               world_to_ship(target, bc_vec3_sub(shot->to, target->pos)), &at)
-               ? BC_STRIKE_HULL : BC_STRIKE_NONE;
-    } else {
-        strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
-    }
+    bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    /* Gone past the shields, it is a hull hit at the point the beam ends: where it
+     * meets the bubble, out in front of the hull, as a rule near no system; on the
+     * hull itself where the facing is down or the beam starts inside the bubble. */
+    if (shot->past_shields && strike == BC_STRIKE_SHIELD) strike = BC_STRIKE_HULL;
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;

@@ -232,7 +232,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_addr_t from;
 
     bool ready = false;
-    for (int attempt = 0; attempt < 80; attempt++) {
+    for (int attempt = 0; attempt < 300; attempt++) {
         bc_socket_send(&probe, &srv_addr, query, sizeof(query) - 1);
 #ifdef _WIN32
         Sleep(100);
@@ -245,7 +245,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_socket_close(&probe);
 
     if (!ready) {
-        fprintf(stderr, "  HARNESS: server didn't respond to probe in 8s\n");
+        fprintf(stderr, "  HARNESS: server didn't respond to probe in 30s\n");
         test_server_stop(srv);
         return false;
     }
@@ -302,8 +302,8 @@ typedef struct {
     int          seen_count; /* Total recorded; ring index is count % window */
     int          dup_count;  /* Retransmitted reliables ignored */
     /* Players the server has introduced, by wire slot (type 0x00 messages) */
-    char         known[16][32];
-    char         first_known[16][32];    /* the name it was first told */
+    char         known[16][34];
+    char         first_known[16][34];    /* the name it was first told */
     int          introductions[16];
     int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
@@ -312,7 +312,7 @@ typedef struct {
     int          strangers;  /* 0x17 joins naming a player not yet introduced */
     bool         skip_game_acks, skip_identity_acks;
     int          boot_reason;      /* sent away: the reason, else 0 */
-    char         name[32];
+    char         name[34];
     u8           recv_buf[2048];
     int          recv_len;
     bool         connected;
@@ -388,10 +388,10 @@ static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
     int n = 0;
     if (len < 10 || p[3] >= 16) return;
     c->introductions[p[3]]++;
-    for (int i = 8; i + 1 < len && p[i] != 0 && n < 31; i += 2)
+    for (int i = 8; i + 1 < len && p[i] != 0 && n < 33; i += 2)
         c->known[p[3]][n++] = (char)p[i];
     c->known[p[3]][n] = '\0';
-    if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 32);
+    if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 34);
 }
 
 /* Internal: record an incoming reliable seq. Returns false if already seen. */
@@ -508,6 +508,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                                          tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
+    c->sock.fd = -1;            /* 0 would be somebody else's to close */
     c->on_msg = on_msg;
     c->on_msg_ctx = ctx;
     c->slot = slot;

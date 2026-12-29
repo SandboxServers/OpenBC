@@ -36,26 +36,29 @@ jobs:
     condition: eq(variables['Agent.OS'], 'Windows_NT')
     displayName: 'Install MSYS2 toolchain'
 
-  # Linux / macOS: build and test
-  - script: make all && make test
+  # Linux / macOS
+  - script: make -j4 all tests
     condition: ne(variables['Agent.OS'], 'Windows_NT')
-    displayName: 'Build and test'
+    displayName: 'Build'
 
-  # Windows: build and test inside MSYS2 MINGW32 shell
+  # Windows: build inside MSYS2 MINGW32 shell
   - script: |
       set MSYSTEM=MINGW32
-      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make all PLATFORM=Windows CC=gcc && make test PLATFORM=Windows CC=gcc"
+      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make -j4 all tests PLATFORM=Windows CC=gcc"
     condition: eq(variables['Agent.OS'], 'Windows_NT')
-    displayName: 'Build and test (MSYS2)'
+    displayName: 'Build (MSYS2)'
 
-  # The board needs only Python itself, on every system
-  - script: python3 -B tests/test_mission_control.py
+  # The tests mostly wait for the game's clock, so they run side by side. The board
+  # needs only Python itself, on every system.
+  - script: python3 -B tools/run_tests.py --also "python3 -B tests/test_mission_control.py"
     condition: and(succeeded(), ne(variables['Agent.OS'], 'Windows_NT'))
-    displayName: 'Test mission control'
+    displayName: 'Test'
 
-  - script: python -B tests/test_mission_control.py
+  - script: |
+      set PATH=C:\msys64\mingw32\bin;%PATH%
+      python -B tools/run_tests.py --also "python -B tests/test_mission_control.py"
     condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
-    displayName: 'Test mission control (Windows)'
+    displayName: 'Test (Windows)'
 
   # Stage binaries for publishing
   - task: CopyFiles@2

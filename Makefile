@@ -63,10 +63,10 @@ MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_tel.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_tel.c \
                 $(MODULE_LOADER_SRC)
 
-BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c
+BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
 BOT_SRC      := src/bot/main.c $(BOT_LIB_SRC)
 REPLAY_SRC   := src/bot/replay.c src/bot/bot_client.c
 
@@ -136,7 +136,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test test-lab server client bot check-client-config
+.PHONY: all clean test tests test-fast test-lab server client bot check-client-config
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -219,6 +219,12 @@ test: $(TEST_BIN)
 	echo "=== $$pass passed, $$fail failed ===";\
 	[ $$fail -eq 0 ]
 
+# The same side by side, in a minute or two instead of ten
+tests: $(TEST_BIN)
+
+test-fast: tests
+	$(PYTHON) -B tools/run_tests.py --build $(BUILD)
+
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
@@ -260,6 +266,9 @@ $(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE): $(BU
 $(BUILD)/tests/test_%$(EXE): tests/test_%.c $(LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
+
+# A changed test header builds the tests again (the recipes leave the headers out).
+$(TEST_BIN): $(wildcard tests/*.h)
 
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)
