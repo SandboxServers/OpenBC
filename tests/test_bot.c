@@ -507,6 +507,32 @@ TEST(orders_name_players_with_spaces)
     ASSERT(!bot_parse_order("", "Bot", &did, whom));
 }
 
+/* A ship that another has been put into gets out again, engines and all. */
+TEST(a_ship_inside_another_gets_out)
+{
+    ASSERT(load_ships());
+    static bot_ship_t s;
+    s = *galaxy_at(0.0f, 0.0f, 0.0f);
+    s.behavior = BOT_IDLE;
+    bot_obstacle_t it = { 0 };
+    it.pos = (bc_vec3_t){ 0.0f, 3.0f, 0.0f };
+    it.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+    it.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    it.cls = s.cls;
+    it.mass = s.cls->mass;
+    it.size = s.cls->radius;
+    it.radius = bot_hull_reach(s.cls);
+    bool touching = false;
+    int met = 0;
+    for (int i = 0; i < 600; i++) {             /* half a minute */
+        bot_impact_t hit;
+        bot_ship_fly(&s, NULL, 0.05f);
+        if (bot_ship_bump(&s, &it, &touching, 0.05f, &hit)) met = i;
+    }
+    ASSERT(!touching);
+    ASSERT(met < 300);
+}
+
 /* Too close to turn towards at full speed. */
 TEST(ramming_something_alongside_does_not_circle_it)
 {
@@ -1548,23 +1574,22 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2500);
     CHECK(health(bot_ship) == 255);
 
-    /* Rammed once: hurt, still there. */
-    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
-    pump(2500);
-    CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
-    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
-
-    /* Takes orders from chat. Setting off scrapes it along Ann, which it reports
-     * itself: it is hurt though Ann says nothing. */
+    /* Takes orders from chat, first, while it surely has engines: a ram can take them
+     * all, and then it rightly stays where it is. Setting off scrapes it along Ann,
+     * which it reports itself: it is hurt though Ann says nothing. */
     {
         CHECK(ann_flies(ann_ship, bot_ship, 0.0f, 7.0f, 0.0f)); /* ahead of it */
         pump(2500);                 /* until the server's copy of the ship is there */
         int was = health_points(bot_ship, NULL);
         u8 msg[64];
         f32 x = rc_find_ship(&g_world, bot_ship)->pos[0];
+        f32 y = rc_find_ship(&g_world, bot_ship)->pos[1];
         int len = bc_build_chat(msg, sizeof(msg), 2, false, "circle");
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
-        WITHIN(5000, fabsf(rc_find_ship(&g_world, bot_ship)->pos[0] - x) > 1.0f);
+        /* Away from where it stood, whichever way: bouncing off Ann can turn it
+         * back across its own line. */
+        WITHIN(5000, hypotf(rc_find_ship(&g_world, bot_ship)->pos[0] - x,
+                            rc_find_ship(&g_world, bot_ship)->pos[1] - y) > 1.0f);
         WITHIN(2000, health_points(bot_ship, NULL) < was);
     }
 
@@ -1575,6 +1600,12 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
         pump(300);
     }
+
+    /* Rammed once: hurt, still there. */
+    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
+    pump(2500);
+    CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
+    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
 
     /* Rammed to death: both ships go. It takes a few runs, each with time for the
      * server's copy of Ann's ship to fly it. */
@@ -2029,6 +2060,7 @@ TEST_MAIN_BEGIN()
     RUN(ramming_something_alongside_does_not_circle_it);
     RUN(attackers_keep_clear_of_all_ships);
     RUN(orders_name_players_with_spaces);
+    RUN(a_ship_inside_another_gets_out);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
