@@ -3,6 +3,7 @@
 #include "test_harness.h"
 #include "openbc/access.h"
 #include "openbc/handshake.h"
+#include "openbc/gamespy.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/game_builders.h"
@@ -701,6 +702,36 @@ done:
     close_server();
 }
 
+/* Whether nobody on this machine holds the LAN query port. */
+static bool lan_port_free(void)
+{
+    bc_socket_t s;
+    if (!bc_socket_open_at(&s, htonl(0x7F000001), BC_GAMESPY_QUERY_PORT))
+        return false;
+    bc_socket_close(&s);
+    return true;
+}
+
+/* A server told --no-lan leaves port 6500 to another. Says nothing where some other
+ * program already has the port. */
+TEST(no_lan_leaves_the_query_port_alone)
+{
+    bc_test_server_t srv;
+    memset(&srv, 0, sizeof(srv));
+    CHECK(bc_net_init());
+    if (!lan_port_free()) {
+        printf("(port %d is taken, not tried) ", BC_GAMESPY_QUERY_PORT);
+        goto done;
+    }
+    g_test_server_args[0] = "--no-lan";
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(lan_port_free());
+done:
+    g_test_server_args[0] = NULL;
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
@@ -716,6 +747,7 @@ TEST_MAIN_BEGIN()
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);
     RUN(silent_player_is_dropped_after_45_seconds);
+    RUN(no_lan_leaves_the_query_port_alone);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);
 #endif
