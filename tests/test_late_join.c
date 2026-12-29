@@ -169,6 +169,32 @@ TEST(a_message_held_up_before_it_leaves_is_sent_once)
     bc_reliable_clear(q);
 }
 
+/* A message that finds the packet full flushes it and waits for the next one: it has
+ * not been sent, and neither has a part of a long one that is still to go. */
+TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
+{
+    one_ship();
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_outbox_init(&g_peers.peers[2].outbox);
+    u8 payload[600] = { 0x2C };
+    for (int i = 0; i < 3; i++) ASSERT(bc_queue_reliable(2, payload, 200));
+    ASSERT_EQ_INT(q->count, 3);
+    ASSERT(!q->first->unsent && !q->first->next->unsent);
+    ASSERT(q->last->unsent);
+    bc_flush_peer(2);
+    ASSERT(!q->last->unsent);
+
+    bc_reliable_clear(q);
+    ASSERT(bc_queue_reliable(2, payload, 600));          /* two parts */
+    ASSERT_EQ_INT(q->count, 2);
+    ASSERT(!q->first->unsent);
+    ASSERT(q->last->unsent);
+    bc_flush_peer(2);
+    ASSERT(!q->last->unsent);
+    bc_reliable_clear(q);
+}
+
 static int told_of(int slot, u8 opcode);
 
 /* A full queue holds up only its own player, who gets each event once. */
@@ -2601,6 +2627,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
     RUN(a_message_held_up_before_it_leaves_is_sent_once);
+    RUN(what_a_full_packet_leaves_behind_is_not_taken_for_sent);
     RUN(a_burnt_out_wrecks_repairs_wait_for_room);
     RUN(a_second_loss_keeps_the_owed_removal);
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);
