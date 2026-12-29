@@ -1,0 +1,99 @@
+# Mission control
+
+One page to watch the whole development effort and to act on it: the Claude sessions, the
+test flights and their queue, the machines, the campaigns, the build lanes, the branches and
+pull requests, how close we are to the original, and the decisions that wait. Python standard
+library only. Why it looks as it does: [DESIGN.md](DESIGN.md).
+
+    python tools/mission_control passcode --write FILE   # a new passcode (signs everybody out)
+    python tools/mission_control serve [--port N]        # http://127.0.0.1:8791/
+    python tools/mission_control once                    # read everything once, print it
+
+On Windows, start it with `pythonw.exe -B tools/mission_control serve` if the firewall lets
+`pythonw` reach the home network; its messages then go to `server.log` in the state folder.
+
+## Configuration
+
+`~/.openbc/mission-control.json` (or `OPENBC_MISSION_CONFIG`). It is outside the repository;
+addresses and names belong in it, never in the code. Everything has a default.
+
+| key | what | default |
+|---|---|---|
+| `trees` | the folder of the worktrees | beside this checkout |
+| `shared` | the sessions' shared folder | `TREES/OBC-wt-lab/build-win/shared` |
+| `farm` | the scheduler's folder | none: no machines shown |
+| `farm_tools` | the `tools/farm` that starts and stops campaign sessions | none: that action is refused |
+| `state` | passcode, sign-ins, history, action log | `~/.openbc/mission-control` |
+| `port` | | 8791 |
+| `networks` | networks that may watch besides this PC, as `192.168.1.0/24` | none |
+| `campaign_hosts` | `{machine: [ssh name or null, results folder]}`: the campaign scoreboard | none: no scoreboard |
+| `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
+| `disks` | disks whose free room is shown | the worktrees' disk |
+| `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
+| `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
+| `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
+
+## What it reads
+
+The sessions' own files under `~/.claude` (read only), the running processes, the shared
+folder (slot files, build lanes, campaign, `decisions.md`, `status/<stream>.md`), the
+recordings' `console.txt`, the scheduler's `status.json`, `git` and `gh pr list`, and
+`docs/validation/checks.csv` from the newest pull-request branch. Every source is read on its
+own clock; each panel says how old its numbers are, and a source that fails or grows old is
+an alarm.
+
+## Builds
+
+The Builds view shows main's GitHub results, the open pull requests, the checks run on this PC and
+which build of our server each machine and flight used. A check on this PC is known only from the
+output of `check.sh` as a session saw it (its `CHECK GOOD` or `CHECK NOT GOOD` line); a build made
+another way, or by hand in a terminal, is not listed. What the telemetry store's `builds` table
+holds is shown beside them.
+
+## Who may do what
+
+Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only
+when asked for by their own address.
+
+| | without sign-in | signed in |
+|---|---|---|
+| sessions | names, working or idle, when last active, token counts, activity | also what each does, waits for, says, reports and asks |
+| alarms | that there is one; for sessions, decisions and failing sources without its words | all |
+| decisions | their numbers | the questions, options, answers |
+| tests, machines, campaign | numbers, names of runs and machines, states | also file paths, notes and why something was paused or broke |
+| code, progress | branches, pull requests, checks, differences | the same, with folders |
+| event log | pull requests and progress | everything |
+| scheduler's report (`/fleet`) | no | yes |
+| any action | no | yes |
+
+- **Sign-in:** one passcode. The cookie is `HttpOnly` and `SameSite=Strict`, lasts 30 days, and
+  `passcode` (a new one) ends every sign-in, also on a server that runs. Five wrong passcodes from
+  one address lock it for five minutes.
+- **Another site's page** cannot act or sign in: a request needs our own `Origin` and a JSON body,
+  an action also the token of the sign-in, and a request under another host name is refused.
+- **A request sent twice** is done once: each action carries an id of its own.
+- **What this does not protect against:** it is plain HTTP. Whoever can listen on the home network
+  can read the passcode as it is typed, or the cookie and token, and then act as you. Cookies are
+  also not kept to one port: another web server on the same address would be sent ours. Keep it to
+  a network you trust, and never forward the port to the internet.
+
+## The actions
+
+A fixed list (`actions.py`); every attempt is written to `actions.log`.
+
+| action | does | through |
+|---|---|---|
+| `decision_note` | notes an answer to an open decision; the coordinator takes it over | `decisions-from-page.tsv` |
+| `slots` | fights at once on this PC, drawn or undrawn | `slots-limit*` |
+| `pairs_campaign` | stops or releases the pairs campaign | `campaign.stop` |
+| `machine_pause` | a machine takes nothing new, or works again | scheduler inbox |
+| `campaign_host` | campaign sessions on a machine on or off | `farm.py campaign` |
+| `priority`, `again`, `cancel` | a queue first or normal, a fight once more, a queue ended | scheduler inbox |
+
+Not on the list, on purpose: merging, deleting recordings, anything on a machine beyond our
+own worker, permission settings. A queue started directly with `pool.py` cannot be cancelled
+or reordered from the page.
+
+## Tests
+
+    python tests/test_mission_control.py

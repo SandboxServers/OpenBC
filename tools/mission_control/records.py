@@ -1,0 +1,118 @@
+"""How far we are: the validation tables, the differences from the original with where each
+one stands, how the closed checks grew over time, and the decisions waiting."""
+import csv
+import io
+import os
+import subprocess
+import time
+
+from .flights import read_text
+from .repo import run
+
+CLOSED = {'Matched', 'Proven', 'Excluded', 'Deviation'}
+PATH = 'docs/validation/checks.csv'
+TITLES = {'M0': 'Trust the laboratory', 'M1': 'Host compatibility', 'M2': 'World consistency',
+          'M3': 'Ship simulation', 'M4': 'Combat simulation', 'M5': 'Multiplayer completeness',
+          'M6': 'Release qualification'}
+
+
+def parse(text):
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def newest_ref(config):
+    refs = run(['git', 'for-each-ref', '--sort=-committerdate', '--count=1', '--format=%(refname:short)']
+               + ['refs/remotes/' + r for r in config.records_refs], config.repo).split()
+    return refs[0] if refs else 'origin/main'
+
+
+def count(rows):
+    out = {}
+    for r in rows:
+        m = out.setdefault(r['milestone'], {'checks': 0, 'closed': 0, 'different': 0, 'doing': 0})
+        m['checks'] += 1
+        m['closed'] += r['status'] in CLOSED
+        m['different'] += r['status'] == 'Different'
+        m['doing'] += r['status'] not in CLOSED and r['status'] != 'Open'
+    return out
+
+
+def stage(row, main_findings):
+    """Where a difference stands: seen, fixed (not flown), checked; and whether main has it."""
+    finding = (row.get('finding') or '').strip()
+    if not finding:
+        return None
+    main = main_findings.get(row['id'])
+    return {'id': row['id'], 'title': row.get('action', ''), 'stage': finding,
+            'in_main': finding != 'seen' and main == finding, 'build': row.get('build', ''),
+            'what': row.get('evidence', ''), 'issue': row.get('issue', ''), 'status': row['status']}
+
+
+_history = {}       # commit -> (time, closed, all)
+
+
+def history(config, ref, days=14):
+    """Closed checks at each commit of the records that changed them, the newest of each hour."""
+    out = {}
+    lines = run(['git', 'log', ref, '--first-parent', f'--since={days}.days', '--format=%H %ct', '--', PATH], config.repo).split('\n')
+    for line in lines:
+        if not line:
+            continue
+        commit, at = line.split()
+        hour = int(at) // 3600
+        if hour in out:
+            continue
+        if commit not in _history:
+            try:
+                rows = parse(run(['git', 'show', f'{commit}:{PATH}'], config.repo))
+                _history[commit] = (int(at), sum(r['status'] in CLOSED for r in rows), len(rows))
+            except (subprocess.CalledProcessError, KeyError):
+                _history[commit] = None
+        if _history[commit]:
+            out[hour] = _history[commit]
+    return sorted(out.values())
+
+
+def look(config):
+    ref = newest_ref(config)
+    rows = parse(run(['git', 'show', f'{ref}:{PATH}'], config.repo))
+    main = {r['id']: (r.get('finding') or '').strip()
+            for r in parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))}
+    main_rows = parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))
+    milestones = count(rows)
+    differences = [d for d in (stage(r, main) for r in rows) if d]
+    return {'ref': ref, 'at': time.time(),
+            'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
+            'closed_main': sum(r['status'] in CLOSED for r in main_rows),
+            'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
+            'differences': differences, 'history': history(config, ref),
+            'cells': [[r['id'], r['milestone'], r['status'], (r.get('finding') or '').strip(), r.get('action', '')[:120]]
+                      for r in rows]}
+
+
+def tables(text):
+    """shared/decisions.md: a heading, then a table. -> {heading: [rows]}"""
+    out, rows, head = {}, None, None
+    for line in text.splitlines():
+        if line.startswith('## '):
+            rows, head = out.setdefault(line[3:].strip().lower(), []), None
+        elif rows is not None and line.startswith('|'):
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if head is None:
+                head = [c.lower() for c in cells]
+            elif not set(''.join(cells)) <= set('-: '):
+                rows.append(dict(zip(head, cells)))
+    return out
+
+
+def decisions(config):
+    path = os.path.join(config.shared, 'decisions.md')
+    t = tables(read_text(path))
+    notes = {}
+    for line in read_text(os.path.join(config.shared, 'decisions-from-page.tsv')).splitlines():
+        cells = line.split('\t')
+        if len(cells) >= 3:
+            notes[cells[1]] = {'at': float(cells[0]), 'answer': cells[2]}
+    open_ = [dict(r, note=notes.get(r.get('id'))) for r in t.get('open', [])]
+    return {'open': open_, 'off': next((v for k, v in t.items() if k.startswith('put off')), []),
+            'answered': t.get('answered', []), 'at': os.path.getmtime(path) if os.path.exists(path) else 0}
