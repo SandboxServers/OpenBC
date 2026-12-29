@@ -94,7 +94,8 @@ class Farm(lane.SchedulerLane):
             if record["state"] == "leased":
                 record["heard"] = time.time()
         for record in self.queue.values():      # from before these were asked
-            for key, value in (("draw", False), ("tap", False), ("link", {})):
+            for key, value in (("draw", False), ("tap", False), ("link", {}),
+                               ("runner", "scene")):
                 record["job"].setdefault(key, value)
         self.machines = wire.read_json(self.path("machines.json"), {})
         for machine in self.machines.values():  # paired before newcomers were marked
@@ -434,6 +435,8 @@ class Farm(lane.SchedulerLane):
             if ident in has or record["state"] != "queued" or record.get("held") or record.get("pin") not in (None, worker) \
                     or wire.kind_of(record["job"]) not in kinds \
                     or (record.get("third") and not self.machines.get(worker, {}).get("third")) \
+                    or (record["job"]["runner"] == "check"
+                        and not self.machines.get(worker, {}).get("checks")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
                     or (record.get("grouped") not in (None, worker)
@@ -453,6 +456,14 @@ class Farm(lane.SchedulerLane):
         """(whether job may start here now, whether the machine waits for it). beside.json:
         {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
         a drawn one, and beside one of a scene, as that machine has shown it can."""
+        def one_port(mark):     # its master server, or the LAN search, has one a machine
+            return "join" if mark.startswith("join ") else \
+                mark if mark == "host defaults" else None
+        if job["runner"] == "check" and one_port(job["mark"]) and any(
+                r["state"] == "leased" and r["worker"] == worker
+                and one_port(r["job"]["mark"]) == one_port(job["mark"])
+                for r in self.queue.values()):
+            return False, False
         limits = wire.read_json(self.path("beside.json"), {}).get(worker)
         if not limits:
             return True, False
@@ -472,6 +483,7 @@ class Farm(lane.SchedulerLane):
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
             machine["third"] = said.get("third") is True     # it can seat a third client
+            machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             # What it flies and what it has flown and not yet handed over.
             running = [str(x) for x in said.get("running", [])][:1000]
