@@ -1492,7 +1492,7 @@ class Designs(unittest.TestCase):
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
         script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const silentFarm = ', 'const kindLines = ')]
-        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function capPanel(')]
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
             const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
@@ -1508,6 +1508,23 @@ class Designs(unittest.TestCase):
         said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
         self.assertEqual([x.strip() for x in said.strip().split('\n')],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19'])
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_fights_that_cannot_start_are_told_by_cause(self):
+        text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const det = ')]
+        script += [text[text.index('const STUCK = '):].split('\n}\n')[0] + '\n}', r"""
+            const show = (...list) => console.log(stuckLines(list.map(([owner, why, jobs]) => ({owner, why, jobs}))).replace(/<[^>]+>/g, '|').replace(/[|]+/g, '|'));
+            const gone = 'only this-pc could take it: not heard from, or paused';
+            show(['a', gone, 8], ['b', gone, 3], ['a', 'waits: ram is not proven undrawn', 9], ['b', 'no machine takes it: x', 2], ['b', 'for y, which has not joined', 1]);
+            show(['a', '<i>held</i>', 1]);
+            show();"""]
+        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout.split('\n')
+        self.assertIn("|23 waiting fights can't start right now|9| waiting for proof", said[0])
+        self.assertIn('|11| waiting for a machine that is paused or silent|3| no machine takes them as things are|', said[0])
+        self.assertIn('not heard from, or paused: 8 of a, 3 of b|', said[0])
+        self.assertIn("|1 waiting fight can't start right now|1| held back|&lt;i&gt;held", said[1])
+        self.assertEqual(said[2], '')
 
     def test_no_added_view_can_take_a_place_of_the_page(self):
         text = flights.read_text(web.__file__)
@@ -1644,9 +1661,11 @@ class Public(unittest.TestCase):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
         snap = copy.deepcopy(self.SNAP)
         snap['farm']['queued_by'] = {'a.b@c.org': {'x': 1}}
+        snap['farm']['stuck'] = [{'owner': 'a.b@c.org', 'why': 'held', 'jobs': 1}]
         snap['builds'] = {'machines': {'a.b@c.org': {'now': []}, 'd.e@f.org': {'now': ['C:\\Users\\x']}, '(an address)': {'now': [7]}, 3: 4, 'C:\\Users\\x\\y': 1}}
         got = public.outside(snap, [])
         self.assertNotIn('queued_by', got['farm'])
+        self.assertNotIn('stuck', got['farm'])
         self.assertEqual(got['builds']['machines'], {'(an address) 2': {'now': []}, '(an address) 3': {'now': ['(a path)']}, '(an address)': {'now': [7]}, 3: 4, '(a path)': 1})
         self.assertNotRegex(json.dumps(got), r'@|Users')
 
