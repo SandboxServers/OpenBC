@@ -314,6 +314,23 @@ class Door(unittest.TestCase):
         auth.Auth(self.dir).set_code()              # as "passcode" does, in another process
         self.assertIsNone(self.door.check(cookie))
 
+    def test_a_sign_in_under_way_does_not_undo_a_new_passcode(self):
+        cookie, _ = self.sign_in()
+        real = auth.digest
+
+        def slow(code, salt):               # the passcode is changed while this one is checked
+            auth.digest = real
+            auth.Auth(self.dir).set_code()
+            return real(code, salt)
+        auth.digest = slow
+        try:
+            late, _ = self.door.sign_in(self.code, '203.0.113.7')
+        finally:
+            auth.digest = real
+        self.assertIsNone(self.door.check(cookie))
+        self.assertIsNone(self.door.check(f'{auth.COOKIE}={late}'))
+        self.assertIsNone(auth.Auth(self.dir).check(cookie))
+
     def test_who_is_let_in(self):
         def allowed(here, client, host):
             class Request:

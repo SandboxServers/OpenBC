@@ -49,6 +49,14 @@ class Auth:
             self.save()
         return code
 
+    def kept_code(self):
+        """The passcode's salt and hash as they stand now, None if there is none."""
+        try:
+            with open(self.code_path, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
     def has_code(self):
         return os.path.exists(self.code_path)
 
@@ -70,29 +78,31 @@ class Auth:
             self.reload()
             if self.locked(who):
                 return None
-            try:
-                with open(self.code_path, encoding='utf-8') as f:
-                    kept = json.load(f)
-            except (OSError, ValueError):
+            kept = self.kept_code()
+            if kept is None:
                 return None
             if not hmac.compare_digest(digest(str(code).strip(), kept['salt']), kept['hash']):
                 self.fails.setdefault(who, []).append(time.time())
                 return None
             cookie, token = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
             self.signed[hashlib.sha256(cookie.encode()).hexdigest()] = {
-                'token': token, 'until': time.time() + DAYS * 86400, 'who': who, 'label': label[:80]}
+                'of': kept['salt'], 'token': token, 'until': time.time() + DAYS * 86400, 'who': who, 'label': label[:80]}
             self.save()
             return cookie, token
 
     def check(self, cookie_header):
-        """The sign-in of a request's Cookie header, or None."""
+        """The sign-in of a request's Cookie header, or None. It holds only for the passcode it
+        was made with: one under way while that is changed may still write the old list back."""
         with self.lock:
             self.reload()
+        kept = self.kept_code()
+        if kept is None:
+            return None
         for part in (cookie_header or '').split(';'):
             name, _, value = part.strip().partition('=')
             if name == COOKIE and value:
                 s = self.signed.get(hashlib.sha256(value.encode()).hexdigest())
-                if s and s['until'] > time.time():
+                if s and s['until'] > time.time() and s.get('of') == kept['salt']:
                     return s
         return None
 

@@ -3,6 +3,7 @@
  * The rules are read from the rebuilt game. The places of the asteroids of Multi1 are
  * checked against where ships hit them in a recording of a stock server. */
 
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/buffer.h"
@@ -19,7 +20,7 @@
 #include <string.h>
 
 #define DATA     "data/vanilla-1.1"
-#define PORT     29850
+#define PORT     test_part_port(29850)
 #define MANIFEST "tests/fixtures/manifest.json"
 #define GAME_DIR "tests/fixtures/"
 #define MAPS     9

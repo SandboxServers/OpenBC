@@ -1672,6 +1672,13 @@ def test_campaign_port_is_the_fights_table():
         who.ports = {92: 22690}             # seat 92's own port is the lane's first
         assert who.campaign_port() == 22691 == who.ports["campaign"]
         assert who.take_port(91) != 22691
+        who.ports = {n: 22690 + n for n in range(10)}       # all the fights'
+        try:
+            assert not who.campaign_port()
+        except OSError as error:
+            assert "no port" in str(error) and "campaign" not in who.ports
+        else:
+            raise AssertionError("a port of the fights' was given away")
 
 
 def test_report_per_try():
@@ -1685,6 +1692,9 @@ def test_report_per_try():
                                        "worker": "box", "folders": folders}}, 0)
         assert [(r["rc"], r["ended"], r["seconds"]) for r in rows] == \
             [(1, 100, 40), (0, 200, 50), ("not known", "not known", None)], rows
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 150)
+        assert [r["ended"] for r in rows] == [200, "not known"], rows
         who = worker.Worker.__new__(worker.Worker)
         who.folder = tmp
         out = os.path.join(tmp, "try1")

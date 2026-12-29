@@ -31,6 +31,10 @@ def values(folder):
 
 
 def judge(client, bot):
+    same = group.twice([*client, *bot])
+    if same:
+        return group.NO_COMPARISON, ["NO COMPARISON: one recording given twice: "
+                                     + " and ".join(same)]
     groups = [[values(f) for f in folders] for folders in (client, bot)]
     every = groups[0] + groups[1]
     for key in ("scene", "server", "pilot", "helper", "client_scripts", "client_build",
