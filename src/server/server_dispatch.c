@@ -163,6 +163,23 @@ int find_peer_by_object(i32 object_id)
     return peer_slot;
 }
 
+/* A lost ship while it burns down. */
+static bool is_wreck(const bc_peer_t *p)
+{
+    return !p->has_ship && p->ship.dying_time > 0.0f;
+}
+
+/* Whose ship something has hit: one in play, or a wreck still burning. -1 if neither. */
+static int find_hit_ship(i32 object_id)
+{
+    int slot = find_peer_by_object(object_id);
+    if (slot >= 0) return slot;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (is_wreck(&g_peers.peers[i]) && g_peers.peers[i].ship.object_id == object_id)
+            return i;
+    return -1;
+}
+
 f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const bc_ship_class_t *cls,
                           const char *child_type)
@@ -1246,7 +1263,10 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive || damage <= 0.0f) return 0.0f;
+    /* A burning ship is still hit, and only that: no points, events or second death. */
+    bool wreck = is_wreck(target);
+    if ((!wreck && (!target->has_ship || !target->ship.alive)) || damage <= 0.0f)
+        return 0.0f;
 
     const bc_ship_class_t *shooter_cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
@@ -1322,6 +1342,8 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
                   "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
                   damage, hits.facing, hits.hull);
+    if (wreck) return hits.flies_on;
+
     /* Whose torpedo comes in just after they rejoined has no ship yet. */
     if (!gone_number)
         record_damage_ledger(shooter_slot, target_slot,
@@ -1693,7 +1715,7 @@ f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
                    void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(ship_id);
+    int slot = find_hit_ship(ship_id);
     if (slot < 0) return 0.0f;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
 
@@ -1766,7 +1788,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        if (i == shooter_slot || !p->has_ship || !p->ship.alive) continue;
+        if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, p->class_index);
         if (!cls) continue;
@@ -1816,7 +1838,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
     if (!cls) return false;
-    bool wreck = !victim->has_ship && victim->ship.dying_time > 0.0f;
+    bool wreck = is_wreck(victim);
     if (!wreck && (!victim->has_ship || !victim->ship.alive)) return false;
     if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
@@ -1943,13 +1965,9 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     }
     if (!sender_is_target) return "ignored: the other ship reports this one";
 
-    int target_slot = find_peer_by_object(cev->target_object_id);
+    int target_slot = find_hit_ship(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
                     ? find_peer_by_object(cev->source_object_id) : -1;
-    /* The sender's own wreck goes on colliding while it burns. */
-    if (target_slot < 0 && !peer->has_ship && peer->ship.dying_time > 0.0f &&
-        peer->ship.object_id == cev->target_object_id)
-        target_slot = peer_slot;
     if (target_slot < 0) return "ignored: unknown ship";
 
     const bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
