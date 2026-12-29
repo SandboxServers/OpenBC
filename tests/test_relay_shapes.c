@@ -244,6 +244,34 @@ TEST(a_torpedo_slot_past_an_empty_one_can_be_loaded)
     }
 }
 
+/* The game tells of a torpedo group as of any other when a mod's ship has no tube in it. */
+TEST(a_group_without_weapons_is_told_of_like_any_other)
+{
+    static bc_ship_class_t mod;
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    mod = *bc_registry_find_ship(&g_data, 5);
+    bc_ss_entry_t *tubes = NULL;
+    for (int i = 0; i < mod.ser_list.count; i++) {
+        bc_ss_entry_t *e = &mod.ser_list.entries[i];
+        if (e->child_count > 0 && e->child_hp_index[0] < mod.subsystem_count &&
+            strcmp(mod.subsystems[e->child_hp_index[0]].type, "torpedo_tube") == 0) tubes = e;
+    }
+    ASSERT(tubes != NULL);
+    int had = tubes->child_count;
+
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, &mod, 0, 0x3FFFFFFF, 0, 0);
+    u8 state[256];
+    int whole = bc_ship_build_spawn_health(&ship, &mod, state, (int)sizeof(state));
+    tubes->child_count = 0;
+    snprintf(tubes->weapons, sizeof(tubes->weapons), "torpedo_tube");
+    int len = bc_ship_build_spawn_health(&ship, &mod, state, (int)sizeof(state));
+    ASSERT_EQ_INT(len, whole - had);            /* a byte for each tube, no more */
+    ASSERT(bc_ship_spawn_state_is_sound(&mod, state, len));
+    tubes->weapons[0] = '\0';
+    ASSERT(!bc_ship_spawn_state_is_sound(&mod, state, len));
+}
+
 TEST(a_ship_of_no_length_is_not_built)
 {
     u8 msg[64], blob[8] = { 0 };
@@ -547,6 +575,7 @@ TEST_MAIN_BEGIN()
     RUN(the_ships_original_clients_made_are_sound);
     RUN(a_setting_in_a_ships_systems_has_a_range);
     RUN(a_torpedo_slot_past_an_empty_one_can_be_loaded);
+    RUN(a_group_without_weapons_is_told_of_like_any_other);
     RUN(a_ship_of_no_length_is_not_built);
     RUN(chat_and_a_team_choice_must_be_complete);
     RUN(a_torpedo_type_no_ship_has_reaches_nobody);

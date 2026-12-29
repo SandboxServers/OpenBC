@@ -99,6 +99,7 @@ typedef struct {
     u8  power_mode;                           /* BC_POWER_MODE_* (0=main-first default) */
     u8  part;                                 /* object ID minus the ship's; 0 = not known */
     u8  child_part[BC_SS_MAX_CHILDREN];
+    char weapons[16];                         /* what a group without weapons is for, else "" */
 } bc_ss_entry_t;
 
 /* Complete serialization list for a ship class. Determines wire format order

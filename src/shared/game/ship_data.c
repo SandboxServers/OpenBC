@@ -509,6 +509,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
         e->max_condition = parent_max;
         e->normal_power = normal_power;
         e->power_mode = power_mode;
+        copy_str(e->weapons, sizeof(e->weapons), json_get(entry_obj, "weapons"));
         e->part = parse_part(ship, entry_obj, part_used);
 
         if (format == BC_SS_FORMAT_POWER)

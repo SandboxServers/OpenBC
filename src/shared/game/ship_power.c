@@ -24,7 +24,7 @@ static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e
     const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
     if (!part && e->child_count > 0)
         part = bc_ship_own_part(cls, e->child_hp_index[0]);
-    return part ? part->type : "";
+    return part ? part->type : e->weapons;
 }
 
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
