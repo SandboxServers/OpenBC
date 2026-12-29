@@ -87,6 +87,25 @@ def plan(judge, renew, shared):
             for j in sorted(jobs.values(), key=lambda j: (-len(j['checks']), j['scene']))]
 
 
+def extra(judge, jobs, words, shared):
+    """Adds scenes asked for by name to the jobs: NAME[:OURS[:ORIGINALS]]. With ORIGINALS
+    that many are flown anew and none on disk is relied on."""
+    by = {job['scene']: job for job in jobs}
+    for word in words:
+        name, ours, fresh = (word.split(':') + ['', ''])[:3]
+        if name not in scenes.SCENES:
+            raise ValueError(f'no scene {name!r}')
+        job = by.get(name)
+        if not job:
+            job = plan(judge, [{'scene': scenes.name_of(name, scenes.SCENES[name][-1]), 'checks': []}], shared)[0]
+            jobs.append(job)
+            by[name] = job
+        job['ours'] = max(job['ours'], int(ours or 0))
+        if fresh:
+            job.update(originals=int(fresh), references=[], **{'fly with': {}})
+    return jobs
+
+
 def read_table(path):
     try:
         with open(path, encoding='utf-8', newline='') as f:
@@ -114,7 +133,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare):
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
         plan_ = json.load(f)
-    done = {row['ours'] for row in read_table(table)}
+    # a run that could not be judged is looked at again: more originals may have been flown since.
+    # Its old line stays; only MATCHED and DIFFERENT count.
+    done = {row['ours'] for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     for top, _, files in os.walk(folder):
         if 'run.json' in files:

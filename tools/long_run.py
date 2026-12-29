@@ -66,6 +66,9 @@ HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "errors", "kinds")
 SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
+APART = 10              # seconds between first joins: at once, the original's server can stand still
+RETURN = 20             # seconds at least before anybody is back from the same address: within
+                        # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
 SPECIES = 15            # ships an original client can take: not the freighter, the 16th
 # What has a power slider; a ship that lacks one says so and nothing happens.
@@ -203,8 +206,9 @@ class Original:
             os.environ.pop("OPENBC_NO_DRAW", None)
             os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
             orders["bare"] = 1
-        self.game = stock_lab.dedi(
-            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"), **orders)
+        launcher = None if getattr(a, "no_launcher", False) \
+            else os.path.join(a.bin, "openbc-play.exe")
+        self.game = stock_lab.dedi(a.original, path("server.log"), launcher, **orders)
         self.game.together = [self.game]
         try:
             self.game.__enter__()
@@ -268,10 +272,17 @@ class Watcher:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         os.environ["OPENBC_GAME_ADDRESS"] = address
         stock_lab.MINIMIZE = True
-        self.game = stock_lab.client(
-            lab or a.watch, path(f"{name.lower()}{number if number > 1 else ''}.log"),
-            os.path.join(a.bin, "openbc-play.exe"), name=name, copy=copy,
-            ship=3, at=at, do="hold")
+        log = path(f"{name.lower()}{number if number > 1 else ''}.log")
+        launcher = os.path.join(a.bin, "openbc-play.exe")
+        if getattr(a, "menus", False):
+            # From the main menu, as a player: each connect has its own number then, while
+            # every -Client start sends the same one.
+            os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
+            self.game = stock_lab.StockGame(os.path.join(lab or a.watch, copy), ["-Name", name],
+                                            log, launcher, join="1", ship=3, at=at, do="hold")
+        else:
+            self.game = stock_lab.client(lab or a.watch, log, launcher, name=name, copy=copy,
+                                         ship=3, at=at, do="hold")
         self.game.together = [self.game]
         self.game.__enter__()
         try:
@@ -364,6 +375,11 @@ def parser():
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
+    ap.add_argument("--apart", type=float, default=APART,
+                    help="seconds between the captains' first joins; 0: all at once, not on "
+                         "the original")
+    ap.add_argument("--quick-returns", action="store_true",
+                    help="players are back within seconds; not on the original")
     ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
                     help="of free disk, below which the run stops")
     return ap
@@ -414,10 +430,12 @@ def run(a):
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
     seats = [None] * captains       # (process, output, when its line is cut, stay)
-    due = [time.time() + 1 + 2 * i for i in range(captains)]
+    due = [time.time() + 1 + a.apart * i for i in range(captains)]
     stays = [0] * captains
     lives = {}                      # seat -> the tracks of its stays, on the original
     watcher, watchers = None, 1
+    watcher_due = quiet_due = 0.0       # when a lost one comes back
+    soon = 0 if a.quick_returns else RETURN
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
     think_at = 0.0          # and when it gets its next order
@@ -506,7 +524,7 @@ def run(a):
             if a.original:
                 server.watcher = watcher
             start = hour_start = time.time()
-            due = [start + 30 + 2 * i for i in range(captains)]
+            due = [start + 30 + a.apart * i for i in range(captains)]
             second_at = start + 15
         while time.time() - start < a.hours * 3600:
             now = time.time()
@@ -534,7 +552,7 @@ def run(a):
                     if os.path.exists(report):
                         shutil.copy(report, path(f"second{seconds}.rpt"))
                 second.leave()
-                second, second_at = None, now + chance.uniform(*AWAY)
+                second, second_at = None, now + max(soon, chance.uniform(*AWAY))
             elif second and second.quitting is None and now >= second_at:
                 if chance.random() < CUT:
                     second.quitting = now - 60
@@ -543,7 +561,7 @@ def run(a):
                     second.quitting = now
             elif second and second.quitting is not None and now - second.quitting >= 30:
                 second.leave()                      # cut, or it would not quit
-                second, second_at = None, now + chance.uniform(*AWAY)
+                second, second_at = None, now + max(soon, chance.uniform(*AWAY))
             if second and second.quitting is None and now >= think_at:
                 second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]]
                                + ([f"Cap{SEATS}"] if quiet else []))
@@ -563,7 +581,7 @@ def run(a):
                     elif proc.poll() is not None:
                         finished(i, False)
                         tally.hour["left"] += 1
-                        seats[i], due[i] = None, now + chance.uniform(2, 20)
+                        seats[i], due[i] = None, now + soon + chance.uniform(2, 20)
                 elif now >= due[i]:
                     stays[i] += 1
                     stay = chance.randint(*a.stay)
@@ -588,6 +606,8 @@ def run(a):
             if quiet and quiet[0].poll() is not None:
                 tell(f"Cap{SEATS}", "its program ended")
                 tally.hour["left"] += 1
+                quiet, quiet_due = None, now + soon
+            elif a.quiet and not quiet and now >= quiet_due:
                 seat_quiet()
             for line in track.lines():
                 tally.track(line)
@@ -611,12 +631,15 @@ def run(a):
                     if os.path.exists(report):
                         shutil.copy(report, path(f"watcher{watchers}.rpt"))
                     watcher.leave()
-                    watcher = None
+                    watcher, watcher_due = None, now + soon
+                    if a.original:
+                        server.watcher = None
                     watchers += 1
                     tally.hour["watcher lost"] += 1
                     tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
                           f"{time.time() - start:.0f} s", flush=True)
+                if a.watch and not watcher and time.time() >= watcher_due:
                     watcher = Watcher(a, path, watchers)
                     if a.original:
                         server.watcher = watcher

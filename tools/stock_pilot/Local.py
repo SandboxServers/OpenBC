@@ -926,6 +926,9 @@ def Cells(pShip, lLow, lHigh, iZ, iPart, lFound):
     return string.join(lOut, "")
 
 
+MARGIN = 0.001             # around the box found for a ship
+
+
 def Shapes():
     global g_lShape, g_vFrom, g_vTo
     import Multiplayer.SpeciesToShip
@@ -962,6 +965,10 @@ def Shapes():
             if g_lShape[3] == RAYS:
                 g_lShape[2:4] = [iStep + 1, 0]
         elif iStep == 6:
+            # A flat face at the very edge would lie just outside the grid and be
+            # in no cell of it: the Shuttle's nose was lost so.
+            for i in range(6):
+                lBox[i] = lBox[i] + MARGIN
             Log("box", iShip, "%.4f %.4f %.4f" % (-lBox[1], -lBox[3], -lBox[5]),
                 "%.4f %.4f %.4f" % (lBox[0], lBox[2], lBox[4]))
             g_lShape[2:4] = [7, 0]

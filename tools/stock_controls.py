@@ -17,6 +17,7 @@ second client is a third copy of the game in it, client2.
 
 import argparse
 import hashlib
+import collections
 import json
 import locale
 import os
@@ -51,6 +52,13 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
     # The same announcement, but no step of these names what has to happen.
     "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
     "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
+# The same chance the other way round: Beta looks at Alpha, which is then shot at. Kept
+# back, the hits go to the hull on both servers, else the rear shield drains.
+KINDS["repairs"] = KINDS["repairqueue"] = {"do": "alert 0", "screen": "beta", "of": "Alpha",
+                                           "power": 1, "kept back": {}}
+# Fired on with its shields still down, so the same chance decides where the hits go.
+KINDS["holes"] = dict(KINDS["repairs"])
+KINDS["killtorpedo"] = KINDS["killphaser"] = dict(SHIELDS_OFF, **{"kept back": {}})
 
 
 class BotSeat:
@@ -369,8 +377,24 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
+    told = []
+
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
+        # A file data/telemetry.on among the programs has our server and bots tell telemetry
+        # into the run's folder. The programs are the same either way, for pairs.
+        if name in ("openbc-server.exe", "openbc-bot.exe") and \
+                os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
+            who = name[7:-4]
+            options = (*options, "--telemetry",
+                       "file:" + path(f"telemetry-{who}-{len(told)}.jsonl"),
+                       "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
+                       "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+                       "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
+                       # which text of the scenes this was flown by
+                       "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
+                       "--telemetry-tag", "records=%s" % RECORDS)
+            told.append(who)
         out = open(path(output or name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
@@ -475,10 +499,16 @@ def run(a):
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
     try:
         if a.server == "ours":
-            program("openbc-server.exe", "-p", str(a.port), "--no-master",
+            # The scene's "host" steps: ours reads them from a file, as a bot seat does.
+            told = any(rule["do"].startswith("host ") for rule in scene["steps"])
+            if told:
+                with open(path("host.orders"), "w", encoding="utf-8"):
+                    pass
+            process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
+                    *(["--lab-orders", path("host.orders")] if told else []),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
@@ -487,6 +517,7 @@ def run(a):
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
+            host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
@@ -531,8 +562,13 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
-            elif words[0] == "host":        # for the host's pilot; ours has none
-                answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
+            elif words[0] == "host":        # for the host's pilot, or ours' lab orders
+                if a.server != "ours":
+                    answer = dedi.act(" ".join(words[1:]))
+                else:
+                    answer = host.act(" ".join(words[1:]))
+                    if answer == "done":    # the pilot's word for it
+                        answer = rule.get("answer", "done")
             elif words[0] == "join":
                 name = words[1].lower()
                 if name == "gamma":
@@ -819,6 +855,7 @@ def sound(steps, scene):
                          and int(ship["player"]) != number(s, name))
                 if old or other:
                     ship.update(dict.fromkeys(FIELDS))
+                    ship.pop("systems", None)
     return steps
 
 
@@ -927,6 +964,8 @@ def about_field(key):
         return name, "at"
     if "shield" in what:
         return name, "shields"
+    if what.startswith("system "):
+        return name, "systems"
     return name, "hull" if what == "hull" else "gear"
 
 
@@ -1079,6 +1118,10 @@ def measured(step, side, look):
     if "hurt" in look.split():
         for key, value in health(step[side]).items():
             out[key] = ("hull" if key.endswith("hull") else "shield", value, 100.0)
+    if "hurt" in look.split():
+        for name, ship in step[side]["ships"].items():
+            for i, value in enumerate(ship.get("systems") or ()):
+                out[f"{name}'s system {i}"] = ("system", value, 100.0)
     if "scores" in look.split():
         for name, values in tally(step[side]).items():
             if "points" in name:
@@ -1133,6 +1176,26 @@ def load(folder):
     return out
 
 
+def with_systems(steps, folder):
+    """The steps with each ship's systems as each screen had them when the step was read,
+    from the pilot's rows of once a second: steps.json leaves them out."""
+    views = world_check.views_of(folder)
+    for step in steps:
+        if step.get("ended") is None:       # an older recording: no telling which row
+            continue
+        for side in [x for x in SCREENS if step.get(x) and x in views]:
+            for name, ship in step[side]["ships"].items():
+                try:
+                    number = int(ship["id"]) & 0xFFFFFFFF
+                except (TypeError, ValueError):
+                    continue
+                for sample in reversed(views[side].ships.get((number, name), ())):
+                    if sample.t <= step["ended"] and sample.systems is not None:
+                        ship["systems"] = sample.systems
+                        break
+    return steps
+
+
 def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
@@ -1167,10 +1230,20 @@ def grouped(amounts, room):
     return groups
 
 
-def grade(rules, tolerance, runs, players, names, seen_in_groups):
+# Where the original's own runs differ on a reading, the original has no one value and ours
+# is not held to one. A value at least this many of its runs showed is within its own
+# spread. One that a single run showed is undecided, "seen once on the original": it
+# neither excuses ours nor accuses it, and more runs of the original settle it. One that
+# none showed is a flag. How often each value comes is for group_judge.py, which holds
+# groups of runs against each other and may alone say MATCHED for a scene.
+SPREAD = 2
+
+
+def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
-    the ships and the evidence that is not there."""
+    the ships and the evidence that is not there. within counts, by what was read, the
+    readings on which the original's runs differ and ours is as one of them."""
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
@@ -1199,9 +1272,14 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 *known, ours = [v.get(key) for v in values]
-                line = f"{side} sees {key}: {either(known)} | {ours}"
+                line = f"{side} sees {key}: original {either(known)} | ours {ours}"
                 if any(k != known[0] for k in known):
-                    numbers[1].append("the original's own runs differ: " + line)
+                    if known.count(ours) >= SPREAD:
+                        within[key] += 1
+                    elif ours in known:
+                        numbers[1].append("seen once on the original: " + line)
+                    else:
+                        numbers[0].append("never on the original, whose runs differ: " + line)
                 elif SAME_PLACE in key and not known[0]:
                     numbers[1].append("not even on the original: " + line)
                 elif ours != known[0]:
@@ -1216,9 +1294,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                             f"{side} does not see {key} in every run")
                     continue
                 kind, ours, _ = values[-1][key]
-                known, room = [v[key][1:] for v in values[:-1]], tolerance.get(kind, 0)
+                known = [v[key][1:] for v in values[:-1]]
+                room = tolerance.get(kind, tolerance.get("hull", 0) if kind == "system" else 0)
                 amounts = [x for x, _ in known]
-                line = f"{side} sees {key}: {either(amounts)} | {ours}"
+                line = f"{side} sees {key}: original {either(amounts)} | ours {ours}"
                 # Where the scene says the original's points fall in groups, being like a
                 # run of any of them will do, once every group was seen twice.
                 groups = grouped(amounts, room) if kind in rule.get("groups", ()) else []
@@ -1227,11 +1306,14 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups):
                     seen_in_groups[key] = f"{key} in groups: " + ", ".join(
                         f"{g[0]} to {g[-1]} (original {len(g)}, ours "
                         f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
-                if not any(near(ours, x, untouched, room) for x, untouched in known):
+                alike = sum(near(ours, x, untouched, room) for x, untouched in known)
+                if not alike:
                     numbers[0].append(line)
                 elif not settled and max(amounts) - min(amounts) > room:
-                    # Like one of them, and which one it is, is by chance.
-                    numbers[1].append("the original's own runs are too far apart: " + line)
+                    if alike >= SPREAD:
+                        within[key] += 1
+                    else:
+                        numbers[1].append("seen once on the original: " + line)
         yield events, numbers, path, evidence
 
 
@@ -1359,11 +1441,11 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
-    runs = [from_starbase(sound(steps, scene), scene, folder)
+    runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
             for steps, folder in zip(runs, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
-    if kind:
+    if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
         told = [announced(steps, kind) for steps in runs]
         if told[-1] is None:
             print(f"insufficient evidence: whether '{kind['do']}' was announced on ours")
@@ -1386,9 +1468,9 @@ def compare(one, two, more=(), name=None, calibrate=False):
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    in_groups = {}
+    in_groups, within = {}, collections.Counter()
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups)):
+                                        in_groups, within)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -1396,7 +1478,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         for side in [x for x in SCREENS if rule.get("apart") and runs[-1][done].get(x)]:
             theirs, ours = (run[done][side]["scores"] for run in (runs[0], runs[-1]))
             if theirs != ours:
-                print(f"          (apart, JOIN-22) {side} sees scores: {theirs} | {ours}")
+                print(f"          (apart, JOIN-22) {side} sees scores: original {theirs} | ours {ours}")
         done += 1
         first = first or wrong and rule["do"]
         print(("DIFFERS " if wrong else "unclear " if unclear else "same    ") + rule["do"])
@@ -1421,6 +1503,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if within:
+        notes.append(f"{sum(within.values())} readings within the original's own spread")
     if any(world_check.untimed(n) for n in names):
         notes.append("older recording: what was seen is only known to cover what the "
                      "other records do")

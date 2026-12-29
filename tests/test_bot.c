@@ -147,6 +147,59 @@ static said_t a_minute(int ship, u32 seed)
     return said;
 }
 
+/* Two captains close in with volleys ready: what they do, they do for a moment. Only a
+ * torpedo alarm or a shield to save cuts it short. */
+TEST(no_manoeuvre_flips_from_tick_to_tick)
+{
+    ASSERT(load_ships());
+    int quick = 0, passes = 0, runs = 0;
+    for (u32 seed = 1; seed <= 20; seed++) {
+        static bot_ship_t s[2];
+        static bot_mind_t mind[2];
+        said_t said = { 0, 0, 0 };
+        for (int k = 0; k < 2; k++) {
+            const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+            memset(&s[k], 0, sizeof(s[k]));
+            s[k].behavior = BOT_ATTACK;
+            s[k].weapons = BOT_PHASERS | BOT_TORPEDOES;
+            bot_ship_init(&s[k], cls, 3, bc_make_ship_id(k), (u8)k, 0,
+                          (bc_vec3_t){ 0.0f, 30.0f * (f32)k, 0.0f });
+            s[k].torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+            bot_mind_init(&mind[k], seed * 2u + (u32)k, 1.0f);
+        }
+        int count[2] = { 0, 0 };
+        f32 since[2] = { 0.0f, 0.0f };
+        for (int i = 0; i < 2400; i++) {            /* two minutes */
+            for (int k = 0; k < 2; k++) {
+                const bot_ship_t *o = &s[1 - k];
+                bot_contact_t c = { 0 };
+                c.ship.object_id = o->st.object_id;
+                c.ship.cls = o->cls;
+                c.ship.pos = o->st.pos;
+                c.ship.fwd = o->st.fwd;
+                c.ship.up = o->st.up;
+                c.ship.vel = bc_vec3_scale(o->st.fwd, o->st.speed);
+                c.radius = bot_hull_reach(o->cls);
+                c.hull = c.shields = 1.0f;
+                c.enemy = true;
+                bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+                bot_mind_tick(&mind[k], &s[k], &self, &c, 1, 0.05f, hear, &said);
+                if (mind[k].move_count == count[k]) continue;
+                bot_move_t now = mind[k].move;
+                bool urgent = now == MOVE_EVADE || now == MOVE_SHIELD;
+                if (count[k] > 0 && !urgent && (f32)i * 0.05f - since[k] < 1.0f) quick++;
+                passes += now == MOVE_PASS;
+                runs += now == MOVE_RUN;
+                count[k] = mind[k].move_count;
+                since[k] = (f32)i * 0.05f;
+            }
+        }
+    }
+    printf("(runs %d, passes %d, quick %d) ", runs, passes, quick);
+    ASSERT(passes > 20 && runs > 20);
+    ASSERT_EQ_INT(quick, 0);
+}
+
 TEST(a_mind_is_the_same_from_the_same_seed)
 {
     ASSERT(load_ships());
@@ -1845,6 +1898,7 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);

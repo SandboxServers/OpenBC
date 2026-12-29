@@ -2,6 +2,7 @@
 #include "server_gunnery.h"
 #include "server_updates.h"
 
+#include "openbc/telemetry.h"
 #include "openbc/tractor.h"
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
@@ -95,6 +96,7 @@ void bc_server_ships_start(void)
     /* The original's host gives it the first id of all, and player number 0. */
     i32 id = bc_make_ship_id(0) + (g_made++ % 32) * NEW_STARBASE_STEP;
     bc_ship_init(&p->ship, cls, idx, id, 0, STARBASE_TEAM);
+    bc_tel_ship(BC_BASE_SLOT, p->ship.instance);      /* its seat is not its owner */
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_shuffle_clocks(&p->ship);
     bc_vec3_t at = bc_server_starbase_place();

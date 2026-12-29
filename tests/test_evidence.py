@@ -9,6 +9,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "too
 import areas        # noqa: E402
 import atlas        # noqa: E402
 import csource      # noqa: E402
+import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew        # noqa: E402
@@ -188,10 +189,20 @@ def case_judging(repo, base):
             asked.append((first, sorted(more)))
             return "MATCHED"
 
+        class Nothing:
+            recorded = recordings.Recordings([folder])
+            records = Records([], [])
+        more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
+        assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
         lines = renew.judge_runs(jobs, folder, table, str, compared)
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
         assert renew.judge_runs(jobs, folder, table, str, compared) == []
         assert renew.read_table(table)[0]["build"] == "abc"
+        with open(table, encoding="utf-8") as f:
+            text = f.read().replace("MATCHED", "INCONCLUSIVE")
+        with open(table, "w", encoding="utf-8") as f:
+            f.write(text)
+        assert len(renew.judge_runs(jobs, folder, table, str, compared)) == 1
 
 
 def case_variation():
@@ -215,6 +226,9 @@ def case_tried_and_work():
     tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign"})
     assert tried["weapon fired"] == {"Vorcha: phasers", "Sovereign: torpedoes"}, tried
     assert tried["players"] == {"2"} and tried["map"] == {"3"}, tried
+    scene["steps"] += [{"do": "ship Beta 1"}, {"do": "order Beta phasers Alpha"}]
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign", 1: "Akira"})
+    assert tried["ship"] == {"Vorcha", "Sovereign", "Akira"} and "Akira: phasers" in tried["weapon fired"], tried
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "compared.txt"), "w", encoding="utf-8") as f:
             f.write("DIFFERENT: one pair")
@@ -233,6 +247,50 @@ def case_orphans():
     found = work.orphans([run("stock"), run("ours"), run("ours", "q")])
     assert (found["runs"], found["orphans"], found["why"]) == (2, 1, {"pilot": 1}), found
     assert work.orphans([run("ours")])["orphans"] == 1
+
+
+def case_blind():
+    """A scene that looks at nothing, and a look word nobody reads."""
+    defined = {"a": [{"steps": [{"do": "x"}]}], "b": [{"steps": [{"do": "y", "look": "hurt shields"}]}]}
+    assert atlas.checks_nothing(defined) == ["a"]
+    assert atlas.unread_words(defined, 'if "hurt" in look:') == [("b", "y", "shields")]
+
+
+def case_telemetry_off():
+    """Telemetry added is no change; a real line beside it is."""
+    bodies = lambda text: {name: body for kind, name, body in csource.items(text) if kind == "func"}
+    old = """
+    void hit(ship_t *s, int slot) { int n = 0; if (s->hp > 0) s->hp -= 1; lost(n); }
+    void handle_packet_x(int a);
+    void bc_handle_packet(int a) { seen(a); }
+    """
+    new = """
+    static void tell(int slot) { if (!bc_tel_on) return; TEL("x", slot, TEL_N("a", 1)); }
+    void hit(ship_t *s, int slot) {
+        int n = 0;
+        const int before = s->hp;
+        if (s->hp > 0) s->hp -= 1;
+        if (s->hp != before)
+            TEL("hp", slot, TEL_N("was", before),
+                TEL_S("why", "a; b)"));
+        if (bc_tel_on) { u64 t = bc_us_now(); bc_tel_at(t, 0); }
+        for (int i = 0; bc_tel_on && i < 4; i++) { tell(i); }
+        s->instance = bc_tel_next_ship();
+        bc_stel_part("p");
+        lost(n);
+    }
+    static void handle_packet(int a) { bc_stel_packet_in(a); seen(a); }
+    void bc_handle_packet(int a) { handle_packet(a); bc_stel_done(); }
+    """
+    was, now = bodies(old), bodies(new)
+    assert was == now, (was, now)
+    for real in ("s->hp -= 2;", "s->hp -= 1; count++;"):
+        now = bodies(new.replace("s->hp -= 1;", real))
+        assert now["hit"] != was["hit"] and now["bc_handle_packet"] == was["bc_handle_packet"], now
+    # what cannot be told apart stays: a condition that calls, an "else", a real field
+    for real in ("if (spend(s)) TEL(\"q\", slot);", "if (bc_tel_on) a(); else b();",
+                 "s->hp = bc_tel_next_ship();", "if (bc_tel_on || s->hp) lost(1);"):
+        assert bodies(new.replace("lost(n);", real + " lost(n);"))["hit"] != was["hit"], real
 
 
 def case_every_function_has_an_area():
@@ -259,7 +317,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

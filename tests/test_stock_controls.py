@@ -31,6 +31,26 @@ def test_spoiled():
     assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
 
 
+def test_systems():
+    """What steps.json leaves out: each system, as the screen had it when the step was read."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.tsv"), "w", encoding="utf-8") as f:
+            f.write("header\n")
+            for ms, systems in ((1000, "100|100,100"), (2000, "100|40,100"), (9000, "0|0,0")):
+                f.write(f"{ms}\tstock:client\tship\t0x00000001\tBeta\t-\t0\t0\t0\t0\t"
+                        f"100\t100,100,100,100,100,100\t{systems}\t-\n")
+        step = {"ended": 3.0, "beta": None,
+                "alpha": {"ships": {"Beta": {"id": "1", "hull": "*", "shields": ""}}}}
+        stock_controls.with_systems([{"alpha": step["alpha"]}, step], folder)
+        assert step["alpha"]["ships"]["Beta"]["systems"] == [100.0, 40.0, 100.0]
+        found = stock_controls.measured(step, "alpha", "hurt")
+        assert found["Beta's system 1"] == ("system", 40.0, 100.0)
+        assert not stock_controls.measured(step, "alpha", "gear")
+        # A screen without the other ship's settings still has its systems.
+        lacking = {("alpha", "Beta", "gear")}
+        assert stock_controls.known_of(found, "alpha", lacking) == found
+
+
 FAKE_BOT = """
 import os, sys, time
 seen = 0
@@ -335,7 +355,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("no hull damage on ours", "shields", SHIELDS, changed(SHIELDS, ship(hull="*")), (),
      DIFFERENT),
     ("kills 1, 2, 1 against 3", "deaths", kills(1), kills(3), (kills(2), kills(1)),
-     INCONCLUSIVE),
+     DIFFERENT),                    # a value no run of the original showed is a flag
     ("a returning player with another number", "late", LATE,
      changed(LATE, lambda s: s.update(players=s["players"].replace("4:", "3:"))), (),
      DIFFERENT),
@@ -395,7 +415,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("points in a gap of the original's", "deaths", points(1430), points(1560),
      (points(1461), points(1698)), DIFFERENT),
     ("points the original is unsure of", "deaths", points(1430), points(1430),
-     (points(1461), points(1698)), INCONCLUSIVE),
+     (points(1461), points(1698)), MATCHED),
     ("hull a little lower", "shields", SHIELDS, hull(90.5, 90.5, 90.5, 90.5, 90.5), (),
      MATCHED),
     ("95 percent of hull left against 1", "shields", hull(95, 95, 95, 95, 95, 95, 95, 95),
@@ -409,7 +429,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("another place on the other screen", "deaths", DEATHS, flips(DEATHS, KILL), (),
      DIFFERENT),
     ("a place the original is unsure of", "deaths", DEATHS, DEATHS,
-     (DEATHS, flips(DEATHS, KILL)), INCONCLUSIVE),
+     (DEATHS, flips(DEATHS, KILL)), MATCHED),
     ("a place no original agrees on", "deaths", *[flips(DEATHS, KILL)] * 2, (),
      INCONCLUSIVE),
     # What the game leaves to chance: whether others hear that a system went off
@@ -429,6 +449,14 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("a flying ship seen a second earlier", "deaths", flown(KILL, 0), flown(KILL, 9, 1.5), (),
      MATCHED),
     ("a setting only one original has", "shields", SHIELDS, SHIELDS,
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     MATCHED),
+    ("a setting no run of the original has, and they differ", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", gear="ammo=2"), sides=("alpha",)),
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     DIFFERENT),
+    ("a setting one original showed once, and they differ", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",)),
      (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
      INCONCLUSIVE),
 ]
@@ -675,12 +703,12 @@ def main():
     check("and the groups are counted", "1680 to 1690 (original 2, ours 1)" in said[0], True)
     check("points between the groups",
           compare("deaths", points(1440), points(1560), low[1], *high), DIFFERENT)
-    check("a group seen only once settles nothing",
-          compare("deaths", points(1440), points(1445), low[1], high[0]), INCONCLUSIVE)
+    check("like a run of a group, though the other was seen once",
+          compare("deaths", points(1440), points(1445), low[1], high[0]), MATCHED)
     for step in scenes.SCENES["deaths"][0]["steps"]:
         del step["groups"]
-    check("and without the scene's word, groups are not enough",
-          compare("deaths", points(1440), points(1685), low[1], *high), INCONCLUSIVE)
+    check("and without the scene's word, like one run is like the original",
+          compare("deaths", points(1440), points(1685), low[1], *high), MATCHED)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
     said = []
@@ -863,6 +891,7 @@ def main():
         check("and neither without a third", of(None), without)
 
     test_spoiled()
+    test_systems()
     test_bot_seat()
     results.append(True)
 

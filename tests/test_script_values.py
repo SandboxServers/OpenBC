@@ -77,7 +77,7 @@ def write(folder, name, content):
         f.write(content if isinstance(content, str) else json.dumps(content))
 
 
-def data(root, engines_draw, spare, star=True, star_condition=150):
+def data(root, engines_draw, spare, star=True, star_condition=150, name="Star Impulse"):
     ship = os.path.join(root, "ships", "toy")
     write(root, "manifest.json", {"ships": ["toy"]})
     write(ship, "ship.json", {"hull_hp": 1000, "shield_hp": [0] * 6, "shield_recharge": [0] * 6,
@@ -91,7 +91,7 @@ def data(root, engines_draw, spare, star=True, star_condition=150):
     write(ship, "subsystems.json", parts)
     write(ship, "serialization.json",
           [{"name": "Impulse Engines", "normal_power": engines_draw,
-            "children": [{"name": "Starboard Impulse",
+            "children": [{"name": name,
                           "max_condition": star_condition}] if star else []},
            {"name": "Sensors", "normal_power": 20}])
 
@@ -107,10 +107,13 @@ def main():
                 ("a system never registered", 10, True, ["Spare Repair"]),
                 ("a system we lack", 10, False, ["Star Impulse"]),
                 ("an engine typed wrong", 10, False,
-                 ["Starboard Impulse max_condition (serialization)"])):
+                 ["Star Impulse max_condition (serialization)"]),
+                ("a name written out", 10, False,
+                 ["Star Impulse", "Starboard Impulse (serialization)"])):
             folder = os.path.join(root, case.replace(" ", "_"))
             data(folder, draw, spare, star=case != "a system we lack",
-                 star_condition=151 if case == "an engine typed wrong" else 150)
+                 star_condition=151 if case == "an engine typed wrong" else 150,
+                 name="Starboard Impulse" if case == "a name written out" else "Star Impulse")
             checked, bad, _ = script_values.compare(scripts, folder)
             found = [row[1] for row in bad]
             results.append(checked > 0 and found == wanted)

@@ -44,7 +44,8 @@ def short(path):
     return path
 
 
-QUANTITY = (("path", "A ship is not where the original had it"),
+QUANTITY = (("system", "A system is damaged differently"),
+            ("path", "A ship is not where the original had it"),
             ("shield", "A shield is at another strength"),
             ("fallen shields", "Other shields were hit"),
             ("hull", "A hull took other damage"),
@@ -71,6 +72,7 @@ EXPLAINED = {
     ("a number: shield N as the other sees it", "contribdies"): TIMING,
     ("a number: shield N on its own screen", "contribleaves"): TIMING,
     ("a number: shield N on its own screen", "contribreturns"): TIMING,
+    ("a number: shield N on its own screen", "contribdies"): TIMING,
     ("order of events: shield N", "nolock"):
         "torpedo flight time from 400 units; the original's runs vary too (combat, 2026-12-28)",
     ("a number: points of N", "rammed"):
@@ -112,6 +114,9 @@ OWNERS = {
     ("a number: shield N as the other sees it", "contribdies"): ("combat", NEW_SCENE),
     ("a number: shield N on its own screen", "contribleaves"): ("combat", NEW_SCENE),
     ("a number: shield N on its own screen", "contribreturns"): ("combat", NEW_SCENE),
+    ("a number: shield N on its own screen", "contribdies"): ("combat", NEW_SCENE),
+    ("a number: shield N as the other sees it", "blindbeam"):
+        ("accelerated", "Seen only at 4x speed; whether it is the speed is being checked."),
     ("order of events: shield N", "nolock"):
         ("combat", "Chance in how long a torpedo flies."),
     ("a number: path on its own screen", "starbasefull"):

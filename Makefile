@@ -33,6 +33,9 @@ CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic -Wframe-larger-than=1000000 -Iincl
 DEPFLAGS  = -MMD -MP -MF $(@:.o=.d)
 LDFLAGS  :=
 LDLIBS   := -lm
+ifneq ($(PLATFORM),Windows)
+    LDLIBS += -pthread    # the telemetry sender
+endif
 # When cross-compiling (PLATFORM=Windows), use a MinGW-targeted pkg-config
 # wrapper (for example, PKG_CONFIG=i686-w64-mingw32-pkg-config), or provide
 # SDL3_CFLAGS/SDL3_LIBS/BGFX_LIBS manually.
@@ -55,11 +58,12 @@ TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
+TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c
 MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_tel.c \
                 $(MODULE_LOADER_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
@@ -109,6 +113,7 @@ MANIFEST_OBJ := $(MANIFEST_SRC:%.c=$(BUILD)/%.o)
 TOML_OBJ     := $(TOML_SRC:%.c=$(BUILD)/%.o)
 CONFIG_OBJ   := $(CONFIG_SRC:%.c=$(BUILD)/%.o)
 LOG_OBJ      := $(LOG_SRC:%.c=$(BUILD)/%.o)
+TELEMETRY_OBJ := $(TELEMETRY_SRC:%.c=$(BUILD)/%.o)
 EVENT_BUS_OBJ := $(EVENT_BUS_SRC:%.c=$(BUILD)/%.o)
 MODULE_LOADER_OBJ := $(MODULE_LOADER_SRC:%.c=$(BUILD)/%.o)
 SERVER_OBJ   := $(SERVER_SRC:%.c=$(BUILD)/%.o)
@@ -118,7 +123,7 @@ BOT_OBJ      := $(BOT_SRC:%.c=$(BUILD)/%.o)
 REPLAY_OBJ   := $(REPLAY_SRC:%.c=$(BUILD)/%.o)
 
 # All library objects (everything except tools and server main)
-SHARED_OBJ   := $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(GAME_OBJ) $(LOG_OBJ)
+SHARED_OBJ   := $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(GAME_OBJ) $(LOG_OBJ) $(TELEMETRY_OBJ)
 SERVER_LIB_OBJ := $(SHARED_OBJ) $(SERVER_NET_OBJ) $(EVENT_BUS_OBJ) $(TOML_OBJ) $(CONFIG_OBJ)
 LIB_OBJ      := $(SERVER_LIB_OBJ)
 
@@ -136,9 +141,9 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
 # --- Hash manifest tool ---
-$(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OBJ) $(MANIFEST_OBJ)
+$(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OBJ) $(TELEMETRY_OBJ) $(MANIFEST_OBJ)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
 
 # --- Server binary ---
 server: $(BUILD)/openbc-server$(EXE)
@@ -196,7 +201,7 @@ endif
 
 $(BUILD)/openbc-client$(EXE): check-client-config $(SHARED_OBJ) $(CLIENT_OBJ)
 	@mkdir -p $(@D)
-	$(CLIENT_LINK) $(CFLAGS) $(LDFLAGS) -o $@ $(SHARED_OBJ) $(CLIENT_OBJ) $(LDLIBS) $(CLIENT_LDLIBS)
+	$(CLIENT_LINK) $(CFLAGS) $(LDFLAGS) -o $@ $(SHARED_OBJ) $(CLIENT_OBJ) $(LDLIBS) $(NET_LIBS) $(CLIENT_LDLIBS)
 
 # --- Test runner ---
 test: $(TEST_BIN)

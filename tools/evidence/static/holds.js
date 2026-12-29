@@ -66,8 +66,10 @@ function holdsAtlas(t) {
   if (!t) return '<p class="quiet">Not worked out yet.</p>';
   const d = Object.fromEntries(t.atlas.dimensions.map(x => [x.dimension, x]));
   const never = x => x.rows.filter(r => !r.stock && !r.ours).map(r => r.value);
-  return `<p style="font-size:15px">${d.ship.never ? `<b class="bad">${d.ship.never}</b> of ${d.ship.rows.length} ships have never been flown in a lab scene` : 'Every ship has been flown in a lab scene'}${never(d.players).length ? `, and no scene has had more than ${Math.max(...d.players.rows.filter(r => r.stock || r.ours).map(r => +r.value))} players` : ''}.</p>
-    <p class="dim">Long sessions and recordings without a scene are not counted.</p>
+  const blind = t.atlas.blind || [];
+  return `<p style="font-size:15px">A match would not see ${blind.length} kinds of thing. The most visible to a player: ${blind[0] ? esc(blind[0].what.toLowerCase()) : 'none'}.</p>
+    <details data-k="holds:blind"><summary>What a match would not see, the most visible first</summary>${blind.map(x => `<details data-k="holds:blind:${esc(x.what)}" style="margin-left:14px"><summary>${esc(x.what)}</summary><p class="dim" style="margin-left:14px">${esc(x.detail)}</p></details>`).join('')}</details>
+    <p class="dim">Tried so far, by kind (long sessions and recordings without a scene are not counted):</p>
     ${t.atlas.dimensions.map(x => `<details data-k="holds:tried:${x.dimension}"><summary>${esc(x.dimension)} <span class="faint">${x.open ? `${x.rows.length} tried` : `${x.both} on both, ${x.one} on one, ${x.never} never`}</span></summary>
       <div class="scroll"><table><thead><tr><th></th><th>runs on the original</th><th>on ours</th></tr></thead><tbody>${x.rows.map(r => `<tr><td>${!r.stock && !r.ours ? '<span class="bad">▲ </span>' : ''}${esc(r.value)}</td><td class="num">${r.stock || '–'}</td><td class="num">${r.ours || '–'}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}`;
 }
