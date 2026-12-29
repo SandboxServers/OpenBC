@@ -95,6 +95,8 @@ class Farm(lane.SchedulerLane):
         self.records, self.paged = threading.Lock(), 0
         self.answered, self.broken, self.fault, self.alarm = time.time(), 0, "", ""
         self.queue = wire.read_json(self.path("queue.json"), {})
+        for record in self.queue.values():
+            record.setdefault("worker", None)   # a run handed in again had none
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
                 record["heard"] = time.time()
@@ -403,7 +405,15 @@ class Farm(lane.SchedulerLane):
         """What the machine qualified for that covers this job: the kind of fight, on the
         game copy it was shown with. None if nothing does."""
         said = self.trusted(worker).get("drawn" if job.get("draw") else str(job.get("speed")))
-        return said if said and said.get("game") in (None, job.get("game")) else None
+        # What a machine showed was shown with the game as sold; a modded copy is another
+        # one, and its runs are no evidence of the game as sold in any case.
+        return said if said and (job.get("mod") or said.get("game") in (None, job.get("game"))) \
+            else None
+
+    def holds(self, worker, job):
+        """Whether the machine takes this job's game: the game as sold, or a mod it says
+        it holds."""
+        return not job.get("mod") or job["mod"] in self.machines.get(worker, {}).get("mods", [])
 
     def alive(self, worker, now):
         return now - max(self.machines.get(worker, {}).get("heard", 0), self.started) < LEASE
@@ -460,6 +470,8 @@ class Farm(lane.SchedulerLane):
         if wire.kind_of(job) is False \
                 and (self.machines.get(worker, {}).get("info") or {}).get("slots") == 0:
             return "it has no seat for an undrawn flight"
+        if not self.holds(worker, job):
+            return f"it does not hold the mod {job['mod']}"
         if not self.system_suits(worker, record):
             return f"the job wants {record['system']}"
         if not self.may_take(worker, record):
@@ -536,6 +548,7 @@ class Farm(lane.SchedulerLane):
                     or (record["job"]["runner"] == "check"
                         and not self.machines.get(worker, {}).get("checks")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
+                    or not self.holds(worker, record["job"]) \
                     or not self.may_take(worker, record) \
                     or self.cannot_start(worker, record["job"]) \
                     or not self.system_suits(worker, record) \
@@ -545,34 +558,57 @@ class Farm(lane.SchedulerLane):
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
             wanted.append((key, record))
         for _, record in sorted(wanted, key=lambda x: x[0]):
-            room, hold = self.room(worker, record["job"])
+            room, hold = self.room(worker, record["job"], record.get("third"),
+                                   record.get("pin") == worker)
             if room:
                 return record
             if hold:        # nothing less urgent takes its place, or it never gets one
                 break
         return None
 
-    def room(self, worker, job):
+    @staticmethod
+    def drawn_games(record):
+        """The games a flight draws: the original's server, its clients, a third."""
+        job = record["job"]
+        if not job.get("draw"):
+            return 0
+        return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
+            + bool(record.get("third"))
+
+    def room(self, worker, job, third=False, pinned=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
-        {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
-        a drawn one, and beside one of a scene, as that machine has shown it can."""
+        {machine: {"drawn": N, "scenes": {scene: N}, "games": N}}, the most fights that may
+        fly beside a drawn one, and beside one of a scene, as that machine has shown it
+        can; games: the most drawn games at once, counted game by game, not flight."""
         def one_port(mark):     # its master server, or the LAN search, has one a machine
-            return mark.split()[0] if mark.split()[0] in ("join", "host") else None
+            first = mark.split()[:1]        # an ordinary fight has no mark at all
+            return first[0] if first and first[0] in ("join", "host") else None
         if job["runner"] == "check" and one_port(job["mark"]) and any(
                 r["state"] == "leased" and r["worker"] == worker
                 and one_port(r["job"]["mark"]) == one_port(job["mark"])
                 for r in self.queue.values()):
             return False, False
-        limits = wire.read_json(self.path("beside.json"), {}).get(worker)
-        if not limits:
-            return True, False
-        flying = [r["job"] for r in self.queue.values()
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker) or {}
+        leased = [r for r in self.queue.values()
                   if r["state"] == "leased" and r["worker"] == worker]
+        flying = [r["job"] for r in leased]
+        if "games" in limits and job["draw"] and sum(map(self.drawn_games, leased)) \
+                + self.drawn_games({"job": job, "third": third}) > limits["games"]:
+            return False, False     # a smaller one may still fit
         scenes = limits.get("scenes", {})
-        most = [scenes[j["scene"]] for j in [job, *flying] if j["scene"] in scenes]
+        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
         if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
             most.append(limits["drawn"])
-        return not most or len(flying) <= min(most), job["draw"] or job["scene"] in scenes
+        # A sped-up fight is evidence only beside as many as the machine was judged with.
+        # A pinned one is how more gets shown, so it goes as it was asked.
+        sped = []
+        if not pinned:
+            for j in [job, *flying]:
+                said = not j.get("draw") and j.get("speed", 1) != 1 and self.trusts(worker, j)
+                if said and said.get("at once"):
+                    sped.append(said["at once"] - 1)
+        return not most + sped or len(flying) <= min(most + sped), \
+            job["draw"] or job["scene"] in scenes or bool(sped)
 
     def watch(self, now=None):
         """Nothing is handed out and nobody is told: say so, in ALARM.txt (there only
@@ -606,6 +642,9 @@ class Farm(lane.SchedulerLane):
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
             machine["third"] = said.get("third") is True     # it can seat a third client
+            mods = said.get("mods")
+            machine["mods"] = [x for x in mods[:20] if isinstance(x, str) and wire.MOD.fullmatch(x)] \
+                if isinstance(mods, list) else []
             machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             machine["fields"] = said.get("fields") or FIRST_FIELDS
@@ -837,7 +876,7 @@ class Farm(lane.SchedulerLane):
             return
         kept = {k: v for k, v in record.items() if k not in
                 ("worker", "heard", "started", "ended", "had", "folders", "slow", "slow by", "grouped")}
-        self.queue[new] = {**kept, "job": {**record["job"], "id": new},
+        self.queue[new] = {**kept, "worker": None, "job": {**record["job"], "id": new},
                            "name": f"{record['name']}-slow{times}", "state": "queued",
                            "rc": None, "note": "", "lost": 0, "slow again": times,
                            "slow of": base, "submitted": int(time.time())}

@@ -707,14 +707,16 @@ The computer pilots had a rough week. Some would bump into another ship on a bus
 
 > Known and still open: after a ram, one kind of hit goes slightly deeper than on the original.
 
-## pr 247 | open | 2026-12-29T19:30Z | The scribe gets a desk
+## pr 247 | merged | 2026-12-29T20:27Z | The scribe gets a desk
 = The server no longer stumbles while it writes its log, and a called-off cloak can't leave your shields down for good.
 
 Today we held a public match, with two people and six computer captains, and now and then the whole battle held its breath. The culprit was our own scribe. The officer who steers the server also wrote the log by hand, and whenever the disk was slow to take the page, everybody waited. The scribe now has a desk of its own. If the disk dawdles, the pen waits and the ship flies on.
 
 A nastier one turned up in review. Switch the cloak on again shortly after coming out of it, change your mind at just the wrong moment, and the shields stayed off. Not for a second or two. For good. That's cured.
 
-And a torpedo that's still flying when the round ends now counts, if it kills. It does on the original. The dead may appeal, but the paperwork is in order.
+And a torpedo that's still flying when the round ends now counts, if it kills. It does on the original. The dead may appeal, but the paperwork is in order. The one exception is the starbase match: once the station has fallen, nothing counts any more.
+
+If you run a server: when you close it, the players are told first, and only then does the scribe finish the page.
 
 > After the end of a round with a limit, the original's server says "the end" again at each late kill that still finds the limit reached. It looks like a slip, and we copied it faithfully. The next round still starts on time, and once.
 

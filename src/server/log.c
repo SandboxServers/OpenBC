@@ -153,6 +153,8 @@ void bc_log_shutdown(void)
     }
 }
 
+static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_list given);
+
 static void log_slow(const char *tag, u64 took)
 {
     TEL("log.slow", -1, TEL_S("tag", tag), TEL_N("took_us", took));
@@ -169,6 +171,22 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
     }
     if (level > g_log_level) return;
 
+    va_list args;
+    va_start(args, fmt);
+    put_line(level, tag, fmt, args);
+    va_end(args);
+}
+
+void bc_log_say(const char *tag, const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    put_line(LOG_INFO, tag, fmt, args);
+    va_end(args);
+}
+
+static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_list given)
+{
     u32 elapsed = bc_ms_now() - g_start_time;
     u32 ms  = elapsed % 1000;
     u32 sec = (elapsed / 1000) % 60;
@@ -186,7 +204,7 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
     static _Thread_local char fixed[8192];
     size_t head = strlen(prefix);
     memcpy(fixed, prefix, head);
-    va_start(args, fmt);
+    va_copy(args, given);
     int body = vsnprintf(fixed + head, sizeof(fixed) - head - 1, fmt, args);
     va_end(args);
     if (body < 0) return;
@@ -196,13 +214,17 @@ void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...)
         line = malloc(len + 2);
         if (line) {
             memcpy(line, prefix, head);
-            va_start(args, fmt);
+            va_copy(args, given);
             vsnprintf(line + head, (size_t)body + 1, fmt, args);
             va_end(args);
         } else {
             line = fixed;
             len = sizeof(fixed) - 2;
         }
+    }
+    for (size_t i = head; i < len; i++) {
+        const unsigned char ch = (unsigned char)line[i];
+        if ((ch < 0x20 && ch != '\t') || ch == 0x7f) line[i] = '?';
     }
     line[len++] = '\n';
 

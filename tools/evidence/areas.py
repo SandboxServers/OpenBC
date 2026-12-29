@@ -24,6 +24,7 @@ FILES = {
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
@@ -55,6 +56,7 @@ FILES = {
     'src/shared/game/viewer_update.c': ['updates'],
     'src/shared/game/world.c': ['world'],
     'src/shared/json/*': [SHARED],
+    'src/shared/text/*': [NOTHING],             # "did you mean", for a mistyped option
     'src/shared/protocol/cipher.c': ['transport'],
     'src/shared/protocol/buffer.c': ['transport'],
     'src/shared/protocol/game_builders.c': ['messages'],
@@ -80,7 +82,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'(?:handle|do)_game_message: case .*', 'messages'),
     (r'(?:handle|do)_game_message', SHARED),
     # named by their owners (2026-12-28)
-    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
+    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
     (r'(?:bc_)?handle_packet', 'transport'),
@@ -130,7 +132,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system|newer', 'updates ships'),
+    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),

@@ -157,6 +157,11 @@ int obc_module_path_validate(const char *path)
 static const obc_engine_api_t *s_api_self;
 static const obc_server_cfg_t *s_cfg;
 
+const obc_engine_api_t *obc_module_api_current(void)
+{
+    return s_api_self;
+}
+
 /* --- Event system --- */
 
 static int wrap_event_subscribe(const char *event_name,

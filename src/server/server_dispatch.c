@@ -2365,7 +2365,12 @@ static bool a_ships_number(u32 id)
 
 /* A ship's systems are numbered close above it. A range rather than the data's list, so
  * that a ship whose numbering the data does not say is not refused. */
-#define SYSTEM_NUMBERS 0x40u
+static u32 system_numbers(void)
+{
+    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++)
+        if (g_registry.ships[i].subsystem_count >= 0x40) return BC_MAX_SUBSYSTEMS + 1;
+    return 0x40;                                /* no stock ship needs more */
+}
 
 /* A state message must name a system of a ship, the sender's or another's. */
 static bool states_no_system(int peer_slot, const u8 *payload, int len)
@@ -2373,9 +2378,11 @@ static bool states_no_system(int peer_slot, const u8 *payload, int len)
     if (payload[0] != BC_OP_SUBSYS_STATUS || len < 17) return false;
     u32 id = (u32)payload[13] | (u32)payload[14] << 8 |
              (u32)payload[15] << 16 | (u32)payload[16] << 24;
-    if (!a_ships_number(id))
-        for (u32 below = 1; below < SYSTEM_NUMBERS && below < id; below++)
+    if (!a_ships_number(id)) {
+        u32 range = system_numbers();
+        for (u32 below = 1; below < range && below < id; below++)
             if (a_ships_number(id - below)) return false;
+    }
     if (first_drop(peer_slot, payload[0]))
         LOG_WARN("cheat", "slot=%d sent 0x%02X naming no system of a ship, "
                  "dropped (said once)", peer_slot, payload[0]);
@@ -2561,10 +2568,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * double-count; if the client never sends 0x06 this block simply does
          * not fire (no regression).
          *
-         * OPEN (needs live trace verification): the relative frequency of
-         * client- vs server-originated 0x06, and whether bystanders need a
-         * server-re-originated OBJECT_EXPLODING in the fallback-kill case or
-         * self-trigger the death visual from the hull-zero StateUpdate. */
+         * A stock client never sends it: only the host raises the event and tells
+         * the others (read from the original's source). The original's host takes
+         * one that arrives as it is, and its script gives the named player the kill.
+         * We do so only where our own record has a hit of theirs on that ship. */
         bc_exploding_event_t expl_ev;
         if (!g_game_ended &&
             bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
@@ -2597,6 +2604,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     if (killer_slot > 0 &&
                         g_peers.peers[killer_slot].state < PEER_LOBBY)
                         killer_slot = -1;
+                    /* Nor to one who never touched it: two players could hand
+                     * each other a round by saying they died. */
+                    if (killer_slot > 0) {
+                        const bc_damage_ledger_entry_t *did =
+                            &g_damage_ledger[victim_slot][killer_slot];
+                        if (did->shield_damage + did->hull_damage <= 0.0f)
+                            killer_slot = -1;
+                    }
                 }
 
                 /* Retire the victim ship before scoring so the server-side
@@ -2671,25 +2686,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     case BC_OP_START_WARP:
-        if (g_registry_loaded && peer->has_ship) {
-            /* Verify warp drive subsystem is alive */
-            const bc_ship_class_t *cls =
-                bc_registry_get_ship(&g_registry, peer->class_index);
-            if (cls) {
-                bool warp_alive = false;
-                for (int si = 0; si < cls->subsystem_count; si++) {
-                    if (strcmp(cls->subsystems[si].type, "warp_drive") == 0) {
-                        warp_alive = (peer->ship.subsystem_hp[si] > 0.0f);
-                        break;
-                    }
-                }
-                if (!warp_alive) {
-                    LOG_WARN("cheat", "slot=%d warp with dead drive, dropped",
-                             peer_slot);
-                    break;
-                }
-            }
-        }
+        /* As the original's host: passed on without a look at the drive. That it is
+         * working is for the player's own helm to see to (HelmMenuHandlers.py). */
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
@@ -2849,7 +2847,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         {
             const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
-            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_PHASER_BANKS];
+            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
             if (now - *paid < shot_ms) {
                 LOG_WARN("cheat", "slot=%d pulses fired too fast, damage skipped",
@@ -2964,6 +2962,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
             peer->spawn_len = payload_len;
+        } else {
+            LOG_WARN("game", "slot=%d ship message of %d bytes is not kept: who joins later "
+                     "will not see this ship", peer_slot, payload_len);
+            peer->spawn_len = 0;
         }
 
         /* Track current ship object ownership.

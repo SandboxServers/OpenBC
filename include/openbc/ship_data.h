@@ -3,10 +3,12 @@
 
 #include "openbc/types.h"
 
-/* Maximum limits */
-#define BC_MAX_SHIPS          24
-#define BC_MAX_PROJECTILES    16
-#define BC_MAX_SUBSYSTEMS     64
+/* Maximum limits. Ships and projectiles are as many as the data holds; their numbers
+ * go over the wire in one byte. The rest is room in every ship, with some to spare
+ * over the largest seen in mods: 107 systems, 52 of them in one group, 12 engines. */
+#define BC_MAX_SHIPS         255
+#define BC_MAX_PROJECTILES   255
+#define BC_MAX_SUBSYSTEMS    128
 #define BC_MAX_SHIELD_FACINGS  6
 #define BC_MAX_AMMO_TYPES      4
 
@@ -15,8 +17,8 @@
 #define BC_SS_FORMAT_POWERED  1   /* Sensors, Engines, etc.: Base + [bit][power_pct:u8] */
 #define BC_SS_FORMAT_POWER    2   /* Reactor only: Base + [main_batt:u8][backup_batt:u8] */
 #define BC_SS_FORMAT_SHIELD   3   /* Shield Generator: Base + [bit][power_pct:u8] + 6 facing bytes */
-#define BC_SS_MAX_CHILDREN   12   /* Max children per top-level system */
-#define BC_MAX_ENGINE_PARTS   8   /* Stock ships have up to 5 pods and nacelles */
+#define BC_SS_MAX_CHILDREN   64   /* Max children per top-level system */
+#define BC_MAX_ENGINE_PARTS  16   /* Stock ships have up to 5 pods and nacelles */
 #define BC_SS_MAX_ENTRIES    32   /* Max top-level systems (stock ships have 9-13) */
 
 typedef struct { f32 x, y, z; } bc_vec3_t;
@@ -211,15 +213,19 @@ typedef struct {
 } bc_projectile_def_t;
 
 typedef struct {
-    bc_ship_class_t     ships[BC_MAX_SHIPS];
+    bc_ship_class_t    *ships;          /* ship_count of them, allocated */
     int                 ship_count;
-    bc_projectile_def_t projectiles[BC_MAX_PROJECTILES];
+    bc_projectile_def_t *projectiles;
     int                 projectile_count;
     bool                loaded;
 } bc_game_registry_t;
 
 /* Load registry from JSON file (monolith format). Returns true on success. */
 bool bc_registry_load(bc_game_registry_t *reg, const char *path);
+
+/* Give back what a registry holds. Loading does so first, so a registry has to be
+ * all zero before it is loaded for the first time. */
+void bc_registry_free(bc_game_registry_t *reg);
 
 /* Load registry from versioned directory (manifest.json entry point).
  * dir should be the path to a directory containing manifest.json, ships/,
