@@ -14,11 +14,17 @@ direction of the turn (plus: the shot lands as on a nose that has not come round
 
 The hits are the original host's own (limits survey=5, server.log) or ours (the debug
 lines of server.log). Our log counts from its start; it is set on the PC's clock by the
-moments the shooter's game pressed fire and the server logged the StartFiring.
+moments the shooter's game pressed fire and the server logged the StartFiring, less the
+way there on a slowed line (run.json's link).
+
+The verdict grades the phaser hits' "late s", over at least three runs a server: ours
+must lie within the range of the original's runs, widened by that range or by 0.1 s,
+whichever is more. Torpedoes are too few a run to be graded.
 """
 import argparse
 import bisect
 import collections
+import json
 import math
 import os
 import re
@@ -29,6 +35,8 @@ TARGET = re.compile(r"\[combat\] (\w+) counts: \S+ -> (\S+),")
 FIRING = re.compile(r"\[(\d+):(\d+):([\d.]+)\] .* opcode=0x07 \(StartFiring\)")
 FACES = ("ahead", "right", "astern", "left")
 GAP = 0.5       # seconds; further apart, two rows do not say which way a ship faced
+RUNS = 3        # a server, for a verdict
+FLOOR = 0.1     # seconds; the least room around the original's runs
 
 
 def poses(path, name):
@@ -53,6 +61,23 @@ def stock_hits(run, target):
                 yield float(field[1]), "phaser" if field[5] == "0" else "torpedo", x, y
 
 
+def about(run):
+    """What run.json says; the server from the folder's name where it says nothing."""
+    try:
+        with open(os.path.join(run, "run.json"), encoding="utf-8") as f:
+            said = json.load(f)
+    except (OSError, ValueError):
+        said = {}
+    name = os.path.basename(run.rstrip("/\\"))
+    said.setdefault("server", "ours" if "-ours" in name else "stock")
+    return said
+
+
+def way_there(link):
+    """Seconds a game's word took to the server, on average: 0 on a clean line."""
+    return (float(link[0]) + float(link[1])) / 2000.0 if link else 0.0
+
+
 def our_zero(run, shooter):
     """The PC's time at our log's 0, or None."""
     with open(os.path.join(run, shooter.lower() + ".log"), encoding="latin-1") as f:
@@ -62,7 +87,7 @@ def our_zero(run, shooter):
         logged = [seconds(m) for m in map(FIRING.search, f) if m]
     if not pressed or len(pressed) != len(logged):
         return None
-    return middle([p - q for p, q in zip(pressed, logged)])
+    return middle([p - q for p, q in zip(pressed, logged)]) + way_there(about(run).get("link"))
 
 
 def seconds(match):
@@ -83,6 +108,15 @@ def our_hits(run, target, shooter):
                        float(m[5]), float(m[6]))
 
 
+def pose_at(rows, times, t):
+    """(x, y, heading x, heading y) between the rows on both sides of t, or None."""
+    i = bisect.bisect_right(times, t)
+    if i == 0 or i == len(times) or times[i] - times[i - 1] > GAP:
+        return None
+    f = (t - times[i - 1]) / (times[i] - times[i - 1])
+    return tuple(a + f * (b - a) for a, b in zip(rows[i - 1][1:], rows[i][1:]))
+
+
 def turning(poses_, times, i):
     """Degrees a second clockwise (towards the right) over the second before row i."""
     j = max(bisect.bisect_left(times, times[i] - 1.0) - 1, 0)
@@ -99,18 +133,17 @@ def judge(run, target, shooter):
     theirs = poses(os.path.join(run, shooter.lower() + ".log"), shooter)
     if not mine or not theirs:
         return []
-    ours = "-ours" in os.path.basename(run.rstrip("/\\"))
+    ours = about(run)["server"] == "ours"
     times, other = [p[0] for p in mine], [p[0] for p in theirs]
     out = []
     for t, weapon, x, y in (our_hits(run, target, shooter) if ours
                             else stock_hits(run, target)):
-        i = bisect.bisect_right(times, t)
-        if i == 0 or i == len(times) or times[i] - times[i - 1] > GAP:
+        here, there = pose_at(mine, times, t), pose_at(theirs, other, t)
+        if not here or not there:
             continue
-        f = (t - times[i - 1]) / (times[i] - times[i - 1])
-        px, py, hx, hy = (a + f * (b - a) for a, b in zip(mine[i - 1][1:], mine[i][1:]))
-        j = min(bisect.bisect_left(other, t), len(other) - 1)
-        dx, dy = theirs[j][1] - px, theirs[j][2] - py
+        i = bisect.bisect_right(times, t)
+        px, py, hx, hy = here
+        dx, dy = there[0] - px, there[1] - py
         size = math.hypot(hx, hy)
         if size < 0.5:
             continue                        # the nose is off the level
@@ -132,6 +165,25 @@ def middle(values, share=0.5):
     return values[min(len(values) - 1, int(share * len(values)))]
 
 
+def verdict(late):
+    """late: {server: [each run's median "late s" of its phaser hits]}. (word, why)."""
+    stock, ours = late.get("stock", []), late.get("ours", [])
+    if len(stock) < RUNS or len(ours) < RUNS:
+        return "TOO FEW", "%d runs of the original and %d of ours" % (len(stock), len(ours))
+    room = max(max(stock) - min(stock), FLOOR)
+    low, high = min(stock) - room, max(stock) + room
+    ours_is = middle(ours)
+    return ("MATCHED" if low - 1e-9 <= ours_is <= high + 1e-9 else "DIFFERENT",
+            "ours %.2f s, the limit %.2f to %.2f s from %d runs of the original"
+            % (ours_is, low, high, len(stock)))
+
+
+def once(runs):
+    """Each folder once, however often and however it was named: one game is one run."""
+    return list({os.path.normcase(os.path.realpath(r)): r.rstrip("/\\")
+                 for r in runs}.values())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -140,12 +192,16 @@ def main():
     ap.add_argument("--from", dest="shooter", default="Alpha")
     a = ap.parse_args()
     pooled = collections.defaultdict(list)
+    late = collections.defaultdict(list)
     print("%-44s %-8s %5s %8s %8s %8s %s" % ("run", "weapon", "hits", "late", "late s",
                                              "|round|", "same face"))
-    for run in a.run:
-        hits = judge(run.rstrip("/\\"), a.target, a.shooter)
-        name = os.path.basename(run.rstrip("/\\"))
-        server = "ours" if "-ours" in name else "stock"
+    for run in once(a.run):
+        hits = judge(run, a.target, a.shooter)
+        name = os.path.basename(run)
+        server = about(run)["server"]
+        mine = [h[5] for h in hits if h[0] == "phaser" and h[5] is not None]
+        if mine:
+            late[server].append(middle(mine))
         if not hits:
             print("%-44s no hits that can be judged" % name)
         for weapon in ("phaser", "torpedo"):
@@ -159,6 +215,7 @@ def main():
         counts = collections.Counter(FACES[h[2]] for h in hits)
         print("%63s %s" % ("faces hit:", "  ".join("%s %d%%" % (n, 100 * counts[n] / len(hits))
                                                    for n in FACES)))
+    print("\nverdict, phaser hits: %s (%s)" % verdict(late))
     return 0
 
 

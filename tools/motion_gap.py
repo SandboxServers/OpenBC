@@ -31,6 +31,7 @@ import json
 import math
 import multiprocessing
 import os
+import random
 import struct
 import sys
 
@@ -377,12 +378,80 @@ def matched(used, about):
 
 
 def weighted(pairs, share):
-    total, sofar = sum(w for _, w in pairs), 0.0
+    """The least value with that share of the weight at or below it. A share met exactly
+    must not tip over by the rounding of the sum: equal halves give the lower value."""
+    total, sofar = math.fsum(w for _, w in pairs), 0.0
     for value, weight in sorted(pairs):
         sofar += weight
-        if sofar >= share * total:
+        if sofar >= (share - 1e-9) * total:
             return value
     return max(v for v, _ in pairs)
+
+
+DRAWS = 200             # resamplings of the original's runs for its own spread
+SHARES = (0.5, 0.95)    # graded; the worst is not
+
+
+def limits(used, about, draws=DRAWS):
+    """{doing: (median, 95%)}: how far out the original's own runs put these figures.
+    Its runs are drawn again with replacement; the limit is the figure that 97.5 of 100
+    drawings stay under. The same cells and weights as matched(): a run is only drawn in
+    place of one that feeds the same cells, so no drawing loses a cell or its weight."""
+    cells = collections.defaultdict(lambda: {"stock": collections.defaultdict(list),
+                                             "ours": []})
+    for run, _, _, samples in used:
+        server, scene = about[run][0], about[run][1]
+        for _, kind, doing, miss, _, _ in samples:
+            if doing != "at rest" and server == "stock":
+                cells[doing, scene, kind]["stock"][run].append(miss)
+            elif doing != "at rest" and server == "ours":
+                cells[doing, scene, kind]["ours"].append(miss)
+    by_doing = collections.defaultdict(list)
+    for (doing, _, _), by in cells.items():
+        least = min(sum(map(len, by["stock"].values())), len(by["ours"]))
+        if least >= CELL:
+            by_doing[doing].append((least, by["stock"]))
+    dice = random.Random(1)
+    out = {}
+    for doing, mine in sorted(by_doing.items()):
+        flat = sorted((v, c, r) for c, (_, stock) in enumerate(mine)
+                      for r, values in stock.items() for v in values)
+        feeds = collections.defaultdict(list)
+        for c, (_, stock) in enumerate(mine):
+            for r in stock:
+                feeds[r].append(c)
+        alike = collections.defaultdict(list)
+        for r in sorted(feeds):
+            alike[tuple(feeds[r])].append(r)
+        seen = [[] for _ in SHARES]
+        for _ in range(draws):
+            times = collections.Counter()
+            for _, runs in sorted(alike.items()):
+                times.update(dice.choices(runs, k=len(runs)))
+            size = [sum(times[r] * len(v) for r, v in stock.items()) for _, stock in mine]
+            weight = [least / n if n else 0.0 for (least, _), n in zip(mine, size)]
+            total = math.fsum(w * n for w, n in zip(weight, size))
+            sofar, at = 0.0, 0
+            for v, c, r in flat:
+                sofar += weight[c] * times[r]
+                while at < len(SHARES) and sofar >= (SHARES[at] - 1e-9) * total and total:
+                    seen[at].append(v)
+                    at += 1
+                if at == len(SHARES):
+                    break
+        out[doing] = tuple(percent_of(x, 0.975) for x in seen)
+    return out
+
+
+def verdict(ours, limit):
+    """Ours may not be farther off than the original's runs themselves reach. Closer
+    than the original is no fault of what this check asks."""
+    return "MATCHED" if all(o <= x + 1e-9 for o, x in zip(ours, limit)) else "DIFFERENT"
+
+
+def once(runs):
+    """Each folder once, however often and however it was named."""
+    return list({os.path.normcase(os.path.realpath(r)): r for r in runs}.values())
 
 
 def main():
@@ -399,6 +468,7 @@ def main():
     if a.list:
         with open(a.list, encoding="utf-8") as f:
             runs += [x.strip() for x in f if x.strip()]
+    runs = once(runs)
     with multiprocessing.Pool(a.jobs) as pool:
         judged = pool.map(judge_screen if a.screen else judge, runs, chunksize=1)
 
@@ -441,12 +511,16 @@ def main():
             if len(groups[name]) >= 30:
                 print("%-32s %s" % (name, line(groups[name])))
     print("\nmatched by motion, scene and species; median / 95% / worst")
-    print("%-18s %5s  %-24s %-24s" % ("", "cells", "stock", "ours"))
+    print("%-18s %5s  %-24s %-24s %-14s %s" % ("", "cells", "stock", "ours", "limit",
+                                                "verdict"))
+    limit = limits(used, about)
     for doing, (count, pooled) in sorted(matched(used, about).items()):
-        print("%-18s %5d  %-24s %-24s" % ((doing, count) + tuple(
+        ours = tuple(weighted(pooled["ours"], s) for s in SHARES)
+        print("%-18s %5d  %-24s %-24s %-14s %s" % ((doing, count) + tuple(
             "%.2f / %.2f / %.2f" % (weighted(pooled[s], 0.5), weighted(pooled[s], 0.95),
                                     max(v for v, _ in pooled[s]))
-            for s in ("stock", "ours"))))
+            for s in ("stock", "ours")) + ("%.2f / %.2f" % limit[doing],
+                                           verdict(ours, limit[doing]))))
     return 0
 
 

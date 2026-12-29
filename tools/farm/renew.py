@@ -37,7 +37,8 @@ PRIORITY = -10
 
 
 def wanted(plan):
-    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper}."""
+    """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper, capture,
+    system}. system: what a machine's system has to begin with, ours and originals alike."""
     out = []
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
@@ -45,7 +46,7 @@ def wanted(plan):
             out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
                      "drawn": bool(job["drawn"]),
                      "pilot": with_.get("pilot") or REFERENCE_PILOT,
-                     "helper": with_.get("helper"),
+                     "helper": with_.get("helper"), "system": job.get("system"),
                      # originals flown with the packet capture: ours has to be, too
                      "capture": str(with_.get("capture")) == "True"} for _ in range(count)]
     return out
@@ -268,13 +269,15 @@ def round_of(a, commit):
             open(os.path.join(folder, "data", "capture.on"), "w").close()
         marks = farm.register(a.state, argparse.Namespace(bin=folder))
         for speed, drawn in sorted({(x["speed"], x["drawn"]) for x in some}):
-            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(
-                (x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)), 1)]
+            alike = [x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)]
+            words = [f"{i}:{x['scene']}:{x['server']}" for i, x in enumerate(alike, 1)]
             made = farm.make_jobs(f"r-{c7}-{n}-x{speed}{'d' if drawn else ''}-", words, out,
                                   marks, f"main {c7}", speed, draw=drawn, owner="renew",
                                   priority=a.priority)
-            for record in made:
+            for record, run in zip(made, alike, strict=True):
                 record["new_pilot"] = True      # held against runs flown with this pilot
+                if run.get("system"):
+                    record["system"] = run["system"]
             records += made
     if a.tapped:        # not under out: these are no evidence for the judge
         one = found(store, (PILOT,), REFERENCE_PILOT, stock_controls.digest)

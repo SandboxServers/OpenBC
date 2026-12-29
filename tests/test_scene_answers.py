@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Every order in the newest version of every scene expects an answer it can get. A run
+whose answer is another one is refused on both servers, so a wrong word here leaves a
+scene that nothing can ever judge."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import scenes                                                       # noqa: E402
+
+# What stock_controls.py answers itself, by the order's first word.
+HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
+           "crowd": {"started"}, "query": {"answered"}, "order": {"ordered"},
+           "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}}
+SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
+
+
+def possible(do):
+    words = do.split()
+    if "until the round is over" in do:
+        return {"over"}
+    if words[0] == "do":                    # "do WHAT TARGET SHIP": until SHIP is lost
+        return {"lost"} if len(words) > 3 else {"ordered"}
+    if words[0] in HARNESS:
+        return HARNESS[words[0]]
+    if words[0] == "host":                  # a lab order on ours answers as the rule says
+        words = words[1:]
+    elif words[0] in ("beta", "gamma"):
+        words = words[1:]
+    return {"sent"} if words[0] in SENT else {"done"}
+
+
+def test_answers():
+    wrong = [f"{name} {versions[-1]['version']}: '{r['do']}' expects '{r['answer']}'"
+             for name, versions in scenes.SCENES.items() for r in versions[-1]["steps"]
+             if r["answer"] not in possible(r["do"])]
+    assert not wrong, "\n".join(wrong)
+
+
+if __name__ == "__main__":
+    test_answers()
+    print("1/1 passed")

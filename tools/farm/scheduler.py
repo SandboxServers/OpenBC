@@ -60,7 +60,7 @@ ORDERS = (".pause", ".priority", ".again")
 SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
 BROKEN = 3          # polls failed in a row, by any machine, that are an alarm
 QUIET = 300         # seconds without one poll answered while work waits, also one
-FAST_SEATS = 3      # what an undrawn fight at speed takes of a machine's seats
+FAST_SEATS = wire.FAST_SEATS
 DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
@@ -283,7 +283,7 @@ class Farm(lane.SchedulerLane):
 
         if not (isinstance(record, dict) and isinstance(record.get("job"), dict)
                 and text("name") and text("out") and text("pin", True)
-                and text("owner", True) and text("group", True)
+                and text("owner", True) and text("group", True) and text("system", True)
                 and type(record.get("priority", 0)) is int):
             raise ValueError("not a job's record")
         job = record["job"] = wire.filled(record["job"])
@@ -351,7 +351,8 @@ class Farm(lane.SchedulerLane):
         if not old or old["state"] not in ("done", "failed") or lane.is_campaign(old):
             raise ValueError(f"no finished fight {str(id)[:40]}")
         ident = "again-" + secrets.token_hex(8)
-        self.add({**{k: old.get(k) for k in ("name", "out", "pin", "owner", "new_pilot")},
+        self.add({**{k: old.get(k) for k in (
+            "name", "out", "pin", "owner", "new_pilot", "system")},
                   "job": {**old["job"], "id": ident}, "group": None,
                   "priority": old.get("priority", 0)})
         self.log(f"{id}: handed in again as {ident}")
@@ -420,7 +421,8 @@ class Farm(lane.SchedulerLane):
         """An openbc-clock.dll from before it could run under a service account (1079ac0;
         old reference runs still name them): no Windows machine that works as one starts a
         game with it. The dll tells by not importing what that change brought."""
-        if not self.machines.get(worker, {}).get("info", {}).get("system", "").startswith(
+        if job.get("runner") == "bots" \
+                or not self.machines.get(worker, {}).get("info", {}).get("system", "").startswith(
                 "Windows") or os.path.exists(self.path("keys", worker + ".local")):
             return False
         mark = job.get("programs")
@@ -435,6 +437,59 @@ class Farm(lane.SchedulerLane):
             except (OSError, ValueError, TypeError):
                 return False        # nothing to tell it by
         return self.old_helpers[mark]
+
+    def system_suits(self, worker, record):
+        """Whether the machine's system begins as the job wishes, where it wishes one:
+        "Windows-10", "Windows-11", "Windows-2022Server" or so."""
+        wish = record.get("system")
+        return not wish or self.machines.get(worker, {}).get("info", {}).get(
+            "system", "").startswith(wish)
+
+    def never(self, worker, record):
+        """Why this machine does not take this queued job as things are; "" if it will,
+        in time. Full seats are only a wait."""
+        job = record["job"]
+        if job["runner"] == "check" and not self.machines.get(worker, {}).get("checks"):
+            return "it flies no client checks"
+        if record.get("third") and not self.machines.get(worker, {}).get("third"):
+            return "it cannot seat a third client"
+        fields = self.machines.get(worker, {}).get("fields")    # unsaid until it asks again
+        if fields and wire.for_worker(job, fields) is None:
+            return "its worker is too old for what the job asks"
+        if not self.system_suits(worker, record):
+            return f"the job wants {record['system']}"
+        if not self.may_take(worker, record):
+            return "not trusted for this kind of fight on this game copy"
+        if self.cannot_start(worker, job):
+            return "openbc-clock.dll of these programs is from before 1079ac0 and starts " \
+                "no game under a service account: rebuild the helper"
+        return ""
+
+    def stuck(self, record, now=None):
+        """Why a queued job will not be flown as things are, "" if some joined machine
+        will take it in time."""
+        now = now or time.time()
+        if record.get("held"):
+            return record.get("note") or "held"
+        only = record.get("pin")
+        if not only and record.get("grouped") and self.alive(record["grouped"], now):
+            only = record["grouped"]
+        if only and only not in self.machines:
+            return f"for {only}, which has not joined"
+        able, reasons = [], {}
+        for name in [only] if only else sorted(self.machines):
+            why = self.never(name, record)
+            if why:
+                reasons.setdefault(why, []).append(name)
+            else:
+                able.append(name)
+        if not able:
+            return "no machine takes it: " + ("; ".join(
+                f"{why} ({', '.join(names)})" for why, names in reasons.items())
+                or "none has joined")
+        if not any(self.alive(n, now) and n not in self.paused() for n in able):
+            return f"only {', '.join(able)} could take it: not heard from, or paused"
+        return ""
 
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
@@ -474,6 +529,7 @@ class Farm(lane.SchedulerLane):
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
                     or self.cannot_start(worker, record["job"]) \
+                    or not self.system_suits(worker, record) \
                     or (record.get("grouped") not in (None, worker)
                         and self.alive(record["grouped"], now)):
                 continue
@@ -543,6 +599,7 @@ class Farm(lane.SchedulerLane):
             machine["third"] = said.get("third") is True     # it can seat a third client
             machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
+            machine["fields"] = said.get("fields") or FIRST_FIELDS
             # What it flies and what it has flown and not yet handed over.
             running = [str(x) for x in said.get("running", [])][:1000]
             cancel = []
@@ -575,6 +632,7 @@ class Farm(lane.SchedulerLane):
             for drawn, word in ((False, "undrawn"), (True, "drawn")):
                 if word in caps:
                     flying = sum(r["state"] == "leased" and r["worker"] == worker
+                                 and not lane.is_campaign(r)     # takes no seat
                                  and wire.kind_of(r["job"]) is drawn for r in self.queue.values())
                     free[drawn] = max(0, min(free[drawn], caps[word] - flying))
             # A worker says which fields of a job it knows; the first did not.
@@ -583,16 +641,29 @@ class Farm(lane.SchedulerLane):
             free[False] -= (FAST_SEATS - 1) * sum(
                 r["state"] == "leased" and r["worker"] == worker and r["job"].get("speed", 1) > 1
                 and not r["job"].get("draw") for r in self.queue.values())
+            # A fight at speed that was given more seats than there are flies alone.
+            if any(r["state"] == "leased" and r["worker"] == worker and r.get("alone")
+                   for r in self.queue.values()):
+                free = {False: 0, True: 0, "bots": 0}
             while True:
+                # A machine with nothing to fly takes one fight at speed however few
+                # seats it has: its worker lets that one fly alone.
+                idle = not any(r["state"] == "leased" and r["worker"] == worker
+                               and not lane.is_campaign(r) for r in self.queue.values())
                 record = self.next_for(worker, [k for k, n in free.items() if n > 0],
                                        fields, now, set(running),
-                                       fast=free[False] >= FAST_SEATS)
+                                       fast=free[False] >= FAST_SEATS
+                                       or (idle and free[False] > 0))
                 if not record:
                     break
                 job = record["job"]
-                free[wire.kind_of(job)] -= \
-                    FAST_SEATS if wire.kind_of(job) is False and job.get("speed", 1) > 1 else 1
-                record.update(state="leased", worker=worker, heard=now, started=int(now))
+                fast = wire.kind_of(job) is False and job.get("speed", 1) > 1
+                alone = fast and free[False] < FAST_SEATS
+                free[wire.kind_of(job)] -= FAST_SEATS if fast else 1
+                record.update(state="leased", worker=worker, heard=now, started=int(now),
+                              alone=alone)
+                if alone:
+                    free = {False: 0, True: 0, "bots": 0}
                 record["had"] = sorted({*record.get("had", []), worker})
                 for other in self.queue.values():       # its group comes to the same
                     if record.get("group") and other.get("group") == record["group"]:
@@ -795,7 +866,26 @@ class Farm(lane.SchedulerLane):
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")
                 or now - (j["ended"] or now) < 86400]
-        return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm}
+        stuck, known = {}, {}
+        for job in jobs:
+            record = self.queue[job["id"]]
+            if record["state"] != "queued" or lane.is_campaign(record):
+                continue
+            # Jobs alike in all that decides it are asked about once.
+            key = json.dumps([record.get(k) for k in (
+                "pin", "grouped", "held", "third", "system")] + [
+                record.get("held") and record.get("note"), {
+                    k: v for k, v in record["job"].items()
+                    if k not in ("id", "mark", "seed", "minutes", "server", "other")}],
+                sort_keys=True)
+            if key not in known:
+                known[key] = self.stuck(record, now)
+            if known[key]:
+                job["stuck"] = known[key]
+                pair = (job["owner"] or "?", known[key])
+                stuck[pair] = stuck.get(pair, 0) + 1
+        return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
+                "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
 
     def save_queue(self):
         wire.write_json(self.path("queue.json"), self.queue)

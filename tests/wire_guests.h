@@ -11,7 +11,6 @@
 #include <string.h>
 #ifdef _WIN32
 #  include <windows.h>
-#  include <tlhelp32.h>
 #else
 #  include <arpa/inet.h>
 #  include <unistd.h>
@@ -28,35 +27,11 @@ typedef struct {
     int len, packets;
 } heard_t;
 
+/* The process's threads, where counting them is exact. Elsewhere 0: Windows starts
+ * threads of its own when it likes, and there the sender's own count is what says. */
 __attribute__((unused)) static int threads(void)
 {
-#ifdef _WIN32
-    /* Only threads that began in this program's own code: Windows starts workers of its
-     * own when it likes, and those are none of telemetry's. */
-    typedef LONG (WINAPI *query_t)(HANDLE, int, void *, ULONG, ULONG *);
-    query_t query;
-    FARPROC found = GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread");
-    memcpy(&query, &found, sizeof(query));
-    void *program = (void *)GetModuleHandleA(NULL);
-    int n = 0;
-    THREADENTRY32 e;
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    e.dwSize = sizeof(e);
-    for (BOOL more = Thread32First(snap, &e); more; more = Thread32Next(snap, &e))
-    {
-        if (e.th32OwnerProcessID != GetCurrentProcessId()) continue;
-        HANDLE t = OpenThread(THREAD_QUERY_INFORMATION, FALSE, e.th32ThreadID);
-        void *start = NULL;
-        MEMORY_BASIC_INFORMATION at;
-        /* 9: ThreadQuerySetWin32StartAddress */
-        if (t && query && query(t, 9, &start, sizeof(start), NULL) == 0 &&
-            VirtualQuery(start, &at, sizeof(at)) && at.AllocationBase == program)
-            n++;
-        if (t) CloseHandle(t);
-    }
-    CloseHandle(snap);
-    return n;
-#elif defined(__linux__)
+#ifdef __linux__
     int n = 0;
     char line[128];
     FILE *f = fopen("/proc/self/status", "r");
@@ -65,7 +40,7 @@ __attribute__((unused)) static int threads(void)
     if (f) fclose(f);
     return n;
 #else
-    return 0;       /* not counted here; the two other systems do */
+    return 0;
 #endif
 }
 

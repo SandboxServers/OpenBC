@@ -1067,6 +1067,23 @@
       {"do": "restart", "watch": 25, "answer": "done", "look": "", "events": []}
     ],
     "menus": true
+  }, {
+    "version": 3,
+    "about": "Mission5 on the original: an attacker goes at the starbase, which fires back; a defender joins during that; the host restarts. For wire.tsv with --tap: how the starbase is made, updated, hurt and made again. Not graded.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
+      {"do": "do hold", "watch": 10, "answer": "ordered", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 25, "answer": "sent", "look": "", "events": []}
+    ],
+    "menus": true
   }],
   "starbasefalls": [{
     "version": 1,
@@ -2336,6 +2353,20 @@
       {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
       {"do": "do attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 30, "answer": "sent", "look": "", "events": []}
+    ]
+  }, {
+    "version": 4,
+    "about": "The starbase is shot down from a lowered hull, then the attacker destroys itself while it burns: whether that death is told as a score (MODE-05, END). Not graded. The hull is also lowered in the data, for ours.",
+    "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 15 0", "team": 0}, "limits": {}, "starbase_hull": 100},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "host hull Starbase 100", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beside Starbase 0 -230 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack Starbase", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "done", "look": "", "events": []}
     ]
   }],
   "starbasetimeup": [{
