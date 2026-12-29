@@ -16090,6 +16090,18 @@
       {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+    "version": 2,
+    "about": "Version 2 starts at 600 so the flight ends beyond 2400: version 1 stopped at 1962. A ship flies past the watcher and on: identified, then where it is lost, if it is.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 500, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
   }],
   "approachoff": [{
     "version": 1,
