@@ -130,9 +130,10 @@ typedef struct {
 } bc_checksum_file_t;
 
 /* Parsed checksum response */
-#define BC_CHECKSUM_MAX_RESP_FILES  512
-#define BC_CHECKSUM_MAX_RESP_SUBDIRS 8
-#define BC_CHECKSUM_MAX_SUB_FILES   512
+/* As much as the list it is held against. A quarter of a megabyte: never on the stack. */
+#define BC_CHECKSUM_MAX_RESP_FILES   BC_MANIFEST_MAX_FILES
+#define BC_CHECKSUM_MAX_RESP_SUBDIRS BC_MANIFEST_MAX_SUBDIRS
+#define BC_CHECKSUM_MAX_SUB_FILES    BC_MANIFEST_MAX_SUB_FILES
 
 typedef struct {
     int file_count;

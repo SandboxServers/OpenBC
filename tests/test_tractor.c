@@ -337,7 +337,8 @@ TEST(ship_in_between_breaks_the_beam)
 TEST(a_maps_nebulae_say_what_they_leave_of_the_sensors)
 {
     static bc_world_t world;
-    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 5));
+    bool damaged;
+    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 5, &damaged));
     ASSERT(bc_world_nebula_sensors(&world, (bc_vec3_t){ 200, 0, 0 }, 5.0f) == 0.5f);
     ASSERT(bc_world_nebula_sensors(&world, (bc_vec3_t){ 200, 1150, 0 }, 5.0f) == 1.0f);
 }

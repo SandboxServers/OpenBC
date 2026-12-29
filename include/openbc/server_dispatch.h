@@ -20,6 +20,9 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* Find the peer that owns an object_id. Returns peer_slot or -1. */
 int find_peer_by_object(i32 object_id);
+/* The seat, the base's among them, whose ship in play or burning wreck has this very
+ * number, or -1. */
+int find_hit_ship(i32 object_id);
 
 /* Find the minimum efficiency among Powered ser_list entries whose children
  * include subsystems of the given type. Returns 1.0f if none found.

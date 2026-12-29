@@ -13,7 +13,7 @@
 
 /* --- Loading --- */
 
-static json_value_t *read_json(const char *path)
+static json_value_t *read_json(const char *path, bool *damaged)
 {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
@@ -28,6 +28,7 @@ static json_value_t *read_json(const char *path)
         free(text);
     }
     fclose(f);
+    *damaged = !root;
     return root;
 }
 
@@ -81,17 +82,24 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     n->shield_damage = (f32)json_number(json_get(obj, "shield_damage"));
     n->hull_damage = (f32)json_number(json_get(obj, "hull_damage"));
     const json_value_t *sensors = json_get(obj, "sensors");
-    n->sensors = sensors ? (f32)json_number(sensors) : 1.0f;
+    n->sensors = 1.0f;
+    if (sensors) {
+        if (sensors->type != JSON_NUMBER) return false;
+        n->sensors = (f32)json_number(sensors);
+        /* Anything else would leave every ship unseen. */
+        if (!(n->sensors >= 0.0f && n->sensors <= 1.0f)) return false;
+    }
     return true;
 }
 
-bool bc_world_load(bc_world_t *world, const char *data_dir, int system)
+bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged)
 {
     memset(world, 0, sizeof(*world));
+    *damaged = false;
 
     char path[512];
     snprintf(path, sizeof(path), "%s/maps/system-%d.json", data_dir, system);
-    json_value_t *root = read_json(path);
+    json_value_t *root = read_json(path, damaged);
     if (!root) return false;
 
     const json_value_t *bodies = json_get(root, "bodies");
@@ -104,12 +112,15 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system)
         ok = load_nebula(&world->nebulae[i], json_array_get(nebulae, i));
 
     const char *name = json_string(json_get(root, "name"));
-    snprintf(world->name, sizeof(world->name), "%s", name ? name : "?");
+    if (!name || !*name || strlen(name) >= sizeof(world->name)) ok = false;
+    else memcpy(world->name, name, strlen(name) + 1);
     if (ok) {
         world->body_count = (int)body_count;
         world->nebula_count = (int)nebula_count;
     } else {
-        fprintf(stderr, "world: %s is not a map\n", path);
+        memset(world, 0, sizeof(*world));
+        *damaged = true;
+        fprintf(stderr, "world: %s is not a map, or is more than the server takes\n", path);
     }
     json_free(root);
     return ok;

@@ -324,7 +324,8 @@ static void finish_tubes(bc_ship_class_t *ship)
         const bc_subsystem_def_t *tube = &ship->subsystems[i];
         if (strcmp(tube->type, "torpedo_tube") != 0) continue;
         int ready = tube->max_ready > 1 ? tube->max_ready : 1;
-        ship->torpedo_burst += ready;
+        if (ready > 255) ready = 255;       /* and so no sum of them is too large */
+        if (ship->torpedo_burst < 255) ship->torpedo_burst += ready;
         if (tube->reload_delay > 0.0f) a_second += (f32)ready / tube->reload_delay;
     }
     if (ship->torpedo_burst < 8) ship->torpedo_burst = 8;
@@ -735,6 +736,11 @@ static void load_timings(bc_game_registry_t *reg, json_value_t *obj)
     for (int i = 0; obj && i < 4; i++) {
         const json_value_t *v = json_get(obj, NAMES[i]);
         if (!v) continue;
+        if (v->type != JSON_NUMBER) {
+            fprintf(stderr, "ship_data: '%s' in the timings is not a number\n", NAMES[i]);
+            s_over = true;
+            continue;
+        }
         f32 seconds = (f32)json_number(v);
         if (!(seconds >= 0.0f && seconds <= 60.0f)) {
             over("seconds", NAMES[i], (long)json_number(v), 60);

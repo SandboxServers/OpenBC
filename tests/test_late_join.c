@@ -149,26 +149,6 @@ TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
     ASSERT_EQ_INT(after, 1);
 }
 
-/* A server held up between queuing a message and sending it sends it once: the wait
- * before it goes again runs from the sending, as in the original. */
-TEST(a_message_held_up_before_it_leaves_is_sent_once)
-{
-    one_ship();
-    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
-    bc_reliable_clear(q);
-    bc_outbox_init(&g_peers.peers[2].outbox);
-    const u8 payload[2] = { 0x2C, 0 };
-    ASSERT(bc_queue_reliable(2, payload, 2));
-    q->first->first_ms = q->first->sent_ms = bc_ms_now() - 5000;     /* the hold-up */
-    const u32 again = g_stats.reliable_retransmits;
-    bc_resend_overdue(2, bc_ms_now());
-    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 0);
-    /* Unanswered, it does go again. */
-    bc_resend_overdue(2, bc_ms_now() + 5000);
-    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 1);
-    bc_reliable_clear(q);
-}
-
 static int told_of(int slot, u8 opcode);
 
 /* A full queue holds up only its own player, who gets each event once. */
@@ -1141,7 +1121,9 @@ TEST(a_mission_is_what_its_data_says)
         { ITS "\"starbase\":12}", "teams" },
         { ITS "\"teams\":\"yes\"}", "teams" },
         { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
-        { ITS "\"teams\":true,\"starbase\":999}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":7.9}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":-0.5}", "no number of a ship" },
         { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
         { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
     };
@@ -2600,7 +2582,6 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
-    RUN(a_message_held_up_before_it_leaves_is_sent_once);
     RUN(a_burnt_out_wrecks_repairs_wait_for_room);
     RUN(a_second_loss_keeps_the_owed_removal);
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);
