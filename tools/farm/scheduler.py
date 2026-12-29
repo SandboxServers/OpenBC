@@ -588,6 +588,8 @@ class Farm(lane.SchedulerLane):
     def drawn_games(record):
         """The games a flight draws: the original's server, its clients, a third."""
         job = record["job"]
+        if job.get("runner") == "world":    # Alpha, Beta and the server, always drawn
+            return 2 + (job.get("server") == "stock")
         if not job.get("draw"):
             return 0
         return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
@@ -610,8 +612,9 @@ class Farm(lane.SchedulerLane):
         leased = [r for r in self.queue.values()
                   if r["state"] == "leased" and r["worker"] == worker]
         flying = [r["job"] for r in leased]
-        if "games" in limits and job["draw"] and sum(map(self.drawn_games, leased)) \
-                + self.drawn_games({"job": job, "third": third}) > limits["games"]:
+        games = self.drawn_games({"job": job, "third": third})
+        if "games" in limits and games and games + sum(map(self.drawn_games, leased)) \
+                > limits["games"]:
             return False, False     # a smaller one may still fit
         scenes = limits.get("scenes", {})
         most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
@@ -625,7 +628,10 @@ class Farm(lane.SchedulerLane):
                 said = not j.get("draw") and j.get("speed", 1) != 1 and self.trusts(worker, j)
                 if said and said.get("at once"):
                     sped.append(said["at once"] - 1)
-        return not most + sped or len(flying) <= min(most + sped), \
+        # A campaign session takes no seat: the judged number is of the flights the
+        # worker counts. Quiet rules count it, its fights load the machine all the same.
+        seated = sum(not lane.is_campaign(r) for r in leased)
+        return (not most or len(flying) <= min(most)) and (not sped or seated <= min(sped)), \
             job["draw"] or job["scene"] in scenes or bool(sped)
 
     def watch(self, now=None):

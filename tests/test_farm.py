@@ -1136,6 +1136,10 @@ def test_drawn_games_are_counted():
         assert r.farm.room("kitchen", {**job, "server": "ours"})[0]          # 3 + 2
         assert not r.farm.room("kitchen", job)[0]                             # 3 + 3
         assert r.farm.room("kitchen", {**job, "draw": False})[0]
+        world = {**job, "runner": "world", "draw": False, "other": "bot"}
+        assert r.farm.drawn_games({"job": world}) == 3                        # stock server
+        assert r.farm.drawn_games({"job": {**world, "server": "ours"}}) == 2
+        assert not r.farm.room("kitchen", world)[0]                           # 3 + 3
 
 
 def test_sped_fights_stay_within_the_judged_number():
@@ -1152,6 +1156,12 @@ def test_sped_fights_stay_within_the_judged_number():
         assert not r.farm.room("kitchen", job)[0]
         assert not r.farm.room("kitchen", {**job, "speed": 1})[0]   # it would crowd them
         assert r.farm.room("kitchen", job, pinned=True)[0]
+        del r.farm.queue["b"]
+        r.farm.queue["c"] = {"state": "leased", "worker": "kitchen",
+                             "job": {**JOB, "runner": "campaign", "draw": False, "speed": 1}}
+        r.farm.queue.pop("a")
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert r.farm.room("kitchen", job)[0], "a campaign session takes none of the judged"
 
 
 def test_modded_jobs_stay_apart():
@@ -1244,6 +1254,21 @@ def test_modded_hand_in():
         assert records[0]["job"]["mod"] == "bcr-1.2.3" and records[0]["job"]["game"] != JOB["game"]
         assert raises(farm.mark_modded, r.state, records, "bcr-1.2.3", None)
         assert raises(farm.mark_modded, r.state, records, "No Capitals", lab)
+
+
+def test_tidy_keeps_a_mods_game():
+    """The files of a mod's lab stay named through a tidy, so they are not fetched anew."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        notes = {}
+        for mod, mark in (("", "a" * 64), ("bcr-1.2.3", "b" * 64), ("", "c" * 64)):
+            notes[mark] = w.path("cache", "bundles", mark[:16] + ".json")
+            wire.write_json(notes[mark], {"files": {}})
+            if mark[0] != "c":
+                wire.write_json(os.path.join(w.lab_folder(40, mod), "game.id"), mark)
+        w.tidy()
+        assert [os.path.exists(x) for x in notes.values()] == [True, True, False], notes
 
 
 def test_seat_drive_floor():
