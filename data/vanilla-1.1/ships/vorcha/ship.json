@@ -1,6 +1,7 @@
 {
   "name": "Vorcha",
   "species_id": 7,
+  "data_checksum": 3855,
   "faction": "Klingon",
   "hull_hp": 18000.0,
   "radius": 3.2368,

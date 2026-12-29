@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_roster import about_players                      # noqa: E402
+from stock_roster import about_players, rows                      # noqa: E402
 from wire_view import decrypt                               # noqa: E402
 
 
@@ -36,6 +36,12 @@ def main():
     check("a boot: its reason and who", about_players([line(5.0, "S>C", who, boot)]),
           [(5.0, "127.0.0.1", 4, 3, "reason 1")])
     check("the address is not in it", "10.1.2.3" in repr(found), False)
+    said = [[1, 2.0, "players", "2:Rook,3:rook1"], [2, 2.0, "scores", "2:0 2:0"],
+            [3, 9.0, "scores", "2:0,3:0 3:1"]]
+    check("the score table is the last one told", rows(said),
+          {"players": ["2:Rook,3:rook1"], "scores": ["2:0,3:0 3:1"]})
+    check("and says when none was told", rows(said[:1]),
+          {"players": ["2:Rook,3:rook1"], "scores": None})
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

@@ -507,6 +507,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
@@ -654,6 +655,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));

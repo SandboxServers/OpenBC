@@ -1,6 +1,7 @@
 {
   "name": "KessokLight",
   "species_id": 14,
+  "data_checksum": 31892,
   "faction": "Kessok",
   "hull_hp": 7000.0,
   "radius": 2.6195,

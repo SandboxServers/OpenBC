@@ -1,6 +1,7 @@
 {
   "name": "Keldon",
   "species_id": 11,
+  "data_checksum": 49406,
   "faction": "Cardassian",
   "hull_hp": 6000.0,
   "radius": 2.4849,
