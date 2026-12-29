@@ -569,9 +569,8 @@ static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
 
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
 {
-    memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
-    ship->species_id = (u16)read_count(obj, "species_id", 65535, ship->name);
+    ship->species_id = (u16)read_count(obj, "species_id", 255, ship->name);
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
@@ -670,9 +669,26 @@ static bool too_many(size_t n, int limit, const char *what)
     return true;
 }
 
+/* Room for that many, all zero, or NULL. A ship is large and most of it stays empty:
+ * what is never written to costs no memory, so nothing clears it a second time. */
+static void *make_room(size_t n, size_t size, int limit, const char *what)
+{
+    if (too_many(n, limit, what)) return NULL;
+    void *room = calloc(n ? n : 1, size);
+    if (!room) fprintf(stderr, "ship_data: no memory for %d %s\n", (int)n, what);
+    return room;
+}
+
+void bc_registry_free(bc_game_registry_t *reg)
+{
+    free(reg->ships);
+    free(reg->projectiles);
+    memset(reg, 0, sizeof(*reg));
+}
+
 bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 {
-    memset(reg, 0, sizeof(*reg));
+    bc_registry_free(reg);
     s_over = false;
 
     json_value_t *root = json_open(path);
@@ -682,7 +698,11 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     json_value_t *ships = json_get(root, "ships");
     if (ships && ships->type == JSON_ARRAY) {
         size_t n = json_array_len(ships);
-        if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(root); return false; }
+        reg->ships = make_room(n, sizeof(*reg->ships), BC_MAX_SHIPS, "ships");
+        if (!reg->ships) {
+            json_free(root);
+            return false;
+        }
         reg->ship_count = (int)n;
         for (size_t i = 0; i < n; i++) {
             if (!load_ship(&reg->ships[i], json_array_get(ships, i))) {
@@ -696,7 +716,12 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     json_value_t *projs = json_get(root, "projectiles");
     if (projs && projs->type == JSON_ARRAY) {
         size_t n = json_array_len(projs);
-        if (too_many(n, BC_MAX_PROJECTILES, "projectiles")) { json_free(root); return false; }
+        reg->projectiles = make_room(n, sizeof(*reg->projectiles), BC_MAX_PROJECTILES,
+                                     "projectiles");
+        if (!reg->projectiles) {
+            json_free(root);
+            return false;
+        }
         reg->projectile_count = (int)n;
         for (size_t i = 0; i < n; i++) {
             load_projectile(&reg->projectiles[i], json_array_get(projs, i));
@@ -714,7 +739,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
-    ship->species_id = (u16)read_count(obj, "species_id", 65535, ship->name);
+    ship->species_id = (u16)read_count(obj, "species_id", 255, ship->name);
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
@@ -747,7 +772,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 
 bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
 {
-    memset(reg, 0, sizeof(*reg));
+    bc_registry_free(reg);
     s_over = false;
 
     /* Load manifest.json */
@@ -760,14 +785,17 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     json_value_t *ships_arr = json_get(manifest, "ships");
     if (ships_arr && ships_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(ships_arr);
-        if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(manifest); return false; }
+        reg->ships = make_room(n, sizeof(*reg->ships), BC_MAX_SHIPS, "ships");
+        if (!reg->ships) {
+            json_free(manifest);
+            return false;
+        }
 
         for (size_t i = 0; i < n; i++) {
             const char *folder = json_string(json_array_get(ships_arr, i));
             if (!folder) continue;
 
             bc_ship_class_t *ship = &reg->ships[reg->ship_count];
-            memset(ship, 0, sizeof(*ship));
 
             char path[512];
 
@@ -842,7 +870,12 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     json_value_t *projs_arr = json_get(manifest, "projectiles");
     if (projs_arr && projs_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(projs_arr);
-        if (too_many(n, BC_MAX_PROJECTILES, "projectiles")) { json_free(manifest); return false; }
+        reg->projectiles = make_room(n, sizeof(*reg->projectiles), BC_MAX_PROJECTILES,
+                                     "projectiles");
+        if (!reg->projectiles) {
+            json_free(manifest);
+            return false;
+        }
 
         for (size_t i = 0; i < n; i++) {
             const char *file_base = json_string(json_array_get(projs_arr, i));

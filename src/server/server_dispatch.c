@@ -2341,7 +2341,7 @@ static bool a_ships_number(u32 id)
 
 /* A ship's systems are numbered close above it. A range rather than the data's list, so
  * that a ship whose numbering the data does not say is not refused. */
-#define SYSTEM_NUMBERS 0x40u
+#define SYSTEM_NUMBERS ((u32)BC_MAX_SUBSYSTEMS)
 
 /* A state message must name a system of a ship, the sender's or another's. */
 static bool states_no_system(int peer_slot, const u8 *payload, int len)
@@ -2825,7 +2825,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         {
             const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
-            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_PHASER_BANKS];
+            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
             if (now - *paid < shot_ms) {
                 LOG_WARN("cheat", "slot=%d pulses fired too fast, damage skipped",
@@ -2940,6 +2940,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
             peer->spawn_len = payload_len;
+        } else {
+            LOG_WARN("game", "slot=%d ship message of %d bytes is not kept: who joins later "
+                     "will not see this ship", peer_slot, payload_len);
+            peer->spawn_len = 0;
         }
 
         /* Track current ship object ownership.
