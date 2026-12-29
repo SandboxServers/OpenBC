@@ -715,6 +715,15 @@ static bool shields_up(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
            !generator_disabled(ship, cls);
 }
 
+/* Whether a weapon meets the shields. The original's weapons test a share worked out at
+ * the last charge, so shields just switched off, by a cloak too, hold until the next one,
+ * and shields just switched on stop nothing until then. Blasts and collisions ask whether
+ * they are on. */
+static bool weapons_meet_shields(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    return ship->shields_seen && !generator_disabled(ship, cls);
+}
+
 /* How full a facing is when a hit is judged: as of the last charge. The original works
  * the strength out only then, so hits between two charges all bleed alike. */
 static f32 shield_level(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -732,7 +741,7 @@ static f32 shield_weapon(bc_ship_state_t *target, const bc_ship_class_t *cls,
                          f32 damage, int facing)
 {
     f32 max = cls->shield_hp[facing];
-    if (max <= 0.0f || !shields_up(target, cls)) return damage;
+    if (max <= 0.0f || !weapons_meet_shields(target, cls)) return damage;
 
     f32 level = shield_level(target, cls, facing);
     if (level < 0.1f) return damage;
@@ -875,7 +884,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                          int facing, bool going_out)
 {
-    if (!shields_up(ship, cls)) return false;
+    if (!weapons_meet_shields(ship, cls)) return false;
     /* Both as stored floats: 32-bit Windows holds a bare 0.1f to more digits, and there
      * a facing at exactly a tenth would count as above it. */
     const volatile f32 level = shield_level(ship, cls, facing), tenth = 0.1f;
@@ -1088,6 +1097,7 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
     memset(ship->shield_drained, 0, sizeof(ship->shield_drained));
     f32 gathered = ship->shield_gathered;
     ship->shield_gathered = 0.0f;
+    ship->shields_seen = bc_cloak_shields_active(ship) && generator_on(ship, cls);
 
     /* A cloak switches the shields off from its start until a second after its end. */
     if (!generator_on(ship, cls) || ship->cloak_state != BC_CLOAK_DECLOAKED ||

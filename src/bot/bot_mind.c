@@ -182,7 +182,7 @@ static void choose(bot_mind_t *m, bot_ship_t *s, const bot_contact_t *target,
 {
     switch (bot_mind_roll(m, 8)) {
     case 0:                                 /* somebody else */
-        m->target_id = 0;
+        if (!m->finishes) m->target_id = 0;
         break;
     case 1:                                 /* another part of the target */
         s->aim_sub = -1;
@@ -519,18 +519,45 @@ static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t 
     return k >= 0 && m->known[k].sec >= IDENTIFY_SEC;
 }
 
+/* What makes a captain who finishes a target leave it all the same: it keeps out of
+ * reach while another is close, or another is nearly down and close. */
+#define FINISH_REACH     150.0f
+#define FINISH_FAR_SEC   15.0f
+#define FINISH_NEAR      70.0f
+#define FINISH_DYING     0.25f
+#define FINISH_WHOLE     0.5f
+
+static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s,
+                                        const bot_contact_t *now,
+                                        const bot_contact_t *others, int count)
+{
+    for (int i = 0; i < count; i++) {
+        const bot_contact_t *c = &others[i];
+        if (c == now || !c->enemy || !c->ship.cls || !shows(m, s, c) ||
+            bc_vec3_dist(s->st.pos, c->ship.pos) > FINISH_NEAR) continue;
+        if (m->far_sec > FINISH_FAR_SEC) return c;
+        if (c->hull < FINISH_DYING && now->hull > FINISH_WHOLE) return c;
+    }
+    return NULL;
+}
+
 /* The one gone for before; else most often the easiest prey, near and already
- * hurt, so that ships gang up and some die, and now and then anybody. */
+ * hurt, so that ships gang up and some die, and now and then anybody. A captain who
+ * finishes a target looks for another only once it is down or out of sight, or
+ * for better_prey(). */
 static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
                                  const bot_contact_t *others, int count)
 {
-    const bot_contact_t *nearest = NULL, *seen[64];
+    const bot_contact_t *nearest = NULL, *better = NULL, *seen[64];
     int n = 0;
     f32 best = 0.0f;
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
         if (!c->enemy || !c->ship.cls || !shows(m, s, c)) continue;
-        if (c->ship.object_id == m->target_id && m->look_sec > 0.0f) return c;
+        if (c->ship.object_id == m->target_id) {
+            if (m->finishes) better = better_prey(m, s, c, others, count);
+            if (m->finishes ? !better : m->look_sec > 0.0f) return c;
+        }
         /* Weakness counts for more than distance, so that captains gang up. */
         f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 120.0f) *
                 (0.05f + c->hull * c->hull * c->hull) * (0.2f + c->shields * c->shields);
@@ -539,7 +566,9 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
     }
     const bot_contact_t *chosen = nearest;
     if (n > 1 && bot_mind_roll(m, 4) == 0) chosen = seen[bot_mind_roll(m, n)];
+    if (better) chosen = better;
     m->look_sec = some(m, 20.0f, 40.0f);
+    m->far_sec = 0.0f;
     m->target_id = chosen ? chosen->ship.object_id : 0;
     return chosen;
 }
@@ -550,6 +579,8 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
 {
     identify(m, s, others, count, dt);
     const bot_contact_t *target = pick(m, s, others, count);
+    m->far_sec = target && bc_vec3_dist(s->st.pos, target->ship.pos) > FINISH_REACH
+               ? m->far_sec + dt : 0.0f;
     m->move_sec -= dt;
     m->age_sec += dt;
     m->threat_sec -= dt;

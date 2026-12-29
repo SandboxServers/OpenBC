@@ -419,6 +419,30 @@ def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
             and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
 
 
+def captains_start_clear_of_the_starbase():
+    """Outside the station's sphere and a ship's own, apart from each other, wherever it
+    stands, and about the newest place a client has said."""
+    import math
+    import random
+    chance, clear = random.Random(3), 190
+    for siege in (False, True):
+        for _ in range(50):
+            station = tuple(chance.uniform(-390, 390) for _ in range(3))
+            places = [long_run.station_start(station, i, siege, chance) for i in range(8)]
+            if any(math.dist(station, p) < clear for p in places):
+                return False
+            if not siege and any(math.dist(p, q) < 30 for i, p in enumerate(places)
+                                 for q in places[i + 1:]):
+                return False
+    with tempfile.TemporaryDirectory() as folder:
+        log = os.path.join(folder, "watcher.log")
+        with open(log, "w", encoding="utf-8") as f:
+            for at in ("100", "-200"):      # it stands elsewhere after a restart
+                f.write("\t".join(["1", "1", "ship", "Starbase", "5", "3", at, "0", "0",
+                                   "0"]) + "\n")
+        return long_run.base_seen(log) == (-200.0, 0.0, 0.0)
+
+
 def a_change_of_sides_is_seen():
     def row(t, *fields):
         return "\t".join(["1", str(t), *fields])
@@ -512,6 +536,8 @@ def main():
             ("a new tow target and an early score are seen",
              a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
+            ("captains start clear of the starbase",
+             captains_start_clear_of_the_starbase()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
             ("a siege fires all it has, and no limit is -1",
              a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),

@@ -267,6 +267,47 @@ static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
     return bc_vec3_sub(o->pos, s->st.pos);
 }
 
+#define START_ROOM  5.0f        /* between a new ship and what it appears beside */
+#define START_STEP  4.0f        /* of the search outward from a station */
+
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count)
+{
+    for (int i = 0; i < count; i++) {
+        const bot_obstacle_t *o = &others[i];
+        if (!o->cls || o->cls->max_speed > 0.0f || !o->cls->hull.known) continue;
+        bc_vec3_t off = bc_vec3_sub(start, o->pos);
+        f32 at = bc_vec3_len(off);
+        bc_vec3_t out = at > 0.01f ? bc_vec3_scale(off, 1.0f / at)
+                                   : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        /* From beyond all of the hull inward: a hull has hollows, and a place in one
+         * is clear of it without being a way out. */
+        f32 clear = bot_hull_reach(o->cls) + reach + START_ROOM, t = clear;
+        bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+        bool moved = false;
+        while (t > at) {
+            f32 next = fmaxf(t - START_STEP, at);
+            bc_vec3_t point;
+            if (bc_hull_nearest(&its, bc_vec3_add(o->pos, bc_vec3_scale(out, next)),
+                                &point) < reach + START_ROOM) {
+                moved = true;
+                break;
+            }
+            t = next;
+        }
+        if (!moved) continue;
+        for (int j = 0; j < count; j++) {
+            bc_vec3_t place = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+            if (j == i || bc_vec3_dist(place, others[j].pos) >=
+                          reach + others[j].radius + START_ROOM) continue;
+            t += reach + others[j].radius + START_ROOM;
+            j = -1;                     /* from there, past all of them again */
+        }
+        start = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
+    }
+    return start;
+}
+
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
 {
     bool was = s->dodging;
@@ -406,6 +447,11 @@ static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
     return bc_hulls_touch(&own, &its, NULL) ? BARELY_APART : APART;
 }
 
+/* A stock client's frame: what one report's push is worth at most. */
+#define CONTACT_FRAME_SEC (1.0f / 60.0f)
+/* The most one tick eases apart, so that a bot that stood still is not thrown out. */
+#define MAX_EASE_SEC      0.1f
+
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit)
 {
@@ -423,8 +469,11 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (dist > 0.01f) away = bc_vec3_scale(apart, 1.0f / dist);
     else dist = 0.01f;
 
+    f32 told = 1.0f;            /* the part of the change the report speaks of */
     if (*touching) {
-        change = bc_vec3_scale(away, (s->cls->radius + other->size) * dt / dist *
+        f32 ease = dt < MAX_EASE_SEC ? dt : MAX_EASE_SEC;
+        if (ease > CONTACT_FRAME_SEC) told = CONTACT_FRAME_SEC / ease;
+        change = bc_vec3_scale(away, (s->cls->radius + other->size) * ease / dist *
                                      0.25f * share);
     } else {
         /* A Galaxy hitting a resting Akira at 7.85 reported 694.55; this gives
@@ -439,7 +488,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (*touching) s->apart = bc_vec3_add(s->apart, change);
     else s->push = bc_vec3_add(s->push, change);
     *touching = true;
-    hit->force = s->cls->mass * bc_vec3_len(change);
+    hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;
     return true;
@@ -595,6 +644,16 @@ static void emit_firing(i32 group, const bot_target_t *target, int sub,
     if (ok) emit(ctx, msg, (int)b.pos);
 }
 
+/* How far off the target is for opening fire. A station is come up to by its hull
+ * (way_to), so its range is to the hull too: by its middle, a ship at rest beside it
+ * may never be near enough. Whether a shot arrives is the weapon's own range and arc. */
+static f32 range_to(const bot_ship_t *s, const bot_target_t *target)
+{
+    bool station_found = target->cls && target->cls->max_speed <= 0.0f && s->near_known &&
+                         bc_vec3_dist(s->near_station, target->pos) <= 0.0f;
+    return bc_vec3_dist(s->st.pos, station_found ? s->near_point : target->pos);
+}
+
 static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
                          bot_emit_fn emit, void *ctx)
 {
@@ -615,7 +674,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     s->st.phaser_aim = hull >= 0 ? target->cls->subsystems[hull].position
                                  : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     bool lit = false;
-    if (s->holding || bc_vec3_dist(s->st.pos, target->pos) < s->phaser_range) {
+    if (s->holding || range_to(s, target) < s->phaser_range) {
         bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
@@ -723,7 +782,7 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
-    if (!s->torpedo || bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+    if (!s->torpedo || range_to(s, target) > s->torpedo_range)
         return;
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;

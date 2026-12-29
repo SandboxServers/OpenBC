@@ -2,6 +2,7 @@
 """Ours against the original, one scene, as two sets of runs.
 
     python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
+                             [--first RUN_OF_THE_FIRST_SET...]
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -9,7 +10,10 @@ some of its runs and ours in none, since each run of ours looks like some origin
 over the whole set it is also asked how often: of every event, and of every number whose
 originals fall into two clear groups (Fisher's exact test, both counts written out).
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
-many readings a few fall under it by chance. Else, where the original itself does both
+many readings a few fall under it by chance. A second
+set is new runs of ours: with --first naming the first set's runs, both sides, one whose ours holds any of
+its ours is NO COMPARISON. The originals may be the same ones; how many are is said, since
+an odd one among them weighs in both sets. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
 Whether a client at alert 0 tells the others that its shields went down goes by the
@@ -96,11 +100,11 @@ def word_of(verdicts, differs, open_):
     return MATCHED if n[MATCHED] >= len(verdicts) / 2 else UNDECIDED
 
 
-def judge(originals, ours, one_run=12):
+def judge(originals, ours, one_run=12, first=()):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""
-    why = unlike(originals, ours)
+    why = unlike(originals, ours) or repeated(first, ours)
     if why:
         return (NO_COMPARISON, [NO_COMPARISON] * len(ours), [(why, len(ours))], [], [])
     verdicts, seen = [], collections.Counter()
@@ -172,6 +176,36 @@ def unlike(originals, ours):
     return None
 
 
+def identities(folder):
+    """What one recording is, wherever it lies: its folder and its content."""
+    return {os.path.normcase(os.path.realpath(folder)), grader.recording(folder)} - {None}
+
+
+def repeated(first, ours):
+    """Why ours are no second set beside the first set of ours, None if they are one. A set
+    that only grew repeats nothing: it has to hold up on recordings the first did not.
+    Each run of ours is held against each of the first: a run twice within one set says
+    nothing of whether another is in both."""
+    before = {}
+    for folder in first:
+        before.update(dict.fromkeys(identities(folder), folder))
+    for folder in ours:
+        for key in identities(folder):
+            if key in before:
+                return f"not a second set, it holds a run of the first: {before[key]} | {folder}"
+    return None
+
+
+def shared(first, originals):
+    """What the verdict says of the originals the two sets share."""
+    theirs = [f for f in first if grader.load(f)[1].get("server") == "stock"]
+    if not theirs:
+        return "how many originals the first set shares is not known: none of its own named"
+    before = set().union(*map(identities, theirs))
+    return (f"{sum(bool(identities(f) & before) for f in originals)} of the {len(originals)} "
+            f"originals were in the first set too, which had {len(theirs)}")
+
+
 def mixed_machines(scene, theirs, ours):
     """Why the two sets cannot be told apart by this scene, None if they can. theirs and
     ours are the runs' run.json."""
@@ -206,10 +240,15 @@ def main():
     if "--against" not in args:
         sys.exit(__doc__)
     cut = args.index("--against")
-    originals, ours = good(args[:cut]), good(args[cut + 1:])
+    rest, first = args[cut + 1:], []
+    if "--first" in rest:       # ours are to confirm what these, ours as well, showed
+        rest, first = rest[:rest.index("--first")], rest[rest.index("--first") + 1:]
+        if not first:
+            sys.exit(__doc__)
+    originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:
         sys.exit("no good runs on one side")
-    word, verdicts, seen, differs, open_ = judge(originals, ours)
+    word, verdicts, seen, differs, open_ = judge(originals, ours, first=first)
     for line, n in seen:
         print(f"{n}x {line}")
     for line in differs:
@@ -217,7 +256,8 @@ def main():
     for line in open_:
         print(f"undecided by how often: {line}")
     print(f"{word}: {len(originals)} originals, {len(ours)} ours, "
-          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items()))
+          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items())
+          + (f"; {shared(first, originals)}" if first else ""))
 
 
 if __name__ == "__main__":

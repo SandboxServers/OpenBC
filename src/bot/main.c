@@ -41,7 +41,6 @@
 #define REPORT_MS         125      /* a stock client scraping another ship */
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
-#define MAX_CONTACT_SEC   (1.0f / 60.0f)
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
 #define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
 
@@ -97,6 +96,7 @@ static bot_orders_t g_order;
 static long         g_order_done;    /* the number of the last one carried out */
 static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
+static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
 static int                g_seed = 1;
 static f32                g_rate = 1.0f;
@@ -420,9 +420,17 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
+    /* A place given or found may be where a station is, which in a new round is not
+     * where it was. */
+    bot_obstacle_t there[RC_MAX_SHIPS];
+    int ships = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present)
+            there[ships++] = as_obstacle(b, &b->world.ships[i], now);
+    bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
-                  b->start);
+                  start);
     if (g_team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
@@ -700,8 +708,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         bot_obstacle_t other = as_obstacle(b, s, now);
         bot_impact_t hit;
         bool was_touching = b->touching[i];
-        if (!bot_ship_bump(&b->ship, &other, &b->touching[i],
-                           dt < MAX_CONTACT_SEC ? dt : MAX_CONTACT_SEC, &hit) ||
+        if (!bot_ship_bump(&b->ship, &other, &b->touching[i], dt, &hit) ||
             (was_touching && now - b->report_ms[i] < REPORT_MS))
             continue;
         b->report_ms[i] = now;
@@ -843,6 +850,8 @@ static void usage(void)
         "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
         "                       fly and what to do with their ship. Implies attack\n"
         "  --rate X             How often they do something of choice (default 1)\n"
+        "  --finish             With --mind: stay on a target until it is down, unless\n"
+        "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
@@ -926,6 +935,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
         bool ok = val != NULL;
@@ -1051,6 +1061,7 @@ int main(int argc, char **argv)
             u32 seed = (u32)g_seed + (u32)i * 7919u;
             for (const char *p = b->net.name; *p; p++) seed = seed * 31u + (u8)*p;
             bot_mind_init(&b->mind, seed, g_rate);
+            b->mind.finishes = g_finish;
             b->ship.behavior = BOT_ATTACK;
             b->ship.weapons = b->ship.weapons ? b->ship.weapons | BOT_PULSES : 0;
         } else if (g_deck) {

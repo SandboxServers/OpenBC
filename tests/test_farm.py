@@ -1255,6 +1255,25 @@ def test_renewal_names_the_system():
     assert renew.wanted({"jobs": [job]})[0]["system"] is None
 
 
+def test_renewal_draws_starts():
+    """A scene named for drawn clock starts flies the built helper, the others theirs."""
+    job = {"speed": 1, "drawn": False, "ours": 1, "originals": 1,
+           "fly with": {"helper": "had"}}
+    runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
+                        {"mates"})
+    assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
+        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+
+
+def test_dry_run_names_each_helper():
+    """A dry run says which helper a scene flies, and where the farm lacks it."""
+    job = {"scene": "ram", "fly with": {"helper": "had"}}
+    assert renew.helper_line(job, set(), lambda mark: True) == "had, which the farm has"
+    assert "NOT ON THE FARM" in renew.helper_line(job, set(), lambda mark: False)
+    assert renew.helper_line(job, {"ram"}, lambda mark: True).startswith("the built one")
+    assert renew.helper_line({"scene": "mates", "fly with": {}}, set(), None) == "the built one"
+
+
 def test_desktop_script_order():
     """What runs as administrator runs from a folder nobody else can write to."""
     with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:

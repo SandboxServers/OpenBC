@@ -154,6 +154,8 @@ def main(argv=None):
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed,
              "mission": mission}
+    if mission == "Mission5":   # sessions of different rules are not compared
+        facts["starts"] = "clear of the station"
     if telling:
         facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
