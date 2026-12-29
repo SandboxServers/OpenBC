@@ -18,7 +18,16 @@ def load(path):
         sys.path.append(folder)                     # last, so that it hides nothing of ours
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    was = sys.modules.get(name)
+    sys.modules[name] = module                      # dataclasses look their module up while it runs
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        if was is None:
+            del sys.modules[name]
+        else:
+            sys.modules[name] = was
+        raise
     known = module.ID
     if not re.fullmatch(r'[a-z][a-z0-9_]{1,20}', known):
         raise ValueError(f'ID {known!r}: small letters and digits only')

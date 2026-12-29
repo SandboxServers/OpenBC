@@ -276,6 +276,19 @@ def test_what_stops():
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
         == NO_COMPARISON
+    # a further run of another build that crashed confirms nothing
+    ours = {"openbc_build": "a", "games crashed": 1}
+    with tempfile.TemporaryDirectory() as folder:
+        runs = [dict(record()(1), **ours), record()(0)]
+        for n, (build, server) in enumerate((("b", "ours"), ("a", "stock"), ("a", "ours"))):
+            os.mkdir(os.path.join(folder, str(n)))
+            with open(os.path.join(folder, str(n), "run.json"), "w", encoding="utf-8") as f:
+                json.dump(dict(runs[0], openbc_build=build, server=server), f)
+        again = [os.path.join(folder, str(n)) for n in range(3)]
+        judged = [runs[1], runs[0]]
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(judged, again[:2], "a", "b") == stock_controls.TO_CONFIRM
+            assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
 
 
 def test_capture():
@@ -291,6 +304,47 @@ def test_capture():
         assert stock_controls.stock_lab.capturing(launcher)
     said = lambda i: {**record()(i), **({"capture": True} if i == 1 else {})}
     assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
+
+
+def test_fine_time():
+    """A pilot's time that only moves in steps of 128 s is replaced, a fine one kept."""
+    fine = stock_controls.stock_lab.fine_time
+    coarse, good = ["1", "1798531968.000", "state"], ["2", "1798531968.001", "state"]
+    fine(coarse)
+    fine(good)
+    assert coarse[1] != "1798531968.000" and good[1] == "1798531968.001"
+
+
+def test_quiet_round():
+    """After the round a screen writes nothing: forgiven only if it still takes orders."""
+    screen = {"errors": [], "state": "round over", "silent": 40.0, "map": "Multi1",
+              "players": "1:a", "scores": "x", "ships": {}}
+    step = {"what": "do hold", "answer": "ordered", "alpha": screen}
+    scene = {"steps": [{"do": "do hold", "answer": "ordered"}], "players": ["Alpha"]}
+    def said():
+        return stock_controls.invalid([step], scene) or ""
+    screen["heard"] = True                  # quiet, but still listening
+    assert "wrote nothing" not in said(), said()
+    screen["heard"] = False                 # hung after the round's end
+    assert "wrote nothing" in said()
+    del screen["heard"]                     # an older recording, never asked
+    assert "wrote nothing" in said()
+    screen.update(heard=True, state="flying")
+    assert "wrote nothing" in said()
+
+    class Game:
+        def __init__(self, listens):
+            self.lines, self.listens, self.orders = [["0", "1.0", "state"]], listens, {}
+
+        def order(self, **changes):
+            self.orders.update(changes)
+            if self.listens:
+                self.lines.append(["1", "2.0", "orders", str(changes)])
+
+        def wait(self, test, seconds):
+            return next((f for f in self.lines if test(f)), None)
+
+    assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
 
 
 def test_player_name():
@@ -1147,6 +1201,8 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_quiet_round()
+    test_fine_time()
     test_names()
     test_confirm_readings()
     results.append(True)

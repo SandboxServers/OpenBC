@@ -31,12 +31,29 @@ typedef struct {
 __attribute__((unused)) static int threads(void)
 {
 #ifdef _WIN32
+    /* Only threads that began in this program's own code: Windows starts workers of its
+     * own when it likes, and those are none of telemetry's. */
+    typedef LONG (WINAPI *query_t)(HANDLE, int, void *, ULONG, ULONG *);
+    query_t query;
+    FARPROC found = GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread");
+    memcpy(&query, &found, sizeof(query));
+    void *program = (void *)GetModuleHandleA(NULL);
     int n = 0;
     THREADENTRY32 e;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     e.dwSize = sizeof(e);
     for (BOOL more = Thread32First(snap, &e); more; more = Thread32Next(snap, &e))
-        if (e.th32OwnerProcessID == GetCurrentProcessId()) n++;
+    {
+        if (e.th32OwnerProcessID != GetCurrentProcessId()) continue;
+        HANDLE t = OpenThread(THREAD_QUERY_INFORMATION, FALSE, e.th32ThreadID);
+        void *start = NULL;
+        MEMORY_BASIC_INFORMATION at;
+        /* 9: ThreadQuerySetWin32StartAddress */
+        if (t && query && query(t, 9, &start, sizeof(start), NULL) == 0 &&
+            VirtualQuery(start, &at, sizeof(at)) && at.AllocationBase == program)
+            n++;
+        if (t) CloseHandle(t);
+    }
     CloseHandle(snap);
     return n;
 #elif defined(__linux__)
@@ -109,15 +126,34 @@ static int in_a_process(const char *way, const char *out)
     return system(command);
 }
 
+/* The packet of a heard_t's bytes that holds byte `at`, said in full. */
+static void say_packet(const char *name, const u8 *d, long n, long at)
+{
+    long i = 0;
+    for (int number = 0; i + 3 <= n; number++) {
+        const long len = d[i + 1] | (long)d[i + 2] << 8;
+        if (at < i + 3 + len) {
+            printf("    %s: packet %d, guest %d, %ld bytes, the difference %ld bytes in:",
+                   name, number, d[i], len, at - i - 3);
+            for (long k = i + 3; k < i + 3 + len && k < n; k++) printf(" %02X", d[k]);
+            printf("\n");
+            return;
+        }
+        i += 3 + len;
+    }
+}
+
 /* The two files, byte for byte: true if the same, the first difference said if not. */
 static bool same_bytes(const u8 *off, long n_off, const u8 *on, long n_on)
 {
     for (long i = 0; i < n_off && i < n_on; i++)
         if (off[i] != on[i]) {
-            printf("    first difference at byte %ld: off %02X, on %02X\n", i, off[i], on[i]);
+            printf("    first difference at byte %ld: %02X against %02X\n", i, off[i], on[i]);
+            say_packet("first", off, n_off, i);
+            say_packet("second", on, n_on, i);
             return false;
         }
-    if (n_off != n_on) printf("    off %ld bytes, on %ld\n", n_off, n_on);
+    if (n_off != n_on) printf("    %ld bytes against %ld\n", n_off, n_on);
     return n_off == n_on;
 }
 

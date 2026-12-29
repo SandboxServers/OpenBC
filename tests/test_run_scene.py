@@ -18,6 +18,12 @@ class Window:
     def update(self):
         pass
 
+    def put_away(self):
+        pass
+
+    def bring_up(self):
+        pass
+
 
 class Process:
     def wait(self, seconds=None):

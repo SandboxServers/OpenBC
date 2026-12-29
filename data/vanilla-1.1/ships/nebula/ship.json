@@ -1,6 +1,7 @@
 {
   "name": "Nebula",
   "species_id": 4,
+  "data_checksum": 1036,
   "faction": "Federation",
   "hull_hp": 12000.0,
   "radius": 3.2013,

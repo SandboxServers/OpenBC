@@ -1,6 +1,7 @@
 {
   "name": "Marauder",
   "species_id": 9,
+  "data_checksum": 59454,
   "faction": "Ferengi",
   "hull_hp": 9000.0,
   "radius": 2.5753,

@@ -1,6 +1,7 @@
 {
   "name": "BirdOfPrey",
   "species_id": 6,
+  "data_checksum": 45034,
   "faction": "Klingon",
   "hull_hp": 4000.0,
   "radius": 1.3488,

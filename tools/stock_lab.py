@@ -34,6 +34,20 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
+# No window minimized, the host's neither: a drawn game that is, does not get on at the
+# main menu (no tick, so no press) and a drawn host does not answer the search for it.
+SHOWN = False
+
+
+def fine_time(fields):
+    """A drawn game that went through the main menu reckons in single precision from
+    then on: the time of its pilot's lines moves in steps of 128 s. Such a line gets
+    the time it was read instead, a fraction of a second late."""
+    try:
+        if float(fields[1]) % 128 == 0:
+            fields[1] = "%.3f" % game_clock.now()
+    except ValueError:
+        pass
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -144,7 +158,8 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
-                             minimize=self.role == "dedi" or MINIMIZE)
+                             minimize=not SHOWN and (self.role == "dedi" or MINIMIZE),
+                             behind=SHOWN)
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
@@ -233,18 +248,29 @@ class StockGame:
             self.keep_device()
             self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
-            if getattr(self, "lock", None):
-                self.lock.close()
-            self.keep_traces()
-            self.log.close()
-            self.track.close()
+            try:
+                self.keep_traces()      # before the folder is another runner's to use
+            finally:
+                if getattr(self, "lock", None):
+                    self.lock.close()
+                self.log.close()
+                self.track.close()
 
     def keep_traces(self):
         """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
         for name, kind in TRACES.items():
             path = os.path.join(self.folder, name)
-            if os.path.exists(path):
-                shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
+            for wait in range(100):     # the game may not have let go of it yet
+                try:
+                    if os.path.exists(path):
+                        os.replace(path, path + ".kept")
+                        shutil.move(path + ".kept", os.path.splitext(self.log.name)[0] + kind)
+                    break
+                except PermissionError:
+                    if wait == 99:
+                        print(f"kept in the game's folder, still held: {path}")
+                        break
+                    time.sleep(0.2)
 
     def put_back(self):
         """The lines set for this game, as they were; the rest is the game's to write."""
@@ -342,6 +368,7 @@ class StockGame:
         if found and min(found) > self.next:
             self.next = min(found)      # more came than the file holds
         while self.next in found:
+            fine_time(found[self.next])
             new.append(found[self.next])
             self.log.write("\t".join(found[self.next]) + "\n")
             self.track_line(found[self.next])

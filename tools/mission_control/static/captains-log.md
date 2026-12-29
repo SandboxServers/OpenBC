@@ -1,0 +1,665 @@
+<!-- The captain's log. How to add an entry: README.md, "The captain's log".
+     # chapter-id | Title | One sentence
+     ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
+     = what it means for somebody who plays          the log itself: plain paragraphs          > a developers' note -->
+
+# shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
+
+## milestone keel | 2026-02-08T05:23Z | The keel is laid
+= The project begins: a new multiplayer server for Bridge Commander.
+
+Captain's log. Starfleet stopped building this class of ship in 2002, and the yard that made her is long closed. Her crews never left. They still meet out there, on servers kept alive by hand, and they could use another place to meet.
+
+So we have laid a keel. The plan is a new server that speaks the old language so well that an original game can't tell the difference. No patch, no new client, no "please reinstall". You point your game at it and go to red alert.
+
+> The dock at this point held a plan and a handful of AI helpers. No engine, no hull, no coffee.
+
+## milestone charts | 2026-02-16T05:46Z | We burn our own star charts
+= Everything we thought we knew was checked, and what couldn't be shown was thrown out.
+
+A navigator's worst enemy is a confident chart. Ours were beautiful, detailed, and in places completely invented. Tonight we went through them line by line and kept only what we could show to be true.
+
+It hurts to delete a good-looking page. It hurts less than flying into a moon.
+
+> The commit is called "Rewrite Phase 1 docs with verified data only, remove hallucinations". Some of our charts were drawn by AI, and AI can be very sure about a nebula that isn't there. "Show me" has been the house rule ever since.
+
+## milestone hail | 2026-02-16T06:59Z | A lobby, some time after midnight
+= The server could check a player's files and hold a lobby.
+
+One long watch in the engine room, and three systems came up in a row: the check that every player has the same game files, the old cipher the game wraps its messages in, and a lobby where captains can gather. By the end of the shift there was even chat.
+
+An empty lobby with working chat is a lonely thing. It is also a server.
+
+## milestone valentine | 2026-02-16T20:21Z | The Battle of Valentine's Day
+= A real battle became our first big test, and we still fly it today.
+
+Every ship has a founding legend. Ours is a recording: thirty-three and a half minutes of a real match on an original server, three captains, dozens of ships lost. We took real messages from it and built an exercise with three simulated captains who connect, fight, crash into each other and talk about it.
+
+It found two faults on its first day. One of them was swallowing messages whole.
+
+> Ten months later that same battle is still the yardstick. When someone asks "but does it play like the real thing?", this is the match we mean.
+
+## milestone fleet | 2026-02-16T23:14Z | Sixteen ships leave the dock
+= Ships, weapons, shields, cloaks, tractor beams and repair teams existed for the first time.
+
+This morning we had a lobby. Tonight we have a fleet. In one day the server learned the ships and their weapons, how to fly, how to shoot, which shield takes the hit, how to cloak, how to grab somebody with a tractor beam and how to patch the holes afterwards. Then we let computer captains loose on each other to see what would happen.
+
+What happened was a brawl. It was glorious, and hardly any of it was accurate yet.
+
+> Remember that "yet". The rest of this log is mostly about that one word.
+
+## milestone contact | 2026-02-17T05:25Z | Hailing frequencies open
+= The handshake was rebuilt so that a real, unmodified game could connect.
+
+Talking to yourself is easy. Our own test captains understood us perfectly, because they had been taught the same mistakes. A real client was less polite.
+
+Two things were wrong. The cipher was a rough copy of the original's, and our greeting was the one the original uses to say goodbye. We had been answering every hail by hanging up. By morning ten more small slips in the wording were fixed too.
+
+## milestone power | 2026-02-19T05:10Z | Main power online
+= Every system on every ship got its own health, power supply and place in the engineering report.
+
+Commander, more power to the phasers. That order only means something if there's a reactor, a battery, and a phaser bank that knows it's hungry. Now there is. Each of the sixteen ships carries her full list of systems, and the server keeps track of them all.
+
+# crew | All hands | Three days in February, more than sixty changes, and a second engineer who signs reports as a Vulcan.
+
+## pr 7 | merged | 2026-02-21T19:55Z | Three docks instead of one
+= The server runs on Linux and macOS as well as Windows.
+
+A ship that fits only one starbase isn't much of a ship. The hull was reworked so that she builds and flies on Windows, Linux and macOS alike. The Windows version lost nothing on the way.
+
+> This is the first change that went through a proper review, which is why it's where the numbered entries begin.
+
+## pr 8 | merged | 2026-02-21T20:05Z | Brace for impact
+= Collisions do real damage, systems break and queue for repair, and a disabled system reports itself correctly.
+
+Collisions used to be a polite suggestion. Now a hard knock costs hull, a scrape doesn't, and nobody can report a crash with a ship on the other side of the map. When a system is damaged, the repair crew hears about it. When a ship is lost, everybody sees it go.
+
+Engineering also found out why a system at half health and switched off was reported as something close to 178 percent. A minus sign had been put on with a hammer.
+
+## pr 9 | merged | 2026-02-21T20:59Z | A sign on the airlock
+= The front page of the project says what works and how to build it.
+
+New crew kept walking into the wrong turbolift. The welcome text now starts with how to build the ship on the machine you actually have, and lists what she can do today.
+
+## pr 10 | merged | 2026-02-21T21:20Z | One file per ship
+= Ship data was split into a folder per ship, so modders can change one without touching the rest.
+
+All sixteen ships lived in a single enormous file, like a fleet parked in one shuttle bay. Each now has a berth of her own. Change the Galaxy, and the Warbird never notices.
+
+> About ninety small files instead of one big one. If you've ever tried to mod something with one big one, you understand.
+
+## pr 11 | merged | 2026-02-21T20:56Z | Who are these people?
+= Players show up on the scoreboard.
+
+The scoreboard knew the ships and not the captains. We were filing every score under the ship's registry number, and the game was looking for the player's. It found nobody, so it showed nobody. Now the points go to the person in the chair.
+
+## pr 13 | merged | 2026-02-21T20:59Z | Rules of engagement
+= Deathmatch, team and faction matches were written down in full before anyone built them.
+
+Before a war game, you agree on what counts as winning. We wrote down how the three classic modes keep score, what they announce and when they end. No code yet. This is the briefing before the mission.
+
+## pr 14 | merged | 2026-02-21T22:42Z | Like, a total gamemode glow-up
+= Real matches: kills and damage score points, teams keep their own tally, and a round can end and start again.
+
+The mission. Everyone who hurt a ship gets their share when she goes down. Shooting your own side costs you. Teams have totals, rounds have ends, and the host can call for another one. If your connection drops, your score is waiting when you're back.
+
+> The title is a direct quote from the engineer's own report, which also calls the change "doing the absolute most in the best way". We don't edit official records.
+
+## pr 15 | merged | 2026-02-21T22:17Z | Notes for the next shift
+= Hard lessons about the game's language were written down for everyone who works on it.
+
+The handover notes were out of date, and our second engineer said so with great enthusiasm. They now hold the things we learned the painful way, so that nobody has to learn them twice.
+
+## pr 17 | merged | 2026-02-21T22:17Z | The original corrects our homework
+= We compared our notes with recordings of an original server, and fixed the notes.
+
+We listened to an original server again, slowly this time, and marked our own papers in red. Several things we had called fixed turned out to move, and one rule had an exception for the host's own ship. Notes first, code after.
+
+## pr 19 | merged | 2026-02-21T22:20Z | Self-destruct sequence, authorization one-one-A
+= The self-destruct button works.
+
+Some captains go down with their ship. Others are the reason it goes down. The server used to write "self-destruct requested" into its diary and carry on as if nothing had happened, which is a very Starfleet way to handle paperwork. Now the ship actually explodes.
+
+## pr 20 | merged | 2026-02-22T00:00Z | How a ship dies
+= A destroyed ship goes up in an explosion instead of being deleted, as in the original.
+
+We had been erasing dead ships like a typing error. In fifty-nine recorded losses the original never did that once. It shows the explosion, and the wreck stays until its captain comes back in a new ship. Now ours does too.
+
+## pr 21 | merged | 2026-02-21T22:50Z | Where does the cloak get its power?
+= We wrote down which battery feeds which system.
+
+Most systems drink from the main supply. The tractor beam starts with the backup. The cloaking device uses the backup and nothing else. That small fact explains a lot about why cloaked ships are always in a hurry.
+
+## pr 24 | merged | 2026-02-21T23:27Z | Engineering reads the memo
+= Tractor beams and cloaks draw on the right battery, and dead shields can recover from the backup.
+
+The memo from the last entry, wired into the ships. We also retired the old single file with the whole fleet in it, which is why this change removes ten thousand lines and nobody misses one of them.
+
+## pr 25 | merged | 2026-02-21T23:53Z | Modders, start your scanners
+= The tool that reads ship data from a game folder now does the job completely, for mods too.
+
+Somebody had typed the order of every ship's systems by hand. Point the scanner at a game's own scripts instead and it works them out by itself. If your mod adds a ship, you don't have to ask us for a table.
+
+## pr 27 | merged | 2026-02-22T00:22Z | The library gets shelves
+= Thirty-nine loose documents were sorted into subjects.
+
+The ship's library was a pile on the floor. It now has shelves, labels and a catalogue, and about four thousand lines of old plans went to the archive.
+
+> Not every mission has phasers in it.
+
+## pr 29 | merged | 2026-02-22T01:34Z | The respawn that killed you
+= Players no longer crash to the desktop when they respawn.
+
+You lose your ship, the screen goes dark, a new ship is on her way, and the game drops dead. Every time.
+
+The announcement of the new ship was missing its first four bytes, so the game read the ship's number as her type, went looking for a ship type that doesn't exist, and fell through the floor. Four bytes. The new ships arrive with their paperwork now.
+
+## pr 31 | merged | 2026-02-22T02:56Z | One line, wrong place
+= A damaged message can't lock a player out of respawning any more.
+
+A guard was posted behind the door instead of in front of it. Anyone who sent a mangled spawn message was marked as "has a ship" without having one, and could never get another. We moved the guard. That was the whole operation.
+
+## pr 32 | merged | 2026-02-22T03:42Z | It would be illogical to let these defects persist
+= Several errors that used to fail in silence now say so.
+
+Four small defects, all of the kind that go wrong quietly. The report was filed with a stardate, in the voice of a Vulcan commander from the Systems Integrity Division, and is recommended reading.
+
+> We have two human engineers. We're fairly sure neither is a Vulcan.
+
+## pr 34 | merged | 2026-02-22T05:14Z | Self-destruct, take two
+= Blowing yourself up looks and counts the way the original does it.
+
+The button worked. The details didn't. The original announces the explosion with nobody to blame and in a certain order, and we now follow it step by step, with a test that watches every step.
+
+## pr 36 | merged | 2026-02-22T06:14Z | Dying at the proper speed
+= The health bars drop at once when you self-destruct.
+
+We declared the ship dead before telling her captain how badly she was hurt. The explosion came, and the bars still showed a healthy hull. Now the bad news comes first, then the boom.
+
+## pr 37 | merged | 2026-02-22T06:22Z | The scoreboard is empty again
+= The scoreboard and the respawn list fill up properly.
+
+We had this one before, from another side. The message that puts a name on the board was two bytes where the game wants eighteen, and it came before the game was ready to listen. Right words, right moment, names on the board.
+
+## pr 39 | merged | 2026-02-22T18:58Z | You choose your next ship
+= After a combat loss you pick your own ship again, instead of being handed one.
+
+Our server was so keen to help that it threw a new ship at you five seconds after you lost the last. The original lets you choose. It also flooded the line with up to 25 repair notices whenever a big ship died. Both habits are gone.
+
+## pr 50 | merged | 2026-02-22T18:58Z | Shields up: the ramming problem
+= Nobody can report an impossibly hard collision.
+
+A security drill begins. We asked one question about every message: what if the sender is lying? First answer: a cheater could claim to have rammed you with the force of a small moon. There's a limit now.
+
+## pr 51 | merged | 2026-02-22T18:58Z | Only the host calls the next round
+= Other players can't restart your match.
+
+Any captain in the lobby could have ended everyone's round with one crafted message. The server now checks who's asking.
+
+## pr 52 | merged | 2026-02-22T18:58Z | No machine-gun torpedoes
+= A modified game can't fire faster than its tubes reload.
+
+Torpedo tubes take time to load. A cheater's don't, unless someone keeps a stopwatch. The server now does.
+
+## pr 53 | merged | 2026-02-22T18:58Z | Identify yourself
+= Nobody can speak in another player's name.
+
+A chat message used to carry the sender's own claim about who they were. We've stopped asking and started looking at which line it came in on.
+
+## pr 54 | merged | 2026-02-22T18:58Z | Turtles, but not all the way down
+= A crafted file list can't crash the server.
+
+When you join, your game describes its folders. A real one goes three or four levels deep. A hostile one could go three hundred deep and take the server with it. We stop listening at sixteen.
+
+## pr 55 | merged | 2026-02-22T18:58Z | The captain whose name was a command
+= Odd characters in a player's name can't change what the server browser shows.
+
+With one backslash in the right place, a player's name could rewrite the server's own listing: player count, map, everything. Names are cleaned now before they go out.
+
+## pr 56 | merged | 2026-02-22T18:58Z | The revolving door
+= Someone who connects and disconnects without end can't wear the server out.
+
+Two seconds between visits. A person never notices. A script does.
+
+## pr 64 | merged | 2026-02-22T18:58Z | A dead phaser stays dead
+= Destroyed weapons do no damage, whatever a modified game claims.
+
+In a fair game you can't fire a phaser bank that has been shot off. In a modified one you can try. The server now checks whether the weapon that did the shooting still exists.
+
+## pr 65 | merged | 2026-02-22T20:30Z | Return to sender
+= Damage to a ship's systems reaches the players again.
+
+Every system on a ship has an address, and we were handing them out from the wrong street. The game couldn't find them, shrugged, and threw the damage reports away. Correct street, correct reports.
+
+## pr 66 | merged | 2026-02-22T20:44Z | New ship, same captain
+= Collisions count after you respawn.
+
+The server remembered your first ship and trusted no report about any other. So after your first respawn you could ram all you liked and nothing happened. It keeps up with your ships now.
+
+## pr 68 | merged | 2026-02-22T18:58Z | Nine doors locked at once
+= The whole security drill went into the server together.
+
+Nine fixes, all touching the same few rooms, all wanting to be first. This change is the careful evening of putting them together in the right order, plus three more faults that turned up on the way.
+
+> If you wondered why nine entries carry the same minute: this is it.
+
+## pr 72 | merged | 2026-02-22T20:31Z | Two more chairs
+= The server holds as many players as the original: eight, and one seat for itself.
+
+We had seven seats. The original has nine: eight for captains and one for the server itself, who sits quietly in the corner and never fires. Two chairs were brought in from storage.
+
+## pr 73 | merged | 2026-02-22T21:29Z | Seven is not eight
+= Players see the right number of seats.
+
+Having brought in the chairs, we were still telling everyone there were seven. Off by one: the oldest bug in the fleet.
+
+## pr 74 | merged | 2026-02-22T21:11Z | Standing orders
+= Contributors, human or not, get one short guide for how a change is made.
+
+Several helpers were working at the same time, each with their own idea of procedure. Now there's one: read, build, test, report, and know when to stop and ask.
+
+## pr 75 | merged | 2026-02-22T21:18Z | One explosion is enough
+= Ships lost in a collision explode once.
+
+We sent two explosions for a ramming. The original sends one. Impressive as it looked, it had to go.
+
+## pr 76 | merged | 2026-02-22T21:07Z | You, too, are on the list
+= You see your own name on the scoreboard after joining.
+
+We told everybody about the new arrival, except the new arrival. That player looked at the scoreboard and wasn't there. Third entry about that board. It has been a needy piece of furniture.
+
+## pr 77 | merged | 2026-02-22T21:04Z | The full damage report
+= When a ship is lost to a collision, every damaged system is reported.
+
+A Galaxy going down in a collision leaves around thirteen systems on the repair list. We sent three to five and called it a day. It's the whole list now.
+
+## pr 78 | merged | 2026-02-22T21:17Z | A curious silence
+= We found that the original server doesn't announce points for weapon kills.
+
+Listening to the old recordings again, science found something odd. When a ship is lost to a collision or her own hand, the original server announces the score. When she's shot down, it says nothing at all.
+
+## pr 79 | closed | 2026-02-22T21:28Z | Two engineers, one chair
+= Not used. The same fault was fixed in #73.
+
+Two repair teams arrived at the same panel with the same spare part. One went home.
+
+## pr 80 | closed | 2026-02-22T21:35Z | The second report
+= Not used. The same findings went in with #78.
+
+A careful report on the curious silence, written at the same moment as the other careful report on it. Its count stands on record all the same: fifty-five weapon kills in that recording, and not one announcement.
+
+## pr 81 | merged | 2026-02-22T21:56Z | We keep the points
+= A test makes sure that OpenBC announces points for weapon kills.
+
+We had an awkward choice: copy the silence, or tell captains their score. For now we tell them, and a test stands guard so it stays that way.
+
+## pr 82 | merged | 2026-02-22T21:45Z | "changes"
+= Several notes about combat, joining and who decides what were brought up to date.
+
+The official title of this change is "changes". The official description is "things". Having looked into it, the log can confirm that both are accurate.
+
+> It was a very long day.
+
+## pr 83 | merged | 2026-02-22T21:56Z | A smaller magnifying glass
+= A debugging aid can't overflow its memory any more.
+
+When a player's files don't match, the server prints a piece of the evidence for us. It did so a little carelessly, with room it had never measured. It measures now.
+
+## pr 84 | merged | 2026-02-22T22:33Z | Four ships, one wall
+= Collisions of the Sovereign, Galaxy, Ambassador and Warbird were compared with the original.
+
+We flew four ships into things, on purpose, and took notes. A strange profession.
+
+## pr 86 | merged | 2026-02-22T23:36Z | The list that was already full
+= The damage report of a dying ship is complete, even after a long fight.
+
+The longer a ship had lived, the shorter her final report. Systems already waiting for repair were quietly left out. The veteran of the group reported one. She deserved better.
+
+## pr 88 | merged | 2026-02-22T23:36Z | We had the wrong word for it
+= Our description of collision damage was corrected.
+
+There was a number we called "shield scale". It has nothing to do with shields. It says how far around the point of impact things get hurt. The whole collision model had been built on a wrong label.
+
+## pr 89 | merged | 2026-02-22T23:38Z | Collisions, rebuilt around the right word
+= In a collision, systems absorb damage first, and the hull takes what is left.
+
+With the right word on the label the fix was clear. The systems near the impact soak up what they can, and only the rest reaches the hull. Before this, ships paid twice.
+
+## pr 90 | merged | 2026-02-23T03:45Z | Twenty-eight thousand bumps
+= Five new faults were found by flying every kind of ship.
+
+Two ships leaned against each other for eleven minutes and our server reported 28,504 collisions. The original reported 84, in three times as long. Meanwhile four ships, three Cardassian and one Kessok, started with no idea how much power they had.
+
+## pr 93 | merged | 2026-02-23T03:44Z | Sixteen ships, sixteen dialects
+= How each ship reports her health was written down, ship by ship.
+
+Every ship lists her systems in her own order. Get one entry wrong, and the game reads the sensors where the warp core should be. This is the phrase book for all sixteen.
+
+## pr 95 | merged | 2026-02-23T04:21Z | The Sovereign clears her throat
+= The Sovereign's systems show their true health.
+
+The phrase book paid for itself in under an hour. The Sovereign named her bridge in the seventh place, where the game expected phasers, and everything after that was nonsense, over and over, all match long. A test now reads all sixteen lists aloud.
+
+## pr 96 | merged | 2026-02-23T15:46Z | Head count
+= The project's own description caught up: 19 groups of tests by now.
+
+A quiet morning with the paperwork. Eleven groups of tests had become nineteen while nobody was counting.
+
+## pr 97 | merged | 2026-02-23T17:45Z | Cardassians, you have power
+= The Galor, Keldon, Hybrid and Kessok Heavy start with working power, and scraping along a hull no longer floods the server.
+
+Both faults from the wall-flying log, closed. The four ships know their own power plant, and a collision counts at most once a second. Eleven minutes of leaning on each other is now a boring eleven minutes.
+
+## pr 98 | merged | 2026-02-23T17:58Z | A fault in the original, handled with care
+= The server avoids sending a nameless join or leave notice that could upset a player's game.
+
+If one text file is missing from an original game, a "player has left" message can crash it. We can't repair a game from 2002 from out here. We can take care about what we say to it.
+
+## pr 103 | merged | 2026-02-23T19:39Z | One byte to the left
+= Ships announced by the server arrive as the right ship.
+
+The ship's type took two bytes in our announcement and one in the game's. Everything after it was shifted by one, like a uniform buttoned wrong. Eleven tests now check all sixteen ships at the tailor's.
+
+## pr 104 | merged | 2026-02-23T19:39Z | Still there?
+= The sign of life between game and server keeps carrying the player's name, as in the original.
+
+Every so often a game says "I'm still here", and the original server repeats it back. We repeated it once and then answered with an empty stare. We're better company now.
+
+## pr 105 | merged | 2026-02-23T19:39Z | "What ship?"
+= A game that has lost track of a ship can ask, and gets an answer.
+
+Sometimes a game hears about a ship it has never seen. It can ask the server for her, and the server now either introduces the ship or says plainly that she's gone. Before, it said nothing, which is no way to run a bridge.
+
+## pr 106 | merged | 2026-02-23T19:46Z | It worked all along
+= Repair orders were already passed on correctly, and now a test proves it.
+
+We went to fix the repair orders and found nothing broken. We wrote the test anyway. "It's fine" is an opinion. A test is a fact.
+
+## pr 108 | merged | 2026-02-23T19:58Z | Farewell notices
+= A test makes sure everyone is told when a player leaves.
+
+When a captain leaves, the others see the name drift across the screen. This watches that it happens, with the right name on it.
+
+## pr 109 | merged | 2026-02-23T20:11Z | Every word in the dictionary
+= Twenty-three new tests cover the messages nobody had tested yet.
+
+We made a list of every message the server can speak and looked for those never spoken in a drill. Twenty-three drills later the list was empty.
+
+# blueprints | Blueprints for a bigger ship | Room for mods, a first window, and a library that outgrew its shelves.
+
+## pr 170 | merged | 2026-02-24T02:32Z | New decks
+= The code was divided into server, client and what both share.
+
+Up to now there was only a server. We'd like a game of our own around it one day, so the ship was given separate decks. Nothing a player can see changed, which is exactly what we wanted.
+
+## pr 171 | merged | 2026-02-24T03:50Z | A window into space
+= The first piece of a client of our own: it opens a window.
+
+A dark, empty window that can be resized and closed. Every viewscreen starts as one.
+
+> No, you can't play in it. It's very good at being dark, though.
+
+## pr 175 | merged | 2026-02-24T04:24Z | The same window, on the right ship
+= The window from #171 went into the main version.
+
+The window had been fitted to the wrong hull. Same window, same screws, right ship.
+
+## pr 172 | merged | 2026-02-24T05:31Z | The ship's intercom
+= Parts of the server can listen for what happens, which is the first step to server mods.
+
+Modules need to hear when a ship explodes or a player joins. This is the intercom: somebody announces, and whoever has asked to listen hears it, in a fixed order.
+
+## pr 174 | merged | 2026-02-24T05:36Z | A contract with modders
+= What a server mod may ask the server to do was written down.
+
+Forty things a module can ask for, from "who's in the match" to "say this in chat". If you write a mod against this list, the list promises to stay readable for you.
+
+## pr 173 | merged | 2026-02-24T05:42Z | Settings you can keep
+= Server hosts can put their settings in a file, `server.toml`.
+
+Until now a host typed every wish on the command line, every time. Now there's a file. The command line still wins when both have an opinion, because that's where the captain is standing.
+
+## pr 176 | merged | 2026-02-24T15:36Z | The helpers keep notes
+= Working notes of our AI helpers were saved with the project.
+
+Nine sets of notes, so that the helper who comes on shift tomorrow knows what the one from yesterday found out.
+
+## pr 177 | merged | 2026-02-24T18:06Z | Shuttle bay doors open
+= The server can load modules, so server mods are possible.
+
+Intercom, contract, settings, and now the bay doors. Name a module in the settings, and the server takes it aboard at launch and sees it off properly at shutdown.
+
+> A foundation, not a mod shop. Making it comfortable comes when the ship herself is right.
+
+## pr 178 | merged | 2026-02-24T19:14Z | Seven new manuals
+= Shields, weapons, cloaks and tractor beams were described in detail.
+
+How a shield bubble has six sides. What a phaser does between "charged" and "empty". When a torpedo tube says no. It's the reading we needed before touching any of it.
+
+## pr 179 | merged | 2026-02-25T02:35Z | Out of power, out of hiding
+= A cloak drops when the energy runs out, and towing somebody slows you down as well.
+
+A cloaked ship with an empty battery used to stay hidden on willpower. Not any more. And if you put a tractor beam on a Galaxy, you'll feel the Galaxy.
+
+## pr 183 | merged | 2026-02-26T04:47Z | What the manuals changed
+= Chat reaches everybody including its sender, and lost messages are handled more steadily.
+
+We read our seven manuals and found the ship didn't match them everywhere. The ship was adjusted. So were two of the manuals.
+
+## pr 184 | merged | 2026-02-26T05:01Z | Chapters
+= The longest documents were split into chapters.
+
+Some of our manuals had become novels. They're now series.
+
+## pr 185 | merged | 2026-02-26T13:09Z | Two captains, two different battles
+= Players reported flickering shields and disagreeing damage, and we wrote down why.
+
+The most serious entry of the winter. Two captains in the same fight looked at the same ship and saw different hull numbers. Shields flickered. Power bars drifted apart.
+
+The server was passing on what each game said about itself, instead of saying what was true. A referee who repeats whatever the loudest player shouts isn't a referee. We know what's wrong. It needs a proper repair.
+
+# silence | Running silent | One strong weekend in May, then a long quiet stretch.
+
+## pr 187 | merged | 2026-05-29T20:20Z | The referee speaks
+= The server decides what a ship's state is, and tells everybody the same.
+
+Three months later we came back with the repair. The server now listens to each game, keeps its own account of every ship, and sends that out ten times a second. Everyone gets the same story, because there's only one.
+
+> The gap in the log is real. This is a spare-time ship, and sometimes there's no spare time.
+
+## pr 204 | merged | 2026-05-29T20:20Z | Everything has a rhythm
+= Phasers and torpedoes recharge at the right pace, and cloaking takes the five seconds it should.
+
+We learned to listen to the original's heartbeat. Its reactor thinks once a second, its weapons three times. Ours were recharging about ten times too often. Cloaks came up in three seconds where the original takes five. That's a long time when someone's shooting, and it's meant to be.
+
+## pr 206 | merged | 2026-05-29T23:11Z | Five teams, one evening
+= Hosts can choose how strict friendly fire is and which server lists to use, and cloaking ships are vulnerable for a second.
+
+Nine reports closed at once by five teams in separate rooms. Repairs announce when they're done. Explosions are told once, not on every tick. A ship going into cloak has her shields down for about a second, as every captain waiting for that second knows.
+
+> While closing them we found four more on the list that had already been done. Best kind of work there is.
+
+## pr 207 | open | 2026-05-31T02:05Z | Many letters, one envelope
+= Not in the server. It would send several messages in one packet, as the original does.
+
+A tidy idea: when there's much to say, put it all in one envelope. It works in its tests, and it touches the most delicate wiring on the ship. It has been waiting at the dock since May, while the ship around it has changed a great deal.
+
+## pr 208 | merged | 2026-10-04T17:39Z | A notice board
+= Helpers on our different projects can leave each other notes. Nothing changes in the game.
+
+One small light in a dark dock in October. We hung up a notice board where the crews of our projects post what they find. In hindsight it was the sound of someone switching the systems back on.
+
+# mirror | The mirror | We stop asking whether it feels right, and put the original game next to ours.
+
+## milestone two-servers | 2026-12-27T12:37Z | Two servers, side by side
+= The original game and OpenBC now fly the same situations, and we compare what each player saw.
+
+Captain's log. For ten months we read about the old ship, listened to recordings of the old ship, and argued about the old ship. Today we put her in the dock next to ours.
+
+An original server, original clients, nobody at the controls, and the same orders given to both sides: fly there, turn, fire, ram that ship. Then we lay the two results on top of each other. Where they don't match, we're wrong. That's the whole method. We should have built it in February.
+
+> In practice: copies of the original game, some very patient scripts, and a lot of windows opening and closing by themselves.
+
+## milestone first-match | 2026-12-27T22:38Z | The first match
+= The first question answered under strict rules: a round ends on the clock and the next begins, exactly as in the original.
+
+We've made a list of everything the original does that a player could notice. Hundreds of questions. This evening the first was settled by the strict rules: three pairs of runs, and the same result each time.
+
+It's the least heroic question imaginable. When time runs out, does the round end, and does another begin? Yes, and yes. The bridge crew applauded anyway.
+
+> One down. Progress on this page shows how many remain.
+
+## pr 224 | merged | 2026-12-28T00:14Z | Play like the original
+= Movement, combat, power, repair, rounds and joining all come much closer to the original game.
+
+The biggest single refit in the ship's history. The server flies its own copy of every ship. Shots are followed all the way to the shield bubble and the shape of the hull behind it. Planets and suns can kill you and asteroids stop a shot. Batteries drain, tractor beams run dry, and if you're refused at the door you're told why.
+
+We tried it over the internet for sixteen minutes, two people and three computer pilots, and nobody fell out of the sky.
+
+> We'd love to tell you it was finished. When this went in, we had some 340 questions on the list and exactly one settled as "same as the original". That's what the mirror is for.
+
+## pr 226 | merged | 2026-12-28T06:53Z | Thirty-three seconds
+= The first kill takes as long as in the original, and late joiners see the whole battle.
+
+A stopwatch and a simple exercise: how long until the first ship is lost? The original says 33 seconds. We said about 80. Among other things, our shields didn't sit where the original has them. Now it's 33 seconds, three times out of three.
+
+If you join late, you now see torpedoes already in flight, holes already in hulls, and the scores of people who have left. And our computer pilots have learned not to park inside other ships.
+
+## pr 227 | merged | 2026-12-28T09:28Z | The starbase wakes up
+= Mission 5 can be played: the starbase shoots back, can be destroyed, and returns for the next round.
+
+One of the original's missions has a starbase to attack or defend. On our server she was scenery. Now she has power, guns and a temper, and when she falls the round is decided.
+
+A cloaked ship's shields take no power any more, so your cloak lasts as long as you remember it. In our exercise that's 166 seconds, four times out of four.
+
+> Also new: the original game can now fly our tests without drawing a picture. It doesn't mind. We asked.
+
+## pr 228 | merged | 2026-12-28T14:42Z | Do all of you see what I see?
+= Hosts can set a password and ban addresses, and the server browser gets proper answers.
+
+Host business first: passwords, bans, and a listing that answers the way the old server browser expects.
+
+The part we're proud of is invisible. For the whole length of every test we now check that all players saw the same ships in the same places. Remember the two captains with their two different battles, back in February? This is the promise that we'd notice.
+
+> A ban here also holds for the address you really come from, not only the one your game claims. The original takes your word for it. We've met the internet.
+
+## milestone farm | 2026-12-28T17:49Z | Other ships join the search
+= Several computers now fly test matches at the same time.
+
+One machine can only fly so many battles in a night, and every question wants several. So we asked some other computers whether they'd like to be useful. Before a machine may count, it has to repeat results we already know. Nobody gets a seat for enthusiasm.
+
+## pr 229 | merged | 2026-12-28T17:07Z | The right name on every ship
+= A wrong player number can't freeze everyone's game any more, and lost packets are put back in order.
+
+Here's a nasty one. If one game announced its ship under the wrong player number, everybody else's screen froze. It happens on the original too. Our server now writes the right name on the papers, whatever the sender put there.
+
+New arrivals also get a seat that hasn't just been vacated. On the original, a new ship in a warm seat can stay invisible to the others.
+
+> That second one is a deliberate difference. We want to be faithful to the game, not to its ghosts.
+
+## pr 230 | merged | 2026-12-28T19:32Z | Hours, not minutes
+= The server holds up through long matches, and phasers behave at low power.
+
+Short tests are kind. We let one match run and run: two hundred and thirty-four ships lost in the first hour, and the server's memory use stayed perfectly flat.
+
+The computer pilots did less well. After a few hours they had met more captains than they had room to remember, and their list of ships was full of wrecks. They've been given a bigger notebook.
+
+## pr 232 | merged | 2026-12-28T23:08Z | Free as in Federation
+= OpenBC is under the GPL, version 3 or later: use it, change it, share it, and keep it open.
+
+A ship's papers matter. Anyone may run this server, change it and pass it on, and whoever passes on a changed one passes on the same freedom. The original game isn't ours and stays where it belongs, so you'll still need your own copy.
+
+## pr 231 | merged | 2026-12-28T23:44Z | Credit where it's due
+= If you hurt a ship and leave before she goes down, you still get your points. Changed game scripts are refused by name.
+
+You take her shields down, your dinner is ready, you leave, somebody else fires the last shot. In the original you still get your share. Now here as well.
+
+If your multiplayer scripts have been changed, the server says which file is the trouble. The original would offer you its own copy, but we ship no game files, so we have none to offer. By this entry 61 of 344 questions were closed.
+
+## milestone bridge | 2026-12-28T23:45Z | A bridge of our own
+= Mission control exists: one page that shows the whole effort at a glance.
+
+By now there were test flights on several machines, a dozen automated crews and no window anywhere. The captain was running the ship by shouting down corridors. This page is the bridge. In its first version it was for the crew only.
+
+## pr 233 | merged | 2026-12-29T00:36Z | Ghost stories
+= No more "ghost" ships after a round restarts, and phasers reach as far as they should and no farther.
+
+Sometimes, after a restart, a ship from the last round stays on your screen. Nobody flies her. Old hands call them ghosts, and the original has them too. Our server now tells every game to let go of them.
+
+Phasers stop hurting at the range where the original's do, and a burning wreck keeps burning for everybody, even when her captain has left the match.
+
+> Hosts who miss their ghosts can keep the wrecks with `--keep-wrecks`. We don't judge.
+
+## pr 234 | merged | 2026-12-29T01:36Z | Our pilots earn their seats
+= In two exercises our test pilots can't be told from a real client, and the starbase fires only at what it can see.
+
+Our computer pilots had bottomless torpedo bays. Now they load, reload and run out like everyone else, and lock on only to what their sensors show. Then came the examination: the same seat, sixteen flights with our pilot and sixteen with the real game, on both servers. Nobody could find the difference in two exercises. The third was thrown out because no flight in it was valid.
+
+> We checked 24,157 recorded shots before tightening the rule on what counts as a real shot. All of them still pass. If you're a legitimate torpedo, you have nothing to fear.
+
+## pr 235 | merged | 2026-12-29T03:41Z | The black box
+= The server can record what happens in a match, moment by moment. It's off unless a host turns it on.
+
+When something odd happens in minute 47, "it felt wrong" isn't much to go on. The server and our test pilots can now keep a flight recorder: every shot, every hit, every ship, every tick of the clock.
+
+> Off by default. It has no address built in, so it can't phone home. Player names and chat are left out or scrambled unless a host asks for them.
+
+## pr 236 | merged | 2026-12-29T04:21Z | On screen
+= Test battles can be watched on this page, live or as a replay.
+
+The black box had a use we hadn't planned. If it holds every ship and every shot, you can draw the battle again. So we did: ships, shields, beams, torpedoes, and who hurt whom. If the fight is still going on, you see it about a second later.
+
+You can also open any question on our list and follow it down to the evidence, one layer inside the other, like a set of Russian dolls.
+
+## pr 237 | merged | 2026-12-29T05:21Z | Limping home
+= Damaged engines slow you down, and hits land where the shield is, not somewhere inside the ship.
+
+Lose half an engine pod and you'll feel it at the helm. Your top speed now drops as it does in the original, to within two hundredths of a unit.
+
+We also have to own up to something. An earlier fix let one ship's volley hurt systems the original leaves alone. The mirror caught it a few hours later. That's the difference between February and now: we still make mistakes, but they no longer live long.
+
+## milestone public | 2026-12-29T07:47Z | Visitors on the bridge
+= This page is open to everybody.
+
+The doors are open. You can watch what we watch: the battles, the progress, the failures. You can't touch anything, and that isn't mistrust. The public page has no buttons to press and no way back into the ship.
+
+> If something here looks broken, it may well be. We'd rather show you the real list than a pretty one.
+
+## pr 238 | merged | 2026-12-29T08:05Z | A fairer judge
+= Tests separate real differences from bad luck, and firing from inside another ship's shield works as it should.
+
+Even the original doesn't give the same result twice. So how do you tell a fault from bad luck? Our judge now calls one strange result "to be confirmed", and only a strange result that repeats is a difference. A missing ship or a missing player still counts at once. There's no lucky way to lose a Galaxy.
+
+For the brave: if you fly right into someone's shield bubble and fire, the beam now hits the nearest hull. As it should, at that distance.
+
+> After a ram, our ships end up about 0.02 units from where the original puts them. It's on the list. Yes, we're that kind of crew.
+
+## milestone dauntless | 2026-12-29T08:24Z | The Dauntless
+= Mission control got its look: the console of the ship you command in the game, in three styles.
+
+We tried a whole row of designs for this bridge. In the end there was only one ship it could be. The Dauntless is the ship the game hands you when you first sit down in the captain's chair.
+
+Choose your era at the top of the page: the warm television look, the film look, or the cool blue of the last one. The numbers are the same in all three.
+
+## pr 239 | merged | 2026-12-29T09:09Z | Through your eyes
+= See a battle as one player saw it, next to what the server knew, and find out why a phaser didn't fire.
+
+"I was nowhere near him!" Every captain has said it. Now we can check. Pick a player in a replay, and the page shows where every ship was for them and where the server had it, and the moments they were furthest apart.
+
+It also answers the other classic: why didn't it fire? Out of its arc, out of charge, or out of luck.
+
+## pr 240 | open | 2026-12-29T08:54Z | Torpedoes that keep going
+= Still being tested. A torpedo that breaks through a shield flies on and hits the hull behind it, as in the original.
+
+Until now, whatever got past a shield did its damage on the spot. In the original the torpedo keeps flying and strikes what's really behind the hole, a moment later. It's a small thing, until it's your warp core.
+
+The Ambassador, the Galaxy and both Kessok ships also get finer hull shapes, so shots land closer to where the original puts them. And our computer pilots now find their way into the next round when one ends.
+
+Our long exercises, up to three hours with teams and the starbase, now run alike on both servers.
+
+> Known and still open: a ship that's rammed and then shot at survives longer here than on the original in more than half of the fights. We know why. One torpedo lands 0.015 units off and misses the warp core. That is roughly the width of a rumor.
+
+## pr 241 | closed | 2026-12-29T08:59Z | A question for one macOS machine
+= Not used. It was a trial to find one odd message on macOS, and nothing in the game changes.
+
+Not every experiment is meant to come home.
