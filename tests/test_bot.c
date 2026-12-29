@@ -1036,6 +1036,11 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT_EQ_INT(ev.contact_count, 1);
     ASSERT(ev.contacts[0].dir_y > 120 && abs(ev.contacts[0].dir_x) < 3 &&
            abs(ev.contacts[0].dir_z) < 3);
+    /* How far out the hulls meet, not a figure for every ship: that decides what is
+     * reached. */
+    ASSERT(hit.reach > 0.0f && hit.reach <= galaxy.cls->radius);
+    ASSERT(fabsf((f32)ev.contacts[0].distance -
+                 hit.reach / galaxy.cls->radius * 255.0f) <= 1.0f);
     ASSERT(bot_build_collision(&galaxy, &hit, 1, msg, 25) < 0);
     ASSERT_EQ_INT(bot_build_collision(&galaxy, &hit, 2, msg, sizeof(msg)), 30);
     ASSERT(bc_parse_collision_effect(msg, 30, &ev));
@@ -1843,6 +1848,72 @@ TEST(orders_fly_turn_switch_and_fire_as_told)
 #undef TOLD
 }
 
+/* A pod is aimed at like any system, and the shots go to its place. */
+TEST(orders_aim_at_a_pod_or_nacelle)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t alpha = { .name = "Alpha" };
+    alpha.ship.object_id = bc_make_ship_id(1);
+    alpha.ship.cls = s->cls;
+    alpha.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 30.0f));
+    alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+    alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    said_t hull = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "target Alpha", &alpha, 1, 3, hear, &hull));
+    ASSERT(bot_orders_do(&o, s, "aim Star_Warp", &alpha, 1, 3, hear, &hull));
+    ASSERT(s->aim_sub >= 0);
+    ASSERT(bot_orders_do(&o, s, "aim Port_Impulse", &alpha, 1, 3, hear, &hull));
+    int port = s->aim_sub;
+    ASSERT(port >= 0);
+    static bot_ship_t was;
+    was = *s;
+    said_t said[2] = { { 0, 0, 0 }, { 0, 0, 0 } };
+    for (int k = 0; k < 2; k++) {
+        *s = was;
+        s->aim_sub = k ? port : -1;
+        s->weapons = BOT_PHASERS;
+        s->phaser_range = 1000.0f;
+        for (int i = 0; i < 20; i++)
+            bot_ship_fire(s, &alpha.ship, 0.05f, hear, &said[k]);
+    }
+    ASSERT(said[0].count > 0 && said[1].count > 0);
+    ASSERT(said[0].sum != said[1].sum);
+}
+
+/* "nearest" is whoever is nearest now, not when the order came. */
+TEST(orders_go_on_looking_for_the_nearest)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t two[2] = { { .name = "Alpha" }, { .name = "Gamma" } };
+    for (int i = 0; i < 2; i++) {
+        two[i].ship.object_id = bc_make_ship_id(i + 1);
+        two[i].ship.cls = s->cls;
+        two[i].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 30.0f + 30.0f * i, 0, 0 });
+        two[i].ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+        two[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+    }
+    said_t said = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", NULL, 0, 3, hear, &said));
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    two[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 0, 10.0f, 0 });
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
+    bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    bot_orders_new_ship(&o);
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
+}
+
 /* Its time up, a bot says goodbye and is not left to be timed out, and its ship
  * goes with it. */
 TEST(a_bot_leaves_when_its_time_is_up)
@@ -1963,6 +2034,8 @@ TEST_MAIN_BEGIN()
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(orders_fly_turn_switch_and_fire_as_told);
+    RUN(orders_aim_at_a_pod_or_nacelle);
+    RUN(orders_go_on_looking_for_the_nearest);
     RUN(a_bot_leaves_when_its_time_is_up);
     RUN(a_ship_without_engines_drifts_to_a_stop);
     RUN(the_last_torpedo_goes_though_a_volley_is_two);

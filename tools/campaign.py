@@ -140,7 +140,8 @@ def size(folder):
 
 def verdict_of(text):
     return next((w for line in reversed(text.splitlines()) for w in
-                 ("NO COMPARISON", "DIFFERENT", "INCONCLUSIVE", "MATCHED")
+                 ("NO COMPARISON", "TO BE CONFIRMED", "DIFFERENT", "INCONCLUSIVE",
+                  "MATCHED")
                  if line.startswith(w)), "no verdict")
 
 

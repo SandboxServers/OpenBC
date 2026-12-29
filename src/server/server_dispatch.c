@@ -2035,9 +2035,9 @@ static void make_name_unique(int slot)
     char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
     for (int n = 1; name_taken(slot, peer->name); n++) {
-        /* The others are told 27 characters of a name: the number has to be in them. */
+        /* A name at its longest keeps all its letters and takes one digit more. */
         int digits = snprintf(number, sizeof(number), "%d", n % 1000);
-        snprintf(peer->name, sizeof(peer->name), "%.*s%s", 27 - digits, asked, number);
+        snprintf(peer->name, sizeof(peer->name), "%.*s%s", (int)sizeof(peer->name) - 1 - digits, asked, number);
         peer->renamed = true;
     }
     if (peer->renamed)
@@ -2908,8 +2908,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* The original tells a player who has not said "ready" too, and tells again
          * when they do. */
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
-            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY)
-                bc_queue_reliable(i, payload, payload_len);
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY &&
+                bc_queue_reliable(i, payload, payload_len) && appearing)
+                bc_note_ship_held(i, peer_slot);    /* to be taken away later */
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
@@ -3365,7 +3366,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                     const u8 *name_start = tmsg->payload + 8;
                     int name_bytes = tmsg->payload_len - 8;
                     int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < 30; k += 2) {
+                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
                         u8 lo = name_start[k];
                         u8 hi = name_start[k + 1];
                         if (lo == 0 && hi == 0) break;

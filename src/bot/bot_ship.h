@@ -123,6 +123,7 @@ bool bot_same_word(const char *a, const char *b);      /* but for upper and lowe
 typedef struct {
     f32       force;
     bc_vec3_t toward;             /* unit direction to where they meet */
+    f32       reach;              /* and how far that is from the middle of the ship */
 } bot_impact_t;
 
 /* Push a ship that meets another, as the game does. Returns true while the two

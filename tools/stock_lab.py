@@ -355,6 +355,13 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      log, launcher, system=system, **orders)
 
 
+def write_whole(path, data):
+    """The file with these bytes, in one step: it is never left cut short."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+    os.replace(path + ".new", path)
+
+
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",
            password=None, **orders):
     return StockGame(os.path.join(lab, copy),
