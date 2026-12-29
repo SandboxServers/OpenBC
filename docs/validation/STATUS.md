@@ -2,26 +2,25 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**68 of 344 checks are closed.** 608 runs are on record.
+**69 of 344 checks are closed.** 620 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 7 | 16 | 5 |  | 2 |  |  | 5 |
+| M1 Host compatibility | 35 | 7 | 16 | 6 |  | 1 |  |  | 5 |
 | M2 World consistency | 102 | 7 | 55 |  | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 14 | 20 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 58 | 24 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **117** | **155** | **9** | **42** | **3** | **1** | **10** | **7** |
+| **All** | **344** | **117** | **155** | **10** | **42** | **2** | **1** | **10** | **7** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
-| HOST-10 | Enumerate allowed server and player names including spaces, accents and longest UI input | 2b93227 | Three pairs (q8 to q10): a name of 57 letters, spaces and an accent shows 32 letters on the original and 30 on ours. Ours cuts the stored name and what it passes to the other players; what the original sends there has not been captured. Server names not tried |  |
 | JOIN-06 | Use known incompatible, missing and extra content fixtures | 4b2a0b3 | One player in, a second with one change under its scripts (tools/stock_files.py, fights-m1-files), three pairs of each. A changed ship script or hardpoint file: refused alike, the same text. An extra file: let in on both. A hardpoint file missing: the original lets the player in and flying (it compares only files both have), ours refuses. Deliberate, the owner 2026-12-28: the original's way lets a player delete a .pyc and supply a .py unseen. Not tried: a missing file of another folder. Not shown by the extra and missing runs: the rejoin with the file as it was; the original asked no file check of the same address about 45 s after its flying client was ended, and was watched only some 20 s then (the tool took the startup "no game" for an outcome; fixed) |  |
 | JOIN-08 | Delay ready while others join, then send it and repeat once | 17b53c6 | Two replayed clients (not game windows: openbc-replay saying what original clients said, tools/stock_ready.py), whole messages and how they came. The first holds back "ready", the second joins and makes a ship, then the first says ready, and again 15 s later. Three pairs on 17b53c6 (fights-m1-ready7/jr1 to jr3) and three with collisions off (col1 to col3): alike before and at the first ready, and at the second ready ours now sends the whole state again as the original does (at most every 5 s, a limit of ours; the original has none). Two things differ at the second ready: the two score messages come in the other order (each is one player's own record; effect on a client not tested), and the original sends the new-player notice (0x17) to the one who said ready twice. Read from its source: its host adds a ready player to the lists NoMe and Forward each time without looking, so after a second ready that player is listed twice (MultiplayerGame.cpp#ReceiveClientReadyMessage, TGNetGroup::AddPlayerToGroup). From the source, not flown: that player alone is affected from then on. What others send is relayed to them twice (shots and events handled twice on their screen), and their own relayed messages come back to them, because a relay takes the sender off the list once; others see nothing of it. Not copied (DIFF-16). The sources say a stock client says ready once. Beside it: with two replayed players the original's browser answer also lists "Dedicated Server", ours does not (HOST-06) |  |
 | JOIN-09 | Connect during loading, debrief and reset then cancel or wait | 6bab3c2 | Stock clients on a round of two minutes (tools/stock_wait.py, fights-m1-wait). One who joins while the results are shown waits and is timed out after 45 s on both, same text, three pairs; ours listed the waiting player in the server browser and the original did not (fixed, 6bab3c2, pairs ws4 to ws6 flown after). With a restart, three pairs: the original dedicated host times the waiting player out all the same, and also one who joins afresh from another address after the restart; ours lets both in. The source agrees: the end of a round closes the door to new players and only StartMission opens it, which a dedicated host runs once. The restart was called by the lab's pilot on the host; a dedicated server has no button for it. Deliberate, the same decision as END-17 (2026-12-28; docs/validation/original-defects.md): ours lets newcomers wait only while the results are shown and takes them with the next round. Not tried: joining while the host loads, cancelling the wait, a playing host |  |
@@ -259,6 +258,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| HOST-10 | Enumerate allowed server and player names including spaces, accents and longest UI input | The name boxes take 15 letters for a player and 30 for a server (game scripts); a game says up to 32 of a player name from an edited config. Packets (tools/stock_roster.py --names, three pairs each of 15 letters with a duplicate and of 46 letters, fights-m1-names2 and names3): what every player is told of every name is the same. Browser (tools/stock_queries.py): all 102 answers the same with a long player name (q11 to q13 against q8 to q10's original), all 17 with a 30-letter server name (name1 to name3). Before 3e06e8f ours cut a player name at 27 letters to others and 30 to the browser. Letters outside Latin-1 are not tried: ours turns them into a question mark where it reads the name |  |
 | HOST-11 | Try blank, incorrect and correct password on each exposed route | Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into |  |
 | JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | JOIN-10 | Join before choosing a ship, wait idle then spawn after others | Three pairs (tools/stock_roster.py --waiting): the first player takes no ship for half a minute, the second joins and flies, then the first takes one. On both servers the players are numbers 2 and 3 and their ships keep the number ranges of the order they joined in (0x3FFFFFFF and 0x4003FFFF), not of the order they flew in; while idle one byte of nothing goes each way every 5 s. fights-m1-waiting, q1 to q3. Held longer once (fights-m1-idle, i1): 150 s in ship selection, past our 45 s silence limit; the client stayed, was still listed and then took a ship on both servers, with no gap over 5.03 s either way |  |
@@ -318,18 +318,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| again-t18-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
-| again-t18-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
-| menu-t1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| menu-t2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| menu-t3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| menu-f1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
-| menu-f2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the return got in after 27 s; ours lets in at once |
-| menu-f3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
-| menu-w10-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| menu-w10-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| menu-w10-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 15 s |
-| menu-w13-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
 | menu-w13-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
 | menu-w13-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 7 s, player list clean |
 | menu-v10-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
@@ -338,3 +326,15 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | menu-v13-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 67 s |
 | menu-v13-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
 | menu-v13-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
+| typed1 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | every player told the same names |
+| long1 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | 32 letters, 33 for the second; the same on both |
+| query-long1 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| query-name1 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 17 answers the same |
+| typed2 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | every player told the same names |
+| long2 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | 32 letters, 33 for the second; the same on both |
+| query-long2 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| query-name2 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 17 answers the same |
+| typed3 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | every player told the same names |
+| long3 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | 32 letters, 33 for the second; the same on both |
+| query-long3 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| query-name3 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 17 answers the same |
