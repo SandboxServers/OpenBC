@@ -30,10 +30,17 @@ A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene dra
 | <a id="run-rw1"></a>rw1 | 2026-12-28 | drain, with the cloak switching the shields | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 03aafc5 (combat) bc10fda97e33 | Matched | Reserve falls 590 a second and the main battery is full when it is empty (original 607); the cloaking device is switched off for the client at run-out on both (ours 167 s, original 162 s). Ours also sends the shields off at the cloak, which the original did not in this run |
 | <a id="run-en11-drain"></a>en11-drain<br><a id="run-en13-drain"></a>en13-drain<br><a id="run-en15-drain"></a>en15-drain | 2026-12-28 | drain | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 43c8e6a (eng) 2f103b64e569 | Matched | All 10 systems that take power: wanted, given and on alike with the batteries full, the reserve empty and after the cloak; battery rates alike |
 | <a id="run-valentine-trace"></a>valentine-trace | 2026-12-27 | recorded battle |  | original 1.1 dedicated server | not applicable | Inconclusive | Reserve of one ship down to 190 of 255, main battery to 226, over 888 reports |
-| <a id="run-valentine-run7"></a>valentine-run7 | 2026-12-27 | Valentine replayed with draining batteries |  | recorded three-player game | e4d2dc3 | Inconclusive | Lowest main and reserve of 255, original \| ours: Sovereign 0/64 \| 0/73, Galaxy 56/165 \| 27/138, Vor'cha 226/190 \| 204/167, Nebula 214/254 \| 246/254. Shield loss 5369 \| 6155, systems lost 110 \| 93, deaths 10 \| 8 |
 | <a id="run-q1-drain"></a>q1-drain<br><a id="run-q2-drain"></a>q2-drain<br><a id="run-q3-drain"></a>q3-drain<br><a id="run-q4-drain"></a>q4-drain | 2026-12-27 | drain | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 32e87e7 (m0) 2c663d9d3279 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
 | <a id="run-p2-drain"></a>p2-drain<br><a id="run-p3-drain"></a>p3-drain | 2026-12-27 | drain | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 96867fb (m0) 620b82e57ba1 | Different | Backup falls 801 a second and main is at 86% when it is empty (the original: 590 to 640, main full): the shields are charged while cloaked, as the client never said it switched them off; the cloak drops after 124 s instead of 166 |
 | <a id="run-p1-drain"></a>p1-drain | 2026-12-27 | drain | drain 1 50baf8e0 | original 1.1 dedicated server 81d884e1922c | 96867fb (m0) 620b82e57ba1 | Matched | Backup falls 590 a second, then main 100; main rises about 580, then backup 600; main full when the backup is empty, as on the original |
+
+## Runs with no comparison
+
+These have no run of the original beside them. They show what was seen, not that it is the same.
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-valentine-run7"></a>valentine-run7 | 2026-12-27 | Valentine replayed with draining batteries |  | recorded three-player game | e4d2dc3 | Inconclusive | Lowest main and reserve of 255, original \| ours: Sovereign 0/64 \| 0/73, Galaxy 56/165 \| 27/138, Vor'cha 226/190 \| 204/167, Nebula 214/254 \| 246/254. Shield loss 5369 \| 6155, systems lost 110 \| 93, deaths 10 \| 8 |
 
 ## What changed since
 

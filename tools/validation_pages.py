@@ -88,12 +88,22 @@ def standing(target='HEAD'):
             found = json.load(f)['targets'][0]
     date = subprocess.run(['git', 'show', '-s', '--format=%cs', found['target']], check=True, cwd=ROOT,
                           capture_output=True, text=True).stdout.strip()
-    rows = []
-    for c in sorted(found['checks'], key=lambda c: c['id']):
-        changes = c.get('own') or c.get('ground') or []
-        rows.append({'check': c['id'], 'state': c['state'], 'commit': found['target'][:12], 'date': date,
-                     'changes': '; '.join(f"{x['commit'][:8]} {x['subject']}" for x in changes[:4])})
-    return rows
+    return [standing_row(c, found['target'][:12], date) for c in sorted(found['checks'], key=lambda c: c['id'])]
+
+
+def standing_row(check, commit, date):
+    """One check of `holds` as a row of standing.csv. A renewal flown with a newer version
+    of a scene is another experiment than the recorded runs: the pages would cite runs that
+    are not what holds, so the check stays to renew until the new ones are in runs.csv."""
+    state = check['state']
+    changes = [f"{x['commit'][:8]} {x['subject']}" for x in (check.get('own') or check.get('ground') or [])[:4]]
+    newer = [f['scene'] for v, f in zip(check.get('variants', []), check.get('renewed', []))
+             if f['scene'] != v['scene']]
+    if state == 'holds' and newer:
+        state = 'old'
+        changes = [f"shown again only with a newer scene ({', '.join(sorted(set(newer)))}), "
+                   'and those runs are not in runs.csv yet']
+    return {'check': check['id'], 'state': state, 'commit': commit, 'date': date, 'changes': '; '.join(changes)}
 
 
 def kept_commit(old, new):
@@ -173,12 +183,21 @@ def state_of(check, held, released):
     return 'Final' if check['id'] in released else 'Prefinal'
 
 
+def paired(run):
+    """Whether the run was held against the original. runs.csv names that by the digest of its
+    program, by words ("original 1.1 dedicated server") or by both; anything else ("none: ours
+    only", a recorded game) is not a comparison."""
+    return bool(re.match(r'original\b|[0-9a-f]{8}', run.get('reference_build', '')))
+
+
 def known(check, runs, closure):
     """How what a page says is known."""
     if closure:
         return WAYS.get(closure['way'], closure['way'])
-    if runs:
+    if any(paired(r) for r in runs):
         return 'Measured in paired games' + ('' if check['status'] in CLOSED else ', not complete')
+    if runs:
+        return 'Seen without a run of the original to compare with'
     if check['evidence']:
         return 'Recorded notes, no paired runs'
     return 'Not looked at' if check['status'] == 'Open' else 'No proof recorded'
@@ -252,8 +271,12 @@ def check_page(check, state, runs, closure, row, release, history=()):
                       ('Issue', 'issue'), ('Fixed or seen in', 'build')):
         if check.get(key):
             lines += [f'**{name}:** {cell(check[key])}', '']
-    if runs:
-        lines += ['## Paired runs', ''] + run_table(runs) + ['']
+    both, alone = [r for r in runs if paired(r)], [r for r in runs if not paired(r)]
+    if both:
+        lines += ['## Paired runs', ''] + run_table(both) + ['']
+    if alone:
+        lines += ['## Runs with no comparison', '', 'These have no run of the original beside them. They show what '
+                  'was seen, not that it is the same.', ''] + run_table(alone) + ['']
     if history:
         lines += ['## Releases', ''] + [f'- {cell(r["release"])} ({r["date"]}, commit {r["commit"][:8]}): confirmed as '
                                         f'{r["status"]}' for r in reversed(history)] + ['']

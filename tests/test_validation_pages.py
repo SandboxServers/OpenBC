@@ -154,6 +154,29 @@ def test_no_release_with_a_changed_test():
     assert 'tests' in asked[0]
 
 
+def test_a_newer_scene_does_not_renew_the_recorded_proof():
+    got = {'id': 'A-1', 'state': 'holds', 'variants': [{'scene': 's 1 aaaa'}], 'renewed': [{'scene': 's 2 bbbb'}]}
+    row = pages.standing_row(got, 'c' * 12, '2027-01-02')
+    assert row['state'] == 'old' and 's 2 bbbb' in row['changes'], row
+    assert pages.state_of(check('Matched'), {'A-1': row}, {'A-1': {}}) == 'To renew'
+    same = dict(got, renewed=[{'scene': 's 1 aaaa'}])
+    assert pages.standing_row(same, 'c' * 12, '2027-01-02')['state'] == 'holds'
+
+
+def test_a_run_of_ours_alone_is_not_a_paired_one():
+    one = dict(check('Inconclusive'), group='G', summary='', action='a', grade='g', evidence='', finding='', note='',
+               hook='', issue='', build='')
+    run = {'case_id': 'A-1', 'run_id': 'r1', 'date': '2027-01-02', 'variant': '', 'scene': '', 'openbc_build': 'b',
+           'status': 'Inconclusive', 'actual': 'x', 'reference_build': 'none: ours only'}
+    text = pages.build([one], [run], [], [], [])['checks/A-1.md']
+    assert 'Paired runs' not in text and 'paired games' not in text and 'Runs with no comparison' in text
+    for build in ('81d884e1922c', 'original 1.1 dedicated server', 'original 1.1 dedicated server 81d884e1922c'):
+        text = pages.build([one], [dict(run, reference_build=build)], [], [], [])['checks/A-1.md']
+        assert '## Paired runs' in text and 'paired games' in text and 'no comparison' not in text, build
+    for build in ('recorded three-player game', ''):
+        assert not pages.paired(dict(run, reference_build=build)), build
+
+
 if __name__ == '__main__':
     test_states()
     test_release_gate()
@@ -168,4 +191,6 @@ if __name__ == '__main__':
     test_another_experiment_is_another_claim()
     test_no_release_from_records_that_fail_their_check()
     test_no_release_with_a_changed_test()
-    print('13/13 passed')
+    test_a_newer_scene_does_not_renew_the_recorded_proof()
+    test_a_run_of_ours_alone_is_not_a_paired_one()
+    print('15/15 passed')

@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games, not complete.
+**How it is known:** Seen without a run of the original to compare with.
 
 ## What is checked
 
@@ -19,7 +19,9 @@ A newcomer after a restart with shots in flight, Mission5 and Mission1: one run 
 
 **Test or tool:** docs/planning/gamemode-system.md
 
-## Paired runs
+## Runs with no comparison
+
+These have no run of the original beside them. They show what was seen, not that it is the same.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
