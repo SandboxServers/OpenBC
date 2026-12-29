@@ -58,6 +58,8 @@ ORDERS = (".pause", ".priority", ".again")
 
 
 SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
+BROKEN = 3          # polls failed in a row, by any machine, that are an alarm
+QUIET = 300         # seconds without one poll answered while work waits, also one
 DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
@@ -89,6 +91,7 @@ class Farm(lane.SchedulerLane):
             os.makedirs(self.path(name), exist_ok=True)
         self.started = time.time()
         self.records, self.paged = threading.Lock(), 0
+        self.answered, self.broken, self.fault, self.alarm = time.time(), 0, "", ""
         self.queue = wire.read_json(self.path("queue.json"), {})
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
@@ -193,8 +196,11 @@ class Farm(lane.SchedulerLane):
                 self.log(f"set aside {name}: {error!r}")
                 os.replace(path, path + ".bad")
             self.save_queue()
-        if self.drawing_rule():     # the list grows while the scheduler runs
-            self.save_queue()
+        try:        # a fault in this rule must never stop the hand-out
+            if self.drawing_rule():     # the list grows while the scheduler runs
+                self.save_queue()
+        except Exception as error:
+            self.log(f"ALARM: the drawing rule failed: {error!r}")
 
     def proven(self):
         """The scenes shown to come out the same undrawn; None if nobody said where the
@@ -475,6 +481,30 @@ class Farm(lane.SchedulerLane):
             most.append(limits["drawn"])
         return not most or len(flying) <= min(most), job["draw"] or job["scene"] in scenes
 
+    def watch(self, now=None):
+        """Nothing is handed out and nobody is told: say so, in ALARM.txt (there only
+        while it holds), in the log, and on status.json and the fleet page."""
+        now = now or time.time()
+        why = ""
+        if self.broken >= BROKEN:
+            why = f"the last {self.broken} polls failed: {self.fault}"
+        elif now - self.answered > QUIET \
+                and any(r["state"] == "queued" for r in self.queue.values()):
+            why = f"no machine's poll answered for {int(now - self.answered)} s, " \
+                "with work waiting"
+        path = self.path("ALARM.txt")
+        if why:
+            if not self.alarm:
+                self.log(f"ALARM: {why}")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(why + "\n")
+        else:
+            if self.alarm:
+                self.log("alarm over: polls are answered")
+            if os.path.exists(path):
+                os.remove(path)
+        self.alarm = why
+
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
         now = now or time.time()
@@ -720,7 +750,7 @@ class Farm(lane.SchedulerLane):
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")
                 or now - (j["ended"] or now) < 86400]
-        return {"written": now, "machines": said, "jobs": jobs}
+        return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm}
 
     def save_queue(self):
         wire.write_json(self.path("queue.json"), self.queue)
@@ -872,7 +902,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if words[1] == "telemetry":
             return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":
-            return wire.canonical(farm.poll(worker, json.loads(data)))
+            try:
+                out = wire.canonical(farm.poll(worker, json.loads(data)))
+            except Exception as error:
+                farm.broken, farm.fault = farm.broken + 1, f"{worker}: {error!r}"
+                raise
+            farm.broken, farm.answered = 0, time.time()
+            return out
         if words[1] != "done":
             return None
         out = farm.done(worker, words[2], json.loads(data))
@@ -917,6 +953,10 @@ def serve(folder, address, port):
                     farm.fleet_page()
                 except Exception as error:  # nothing handed in is a reason to stop
                     log(f"will try again: {error!r}")
+                try:
+                    farm.watch()        # apart: the fault may be in the tick
+                except Exception as error:
+                    log(f"ALARM: the watch itself failed: {error!r}")
                 time.sleep(2)
         except KeyboardInterrupt:
             pass

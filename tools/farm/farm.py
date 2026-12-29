@@ -824,6 +824,11 @@ def status(state):
     for record in queue.values():
         state_of = "not flown (setup)" if report.setup(record) else record["state"]
         counts[state_of] = counts.get(state_of, 0) + 1
+    try:
+        with open(os.path.join(state, "ALARM.txt"), encoding="utf-8") as f:
+            print("ALARM:", f.read().strip())
+    except OSError:
+        pass
     print("jobs:", ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "none")
     for name, m in sorted(wire.read_json(os.path.join(state, "machines.json"), {}).items()):
         heard = m.get("heard")
