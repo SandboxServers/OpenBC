@@ -1213,7 +1213,9 @@ def test_small_machine_flies_fast():
             first = r.farm.poll("kitchen", said)["jobs"]
             assert len(first) == 1, (caps, first)
             said["running"] = [first[0]["id"]]
-            assert not r.farm.poll("kitchen", said)["jobs"], caps
+            r.submit({"draw": True, "scene": "ram"}, tag="d")
+            said["free drawn"] = 2
+            assert not r.farm.poll("kitchen", said)["jobs"], "nothing beside it, drawn either"
 
 
 def test_stuck_jobs_are_told():
