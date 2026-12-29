@@ -34,7 +34,6 @@ const Design = {
     return true;
   },
 };
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // A number for a name that is the same every time: 0 to 1.
 function hash(text, salt = 0) {
   let h = 2166136261 ^ salt;
@@ -42,7 +41,6 @@ function hash(text, salt = 0) {
   h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
   return (h >>> 0) / 4294967296;
 }
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const word = n => WORDS[n] ?? String(n);
 const upper = t => t.charAt(0).toUpperCase() + t.slice(1);

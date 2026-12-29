@@ -989,6 +989,17 @@ class Designs(unittest.TestCase):
         for name, _ in web.FILES.values():
             self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
 
+    def test_the_plain_page_needs_no_design(self):
+        """It has to work without this folder: nothing it calls may be declared only in frame.js."""
+        def declared(text):
+            return set(re.findall(r'^(?:async )?(?:const|let|function)\s+(\w+)', text, re.M))
+        plain = [flights.read_text(os.path.join(web.STATIC, n)) for n in ('app.js', 'battle.js', 'dolls.js')]
+        only = declared(flights.read_text(os.path.join(self.HERE, 'frame.js'))) - set().union(*map(declared, plain))
+        for text in plain:
+            for name in only - {'sheetDraw'}:       # asked for with typeof first
+                if not re.search(rf'\b(?:const|let|function)\s+{name}\b|[(,]\s*{name}\s*[,)]', text):
+                    self.assertNotRegex(text, rf'(?<![\w.$]){name}\(')
+
     def test_built_files_fit_their_sources(self):
         """designs/stamp.mjs notes at every build what went in and what came out. Needs no Node."""
         base = os.path.join(os.path.dirname(os.path.dirname(self.HERE)), 'designs')

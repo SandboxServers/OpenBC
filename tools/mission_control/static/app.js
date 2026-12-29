@@ -2,6 +2,8 @@
 // Every value from the server goes through esc(); sessions write free text.
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
   ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet']];     // a third word: no tab of its own, opened from that one
 let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
