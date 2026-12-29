@@ -26,8 +26,10 @@ or in `server.toml`:
 `openbc-bot` takes the same `--telemetry...` options. There is no https: across a network,
 use a tunnel or a file.
 
-In the lab, a file `data/telemetry.on` among a fight's programs has the runner
-(`tools/stock_controls.py`) start our server and bots with telemetry into the run's folder.
+In the lab, a file `data/telemetry.on` among a fight's programs has the runners
+(`tools/stock_controls.py`, `tools/bot_fight.py`) start our server and bots with telemetry:
+into the run's folder if the file is empty, or to a store if it names a settings file on the
+machine flying (`url`, `user`, `password`).
 
 ## What is collected
 
@@ -57,11 +59,11 @@ Two finer traces are off unless asked for, by environment variables of the runne
 
 | Variable | What it adds beside each game's log |
 |----------|-------------------------------------|
-| `OPENBC_PILOT_TRACE=1` | `<name>.steps.trace`: every pilot step (0.1 s), each ship's place, velocity, facing, hull, shields, batteries and power. Lines as the pilot log's, kind `step`: game time, name, id, player, x y z, vx vy vz, fx fy fz, hull %, six shields %, dead, main battery, backup battery, power output, power dispensed. |
+| `OPENBC_PILOT_TRACE=1` | In the pilot's own log, every step instead of every second (the pilot's `often=1`): each ship's place, velocity, facing, hull, shields and systems, and a `power` line: game time, ship, main battery, backup battery, power output, power dispensed. The game lets its scripts write no file of their own. |
 | `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses: it stays on the machine. |
 
 Every hit is in the pilot's log already with `survey=5` (on the host). `stock.py` does not
-load the two traces yet.
+load the packet trace yet.
 
 ## The store
 

@@ -320,8 +320,6 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
-        if Order("trace", "") == "1":
-            Step()
         if Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
@@ -685,6 +683,17 @@ def Hit(pObject, pEvent):
     except:
         Error()
     pObject.CallNextHandler(pEvent)
+
+
+# trace=1, with often=1: every step, what the lines above do not say often enough.
+# power: game-time name main-battery backup-battery power-output power-dispensed
+def Power(pShip):
+    pPower = pShip.GetPowerSubsystem()
+    if pPower is None or App.IsNull(pPower):
+        return
+    Log("power", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
+        "%.1f" % pPower.GetMainBatteryPower(), "%.1f" % pPower.GetBackupBatteryPower(),
+        "%.1f" % pPower.GetPowerOutput(), "%.1f" % pPower.GetPowerDispensed())
 
 
 # Make one of each ship, outside the game's world, and measure it. One a tick.
@@ -1572,87 +1581,6 @@ def Percent(pSystem):
     return "%.2f" % fPercent
 
 
-# trace=1: every step, how each ship stands, added to steps.log rather than the settings
-# file, which holds 200 lines and is written whole each time.
-# step: game-time name id player x y z vx vy vz fx fy fz hull six-facings dead
-#       main-battery backup-battery power-output power-dispensed
-g_iSteps = None
-g_iStep = 0
-
-
-# How this game's Python lets a file be added to: the first way that works, each one that
-# does not said in the log. 0 if none does.
-def OpenSteps():
-    import sys
-    import nt
-    # What there is to do it with: the game's Python is cut down.
-    for sWhat, pOf in (("builtins", sys.builtin_module_names), ("nt", dir(nt))):
-        sAll = string.join(map(str, pOf), ",")
-        for i in range(0, len(sAll), 160):
-            Log("steps", sWhat, sAll[i:i + 160])
-    for sWay in ("open", "nt", "nt scripts", "nt new"):
-        try:
-            if sWay == "open":
-                pFile = open("steps.log", "a")
-                pFile.write("")
-                fWrite = lambda s, f=pFile: (f.write(s), f.flush())
-            else:
-                sPath = "steps.log"
-                iFlags = nt.O_WRONLY | nt.O_APPEND | nt.O_CREAT
-                if sWay == "nt scripts":
-                    sPath = ".\\scripts\\steps.log"
-                if sWay == "nt new":
-                    iFlags = nt.O_WRONLY | nt.O_CREAT | nt.O_TRUNC
-                fWrite = lambda s, f=nt.open(sPath, iFlags, 0666), w=nt.write: w(f, s)
-            Log("steps", "by", sWay)
-            return fWrite
-        except:
-            Log("steps", "not by", sWay, str(sys.exc_info()[0]), str(sys.exc_info()[1]))
-    return 0
-
-
-def Step():
-    global g_iSteps, g_iStep
-    pGame = App.Game_GetCurrentGame()
-    if pGame is None or App.IsNull(pGame):
-        return
-    if g_iSteps is None:
-        g_iSteps = OpenSteps()
-    if g_iSteps == 0:
-        return
-    sNow = "%.3f" % time.time()
-    sGame = "%.3f" % App.g_kUtopiaModule.GetGameTime()
-    lOut = []
-    for pShip in Ships(pGame.GetPlayer()):
-        vAt = pShip.GetWorldLocation()
-        vGo = pShip.GetVelocityTG()
-        vFace = pShip.GetWorldForwardTG()
-        lFacings = []
-        pShields = pShip.GetShields()
-        if pShields is not None and not App.IsNull(pShields):
-            for i in range(6):
-                fMost = pShields.GetMaxShields(i)
-                if fMost > 0.0:
-                    lFacings.append("%.2f" % (100.0 * pShields.GetCurShields(i) / fMost))
-                else:
-                    lFacings.append("0")
-        lPower = ["", "", "", ""]
-        pPower = pShip.GetPowerSubsystem()
-        if pPower is not None and not App.IsNull(pPower):
-            lPower = map(lambda f: "%.1f" % f, [pPower.GetMainBatteryPower(),
-                pPower.GetBackupBatteryPower(), pPower.GetPowerOutput(),
-                pPower.GetPowerDispensed()])
-        lLine = [str(g_iStep), sNow, "step", sGame, pShip.GetName(), str(pShip.GetObjID()),
-                 str(pShip.GetNetPlayerID()), "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
-                 "%.3f" % vGo.x, "%.3f" % vGo.y, "%.3f" % vGo.z, "%.3f" % vFace.x,
-                 "%.3f" % vFace.y, "%.3f" % vFace.z, Percent(pShip.GetHull()),
-                 string.join(lFacings, ","), str(pShip.IsDead() or pShip.IsDying())]
-        lOut.append(string.join(lLine + lPower, "\t") + "\n")
-        g_iStep = g_iStep + 1
-    if lOut:
-        g_iSteps(string.join(lOut, ""))
-
-
 # ship: name id player x y z vx vy vz hull six-facings dead
 # parts: id last health,... health of each system and its parts, in the order of
 #        the game's own messages, * for 100%; over several lines, the last has 1
@@ -1667,6 +1595,8 @@ def Report():
     Players()
     for pOther in Ships(pShip):
         Gear(pOther)
+        if Order("trace", "") == "1":
+            Power(pOther)
         if Order("banks", "0") == "1":
             Banks(pOther)
         if not g_dMeasured.has_key(pOther.GetObjID()):

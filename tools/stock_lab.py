@@ -31,8 +31,7 @@ from game_windows import Window
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 # Files a traced game writes into its own folder, and what each is kept as.
-TRACES = {"steps.log": ".steps.trace", "scripts/steps.log": ".steps.trace",
-          "packets.log": ".packets.trace"}
+TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
@@ -177,7 +176,7 @@ class StockGame:
             self.device = found and found.group()
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
         if os.environ.get("OPENBC_PILOT_TRACE") == "1":
-            self.orders["trace"] = 1
+            self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
         environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")

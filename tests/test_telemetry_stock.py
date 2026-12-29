@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import stock                                                      # noqa: E402
 import stock_lab                                                  # noqa: E402
+import bot_fight                                                  # noqa: E402
 
 
 def check(name, good):
@@ -51,13 +52,30 @@ def main():
         game = stock_lab.StockGame.__new__(stock_lab.StockGame)
         game.folder = os.path.join(folder, "game")
         os.mkdir(game.folder)
-        with open(os.path.join(game.folder, "steps.log"), "w") as f:
+        with open(os.path.join(game.folder, "packets.log"), "w") as f:
             f.write("0")
         with open(os.path.join(folder, "alpha.log"), "w") as game.log:
             game.keep_traces()
         done.append(check("a traced game's file is kept beside its log, and is not there twice",
-                          sorted(os.listdir(folder)) == ["alpha.log", "alpha.steps.trace", "game"]
+                          sorted(os.listdir(folder)) == ["alpha.log", "alpha.packets.trace", "game"]
                           and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as bins:
+        plain = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
+        os.mkdir(os.path.join(bins, "data"))
+        open(os.path.join(bins, "data", "telemetry.on"), "w").close()
+        told = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
+        done.append(check("a bot fight tells telemetry only with data/telemetry.on",
+                          all("--telemetry" not in a for a in plain)
+                          and all("--telemetry" in a for a in told)))
+        named = os.path.join(bins, "writer.json")
+        with open(named, "w") as f:
+            f.write('{"url": "http://127.0.0.1:1", "user": "writer", "password": "pw"}')
+        with open(os.path.join(bins, "data", "telemetry.on"), "w") as f:
+            f.write(named + "\n")
+        sink, secret = bot_fight.telemetry_sink(bins, "unused")
+        done.append(check("a named settings file sends to a store, its password not an argument",
+                          sink == ["--telemetry", "http://127.0.0.1:1", "--telemetry-user", "writer"]
+                          and secret == {"OPENBC_TELEMETRY_PASSWORD": "pw"}))
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 

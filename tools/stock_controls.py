@@ -28,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
@@ -374,13 +375,15 @@ def run(a):
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
-        # A file data/telemetry.on among the programs has our server and bots tell telemetry
-        # into the run's folder. The programs are the same either way, for pairs.
-        if name in ("openbc-server.exe", "openbc-bot.exe") and \
-                os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
+        # A file data/telemetry.on among the programs has our server and bots tell
+        # telemetry (bot_fight.telemetry_sink). The programs are the same either way.
+        sink, secret = [], {}
+        if name in ("openbc-server.exe", "openbc-bot.exe"):
             who = name[7:-4]
-            options = (*options, "--telemetry",
-                       "file:" + path(f"telemetry-{who}-{len(told)}.jsonl"),
+            sink, secret = bot_fight.telemetry_sink(
+                a.bin, path(f"telemetry-{who}-{len(told)}.jsonl"))
+        if sink:
+            options = (*options, *sink,
                        "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
                        "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
                        "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
@@ -395,6 +398,8 @@ def run(a):
             own = {k: v for k, v in os.environ.items() if k not in
                    ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
                     "OPENBC_FRAME_LOG")}
+        if secret:
+            own = dict(os.environ if own is None else own, **secret)
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
