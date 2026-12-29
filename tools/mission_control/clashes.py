@@ -29,10 +29,34 @@ def named(line, kind):
     return next((g for g in m.groups() if g), None) if m else None
 
 
-def changes(patch):
+def class_at(lines, n):
+    """The classes that line n of a Python file stands in, outermost first, each with a dot."""
+    out, depth = '', None
+    for line in reversed(lines[:n]):
+        if not line.strip() or line.lstrip().startswith('#'):        # neither ends a function, wherever it stands
+            continue
+        here = len(line) - len(line.lstrip())
+        if depth is None:
+            depth = here
+        elif here < depth:
+            depth = here
+            m = re.match(r'\s*class\s+(\w+)', line)
+            out = f'{m[1]}.{out}' if m else out
+        if not depth:
+            break
+    return out
+
+
+def changes(patch, text=None):
     """A patch's changes: (file, function) -> the marks of what was changed there. What
-    stands outside every function (imports, lists) is left out."""
-    out, path, kind, where, texts = {}, None, None, None, {}
+    stands outside every function (imports, lists) is left out. text(commit, file) gives a Python
+    file's lines, so that methods of the same name in two classes are two functions; what is
+    taken out is looked up in the file before, text(commit + '^', file)."""
+    out, path, kind, where, texts, commit, lines, at, old, was = {}, None, None, None, {}, None, [], 0, [], 0
+
+    def full(name, lines, at):
+        inside = class_at(lines, at) if name and lines else ''
+        return name if not name or inside.endswith(f'{name}.') else inside + name
 
     def close():
         for name, lines in texts.items():
@@ -41,17 +65,26 @@ def changes(patch):
                 out.setdefault((path, name), set()).add(hashlib.sha1(text).hexdigest()[:16])
         texts.clear()
     for line in patch.splitlines():
-        if line.startswith('diff --git '):
+        if line.startswith('commit ') and re.fullmatch(r'commit [0-9a-f]{40,64}', line):
+            commit = line[7:]
+        elif line.startswith('diff --git '):
             close()
             path = line.rsplit(' b/', 1)[-1]
             kind = os.path.splitext(path)[1]
             path, where, inside = path if kind in CODE else None, None, False
+            lines, old = [text(c, path) if text and commit and kind == '.py' else [] for c in (commit, f'{commit}^')]
         elif path and line.startswith('@@ '):
             close()
             m, inside = HUNK.match(line), True
-            where = named(m[1], kind) if m else None
+            was, at = (int(n) for n in re.match(r'@@ -(\d+)\S* \+(\d+)', line).groups())
+            where = full(named(m[1], kind), *((old, was) if old else (lines, at))) if m else None      # git names it from the file before
+            was, at = was - 1, at - 1
         elif path and inside and line[:1] in ('+', '-'):
-            where = named(line[1:], kind) or where       # a function that is new or renamed
+            if line[0] == '+':
+                at += 1
+            else:
+                was += 1
+            where = full(named(line[1:], kind), *((old, was) if line[0] == '-' and old else (lines, at))) or where       # a function that is new or renamed
             if line[1:].strip():
                 texts.setdefault(where, []).append(line)
     close()
@@ -115,8 +148,32 @@ class Clashes:
             patch = repo.run(
                 ['git', '-c', 'core.attributesFile=' + ATTRIBUTES, 'log', '--no-merges', '-p', '-U0', '-w', '--format=commit %H',
                  '--no-color', '--no-ext-diff', '--no-renames', branch['commit'], '--not', *base], self.config.repo)
-            self.own[key] = frozenset(re.findall(r'^commit ([0-9a-f]{40,64})$', patch, re.M)), changes(patch)
+            files = self.files(patch)
+            self.own[key] = (frozenset(re.findall(r'^commit ([0-9a-f]{40,64})$', patch, re.M)),
+                             changes(patch, lambda *of: files.get(of, [])))
         return key, self.own[key]
+
+    def files(self, patch):
+        """The Python files a log's commits changed, as each commit left them: {(commit, file): lines}."""
+        want, commit = [], None
+        for line in patch.splitlines():
+            if re.fullmatch(r'commit [0-9a-f]{40,64}', line):
+                commit = line[7:]
+            elif line.startswith('diff --git ') and line.endswith('.py'):
+                want += [(c, line.rsplit(' b/', 1)[-1]) for c in (commit, f'{commit}^')]
+        if not want:
+            return {}
+        done = subprocess.run(['git', 'cat-file', '--batch'], cwd=self.config.repo, capture_output=True, timeout=60, check=True,
+                              input=''.join(f'{c}:{f}\n' for c, f in want).encode(), creationflags=repo.NO_WINDOW).stdout
+        out, at = {}, 0
+        for of in want:                     # each: "id kind size", then so many bytes; or "... missing"
+            end = done.index(b'\n', at)
+            head, at = done[at:end].split(b' '), end + 1
+            if head[-1] != b'missing':
+                size = int(head[-1])
+                out[of] = done[at:at + size].decode('utf-8', 'replace').splitlines()
+                at += size + 1
+        return out
 
     def superseded(self, commit, base):
         """Whether all the code a branch puts in stands in main or the collecting branch already,

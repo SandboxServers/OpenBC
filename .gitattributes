@@ -9,3 +9,12 @@
 
 # Everybody adds runs at the end: keep the lines of both sides
 docs/validation/runs.csv merge=union
+
+# Built from tools/mission_control/designs
+*.wasm binary
+tools/mission_control/static/designs/departures.js linguist-generated=true
+tools/mission_control/static/designs/courier.js linguist-generated=true
+tools/mission_control/static/designs/orrery.js linguist-generated=true
+tools/mission_control/static/designs/reef.js linguist-generated=true
+tools/mission_control/static/designs/arcana.js linguist-generated=true
+tools/mission_control/static/designs/studio.js linguist-generated=true
