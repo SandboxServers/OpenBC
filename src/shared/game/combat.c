@@ -812,6 +812,12 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     return left;
 }
 
+/* A ship that is burning down is still damaged, as the original's host damages it. */
+static bool hurtable(const bc_ship_state_t *ship)
+{
+    return ship->alive || ship->dying_time > 0.0f;
+}
+
 bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           f32 shields, f32 hull)
 {
@@ -825,12 +831,6 @@ bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_ship_set_hull_hp(ship, cls, ship->hull_hp - hull);
     bc_combat_check_lost(ship, cls);
     return true;
-}
-
-/* A ship that is burning down is still damaged, as the original's host damages it. */
-static bool hurtable(const bc_ship_state_t *ship)
-{
-    return ship->alive || ship->dying_time > 0.0f;
 }
 
 void bc_combat_apply_damage(bc_ship_state_t *target,
@@ -864,7 +864,7 @@ void bc_combat_apply_weapon(bc_ship_state_t *target,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -876,7 +876,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -919,7 +919,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     int facing = -1;
     bc_vec3_t at;
     f32 damage = shot->damage, radius = shot->damage_radius;
-    if (!target->alive || damage <= 0.0f) return false;
+    if (!hurtable(target) || damage <= 0.0f) return false;
 
     bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
     /* Gone past the shields, it is a hull hit at the point the beam ends: where it
