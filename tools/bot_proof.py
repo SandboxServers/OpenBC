@@ -25,7 +25,7 @@ def values(folder):
         steps, about = grader.load(folder)
     except (OSError, ValueError):
         return None
-    if not about or not steps:
+    if not about or not steps or grader.spoiled(about):
         return None
     scene = scenes.find(about["scene"])
     wide = dict(scene, steps=[dict(rule, look=LOOK) for rule in scene["steps"]])
@@ -49,7 +49,7 @@ def judge(client, bot):
         for folder in folders:
             found = values(folder)
             if not found:
-                lines.append(f"left out: {folder}: no record")
+                lines.append(f"left out: {folder}: no record, or spoiled")
             elif number == 0 and found[0]["the run is valid"][1] != "yes":
                 lines.append(f"left out: {folder}: not a valid run")
             else:

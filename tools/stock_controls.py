@@ -1175,10 +1175,20 @@ def limit_for(about):
     return limit, None
 
 
+def spoiled(about):
+    """Why a run counts as not flown, None if it does: something outside it may have hit
+    it, and who found out wrote so into its run.json."""
+    why = about.get("spoiled")
+    return f"spoiled: {why}" if why else None
+
+
 def outside_limit(about):
     """Why a run faster than real time counts neither way, None if it counts (and for a
     run at speed 1). Worked out from what was recorded and LIMITS, so a changed limit
-    holds for older runs too; the run's own "within limit" is not asked."""
+    holds for older runs too; the run's own "within limit" is not asked. A spoiled run
+    counts neither way at any speed."""
+    if spoiled(about):
+        return spoiled(about)
     speed = about.get("speed")
     if not speed or str(speed) == "1":
         return None
