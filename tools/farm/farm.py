@@ -318,19 +318,6 @@ def scene_lists(shared):
             {x[0]: int(x[1]) for x in read("speed-scenes") if len(x) == 2})
 
 
-def needs_third(setup):
-    """Whether somebody joins while Beta's client is still there, which takes a third copy
-    of the game: a worker has two."""
-    beta = True
-    for step in setup.get("steps", []):
-        words = step["do"].split()
-        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
-            beta = words[0] == "join"
-        elif words[:2] == ["join", "Gamma"] and beta:
-            return True
-    return False
-
-
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
               link=None, tap=False, new_pilot=False):
@@ -348,8 +335,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         world = scene in wire.WORLD
         if not world and scene not in scenes.SCENES:
             raise ValueError(f"{scene}: not a scene of stock_controls.py or stock_world.py")
-        if other == "client" and not world and needs_third(scenes.SCENES[scene][-1]):
-            raise ValueError(f"{scene} takes a third client, which workers do not have yet")
+        third = other == "client" and not world and wire.needs_third(scenes.SCENES[scene][-1])
         drawn = draw
         if lists:
             undrawn, speeds = lists
@@ -367,6 +353,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
                         "name": f"{tag}{n}-{scene}-{server}" + ("" if world else f"-{other}"),
                         "out": os.path.abspath(out), "pin": pin,
                         "owner": owner or tag, "priority": priority,
+                        **({"third": True} if third else {}),
                         **({"new_pilot": True} if new_pilot else {}),
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
     return records

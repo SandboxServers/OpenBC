@@ -30,6 +30,7 @@ SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
 AT_ONCE = 3             # requests for the game at the same time
 BOT_SEATS = 70          # fights of bots count from here: no lab, port 22600 + seat
 BOTS = 2                # of them at once, unless worker.json says otherwise
+THIRD_SEATS = 100       # a seat's second lab, for a third client: its number and this
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -708,6 +709,12 @@ class Worker(lane.WorkerLane):
             finally:
                 tree.kill(process)      # nothing a fight started outlives it
 
+    def takes_third(self, job, tools):
+        if job["runner"] != "scene" or job["other"] != "client":
+            return False
+        scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
+        return wire.needs_third(((scenes or {}).get(job["scene"]) or [{}])[-1])
+
     def check_mark(self, job, tools):
         """The tools have the very version of the scene the job is for."""
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
@@ -759,6 +766,9 @@ class Worker(lane.WorkerLane):
             programs = self.unpack("programs", job["programs"])
             bots = job["runner"] == "bots"
             lab = None if bots else self.lab(number, job["game"])
+            # Gamma, while Beta is still there, plays from a second lab of this seat
+            third = self.lab(number + THIRD_SEATS, job["game"]) \
+                if not bots and self.takes_third(job, tools) else None
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
@@ -781,12 +791,17 @@ class Worker(lane.WorkerLane):
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
                          f"{len(self.aloft) - 1} beside")
                 try:
-                    rc = self.run_once(self.command(job, tools, programs, lab, number, out),
+                    argv = self.command(job, tools, programs, lab, number, out)
+                    if third:
+                        argv = argv + ["--third", third]
+                    rc = self.run_once(argv,
                                        self.environment(job), tools, out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
                     beside = None if bots else self.takes_off(ident, False)
                     self.clear(number)
+                    if third:
+                        self.clear(number + THIRD_SEATS)
                     with self.counting:     # ended: what still holds it, port_free sees
                         self.ports.pop(number, None)
                     if slot:
@@ -967,7 +982,7 @@ class Worker(lane.WorkerLane):
             seats = BOTS if self.config["slots"] else 0
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
-        said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots,
+        said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],

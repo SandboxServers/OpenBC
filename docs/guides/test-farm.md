@@ -298,6 +298,9 @@ The server reads the manifest and data of the worktree that hands the job in. Wi
 `server.log`, `bot.log` and `run.json`. There is no way to pass other words to the server
 or the bots: a job is data.
 
+A scene whose third player joins while the second is still there is flown like any other:
+the worker makes a second lab for the seat, and the runner is given it as `--third`.
+
 ## A new machine is not yet trusted
 
 Its results count only after it has flown known scenes with the known verdicts on both
