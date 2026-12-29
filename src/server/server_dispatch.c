@@ -2891,8 +2891,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* The original tells a player who has not said "ready" too, and tells again
          * when they do. */
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
-            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY)
-                bc_queue_reliable(i, payload, payload_len);
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY &&
+                bc_queue_reliable(i, payload, payload_len) && appearing)
+                bc_note_ship_held(i, peer_slot);    /* to be taken away later */
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */

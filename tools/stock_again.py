@@ -42,6 +42,17 @@ def first_heard(path):
     return None
 
 
+def let_in(path):
+    """Whether this client got as far as the mission's settings (0x35): the host sends
+    them only to who is in the game."""
+    try:
+        with open(path, encoding="ascii") as f:
+            return any(part[1] == "S>C" and part[4].startswith("35")
+                       for part in (line.split("\t") for line in f) if len(part) == 5)
+    except OSError:
+        return False
+
+
 def scene(table, a):
     with open(table.path("said.tsv"), "w", encoding="ascii", newline="\n") as f:
         lines = stock_ready.said(a.record)[0]
@@ -75,7 +86,7 @@ def scene(table, a):
     else:
         first = client("first.tsv")
         left = time.time()
-        if first.returncode or first_heard(table.path("first.tsv")) is None:
+        if first.returncode or not let_in(table.path("first.tsv")):
             raise SystemExit(f"the first client did not get in: {first.stderr[-300:]}")
     time.sleep(a.after)
     began = time.time() - left
@@ -84,7 +95,8 @@ def scene(table, a):
     table.found.update({
         "asked after the leaving (s)": round(began, 1),
         "heard after the leaving (s)": None if heard is None else round(began + heard, 1),
-        "became of it": again.stderr.strip()[-200:] or "let in",
+        "became of it": again.stderr.strip()[-200:] or
+                        ("let in" if let_in(table.path("again.tsv")) else "not let in"),
     })
 
 
