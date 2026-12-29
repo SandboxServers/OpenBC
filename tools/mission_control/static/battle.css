@@ -26,3 +26,6 @@
 #bschart .when { left: auto; right: 0; padding: 0 0 0 6px; } #bseen .bmoments + p { margin-top: 9px; } #bsfire { margin: 6px 0 10px; } #bsfire table { width: auto; } #bsfire td { padding-right: 26px; }
 #bschart output { position: absolute; top: 18px; background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 13px; pointer-events: none; max-width: 28%; } #bschart .hole { fill: var(--line); } .blegend i.hole { background: var(--line); }
 .bmoments { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); } .bmoments button { display: flex; gap: 12px; text-align: left; padding: 8px 11px; } .bmoments em { display: block; font-style: normal; color: var(--ink2); font-size: 13px; }
+
+/* Names joined without a space (A/B/C) may break anywhere, or a phone scrolls sideways. */
+#bsay, #bwhat, #bships, #bmore, #bseen { overflow-wrap: anywhere; }
