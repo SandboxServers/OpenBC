@@ -767,8 +767,10 @@ static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls
                          int facing, bool going_out)
 {
     if (!shields_up(ship, cls)) return false;
-    f32 level = shield_level(ship, cls, facing);
-    return going_out ? level > 0.1f : level >= 0.1f;
+    /* Both as stored floats: 32-bit Windows holds a bare 0.1f to more digits, and there
+     * a facing at exactly a tenth would count as above it. */
+    const volatile f32 level = shield_level(ship, cls, facing), tenth = 0.1f;
+    return going_out ? level > tenth : level >= tenth;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
