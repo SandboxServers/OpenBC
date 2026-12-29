@@ -40,6 +40,8 @@ class Config:
         self.campaign_hosts = dict(d.get('campaign_hosts', {}))
         self.campaign_live = d.get('campaign_live') or os.path.join(self.state, 'campaign-live')
         self.scp = d.get('scp') or shutil.which('scp') or 'scp'
+        # view.py files of work that is not merged yet; those under tools/ are found by themselves.
+        self.views = list(d.get('views', []))
         # The file with the telemetry store's read-only account; none: the store is not watched.
         self.telemetry = d.get('telemetry')
         self.python = d.get('python', '')                           # for the farm's commands

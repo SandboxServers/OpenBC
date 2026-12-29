@@ -118,6 +118,11 @@ class History:
                               (before or 1e12, limit)).fetchall()
         return [dict(zip(('at', 'kind', 'key', 'text'), r)) for r in rows]
 
+    def since(self, at):
+        with self.lock, self.open() as db:
+            rows = db.execute('select at,kind,key,text from event where at > ? order by at desc limit 5000', (at,)).fetchall()
+        return [dict(zip(('at', 'kind', 'key', 'text'), r)) for r in rows]
+
     def series(self, names, hours=24, points=144):
         since = time.time() - hours * 3600
         step = hours * 3600 / points

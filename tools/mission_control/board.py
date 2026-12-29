@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, builds, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, battle, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -43,11 +43,14 @@ class Board:
         self.config = config
         self.processes = {}
         self.unshipped_of = (None, [])
+        self.clashes = clashes.Clashes(config)
         self.host = machines.Host(config)
         self.sessions = sessions.Sessions(config)
         self.flights = flights.Flights(config)
         self.builds = builds.Builds(config)
+        self.evidence = evidence.Evidence(config)
         self.history = history.History(config)
+        self.looks = handover.Looks(os.path.join(config.state, 'looks.json'))
         self.sources = [Source(*a) for a in (
             ('processes', 'the running programs', 5, self.read_processes),
             ('host', 'this PC\u2019s load', 5, self.host.look),
@@ -60,15 +63,21 @@ class Board:
             ('repo', 'the branches', 60, lambda: repo.look(config), 300),
             ('pulls', 'the pull requests', 120, lambda: repo.pulls(config), 600),
             ('unshipped', 'the work not in a pull request', 90, self.read_unshipped, 450),
-            ('records', 'the validation tables', 120, lambda: records.look(config), 600),
+            ('clashes', 'the changes that meet', 120, self.read_clashes, 600),
+            ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
+            ('findings', 'the findings', 20, lambda: handover.findings(os.path.join(config.shared, 'findings')), 120),
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),
             ('builds', 'the builds', 15, self.read_builds, 120),
         )]
+        self.battles = battle.Battles(config.telemetry) if config.telemetry else None
         if config.telemetry:
             self.sources.append(Source('telemetry', 'the telemetry store', 60,
                                        lambda: telemetry.look(config.telemetry), 300))
+            self.sources.append(Source('battles', 'the flights in the telemetry', 10, self.battles.look, 60))
+            self.sources.append(Source('sending', 'what the flights send', 60,
+                                       lambda: telemetry.health(config.telemetry), 300))
         self.by_name = {s.name: s for s in self.sources}
 
     def read_processes(self):
@@ -102,6 +111,18 @@ class Board:
         if key != self.unshipped_of[0]:
             self.unshipped_of = (key, repo.unshipped(self.config, branches['local'], listed['pulls']))
         return self.unshipped_of[1]
+
+    def read_clashes(self):
+        branches = self.by_name['repo'].data
+        if not branches:
+            raise NotYet()
+        return self.clashes.look(branches['local'])
+
+    def handover(self):
+        """What changed since the owner last looked."""
+        since = self.looks.since or time.time() - 6 * 3600
+        return dict(handover.summary(since, self.history.since(since), (self.evidence.data or {}).get('changes', {}),
+                                self.by_name['findings'].data or [], {a['key'] for a in self.snapshot()['alarms']}), known=bool(self.looks.since))
 
     def once(self):
         for s in self.sources:
