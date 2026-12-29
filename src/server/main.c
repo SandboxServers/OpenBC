@@ -729,6 +729,10 @@ int main(int argc, char **argv)
         if (bc_manifest_load(&g_manifest, manifest_path)) {
             g_manifest_loaded = true;
             bc_manifest_print_summary(&g_manifest);
+            if (!bc_manifest_has_multiplayer(&g_manifest))
+                LOG_WARN("init", "%s does not list scripts/Multiplayer: players may join "
+                         "with changed multiplayer scripts. Make it again with "
+                         "openbc-hash generate", manifest_path);
         } else {
             LOG_ERROR("init", "Failed to load manifest: %s", manifest_path);
             bc_log_shutdown();
