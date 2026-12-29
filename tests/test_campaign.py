@@ -11,6 +11,7 @@ import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
+import long_run_check  # noqa: E402
 import stock_fight  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
@@ -236,6 +237,17 @@ def only_a_shut_in_machine_runs_without_the_launcher():
                 and not shut(os.path.join(folder, "missing"), lo))
 
 
+def every_stay_has_a_name_of_its_own():
+    """A captain and the second client come back under their names and ship numbers."""
+    begun = {1: [1000, 5000], "second": [2000, 6000]}
+    name = long_run_check.stay_name
+    return (name("Cap1", 1500, begun) != name("Cap1", 5500, begun)
+            and name("Second", 2500, begun) != name("Second", 6500, begun)
+            and name("Second1", 6500, begun) == name("Second", 6500, begun)
+            and name("Watcher", 6500, begun) == "Watcher"
+            and name("Second", 6500, {}) == "Second")
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -277,7 +289,8 @@ def main():
              failed_start_gives_back_its_slot()),
             ("breaking off is at full speed", breaking_off_is_at_full_speed()),
             ("no launcher only where nothing gets out",
-             only_a_shut_in_machine_runs_without_the_launcher())]
+             only_a_shut_in_machine_runs_without_the_launcher()),
+            ("every stay has a name of its own", every_stay_has_a_name_of_its_own())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
