@@ -733,7 +733,7 @@ It's an airlock, not a ban. They can come straight back, and they get their old 
 
 The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant.
 
-Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship leap far out and come back. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original.
+Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship go to warp. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original. The rest usually looks much the same too. The original's host sometimes also throws its own copy of the ship far off for some seconds. Ours doesn't.
 
 The computer captains went back to flight school. They used to potter about at half speed; now they fly about as fast as people do. They've also learned to wait until the torpedo tube points the right way before they fire, so 68 to 79 percent of their torpedoes hit, where it was 34 to 60. Don't panic. They fire fewer of them, so no more land on you per minute than before.
 
@@ -746,5 +746,3 @@ If you make your own ships: there's room for a lot more systems and weapons, and
 > We've known the word "warp_drive" for ten months. No ship in the game has ever answered to it.
 
 > The original believes a player who names their own killer. This is one of the few places where we chose not to copy it.
-
-> Known and still open: on her first warp, the others lose sight of a ship for about 14 to 20 seconds on the original. Here she's back almost at once. We're looking into it.
