@@ -1456,6 +1456,42 @@ TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
     ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
 }
 
+/* Every mod counts its ships its own way: number 3 of one is no ship of another. */
+TEST(a_number_is_another_ship_in_another_mod)
+{
+    static const struct { const char *path, *third, *more; int hull; } MODS[] = {
+        { "test_registry_mod_a.json", "Heron", "{\"name\":\"Whale\",\"species_id\":29,\"hull_hp\":900}", 100 },
+        { "test_registry_mod_b.json", "Barge", "{\"name\":\"Wren\",\"species_id\":12,\"hull_hp\":5}", 700 },
+    };
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen(MODS[i].path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"timings\":{\"cloak_seconds\":%d},\"ships\":[{\"name\":\"%s\",\"species_id\":3,"
+                "\"hull_hp\":%d},%s]}", i + 5, MODS[i].third, MODS[i].hull, MODS[i].more);
+        fclose(f);
+    }
+    static bc_game_registry_t reg;
+    static const int ORDER[] = { 0, 1, 2, 0, 2, 1 };    /* 2: the original game */
+    int right = 0;
+    for (int k = 0; k < 6; k++) {
+        int m = ORDER[k];
+        bc_registry_free(&reg);
+        bool ok = m < 2 ? bc_registry_load(&reg, MODS[m].path)
+                        : bc_registry_load_dir(&reg, "data/vanilla-1.1");
+        const bc_ship_class_t *third = ok ? bc_registry_find_ship(&reg, 3) : NULL;
+        bool whale = bc_registry_find_ship(&reg, 29) != NULL;
+        if (!third) continue;
+        if (m < 2) right += !strcmp(third->name, MODS[m].third) &&
+                            (int)third->hull_hp == MODS[m].hull &&
+                            (int)third->cloak_time == m + 5 && whale == (m == 0);
+        else right += !strcmp(third->name, "Galaxy") && third->cloak_time == 0.0f && !whale;
+    }
+    bc_registry_free(&reg);
+    remove(MODS[0].path);
+    remove(MODS[1].path);
+    ASSERT_EQ_INT(right, 6);
+}
+
 TEST(a_mods_timings_come_from_its_data)
 {
     /* Stock data has none: all as the original does it. */
@@ -1615,6 +1651,7 @@ TEST_MAIN_BEGIN()
     RUN(repair_no_duplicates);
     RUN(disabled_is_below_the_threshold_or_every_part);
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
+    RUN(a_number_is_another_ship_in_another_mod);
     RUN(a_mods_timings_come_from_its_data);
     RUN(a_part_of_itself_is_refused);
     RUN(engines_with_every_pod_gone_are_off);
