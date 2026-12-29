@@ -1506,8 +1506,9 @@ TEST(a_mods_timings_come_from_its_data)
     bc_registry_free(&reg);
 
     const char *path = "test_registry_timings.json";
-    static const char *const TIMES[] = { "1.5", "61" };
-    for (int bad = 0; bad < 2; bad++) {
+    static const char *const TIMES[] = { "61", "\"1.5\"", "null", "true", "1.5" };
+    for (int i = 0; i < 5; i++) {
+        bool bad = i < 4;
         FILE *f = fopen(path, "w");
         ASSERT(f != NULL);
         fprintf(f, "{\"timings\":{\"cloak_seconds\":%s,\"shields_after_cloak_seconds\":0,"
@@ -1515,12 +1516,12 @@ TEST(a_mods_timings_come_from_its_data)
                    "\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,"
                    "\"subsystems\":[{\"name\":\"Many\",\"type\":\"torpedo_tube\","
                    "\"max_condition\":10,\"max_ready\":12,\"reload_delay\":2}]}],"
-                   "\"projectiles\":[]}", TIMES[bad]);
+                   "\"projectiles\":[]}", TIMES[i]);
         fclose(f);
         bool loaded = bc_registry_load(&reg, path);
         remove(path);
         ASSERT_EQ(loaded, !bad);
-        if (bad) break;
+        if (bad) continue;
         ASSERT(reg.burn_least == 3.0f && reg.burn_more == 0.0f);
         ASSERT_EQ(reg.ships[0].torpedo_burst, 12);
         ASSERT_EQ(reg.ships[0].torpedo_ms, 166);

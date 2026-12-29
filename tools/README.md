@@ -128,10 +128,10 @@ game out of the installed game: ships and projectiles by the numbers the mod cou
 maps, missions, timings and the file hashes. It reads the mod's scripts and never runs them
 (`script_reader.py`, `mission_script.py`).
 Start the server with `--data OUT --manifest OUT/hashes.json`, and with `-m` for the mission.
-The server refuses to start
-a mission whose settings could not be read, and says why. `OUT/report.txt` says which missions
-it read, what was left out and why. OUT is made
-from the mod's files: keep it on your own machine.
+The server refuses to start a mission whose settings could not be read, and says why.
+`OUT/report.txt` says which missions it read, what was left out and why. Start the game once
+with the mod before this: only then are its scripts there as the players' are checked. OUT is
+made from the mod's files: keep it on your own machine.
 
 ## Every kind of message at once
 

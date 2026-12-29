@@ -401,6 +401,17 @@ def figures_of(job):
     return found
 
 
+def own_folder(name, number, taken):
+    """A folder no other ship has, whatever is left of its name on a disk."""
+    base = re.sub(r"[^a-z0-9_-]", "", name.lower()) or "ship"
+    folder, again = base, 1
+    while folder in taken:
+        folder = f"{base}-{number}" + (f"-{again}" if again > 1 else "")
+        again += 1
+    taken.add(folder)
+    return folder
+
+
 def read_ships(folder, counted, projectiles, jobs, tell):
     """Every ship of the list that can be read."""
     numbers = {p["script"].lower(): p for p in projectiles}
@@ -416,7 +427,7 @@ def read_ships(folder, counted, projectiles, jobs, tell):
     else:
         with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
             found = list(pool.map(figures_of, work, chunksize=4))
-    ships, folders = [], collections.Counter()
+    ships, folders = [], set()
     for (number, row), figures in zip(wanted, found):
         name = row[0]
         if isinstance(figures, str):
@@ -443,9 +454,7 @@ def read_ships(folder, counted, projectiles, jobs, tell):
                 else:
                     odd.append(f"{system['name']!r} fires {system['projectile']!r}, which was "
                                "not read: it does no damage")
-        base = re.sub(r"[^a-z0-9_-]", "", name.lower()) or "ship"
-        folders[base] += 1
-        ship["folder"] = base if folders[base] == 1 else f"{base}-{number}"
+        ship["folder"] = own_folder(name, number, folders)
         for text in odd:
             tell.odd(f"{number} {name}", text)
         ships.append(ship)
@@ -668,6 +677,32 @@ def hashes(game_dir):
                 for i, (path, wanted, deeper) in enumerate(HASHED)]}
 
 
+def never_started(checked):
+    """The folder or file of the game's list that has nothing compiled in it, or None.
+    The game compiles its scripts as it starts, and nothing else can be checked."""
+    def anything(folder):
+        return bool(folder["files"]) or any(map(anything, folder["subdirs"]))
+    for d in checked["directories"]:
+        if not anything(d):
+            return d["path"] + ("" if d["filter"][0] == "*" else f"/{d['filter']}")
+    return None
+
+
+def uncompiled(game_dir):
+    """The scripts in those folders that are there only as source."""
+    files, found = Files(game_dir), []
+    for path, wanted, deeper in HASHED:
+        top = files.path(*path.split("/")) if wanted[0] == "*" else None
+        for folder, below, names in os.walk(top or ""):
+            if not deeper:
+                below.clear()
+            there = {name.lower() for name in names}
+            found += [os.path.relpath(os.path.join(folder, name), game_dir).replace(os.sep, "/")
+                      for name in sorted(names)
+                      if name.lower().endswith(".py") and f"{name.lower()}c" not in there]
+    return found
+
+
 def most_files(checked):
     """The most files in one folder that is asked for, and in one inside such a folder."""
     def inside(folder):
@@ -710,6 +745,12 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         sys.exit(f"{game_dir} has no scripts folder: give the folder the game is in")
     if os.path.isdir(out) and os.listdir(out):
         sys.exit(f"{out} has something in it already: give a new folder")
+    checked = hashes(game_dir)
+    empty = never_started(checked)
+    if empty:
+        sys.exit(f"{empty} is not there as the game compiles it, so nobody's files could be "
+                 "checked: start the game once with the mod, up to its main menu, then try "
+                 "again")
     files, tell = Files(folder), Report()
     known = missions(files)
     mission = mission_name(mode, known)
@@ -742,7 +783,6 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     listing = os.path.join(out, "manifest.json")
     with open(listing, encoding="utf-8") as f:
         scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
-    checked = hashes(game_dir)
     scrape_bc.write_json(os.path.join(out, "hashes.json"), checked)
 
     tell.say(f"Ships: {len(ships)} of {len(counted.ships)}, projectiles: {len(projectiles)} "
@@ -756,6 +796,11 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     if room and max(maps, default=0) > room:
         tell.say(f"The server takes only maps 1 to {room} today: "
                  f"{sum(n > room for n in maps)} of these cannot be played yet.")
+    source = uncompiled(game_dir)
+    if source:
+        tell.say(f"Not in hashes.json, as the game has not compiled them yet: {len(source)} "
+                 f"scripts, {', '.join(source[:3])}{' and others' if source[3:] else ''}. A "
+                 "player who has others is let in.")
     most, inside = most_files(checked)
     if most > (server_room("manifest.h", "BC_MANIFEST_MAX_FILES") or most) or (
             inside > (server_room("manifest.h", "BC_MANIFEST_MAX_SUB_FILES") or inside)):

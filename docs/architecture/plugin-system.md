@@ -52,7 +52,7 @@ Engine startup:
   2. Resolve DLL paths
   3. For each module (in config order):
      a. LoadLibrary / dlopen
-     b. Lookup the "obc_module_load" symbol (exported as obc_module_load_2: a module
+     b. Lookup the "obc_module_load" symbol (exported as obc_module_load_3: a module
         built before the ship structures last changed is refused)
      c. Call obc_module_load(api, self)
      d. If it returns nonzero, log error and abort

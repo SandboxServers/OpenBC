@@ -229,8 +229,15 @@ FOLDERS = {
 }
 
 
+# What the game has compiled once it was started.
+STARTED = {"App.pyc": b"app", "Autoexec.pyc": b"auto", "ships/Any.pyc": b"any",
+           "mainmenu/menu.pyc": b"menu", "Multiplayer/Any.pyc": b"any"}
+
+
 def write(folder, files):
-    for name, text in files.items():
+    for name, text in {**(STARTED if files else {}), **files}.items():
+        if text is None:
+            continue
         path = os.path.join(folder, "scripts", *name.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
@@ -386,6 +393,27 @@ def test_it_stops_where_it_does_not_know_how_the_mod_counts():
             assert "something in it already" in str(e)
 
 
+def test_a_game_that_was_never_started_is_refused():
+    for name, where in (("App.pyc", "scripts/App.pyc"), ("mainmenu/menu.pyc", "scripts/mainmenu"),
+                        ("Multiplayer/Any.pyc", "scripts/Multiplayer")):
+        why = stops({**{k: v for k, v in WRITTEN.items() if name[:4] not in k
+                        or k.endswith(".py")}, name: None})
+        assert why.startswith(f"{where} is not there") and "start the game once" in why, why
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"mainmenu/New.py": "", "mainmenu/menu.py": "", "ships/any.py": "",
+                       "mainmenu/deeper/Not.py": "", "ships/Deeper/Too.py": ""})
+        assert mod_data.uncompiled(folder) == ["scripts/ships/Deeper/Too.py",
+                                               "scripts/mainmenu/New.py"]
+    assert "the game has not compiled them yet" in made(WRITTEN)[0]
+
+
+def test_ships_of_like_names_get_a_folder_each():
+    taken = set()
+    given = [mod_data.own_folder(name, number, taken) for number, name in enumerate(
+        ("Ship!", "Ship-3", "Ship?", "SHIP", "Ship-4", "Ship-3", "?"), 1)]
+    assert given[:2] == ["ship", "ship-3"] and len(set(given)) == 7 == len(taken), given
+
+
 def test_the_hashes_are_those_of_the_game():
     _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x"})
     hashes = found["hashes.json"]
@@ -419,6 +447,15 @@ def test_the_reader_reckons_as_the_game_does():
                 "\t\tprint 'none'\n\t\treturn `5` <> '5'\n") == 0
 
 
+def test_old_words_in_a_text_are_only_text():
+    assert read("def Go():\n\tprint 'x'  # don't\n"
+                "\treturn '0123', \"a <> `b`\", 'it\\'s 010', 010 <> 8, `7`\n") == (
+        "0123", "a <> `b`", "it's 010", 0, "7")
+    assert read("def Go():\n\ta = '''one\n0123 <> two'''\n\tprint '''three\nfour'''\n"
+                "\treturn a, \"'\", 010, \"'\"  # 010 <> \"\n") == (
+        "one\n0123 <> two", "'", 8, "'")
+
+
 def test_the_reader_has_no_way_out():
     with tempfile.TemporaryDirectory() as folder:
         mark = os.path.join(folder, "mark").replace("\\", "/")
@@ -436,6 +473,7 @@ def test_the_reader_has_no_way_out():
             "a = 'a'\n\twhile 1: a = a + a", "a = [1]\n\twhile 1: a = a + a",
             "a = [1]\n\tfor i in a: a.append(i)",
             "a = 3\n\twhile 1: a = a * a",
+            "import string\n\ta = ['a' * 90000] * 90000\n\treturn string.join(a, '')",
             "a = b = (1,)\n\tfor i in range(99): a, b = (a, a), (b, b)\n\treturn a == b",
             "a = b = (1,)\n\tfor i in range(99): a = (a, a)\n\treturn {a: 1}",
         ]
