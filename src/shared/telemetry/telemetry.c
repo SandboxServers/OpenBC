@@ -70,6 +70,7 @@ static u32            g_ring_size;
 static atomic_size_t  g_head, g_tail;
 static atomic_bool    g_stopping, g_done;
 static atomic_ullong  g_dropped;
+static atomic_ullong  g_undelivered;    /* given to the sender and not taken by the sink */
 static u64            g_seq;
 
 static u64    g_tick;
@@ -262,7 +263,7 @@ u64 bc_tel_told(void)
 
 u64 bc_tel_dropped(void)
 {
-    return atomic_load(&g_dropped);
+    return atomic_load(&g_dropped) + atomic_load(&g_undelivered);
 }
 
 /* Log lines. With personal off only the format is told: the text may name players. */
@@ -580,6 +581,7 @@ static void *sender(void *unused)
                 tries = 0;
             } else if (++tries >= TRIES) {
                 lost_rows += b.rows;
+                atomic_fetch_add(&g_undelivered, b.rows);
                 b.len = 0;
                 b.rows = 0;
                 tries = 0;
@@ -591,6 +593,7 @@ static void *sender(void *unused)
             break;
         if (atomic_load(&g_head) == atomic_load(&g_tail)) sleep_ms(stopping ? 5 : 20);
     }
+    atomic_fetch_add(&g_undelivered, b.len ? b.rows : 0);     /* the limit came first */
     free(b.data);
     atomic_store(&g_done, true);
 #ifdef _WIN32
@@ -676,6 +679,7 @@ bool bc_tel_start(const bc_tel_config_t *c)
     atomic_store(&g_stopping, false);
     atomic_store(&g_done, false);
     atomic_store(&g_dropped, 0);
+    atomic_store(&g_undelivered, 0);
     g_seq = 0;
     g_trace = 0;
     g_conn = 0;

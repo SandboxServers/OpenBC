@@ -1307,6 +1307,9 @@ int main(int argc, char **argv)
     LOG_INFO("shutdown", "Server stopped.");
     TEL("server.stop", -1, TEL_N("game_time", g_game_time));
     bc_tel_stop(3000);
+    if (bc_tel_dropped())
+        LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
+                 (unsigned long long)bc_tel_dropped());
     bc_log_shutdown();
 
 #ifdef _WIN32
