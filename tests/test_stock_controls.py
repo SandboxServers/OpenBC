@@ -81,6 +81,56 @@ def test_ghost_place():
     assert theirs[1]["alpha"]["ships"]["Beta"]["at"] == [0.0, 15.0, 0.0]
 
 
+def test_round_over():
+    """After the round no ship is asked about; over on one side only is a difference."""
+    def screen(state, points, at):
+        return {"state": state, "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": f"2:0 2:0 2:{points} ",
+                "ships": {"Alpha": {"at": at, "hull": None, "shields": None, "dead": None,
+                                    "gear": None, "id": None}}}
+
+    def grade(original, ours):
+        rules = [{"do": "wait", "look": "place hurt scores", "events": ["Alpha moves"]}]
+        runs = [[{"alpha": original}], [{"alpha": original}], [{"alpha": ours}]]
+        (events, numbers, path, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], ["a", "b", "c"], {}, stock_controls.collections.Counter())
+        return events, numbers, path, evidence
+
+    over = screen("round over", 100, None)
+    nothing = ([], [])
+    assert grade(over, over) == (nothing, nothing, nothing, nothing)
+    # the score is still compared
+    assert grade(over, screen("round over", 90, None))[1][0]
+    flying = screen("flying", 100, [0.0, 0.0, 0.0])
+    assert any("the round is on on ours, over on the original" in line
+               for line in grade(over, flying)[1][0])
+    assert any("the round is over on ours" in line for line in grade(flying, over)[1][0])
+
+
+def test_events_some_originals_show():
+    """An event only some originals show is judged like a number."""
+    def screen(hull):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": None,
+                                    "dead": "0", "gear": "x=1", "id": "1"}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "", "events": ["Alpha hull falls"]}]
+        runs = [[{"alpha": screen(hull)}] for hull in originals + [ours]]
+        (events, _, _, _), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return events
+
+    hit, whole = "50.00", "*"
+    assert grade([hit, hit, whole, whole], whole) == ([], [])
+    assert grade([hit, hit, hit, whole], whole)[1]
+    assert grade([hit, hit], whole)[0]
+    assert "never on the original" in grade([whole, whole], hit)[0][0]
+    assert grade([whole, whole], whole)[1]
+
+
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
@@ -162,6 +212,55 @@ def test_past_returns():
     ours = gone("2:0,4:0,5:0 2:0,4:1,5:1 4:0,5:0", "2:0,4:0,5:0,6:0 2:0,4:0,5:0,6:0 4:0,5:0")
     assert stock_controls.past_returns(ours, [original])
     assert ours == original
+
+
+def test_early_end():
+    """A kept score ends our round sooner: exactly the messages of what did not happen."""
+    def step(table, state, scored):
+        return {"alpha": {"scores": table, "players": "3:Alpha,4:Beta", "state": state,
+                          "messages": [["54", ""]] * scored
+                          + ([["56", ""]] if state == "round over" else [])}}
+
+    def run(first, back, end, scored, state="round over"):
+        opening = {"alpha": {"scores": first, "players": "2:Alpha,4:Beta", "state": "flying",
+                             "messages": []}}
+        return [opening, step(back, "flying", 0), step(end, state, scored)]
+
+    def check(limits, original, ours, excused):
+        for bad, scored, state in ours:
+            one = bad(scored, state)
+            messages = copy.deepcopy(one[2]["alpha"]["messages"])
+            stock_controls.past_returns(one, [original], limits)
+            if excused:
+                assert one[2]["alpha"]["messages"] == original[2]["alpha"]["messages"]
+                excused = False
+            else:
+                assert one[2]["alpha"]["messages"] == messages, (limits, scored, state)
+
+    # Alpha had one kill and 1500 points under number 2, ours keeps them. A limit of
+    # 1 is 10000 points: the original needs seven kills of 1500, ours six.
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:7 2:0,3:6,4:7 2:1500,3:10500", 13)
+
+    def scored_ours(end="2:1,3:7 2:0,3:5,4:6 2:1500,3:10500"):
+        return lambda scored, state: run("2:1 2:0 2:1500", "2:1,3:1 2:0 2:1500,3:1500",
+                                         end, scored, state)
+
+    six = scored_ours()
+    check({"frags": 1}, original, [(six, 11, "round over"),
+                                   (six, 10, "round over"), (six, 12, "round over"),
+                                   (six, 11, "flying")], True)
+    # two kills short where the kept points are worth one; a limit not reached with them
+    two = scored_ours("2:1,3:6 2:0,3:4,4:5 2:1500,3:9000")
+    check({"frags": 1}, original, [(two, 9, "round over")], False)
+    check({"frags": 2}, original, [(six, 11, "round over")], False)
+    check(None, original, [(six, 11, "round over")], False)
+    # A limit of three kills: the kept one is one of them
+    original = run("2:1 2:0 2:1500", "2:1,3:0 2:0,3:0 2:1500",
+                   "2:1,3:3 2:0,3:2,4:3 2:1500,3:4500", 5)
+    kills = scored_ours("2:1,3:3 2:0,3:1,4:2 2:1500,3:4500")
+    check({"frags": 3, "points": 0}, original,
+          [(kills, 3, "round over"), (kills, 2, "round over")], True)
 
 
 def test_ineligible_repeats():
@@ -1073,6 +1172,9 @@ def main():
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
+    test_early_end()
+    test_round_over()
+    test_events_some_originals_show()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:

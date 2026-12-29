@@ -846,11 +846,12 @@ def release(state, name, write=True, since=0):
     with open(os.path.join(ROOT, "docs", "validation", "speed-limits.json"),
               encoding="utf-8") as f:
         limits = json.load(f)
+    since = max(since, paired or 0)     # before that, the name was another machine's
     found = {"released": [], "out": []}
     for record in wire.read_json(os.path.join(state, "queue.json"), {}).values():
         job = record["job"]
-        if record.get("worker") != name or job.get("runner", "scene") != "scene" \
-                or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
+        # not by the job's worker: one whose lease ran out may have handed a run in
+        if job.get("runner", "scene") != "scene" or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
             continue
         for folder in record.get("folders", []):
             path = os.path.join(folder, "run.json")

@@ -10,7 +10,8 @@
 #include <math.h>
 #include <string.h>
 
-#define SD_PORT       29881
+#define SD_PORT       29881     /* to 29889; test_stock_checksums has the next */
+#define SD_LEAVER_PORT 29920
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 #define GAME_DIR      "tests/fixtures/"
 
@@ -687,6 +688,10 @@ static int leavers_kill(u16 port, int back)
                                  : by == killer_number);
     CHECK(kills == 1);
     CHECK(score > 0);
+    /* All they did counts, the last hit too, though who is back has no ship yet. */
+    static i32 whole = 0;
+    if (back == STAYS_AWAY) whole = score;
+    CHECK(whole == 0 || score == whole);
     CHECK(extra == 0);
     if (back == BACK_AFTERWARDS) {
         static i32 told[16];
@@ -716,17 +721,17 @@ cleanup:
  * their number, counts the kill and gives the points (JOIN-21). */
 TEST(leavers_torpedo_kill_is_theirs)
 {
-    ASSERT(leavers_kill(SD_PORT + 12, STAYS_AWAY) == 0);
+    ASSERT(leavers_kill(SD_LEAVER_PORT, STAYS_AWAY) == 0);
 }
 
 TEST(leavers_torpedo_kill_follows_them_back_in_flight)
 {
-    ASSERT(leavers_kill(SD_PORT + 13, BACK_IN_FLIGHT) == 0);
+    ASSERT(leavers_kill(SD_LEAVER_PORT + 1, BACK_IN_FLIGHT) == 0);
 }
 
 TEST(leavers_torpedo_kill_is_theirs_when_they_come_back)
 {
-    ASSERT(leavers_kill(SD_PORT + 14, BACK_AFTERWARDS) == 0);
+    ASSERT(leavers_kill(SD_LEAVER_PORT + 2, BACK_AFTERWARDS) == 0);
 }
 
 TEST(mission_init_total_slots_matches_server_limit)

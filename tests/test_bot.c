@@ -1906,6 +1906,28 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
 #undef GOES_FOR
 }
 
+/* A bot's cloak draws its power as a player's does. */
+TEST(a_bots_cloak_costs_it_power)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
+    ASSERT(cls != NULL);
+    f32 left[2];
+    for (int cloaked = 0; cloaked < 2; cloaked++) {
+        static bot_ship_t s;
+        memset(&s, 0, sizeof(s));
+        bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+        s.cloak_on = cloaked;
+        for (int i = 0; i < 100; i++)
+            bot_ship_steer(&s, (bc_vec3_t){ 0, 100, 0 }, 0.0f, false, 0.05f);
+        left[cloaked] = s.st.backup_battery;
+    }
+    ASSERT(left[1] < left[0]);
+}
+
 /* Switching the cloak off starts the decloak; its time and the shields' wait after it
  * still have to pass. */
 TEST(a_cloak_switched_off_runs_to_its_end)
@@ -2154,6 +2176,7 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(a_bots_cloak_costs_it_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);

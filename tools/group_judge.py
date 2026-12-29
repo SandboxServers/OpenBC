@@ -90,8 +90,10 @@ def values_of(steps, about, scene, folder=None):
         for side in sides:
             at = f"step {i + 1} '{rule['do']}', {side}"
             before = steps[i - 1].get(side) if i else None
+            over = grader.round_over([steps], i, side)     # no ship is listed then
             for event in rule["events"]:
-                if not any((side, n, f) in lacking for n, f, _ in grader.needed(event, side)):
+                if not (over and grader.needed(event, side)) and not any(
+                        (side, n, f) in lacking for n, f, _ in grader.needed(event, side)):
                     out[f"{at}: '{event}' happened"] = (
                         "", str(grader.happened(event, before, steps[i][side], side)))
             step = grader.without(steps, i, side, rule)

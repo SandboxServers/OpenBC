@@ -60,7 +60,7 @@ ORDERS = (".pause", ".priority", ".again")
 SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
 BROKEN = 3          # polls failed in a row, by any machine, that are an alarm
 QUIET = 300         # seconds without one poll answered while work waits, also one
-FAST_SEATS = 3      # what an undrawn fight at speed takes of a machine's seats
+FAST_SEATS = wire.FAST_SEATS
 DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
@@ -420,7 +420,8 @@ class Farm(lane.SchedulerLane):
         """An openbc-clock.dll from before it could run under a service account (1079ac0;
         old reference runs still name them): no Windows machine that works as one starts a
         game with it. The dll tells by not importing what that change brought."""
-        if not self.machines.get(worker, {}).get("info", {}).get("system", "").startswith(
+        if job.get("runner") == "bots" \
+                or not self.machines.get(worker, {}).get("info", {}).get("system", "").startswith(
                 "Windows") or os.path.exists(self.path("keys", worker + ".local")):
             return False
         mark = job.get("programs")
@@ -575,6 +576,7 @@ class Farm(lane.SchedulerLane):
             for drawn, word in ((False, "undrawn"), (True, "drawn")):
                 if word in caps:
                     flying = sum(r["state"] == "leased" and r["worker"] == worker
+                                 and not lane.is_campaign(r)     # takes no seat
                                  and wire.kind_of(r["job"]) is drawn for r in self.queue.values())
                     free[drawn] = max(0, min(free[drawn], caps[word] - flying))
             # A worker says which fields of a job it knows; the first did not.

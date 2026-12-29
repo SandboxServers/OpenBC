@@ -1298,7 +1298,8 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
                   "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
                   damage, hits.facing, hits.hull);
-    if (shooter_cls && !gone_number)
+    /* Whose torpedo comes in just after they rejoined has no ship yet. */
+    if (!gone_number)
         record_damage_ledger(shooter_slot, target_slot,
                              shooter_cls, target_cls,
                              hits.shields, hits.hull);

@@ -321,6 +321,7 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
     /* Each tick is steered once: what the systems get of it is settled here. */
+    s->st.cloak_requested = s->cloak_on;
     bc_ship_power_own_tick(&s->st, s->cls, dt);
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
