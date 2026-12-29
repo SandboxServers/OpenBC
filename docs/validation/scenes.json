@@ -2183,6 +2183,76 @@
       {"do": "leave Beta", "watch": 8, "answer": "left", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+   "version": 3,
+   "about": "As 2, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 8,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
   }],
   "contribdies": [{
     "version": 1,
@@ -2214,6 +2284,76 @@
       {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "", "events": []},
       {"do": "selfdestruct", "watch": 12, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+   "version": 3,
+   "about": "As 2, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 20,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
   }],
   "takeoverfire": [{
    "version": 1,
@@ -8071,6 +8211,83 @@
      "watch": 2,
      "answer": "done",
      "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 16,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "As 1, with the shields read after the beams stop: read while they drain, the number is chance.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "shield": 1.0
+   },
+   "tolerance_from": "The shield recharges, a step of a byte at a time, while it is read.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "hurt scores",
      "events": []
     },
     {
