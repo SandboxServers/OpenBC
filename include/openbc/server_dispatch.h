@@ -78,8 +78,8 @@ void bc_tractor_hold_step(int slot, f32 dt);
 
 /* Torpedo callbacks for bc_torpedo_tick() -- defined in server_dispatch.c,
  * called from the main loop's simulation tick. */
-void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
-                    void *user_data);
+f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                   void *user_data);
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
 bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,

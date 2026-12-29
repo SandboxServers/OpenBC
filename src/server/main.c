@@ -46,6 +46,21 @@
 #  include <sys/stat.h> /* For stat(), S_ISDIR() */
 #endif
 
+/* The loop's only waits. A test names its own, to step the loop on a clock of its own. */
+#ifdef BC_LOOP_WAIT
+void BC_LOOP_WAIT(void);
+#endif
+static void loop_wait(void)
+{
+#ifdef BC_LOOP_WAIT
+    BC_LOOP_WAIT();
+#elif defined(_WIN32)
+    Sleep(1);
+#else
+    usleep(1000);
+#endif
+}
+
 /* --- Module loader --- */
 
 static obc_module_loader_t g_module_loader;
@@ -128,6 +143,7 @@ static void usage(const char *prog)
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
+        "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lab-orders <path>  For tests: set ships' health as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -259,6 +275,7 @@ int main(int argc, char **argv)
     int user_master_count = 0;
     bool cli_master_seen = false;
     bool no_master = false;
+    bool no_lan = false;
     const char *lab_orders = NULL;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
@@ -411,6 +428,8 @@ int main(int argc, char **argv)
                 user_masters[user_master_count++] = argv[++i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
+        } else if (strcmp(argv[i], "--no-lan") == 0) {
+            no_lan = true;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -775,8 +794,12 @@ int main(int argc, char **argv)
     }
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
-     * Non-fatal if port is in use (e.g., another server instance). */
-    if (port != BC_GAMESPY_QUERY_PORT) {
+     * Non-fatal if port is in use (e.g., another server instance).
+     * --no-lan leaves it to another server on this machine. */
+    if (no_lan) {
+        LOG_INFO("init", "LAN query port %u left alone (--no-lan)",
+                 BC_GAMESPY_QUERY_PORT);
+    } else if (port != BC_GAMESPY_QUERY_PORT) {
         if (bc_socket_open_at(&g_query_socket, bind_ip, BC_GAMESPY_QUERY_PORT)) {
             g_query_socket_open = true;
             LOG_INFO("init", "LAN query socket open on port %u",
@@ -1285,11 +1308,7 @@ int main(int argc, char **argv)
         }
 
         /* Don't burn CPU -- sleep 1ms between polls */
-#ifdef _WIN32
-        Sleep(1);
-#else
-        usleep(1000);
-#endif
+        loop_wait();
     }
 
     LOG_INFO("shutdown", "Shutting down...");
@@ -1321,11 +1340,7 @@ int main(int argc, char **argv)
         bc_goodbye_start(start);
         while (!bc_goodbye_step(bc_ms_now()) &&
                bc_ms_now() - start < g_leave_limit_ms) {
-#ifdef _WIN32
-            Sleep(1);
-#else
-            usleep(1000);
-#endif
+            loop_wait();
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);

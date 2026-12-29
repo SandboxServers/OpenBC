@@ -14,7 +14,8 @@ or in `server.toml`:
     [telemetry]
     address  = "file:telemetry.jsonl"
     user     = "writer"          # for http
-    password = ""                # or OPENBC_TELEMETRY_PASSWORD
+    password = ""                # or OPENBC_TELEMETRY_PASSWORD; unencrypted, so only to
+                                 # 127.0.0.1 unless OPENBC_TELEMETRY_PLAIN_PASSWORD=1
     run      = ""                # names this session; made up if empty
     machine  = ""
     scene    = ""
@@ -25,8 +26,10 @@ or in `server.toml`:
 `openbc-bot` takes the same `--telemetry...` options. There is no https: across a network,
 use a tunnel or a file.
 
-In the lab, a file `data/telemetry.on` among a fight's programs has the runner
-(`tools/stock_controls.py`) start our server and bots with telemetry into the run's folder.
+In the lab, a file `data/telemetry.on` among a fight's programs has the runners
+(`tools/stock_controls.py`, `tools/bot_fight.py`) start our server and bots with telemetry:
+into the run's folder if the file is empty, or to a store if it names a settings file on the
+machine flying (`url`, `user`, `password`).
 
 ## What is collected
 
@@ -38,13 +41,39 @@ by a keyed hash, and log lines are told by their format only, without what was f
 The key is random for each run unless you set one. With `personal` on, they are told as
 they are, including chat. A connect password is never told.
 
-It takes room: see the figures in [cost.md](cost.md).
+It takes room: unpacked, about 11 MB a minute for a game of two ships, and more with more.
+What goes to a store is packed (zstd, level 1). So is a file whose name ends in `.zst`, which
+`tools/telemetry/store.py load` hands to the store as it is; the lab's runners name theirs so.
+Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the log says so. The same when the disk has less
+than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
+
+When rows go to a store that does not answer, they are written to the file named in
+`OPENBC_TELEMETRY_SPOOL` (packed, one file for each program), if that is set, and the store
+is asked again every five seconds. The lab's runners set it. Such a file is loaded later
+with `tools/telemetry/store.py`. A batch the store took without its answer arriving is in
+both.
 
 ## What it costs the server
 
 The thread that does the game only copies each event into a ring of 8 MB and goes on. It
 never waits for the network or a disk. A second, lower-priority thread writes the ring
 out. If that cannot keep up, rows are dropped, and `telemetry.lost` says how many.
+
+## The original's flights
+
+The original sends nothing. Its pilot script and the lab's runner write files, and
+`python tools/telemetry/stock.py FOLDER...` turns a run folder into the same events ours
+tell, with `server` saying which server was flown against.
+
+Two finer traces are off unless asked for, by environment variables of the runner:
+
+| Variable | What it adds beside each game's log |
+|----------|-------------------------------------|
+| `OPENBC_PILOT_TRACE=1` | In the pilot's own log, every step instead of every second (the pilot's `often=1`): each ship's place, velocity, facing, hull, shields and systems, and a `power` line: game time, ship, main battery, backup battery, power output, power dispensed. The game lets its scripts write no file of their own. |
+| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses: it stays on the machine. |
+
+Every hit is in the pilot's log already with `survey=5` (on the host). `stock.py` does not
+load the packet trace yet.
 
 ## The store
 
