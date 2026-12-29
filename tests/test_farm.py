@@ -5,8 +5,10 @@ import glob
 import json
 import os
 import shutil
+import socket
 import subprocess
 import tarfile
+import struct
 import sys
 import tempfile
 import threading
@@ -18,7 +20,11 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
 import farm         # noqa: E402
+import report       # noqa: E402
 import scheduler    # noqa: E402
+import stall_stack  # noqa: E402
+import telemetry    # noqa: E402
+import lane                     # noqa: E402
 import wire         # noqa: E402
 import worker       # noqa: E402
 
@@ -30,7 +36,7 @@ def mark(scene, version=1):
 
 JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
        "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
-       "switches": [], "draw": False, "tap": False, "link": {}, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
        "game": "c" * 64}
 
 
@@ -555,6 +561,18 @@ def test_shared_files():
         assert os.path.getsize(os.path.join(again, linked[0])) > 0 and w.check() == 0
         wire.remove_tree(again)
         assert not os.path.exists(again)
+        # Programs and tools made from a file that was bad in the cache are made anew.
+        mark = r.farm.store.add({"a.py": b"as it is", "b.py": b"left alone"})
+        made = w.unpack("tools", mark)
+        blob = w.store.blob(wire.sha(b"as it is"))
+        os.chmod(blob, 0o644)
+        for path in (blob, os.path.join(made, "a.py")):
+            wire.write_bytes(path, b"as it no")
+        before = os.stat(os.path.join(made, "b.py")).st_mtime_ns
+        assert w.check() == 1 and w.unpack("tools", mark) == made
+        with open(os.path.join(made, "a.py"), "rb") as f:
+            assert f.read() == b"as it is"
+        assert os.stat(os.path.join(made, "b.py")).st_mtime_ns == before
         w.tidy(keep=0)
         assert worker.links_work(folder)
 
@@ -771,7 +789,7 @@ def test_pack_failed_is_not_done():
         folder, _ = r.join()
         w = worker.Worker(folder)
 
-        def pack(out, began):
+        def pack(out, began, *_):
             raise OSError("disk full")
 
         w.pack = pack
@@ -1100,6 +1118,547 @@ def test_names_and_forgetting():
         assert not os.path.exists(mark)
 
 
+def test_qualify_asks_first():
+    """What the grader would refuse is found before anything is flown, and runs that
+    cannot be judged are not flown again nor held against the machine."""
+    import group_judge
+    with tempfile.TemporaryDirectory() as tmp:
+        programs = os.path.join(tmp, "bin")
+        os.makedirs(programs)
+        for name in ("openbc-play.exe", "openbc-clock.dll"):
+            with open(os.path.join(programs, name), "wb") as f:
+                f.write(name.encode())
+        files = {f"{game}/stbc.exe": b"exe" for game in ("dedi", "client", "client2")}
+        files["client/scripts/a.pyc"] = files["client2/scripts/a.pyc"] = b"script"
+        game = wire.Store(os.path.join(tmp, "store")).add(files)
+        expected = farm.would_be(tmp, game, programs, farm.QUALIFY)
+        assert expected["client_scripts"] and len(expected["client_build"].split()) == 1
+        ref = os.path.join(tmp, "ref")
+        for scene, name in expected["scene"].items():
+            for n in range(group_judge.LEAST_REFERENCE):
+                wire.write_json(os.path.join(ref, f"r{n}-{scene}-stock-client", "run.json"),
+                                {**expected, "scene": name,
+                                 "began": n % group_judge.SITTINGS * group_judge.APART})
+        assert farm.unlike(expected, ref) == []
+        differ = farm.unlike({**expected, "helper": "other"}, ref)
+        assert differ and all("not the same helper" in x for x in differ), differ
+        assert f"{group_judge.LEAST_REFERENCE} from {group_judge.SITTINGS} are needed" \
+            in farm.unlike(expected, tmp)[0]
+        for path in glob.glob(os.path.join(ref, "*", "run.json")):      # one sitting only
+            wire.write_json(path, {**wire.read_json(path), "began": 0})
+        assert "from 1 sittings" in farm.unlike(expected, ref)[0]
+
+
+def test_telemetry():
+    """A worker's log and load come to the scheduler, resumed after a break, and the
+    report made from them names no computer, address or path."""
+    with tempfile.TemporaryDirectory() as tmp:
+        work, state = os.path.join(tmp, "worker"), os.path.join(tmp, "state")
+        os.makedirs(work)
+        sched = scheduler.Farm(state, lambda _: None)
+
+        class Line:
+            up = True
+
+            def ask(self, method, path, body):
+                assert (method, path) == ("POST", "/v1/telemetry")
+                if not self.up:
+                    raise ConnectionError("away")
+                return wire.canonical(sched.telemetry("barn", json.loads(body), now=1000))
+
+        line = Line()
+        tel = telemetry.Telemetry(work, line, lambda: "undrawn-x4:2", None)
+        with open(os.path.join(work, "worker.log"), "wb") as f:
+            f.write(b"one\ntwo\nhal")
+        tel.sampler.read("")
+        tel.samples.append((time.monotonic() - 30, tel.sampler.read("undrawn-x4:2")))
+        line.up = False
+        try:
+            tel.send()
+        except ConnectionError:
+            pass
+        assert len(tel.samples) == 1
+        line.up = True
+        tel.send()
+        with open(os.path.join(work, "worker.log"), "ab") as f:
+            f.write(b"f\n")
+        tel.send()
+        os.remove(os.path.join(work, "telemetry.json"))    # forgot how far it got
+        tel.send()
+        got = os.path.join(state, "machines", "barn")
+        with open(os.path.join(got, "worker.log"), "rb") as f:
+            assert f.read() == b"one\ntwo\nhalf\n"
+        rows = report.load_of(state, "barn", 0)
+        assert len(rows) == 1 and 965 <= int(rows[0]["time"]) <= 971
+        assert rows[0]["fights"] == "undrawn-x4:2" and float(rows[0]["mem_free_mb"]) > 0
+        with open(os.path.join(work, "worker.log"), "wb") as f:     # a new log
+            f.write(b"anew\n")
+        tel.send()
+        with open(os.path.join(got, "worker.log"), "rb") as f:
+            assert f.read().endswith(b"half\nanew\n")
+
+        out = os.path.join(tmp, "fight")
+        wire.write_json(os.path.join(out, "run.json"), {
+            "machine": "barn", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
+            "began": 900})
+        wire.write_json(os.path.join(state, "machines.json"), {
+            "barn": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
+        wire.write_json(os.path.join(state, "queue.json"), {"a-0": {
+            "state": "failed", "worker": "barn", "ended": 960, "rc": 1, "folders": [out],
+            "note": "OSError: C:\\Users\\someone\\x on SECRETBOX at 192.168.1.7:5",
+            "job": {"scene": "ram", "server": "stock", "speed": 4, "draw": False}}})
+        data = report.gather(state, 3600, now=1000)
+        said = report.text(data)
+        for secret in ("SECRETBOX", "someone", "192.168"):
+            assert secret not in said, said
+        assert report.halt_table(data) == [("barn", 8, 1, 4000, 4000, 4000, 1)]
+        assert "<td>barn" in report.page(state)
+
+
+def test_worker_counts_beside():
+    who = worker.Worker.__new__(worker.Worker)
+    who.aloft, who.counting = {}, threading.Lock()
+    who.running = {"a": {"draw": False, "speed": 4}, "b": {"draw": True, "speed": 1}}
+    who.takes_off("a", True)
+    who.takes_off("b", True)
+    assert who.flying_now() == "drawn-x1:1 undrawn-x4:1"
+    assert who.takes_off("a", False) == 1
+    assert who.takes_off("b", False) == 1
+
+
+def test_halted_reference():
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, halt in enumerate((100, 22000, 120, 130), 1):
+            wire.write_json(os.path.join(tmp, f"r{n}-ram-stock-client", "run.json"),
+                            {"halt ms": {"alpha": halt, "server": None}})
+        counted, left = farm.references(tmp, "ram")
+        assert len(counted) == 3 and left[0].endswith("r2-ram-stock-client")
+
+
+def test_long_check_is_told():
+    """A worker that is long over its files says so and takes nothing meanwhile."""
+    who = worker.Worker.__new__(worker.Worker)
+    who.running, who.checking, who.checked, who.unfit = {}, None, 0, []
+    who.config = {"check_hours": 6}
+    let = threading.Event()
+    calls = []
+    who.check = lambda: (calls.append(1), let.wait(10), setattr(who, "checked", time.time()))
+    who.check_when_due(wait=0.05)
+    assert who.paused() == "checking its files"
+    who.check_when_due(wait=0.05)
+    let.set()
+    who.checking.join(10)
+    who.check_when_due()
+    assert calls == [1]
+
+
+def test_stall_stack():
+    """The sampler names what a process waits in (Windows, 32-bit: as the workers are)."""
+    assert stall_stack.after_call(b"\0\xe8\0\0\0\0") and not stall_stack.after_call(bytes(6))
+    if os.name != "nt" or sys.maxsize > 2 ** 32:
+        return
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        time.sleep(1.5)
+        found = stall_stack.sample(1, [child.pid], stall_stack.Windows(), every=0.2)
+        assert any("Wait" in name for stack in found[child.pid] for name in stack), found
+    finally:
+        child.kill()
+        child.wait()
+
+
+def campaign_state(tmp):
+    """A scheduler's folder with a build pinned and one host on."""
+    state, programs = os.path.join(tmp, "state"), os.path.join(tmp, "bin")
+    os.makedirs(programs)
+    for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll", "openbc-bot.exe"):
+        with open(os.path.join(programs, name), "wb") as f:
+            f.write(b"x")
+    os.makedirs(os.path.join(programs, "manifests"))
+    with open(os.path.join(programs, "manifests", "vanilla-1.1.json"), "wb") as f:
+        f.write(b"tried with")
+    os.makedirs(state)
+    wire.write_json(os.path.join(state, "game.id"), "a" * 64)
+    farm.main(["campaign", "build", "--state", state, "--bin", programs, "--build", "b1",
+               "--out", os.path.join(tmp, "records")])
+    farm.main(["campaign", "start", "barn", "--state", state])
+    config = wire.read_json(os.path.join(state, "campaign.json"))
+    wire.write_json(os.path.join(state, "campaign.json"), {**config, "floor_gb": 0})
+    return state
+
+
+def test_campaign_scheduler():
+    """One session a host, numbered from the host's own count; silence does not move it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        state = campaign_state(tmp)
+        sched = scheduler.Farm(state, lambda _: None)
+        build = sched.campaign_config()["build"]
+        names = sched.store.bundle_path(build["programs"])
+        with open(names, "rb") as f:
+            files = wire.manifest(f.read(), build["programs"])
+        assert any(x.startswith("data/") for x in files) and \
+            "manifests/vanilla-1.1.json" in files and "openbc-bot.exe" in files
+        assert files["manifests/vanilla-1.1.json"][0] == wire.sha(b"tried with")
+
+        def ask(worker="barn", now=1000, running=(), free=1, **more):
+            return sched.poll(worker, {"fields": wire.FIELDS, "free": 0, "free campaign": free,
+                                       "running": list(running), **more}, now=now)
+
+        assert ask("porch")["jobs"] == [] and ask(free=0)["jobs"] == []
+        job, = ask()["jobs"]
+        assert job["id"] == "c-barn-0" and job["session"] == 0 and job["runner"] == "campaign"
+        wire.check_job(job)
+        live = {"c-barn-0": {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 9,
+                             "computer": "no"}}
+        answer = ask(running=["c-barn-0"], campaign=live, now=1030)
+        assert not answer["jobs"] and not answer["cancel"]
+        record = sched.queue["c-barn-0"]
+        assert record["live"] == {"flown": 60, "hours": 2, "server": "ours", "last": ["x"] * 5}
+        sched.expire(1030 + 3 * 3600)
+        assert record["state"] == "leased", "a long silence does not give it up"
+        farm.main(["campaign", "stop", "barn", "--now", "--state", state])
+        assert ask(running=["c-barn-0"], now=1040)["end"] == ["c-barn-0"]
+        farm.main(["campaign", "start", "barn", "--state", state])
+        ask(now=1100)                   # it no longer has it: restarted
+        assert record["state"] == "failed" and record["note"].startswith("broken off")
+        assert ask(now=1500)["jobs"] == [], "it broke off at once: it waits"
+        job, = ask(now=1100 + 901)["jobs"]
+        assert job["session"] == 1
+        sched.expire(1100 + 901 + 60 * job["minutes"] + 3601)
+        assert sched.queue["c-barn-1"]["state"] == "failed"
+        assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
+
+
+FAKE_SESSION = """import json, os, sys, time
+args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+if "--plan" in sys.argv:
+    print(json.dumps({"hours": 1, "server": "ours", "seed": 1}))
+    sys.exit(0)
+assert args["--port"] == "22690" and len(args["--labs"].split(",")) == 2
+out = args["--out"]
+os.makedirs(out)
+json.dump({"flown": 5, "findings": 0}, open(os.path.join(out, "state.json"), "w"))
+for _ in range(int(os.environ.get("SECONDS_TO_FLY", "3"))):
+    if os.path.exists(os.path.join(out, "stop")):
+        json.dump({"why": "stop asked"}, open(os.path.join(out, "session.json"), "w"))
+        sys.exit(3)
+    time.sleep(1)
+json.dump({"why": "the hours are up"}, open(os.path.join(out, "session.json"), "w"))
+"""
+
+
+def test_campaign_worker():
+    """A session is run, told of while it runs, ended when asked and handed over; one a
+    restart cut off goes home as broken off."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tools = os.path.join(tmp, "tools-bundle", "tools")
+        os.makedirs(tools)
+        with open(os.path.join(tools, "campaign_session.py"), "w") as f:
+            f.write(FAKE_SESSION)
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.running, who.live = tmp, {}, {}
+        who.python, who.config = sys.executable, {"name": "barn", "priority": "below",
+                                                  "campaign": None, "slots": 2}
+        who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
+        who.lab = lambda number, game: os.path.join(tmp, f"lab{number}")
+        said = []
+        who.log = said.append
+        job = {**wire.filled({}), "id": "c-barn-0", "session": 0, "programs": "a" * 64,
+               "tools": "b" * 64, "game": "c" * 64, "speed": 1}
+        results = os.path.join(tmp, "results", "c-barn-0")
+
+        def pending():
+            return wire.read_json(os.path.join(results, "pending.json"))
+
+        assert who.campaign_free(None) == 1 and who.campaign_free("on battery") == 0
+        who.fly_campaign(job, threading.Event(), threading.Event())
+        assert pending()["rc"] == 0 and pending()["tries"] == [1], (pending(), said)
+        assert os.path.exists(os.path.join(results, "try1.zip"))
+        assert who.campaign_free(None) == 0, "not before the last one is handed over"
+        shutil.rmtree(results)
+
+        # Its state is being replaced just as it is read: the session goes on.
+        real = wire.read_json
+
+        def busy(path, default=None):
+            if path.endswith("state.json"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, default)
+
+        wire.read_json = busy
+        try:
+            who.fly_campaign(job, threading.Event(), threading.Event())
+        finally:
+            wire.read_json = real
+        assert pending()["rc"] == 0, (pending(), said)
+        shutil.rmtree(results)
+
+        end = threading.Event()
+        end.set()
+        os.environ["SECONDS_TO_FLY"] = "60"
+        try:
+            who.fly_campaign(job, threading.Event(), end)
+        finally:
+            del os.environ["SECONDS_TO_FLY"]
+        assert pending()["rc"] == 3 and pending()["note"].startswith("broken off"), pending()
+
+        os.remove(os.path.join(results, "pending.json"))    # as if killed before it was
+        who.campaign_recover()
+        assert pending()["rc"] == 1 and "restarted" in pending()["note"]
+
+
+def test_seat_used_again():
+    """A seat a fight used is as new: what it added, changed or removed is put right, and
+    what it left alone is not copied again."""
+    with tempfile.TemporaryDirectory() as tmp:
+        store = wire.Store(os.path.join(tmp, "store"))
+        bundle = {"client/data/a.nif": b"model", "client/scripts/b.py": b"script",
+                  "client/scripts/c.py": b"other", "client/masterserver.txt": b"x"}
+        mark = store.add(bundle)
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.store, who.fetched = tmp, store, {}
+        who.log = lambda _: None
+        who.fetch = lambda m: wire.manifest(open(store.bundle_path(m), "rb").read(), m)
+        folder = who.lab(40, mark)
+
+        def at(rel):
+            return os.path.join(folder, *rel.split("/"))
+
+        def everything():
+            out = {}
+            for rel, entry in wire.listing(folder):
+                if "/" in rel:
+                    out[rel] = None if entry.is_dir() else open(at(rel), "rb").read()
+            return out
+
+        fresh = everything()
+        untouched = os.stat(at("client/scripts/c.py")).st_mtime_ns
+        time.sleep(0.05)
+        with open(at("client/scripts/b.py"), "wb") as f:
+            f.write(b"written over")
+        os.remove(at("client/masterserver.txt"))
+        os.makedirs(at("client/logs/deep"))
+        for rel in ("client/logs/deep/x.log", "client/pilot.cfg", "client/scripts/b.pyc"):
+            with open(at(rel), "wb") as f:
+                f.write(b"left behind")
+        assert who.lab(40, mark) == folder and everything() == fresh
+        assert os.stat(at("client/scripts/c.py")).st_mtime_ns == untouched, "copied again"
+        assert os.path.samefile(at("client/data/a.nif"), store.blob(wire.sha(b"model")))
+        os.remove(os.path.join(folder, "made.json"))        # not known: made anew
+        with open(at("client/pilot.cfg"), "wb") as f:
+            f.write(b"left behind")
+        who.lab(40, mark)
+        assert everything() == fresh
+
+
+def test_stall_stack_names_the_file():
+    if os.name != "nt" or sys.maxsize > 2 ** 32:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "opened-again-and-again.cfg")
+        open(path, "w").close()
+        child = subprocess.Popen([sys.executable, "-c",
+                                  "import sys\nwhile True: open(sys.argv[1], 'a').close()",
+                                  path])
+        try:
+            time.sleep(1.5)
+            opens, system = {}, stall_stack.Windows()
+            end = time.monotonic() + 30
+            while not opens and time.monotonic() < end:
+                stall_stack.sample(1, [child.pid], system, 0.001, opens)
+            assert any(x.endswith("again-and-again.cfg") for x in opens.get(child.pid, {})), opens
+        finally:
+            child.kill()
+            child.wait()
+
+
+def test_trust_and_yield():
+    """Trust holds for the game copy and the number at once it was shown with; a changed
+    scene is setup; pairs are counted."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        sched.machines["box"] = {"paired": 5, "newcomer": True}
+        wire.write_json(wire.trust_path(tmp, "box", "1"),
+                        {"good": True, "paired": 5, "game": JOB["game"], "at once": 2})
+        assert sched.may_take("box", {"job": JOB, "pin": None})
+        assert not sched.may_take("box", {"job": {**JOB, "game": "d" * 64}, "pin": None})
+
+        def record(name, server, state="done", note="", folders=("a",), **more):
+            return {"job": {**JOB, "server": server}, "name": name, "out": "o", "owner": "w",
+                    "state": state, "note": note, "folders": list(folders), "ended": 900,
+                    **more}
+
+        queue = {"1": record("t1-ram-ours-client", "ours"),
+                 "2": record("t1-ram-stock-client", "stock", folders=("a", "b")),
+                 "3": record("t2-ram-ours-client", "ours"),
+                 "4": record("t2-ram-stock-client", "stock", "failed",
+                             "Refused: the tools have x 2, not x 1", ())}
+        assert report.pairs(queue, 0, 3600) == {
+            "setup": 1, "pairs": 1, "an hour": 1.0, "done": 3, "first": 2, "again": 1}
+
+
+PORT_FREE = worker.port_free
+# This PC's own worker may be flying on the seats' ports while the tests run.
+worker.port_free = lambda port: True
+
+
+def test_leftovers():
+    """A process left in a seat is ended; a seat whose port is taken is not used."""
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.held, who.ports = tmp, set(), {}
+        who.counting = threading.Lock()
+        said = []
+        who.log = said.append
+        worker.port_free, others = PORT_FREE, worker.port_free
+        seat = os.path.join(tmp, "labs", "stock-lab977")
+        os.makedirs(seat)
+        if os.name == "nt":         # a program of the seat's own, that would stay
+            program = os.path.join(seat, "waits.exe")
+            shutil.copyfile(os.path.join(os.environ["SystemRoot"], "System32", "PING.EXE"),
+                            program)
+            argv = [program, "-n", "60", "127.0.0.1"]
+        else:
+            program = os.path.join(seat, "waits")
+            shutil.copy("/bin/sleep", program)
+            argv = [program, "60"]
+        child = subprocess.Popen(argv, stdout=subprocess.DEVNULL)
+        try:
+            time.sleep(0.5)
+            who.clear(977)
+            assert child.wait(10) is not None and any("left running" in x for x in said), said
+        finally:
+            child.kill()
+            child.wait()
+        # Ports: the seat's own, a spare when somebody has it, and no spare given twice.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 22640 + 100))
+            first, second = who.take_port(140), who.take_port(141)
+            assert first in worker.SPARE_PORTS and first != 22740, first
+            assert second != first
+            assert who.take_port(140) != second
+        assert sum("port 22740 is held" in x for x in said) == 1, said
+        worker.port_free = lambda port: False
+        assert who.take_port(142) is None
+        worker.port_free = others
+
+
+def test_orders():
+    """A paused machine is given nothing new, priorities and repeats come through the inbox,
+    and the status says why a machine has nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        for i, owner in (("a", "x"), ("b", "y")):
+            sched.add({"job": {**JOB, "id": i}, "name": f"n-{i}", "out": tmp, "owner": owner})
+
+        def poll(free=1):
+            return [j["id"] for j in sched.poll("box", {"fields": wire.FIELDS,
+                                                        "free": free})["jobs"]]
+
+        farm.main(["priority", "y", "5", "--state", tmp])
+        farm.main(["pause", "box", "--why", "in use", "--state", tmp])
+        assert poll() == []
+        sched.tick()
+        said = wire.read_json(os.path.join(tmp, "status.json"))["machines"]["box"]
+        assert said["waits"] == "paused by hand: in use" and said["paused by hand"]["since"]
+        farm.main(["resume", "box", "--state", tmp])
+        assert poll() == ["b"] and sched.queue["b"]["priority"] == 5
+        sched.machines["box"].update(newcomer=True)
+        sched.save_machines()
+        sched.tick()
+        assert "1 queued are of a kind it is not trusted" in \
+            sched.status()["machines"]["box"]["waits"]
+        sched.queue["a"].update(state="done")
+        farm.main(["again", "a", "--state", tmp])
+        farm.main(["again", "nothing", "--state", tmp])
+        sched.tick()
+        again = [r for i, r in sched.queue.items() if i.startswith("again-")]
+        assert len(again) == 1 and again[0]["state"] == "queued" and again[0]["name"] == "n-a"
+        assert any(x.endswith(".bad") for x in os.listdir(os.path.join(tmp, "inbox")))
+
+
+def test_kit_imports():
+    """The files a machine is sent are enough to start a worker."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm.farm_zip(os.path.join(tmp, "farm.zip"))
+        with zipfile.ZipFile(os.path.join(tmp, "farm.zip")) as z:
+            z.extractall(os.path.join(tmp, "farm"))
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, telemetry",
+             os.path.join(tmp, "farm")], capture_output=True, text=True, cwd=tmp, check=False)
+        assert done.returncode == 0, done.stderr
+
+
+def test_no_port_gives_seat_back():
+    """A try that gets no port gives its turn and slot back."""
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.counting = tmp, threading.Lock()
+        who.log = lambda _: None
+        turn, given = threading.BoundedSemaphore(1), []
+
+        class Gate:
+            def take(self, undrawn):
+                return "slot"
+
+            def give(self, slot):
+                given.append(slot)
+
+        who.gate = Gate()
+        who.turn = lambda draw: turn
+        who.unpack = lambda *_: tmp
+        who.check_mark = lambda *_: None
+        who.lab = lambda *_: tmp
+        who.take_port = lambda number: None
+        who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+        assert given == ["slot"] and turn.acquire(blocking=False)
+        assert "no free port" in wire.read_json(
+            os.path.join(tmp, "results", "j", "pending.json"))["note"]
+
+
+def test_seats_leave_the_campaigns():
+    assert worker.free_seat(40, {40}) == 41
+    assert worker.free_seat(89, set()) == 89 and worker.free_seat(89, {89}) == 92
+
+
+def test_session_ids():
+    """A long machine name costs letters of the name, never the session's number."""
+    name = "a" * 32
+    ids = {lane.session_id(x, n) for x in (name, name[:-1] + "b") for n in (0, 1, 12345)}
+    assert len(ids) == 6 and all(wire.NAME.fullmatch(x) for x in ids), ids
+    assert lane.session_id("box", 7) == "c-box-7"
+
+
+def test_first_try_judged():
+    assert farm.first_try(["a/j-again1", "a/j-r2", "a/j-again2"]) == "a/j-r2"
+    assert farm.first_try(["a/j", "a/j-again1"]) == "a/j"
+    assert farm.first_try(["a/j-again1"]) == "a/j-again1"
+
+
+def test_export_names():
+    """A DLL with more functions than names: as many are read as there are names."""
+    def put(data, at, form, *values):
+        struct.pack_into(form, data, at, *values)
+
+    data = bytearray(0x600)
+    put(data, 0x3c, "<I", 0x80)
+    put(data, 0x86, "<H", 1)                    # sections
+    put(data, 0x94, "<H", 0xE0)                 # the optional header's length
+    put(data, 0x80 + 24 + 96, "<I", 0x1000)     # where the exports are
+    put(data, 0x80 + 24 + 0xE0, "<8sIIII", b".edata", 0x400, 0x1000, 0x400, 0x200)
+    put(data, 0x210, "<6I", 1, 3, 2, 0x1100, 0x1120, 0x1140)
+    put(data, 0x300, "<3I", 0x30, 0x20, 0x10)   # addresses
+    put(data, 0x320, "<2I", 0x1160, 0x1170)     # names
+    put(data, 0x340, "<2H", 0, 1)               # which address each has
+    data[0x360:0x366], data[0x370:0x375] = b"alpha\0", b"beta\0"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "x.dll")
+        with open(path, "wb") as f:
+            f.write(data)
+        assert stall_stack.exports(path) == [(0x20, "beta"), (0x30, "alpha")]
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
@@ -1161,28 +1720,36 @@ def test_tidy():
 
 
 def test_qualify():
+    import group_judge
     with tempfile.TemporaryDirectory() as tmp:
         lines, good = farm.judge({}, None)
-        assert not good and len(lines) == len(farm.QUALIFY)
+        assert good is None and len(lines) == len(farm.QUALIFY), "nothing to hold it against"
         for scene in farm.QUALIFY:
-            for n in (1, 2, 3):
-                os.makedirs(os.path.join(tmp, f"r{n}-{scene}-stock-client"))
-        runs = {(s, v): ["a", "b", "c"] for s in farm.QUALIFY for v in wire.SERVERS}
-        real = farm.grade
+            for n in range(group_judge.LEAST_REFERENCE):
+                wire.write_json(os.path.join(tmp, f"r{n}-{scene}-stock-client", "run.json"),
+                                {"began": n % group_judge.SITTINGS * group_judge.APART})
+        runs = {(s, v): [f"{s}-{v}"] * group_judge.LEAST for s in farm.QUALIFY for v in wire.SERVERS}
+        real = group_judge.judge
+
+        def says(odd, verdict, why=""):
+            group_judge.judge = lambda ref, found: (
+                (verdict, [why]) if found[0] == odd else ("MATCHED", []))
+
         try:
-            farm.grade = lambda *a: "MATCHED"
-            assert farm.judge(runs, tmp)[1]
-            assert not farm.judge(runs, None)[1], "nothing of this PC to hold it against"
-            assert not farm.judge({**runs, ("ram", "ours"): ["a"]}, tmp)[1]
-            farm.grade = lambda ref, run: "INCONCLUSIVE" if run == "b" else "MATCHED"
-            assert not farm.judge(runs, tmp)[1]
-            flew = lambda run: lambda odd: {k: [run] * odd.count(k) for k in odd}
-            lines, good = farm.judge(runs, tmp, 4, flew("d"))
-            assert good and sum("INCONCLUSIVE" in x for x in lines) == 6, "both are listed"
-            assert not farm.judge(runs, tmp, 4, flew("b"))[1], "odd twice is a difference"
-            assert not farm.judge(runs, tmp, 4, lambda odd: {})[1]
+            says(None, None)
+            assert farm.judge(runs, tmp)[1] is True
+            assert farm.judge({**runs, ("ram", "ours"): []}, [tmp])[1] is False
+            says("ram-ours", "TOO FEW")
+            assert farm.judge(runs, tmp)[1] is False
+            says("ram-ours", "NO COMPARISON", "NO COMPARISON: not the same helper: a | b")
+            assert farm.judge(runs, tmp)[1] is None
+            says("ram-ours", "NO COMPARISON", "NO COMPARISON: a group has no run to judge")
+            assert farm.judge(runs, tmp)[1] is False
+            says("deaths-stock", "DIFFERENT")
+            lines, good = farm.judge(runs, tmp, 4)
+            assert good is False and "deaths stock at speed 4: DIFFERENT" in lines
         finally:
-            farm.grade = real
+            group_judge.judge = real
 
 
 def test_show():

@@ -15,7 +15,7 @@
     "format": "powered",
     "name": "Torpedoes",
     "max_condition": 500,
-    "normal_power": 100,
+    "normal_power": 150,
     "children": [
       {
         "name": "Torpedo 1",
@@ -60,7 +60,7 @@
     "format": "powered",
     "name": "Impulse Engines",
     "max_condition": 500,
-    "normal_power": 100,
+    "normal_power": 150,
     "children": [
       {
         "name": "Port Impulse",
@@ -175,7 +175,7 @@
     "format": "powered",
     "name": "Beams",
     "max_condition": 600,
-    "normal_power": 300,
+    "normal_power": 200,
     "children": [
       {
         "name": "Forward Compressor",
@@ -227,7 +227,7 @@
     "format": "powered",
     "name": "Tractors",
     "max_condition": 1500,
-    "normal_power": 400,
+    "normal_power": 500,
     "children": [
       {
         "name": "Forward Tractor",

@@ -364,6 +364,23 @@ f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     return total;
 }
 
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point)
+{
+    return bc_vec3_dist(from, point) <= BC_PHASER_MAX_RANGE;
+}
+
+/* The output of the power plant has to cover what a bank discharges a second: 1 at
+ * normal and high power, DISCHARGE at low. Only a plant all but gone falls short. */
+static bool plant_feeds(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int entry = cls->ser_list.reactor_entry_idx;
+    if (entry < 0) return true;
+    const bc_ss_entry_t *reactor = &cls->ser_list.entries[entry];
+    f32 condition = reactor->max_condition > 0.0f
+                  ? ship->subsystem_hp[reactor->hp_index] / reactor->max_condition : 1.0f;
+    return cls->power_output * condition >= (ship->phaser_level == 0 ? 0.35f : 1.0f);
+}
+
 /* Can this bank fire at a point in the ship's frame, or go on firing? */
 static bool bank_fires(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int ss_idx, int bank, bc_vec3_t local)
@@ -372,7 +389,10 @@ static bool bank_fires(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
     f32 needed = ship->phaser_firing[bank] ? 0.0f : ss->min_firing_charge;
     return strcmp(ss->type, "phaser") == 0 && ship->phaser_charge[bank] > 0.0f &&
            ship->phaser_charge[bank] >= needed && !ship->phaser_hidden[bank] &&
-           phaser_works(ship, cls, ss_idx) && phaser_bears(ss, local);
+           phaser_works(ship, cls, ss_idx) && phaser_bears(ss, local) &&
+           plant_feeds(ship, cls) &&
+           (ship->phaser_firing[bank] ||
+            bc_vec3_dist(local, ss->position) <= BC_PHASER_MAX_RANGE);
 }
 
 /* The first bank that can fire, starting with the one that did last; -1 = none. */
@@ -741,11 +761,16 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
               1.0f);
 }
 
-/* Does this facing stop shots at all? */
+/* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
+ * from within the bubble, only above a tenth. */
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                         int facing)
+                         int facing, bool going_out)
 {
-    return shields_up(ship, cls) && shield_level(ship, cls, facing) >= 0.1f;
+    if (!shields_up(ship, cls)) return false;
+    /* Both as stored floats: 32-bit Windows holds a bare 0.1f to more digits, and there
+     * a facing at exactly a tenth would count as above it. */
+    const volatile f32 level = shield_level(ship, cls, facing), tenth = 0.1f;
+    return going_out ? level > tenth : level >= tenth;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
@@ -759,7 +784,7 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
     bool within = bc_shield_encloses(cls, a);
     if (within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     *facing = bc_shield_trace(cls, a, b, local);
-    if (*facing >= 0 && facing_holds(target, cls, *facing)) return BC_STRIKE_SHIELD;
+    if (*facing >= 0 && facing_holds(target, cls, *facing, within)) return BC_STRIKE_SHIELD;
     if (!within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     return BC_STRIKE_NONE;
 }

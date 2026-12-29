@@ -47,6 +47,8 @@ static void two_players(void)
     memset(&g_peers, 0, sizeof(g_peers));
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[2].state = PEER_IN_GAME;
+    g_peers.peers[1].object_id = bc_make_ship_id(0);
+    g_peers.peers[2].object_id = bc_make_ship_id(1);
 }
 
 /* What player 1 sends; how many messages player 2 then gets. */
@@ -241,6 +243,32 @@ TEST(a_ship_of_no_length_is_not_built)
     ASSERT_EQ(bc_build_object_create_team(msg, (int)sizeof(msg), 0, 0, blob, -1), -1);
 }
 
+/* What original clients did send must all pass, kind by kind */
+TEST(the_ships_original_clients_made_are_sound)
+{
+    ASSERT(bc_registry_load_dir(&g_data, "data/vanilla-1.1"));
+    FILE *f = fopen("tests/fixtures/stock_ship_creates.txt", "r");
+    ASSERT(f != NULL);
+    char line[1024];
+    int ships = 0;
+    while (fgets(line, sizeof(line), f)) {
+        u8 blob[512];
+        int len = 0;
+        unsigned v;
+        if (line[0] == '#') continue;
+        while (sscanf(line + 2 * len, "%2x", &v) == 1) blob[len++] = (u8)v;
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, blob[8]);
+        ASSERT(cls != NULL);
+        int at = 44;                            /* the player's name, then the set's */
+        at += 1 + blob[at];
+        at += 1 + blob[at];
+        ASSERT(bc_ship_spawn_state_is_sound(cls, blob + at, len - at));
+        ships++;
+    }
+    fclose(f);
+    ASSERT_EQ(ships, 15);
+}
+
 TEST(a_setting_in_a_ships_systems_has_a_range)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_data, 5);     /* Sovereign */
@@ -320,7 +348,40 @@ TEST(a_warp_to_a_name_too_long_reaches_nobody)
     ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
 }
 
+TEST(a_state_message_must_name_a_system)
+{
+    u8 msg[sizeof(SWITCH)];
+    memcpy(msg, SWITCH, sizeof(SWITCH));
+    u32 own = (u32)bc_make_ship_id(0), other = (u32)bc_make_ship_id(1);
+    const u32 ships[] = { own, other };
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)(ships[s] >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    }
+    /* nor what is near no ship */
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((other + 0x1000) >> (8 * i));
+    two_players();
+    g_peers.peers[1].ship.object_id = (int)own;
+    g_peers.peers[2].ship.object_id = (int)other;
+    bc_handle_payload(1, msg, (int)sizeof(msg));
+    ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    /* a system of either ship passes */
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((ships[s] + 5) >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first != NULL);
+    }
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_state_message_must_name_a_system);
     RUN(a_warp_to_a_name_too_long_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);
@@ -333,6 +394,7 @@ TEST_MAIN_BEGIN()
     RUN(a_setting_the_game_has_not_reaches_nobody);
     RUN(a_shot_names_its_sender);
     RUN(a_ships_systems_must_be_complete_and_in_range);
+    RUN(the_ships_original_clients_made_are_sound);
     RUN(a_setting_in_a_ships_systems_has_a_range);
     RUN(a_torpedo_slot_past_an_empty_one_can_be_loaded);
     RUN(a_ship_of_no_length_is_not_built);

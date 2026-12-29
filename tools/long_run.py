@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""Hours of fighting on our server: eight captains who keep coming and going.
+
+    python tools/long_run.py --bin PROGRAMS --out FOLDER [--hours 1] [--seed 1]
+                             [--round 10] [--stay 120 900] [--rate 1] [--port 22608]
+                             [--watch LAB [--slots FOLDER]] [--original LAB]
+                             [--second LAB]
+
+Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
+leaves after a while and comes back under the same name; now and then its line is cut
+instead. One server runs all along. FOLDER gets the server's log and track, each
+bot's output, track and whole traffic (one file a stay), and hours.tsv: a line an hour, with the
+time, so that a moment can be found again, and ships.tsv: per ship, flights, deaths,
+kills and hull lost. Nothing is deleted. It stops early below 100 GB free, or when
+FOLDER/stop exists, and can be read while it runs.
+
+With --watch a client of the original game, drawing nothing, takes one seat and sits
+there, and the captains take the other seven. What it saw is in FOLDER/watcher.log.
+A watcher whose game ends is counted, said with the time, and started again
+(watcher2.log and so on); the lab's crash reports so far are kept as watcher.rpt,
+watcher2.rpt and so on.
+Windows only; openbc-play.exe and openbc-clock.dll are taken from PROGRAMS. --slots is
+the folder of the PC's fightslots.py, where more than one session flies games.
+
+With --second (and --watch) a second client of the original, from a lab of its own, takes
+a seat for a while, quits as a player does, is away and comes back (second.log,
+second2.log and so on). Now and then its game is just ended, as a crash would.
+
+With --original the server is the original game's own, from that lab folder, not ours.
+It needs --watch: a dedicated server does not say when its round is over. After a
+restart made this way, joins to it failed and in the end it crashed (seen once, at
+the third): give --round 0, rounds with no end.
+It keeps its account in server.log as a game does, and flights and deaths are counted
+from what each captain saw of its own ship; kills, hull and ticks are not known.
+"""
+import argparse
+import collections
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stock_lab                                          # noqa: E402
+from soak import ROOT, SEATS, memory, players               # noqa: E402
+from stock_controls import close_all                        # noqa: E402
+
+ENOUGH = 100e9
+HOPELESS = 20   # joins failed one after another before a run is given up
+CUT = 0.1       # of stays end with the line cut, with no goodbye
+SILENT = 60     # seconds the server may take to give such a player up
+
+TICKS = re.compile(r"Last minute: \d+ ticks, longest (\d+) us, mean \d+ us, "
+                   r"(\d+) over \d+ ms, longest gap (\d+) us")
+HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
+        "left", "cut", "join failed", "dropped unasked", "flights", "deaths",
+        "rounds", "torpedoes", "bolts", "rammed", "longest tick us", "late ticks",
+        "longest gap us", "watcher lost", "second joins", "second lost", "warnings",
+        "errors", "kinds")
+SECOND = (90, 600)      # seconds the second client stays
+AWAY = (5, 60)          # and is away
+
+
+class Tail:
+    """The whole lines that a growing file has gained since the last look."""
+
+    def __init__(self, path):
+        self.path, self.at = path, 0
+
+    def lines(self):
+        try:
+            with open(self.path, "rb") as f:
+                f.seek(self.at)
+                data = f.read()
+        except OSError:
+            return []
+        data = data[:data.rfind(b"\n") + 1]
+        self.at += len(data)
+        return data.decode("utf-8", errors="replace").splitlines()
+
+
+class Tally:
+    """What the server's log and track say, by the hour and by ship."""
+
+    def __init__(self):
+        self.hour = collections.Counter()
+        self.kinds = collections.Counter()
+        self.total = collections.Counter()      # of the rows already summed up
+        self.ships = collections.defaultdict(collections.Counter)
+        self.flying = {}            # name -> ship class
+        self.hull = {}              # ship id -> last hull percentage
+
+    def track(self, line):
+        p = line.split("\t")
+        if len(p) < 11 or p[1] != "server":
+            return
+        kind, ship, name, cls = p[2], p[3], p[4], p[5]
+        if kind == "spawn":
+            self.flying[name] = cls
+            self.hull[ship] = 100.0
+            self.ships[cls]["flights"] += 1
+            self.hour["flights"] += 1
+        try:
+            hull = float(p[10])
+        except ValueError:
+            return
+        if kind == "ship" and hull < self.hull.get(ship, hull):
+            self.ships[cls]["hull lost, percent of one"] += self.hull[ship] - hull
+        self.hull[ship] = hull
+
+    def log(self, line):
+        text = line.split("] ", 3)[-1]
+        killed = re.match(r"(.+?) destroyed by (\w+) from (.+)$", text)
+        other = re.match(r"(.+?) (destroyed in collision|burned up|self-destructed)$",
+                         text)
+        if killed or other:
+            self.hour["deaths"] += 1
+            self.ships[self.flying.get((killed or other)[1], "?")]["deaths"] += 1
+        self.hour["rammed"] += bool(other and other[2] == "destroyed in collision")
+        ticks = TICKS.search(text)
+        if ticks:
+            took, late, gap = map(int, ticks.groups())
+            self.hour["longest tick us"] = max(self.hour["longest tick us"], took)
+            self.hour["late ticks"] += late
+            self.hour["longest gap us"] = max(self.hour["longest gap us"], gap)
+        if killed:
+            self.ships[self.flying.get(killed[3], "?")]["kills"] += 1
+        self.hour["rounds"] += "Next round" in text
+        self.hour["torpedoes"] += "fired torpedo" in text
+        self.hour["bolts"] += "fired pulse" in text
+        # Another server on this PC may hold the port the LAN search asks on.
+        if ("[WARN " in line or "[ERROR]" in line) and "port 6500" not in line \
+                and "LAN query port" not in line:
+            self.hour["errors" if "[ERROR]" in line else "warnings"] += 1
+            self.kinds[re.sub(r"0x[0-9A-Fa-f]+|\d+", "N", text)] += 1
+
+    def row(self, number, start, seconds, mem, handles, listed):
+        values = dict(self.hour)
+        self.total.update(self.hour)
+        values.update({"hour": number, "start": int(start), "seconds": int(seconds),
+                       "memory MB": "" if mem is None else round(mem / 1e6, 1),
+                       "handles": handles, "listed": listed,
+                       "kinds": "; ".join(f"{n} x {k}" for k, n in
+                                          self.kinds.most_common(6))})
+        self.hour.clear()
+        self.kinds.clear()
+        return "\t".join(str(values.get(k, 0 if k != "kinds" else "")) for k in HOUR)
+
+    def table(self):
+        columns = ("flights", "deaths", "kills", "hull lost, percent of one")
+        rows = ["\t".join(("ship",) + columns)]
+        for cls, got in sorted(self.ships.items()):
+            rows.append("\t".join([cls] + [str(round(got[c])) for c in columns]))
+        return "\n".join(rows) + "\n"
+
+
+def state(out, flown, total, news, ended=None):
+    """FOLDER/state.json: how a run stands, for who watches it from elsewhere."""
+    said = {"flown": round(flown), "joins": total["stays"] - total["join failed"], "deaths": total["deaths"],
+            "findings": total["watcher lost"] + total["second lost"] +
+            total["dropped unasked"] + total["errors"],
+            "last": list(news), "ended": ended}
+    with open(os.path.join(out, "state.tmp"), "w", encoding="utf-8") as f:
+        json.dump(said, f)
+    try:
+        os.replace(os.path.join(out, "state.tmp"), os.path.join(out, "state.json"))
+    except PermissionError:         # it is being read; the next one will do
+        pass
+
+
+def own_life(line, seat, tally):
+    """A captain's own track, where nobody else counts: its flights and its end."""
+    p = line.split("\t")
+    if len(p) > 6 and p[4] == f"Cap{seat}" and p[2] in ("spawn", "death"):
+        what = "flights" if p[2] == "spawn" else "deaths"
+        tally.hour[what] += 1
+        tally.ships[p[5]][what] += 1
+
+
+class Original:
+    """The original game's server, with nobody playing on it."""
+
+    def __init__(self, a, path):
+        os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
+        self.game = stock_lab.dedi(
+            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"),
+            system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1, frags=-1, survey=0)
+        self.game.together = [self.game]
+        self.game.__enter__()
+        self.game.doing("long run", "ORIGINAL")
+        if not self.game.state("hosting", 120):
+            self.game.__exit__()
+            raise RuntimeError("the original server did not start hosting")
+        self.pid = self.game.process.pid
+        self.returncode = None
+        self.over = None            # since when a round has been over
+        self.restarts = a.round > 0     # a round with no end is never restarted
+        self.watcher = None
+        self.rounds = 0
+
+    def poll(self):
+        """None while it runs, as of a process; a finished round is followed by a new one."""
+        if self.game.process.poll() is not None:
+            self.returncode = self.game.process.returncode
+            return self.returncode
+        if not self.restarts or not self.watcher or self.watcher.dropped() \
+                or not self.watcher.game.in_state("round over"):
+            self.over = None
+        elif self.over is None:
+            self.over = time.time()
+        elif time.time() - self.over >= 10:
+            self.game.act("restart")
+            self.over = None
+            self.rounds += 1
+        return None
+
+    def kill(self):
+        self.game.__exit__()
+
+    def wait(self, _seconds):
+        return self.game.process.returncode
+
+
+class Watcher:
+    """One stock client in a seat, holding still."""
+
+    def __init__(self, a, path, number=1, lab=None, name="Watcher",
+                 address="127.0.0.20", at="0 90 0"):
+        self.slot = None
+        if a.slots and name == "Watcher":
+            sys.path.insert(0, a.slots)
+            import fightslots
+            self.slot = (fightslots, fightslots.take(undrawn=True))
+        os.environ["OPENBC_NO_DRAW"] = "64"
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+        os.environ["OPENBC_GAME_ADDRESS"] = address
+        stock_lab.MINIMIZE = True
+        self.game = stock_lab.client(
+            lab or a.watch, path(f"{name.lower()}{number if number > 1 else ''}.log"),
+            os.path.join(a.bin, "openbc-play.exe"), name=name, ship=3, at=at, do="hold")
+        self.game.together = [self.game]
+        self.game.__enter__()
+        self.game.doing("long run: watching", "ORIGINAL" if a.original else "OPENBC")
+
+    def dropped(self):
+        """Its game runs on, but it is no longer in the server's game."""
+        link = self.game.last("network")
+        return bool(link) and link[3].startswith("status 4")
+
+    def look(self):
+        """Take what it reported; False once it is gone."""
+        self.game.poll()
+        return self.game.process.poll() is None and not self.dropped()
+
+    def quit(self):
+        """Tell it to quit as a player does; look() says when it has."""
+        self.game.acts += 1
+        self.game.order(act=f"{self.game.acts} quit")
+
+    def leave(self):
+        try:
+            self.game.__exit__()
+        finally:
+            if self.slot:
+                self.slot[0].give(self.slot[1])
+
+
+def parser():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--bin", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--hours", type=float, default=1.0)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--round", type=int, default=10, metavar="MINUTES")
+    ap.add_argument("--stay", type=int, nargs=2, default=(120, 900),
+                    metavar=("LEAST", "MOST"), help="seconds, before leaving")
+    ap.add_argument("--rate", type=float, default=1.0)
+    ap.add_argument("--port", type=int, default=22608)
+    ap.add_argument("--watch", metavar="LAB")
+    ap.add_argument("--slots", metavar="FOLDER")
+    ap.add_argument("--original", metavar="LAB")
+    ap.add_argument("--second", metavar="LAB")
+    ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
+                    help="of free disk, below which the run stops")
+    return ap
+
+
+def main():
+    ap = parser()
+    a = ap.parse_args()
+    if a.original and not a.watch:
+        ap.error("--original needs --watch")
+    if a.second and not a.watch:
+        ap.error("--second needs --watch")
+    why = run(a)
+    print("stopped:", why)
+    return 0 if why in ("the hours are up", "stop is there") else 1
+
+
+def run(a):
+    """Fly it; returns why it ended."""
+    a.out = os.path.abspath(a.out)
+    os.makedirs(a.out)
+    path = lambda name: os.path.join(a.out, name)
+    exe = lambda name: os.path.abspath(os.path.join(
+        a.bin, name + (".exe" if os.name == "nt" else "")))
+    # Programs that bring data and manifests of their own are run from their folder, so a
+    # server can be kept off a slow disk altogether.
+    root = os.path.abspath(a.bin)
+    if not os.path.isdir(os.path.join(root, "manifests")):
+        root = ROOT
+    data = os.path.join(root, "data", "vanilla-1.1")
+    chance = random.Random(a.seed)
+
+    def program(name, out, *options):
+        with open(path(out), "w", encoding="utf-8") as f:
+            return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
+                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+
+    if a.original:
+        os.environ["OPENBC_GAME_PORT"] = str(a.port)
+        os.environ["OPENBC_NO_DRAW"] = "64"
+        stock_lab.MINIMIZE = True
+        server = Original(a, path)
+    else:
+        server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
+                     "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
+                     "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
+                     "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
+                     "--log-file", path("server.log"), "--track", path("server.tsv"))
+    captains = SEATS - bool(a.watch) - bool(a.second)
+    seats = [None] * captains       # (process, output, when its line is cut, stay)
+    due = [time.time() + 1 + 2 * i for i in range(captains)]
+    stays = [0] * captains
+    lives = {}                      # seat -> the tracks of its stays, on the original
+    watcher, watchers = None, 1
+    second, seconds = None, 0
+    second_at = 0.0         # when it is to quit, or to come back
+    tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
+    start = hour_start = time.time()
+    number = 0
+    with open(path("hours.tsv"), "w", encoding="utf-8") as f:
+        f.write("\t".join(HOUR) + "\n")
+
+    failed, said = 0, 0.0
+    news = collections.deque(maxlen=5)          # "when ship what"
+
+    def tell(ship, what):
+        news.append(f"{time.time() - start:.0f}s {ship} {what}")
+
+    def finished(i, cut):
+        """Count how the stay in seat i went."""
+        nonlocal failed
+        with open(seats[i][1], encoding="utf-8", errors="replace") as f:
+            said = f.read()
+        failed = 0 if ": in game" in said else failed + 1
+        if ": in game" not in said:
+            tally.hour["join failed"] += 1
+            tell(f"Cap{i + 1}", "could not join")
+        elif ": closed: " in said and ": closed: left the game" not in said and not cut:
+            tally.hour["dropped unasked"] += 1
+            tell(f"Cap{i + 1}", "was dropped")
+
+    def take_lives():
+        for i, tails in lives.items():
+            for tail in tails:
+                for line in tail.lines():
+                    own_life(line, i + 1, tally)
+
+    def sum_up(now):
+        take_lives()
+        if a.original:
+            tally.hour["rounds"] += server.rounds
+            server.rounds = 0
+        for line in track.lines():
+            tally.track(line)
+        for line in log.lines():
+            tally.log(line)
+        row = tally.row(number, hour_start, now - hour_start, *memory(server.pid),
+                        players(a.port))
+        with open(path("hours.tsv"), "a", encoding="utf-8") as f:
+            f.write(row + "\n")
+        with open(path("ships.tsv"), "w", encoding="utf-8") as f:
+            f.write(tally.table())
+        print(row, flush=True)
+
+    why = "the hours are up"
+    try:
+        if a.watch:
+            watcher = Watcher(a, path)
+            if a.original:
+                server.watcher = watcher
+            start = hour_start = time.time()
+            due = [start + 30 + 2 * i for i in range(captains)]
+            second_at = start + 15
+        while time.time() - start < a.hours * 3600:
+            now = time.time()
+            if server.poll() is not None:
+                why = f"the server ended with {server.returncode}"
+                break
+            if os.path.exists(path("stop")):
+                why = "stop is there"
+                break
+            if shutil.disk_usage(a.out).free < a.floor * 1e9:
+                why = f"less than {a.floor:g} GB free"
+                break
+            if second is None and a.second and now >= second_at:
+                seconds += 1
+                second = Watcher(a, path, seconds, a.second, "Second", "127.0.0.21",
+                                 "20 90 0")
+                second_at = now + chance.uniform(*SECOND)
+                second.quitting = None
+                tally.hour["second joins"] += 1
+            elif second and (second.game.process.poll() is not None or second.dropped()):
+                if second.quitting is None:         # nobody asked it to
+                    tally.hour["second lost"] += 1
+                    tell("Second", "its game ended")
+                    report = os.path.join(a.second, "client", "stbc.RPT")
+                    if os.path.exists(report):
+                        shutil.copy(report, path(f"second{seconds}.rpt"))
+                second.leave()
+                second, second_at = None, now + chance.uniform(*AWAY)
+            elif second and second.quitting is None and now >= second_at:
+                if chance.random() < CUT:
+                    second.quitting = now - 60
+                else:
+                    second.quit()
+                    second.quitting = now
+            elif second and second.quitting is not None and now - second.quitting >= 30:
+                second.leave()                      # cut, or it would not quit
+                second, second_at = None, now + chance.uniform(*AWAY)
+            if failed >= HOPELESS:
+                why = f"{failed} joins failed one after another"
+                break
+            for i in range(captains):
+                if seats[i]:
+                    proc, _, cut_at, _ = seats[i]
+                    if proc.poll() is None and cut_at and now >= cut_at:
+                        proc.kill()
+                        proc.wait()
+                        finished(i, True)
+                        tally.hour["cut"] += 1
+                        seats[i], due[i] = None, now + SILENT
+                    elif proc.poll() is not None:
+                        finished(i, False)
+                        tally.hour["left"] += 1
+                        seats[i], due[i] = None, now + chance.uniform(2, 20)
+                elif now >= due[i]:
+                    stays[i] += 1
+                    stay = chance.randint(*a.stay)
+                    cut = chance.random() < CUT
+                    tag = f"seat{i + 1}-{stays[i]:04d}"
+                    proc = program(
+                        "openbc-bot", tag + ".out", "--join", f"127.0.0.1:{a.port}",
+                        "--data", data, "--answers",
+                        os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
+                        "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
+                        "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
+                        "--rate", str(a.rate), "--deck", "--respawn", "5",
+                        "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},"
+                                 f"{chance.randint(-10, 10)}",
+                        "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
+                        "--duration", str(stay + 600 if cut else stay))
+                    seats[i] = (proc, path(tag + ".out"),
+                                now + stay if cut else None, stay)
+                    tally.hour["stays"] += 1
+                    if a.original:
+                        lives.setdefault(i, []).append(Tail(path(tag + ".tsv")))
+            for line in track.lines():
+                tally.track(line)
+            for line in log.lines():
+                tally.log(line)
+            take_lives()
+            if now - said >= 30:
+                state(a.out, now - start, tally.total + tally.hour, news)
+                said = now
+            if now - hour_start >= 3600:
+                sum_up(now)
+                number += 1
+                hour_start = now
+            for _ in range(5):          # a game's report holds only its last lines
+                if a.original:
+                    server.game.poll()
+                if second:
+                    second.game.poll()
+                if watcher and not watcher.look():
+                    report = os.path.join(a.watch, "client", "stbc.RPT")
+                    if os.path.exists(report):
+                        shutil.copy(report, path(f"watcher{watchers}.rpt"))
+                    watcher.leave()
+                    watcher = None
+                    watchers += 1
+                    tally.hour["watcher lost"] += 1
+                    tell("Watcher", "was lost: its game ended, or it was dropped")
+                    print(f"watcher lost at {time.time():.0f}, after "
+                          f"{time.time() - start:.0f} s", flush=True)
+                    watcher = Watcher(a, path, watchers)
+                    if a.original:
+                        server.watcher = watcher
+                time.sleep(0.2)
+        sum_up(time.time())
+    finally:
+        procs = [s[0] for s in seats if s] + [server]
+        stopped = close_all(([second.leave] if second else []) +
+                            ([watcher.leave] if watcher else []) + [p.kill for p in procs] +
+                            [lambda p=p: p.wait(30) for p in procs], every=True)
+        if stopped:
+            raise stopped
+    return why
+
+
+if __name__ == "__main__":
+    sys.exit(main())

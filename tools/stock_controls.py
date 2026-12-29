@@ -45,9 +45,12 @@ ANNOUNCED = {"Alpha": 3, "Beta": 7}
 # A scene in which that decides what happens: the step, who looks at whom, the place of
 # the system in the power list, and what has to happen when it was kept back. A run is
 # held only against runs of the original in which the same was announced.
-KINDS = {"shields": {
-    "do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1,
-    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}}
+SHIELDS_OFF = {"do": "beta alert 0", "screen": "alpha", "of": "Beta", "power": 1}
+KINDS = {"shields": dict(SHIELDS_OFF, **{
+    "kept back": {"fire primary 1": ["Beta shield 1 falls", "Beta hull holds"]}}),
+    # The same announcement, but no step of these names what has to happen.
+    "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
+    "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
 
 
 def fight(alpha, ended, until):
@@ -420,6 +423,8 @@ def run(a):
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                    # for flights with and without the early removal of wrecks
+                    *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
@@ -522,6 +527,9 @@ def run(a):
             elif words[0] == "ship":        # ship NAME N: what to take at the next menu
                 sides[words[1].lower()].order(ship=int(words[2]))
                 answer = "ordered"
+            elif words[0] == "team":        # team NAME N: whose side at the next menu
+                sides[words[1].lower()].order(team=int(words[2]))
+                answer = "ordered"
             elif words[0] == "knock":       # knock NAME: try to come in, and go again
                 name = words[1]
                 game = start(stock_lab.client(
@@ -614,8 +622,8 @@ def run(a):
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
-        if about["no_draw"] or about["speed"]:
-            found = rates(a.out)
+        found = rates(a.out)        # a drawn run at speed 1 has its pace told too
+        if about["no_draw"] or about["speed"] or found:
             ran = {n: g.ended - g.began for n, g in timed.items()}
             slow, unjudged, halts = pace(ran, found, float(about["no_draw"] or 64),
                                          game_clock.SPEED)

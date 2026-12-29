@@ -35,5 +35,6 @@
   "pulse_weapons": 0,
   "tractor_beams": 0,
   "max_repair_points": 80.0,
-  "num_repair_teams": 4
+  "num_repair_teams": 4,
+  "sensor_range": 12000.0
 }

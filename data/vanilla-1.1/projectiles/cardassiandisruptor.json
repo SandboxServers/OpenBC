@@ -8,5 +8,6 @@
   "lifetime": 10.0,
   "damage_radius_factor": 0.09,
   "net_type_id": 10,
+  "wire_kind": 10,
   "script": "CardassianDisruptor"
 }

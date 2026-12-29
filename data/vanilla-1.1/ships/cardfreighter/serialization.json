@@ -8,7 +8,7 @@
     "format": "powered",
     "name": "Impulse Engines",
     "max_condition": 200,
-    "normal_power": 50,
+    "normal_power": 100,
     "children": [
       {
         "name": "Port Impulse",
@@ -43,7 +43,7 @@
     "format": "powered",
     "name": "Warp Engines",
     "max_condition": 200,
-    "normal_power": 0,
+    "normal_power": 75,
     "children": [
       {
         "name": "Warp Drive",
@@ -72,7 +72,7 @@
     "format": "powered",
     "name": "Tractors",
     "max_condition": 200,
-    "normal_power": 200,
+    "normal_power": 100,
     "children": [
       {
         "name": "Tractor Beam"

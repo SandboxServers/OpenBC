@@ -11,6 +11,7 @@ import glob
 import io
 import json
 import os
+import socket
 import pathlib
 import platform
 import shutil
@@ -21,6 +22,8 @@ import time
 import urllib.request
 import zipfile
 
+import lane
+import telemetry
 import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
@@ -90,6 +93,67 @@ class Tree:
             except (ProcessLookupError, PermissionError):
                 pass
         process.wait()
+
+
+SPARE_PORTS = range(22700, 22800)
+
+
+def end_leftovers(folder):
+    """End every process whose program lies in this folder of ours: a game that outlived
+    its fight, as happens under Proton. Returns their names."""
+    under = os.path.normcase(os.path.abspath(folder)) + os.sep
+    ended = []
+    if os.name != "nt":
+        for entry in glob.glob("/proc/[0-9]*"):
+            try:
+                if os.path.normcase(os.readlink(entry + "/exe")).startswith(under):
+                    os.kill(int(os.path.basename(entry)), 9)
+                    ended.append(os.path.basename(entry))
+            except OSError:
+                pass
+        return ended
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                             wintypes.LPWSTR, ctypes.c_void_p]
+    k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    pids = (wintypes.DWORD * 8192)()
+    size = wintypes.DWORD()
+    if not ctypes.WinDLL("psapi").EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(size)):
+        return ended
+    for pid in pids[:size.value // 4]:
+        # to ask its path, to end it, and to wait until it has
+        handle = k.OpenProcess(0x1000 | 0x0001 | 0x100000, False, pid)
+        if not handle:
+            continue
+        name, length = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        if k.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(length)) and \
+                os.path.normcase(name.value).startswith(under) and k.TerminateProcess(handle, 1):
+            k.WaitForSingleObject(handle, 10000)
+            ended.append(os.path.basename(name.value))
+        k.CloseHandle(handle)
+    return ended
+
+
+def port_free(port):
+    """Whether nothing holds this UDP port, on loopback or on all addresses."""
+    for address in ("127.0.0.1", "0.0.0.0"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.bind((address, port))
+            except OSError:
+                return False
+    return True
+
+
+def free_seat(first, taken):
+    """The lowest seat from first on that no fight has, never one of the campaign's."""
+    return next((n for n in range(first, first + 2 * MOST)
+                 if n not in taken and n not in lane.LABS), None)
 
 
 def idle_seconds():
@@ -191,7 +255,7 @@ def on_battery():
 
 
 def machine_info(folder):
-    return {"computer": platform.node(), "system": platform.platform(),
+    return {"system": platform.platform(),
             "cpus": os.cpu_count(), "memory free mb": memory_free_mb(),
             "disk free gb": round(shutil.disk_usage(folder).free / 1e9, 1),
             "uptime h": uptime_hours()}
@@ -305,12 +369,12 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
-DEFAULTS = {"slots": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+DEFAULTS = {"slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
 
-class Worker:
+class Worker(lane.WorkerLane):
     def __init__(self, folder, python=sys.executable):
         self.folder = os.path.abspath(folder)
         self.config = {**DEFAULTS, **wire.read_json(self.path("worker.json"))}
@@ -328,6 +392,13 @@ class Worker:
         self.python = python
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
+        self.aloft, self.counting = {}, threading.Lock()
+        self.checking = None
+        self.fetched = {}       # a bundle's files, all of them here
+        self.air = {}           # drawn or not: a seat in the air for each fight
+        self.held = set()       # ports of seats that somebody else has
+        self.ports = {}         # seat: the port its fight was given
+        self.live = {}          # the session's live state, by job
         self.gate = None
         if self.config["gate"]:     # on the lab's own PC: the slots all sessions share
             sys.path.insert(0, self.config["gate"])
@@ -415,21 +486,65 @@ class Worker:
     def check(self):
         """Read every cached file again. The seats share the game's files, so one that was
         written to is wrong for all of them: it and the labs go, and are fetched and made
-        anew. Call it only while nothing flies."""
+        anew. Call it only while nothing flies. Reading them all also has them in memory
+        before the first fight."""
+        began, read = time.time(), 0
         bad = []
         for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+            read += os.path.getsize(blob)
             if wire.sha_file(blob) == os.path.basename(blob):
                 os.chmod(blob, 0o444)
             else:
                 bad.append(blob)
         if bad:
+            self.fetched.clear()
             self.log(f"{len(bad)} cached files are not what they were: fetched again")
+            flying = {f"stock-lab{n}" for r in self.running.values()
+                      if r.get("campaign") for n in lane.LABS}
             for lab in glob.glob(self.path("labs", "*")):
-                wire.remove_tree(lab)
+                if os.path.basename(lab) not in flying:
+                    wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
+            for kind in ("programs", "tools"):      # may have been made from a bad one
+                for done in glob.glob(self.path(kind, "*", "complete")):
+                    wire.remove(done)
+        # Our programs and tools too. Not the labs: walking every seat's files takes
+        # minutes on a slow system and grows with the seats.
+        for kind in ("programs", "tools"):
+            for folder, _, names in os.walk(self.path(kind)):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    try:
+                        if os.stat(path).st_nlink == 1:
+                            with open(path, "rb") as f:
+                                while block := f.read(1 << 20):
+                                    read += len(block)
+                    except OSError:
+                        pass
+        if read:
+            self.log(f"read {read / 1e6:.0f} MB of the game and our programs "
+                     f"in {time.time() - began:.0f} s")
         self.checked, self.bad = time.time(), self.bad + len(bad)
         return len(bad)
+
+    def check_when_due(self, wait=2):
+        """Start a check of the files if one is due, beside the loop: a long one is told
+        to the scheduler rather than leaving the machine silent."""
+        if self.checking and self.checking.is_alive():
+            return
+        if self.fights() or time.time() - self.checked <= 3600 * self.config["check_hours"]:
+            return
+
+        def look():
+            try:
+                self.check()
+            except (OSError, ValueError) as error:
+                self.log(f"could not check the files: {error}")
+
+        self.checking = threading.Thread(target=look, daemon=True)
+        self.checking.start()
+        self.checking.join(wait)        # most are over at once
 
     def waiting_mb(self):
         return sum(os.path.getsize(x) for x in
@@ -438,13 +553,18 @@ class Worker:
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
         links of their own to what they use."""
+        self.fetched.clear()
         marks = set()
+        used = {m for r in self.running.values() for m in r.get("marks", ())}
         for kind in ("programs", "tools"):
             made = glob.glob(self.path(kind, "*"))
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
             for old in made[keep:]:
-                wire.remove_tree(old)
+                if os.path.basename(old) in used:       # the session's, running
+                    marks.add(os.path.basename(old))
+                else:
+                    wire.remove_tree(old)
         marks.update(wire.read_json(x, "")[:16] for x in
                      glob.glob(self.path("labs", "*", "game.id")))
         for note in glob.glob(self.path("cache", "bundles", "*.partial")):
@@ -467,7 +587,9 @@ class Worker:
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
-        files = self.fetch(mark)
+        began = time.time()
+        files = self.fetched.get(mark) or self.fetch(mark)
+        self.fetched[mark] = files
         folder = self.path("labs", f"stock-lab{number}")
         note = os.path.join(folder, "game.id")
         have = wire.read_json(note)
@@ -479,13 +601,35 @@ class Worker:
             return len(parts) > 2 and parts[1] in ("data", "sfx") or \
                 len(parts) == 2 and parts[1] in SHARED_FILES
 
-        wire.place(self.store, files, folder, shared)
+        known = os.path.join(folder, "made.json")
+        made = wire.read_json(known) if have == mark else None
+        if made is not None:
+            wire.remove(known)          # until it is right again, it is not known
+            try:
+                wire.restore(self.store, files, folder, made, shared)
+            except OSError as error:
+                self.log(f"lab {number} is made anew: {error}")
+                made = None
+                wire.remove_tree(folder)
+                self.fetched.pop(mark, None)
+                files = self.fetch(mark)
+        if made is None:
+            wire.remove_tree(folder)
+            wire.place(self.store, files, folder, shared)
+            made = wire.snapshot(files, folder, shared)
         for game in os.listdir(folder):     # never a real master server, whatever came
             if os.path.isdir(os.path.join(folder, game)):
                 with open(os.path.join(folder, game, "masterserver.txt"), "w",
                           encoding="ascii") as f:
                     f.write("127.0.0.1\n")
+                key = f"{game}/masterserver.txt"
+                if key in files:
+                    stat = os.stat(os.path.join(folder, game, "masterserver.txt"))
+                    made[key] = [stat.st_size, stat.st_mtime_ns]
+        wire.write_json(known, made)
         wire.write_json(note, mark)
+        if time.time() - began > 1:
+            self.log(f"lab {number} made ready in {time.time() - began:.0f} s")
         return folder
 
     # Flying.
@@ -496,7 +640,7 @@ class Worker:
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
                 "--launcher", os.path.join(programs, "openbc-play.exe"), "--bin", programs,
-                "--port", str(22600 + number),
+                "--port", str(self.ports.get(number, 22600 + number)),
                 "--lane", str(number - self.config["first_lab"]), "--out", out]
         if job["runner"] == "world":
             return argv
@@ -556,10 +700,38 @@ class Worker:
         if have != job["mark"]:
             raise Refused(f"the tools have {have or 'no such scene'}, not {job['mark']}")
 
+    def clear(self, number):
+        """End what still runs out of this seat."""
+        ended = end_leftovers(self.path("labs", f"stock-lab{number}"))
+        if ended:
+            self.log(f"lab {number}: ended what an earlier fight left running: "
+                     + ", ".join(ended))
+
+    def take_port(self, number):
+        """A port for this seat's next fight: the seat's own, 22600 + its number, unless
+        something holds it, then a spare. A held one stays held: Proton's wineserver can
+        keep the socket of a game that was cut off, until its container ends. None if no
+        port is to be had."""
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != number}
+            for port in (22600 + number, *SPARE_PORTS):
+                if port <= 22799 and port not in taken and port_free(port) \
+                        and port_free(port + 500):      # the slow link's
+                    break
+                if port == 22600 + number and port not in self.held:
+                    self.held.add(port)
+                    self.log(f"lab {number}: port {port} is held, another is taken")
+            else:
+                self.ports.pop(number, None)
+                return None
+            self.ports[number] = port
+            return port
+
     def fly(self, job, number, stop):
         """Fly a job's tries, keep their recordings and note what is to be handed over."""
         ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
+        unpacked = None         # a try begun whose recording is not yet packed
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
@@ -570,21 +742,40 @@ class Worker:
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
+                turn = self.turn(job["draw"])
+                while turn and not turn.acquire(timeout=1):
+                    if stop.is_set():
+                        return
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
+                if self.take_port(number) is None:
+                    if slot:
+                        self.gate.give(slot)
+                    if turn:
+                        turn.release()
+                    raise OSError("no free port for this seat")
+                unpacked = (attempt, out, began)
+                self.takes_off(ident, True)
+                self.log(f"{ident}: try {attempt} starts in lab {number}, "
+                         f"{len(self.aloft) - 1} beside")
                 try:
                     rc = self.run_once(self.command(job, tools, programs, lab, number, out),
                                        self.environment(job), tools, out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
+                    beside = self.takes_off(ident, False)
+                    self.clear(number)
                     if slot:
                         self.gate.give(slot)
+                    if turn:
+                        turn.release()
                 if stop.is_set():
                     return      # the lease runs out and the job is flown elsewhere
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.pack(out, began)
+                self.pack(out, began, beside)
+                unpacked = None
                 tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
                 # counts neither way. Flown again by that alone, each try kept.
@@ -600,10 +791,16 @@ class Worker:
             note = f"{type(error).__name__}: {error}"
             rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
+        if unpacked:        # what there is of a try that broke off is handed over too
+            try:
+                self.pack(unpacked[1], unpacked[2])
+                tries.append(unpacked[0])
+            except (OSError, ValueError):
+                pass
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
-    def pack(self, out, began):
+    def pack(self, out, began, beside=None):
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -611,6 +808,8 @@ class Worker:
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
+            if beside is not None:
+                about["fights beside"] = beside
             wire.write_json(run, about)
         with zipfile.ZipFile(out + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
             for path, _, names in os.walk(out):
@@ -656,6 +855,8 @@ class Worker:
         """Why no new job is taken now, None if one may be. Running fights finish."""
         if self.unfit:
             return "cannot fly: " + "; ".join(self.unfit)
+        if self.checking and self.checking.is_alive():
+            return "checking its files"
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
@@ -673,6 +874,40 @@ class Worker:
             return "too many recordings wait to be handed over"
         return None
 
+    def turn(self, draw):
+        """What holds the fights in the air to the seats there are, while more than that
+        are being made ready."""
+        with self.counting:
+            if draw not in self.air:
+                seats = self.config["drawn" if draw else "slots"]
+                self.air[draw] = threading.BoundedSemaphore(seats) if seats else None
+            return self.air[draw]
+
+    def ahead(self):
+        """Seats made ready while the others fly: a quarter of them, one at least."""
+        wanted = self.config.get("ahead")
+        return max(1, self.config["slots"] // 4) if wanted is None else wanted
+
+    def flying_now(self):
+        """What flies at this moment by kind and speed, as "drawn-x1:2 undrawn-x4:6"."""
+        count = {}
+        for ident in list(self.aloft):
+            record = self.running.get(ident)
+            if record:
+                kind = f"{'drawn' if record['draw'] else 'undrawn'}-x{record['speed']}"
+                count[kind] = count.get(kind, 0) + 1
+        return " ".join(f"{kind}:{n}" for kind, n in sorted(count.items()))
+
+    def takes_off(self, ident, up):
+        """Note a try starting or ending, and the most that flew beside each."""
+        with self.counting:
+            if up:
+                self.aloft[ident] = 0
+                for other in self.aloft:
+                    self.aloft[other] = max(self.aloft[other], len(self.aloft) - 1)
+                return None
+            return self.aloft.pop(ident, None)
+
     def once(self):
         """One sign of life, and the jobs that come back with it."""
         ended = [i for i, r in self.running.items() if not r["thread"].is_alive()]
@@ -682,43 +917,61 @@ class Worker:
         if waiting and not (self.delivering and self.delivering.is_alive()):
             self.delivering = threading.Thread(target=self.deliver, daemon=True)
             self.delivering.start()
-        if ended and not self.running:      # nothing is being unpacked now
+        if ended and not self.fights():     # nothing of theirs is being unpacked now
             try:
                 self.tidy()
             except OSError as error:
                 self.log(f"could not tidy the cache: {error}")
-        if not self.running and time.time() - self.checked > 3600 * self.config["check_hours"]:
-            self.check()
+        self.check_when_due()
         why = self.paused()
-        drawn = sum(r["draw"] for r in self.running.values())
+        drawn = sum(r["draw"] for r in self.fights())
         if self.config["show"]:     # between fights too: a locked screen takes no more
             keep_screen_on(not on_battery())
-        room = MOST - len(self.running)     # the labs, for both kinds together
+        room = MOST - len(self.fights())    # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
             free_drawn = max(0, min(self.config["drawn"] - drawn, room))
-        free = 0 if why else max(0, min(self.config["slots"] - (len(self.running) - drawn),
+        free = 0 if why else max(0, min(self.config["slots"] + (self.ahead() if self.config["slots"] else 0)
+                                            - (len(self.fights()) - drawn),
                                         room - free_drawn))
         said = {"fields": wire.FIELDS, "free": free,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
+                "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
             if ident in self.running:
                 self.running[ident]["stop"].set()
+        for ident in answer.get("end", []):
+            if ident in self.running and "end" in self.running[ident]:
+                self.running[ident]["end"].set()
         for job in answer["jobs"]:
             try:
+                job = wire.filled(job)
                 wire.check_job(job)
             except ValueError as error:
                 self.log(f"refused a job: {error}")
                 continue
+            if job["runner"] == "campaign":
+                stop, end = threading.Event(), threading.Event()
+                thread = threading.Thread(target=self.fly_campaign, args=(job, stop, end),
+                                          daemon=True)
+                self.running[job["id"]] = {
+                    "thread": thread, "lab": lane.LABS[0], "stop": stop, "end": end,
+                    "draw": False, "speed": 1, "campaign": True,
+                    "marks": (job["programs"][:16], job["tools"][:16])}
+                thread.start()
+                continue
             taken = {r["lab"] for r in self.running.values()}
-            number = next(n for n in range(self.config["first_lab"], 1000) if n not in taken)
+            number = free_seat(self.config["first_lab"], taken)
+            if number is None:
+                self.log(f"{job['id']}: no seat is free; the job's lease will run out")
+                continue
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
             self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
-                                       "draw": job["draw"]}
+                                       "draw": job["draw"], "speed": job["speed"]}
             thread.start()
         return why
 
@@ -728,6 +981,7 @@ class Worker:
         stop = self.path("stop")
         if os.path.exists(stop):
             os.remove(stop)
+        self.campaign_recover()
         wrong, notes = preflight(self.folder, self.config)
         # What does not pass by itself: it asks on, and offers nothing.
         self.unfit = unfit(self.folder)
@@ -738,6 +992,8 @@ class Worker:
         self.log(f"{self.config['name']} asks {self.config['scheduler']}, "
                  f"{self.config['slots']} fights at once")
         said = object()
+        ended = threading.Event()
+        telemetry.Telemetry(self.folder, self.scheduler, self.flying_now, ended).start()
         try:
             while not os.path.exists(stop):
                 try:
@@ -756,10 +1012,11 @@ class Worker:
                     time.sleep(0.5)
         except KeyboardInterrupt:
             pass
+        ended.set()
         for record in self.running.values():
             record["stop"].set()
         for record in self.running.values():
-            record["thread"].join(30)
+            record["thread"].join(lane.GRACE + 60 if record.get("campaign") else 30)
         if self.delivering:
             self.delivering.join(30)
         self.log("stopped")

@@ -27,7 +27,8 @@ SCENE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
-RUNNERS = ("scene", "world")    # tools/stock_controls.py and tools/stock_world.py
+# tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
+RUNNERS = ("scene", "world", "campaign")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
@@ -334,11 +335,68 @@ def place(store, files, folder, shared=lambda rel: False):
             os.chmod(source, 0o444)
             os.link(source, target)
             continue
+        if os.path.exists(target) and sha_file(target) == mark:
+            continue            # it may be running, and cannot be written then
         shutil.copyfile(source, target)
 
 
+def listing(folder, under=""):
+    """(path from folder with /, DirEntry) of every file and folder in it. A directory's
+    listing gives size and time without asking for each file, which is slow on some."""
+    with os.scandir(os.path.join(folder, under)) as entries:
+        for entry in entries:
+            rel = under + entry.name
+            yield rel, entry
+            if entry.is_dir(follow_symlinks=False):
+                yield from listing(folder, rel + "/")
+
+
+def seen(entry):
+    stat = entry.stat(follow_symlinks=False)
+    return [stat.st_size, stat.st_mtime_ns]
+
+
+def snapshot(files, folder, shared):
+    """How the copies of a bundle just put into folder look: {path: [size, time]}."""
+    return {rel: seen(entry) for rel, entry in listing(folder)
+            if rel in files and not shared(rel)}
+
+
+def restore(store, files, folder, made, shared=lambda rel: False):
+    """A folder a fight used, as it was when made: what it added goes, what it changed or
+    removed is put back, what it left alone is left. made: snapshot() of then. Returns the
+    number of files put back or removed, and leaves made as the folder now is. The folder's
+    own notes (files directly in it) are kept."""
+    keep = {rel: files[rel] for rel in files}
+    parents = {rel.rsplit("/", n)[0] for rel in files for n in range(1, rel.count("/") + 1)}
+    there, gone, changed = set(), [], 0
+    for rel, entry in listing(folder):
+        if "/" not in rel and not entry.is_dir(follow_symlinks=False) and rel not in keep:
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            if rel not in parents:
+                gone.append((rel, True))
+        elif rel in keep and (made.get(rel) == seen(entry) if not shared(rel)
+                              else entry.stat().st_size == keep[rel][1]):
+            there.add(rel)
+        elif rel not in keep:
+            gone.append((rel, False))
+    for rel, is_folder in reversed(gone):       # what is inside before the folder
+        path = os.path.join(folder, *rel.split("/"))
+        os.rmdir(path) if is_folder else remove(path)
+        changed += 1
+    back = {rel: one for rel, one in keep.items() if rel not in there}
+    place(store, back, folder, shared)
+    for rel in back:
+        if not shared(rel):
+            stat = os.stat(os.path.join(folder, *rel.split("/")))
+            made[rel] = [stat.st_size, stat.st_mtime_ns]
+    return changed + len(back)
+
+
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
-          "switches", "draw", "tap", "link", "build", "programs", "tools", "game"]
+          "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
+          "session"]
 
 
 def check_link(link):
@@ -381,7 +439,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}}
+            "link": {}, "session": 0}
 
 
 def filled(job):
@@ -404,7 +462,7 @@ def check_job(job):
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
-            "programs": HASH, "tools": HASH, "game": HASH}
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():
@@ -427,7 +485,13 @@ def check_job(job):
         raise ValueError("a job's numbers are out of range")
     if job["speed"] > 1 and (job["draw"] or job["tap"] or job["link"]):
         raise ValueError("a run at speed draws nothing and has no link")
-    if job["runner"] == "world":
+    if not 0 <= job["session"] < 1000000:
+        raise ValueError("a job's numbers are out of range")
+    if job["runner"] == "campaign":
+        if job["scene"] != "campaign" or job["mark"] or job["speed"] != 1 or job["draw"] \
+                or job["tap"] or job["link"]:
+            raise ValueError("not a job for campaign_session.py")
+    elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:
             raise ValueError("not a job for stock_world.py")

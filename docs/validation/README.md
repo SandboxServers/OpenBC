@@ -78,6 +78,39 @@ A recording from before the scripts' digest was kept (`records` 2 and less) is s
 and the verdict says that nothing shows the scripts were the same. It cannot be spread with
 (`--scatter`) a newer one.
 
+## Rules of the original
+
+A check says what to prove. A rule says one thing the original decides, with its
+boundary, that our side has to get right: "a new phaser beam starts only within 700
+units". One function can hold several. Each stream of work writes its own file,
+`rules/<stream>.csv`, and no other, so branches do not collide. Add only rules somebody
+has read in the source; never make rows in bulk from the index.
+
+The first line is `# reference: COMMIT`, the reference the file was last read at.
+
+| Column | What it holds |
+|---|---|
+| `id` | `<stream>-short-name`, never renumbered |
+| `priority` | empty, or `high` |
+| `source` | `Class::Function`, `Class::constant` or a macro's name, more than one with `;` |
+| `digest` | `validation.py digest REF source`, so a change to that text is noticed |
+| `rule` | one sentence with the boundary |
+| `check` | check IDs it belongs to, or empty |
+| `there` | `yes`, `partly`, `no`, or `not-ours` (the client decides it; `note` says what shows that) |
+| `ours` | `file:function`, when there or partly |
+| `decides` | `same`, `differs`, `unread`; empty only for `not-ours` |
+| `proof` | for `same`: a test under tests/ that computes both sides of the boundary, or `compared: ...` |
+| `flown` | `no`, `original`, `ours`, `both` |
+| `runs` | the runs.csv run IDs, or proven checks, that show it |
+| `agrees` | empty, `yes`, `no`, `unclear`: flown on both does not say they matched |
+| `register` | for a difference on purpose, its entry in the register of those; `decides` stays `differs`, so nobody "repairs" it |
+| `note` | |
+
+`check` holds the files to this. `python tools/validation.py stale REF`, where the
+reference folder REF is at hand, lists the rules whose source has changed since their
+digest was taken. STATUS.md counts the rules of each stream and lists the high-priority
+ones that are not there, differ or are unread. None of these counts is a share done.
+
 ## Differences
 
 A difference is told of as what it is now. The column `finding` of checks.csv, with the
