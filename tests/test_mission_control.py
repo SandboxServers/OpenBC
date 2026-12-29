@@ -108,6 +108,9 @@ class Alarms(unittest.TestCase):
             snap['flights']['queues'][0]['where'] = where
             snap['flights']['queues'][0]['jobs'][0].update(elapsed=2000)
             self.assertEqual(any(k.startswith('stuck:') for k in keys(snap)), found, (where, old))
+            self.assertNotIn('nothing-ends', keys(snap))
+            snap['flights']['recent'][0]['end'] = NOW - 1500
+            self.assertEqual('nothing-ends' in keys(snap), found, (where, old))
 
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))
@@ -254,6 +257,17 @@ class Folders(unittest.TestCase):
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
+    def test_a_server_that_lasted_is_told_apart_from_a_lost_game(self):
+        for why, end in (('the hours are up', 'lasted'), ('the server ended with 1; no captain ever flew', 'ended'),
+                         ('20 joins failed one after another', 'nobody'), ('stop is there', 'stopped'),
+                         ('the starbase is gone: the round is over', 'round'), ('something new', None), (None, None)):
+            self.assertEqual(scoreboard.server_end({'ended': why}), end, why)
+        lost = {'counts': {'watcher lost': 2, 'second lost': 1}, 'findings': ['2 x watcher lost', "the client's game left a crash report",
+                                                                              "the dedi's game left a crash report"]}
+        self.assertEqual(scoreboard.games_end(lost), {'lost': 3, 'reports': 1})     # the dedi is the server
+        self.assertEqual(scoreboard.games_end({'counts': {'watcher lost': 0}}), {'lost': 0, 'reports': 0})
+        self.assertIsNone(scoreboard.games_end({}))
+
     def test_how_long_a_flight_took(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
         os.makedirs(d)
@@ -286,6 +300,11 @@ class Folders(unittest.TestCase):
         self.assertEqual(mod(), [True])                     # written to after the end
         with unittest.mock.patch.object(flights, 'read_json', side_effect=AssertionError('read again')):
             self.assertEqual(mod(), [True])
+        import mods
+        for at, files, found in ((3000, mods.STOCK_MARKS, False), (4000, dict(mods.STOCK_MARKS, client_scripts='0123456789ab'), True)):
+            self.write(d, 'run.json', json.dumps(files))    # nobody named it: its game files do
+            os.utime(os.path.join(d, 'run.json'), (at, at))
+            self.assertEqual(mod(), [found])
 
     def test_a_queue_of_this_pc_keeps_the_mark_when_its_flight_is_over(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y')
@@ -1360,6 +1379,7 @@ class Battle(unittest.TestCase):
     def setUp(self):
         self.asked, self.last, self.ended, self.name, self.hits = [], 1000.0, 1, '', None
         self.akiras = (2, 2)                # the connection of each of the two
+        self.mod = ''
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         self.path = os.path.join(self.dir, 'reader.json')
@@ -1369,14 +1389,15 @@ class Battle(unittest.TestCase):
     def ask(self, request, timeout):
         q = request.data.decode()
         self.asked.append(q)
-        ship = [1, 0, 1, 'Galaxy', self.name, 2, 1] + [0.0] * 9
-        akira = [[2, 'Akira', '', 3, conn] + [0.0] * 9 + [80.0] * 8 for conn in self.akiras]
+        ship = [1, 0, 1, 'Galaxy', self.name, 2, 1, 0] + [0.0] * 9
+        akira = [[2, '' if self.mod else 'Akira', '', 3, conn, 3] + [0.0] * 9 + [80.0] * 8 for conn in self.akiras]
         found = (
             ('max(game_time) AS game', [{'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b',
                                          'first': 900.0, 'last': self.last, 'game': 100.0}]),
             ("argMin(n['x'], ts) AS x", [ship + [500.0] + [100.0] * 6 + [50.0],
                                          [1, 5] + ship[2:] + [250.0, 0.0] + [100.0] * 5 + [50.0],
                                          [2, 0] + akira[0], [3, 5] + akira[1]]),
+            ('openbc.modded', [{'run': 'run-1', 'mod': self.mod}] if self.mod else []),
             ('producer_health', [{'run': 'run-1', 'last': self.last, 'ended': self.ended}]),
             ("s['weapon']", self.hits or [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
                              [2.0, 1, 3, 'torpedo', 70.0, 20.0, 50.0, 0, 0, 0, 0, 9]]),
@@ -1406,6 +1427,19 @@ class Battle(unittest.TestCase):
                      '1 of 2 torpedoes', 'worst took 40 ms'):
             self.assertIn(part, said)
 
+    def test_a_modded_ship_is_never_a_stock_one(self):
+        self.mod = 'A Mod 1.0'
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual((d['modded'], [p['classes'] for p in d['players']]), ('A Mod 1.0', [['Galaxy'], ['ship type 3']]))
+        self.assertTrue(d['systems'])
+        shown = battle.public(d)
+        self.assertEqual((shown['modded'], shown['systems']), ('A Mod 1.0', {}))        # the mod's names of parts stay here
+        self.assertEqual(battle.Battles(self.path, self.ask).get('run-1', 0.0)['ships'][1]['class'], 'ship type 3')
+        self.mod = ''
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual((d['modded'], d['players'][1]['classes']), ('', ['Akira']))
+        self.assertTrue(battle.public(d)['systems'])
+
     def test_one_that_is_over_is_asked_for_once_and_a_live_one_again(self):
         b = battle.Battles(self.path, self.ask)
         b.get('run-1')
@@ -1428,19 +1462,19 @@ class Battle(unittest.TestCase):
                 raise urllib.error.HTTPError('http://store.invalid', 404, 'no', {}, None)
             some = 'unmodded' in q
             found = ((battle.RUNS, [{'run': r, 'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b', 'started': 5} for r in ('a', 'b')]),
-                     (battle.MODDED % "'a', 'b'", [{'run': 'b'}]), ('uniqIf(slot', [{'run': r, 'event': 'ship.state', 'n': 9, 'slots': 2} for r in ('a', 'b')]),
+                     (battle.MODDED % "'a', 'b'", [{'run': 'b', 'mod': 'A Mod 1.0'}]), ('uniqIf(slot', [{'run': r, 'event': 'ship.state', 'n': 9, 'slots': 2} for r in ('a', 'b')]),
                      ('uniqExact(run, ship)', [{'n': 3 if some else 5}]), ('sum(ticks)', [{'ticks': 10 if some else 20, 'took': 0, 'worst': 0, 'late': 0}]),
                      ('SELECT event, server', [{'event': 'hit', 'server': 'ours', 'n': 7 if some else 8}][:0 if some and none else 1]))
             return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
         got = battle.look(self.path, ask)
-        self.assertEqual([(r['run'], r['modded']) for r in got['runs']], [('a', False), ('b', True)])
+        self.assertEqual([(r['run'], r['modded']) for r in got['runs']], [('a', ''), ('b', 'A Mod 1.0')])
         self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (3, 10, {'ours': {'hit': 7}}))
         self.assertTrue(any('openbc.event_minute' in q and 'GROUP BY minute' in q for q in asked))      # what comes in is counted whole
         none.append(1)                                                     # a day of nothing but modded flights
         self.assertEqual(battle.look(self.path, ask)['day'], {})
         old.append(1)                                                      # a store from before it could tell
         got = battle.look(self.path, ask)
-        self.assertEqual([r['modded'] for r in got['runs']], [False, False])
+        self.assertEqual([r['modded'] for r in got['runs']], ['', ''])
         self.assertEqual((got['lost_day'], got['ticks']['n'], got['day']), (5, 20, {'ours': {'hit': 8}}))
 
     def test_no_name_from_a_page_gets_into_a_question(self):

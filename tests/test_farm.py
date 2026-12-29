@@ -23,6 +23,7 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "farm"), os.path.join(ROOT, "tools")]
 import bot_fight                # noqa: E402
+import dryrun
 import farm         # noqa: E402
 import renew                    # noqa: E402
 import report       # noqa: E402
@@ -271,7 +272,7 @@ class Round:
     def queue(self):
         return wire.read_json(os.path.join(self.state, "queue.json"), {})
 
-    def until(self, w, test, seconds=30):
+    def until(self, w, test, seconds=90):     # as long as a full processor may need
         end = time.time() + seconds
         while time.time() < end:
             w.once()
@@ -1135,6 +1136,10 @@ def test_drawn_games_are_counted():
         assert r.farm.room("kitchen", {**job, "server": "ours"})[0]          # 3 + 2
         assert not r.farm.room("kitchen", job)[0]                             # 3 + 3
         assert r.farm.room("kitchen", {**job, "draw": False})[0]
+        world = {**job, "runner": "world", "draw": False, "other": "bot"}
+        assert r.farm.drawn_games({"job": world}) == 3                        # stock server
+        assert r.farm.drawn_games({"job": {**world, "server": "ours"}}) == 2
+        assert not r.farm.room("kitchen", world)[0]                           # 3 + 3
 
 
 def test_sped_fights_stay_within_the_judged_number():
@@ -1151,6 +1156,12 @@ def test_sped_fights_stay_within_the_judged_number():
         assert not r.farm.room("kitchen", job)[0]
         assert not r.farm.room("kitchen", {**job, "speed": 1})[0]   # it would crowd them
         assert r.farm.room("kitchen", job, pinned=True)[0]
+        del r.farm.queue["b"]
+        r.farm.queue["c"] = {"state": "leased", "worker": "kitchen",
+                             "job": {**JOB, "runner": "campaign", "draw": False, "speed": 1}}
+        r.farm.queue.pop("a")
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert r.farm.room("kitchen", job)[0], "a campaign session takes none of the judged"
 
 
 def test_modded_jobs_stay_apart():
@@ -1174,6 +1185,118 @@ def test_modded_jobs_stay_apart():
         w = worker.Worker(folder)
         assert w.environment(record["job"])["OPENBC_MOD"] == "bcr-1.2.3"
         assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
+
+
+def test_one_port_check_beside_an_ordinary_fight():
+    """A join or host check is weighed against what flies, fights without a mark too."""
+    with Round() as r:
+        r.join()
+        check = {**JOB, "runner": "check", "mark": "join 2"}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": {**JOB, "mark": ""}}
+        assert r.farm.room("kitchen", check)[0]
+        r.farm.queue["b"] = {"state": "leased", "worker": "kitchen", "job": check}
+        assert not r.farm.room("kitchen", check)[0]
+
+
+def test_a_job_a_rule_fails_on_is_passed_over():
+    """It waits and is said once, with an alarm; the others are handed out."""
+    said = []
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.farm.log = said.append
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        bad = next(iter(r.farm.queue))
+        holds = r.farm.holds
+        r.farm.holds = lambda w, job: [][0] if job["id"] == bad else holds(w, job)
+        for _ in range(2):
+            assert r.farm.next_for("kitchen")["job"]["id"] != bad
+        assert len([x for x in said if "passed over" in x]) == 1
+        r.farm.watch()
+        assert os.path.exists(r.farm.path("ALARM.txt")) and "passed over" in r.farm.alarm
+        r.farm.never = lambda *_: [][0]
+        assert r.farm.status()["jobs"]
+
+
+def test_dry_run():
+    """The dry run hands out the copy's work, leaves the state alone and names failures."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        r.farm.save_queue()
+        r.farm.save_machines()
+        before = wire.read_json(r.farm.path("queue.json"))
+        store = os.path.join(r.state, "store")
+        found = dryrun.look(r.state, store, scheduler)
+        assert not found["errors"] and len(found["picks"]["kitchen"]) == 2, found
+        assert wire.read_json(r.farm.path("queue.json")) == before
+        # asked as of a day later, nothing handed in today counts any more
+        assert not dryrun.look(r.state, store, scheduler, time.time() + 90000)["errors"]
+        room = scheduler.Farm.room
+        scheduler.Farm.room = lambda *_: [][0]
+        try:
+            assert dryrun.look(r.state, store, scheduler)["errors"]
+        finally:
+            scheduler.Farm.room = room
+
+
+def test_roster_names_may_have_capitals():
+    """Players' names are what the check is about, capitals and all; nothing else gets in."""
+    assert wire.CHECK.fullmatch("roster names Rook Rook rook")
+    assert not wire.CHECK.fullmatch("roster names Ro;ok b c")
+    assert not wire.CHECK.fullmatch("Roster")
+
+
+def test_drawn_evidence_flies_quiet():
+    """Marked as evidence, or a renewal's: at most QUIET_BESIDE beside it, both ways."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": True}
+        other = {"state": "leased", "worker": "kitchen", "job": {**JOB, "draw": False}}
+        r.farm.queue.update({"a": dict(other), "b": dict(other)})
+        assert r.farm.room("kitchen", job, evidence=True) == (True, True)
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", job, evidence=True)[0]
+        assert r.farm.room("kitchen", job)[0]
+        assert r.farm.room("kitchen", {**job, "draw": False}, evidence=True)[0]
+        del r.farm.queue["c"]
+        r.farm.queue["b"] = {**other, "job": job, "owner": "renew"}
+        assert r.farm.room("kitchen", other["job"])[0]
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", other["job"])[0]
+
+
+def test_modded_hand_in():
+    """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
+    with Round() as r, tempfile.TemporaryDirectory() as lab:
+        for game in farm.GAMES:
+            os.makedirs(os.path.join(lab, game))
+            for name, text in (("stbc.exe", b"MZ modded"), ("options.cfg", b"a=1\n")):
+                with open(os.path.join(lab, game, name), "wb") as f:
+                    f.write(text)
+        records = [{"job": {**JOB}}]
+        farm.mark_modded(r.state, records, "bcr-1.2.3", lab)
+        assert records[0]["job"]["mod"] == "bcr-1.2.3" and records[0]["job"]["game"] != JOB["game"]
+        assert raises(farm.mark_modded, r.state, records, "bcr-1.2.3", None)
+        assert raises(farm.mark_modded, r.state, records, "No Capitals", lab)
+
+
+def test_tidy_keeps_a_mods_game():
+    """The files of a mod's lab stay named through a tidy, so they are not fetched anew."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        notes = {}
+        for mod, mark in (("", "a" * 64), ("bcr-1.2.3", "b" * 64), ("", "c" * 64)):
+            notes[mark] = w.path("cache", "bundles", mark[:16] + ".json")
+            wire.write_json(notes[mark], {"files": {}})
+            if mark[0] != "c":
+                wire.write_json(os.path.join(w.lab_folder(40, mod), "game.id"), mark)
+        w.tidy()
+        assert [os.path.exists(x) for x in notes.values()] == [True, True, False], notes
 
 
 def test_seat_drive_floor():
@@ -1374,6 +1497,15 @@ def test_renewal_draws_starts():
     assert [x["server"] for x in runs[:4]] == ["ours"] + ["stock"] * 3
     more = renew.wanted({"jobs": [{**job, "scene": "mates", "originals": 12}]}, {"mates"})
     assert sum(x["server"] == "stock" for x in more) == 12
+
+
+def test_renewal_reads_the_plans_marks():
+    """A scene the plan marks "starts" is flown so, and a dry run says so, as a named one."""
+    plan = {"jobs": [{"scene": "mates", "starts": True}, {"scene": "ram"}, {"scene": "arcs"}]}
+    assert renew.marked(plan) == {"mates"}
+    assert renew.marked(plan, {"ram"}) == {"mates", "ram"}
+    job = {"scene": "mates", "fly with": {"helper": "had"}}
+    assert renew.helper_line(job, renew.marked(plan), None).startswith("the built one")
 
 
 def test_dry_run_names_each_helper():

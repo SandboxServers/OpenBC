@@ -19,7 +19,7 @@ bool bc_console_start(void);
 /* Every tick: do what has been typed since. */
 void bc_console_tick(void);
 
-/* One line as typed. False if it could not be done; the answer is printed either way. */
+/* One line as typed. False if it could not be done; the answer is logged either way, at any level. */
 bool bc_console_do(const char *line);
 
 #endif /* OPENBC_SERVER_CONSOLE_H */

@@ -202,19 +202,41 @@ void bc_throw_out(int slot)
     bc_boot_peer(slot, BC_BOOT_BY_HOST);
 }
 
+/* Whether that is how the name can be typed: '_' for a space, '?' for what no
+ * keyboard has. */
+static bool typed_as(const char *name, const char *typed)
+{
+    while (*name && (*name == *typed || (*name == ' ' && *typed == '_') ||
+                     (*typed == '?' && ((u8)*name < 0x20 || (u8)*name > 0x7e)))) {
+        name++;
+        typed++;
+    }
+    return !*name && !*typed;
+}
+
 bool bc_boot_by_name(const char *name)
 {
+    int found = 0, like_it = 0;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         const bc_peer_t *peer = &g_peers.peers[i];
         if (peer->state < PEER_WAITING || peer->state == PEER_REFUSED) continue;
-        const char *a = peer->name, *b = name;
-        while (*a && (*a == *b || (*a == ' ' && *b == '_'))) { a++; b++; }
-        if (*a || *b) continue;
-        LOG_INFO("net", "slot=%d %s thrown out by the owner", i, peer->name);
-        bc_throw_out(i);
-        return true;
+        if (strcmp(peer->name, name) == 0) {        /* no two have the same */
+            found = i;
+            like_it = 1;
+            break;
+        }
+        if (typed_as(peer->name, name)) {
+            found = i;
+            like_it++;
+        }
     }
-    return false;
+    if (like_it > 1)
+        LOG_WARN("net", "\"%s\" may be any of %d players: nobody was thrown out", name,
+                 like_it);
+    if (like_it != 1) return false;
+    LOG_INFO("net", "slot=%d %s thrown out by the owner", found, g_peers.peers[found].name);
+    bc_throw_out(found);
+    return true;
 }
 
 void bc_waiting_tick(u32 now_ms)

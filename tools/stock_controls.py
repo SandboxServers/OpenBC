@@ -388,6 +388,12 @@ def run(a):
         # Inside this PC only, or Windows asks about every new copy. An original
         # server takes one player from each address.
         os.environ["OPENBC_GAME_ADDRESS"] = own
+        # A scene can name the games that are to believe they are on a modem.
+        who = os.path.splitext(os.path.basename(game.frames))[0].rstrip("0123456789")
+        if who.lower() in (x.lower() for x in setup.get("modem", ())):
+            os.environ["OPENBC_GAME_MODEM"] = "1"
+        else:
+            os.environ.pop("OPENBC_GAME_MODEM", None)
         game.doing(f"{a.scene}: starting", server)
         game.together = games
         game.__enter__()
@@ -410,7 +416,7 @@ def run(a):
             start = [os.path.abspath(a.launcher)]
             own = {k: v for k, v in os.environ.items() if k not in
                    ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
-                    "OPENBC_FRAME_LOG")}
+                    "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
@@ -632,7 +638,8 @@ def run(a):
                 booted.__exit__()
                 left.append(booted.crashes())
                 games.remove(booted)
-                answer = "booted" if asked == "done" and out else "not booted"
+                step["list after"] = out[3] if out else None
+                answer = booted_answer(asked, step["list after"], said)
             elif words[0] == "host":        # for the host's pilot, or ours' lab orders
                 if a.server != "ours":
                     answer = dedi.act(" ".join(words[1:]))
@@ -873,9 +880,11 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # What has to be the same in the runs held against each other: what was flown, with what
 # and against which original. NEEDED of it has to be there as well, or two runs that lack
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
-# does not matter here; the original's random seed is not known at all.
+# does not matter here; the original's random seed is not known at all. "game start ms": whether
+# the games' clocks began at values drawn apart or all at the helper's one: with them apart
+# a shield just switched off stops nothing, on the original too (29 Dec, repairs 5).
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture", "mod")
+              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
@@ -885,6 +894,8 @@ def said(run, key):
     """What a run says of one of ALIKE_RUNS or MAY_DIFFER, as it is held against others.
     A link that only taps the packets, [0, 0], adds what no link adds."""
     value = run.get(key)
+    if key == "game start ms":      # each run draws its own values
+        return "drawn apart" if value else "None"
     return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
@@ -919,6 +930,14 @@ def number(s, name):
         if who == name:
             return int(n)
     return None
+
+
+def booted_answer(asked, players, said):
+    """Did the right player leave? The host's order was taken, the one who stays is still
+    listed without the other, and the other's own game was told it was put out."""
+    right = (asked == "done" and players is not None and "Alpha" in players
+             and any("boot reason 4" in line for line in said))
+    return "booted" if right else "not booted"
 
 
 def present(scene, everyone=False):
@@ -1799,9 +1818,9 @@ def step_halts(folder):
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
                 # A game the scene tells to leave has nothing to tell from then on, nor has
-                # one it drops, which is killed and writes no line about it.
-                until = min([ended] + [s["began"] for s in steps
-                                       if s.get("what", "").lower() == f"drop {game}"])
+                # one it drops or the host throws out: they are stopped without such a line.
+                until = min([ended] + [s["began"] for s in steps if s.get("what", "").lower()
+                                       in (f"drop {game}", f"host boot {game}")])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
                         until = min(until, float(row[1]))
@@ -1874,10 +1893,12 @@ def untrusted(about, folder=None):
 
 
 def silent_at_alert_0(about):
-    """Whether a run's games ran on the Windows where the client never tells that its
-    shields went off at alert 0; on every other it sometimes does (original-defects.md).
-    Scenes with an alert order are compared within one kind."""
-    return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
+    """Whether a run's games ran where the client never tells that its shields went off at
+    alert 0: Windows 10 with every game's clock starting at the helper's one value. With the
+    starts drawn apart it told in 24 of 24 runs there, against 23 of 328 (29 Dec); every
+    other Windows sometimes does. Scenes with an alert order are compared within one kind."""
+    return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-") \
+        and not about.get("game start ms")
 
 
 # One run of ours that differs may differ by chance: an original held against the other
@@ -2308,6 +2329,9 @@ def main():
     clashes = scenes.shared_addresses(scenes.SCENES[a.scene][-1])
     if clashes:
         ap.error(f"scene {a.scene}: two on one address: " + "; ".join(sorted(set(clashes))))
+    if a.other == "bot" and any(r["do"].split()[:3] == ["host", "boot", "Beta"]
+                                for r in scenes.SCENES[a.scene][-1]["steps"]):
+        ap.error(f"scene {a.scene} throws out Beta's game: not with --other bot")
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
         if other or a.minimize:

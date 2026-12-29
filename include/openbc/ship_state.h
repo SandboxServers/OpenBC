@@ -5,8 +5,8 @@
 #include "openbc/ship_data.h"
 
 /* Maximum weapon banks/tubes per ship */
-#define BC_MAX_PHASER_BANKS   16
-#define BC_MAX_TORPEDO_TUBES   8
+#define BC_MAX_PHASER_BANKS   96   /* phasers and pulse cannons together */
+#define BC_MAX_TORPEDO_TUBES  32
 
 /* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
  * in the original). */
@@ -203,6 +203,9 @@ void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 d
  * from the ship data, or the next free number where the data has none. Must be called after bc_ship_init(). */
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
+
+/* No system of such a ship has a number further above the ship's own than this. */
+int bc_ship_last_part(const bc_ship_class_t *cls);
 
 /* Serialize ship state into an ObjectCreateTeam ship blob.
  * Returns bytes written, or -1 on error. */

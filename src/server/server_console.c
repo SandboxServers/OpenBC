@@ -1,5 +1,6 @@
 #include "server_console.h"
 
+#include "openbc/log.h"
 #include "openbc/server_door.h"
 #include "openbc/server_state.h"
 
@@ -133,18 +134,26 @@ bool bc_console_do(const char *line)
     if (strcmp(words, "players") == 0) {
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             const bc_peer_t *peer = &g_peers.peers[i];
-            if (peer->state >= PEER_WAITING) printf("player %s\n", peer->name);
+            if (peer->state < PEER_WAITING) continue;
+            char shown[sizeof(peer->name)];         /* as it can be typed back */
+            size_t k = 0;
+            for (; peer->name[k]; k++) {
+                const unsigned char ch = (unsigned char)peer->name[k];
+                shown[k] = (ch < 0x20 || ch > 0x7e) ? '?' : (char)ch;
+            }
+            shown[k] = '\0';
+            while (k && shown[k - 1] == ' ') shown[--k] = '_';   /* seen, and not cut off */
+            bc_log_say("console", "player %s", shown);
         }
     } else if (strncmp(words, "kick ", 5) == 0) {
         const char *name = words + 5;
         while (*name == ' ') name++;
         done = bc_boot_by_name(name);
-        printf(done ? "kicked %s\n" : "nobody here is called %s\n", name);
+        bc_log_say("console", done ? "kicked %s" : "kicked nobody: no one player is called %s", name);
     } else {
         done = false;
-        printf("commands: players, kick NAME\n");
+        bc_log_say("console", "commands: players, kick NAME");
     }
-    fflush(stdout);
     return done;
 }
 
