@@ -37,6 +37,10 @@ void bc_log_dropped(unsigned long *console, unsigned long *file);
 /* Flush and close log file (if open). */
 void bc_log_shutdown(void);
 
+/* A dated line in the log file, whatever the level: a new start, in a file that is
+ * appended to. */
+void bc_log_mark(const char *text);
+
 /* Core log function. Filtered by level threshold set in bc_log_init(). */
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...);
 

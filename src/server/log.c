@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <errno.h>
+#include <time.h>
 #include <stdlib.h>
 
 #ifdef _WIN32
@@ -99,12 +100,23 @@ void bc_log_init(bc_log_level_t level, const char *log_file_path)
     g_start_time = bc_ms_now();
 
     if (log_file_path) {
-        g_log_file = fopen(log_file_path, "w");
+        g_log_file = fopen(log_file_path, "a");     /* what is there stays */
         if (!g_log_file) {
             fprintf(stderr, "Warning: could not open log file: %s (%s)\n",
                     log_file_path, strerror(errno));
         }
     }
+}
+
+void bc_log_mark(const char *text)
+{
+    if (!g_log_file) return;
+    char when[32] = "";
+    const time_t now = time(NULL);
+    const struct tm *tm = localtime(&now);
+    if (tm) strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", tm);
+    fprintf(g_log_file, "==== %s %s ====\n", when, text);
+    fflush(g_log_file);
 }
 
 void bc_log_dropped(unsigned long *console, unsigned long *file)

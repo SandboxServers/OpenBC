@@ -101,6 +101,7 @@ typedef struct {
     /* [gamespy] */
     bool gamespy_enabled;
     bool lan_discovery;
+    bool gamespy_public;        /* false: no master server is told of this one */
     char masters[OBC_CFG_MASTERS_MAX][256];  /* host:port strings */
     int  master_count;
 

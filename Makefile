@@ -148,6 +148,23 @@ $(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OB
 # --- Server binary ---
 server: $(BUILD)/openbc-server$(EXE)
 
+# Which build this is, for --version and the log: the commit and its date, with a + when
+# files differ from it. From git in a checkout (git.exe under WSL, where a worktree of
+# Windows' is unknown to Linux's git); a source archive carries it in build_export.h.
+# make BUILD_ID="..." says it by hand.
+ifneq ($(wildcard .git),)
+BUILD_ID ?= $(shell for g in git git.exe; do id=`$$g log -1 --format="%h %cs" 2>/dev/null` && { c=`$$g status --porcelain -uno 2>/dev/null | head -c1`; echo "$$id$${c:++}"; break; }; done)
+endif
+
+.PHONY: build-id
+$(BUILD)/build_id.h: build-id
+	@mkdir -p $(@D)
+	@echo '#define OBC_BUILD_ID "$(BUILD_ID)"' | cmp -s - $@ || echo '#define OBC_BUILD_ID "$(BUILD_ID)"' > $@
+
+MAIN_OBJS := $(BUILD)/src/server/main.o $(BUILD)/tests/ticks/main.o
+$(MAIN_OBJS): $(BUILD)/build_id.h
+$(MAIN_OBJS): CFLAGS += -I$(BUILD)
+
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(TIMER_LIBS) $(DL_LIBS)

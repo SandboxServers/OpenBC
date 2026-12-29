@@ -22,6 +22,8 @@
 #include "openbc/json_parse.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
+#include "build_export.h"
+#include "build_id.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/combat.h"
@@ -113,6 +115,36 @@ static void posix_signal_handler(int sig)
 
 /* --- Main --- */
 
+/* The commit and its date this was built from. */
+static const char *build_name(void)
+{
+    static const char ours[] = OBC_BUILD_ID, packed[] = OBC_BUILD_EXPORT;
+    if (ours[0]) return ours;
+    return packed[0] != '$' ? packed : "from an unknown commit";
+}
+
+#define SERVER_VERSION "0.1.0"
+
+/* Without what it needs, the server must not stand in any list: it does not start. */
+static void report_missing(bool list, bool data)
+{
+    char here[512] = ".";
+#ifdef _WIN32
+    GetCurrentDirectoryA(sizeof(here), here);
+#else
+    if (!getcwd(here, sizeof(here))) snprintf(here, sizeof(here), ".");
+#endif
+    fprintf(stderr, "openbc-server: not starting.\n");
+    if (data)
+        fprintf(stderr, "  No ship data: looked for data/<version>/manifest.json in %s\n"
+                "  (or give --data <path>)\n", here);
+    if (list)
+        fprintf(stderr, "  No file list: looked for manifests/*.json in %s\n"
+                "  (or give --manifest <path>; --no-checksum runs without file checks)\n",
+                here);
+    fprintf(stderr, "  Start the server from the folder it was unpacked into.\n");
+}
+
 static void usage(const char *prog)
 {
     fprintf(stderr,
@@ -171,6 +203,7 @@ static void usage(const char *prog)
         "  -q                 Shorthand for --log-level quiet\n"
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
+        "  --version          Say which build this is\n"
         "  -h, --help         Show this help\n",
         prog);
 }
@@ -225,6 +258,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--config", true },
     { "-h", false },
     { "--help", false },
+    { "--version", false },
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
@@ -425,6 +459,21 @@ int main(int argc, char **argv)
 
     if (!options_known(argc, argv)) return 1;
 
+    /* Asked before any file is read: a broken server.toml must not be in the way. */
+    for (int i = 1; i < argc; i++) {
+        size_t o = 0;
+        while (o < OPTION_COUNT && strcmp(argv[i], OPTIONS[o].name) != 0) o++;
+        if (o < OPTION_COUNT && OPTIONS[o].value) { i++; continue; }
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            usage(argv[0]);
+            return 0;
+        }
+        if (strcmp(argv[i], "--version") == 0) {
+            printf("OpenBC Server " SERVER_VERSION " (%s)\n", build_name());
+            return 0;
+        }
+    }
+
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
     bool config_asked_for = false;
@@ -610,15 +659,15 @@ int main(int argc, char **argv)
             log_level = LOG_DEBUG;
         } else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             ++i; /* already handled in pre-scan; consume the argument */
-        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-            usage(argv[0]);
-            return 0;
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0 ||
+                   strcmp(argv[i], "--version") == 0) {
+            /* answered above */
         }
     }
 
     /* The command line wins: a master or a LAN port named there switches back on what
      * the file switched off, and --no-master and --no-lan hold whatever else is said. */
-    if (file_no_gamespy && !cli_master_seen) no_master = true;
+    if ((file_no_gamespy || !g_server_cfg.gamespy_public) && !cli_master_seen) no_master = true;
     if (file_no_lan && !cli_lan_port_seen) no_lan = true;
 
     /* Issue #203: configure friendly-fire tracking from config (CLI flags
@@ -681,6 +730,10 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+    char started[128];
+    snprintf(started, sizeof(started), "OpenBC Server " SERVER_VERSION " (%s)", build_name());
+    bc_log_mark(started);               /* at every level: the file is appended to */
+    LOG_INFO("init", "%s", started);
 
     /* The game's own port answers LAN queries too. */
     if (no_lan && port == lan_port) {
@@ -792,11 +845,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (!g_manifest_loaded && !g_no_checksum) {
-        LOG_WARN("init", "No manifest loaded, running in permissive mode");
-        LOG_WARN("init", "  Use --manifest <path> to enable checksum validation");
-        g_no_checksum = true;
-    }
+    const bool no_list = !g_manifest_loaded && !g_no_checksum;
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
         TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
@@ -914,7 +963,14 @@ int main(int argc, char **argv)
 #endif
     }
 
-    if (data_path) {
+    if (no_list || !data_path) {
+        report_missing(no_list, !data_path);
+        bc_log_mark("not starting: no ship data or no file list");
+        bc_log_shutdown();
+        return 1;
+    }
+
+    {
         bool ok = data_is_dir
             ? bc_registry_load_dir(&g_registry, data_path)
             : bc_registry_load(&g_registry, data_path);
@@ -1084,7 +1140,7 @@ int main(int argc, char **argv)
 #endif
 
     /* Startup banner (raw printf, not a log message) */
-    printf("OpenBC Server v0.1.0\n");
+    printf("OpenBC Server " SERVER_VERSION " (%s)\n", build_name());
     printf("Listening on port %u (%d max players)\n", port, g_info.maxplayers);
     printf("Server name: %s | System: %s (%s)\n", name,
            g_info.system, g_info.mapname);

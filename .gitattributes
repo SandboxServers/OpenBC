@@ -7,6 +7,9 @@
 *.bin binary
 *.json text eol=lf
 
+# Says which commit a source archive was made from
+src/server/build_export.h export-subst
+
 # Everybody adds runs at the end: keep the lines of both sides
 docs/validation/runs.csv merge=union
 
