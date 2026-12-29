@@ -150,7 +150,9 @@ alarm; so are a store with room for less than 24 hours, one over its ceiling, an
 On a battle's page, "Seen by" sets what one player saw beside what the server had at the same moment, and says
 whether the server or that player's line was slow just then. Served by `/api/seen?run=RUN&by=SHIP` (`seen.py`).
 
-- Two distances: other ships as the player saw them, and the player's own ship as the server had it.
+- Two distances: other ships as the player saw them, and the player's own ship, from where the
+  pilot had it to where the server had it. The second is no fault: the server's copy follows the pilot's, as in the
+  original, so it grows in turns and on changes of speed. Whether the original's is as large is not measured yet.
 - Only our bots tell what they saw, and only the last word they had. A person's game moves ships on between words.
 - Both sides are set beside each other by the machine's clock, so not where bots and server ran on two machines.
 - Where rows are missing on either side nothing is compared: rows that wait in a file would look like lag.
