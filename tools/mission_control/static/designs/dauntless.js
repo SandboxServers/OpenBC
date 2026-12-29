@@ -7,10 +7,15 @@
 const Dauntless = (() => {
 const ERAS = [['tng', 'TNG', 'The television look: broad, warm and friendly.'], ['contact', 'First Contact', 'The early films, Insurrection included: amber, cream and steel, more closely set.'],
   ['nemesis', 'Nemesis', 'The late film: cool blue, fine lines.']];
-const STATIONS = [['now', 'Overview'], ['battle', 'Battles'], ['progress', 'Progress'], ['log', 'Captain’s log'], ['tests', 'Test lab']];
-const LAB = [['tests', 'Tests'], ['fleet', 'Computers'], ['campaign', 'Long matches'], ['telemetry', 'Data delivery'], ['sessions', 'Work sessions'], ['code', 'Code changes'], ['builds', 'Builds']];
+// Every page has a key of its own. The first four are the bridge; the rest stand in their departments.
+const DECKS = [['', [['now', 'Overview'], ['battle', 'Battles'], ['progress', 'Progress'], ['log', 'Captain’s log']]], ['Science', [['ships', 'Ships'], ['differences', 'Differences']]],
+  ['Test lab', [['tests', 'Tests'], ['fleet', 'Computers'], ['campaign', 'Long matches'], ['telemetry', 'Data delivery']]], ['Engineering', [['sessions', 'Work sessions'], ['code', 'Code changes'], ['builds', 'Builds'], ['events', 'Activity']]]];
+const STATIONS = DECKS.flatMap(d => d[1]);
 // Heading and first words of a page: what it is, for somebody who does not know the project.
 const PAGE = {
+  ships: ['Ships', 'What the ships did in our long matches: how often each flew, what she destroyed and how often she was lost.'],
+  differences: ['Differences', 'Where OpenBC doesn’t do what the original does. Some of it is a fault we’re working on, and some of it is on purpose.'],
+  events: ['Activity', 'Everything that changed lately, newest first, noted by the computer. The story behind it is in the <a href="#log">captain’s log</a>.'],
   tests: ['Test lab', 'Software pilots fly the same situations on OpenBC and on the original game, and we compare what each player could see. A flight is one attempt at one test. A slow one can still be healthy.'],
   fleet: ['Computers running tests', 'Each of these machines can fly several tests at once. A slot is room for one test, not a place for a player.'],
   campaign: ['Long matches', 'Computers fly whole matches for hours, on both servers. That shows whether a server stays up and what goes wrong over time. It does not by itself show that both behave alike.'],
@@ -23,8 +28,7 @@ const PAGE = {
 const FEATURED = ['REPAIR-02', 'CLOAK-08', 'JOIN-10', 'END-16', 'HOST-10', 'POWER-02', 'JOIN-11', 'CLOAK-06'];
 const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* a private window: not kept */ } return null; };
 const isEra = e => ERAS.some(x => x[0] === e);
-const here = v => STATIONS.some(s => s[0] === v) && v !== 'tests' ? v : 'tests';
-const labels = v => LAB.find(l => l[0] === v)?.[1] || VIEWS.find(x => x[0] === v)?.[1] || v;
+const labels = v => STATIONS.find(l => l[0] === v)?.[1] || VIEWS.find(x => x[0] === v)?.[1] || v;
 const seen = {run: null, feature: null, met: !!keep('dauntless.met'), view: null};
 let era = 'tng';
 
@@ -40,14 +44,14 @@ function show(id, chosen) {
   }
   B.look = null; if ($('#battle')) battleLine();      // the canvases read the colours anew
 }
+const key = (id, name, deck) => `<a href="#${id}" data-station="${id}"${deck ? ' class="small"' : ''}><i class="num"></i><b>${esc(name)}</b></a>`;
 function on() {
   const body = document.body; body.classList.add('lc');
   make('div', 'lc-top', `<i></i><i></i><i></i><i></i><p>OpenBC <span>Mission Control</span></p><i class="end"></i>`, e => { e.setAttribute('aria-label', 'OpenBC Mission Control'); $('header').before(e); });
   make('div', 'lc-rail', `<div class="lc-id"><b><span>USS </span>Dauntless</b><small>NCC-71879</small></div>
-    <nav class="lc-nav" aria-label="Stations">${STATIONS.map(([id, name]) => `<a href="#${id}" data-station="${id}"><i class="num"></i><b>${name}</b></a>`).join('')}<button type="button" data-guide><i></i><b>Guide</b></button></nav>
+    <nav class="lc-nav" aria-label="Stations">${DECKS.map(([deck, l], i) => (deck ? `<p class="lc-deck">${deck}</p>` : '') + l.map(([id, name]) => key(id, name, i)).join('')).join('')}<button type="button" class="lc-guide" data-guide><i></i><b>Guide</b></button><button type="button" class="lc-morekey" data-more aria-expanded="false"><b>More</b></button></nav>
     <div class="lc-fill" aria-hidden="true"></div><div class="lc-base" aria-hidden="true"></div>`, e => $('header').after(e));
   make('div', 'lc-eras', `<span>Display</span>${ERAS.map(([id, name]) => `<button type="button" data-era-key="${id}">${name}</button>`).join('')}`, e => { e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Display era'); $('#tools').before(e); });
-  make('button', 'lc-all', 'All views', e => { e.type = 'button'; e.setAttribute('aria-expanded', 'false'); e.setAttribute('aria-controls', 'tabs'); e.onclick = () => e.setAttribute('aria-expanded', body.classList.toggle('lc-tabs')); $('#fresh').after(e); });
   make('footer', 'lc-foot', `<p>A community project, not connected with the owners of Star Trek. <button type="button" class="link" data-guide>What is OpenBC?</button></p><div aria-hidden="true"><i></i><i></i><i></i><i></i><i class="end"></i></div>`, e => body.append(e));
   make('dialog', 'lc-dialog', '', e => { e.id = 'guide'; e.setAttribute('aria-labelledby', 'guidehead'); body.append(e); });
   make('dialog', 'lc-dialog lc-tour', '', e => { e.id = 'tour'; e.setAttribute('aria-labelledby', 'tourhead'); body.append(e); });
@@ -57,7 +61,8 @@ function on() {
   seen.view = view();
 }
 function click(e) {
-  const b = e.target.closest('[data-era-key], [data-guide], [data-tour], [data-shut]'); if (!b) return;
+  const b = e.target.closest('[data-era-key], [data-guide], [data-tour], [data-shut], [data-more]'); if (!b) return;
+  if (b.dataset.more !== undefined) return b.setAttribute('aria-expanded', document.body.classList.toggle('lc-open'));
   if (b.dataset.eraKey) show(b.dataset.eraKey, true);
   else if (b.dataset.guide !== undefined) guide();
   else if (b.dataset.tour !== undefined) tour(+b.dataset.tour);
@@ -66,6 +71,7 @@ function click(e) {
 // A new page is begun at its heading; a step inside the same page leaves the focus alone.
 function moved() {
   const v = view(), other = v !== seen.view || v === 'battle';
+  document.body.classList.remove('lc-open'); $('[data-more]').setAttribute('aria-expanded', 'false');
   if (v !== 'now') { seen.met = true; keep('dauntless.met', '1'); }
   if (other && !document.querySelector('dialog[open]') && document.activeElement?.id !== 'bpick') $('#content').focus({preventScroll: true});
   seen.view = v;
@@ -112,12 +118,12 @@ function intro() {
   }
   if (v === 'progress') return path.length ? `<div class="lc-intro small"><div><h1>${path[2] ? 'One question about the game' : 'Progress'}</h1></div><a class="lc-act calm" href="#progress" data-f="allp"><span aria-hidden="true">←</span> All progress</a></div>`
     : head('Progress', 'We run the same situations on two servers: OpenBC and the original Bridge Commander 1.1, which we call stock. A captain’s decisions should have the same consequences on both.');
-  if (v === 'log') return head('Captain’s log', 'What changed in the project, newest first. A change that is “in the code” is part of OpenBC now. Whether it was tested in a game is told under Progress.');
-  const [title, text] = PAGE[v] || [labels(v), ''];
-  const rest = VIEWS.filter(x => !PAGE[x[0]] && !['now', 'battle', 'progress', 'log'].includes(x[0]));      // views of others, only where there are any
-  return head(esc(title), text) + `<nav class="lc-lab" aria-label="Test lab">${[...LAB, ...rest].map(([id, name]) => `<a href="#${id}" data-f="lab${id}"${v === id ? ' aria-current="page"' : ''}>${esc(name)}</a>`).join('')}</nav>`;
+  if (v === 'log') return logPath() ? `<div class="lc-intro small"><div><h1>Captain’s log</h1></div><a class="lc-act calm" href="#log" data-f="alll"><span aria-hidden="true">←</span> All chapters</a></div>`
+    : head('Captain’s log', 'How we got from an empty dock to here, told from the bridge. Each entry begins with what it means for you as a player.', LOG ? `<a class="lc-act calm" href="#log/${esc(LOG[0].id)}" data-f="logstart">Start at the beginning <span aria-hidden="true">→</span></a>` : '');
+  const [title, text] = PAGE[v] || [esc(labels(v)), ''];
+  return head(title, text);
 }
-const page = v => v === 'now' ? home() : v === 'battle' && !runOf() && S.battles && battleRuns().length ? battleList() : v === 'log' ? log() : v === 'tests' && me.public ? VIEW.tests() + `<div class="lc-after">${needPanel()}</div>` : VIEW[v]();
+const page = v => v === 'now' ? home() : v === 'battle' && !runOf() && S.battles && battleRuns().length ? battleList() : v === 'events' ? activity() : v === 'tests' && me.public ? VIEW.tests() + `<div class="lc-after">${needPanel()}</div>` : VIEW[v]();
 
 const diagram = () => {
   const spokes = Array.from({length: 24}, (_, i) => `<path transform="rotate(${i * 15} 285 150)" d="M285 26V${i % 3 ? 32 : 39}"/>`).join('');
@@ -155,8 +161,8 @@ function story() {
   return `<section class="lc-story"><h2><span>One question</span></h2><h3>${esc(q)}</h3><p>${esc(why)}</p><p><b class="say ${stands(cellOf(c.id))}">${markOf(c.status)} ${esc(PLAIN[c.status] || c.status)}.</b> ${esc(c.summary)}</p>${more(toCheck(c.id), 'Read the comparison')}</section>`;
 }
 function news() {
-  const e = events.find(x => x.kind === 'code' && /merged/.test(x.text)) || events.find(x => x.kind === 'code' || x.kind === 'progress'); if (!e) return '';
-  return `<section class="lc-news"><h2><span>Captain’s log</span></h2>${entry(e)}${more('#log', 'Read the log')}</section>`;
+  theLog(); const e = newestEntries(9).find(x => !x.pr || stateOf(x) === 'merged'); if (!e) return '';
+  return `<section class="lc-news"><h2><span>Captain’s log</span></h2>${logEntry(e, true)}${more('#log/' + e.id, 'Read this entry')}</section>`;
 }
 function home() {
   const wait = me.public && !S.heard ? '<p class="lc-note">Waiting for the first report from the test lab. The guide and the battles already work.</p>' : '';
@@ -170,7 +176,7 @@ function battleList() {
   const item = r => `<li><div><h3>${kind(r)} <span>on ${server(r)}</span></h3><p>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `${esc(day(r.started))} · recorded ${age(r.last)} ago`}${counts(r) ? ' · ' + counts(r) : ''}</p><p class="faint">${esc(r.run)}${r.build ? ` · build ${esc(String(r.build).slice(0, 12))}` : ''}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', r.live ? 'main' : 'calm')}</li>`;
   return `<div class="stack">${panel('', `Live now · ${live.length}`, 'battles', live.length ? `<ul class="lc-list">${live.map(item).join('')}</ul>` : '<p>No battle is live right now. The replays below work at any time.</p>')}${panel('', 'Available replays', 'battles', old.length ? `<ul class="lc-list">${old.map(item).join('')}</ul>` : '<p>No replay is available.</p>')}</div>`;
 }
-/* The log says what a public record says and no more: "merged" is not "tested". */
+/* The activity says what a public record says and no more: "merged" is not "tested". */
 function entry(e) {
   const pr = /^PR #(\d+) (opened|merged|closed)[^:]*: (.+)$/.exec(e.text), n = /^Checks closed: (\d+) to (\d+) of (\d+)$/.exec(e.text);
   const link = pr && repoUrl() ? out(`${repoUrl()}/pull/${pr[1]}`, `Change #${pr[1]}`) : pr ? `Change #${pr[1]}` : '';
@@ -178,7 +184,7 @@ function entry(e) {
     : n ? [`${n[2]} of ${n[3]} questions answered`, +n[2] > +n[1] ? `${plural(n[2] - n[1], 'more question')} answered. Before, it was ${n[1]}.` : `It was ${n[1]} before: an earlier answer is open again and needs more evidence.`] : [e.text, ''];
   return `<article class="lc-entry"><time datetime="${new Date(e.at * 1000).toISOString()}" title="${esc(new Date(e.at * 1000).toLocaleString([], {dateStyle: 'full', timeStyle: 'long'}))}">${clock(e.at)}</time><div><h3>${e.kind === 'broken' ? '▲ ' : e.kind === 'you' ? '◆ ' : e.kind === 'cleared' ? '✓ ' : ''}${esc(head)}</h3>${text || link ? `<p>${text}${link ? ` ${link}` : ''}</p>` : ''}</div></article>`;
 }
-function log() {
+function activity() {
   const days = new Map(), name = t => new Date(t * 1000).toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'}), today = name(now());
   for (const e of events) { const d = name(e.at); days.set(d, [...(days.get(d) || []), e]); }
   return `<div class="stack">${me.public ? '' : signText('the reports of the sessions')}${[...days].map(([d, l]) => `<section><h2><span>${d === today ? 'Today' : esc(d)}</span></h2>${l.map(entry).join('')}</section>`).join('') || '<p class="quiet">Nothing has changed since this page started to remember.</p>'}${more('#progress', 'See what still needs testing')}</div>`;
@@ -188,7 +194,9 @@ function log() {
 function sync() {
   const html = intro(), box = $('#intro');
   if (box.dataset.was !== html) { const t = document.createElement('template'); t.innerHTML = html; morph(box, t.content); box.dataset.was = html; }
-  const v = here(view()), live = liveRuns().length, fly = flying(), say = {battle: live ? `${live} live` : '', progress: S.records ? `${S.records.closed}/${S.records.checks}` : '', tests: fly ? `${fly} flying` : ''};
+  const nav = $('.lc-nav .lc-guide');
+  for (const [id] of VIEWS) if (!document.querySelector(`[data-station="${CSS.escape(id)}"]`)) make('a', 'small', `<i class="num"></i><b>${esc(labels(id))}</b>`, e => { e.href = '#' + id; e.dataset.station = id; nav.before(e); });       // pages of others, where there are any
+  const v = view(), live = liveRuns().length, fly = flying(), say = {battle: live ? `${live} live` : '', progress: S.records ? `${S.records.closed}/${S.records.checks}` : '', tests: fly ? `${fly} flying` : ''};
   document.querySelectorAll('[data-station]').forEach(a => {
     v === a.dataset.station ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     const i = a.firstElementChild, text = say[a.dataset.station] || ''; if (i.textContent !== text) i.textContent = text;

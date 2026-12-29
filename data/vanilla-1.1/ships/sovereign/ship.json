@@ -1,6 +1,7 @@
 {
   "name": "Sovereign",
   "species_id": 5,
+  "data_checksum": 50500,
   "faction": "Federation",
   "hull_hp": 12000.0,
   "radius": 3.9295,

@@ -5,7 +5,7 @@
 [server]
 name = "OpenBC Deathmatch"
 port = 22101                       # Default BC port (0x5655)
-max_players = 8                    # 1-16
+max_players = 8                    # 1-9, one seat is the server's own
 tick_rate = 30                     # Hz
 
 [server.game]

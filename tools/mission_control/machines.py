@@ -3,10 +3,11 @@ load."""
 import glob
 import json
 import os
+import re
 import shutil
 import time
 
-from .flights import number, read_json, read_text
+from .flights import drawn, ended_jobs, next_up, read_json, read_text
 
 
 def counted(live):
@@ -16,6 +17,22 @@ def counted(live):
         if key in out and not isinstance(out[key], (int, float)):
             del out[key]
     return out
+
+
+def refusal(folder):
+    """The last thing the scheduler refused, from the end of its log: when, and the error. None if the
+    last lines tell of none."""
+    try:
+        with open(os.path.join(folder, 'scheduler.log'), 'rb') as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 8000))
+            lines = f.read().decode('utf-8', 'replace').splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        m = re.match(r'(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?:refused|will try again)[^:]*: (.+)', line)
+        if m:
+            return {'at': time.mktime(time.strptime(m[1], '%Y-%m-%d %H:%M:%S')), 'said': m[2][:200]}
+    return None
 
 
 def farm(config):
@@ -28,22 +45,24 @@ def farm(config):
     campaign = read_json(os.path.join(config.farm, 'campaign.json'), {}) or {}
     hosts = campaign.get('hosts') or {}
     jobs = d.get('jobs', [])
+    draws = drawn(config.farm, jobs)
     machines = []
     for name, m in sorted(d.get('machines', {}).items()):
         info = m.get('info') or {}
         mine = [j for j in d.get('jobs', []) if j.get('machine') == name]
-        day = [j for j in mine if (j.get('ended') or 0) > now - 86400 and j.get('runner') != 'campaign']
+        day = [j for j in ended_jobs(mine) if j['ended'] > now - 86400]
         hour = [j for j in day if j['ended'] > now - 3600]
         sessions = [j for j in mine if j.get('runner') == 'campaign']
         live = next((j for j in sessions if j['state'] == 'leased'), None)
         ended = sorted((j for j in sessions if j.get('ended')), key=lambda j: j['ended'])
+        waiting = next_up(mine, info.get('slots'), draws)
         machines.append({
             'name': name, 'heard': m.get('heard', 0), 'cpus': info.get('cpus'),
             'memory_mb': info.get('memory free mb'), 'disk_gb': info.get('disk free gb'),
             'slots': info.get('slots'), 'paused': info.get('paused'),
             'by_hand': m.get('paused by hand'), 'waits': m.get('waits', ''), 'system': info.get('system', ''),
             'uptime_h': info.get('uptime h'),
-            'flying': sum(j['state'] == 'leased' and j.get('runner') != 'campaign' for j in mine),
+            'flying': sum(j['state'] == 'leased' and j.get('runner') != 'campaign' for j in mine) - len(waiting), 'next': len(waiting),
             'done_hour': sum(j['state'] == 'done' for j in hour), 'failed_hour': sum(j['state'] == 'failed' for j in hour),
             'done_day': sum(j['state'] == 'done' for j in day), 'failed_day': sum(j['state'] == 'failed' for j in day),
             'trusted': sorted(k for k, v in (m.get('qualified') or {}).items() if v),
@@ -56,7 +75,7 @@ def farm(config):
     for j in jobs:
         if j.get('state') == 'queued':
             builds[j.get('owner') or '?'] = builds.get(j.get('owner') or '?', 0) + 1
-    return {'written': d.get('written', 0), 'machines': machines, 'queued_by': builds,
+    return {'written': d.get('written', 0), 'machines': machines, 'refused': refusal(config.farm), 'queued_by': builds,
             'queued': sum(j['state'] == 'queued' for j in jobs),
             'campaign_build': (campaign.get('build') or {}).get('name', '')}
 

@@ -152,7 +152,7 @@ static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
         size_t at = 0, len = strlen(text);
         for (int i = 0; i < layer; i++) {
             int cell = z * layer + i;
-            if (cell % 64 == 0) h->points_before[cell / 64] = (u16)n;
+            if (cell % 64 == 0) h->points_before[cell / 64] = (u32)n;
             if (!((h->filled[cell / 8] >> (cell % 8)) & 1)) continue;
             if (at + 3 > len || n >= BC_HULL_MAX_POINTS) return false;
             int across = hex_digit(text[at]), forward = hex_digit(text[at + 1]);
@@ -507,6 +507,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
@@ -654,6 +655,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
     ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));

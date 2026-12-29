@@ -281,6 +281,18 @@ TEST(every_ship_fights_and_says_only_what_a_client_says)
     }
 }
 
+TEST(weapon_words_say_whether_pulses_fire)
+{
+    int w = -1;
+    ASSERT(bot_parse_weapons("all", &w));
+    ASSERT_EQ_INT(w, BOT_PHASERS | BOT_TORPEDOES);
+    ASSERT(bot_parse_weapons("Full", &w));
+    ASSERT_EQ_INT(w, BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES);
+    ASSERT(bot_parse_weapons("none", &w));
+    ASSERT_EQ_INT(w, 0);
+    ASSERT(!bot_parse_weapons("pulses", &w));
+}
+
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
@@ -1494,6 +1506,13 @@ static bool ann_flies(i32 own_id, i32 other_id, f32 dx, f32 dy, f32 speed)
     return true;
 }
 
+/* Put Ann's ship at a place on the X axis, standing still. */
+static bool ann_goes(i32 own_id, i32 other_id, f32 x)
+{
+    const rc_ship_t *other = rc_find_ship(&g_world, other_id);
+    return other && ann_flies(own_id, other_id, x - other->pos[0], -other->pos[1], 0.0f);
+}
+
 /* Fly Ann's ship into the bot from a distance, then stop. The bot sees it coming and reports
  * being hit, which is what hurts it. Ann's own report hurts Ann. */
 static bool ann_rams(i32 own_id, i32 other_id, f32 speed, f32 force)
@@ -1649,8 +1668,10 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         }
     }
     CHECK(dead);
-    /* Ann's wreck must not lie where the bot comes back. */
-    CHECK(ann_flies(ann_ship, bot_ship, -90.0f, 0.0f, 0.0f));
+    /* Ann's wreck must not lie where the bot comes back: it burns for up to 15 s and
+     * is solid all that time. So it goes to a place of the map, not to one measured from
+     * where the bot happened to die. */
+    CHECK(ann_goes(ann_ship, bot_ship, -60.0f));
     pump(4500);
     CHECK(ann_reports_collision(ann_ship, bot_ship, 100000.0f));
 
@@ -2118,4 +2139,5 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_without_engines_drifts_to_a_stop);
     RUN(the_last_torpedo_goes_though_a_volley_is_two);
     RUN(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own);
+    RUN(weapon_words_say_whether_pulses_fire);
 TEST_MAIN_END()

@@ -10,14 +10,15 @@ defaults starts the server with nothing set (no clients, no operator) and watche
 takes, and what it tells the master server of this PC (the original only: ours runs with
 --no-master). ports starts it on a given port, ends it and starts it again at once, and
 starts it with that port taken. states asks the browser and lets a newcomer try while
-the first player chooses a ship, flies, fills the server, at the round's end (a limit of
-one minute), after the restart and when all have left. Everything goes to host.json.
+the first player chooses a ship, flies, fills the server, after the second's respawn, at the
+round's end (--limit minutes), after the restart and when all have left. Everything goes to host.json.
 --compare holds the answers and who got in against each other. Loopback only.
 """
 
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -25,7 +26,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_lab                                            # noqa: E402
-from stock_queries import Listener, ask, master, unnumbered  # noqa: E402
+from stock_queries import QUESTIONS, Listener, ask, master, unnumbered  # noqa: E402
 from stock_world import ROOT, SOVEREIGN, VORCHA, Table      # noqa: E402
 
 DEFAULT_PORT = 22101
@@ -133,6 +134,19 @@ def defaults(host, a):
     found["told the master"] = heard.stop()
 
 
+def answers(port):
+    """Every question of the server browser, each with what came back."""
+    return {name: unnumbered(ask(port, question)) for name, question in QUESTIONS.items()}
+
+
+def alike(answered, restarted):
+    """The answers without what differs for a known reason: the most players (see
+    differences), and after a restart the state of the game (DIFF-04)."""
+    words = r"maxplayers|gamemode" if restarted else r"maxplayers"
+    return {name: [re.sub(rf"\\({words})\\[^\\]*", r"\\\1\\-", a) for a in got]
+            for name, got in (answered.items() if isinstance(answered, dict) else ())}
+
+
 def udp_ports(folder):
     """The UDP ports held by the programs running from this folder."""
     script = ("$ids = (Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('%s', "
@@ -187,6 +201,8 @@ def states(host, a):
 
     def note(state):
         found[state] = fields(status(a.port))
+        if state in ("round over", "restarted"):
+            found[f"{state}: questions"] = answers(a.port)
 
     def newcomer(state):
         """Whether one who comes now gets as far as the choice of a ship or further."""
@@ -224,6 +240,13 @@ def states(host, a):
     found["Beta flies"] = bool(beta.state("flying", 60))
     host.watch(3)
     note("full")
+    seen = len(beta.lines)          # its ship dies and it takes another
+    beta.act("selfdestruct")
+    found["Beta flies again"] = bool(beta.wait(
+        lambda f: f[2] == "state" and f[3].startswith("flying") and f in beta.lines[seen:],
+        60, clock=time.time))
+    host.watch(3)
+    note("respawned")
     newcomer("full")
     ended = alpha.state("round over", max(10.0, flying + 60 * a.limit + 60 - time.time()))
     found["the round ended"] = bool(ended)
@@ -246,13 +269,47 @@ def states(host, a):
     note("all gone")
 
 
-SCENES = {"defaults": defaults, "ports": ports, "states": states}
+def altered(host, a):
+    """One stock ship, and one of which a figure is changed once it flies. The change
+    needs a pilot with the order "alter" (branch work/pilot-next)."""
+    found = host.found
+
+    def client(name, own, copy, ship, at, **orders):
+        return host.start(stock_lab.client(
+            a.lab, host.path(f"{name}.log"), a.launcher, "127.0.0.1", name, copy,
+            ship=ship, at=at, do="hold", team=0, **orders), own)
+
+    if not host.up():
+        raise SystemExit("the server did not start")
+    first, second = a.ships or (VORCHA, SOVEREIGN)
+    alpha = client("Alpha", "127.0.0.1", "client", first, "0 0 0")
+    if not alpha.state("flying", 90):
+        raise SystemExit("Alpha did not fly")
+    change = {"alter": a.alter} if a.alter else {}
+    beta = client("Beta", "127.0.0.2", "client2", second, "0 40 0", **change)
+    found["Beta flies"] = bool(beta.state("flying", 90))
+    host.watch(30)
+    beta.poll()
+    alpha.poll()
+    found["Beta changed"] = next((f[3] for f in beta.lines if f[2] == "altered"), "")
+    found["Beta told"] = [f[3] for f in beta.lines
+                          if f[2] in ("told", "dialog", "link")]
+    found["players after"] = fields(status(a.port)).get("numplayers")
+    found["Alpha told"] = [f[3] for f in alpha.lines if f[2] == "told"][1:]
+
+
+SCENES = {"defaults": defaults, "ports": ports, "states": states, "altered": altered}
 # What the two servers are held to; the rest of a record is for reading.
 HELD = {"defaults": ("answered", "at the start", "at the end"),
+        "altered": ("Beta flies", "Beta changed", "Beta told", "Beta put out",
+                    "players after",
+                    "Alpha told"),
         "ports": ("answered", "answers after it ended",
                   "answered when started again at once", "answered with the port taken"),
         "states": ("empty", "choosing", "flying", "Beta flies", "full",
+                   "Beta flies again", "respawned",
                    "full: a newcomer", "the round ended", "round over",
+                   "round over: questions", "restarted: questions",
                    "round over, one gone", "round over: a newcomer", "restarted",
                    "restarted: a newcomer", "all gone")}
 
@@ -263,6 +320,10 @@ def differences(stock, ours):
     if scene != ours.get("scene") or scene not in HELD:
         return [f"not two runs of one scene: {scene} and {ours.get('scene')}"]
     lines = []
+    if scene == "altered":
+        # A pilot without the order flies two stock ships, alike on both servers.
+        lines += [f"{who}: nothing was changed" for who, run in
+                  (("original", stock), ("ours", ours)) if not run.get("Beta changed")]
     # two silent servers would be alike: a comparison needs that each one answered
     needs = {"defaults": ("answered", "at the start", "at the end"), "ports": ("answered",)}
     for side, run in (("original", stock), ("our", ours)):
@@ -277,7 +338,16 @@ def differences(stock, ours):
         if what.endswith(": a newcomer"):       # the times are never the same
             want, got = ({k: v for k, v in x.items() if k != "seconds"}
                          for x in (want, got))
-        if scene == "states" and isinstance(want, dict) and isinstance(got, dict):
+        if what.endswith(": questions"):
+            # Every question has to be there and answered by something, "not a query"
+            # apart, or two silent servers would be alike.
+            silent = [name for name in QUESTIONS if name != "not a query"
+                      and not (want.get(name) and got.get(name))]
+            if silent:
+                lines.append(f"{what}: no answer on one side to {', '.join(silent)}")
+                continue
+            want, got = (alike(x, what.startswith("restarted")) for x in (want, got))
+        elif scene == "states" and isinstance(want, dict) and isinstance(got, dict):
             # The original's browser reads the most players from a variable of its menus,
             # which the seats set here do not touch.
             want, got = ({k: v for k, v in x.items() if k != "maxplayers"}
@@ -289,7 +359,16 @@ def differences(stock, ours):
 
 def read(folder):
     with open(os.path.join(folder, "host.json"), encoding="utf-8") as f:
-        return json.load(f)
+        found = json.load(f)
+    if found.get("scene") == "altered":
+        # Why the second was put out is in its own log, as the network's state.
+        with open(os.path.join(folder, "Beta.log"), encoding="latin-1") as f:
+            network = [x.rstrip("\n").split("\t")[3] for x in f if "\tnetwork\t" in x]
+        found["Beta put out"] = network[-1] if network else None
+        # Whether the pilot saw the file check going by is a matter of when it looked.
+        found["Beta told"] = [x for x in found.get("Beta told", [])
+                              if not x.startswith("Server found")]
+    return found
 
 
 def main(argv=None):
@@ -306,7 +385,10 @@ def main(argv=None):
     ap.add_argument("--system", type=int, default=3)
     ap.add_argument("--seconds", type=float, default=660,
                     help="how long the defaults scene watches")
-    ap.add_argument("--limit", type=int, default=2, help="minutes of the states round")
+    ap.add_argument("--alter", choices=("shields", "engine", "battery"),
+                    help="what is changed of the second ship (altered)")
+    ap.add_argument("--ships", type=int, nargs=2, help="the two ships' kinds (altered)")
+    ap.add_argument("--limit", type=int, default=3, help="minutes of the states round")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.compare:

@@ -1,4 +1,5 @@
 #include "openbc/server_door.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
@@ -184,8 +185,21 @@ void bc_boot_peer(int slot, u8 reason)
     const u8 boot[2] = { reason, (u8)bc_player_id_of(&g_player_ids, slot) };
     bc_queue_system(slot, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
     bc_flush_peer(slot);
+    bc_let_go_beams(slot);
     g_peers.peers[slot].state = PEER_REFUSED;
     g_peers.peers[slot].state_time = bc_ms_now();
+}
+
+void bc_throw_out(int slot)
+{
+    if (slot < 1 || slot >= BC_MAX_PLAYERS) return;
+    /* The others hear of it too, and take the player off their lists. */
+    const u8 boot[2] = { BC_BOOT_BY_HOST, (u8)bc_player_id_of(&g_player_ids, slot) };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (i != slot && g_peers.peers[i].state >= PEER_WAITING)
+            bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+    }
+    bc_boot_peer(slot, BC_BOOT_BY_HOST);
 }
 
 void bc_waiting_tick(u32 now_ms)

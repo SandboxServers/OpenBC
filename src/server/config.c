@@ -31,11 +31,34 @@ static void str_copy(char *dst, size_t dstsz, const char *src)
     dst[copy_len] = '\0';
 }
 
-static void warn_invalid_i64(const char *field, int64_t value, const char *range_desc)
+/* The file being read, for what is said about it. */
+static const char *g_reading = "server.toml";
+
+/* A number the file may hold: absent leaves *out alone; anything but a whole number
+ * from least to most (or -1 where that means none) refuses the file. */
+static void take_int(obc_server_cfg_t *cfg, const toml_table_t *table,
+                     const char *section, const char *key, int least, int most,
+                     bool or_none, int *out)
 {
-    fprintf(stderr,
-            "config: warning: invalid %s=%lld (expected %s); keeping existing value\n",
-            field, (long long)value, range_desc);
+    bool there = false;
+    for (int i = 0; i < toml_table_len(table) && !there; i++) {
+        int length = 0;
+        const char *name = toml_table_key(table, i, &length);
+        there = name && strcmp(name, key) == 0;
+    }
+    if (!there) return;
+
+    toml_value_t value = toml_table_int(table, key);
+    if (value.ok && ((value.u.i >= least && value.u.i <= most) ||
+                     (or_none && value.u.i == -1))) {
+        *out = (int)value.u.i;
+        return;
+    }
+    fprintf(stderr, "config: %s: [%s].%s", g_reading, section, key);
+    if (value.ok) fprintf(stderr, " = %lld", (long long)value.u.i);
+    fprintf(stderr, " is not allowed: it takes a whole number from %d to %d%s\n",
+            least, most, or_none ? ", or -1 for none" : "");
+    cfg->refused = true;
 }
 
 static void warn_capacity_overflow(const char *field, int value, int max_value)
@@ -54,51 +77,18 @@ static int clamp_with_warning(const char *field, int value, int max_value)
     return value;
 }
 
-static bool parse_i64_for_int(int64_t value, int *out)
-{
-    if (value < INT_MIN || value > INT_MAX) return false;
-    *out = (int)value;
-    return true;
-}
-
-static bool parse_i64_for_int_range(int64_t value, int min_value, int max_value, int *out)
-{
-    if (!parse_i64_for_int(value, out)) return false;
-    if (*out < min_value || *out > max_value) return false;
-    return true;
-}
-
-static bool parse_i64_for_u16_range(int64_t value, uint16_t min_value, uint16_t max_value,
-                                    uint16_t *out)
-{
-    if (value < min_value || value > max_value) return false;
-    *out = (uint16_t)value;
-    return true;
-}
-
 static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     toml_table_t *server = toml_table_table(root, "server");
     if (!server) return;
 
-    toml_value_t value = toml_table_int(server, "port");
-    if (value.ok) {
-        uint16_t parsed_port = 0;
-        if (parse_i64_for_u16_range(value.u.i, 1, 65535, &parsed_port))
-            cfg->port = parsed_port;
-        else
-            warn_invalid_i64("[server].port", value.u.i, "1..65535");
-    }
+    int port = cfg->port;
+    take_int(cfg, server, "server", "port", 1, OBC_PORT_MAX, false, &port);
+    cfg->port = (uint16_t)port;
+    take_int(cfg, server, "server", "max_players", 1, OBC_SEATS_MAX, false,
+             &cfg->max_players);
 
-    value = toml_table_int(server, "max_players");
-    if (value.ok) {
-        int parsed_max_players = 0;
-        if (parse_i64_for_int(value.u.i, &parsed_max_players))
-            cfg->max_players = parsed_max_players;
-        else
-            warn_invalid_i64("[server].max_players", value.u.i, "32-bit signed integer");
-    }
-
+    toml_value_t value;
     value = toml_table_string(server, "name");
     if (value.ok) {
         str_copy(cfg->name, sizeof(cfg->name), value.u.s);
@@ -135,41 +125,13 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
         free(value.u.s);
     }
 
-    value = toml_table_int(game, "system");
-    if (value.ok) {
-        int parsed_system = 0;
-        if (parse_i64_for_int_range(value.u.i, 1, 9, &parsed_system))
-            cfg->system = parsed_system;
-        else
-            warn_invalid_i64("[game].system", value.u.i, "1..9");
-    }
-
-    value = toml_table_int(game, "time_limit");
-    if (value.ok) {
-        int parsed_time_limit = 0;
-        if (parse_i64_for_int(value.u.i, &parsed_time_limit))
-            cfg->time_limit = parsed_time_limit;
-        else
-            warn_invalid_i64("[game].time_limit", value.u.i, "32-bit signed integer");
-    }
-
-    value = toml_table_int(game, "restart_after");
-    if (value.ok) {
-        int parsed_restart_after = 0;
-        if (parse_i64_for_int(value.u.i, &parsed_restart_after))
-            cfg->restart_after = parsed_restart_after;
-        else
-            warn_invalid_i64("[game].restart_after", value.u.i, "32-bit signed integer");
-    }
-
-    value = toml_table_int(game, "frag_limit");
-    if (value.ok) {
-        int parsed_frag_limit = 0;
-        if (parse_i64_for_int(value.u.i, &parsed_frag_limit))
-            cfg->frag_limit = parsed_frag_limit;
-        else
-            warn_invalid_i64("[game].frag_limit", value.u.i, "32-bit signed integer");
-    }
+    take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
+    take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
+             &cfg->time_limit);
+    take_int(cfg, game, "game", "restart_after", 0, OBC_RESTART_MAX, false,
+             &cfg->restart_after);
+    take_int(cfg, game, "game", "frag_limit", 1, OBC_ROUND_LIMIT_MAX, true,
+             &cfg->frag_limit);
 
     value = toml_table_bool(game, "collision_damage");
     if (value.ok) cfg->collision_damage = value.u.b;
@@ -195,23 +157,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (value.ok && !isnan(value.u.d) && !isinf(value.u.d))
         cfg->friendly_fire_warning_points = value.u.d;
 
-    value = toml_table_int(game, "difficulty");
-    if (value.ok) {
-        int parsed_difficulty = 0;
-        if (parse_i64_for_int_range(value.u.i, 0, 2, &parsed_difficulty))
-            cfg->difficulty = parsed_difficulty;
-        else
-            warn_invalid_i64("[game].difficulty", value.u.i, "0..2");
-    }
-
-    value = toml_table_int(game, "respawn_time");
-    if (value.ok) {
-        int parsed_respawn_time = 0;
-        if (parse_i64_for_int_range(value.u.i, 0, 3600, &parsed_respawn_time))
-            cfg->respawn_time = parsed_respawn_time;
-        else
-            warn_invalid_i64("[game].respawn_time", value.u.i, "0..3600");
-    }
+    take_int(cfg, game, "game", "difficulty", 0, 2, false, &cfg->difficulty);
+    take_int(cfg, game, "game", "respawn_time", 0, 3600, false, &cfg->respawn_time);
 
     value = toml_table_string(game, "mode_file");
     if (value.ok) {
@@ -289,14 +236,8 @@ static void process_master_section(toml_table_t *root, obc_server_cfg_t *cfg)
     toml_table_t *master = toml_table_table(root, "master");
     if (!master) return;
 
-    toml_value_t value = toml_table_int(master, "heartbeat_interval");
-    if (!value.ok) return;
-
-    int parsed_interval = 0;
-    if (parse_i64_for_int_range(value.u.i, 10, 3600, &parsed_interval))
-        cfg->heartbeat_interval = parsed_interval;
-    else
-        warn_invalid_i64("[master].heartbeat_interval", value.u.i, "10..3600");
+    take_int(cfg, master, "master", "heartbeat_interval", 10, 3600, false,
+             &cfg->heartbeat_interval);
 }
 
 static void process_module_table(toml_table_t *module, obc_module_cfg_t *out_module)
@@ -479,10 +420,17 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
     if (!path || !cfg) return false;
 
     FILE *fp = fopen(path, "r");
-    if (!fp) return false;  /* Missing file is silently OK */
+    if (!fp) {
+        if (errno == ENOENT) return false;  /* Missing file is silently OK */
+        fprintf(stderr, "config: cannot open '%s': %s\n", path, strerror(errno));
+        cfg->refused = true;
+        return false;
+    }
+    g_reading = path;
 
     if (fseek(fp, 0, SEEK_END) != 0) {
         fprintf(stderr, "config: failed to inspect '%s' (must be a regular file)\n", path);
+        cfg->refused = true;
         fclose(fp);
         return false;
     }
@@ -490,12 +438,14 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
     long file_size = ftell(fp);
     if (file_size < 0) {
         fprintf(stderr, "config: failed to inspect '%s'\n", path);
+        cfg->refused = true;
         fclose(fp);
         return false;
     }
     if (file_size > OBC_CFG_MAX_FILE_BYTES) {
         fprintf(stderr, "config: '%s' too large (%ld bytes, max %ld)\n",
                 path, file_size, OBC_CFG_MAX_FILE_BYTES);
+        cfg->refused = true;
         fclose(fp);
         return false;
     }
@@ -507,12 +457,13 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
 
     if (!root) {
         fprintf(stderr, "config: failed to parse '%s': %s\n", path, errbuf);
+        cfg->refused = true;
         return false;
     }
 
     process_toml(root, cfg);
     toml_free(root);
-    return true;
+    return !cfg->refused;
 }
 
 bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg)
@@ -532,12 +483,14 @@ bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg)
 
     if (!root) {
         fprintf(stderr, "config: failed to parse TOML string: %s\n", errbuf);
+        cfg->refused = true;
         return false;
     }
 
+    g_reading = "server.toml";
     process_toml(root, cfg);
     toml_free(root);
-    return true;
+    return !cfg->refused;
 }
 
 void obc_config_free(obc_server_cfg_t *cfg)

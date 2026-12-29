@@ -72,6 +72,25 @@ class Alarms(unittest.TestCase):
     def test_machine_lost(self):
         self.raised('lost:alpha', lambda s: s['farm']['machines'][0].update(heard=NOW - 600))
 
+    def test_all_machines_silent_at_once_is_one_alarm_of_the_scheduler(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        m['heard'] = NOW - 200
+        snap['farm']['machines'].append(dict(m, name='beta', heard=NOW - 170))
+        snap['farm']['refused'] = {'at': NOW - 5, 'said': "KeyError('runner')"}
+        self.assertEqual(keys(snap), {'handsout'})
+        self.assertIn("KeyError('runner')", next(a for a in alarms.look(snap, NOW))['detail'])
+        self.assertNotIn('KeyError', json.dumps(web.public(dict(snap, alarms=alarms.look(snap, NOW)))))
+        snap['farm']['machines'][1]['heard'] = NOW - 5
+        self.assertEqual(keys(snap), {'lost:alpha'})
+
+    def test_the_schedulers_last_refusal_is_read_from_its_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(machines.refusal(d))
+            with open(os.path.join(d, 'scheduler.log'), 'w') as f:
+                f.write("2026-01-02 03:04:05 refused POST /v1/poll: KeyError('a')\n2026-01-02 03:04:09 j-1 on alpha: done, rc=0\n")
+            self.assertEqual(machines.refusal(d)['said'], "KeyError('a')")
+
     def test_scheduler_stopped_says_that_and_not_that_all_machines_are_gone(self):
         snap = quiet()
         snap['farm']['written'] = NOW - 600
@@ -555,14 +574,100 @@ class Reading(unittest.TestCase):
         t.read()
         self.assertEqual(t.asks, {})
 
-    def test_why_a_seat_is_empty(self):
-        def queue(lanes, *states):
-            return {'lanes': lanes, 'jobs': [{'state': s, 'scene': 'ram'} for s in states]}
-        self.assertEqual(flights.why_empty(7, 7, [], True, []), '')
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [], True, []))
-        self.assertIn('no free lab', flights.why_empty(7, 1, [queue(1, 'run', 'wait')], True, []))
-        self.assertIn('about to start', flights.why_empty(7, 1, [queue(2, 'run', 'wait')], True, []))
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [queue(2, 'wait')], True, ['ram']))
+    def test_a_fight_beyond_the_seats_is_next_and_not_flying(self):
+        jobs = [{'id': str(i), 'state': 'leased', 'runner': 'scene', 'started': 100 - i} for i in range(5)]
+        jobs += [{'id': 'c', 'state': 'leased', 'runner': 'campaign'}, {'id': 'q', 'state': 'queued'}]
+        self.assertEqual(flights.next_up(jobs, 3, {}), {'0', '1'})              # the last that came
+        self.assertEqual(flights.next_up(jobs, 8, {}), set())
+        self.assertEqual(flights.next_up(jobs, 0, {}), set())                   # a machine for drawn fights only
+        self.assertEqual(len(flights.next_up(jobs, 9, {}, 1)), 4)
+
+    def test_a_drawn_fight_takes_no_seat_of_the_others(self):
+        jobs = [{'id': i, 'state': 'leased', 'runner': 'scene', 'started': n} for n, i in enumerate('abcd')]
+        self.assertEqual(flights.next_up(jobs[:2], 1, {'a': False, 'b': True}), set())      # one of each: both fly
+        self.assertEqual(flights.next_up(jobs, 1, {'b': True}), {'c', 'd'})
+        self.assertEqual(flights.next_up(jobs, 1, {'d': True}, 2), {'b', 'c'})
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            for name, what in (('status.json', {'machines': {'alpha': {'info': {'slots': 1}}}, 'jobs': [dict(j, machine='alpha') for j in jobs[:2]]}),
+                               ('queue.json', {'a': {'state': 'leased', 'job': {'draw': False}}, 'b': {'state': 'leased', 'job': {'draw': True}}})):
+                with open(os.path.join(d, name), 'w') as f:
+                    json.dump(what, f)
+            m = machines.farm(c)['machines'][0]
+            self.assertEqual((m['flying'], m['next']), (2, 0))
+
+    def test_what_flies_on_this_pc(self):
+        """The scheduler's worker here holds the shared slots or flies without them, and others fly too."""
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            os.makedirs(os.path.join(d, 'slots'))
+            jobs = [{'id': f'a-{i}', 'name': f'x{i}', 'state': 'leased', 'runner': 'bots' if i > 2 else 'scene', 'scene': 'ram', 'server': 'ours',
+                     'machine': 'this-pc', 'started': i, 'speed': 1} for i in range(5)]
+            for name, what in (('status.json', {'machines': {'this-pc': {'info': {'slots': 2}}}, 'jobs': jobs}),
+                               ('queue.json', {j['id']: dict(j, job={'draw': False}) for j in jobs})):
+                with open(os.path.join(d, name), 'w') as f:
+                    json.dump(what, f)
+            def process(pid, parent, cmd):
+                return {'pid': pid, 'parent': parent, 'name': 'python.exe', 'cmd': cmd, 'since': 1.0}
+            ps = {7: process(7, 1, 'python -B /x/farm.py work --dir /y'), 8: process(8, 7, 'python stock_controls.py --out /y/results/a-0/try1'),
+                  9: process(9, 1, 'python stock_controls.py --scene ram --server ours --out /z/fights-a/byhand')}
+
+            def seen():
+                got = [j for q in flights.Flights(c).look(ps, [])['queues'] for j in q['jobs']]
+                return sorted((j['name'], j['state'], j['kind']) for j in got)
+            bots = [('x3', 'run', 'headless'), ('x4', 'run', 'headless')]
+            self.assertEqual(seen(), [('byhand', 'run', ''), ('x0', 'run', 'headless'), ('x1', 'run', 'headless'), ('x2', 'wait', 'headless')] + bots)
+            for slot, pid in ((0, 9), (20, 7)):
+                with open(os.path.join(d, 'slots', str(slot)), 'w') as f:
+                    f.write(str(pid))
+            self.assertEqual(seen(), [('byhand', 'run', 'drawn'), ('x0', 'run', 'headless'), ('x1', 'wait', 'headless'), ('x2', 'wait', 'headless')] + bots)
+
+    def test_what_the_scheduler_decides_last_is_how_it_flew(self):
+        with tempfile.TemporaryDirectory() as d:
+            def told(state, draw, started, queued=None):
+                with open(os.path.join(d, 'queue.json'), 'w') as f:
+                    json.dump({'a': {'state': queued or state, 'job': {'draw': draw}}}, f)
+                return flights.drawn(d, [{'id': 'a', 'state': state, 'started': started}])['a']
+            self.assertTrue(told('queued', True, None))
+            self.assertTrue(told('leased', True, 5, 'queued'))          # the queue's file is older: not kept
+            self.assertFalse(told('leased', False, 5))
+            self.assertFalse(told('done', True, 5))                     # flown: read no more
+            self.assertTrue(told('leased', True, 9))                    # it flies again
+            told('queued', False, None)
+            flights.KNOWN[d]['at'] -= 60
+            self.assertFalse(told('queued', False, None))
+
+    def test_how_a_fight_was_flown(self):
+        self.assertEqual([flights.kind_of(*x) for x in ((True, 1), (False, None), (False, 4), (None, '4'), (None, 1))],
+                         ['drawn', 'headless', 'accelerated', 'accelerated', ''])
+
+    def test_every_fight_that_ended_is_counted_once(self):
+        """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            now = time.time()
+            job = {'state': 'done', 'runner': 'scene', 'scene': 'ram', 'server': 'ours', 'machine': 'alpha', 'started': now - 200, 'ended': now - 100}
+            jobs = [dict(job, id='a-0', name='x1-ram-ours'), dict(job, id='a-1', name='x2-ram-ours', state='failed'),
+                    dict(job, id='a-2', name='x3-ram-ours', state='failed', note='cancelled'), dict(job, id='a-3', name='long', runner='campaign', rc=0),
+                    dict(job, id='a-4', name='x4-ram-ours', state='leased', ended=None), dict(job, id='a-5', name='x5-ram-ours', state='leased', started=now - 50, ended=None)]
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            for j in jobs[:2] + jobs[4:]:
+                j['speed'] = 1
+            jobs[0]['speed'] = 4
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            with open(os.path.join(d, 'queue.json'), 'w') as f:
+                json.dump({j['id']: dict(j, job={'draw': j['id'] == 'a-1'}, folders=['/t/fights-a/' + j['name'], '/t/fights-a/' + j['name'] + '-r2']) for j in jobs}, f)
+            of = flights.Flights(c)
+            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
+            got = of.look({}, [])
+            self.assertEqual((got['per_hour'][-1], got['on_record']), ([3, 1], 4))        # x2 of another folder is another fight
+            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            self.assertEqual(got['hour_kinds'], {'accelerated': 1, '': 2})      # those by hand have no run.json
+            self.assertEqual([j['kind'] for j in got['queues'][0]['jobs']][1:], ['drawn', 'headless', 'headless', 'headless'])
+            m = machines.farm(c)['machines'][0]
+            self.assertEqual((m['flying'], m['next'], m['done_hour'], m['failed_hour']), (1, 1, 1, 1))
 
     def test_pull_request_waits(self):
         waits, failed = repo.waits_for({'statusCheckRollup': [{'status': 'IN_PROGRESS'},
@@ -1332,12 +1437,42 @@ class Designs(unittest.TestCase):
             self.assertLessEqual(more, names[0])
             self.assertLessEqual({'--lc-a', '--lc-t', '--lc-fg', '--lc-dim', '--lc-off'}, more)
 
+    def test_the_captains_log_can_be_read_by_the_page(self):
+        """Written by hand, so what the page relies on is checked here (static/log.js, readLog)."""
+        text = flights.read_text(os.path.join(web.STATIC, 'captains-log.md'))
+        text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+        chapters = re.split(r'(?m)^# ', text)[1:]
+        names, prs = [], []
+        for chapter in chapters:
+            self.assertRegex(chapter.split('\n')[0], r'^[a-z]+ \| [^|]+ \| [^|]+$')
+            names.append(chapter.split(' | ')[0])
+            entries = re.split(r'(?m)^## ', chapter)[1:]
+            self.assertTrue(entries)
+            for e in entries:
+                head, *lines = [x for x in e.split('\n') if x]
+                m = re.fullmatch(r'(?:pr (\d+) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
+                self.assertTrue(m, head)
+                time.strptime(m[3], '%Y-%m-%dT%H:%MZ')
+                (prs if m[1] else names).append(m[1] or m[2])
+                self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
+                self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
+                self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(len(set(prs)), len(prs))
+        self.assertGreater(len(prs), 90)
+
+    def test_every_page_has_a_key(self):
+        views = re.findall(r"\['(\w+)', '", flights.read_text(os.path.join(web.STATIC, 'app.js')).split('const VIEWS = ')[1].split(';')[0])
+        decks = flights.read_text(os.path.join(self.HERE, 'dauntless.js')).split('const DECKS = ')[1].split('\nconst ')[0]
+        self.assertEqual(sorted(views), sorted(re.findall(r"\['([a-z]+)', '", decks)))
+        self.assertLessEqual(set(views), web.OWN)
+
     def test_the_plain_page_needs_no_design(self):
         """It has to work without this folder: the one name of the design is asked for only where it is there."""
         script = flights.read_text(os.path.join(self.HERE, 'dauntless.js'))
         self.assertRegex(script, r'(?m)^const Dauntless = \(\(\) => \{$')
         self.assertRegex(script, r'(?m)^\}\)\(\);$')
-        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js'):
+        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js', 'log.js'):
             for line in flights.read_text(os.path.join(web.STATIC, name)).split('\n'):
                 if 'Dauntless' in line:
                     self.assertIn("typeof Dauntless !== 'undefined'", line, name)
@@ -1352,6 +1487,27 @@ class Designs(unittest.TestCase):
         said = subprocess.run(['node', '-'], input=script, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
         self.assertIn('&lt;b&gt;x', said)
         self.assertNotIn('<b>', said)
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_this_pc_has_one_row_of_what_flies_here(self):
+        text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const silentFarm = ', 'const kindLines = ')]
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function capPanel(')]
+        script.append("""
+            const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
+            const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
+            const pc = {name: 'this-pc', heard: 999, slots: 10, flying: 2, next: 0, campaign: {}}, far = {...pc, name: 'alpha'};
+            const show = (machines, jobs) => { S = {farm: machines && {written: 999, machines}, flights: {queues: [{jobs}], slots: {drawn: {limit: 7, taken: 0}, undrawn: {limit: 12, taken: 0}}, per_hour: [[0, 0]], hour_kinds: {}, on_record: 0}};
+              console.log([...capPanel().matchAll(/title="([^"]+)">[^<]*<.span>.*?<span class="num dim">([^<]+)<.span><.span>(?:<span class="why dim">([^<]*))?/g)].map(m => m.slice(1).join(' ')).join('; ')); };
+            let S;
+            show([pc], [job('run', 'headless'), job('run', 'headless')]);
+            show([pc], [job('run', 'drawn'), job('wait', 'headless', {note: 'next there'}), job('wait', 'headless')]);
+            show([far], [job('run', 'drawn')]);
+            show([far], []);
+            show(null, []);""")
+        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        self.assertEqual([x.strip() for x in said.strip().split('\n')],
+                         ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19'])
 
     def test_no_added_view_can_take_a_place_of_the_page(self):
         text = flights.read_text(web.__file__)
@@ -1399,6 +1555,7 @@ class Dolls(unittest.TestCase):
     def test_every_level_has_its_words(self):
         top = self.of.outline()
         self.assertEqual(top['done_when'], {'M5': 'Every mode'})
+        self.assertEqual(top['say'], {})
         self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
         self.assertTrue(top['areas']['Death, scoring and next round'])
         self.assertIn('Not yet tested against the original', top['cells'][0][6])
