@@ -636,14 +636,20 @@ class Worker(lane.WorkerLane):
     def setting(self, name, else_):
         return getattr(self, "config", {}).get(name) or else_
 
+    def roots(self):
+        """lab_roots, made absolute: a runner has another working folder than the worker,
+        and a relative one is of the worker's own."""
+        return [os.path.abspath(os.path.join(self.folder, root))
+                for root in self.setting("lab_roots", [])]
+
     def homes(self):
         """The folders labs are in: the worker's own, and those of lab_roots."""
-        return [self.folder, *self.setting("lab_roots", [])]
+        return [self.folder, *self.roots()]
 
     def home(self, number):
         """Where a seat's lab and its fights' files are. A third client's copy is with its
         seat's."""
-        roots = self.setting("lab_roots", [])
+        roots = self.roots()
         return roots[(number % THIRD_SEATS) % len(roots)] if roots else self.folder
 
     def lab_folder(self, number):
