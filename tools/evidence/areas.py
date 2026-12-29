@@ -73,6 +73,11 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'handle_game_message: case .*', 'messages'),
     (r'handle_game_message', SHARED),
     # named by their owners (2026-12-28)
+    (r'is_weapon|names_no_weapon|first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
+     'messages updates ships'),
+    (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
+    (r'bc_handle_packet', 'transport'),
+    (r'bc_handle_connect|bc_handle_peer_disconnect|connect_rate_limited|tell_of_leaver', 'join transport'),
     (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
      r'start_new_round', 'wrecks round ships updates'),
