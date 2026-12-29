@@ -1046,7 +1046,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
-    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name), TEL_S("why", why),
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_DATA("class", cls->name), TEL_S("why", why),
         TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
         TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
@@ -1269,7 +1269,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     }
 
     if (bc_tel_on) {
-        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_S("weapon", weapon),
+        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
             TEL_N("damage", damage), TEL_N("radius", damage_radius),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("local_x", local_hit.x), TEL_N("local_y", local_hit.y),
@@ -1287,7 +1287,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
             if (hp_snap[i] == target->ship.subsystem_hp[i]) continue;
             const bc_subsystem_def_t *part = bc_ship_own_part(target_cls, i);
             TEL("damage.system", target_slot, TEL_OTHER(shooter_slot), TEL_N("index", i),
-                TEL_S("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
+                TEL_DATA("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
                 TEL_N("after", target->ship.subsystem_hp[i]));
         }
     }

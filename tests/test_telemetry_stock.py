@@ -83,9 +83,20 @@ def main():
     by = {r["event"]: r for r in rows}
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
+            f.write("\n".join(log))
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            f.write('{"mod": "A Mod, 1.0"}')
+        modded = list(stock.rows(folder, species))
+    texts = sorted({(r["event"], k, v) for r in modded for k, v in r["s"].items()})
+    keys = next(r["n"] for r in modded if r["event"] == "ship.systems")
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
             f.write("0\t104.000\tpower\t8.0\tAlpha\t100.0\t50.0\t900.0\t400.0\n")
         power = [r for r in stock.rows(folder, species) if r["event"] == "ship.power"]
     done = [
+        check("a modded flight says the mod's name and version, and none of its texts",
+              texts == [("producer.start", "from", "pilot log"), ("producer.start", "mod", "A Mod 1.0")]
+              and "system1" in keys and "Impulse Engines" not in keys),
         check("the flight's record names the scene", rows[0]["scene"] == "controls"),
         check("a power line is told as ours is",
               len(power) == 1 and power[0]["n"]["main"] == 100.0

@@ -478,7 +478,7 @@ static void tell_bank(const bc_ship_state_t *ship, const bc_ship_class_t *cls, i
 
     const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
     TEL("fire.decision", slot, TEL_SHIP(ship->instance), TEL_N("bank", bank),
-        TEL_N("may", !why), TEL_S("why", why ? why : "may"), TEL_S("weapon", ss->name),
+        TEL_N("may", !why), TEL_S("why", why ? why : "may"), TEL_DATA("weapon", ss->name),
         TEL_N("target_x", local.x), TEL_N("target_y", local.y), TEL_N("target_z", local.z),
         TEL_N("range", bc_vec3_dist(local, ss->position)),
         TEL_N("max_range", BC_PHASER_MAX_RANGE),

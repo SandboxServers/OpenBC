@@ -62,6 +62,17 @@ check "a lost tail of one gone silent is counted" 8 "SELECT rows_missing FROM op
 ask "ALTER TABLE openbc.events DELETE WHERE run = 'died' SETTINGS mutations_sync = 1"
 for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'died'"; done
 
+# A modded flight is told apart, and left out of what is compared.
+ask "INSERT INTO openbc.events (ts, run, source, event, proc, seq, s) VALUES
+     (now64(6), 'modded', 'server', 'producer.start', 6, 1, map('mod', 'A Mod 1.0')),
+     (now64(6), 'modded', 'alpha', 'producer.start', 8, 1, map())"
+check "a modded flight says its mod" "A Mod 1.0" "SELECT mod FROM openbc.modded WHERE run = 'modded'"
+check "and is left out whole" 0 "SELECT count() FROM openbc.unmodded_events WHERE run = 'modded'"
+check "also of the sums" 0 "SELECT count() FROM openbc.unmodded_event_minute WHERE run = 'modded'"
+check "a stock flight stays" 40000 "SELECT count() FROM openbc.unmodded_events WHERE run = 'recent'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'modded' SETTINGS mutations_sync = 1"
+for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'modded'"; done
+
 sh cap.sh keep by-hand "a test"
 check "a flight can be kept by hand" 1 "SELECT count() FROM openbc.keep WHERE run = 'by-hand'"
 

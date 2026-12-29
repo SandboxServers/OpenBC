@@ -38,6 +38,8 @@ KINDS = {0x00: "Keepalive", 0x01: "ACK", 0x03: "Connect", 0x04: "Boot", 0x05: "C
          0x06: "Disconnect", 0x32: "Reliable"}
 PASSWORD_AT = 11        # a request to connect ends with the password, which is never told
 CHOSEN = re.compile(r"ship (\d+) chosen")
+# Where modded flights are flown, for one whose record does not say.
+MODDED = re.compile(r"(?:^|[/\\])OBC-wt-modded(?:[/\\]|$)|[/\\]openbc[/\\]modded[/\\]", re.I)
 
 
 def classes():
@@ -128,9 +130,39 @@ def event(field, class_of, ships, waiting, seen):
     return "pilot." + kind, {}, {"text": "\t".join(rest)}
 
 
+def mod_of(folder):
+    """The mod a flight was flown with, "name version" as its record says; "" for none."""
+    try:
+        with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+            said = str(json.load(f).get("mod") or "")
+    except (OSError, ValueError, AttributeError):
+        said = ""
+    if not said and MODDED.search(os.path.abspath(folder)):
+        said = "unnamed"
+    return " ".join(said.replace(",", " ").split())[:80]
+
+
+def unnamed(made, mod):
+    """A modded flight's rows with the mod's name and numbers, and none of its texts: only
+    our own words are left of the strings."""
+    for r in made:
+        ours = ("from", "capture") + (("kind", "name") if r["event"].startswith("msg.") else ())
+        r["s"] = {k: v for k, v in r["s"].items() if k in ours}
+        if r["event"] == "producer.start":
+            r["s"]["mod"] = mod
+        yield r
+
+
 def rows(folder, species=None):
+    """Every row of one flight, without the mod's texts when it was flown with one."""
+    mod = mod_of(folder)
+    if not mod:
+        return log_rows(folder, classes() if species is None else species)
+    return unnamed(log_rows(folder, {}), mod)      # no stock names for a mod's numbers
+
+
+def log_rows(folder, species):
     """Every row of one flight, log by log."""
-    species = species or classes()
     logs = sorted(f for f in os.listdir(folder) if LOG.match(f) and f not in ("sent.log",))
     read = {f[:-4]: list(lines(os.path.join(folder, f))) for f in logs}
     # Whose pilot wrote the host's log tells which server this was.
