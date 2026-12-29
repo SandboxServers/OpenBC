@@ -5,6 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#  include <windows.h>
+#else
+#  include <unistd.h>
+#endif
 
 #define FILE_OUT "telemetry_test.jsonl"
 
@@ -99,10 +104,33 @@ TEST(what_does_not_fit_is_dropped_and_counted)
     remove(FILE_OUT);
 }
 
+/* The sender's own rows are long ones: every line must still be a whole row. */
+TEST(the_heartbeat_is_a_whole_row)
+{
+    ASSERT(start(false, 0));
+    TEL("one", -1, TEL_N("x", 1));
+#ifdef _WIN32
+    Sleep(5600);
+#else
+    usleep(5600000);
+#endif
+    bc_tel_stop(3000);
+    const char *t = read_out(), *beat = strstr(t, "\"event\":\"telemetry.heartbeat\"");
+    ASSERT(beat != NULL);
+    const char *end = strchr(beat, '\n'), *last = strstr(beat, "\"seconds\":");
+    ASSERT(end != NULL && last != NULL && last < end && end[-1] == '}' && end[-2] == '}');
+    for (const char *line = t; *line; line = strchr(line, '\n') + 1) {
+        const char *stop = strchr(line, '\n');
+        ASSERT(stop != NULL && line[0] == '{' && stop[-1] == '}');
+    }
+    remove(FILE_OUT);
+}
+
 TEST_MAIN_BEGIN()
     bc_log_init(LOG_QUIET, NULL);
     RUN(off_until_started);
     RUN(events_are_written_as_rows);
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
+    RUN(the_heartbeat_is_a_whole_row);
 TEST_MAIN_END()

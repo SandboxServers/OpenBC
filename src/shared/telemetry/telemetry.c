@@ -397,7 +397,7 @@ static void puts_(buf_t *b, const char *s) { put(b, s, strlen(s)); }
 
 static void putf(buf_t *b, const char *fmt, ...)
 {
-    char tmp[128];
+    char tmp[1024];     /* the longest the callers make is the heartbeat, some 350 */
     va_list args;
     va_start(args, fmt);
     int n = vsnprintf(tmp, sizeof(tmp), fmt, args);
