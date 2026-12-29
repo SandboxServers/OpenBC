@@ -8,6 +8,7 @@
 #include "bot/bot_client.h"
 #include "bot/bot_ship.h"
 #include "bot/bot_mind.h"
+#include "bot/bot_orders.h"
 #include "openbc/combat.h"
 #include "openbc/opcodes.h"
 #include "bot/world_view.h"
@@ -144,6 +145,59 @@ static said_t a_minute(int ship, u32 seed)
         bot_mind_tick(&mind, &s, &self, &other, 1, 0.05f, hear, &said);
     }
     return said;
+}
+
+/* Two captains close in with volleys ready: what they do, they do for a moment. Only a
+ * torpedo alarm or a shield to save cuts it short. */
+TEST(no_manoeuvre_flips_from_tick_to_tick)
+{
+    ASSERT(load_ships());
+    int quick = 0, passes = 0, runs = 0;
+    for (u32 seed = 1; seed <= 20; seed++) {
+        static bot_ship_t s[2];
+        static bot_mind_t mind[2];
+        said_t said = { 0, 0, 0 };
+        for (int k = 0; k < 2; k++) {
+            const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+            memset(&s[k], 0, sizeof(s[k]));
+            s[k].behavior = BOT_ATTACK;
+            s[k].weapons = BOT_PHASERS | BOT_TORPEDOES;
+            bot_ship_init(&s[k], cls, 3, bc_make_ship_id(k), (u8)k, 0,
+                          (bc_vec3_t){ 0.0f, 30.0f * (f32)k, 0.0f });
+            s[k].torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+            bot_mind_init(&mind[k], seed * 2u + (u32)k, 1.0f);
+        }
+        int count[2] = { 0, 0 };
+        f32 since[2] = { 0.0f, 0.0f };
+        for (int i = 0; i < 2400; i++) {            /* two minutes */
+            for (int k = 0; k < 2; k++) {
+                const bot_ship_t *o = &s[1 - k];
+                bot_contact_t c = { 0 };
+                c.ship.object_id = o->st.object_id;
+                c.ship.cls = o->cls;
+                c.ship.pos = o->st.pos;
+                c.ship.fwd = o->st.fwd;
+                c.ship.up = o->st.up;
+                c.ship.vel = bc_vec3_scale(o->st.fwd, o->st.speed);
+                c.radius = bot_hull_reach(o->cls);
+                c.hull = c.shields = 1.0f;
+                c.enemy = true;
+                bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+                bot_mind_tick(&mind[k], &s[k], &self, &c, 1, 0.05f, hear, &said);
+                if (mind[k].move_count == count[k]) continue;
+                bot_move_t now = mind[k].move;
+                bool urgent = now == MOVE_EVADE || now == MOVE_SHIELD;
+                if (count[k] > 0 && !urgent && (f32)i * 0.05f - since[k] < 1.0f) quick++;
+                passes += now == MOVE_PASS;
+                runs += now == MOVE_RUN;
+                count[k] = mind[k].move_count;
+                since[k] = (f32)i * 0.05f;
+            }
+        }
+    }
+    printf("(runs %d, passes %d, quick %d) ", runs, passes, quick);
+    ASSERT(passes > 20 && runs > 20);
+    ASSERT_EQ_INT(quick, 0);
 }
 
 TEST(a_mind_is_the_same_from_the_same_seed)
@@ -836,6 +890,17 @@ TEST(a_tube_holds_its_ready_torpedoes_and_reloads_each_place)
     const f32 slow[] = { 0.0f, 2.31f, 20.13f, 22.44f };
     expect_shots(slow, 4, &ok);
     ASSERT(ok);
+
+    /* Two shots without power to reload: each place still reloads once it has. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    s->st.power_pct[entry] = 0;
+    shoot(s, &t, 3.0f);
+    ASSERT_EQ_INT(g_shots.count, 2);
+    s->st.power_pct[entry] = 100;
+    s->st.efficiency[entry] = 1.0f;
+    shoot(s, NULL, 12.0f);
+    ASSERT_EQ_INT(s->tube[0].ready, 2);
+    ASSERT_EQ_INT(s->tube[1].ready, 2);
 }
 
 /* A shot takes one of the store, and a tube reloads only while one is left that
@@ -1165,6 +1230,59 @@ TEST(joins_word_for_word_like_a_stock_client)
     bc_net_shutdown();
 }
 
+/* The number after the address in the connect at the head of the next packet. */
+static u32 next_connect_key(bc_socket_t *sock)
+{
+    u8 buf[1024];
+    bc_packet_t pkt;
+    bc_addr_t from;
+    u32 key = 0;
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 2000; Sleep(5)) {
+        int got = bc_socket_recv(sock, &from, buf, sizeof(buf));
+        if (got <= 0) continue;
+        alby_cipher_decrypt(buf, (size_t)got);
+        if (!bc_transport_parse(buf, got, &pkt) || pkt.msg_count < 1 ||
+            pkt.msgs[0].type != BC_TRANSPORT_CONNECT || pkt.msgs[0].payload_len < 11)
+            return 0;
+        memcpy(&key, pkt.msgs[0].payload + 7, 4);
+        return key;
+    }
+    return 0;
+}
+
+TEST(each_connection_has_its_own_number)
+{
+    static bot_client_t bot;
+    bc_socket_t host;
+    bc_addr_t addr;
+    u32 first, again, second;
+
+    ASSERT(bc_net_init());
+    memset(&bot, 0, sizeof(bot));
+    ASSERT(bc_socket_open_at(&host, htonl(0x7F000001), TB_HOST_PORT));
+    snprintf(bot.name, sizeof(bot.name), "Ace");
+    ASSERT(at_server(&addr));
+    addr.port = htons(TB_HOST_PORT);
+
+    ASSERT(bot_client_open(&bot, &addr));
+    first = next_connect_key(&host);
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 1500; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    again = next_connect_key(&host);            /* a resend, the same connection */
+    bot_client_leave(&bot);
+    while (next_connect_key(&host) != 0) { }
+
+    ASSERT(bot_client_open(&bot, &addr));
+    second = next_connect_key(&host);
+    bot_client_leave(&bot);
+    bc_socket_close(&host);
+    bc_net_shutdown();
+
+    ASSERT(first != 0 && second != 0);
+    ASSERT(again == first);
+    ASSERT(second != first);
+}
+
 /* --- A live game --- */
 
 static bc_test_server_t g_srv, g_bot;
@@ -1459,6 +1577,81 @@ cleanup:
     if (failed) { test_fail++; return; }
 }
 
+static int g_told_of_ships;
+
+static void count_new_ships(void *ctx, const u8 *p, int len)
+{
+    (void)ctx;
+    if (len > 0 && p[0] == BC_OP_OBJ_CREATE_TEAM) g_told_of_ships++;
+}
+
+/* As the original: a player who has not said "ready" is told of a new ship at once. */
+TEST(a_new_ship_reaches_a_player_who_is_not_ready)
+{
+    static bot_client_t bot;
+    bc_addr_t addr;
+    bool failed = false;
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    memset(&bot, 0, sizeof(bot));
+    g_srv_up = g_ann_up = false;
+    g_told_of_ships = 0;
+    snprintf(bot.name, sizeof(bot.name), "Slow");
+    bot.game_dir = TB_GAME_DIR;       /* this server checks the test files */
+    bot.hold_ready = true;
+    bot.on_message = count_new_ships;
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(at_server(&addr));
+    CHECK(bot_client_open(&bot, &addr));
+    for (u32 start = bc_ms_now(); !bot.set_up && bc_ms_now() - start < 5000; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    CHECK(bot.set_up);
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 1,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    {
+        static bot_ship_t ship;
+        u8 msg[256];
+        int idx = bc_registry_find_ship_index(&g_reg, 3);
+        memset(&ship, 0, sizeof(ship));
+        bot_ship_init(&ship, bc_registry_get_ship(&g_reg, idx), idx,
+                      bc_make_ship_id(1), 1, 2, (bc_vec3_t){ 15.0f, 0.0f, 0.0f });
+        int len = bot_build_spawn(&ship, "Ann", "Multi1", msg, sizeof(msg));
+        CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
+    }
+    for (u32 start = bc_ms_now(); g_told_of_ships == 0 && bc_ms_now() - start < 3000;
+         Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    CHECK(g_told_of_ships == 1);
+
+    /* "Ready": the ship again. Once more at once: nothing, a limit of ours. And
+     * again later: everything again, as the original answers each "ready". */
+    {
+        const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+        static const u32 wait_ms[] = { 800, 800, 5500 };
+        static const int want[] = { 2, 2, 3 };
+        for (int i = 0; i < 3; i++) {
+            if (i == 2)
+                for (u32 start = bc_ms_now(); bc_ms_now() - start < 4000; Sleep(5))
+                    bot_client_update(&bot, bc_ms_now());
+            CHECK(bot_client_send(&bot, ready, 2, true));
+            for (u32 start = bc_ms_now(); bc_ms_now() - start < (i == 2 ? 1500 : wait_ms[i]);
+                 Sleep(5))
+                bot_client_update(&bot, bc_ms_now());
+            CHECK(g_told_of_ships == want[i]);
+        }
+    }
+
+cleanup:
+    bot_client_leave(&bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
 /* Our own server, checking against the real game's file list. */
 TEST(joins_a_server_that_checks_for_the_original_files)
 {
@@ -1542,6 +1735,153 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
 #undef GOES_FOR
 }
 
+/* Switching the cloak off starts the decloak; its time and the shields' wait after it
+ * still have to pass. */
+TEST(a_cloak_switched_off_runs_to_its_end)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
+    ASSERT(cls != NULL);
+    static bot_ship_t s;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT(bc_cloak_start(&s.st, cls));
+    for (int i = 0; i < 200; i++) bc_cloak_tick(&s.st, 1.0f, 0.05f);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_CLOAKED);
+    ASSERT(bc_cloak_stop(&s.st));               /* as the mind switches it off */
+    s.cloak_on = false;
+
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    said_t said = { 0, 0, 0 };
+    for (int i = 0; i < 200; i++)
+        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(s.st.shield_delay_timer <= 0.0f);
+}
+
+/* A seat's orders are done as the stock pilot does them. */
+TEST(orders_fly_turn_switch_and_fire_as_told)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    s->st.fwd = (bc_vec3_t){ 0, -1, 0 };
+    s->st.up = (bc_vec3_t){ 0, 0, 1 };
+    s->behavior = BOT_IDLE;
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t alpha = { .name = "Alpha" };
+    alpha.ship.object_id = bc_make_ship_id(1);
+    alpha.ship.cls = s->cls;
+    alpha.ship.pos = (bc_vec3_t){ 0, -30, 0 };
+    alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+    alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    said_t said = { 0, 0, 0 };
+#define TOLD(words) bot_orders_do(&o, s, words, &alpha, 1, 3, hear, &said)
+
+    ASSERT(!TOLD("fire primary 1"));            /* nobody selected */
+    ASSERT(!TOLD("turn 10 0 0"));               /* pitch is not done */
+    ASSERT(!TOLD("fly -50"));
+    ASSERT(!TOLD("target Gamma"));
+    ASSERT(!TOLD("dance"));
+    ASSERT(TOLD("fly 50"));
+    ASSERT(TOLD("turn 0 0 50"));
+    for (int i = 0; i < 100; i++) bot_orders_tick(&o, s, &alpha, 1, 0.05f, hear, &said);
+    ASSERT(s->st.speed > 0.49f * s->cls->max_speed &&
+           s->st.speed < 0.51f * s->cls->max_speed);
+    ASSERT(s->st.fwd.x < -0.1f);                /* heading -y, right is -x */
+
+    ASSERT(TOLD("turn 0 0 0") && TOLD("fly 0") && TOLD("face Alpha"));
+    said.count = 0;
+    ASSERT(TOLD("alert 0"));
+    ASSERT_EQ(said.count, 3);                   /* shields, torpedoes, phasers */
+    ASSERT(TOLD("alert 0"));
+    ASSERT_EQ(said.count, 3);                   /* nothing changes, nothing said */
+    ASSERT(TOLD("alert 2"));
+    ASSERT_EQ(said.count, 6);
+    ASSERT(TOLD("power Shield_Generator 0") && TOLD("chat hello") &&
+           TOLD("selfdestruct") && TOLD("target Alpha") && TOLD("aim Impulse_Engines"));
+    ASSERT_EQ(said.count, 9);
+    ASSERT(TOLD("beside Alpha 0 15 0"));
+    ASSERT(s->st.pos.y == -15.0f);
+    ASSERT(TOLD("do hold nearest") && TOLD("do attack Alpha"));
+    bot_orders_new_ship(&o);
+    ASSERT(strcmp(o.doing, "attack") == 0 && strcmp(o.target, "Alpha") == 0);
+    ASSERT(o.throttle == 0.0f);
+#undef TOLD
+}
+
+/* A pod is aimed at like any system, and the shots go to its place. */
+TEST(orders_aim_at_a_pod_or_nacelle)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t alpha = { .name = "Alpha" };
+    alpha.ship.object_id = bc_make_ship_id(1);
+    alpha.ship.cls = s->cls;
+    alpha.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 30.0f));
+    alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+    alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    said_t hull = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "target Alpha", &alpha, 1, 3, hear, &hull));
+    ASSERT(bot_orders_do(&o, s, "aim Star_Warp", &alpha, 1, 3, hear, &hull));
+    ASSERT(s->aim_sub >= 0);
+    ASSERT(bot_orders_do(&o, s, "aim Port_Impulse", &alpha, 1, 3, hear, &hull));
+    int port = s->aim_sub;
+    ASSERT(port >= 0);
+    static bot_ship_t was;
+    was = *s;
+    said_t said[2] = { { 0, 0, 0 }, { 0, 0, 0 } };
+    for (int k = 0; k < 2; k++) {
+        *s = was;
+        s->aim_sub = k ? port : -1;
+        s->weapons = BOT_PHASERS;
+        s->phaser_range = 1000.0f;
+        for (int i = 0; i < 20; i++)
+            bot_ship_fire(s, &alpha.ship, 0.05f, hear, &said[k]);
+    }
+    ASSERT(said[0].count > 0 && said[1].count > 0);
+    ASSERT(said[0].sum != said[1].sum);
+}
+
+/* "nearest" is whoever is nearest now, not when the order came. */
+TEST(orders_go_on_looking_for_the_nearest)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t two[2] = { { .name = "Alpha" }, { .name = "Gamma" } };
+    for (int i = 0; i < 2; i++) {
+        two[i].ship.object_id = bc_make_ship_id(i + 1);
+        two[i].ship.cls = s->cls;
+        two[i].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 30.0f + 30.0f * i, 0, 0 });
+        two[i].ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+        two[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+    }
+    said_t said = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", NULL, 0, 3, hear, &said));
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    two[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 0, 10.0f, 0 });
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
+    bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    bot_orders_new_ship(&o);
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
+}
+
 /* Its time up, a bot says goodbye and is not left to be timed out, and its ship
  * goes with it. */
 TEST(a_bot_leaves_when_its_time_is_up)
@@ -1572,35 +1912,6 @@ cleanup:
     if (g_srv_up) test_server_stop(&g_srv);
     bc_net_shutdown();
     if (failed) { test_fail++; return; }
-}
-
-/* Switching the cloak off starts the decloak; its time and the shields' wait after it
- * still have to pass. */
-TEST(a_cloak_switched_off_runs_to_its_end)
-{
-    ASSERT(load_ships());
-    const bc_ship_class_t *cls = NULL;
-    int idx = 0;
-    for (; idx < g_reg.ship_count && !cls; idx++)
-        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
-    ASSERT(cls != NULL);
-    static bot_ship_t s;
-    memset(&s, 0, sizeof(s));
-    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
-    ASSERT(bc_cloak_start(&s.st, cls));
-    for (int i = 0; i < 200; i++) bc_cloak_tick(&s.st, 1.0f, 0.05f);
-    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_CLOAKED);
-    ASSERT(bc_cloak_stop(&s.st));               /* as the mind switches it off */
-    s.cloak_on = false;
-
-    bot_mind_t mind;
-    bot_mind_init(&mind, 1, 0.0f);
-    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
-    said_t said = { 0, 0, 0 };
-    for (int i = 0; i < 200; i++)
-        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
-    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_DECLOAKED);
-    ASSERT(s.st.shield_delay_timer <= 0.0f);
 }
 
 /* What the review of #234 found: no engines, the last torpedo, a new ship's memory
@@ -1653,6 +1964,7 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
@@ -1682,10 +1994,15 @@ TEST_MAIN_BEGIN()
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);
+    RUN(each_connection_has_its_own_number);
     RUN(joins_a_server_that_checks_for_the_original_files);
+    RUN(a_new_ship_reaches_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(orders_fly_turn_switch_and_fire_as_told);
+    RUN(orders_aim_at_a_pod_or_nacelle);
+    RUN(orders_go_on_looking_for_the_nearest);
     RUN(a_bot_leaves_when_its_time_is_up);
     RUN(a_ship_without_engines_drifts_to_a_stop);
     RUN(the_last_torpedo_goes_though_a_volley_is_two);

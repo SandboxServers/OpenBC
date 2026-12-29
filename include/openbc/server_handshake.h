@@ -20,7 +20,7 @@ void bc_seat_wait_tick(void);
 
 /* Send a joining client the scores and every ship already in the game.
  * Call after MissionInit: the client has nowhere to put them before that. */
-void bc_send_late_join_state(int peer_slot);
+void bc_send_late_join_state(int peer_slot, bool listed);
 
 /* A player has fired: keep with the torpedo of this number what a late joiner is told. */
 void bc_torpedo_launched(int index, int shooter_slot);

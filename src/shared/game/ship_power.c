@@ -21,12 +21,10 @@ static u8 encode_condition(f32 current, f32 max)
 
 static const char *entry_type(const bc_ship_class_t *cls, const bc_ss_entry_t *e)
 {
-    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count)
-        return cls->subsystems[e->hp_index].type;
-    if (e->child_count > 0 && e->child_hp_index[0] >= 0 &&
-        e->child_hp_index[0] < cls->subsystem_count)
-        return cls->subsystems[e->child_hp_index[0]].type;
-    return "";
+    const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
+    if (!part && e->child_count > 0)
+        part = bc_ship_own_part(cls, e->child_hp_index[0]);
+    return part ? part->type : "";
 }
 
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
@@ -431,6 +429,17 @@ static bool part_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cl
     return parts > 0;
 }
 
+/* part_disabled for any slot: engines can have theirs past the listed systems. */
+static bool slot_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          int slot)
+{
+    if (slot < 0 || slot >= BC_MAX_SUBSYSTEMS) return false;
+    if (slot < cls->subsystem_count) return part_disabled(ship, cls, slot);
+    const bc_subsystem_def_t *part = bc_ship_own_part(cls, slot);
+    return part && (ship->subsystem_hp[slot] <= 0.0f ||
+                    ship->subsystem_hp[slot] < part->max_condition * part->disabled_pct);
+}
+
 static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                            const bc_ss_entry_t *e)
 {
@@ -438,9 +447,7 @@ static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *c
         part_disabled(ship, cls, e->hp_index)) return true;
     /* A weapon group has no condition of its own, only its weapons'. */
     for (int c = 0; c < e->child_count; c++) {
-        int slot = e->child_hp_index[c];
-        if (slot < 0 || slot >= cls->subsystem_count ||
-            !part_disabled(ship, cls, slot)) return false;
+        if (!slot_disabled(ship, cls, e->child_hp_index[c])) return false;
     }
     return e->child_count > 0;
 }
@@ -539,12 +546,17 @@ f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls
         if (part_disabled(ship, cls, i)) return 0.0f;
         f32 whole = 0.0f;
         int engines = 0;
-        for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
-            const bc_subsystem_def_t *engine = &cls->subsystems[j];
-            if (engine->parent_idx != i || engine->max_condition <= 0.0f) continue;
-            engines++;
-            if (!part_disabled(ship, cls, j))
-                whole += ship->subsystem_hp[j] / engine->max_condition;
+        for (int k = 0; k < cls->ser_list.count; k++) {
+            const bc_ss_entry_t *e = &cls->ser_list.entries[k];
+            if (e->hp_index != i) continue;
+            for (int c = 0; c < e->child_count; c++) {
+                int j = e->child_hp_index[c];
+                const bc_subsystem_def_t *engine = bc_ship_own_part(cls, j);
+                if (!engine || engine->max_condition <= 0.0f) continue;
+                engines++;
+                if (!slot_disabled(ship, cls, j))
+                    whole += ship->subsystem_hp[j] / engine->max_condition;
+            }
         }
         return bc_ship_power_to(ship, cls, i) *
                (engines > 0 ? whole / (f32)engines : 1.0f);

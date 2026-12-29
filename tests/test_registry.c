@@ -1428,6 +1428,29 @@ TEST(a_part_of_itself_is_refused)
     ASSERT(!loaded);
 }
 
+/* The Galaxy's impulse pods have their places past the listed systems. */
+TEST(engines_with_every_pod_gone_are_off)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int engines = find_subsystem_by_type(cls, "impulse_engine");
+    int entry = find_ser_entry_for_type(cls, "impulse_engine");
+    ASSERT(engines >= 0 && entry >= 0);
+    const bc_ss_entry_t *g = &cls->ser_list.entries[entry];
+    ASSERT_EQ(g->child_count, 3);
+    ASSERT(g->child_hp_index[0] >= cls->subsystem_count);
+
+    ship.subsystem_hp[g->child_hp_index[0]] = 0.0f;
+    f32 two = bc_ship_engine_power(&ship, cls);
+    ASSERT(two > 0.6f && two < 0.7f);
+    for (int c = 1; c < g->child_count; c++) ship.subsystem_hp[g->child_hp_index[c]] = 0.0f;
+    ASSERT(bc_ship_engine_power(&ship, cls) == 0.0f);
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 0.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
@@ -1496,4 +1519,5 @@ TEST_MAIN_BEGIN()
     RUN(disabled_is_below_the_threshold_or_every_part);
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
     RUN(a_part_of_itself_is_refused);
+    RUN(engines_with_every_pod_gone_are_off);
 TEST_MAIN_END()

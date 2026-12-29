@@ -18,6 +18,7 @@ numbers. Loopback only.
 
 import argparse
 import json
+import contextlib
 import os
 import re
 import socket
@@ -138,7 +139,7 @@ class Lobby(Table):
         limits += ["--kill-limit" if a.kills else "--score-limit"]
         self.server = subprocess.Popen(
             [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")), "-p", str(a.port),
-             "--no-master", "--bind", "127.0.0.1", "-n", "My Game",
+             "--no-master", "--bind", "127.0.0.1", "-n", a.game_name or "My Game",
              "--data", os.path.abspath(os.path.join(a.bin, "data", "vanilla-1.1")),
              "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
              "--log-file", self.path("server.log"), "-v", "--system", str(a.system),
@@ -148,6 +149,29 @@ class Lobby(Table):
             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         time.sleep(1)
         return self
+
+
+def name_set(options, name):
+    """The original host's options file with this game name; the file holds two bytes a
+    letter."""
+    changed, n = re.subn(rb"(?m)^(Game Name-)[^\r\n]*", lambda m: m.group(1) +
+                         name.encode("utf-16-le"), options)
+    if n != 1:
+        raise ValueError("the options file does not say the game's name")
+    return changed
+
+
+@contextlib.contextmanager
+def named(lab, name):
+    """The original host of this lab copy under this game name, and as before after."""
+    path = os.path.join(lab, "dedi", "options.cfg")
+    with open(path, "rb") as f:
+        was = f.read()
+    stock_lab.write_whole(path, name_set(was, name))
+    try:
+        yield
+    finally:
+        stock_lab.write_whole(path, was)
 
 
 def scene(lobby, a):
@@ -246,6 +270,7 @@ def main(argv=None):
     ap.add_argument("--frags", type=int, default=-1)
     ap.add_argument("--kills", action="store_true", help="the limit is of kills")
     ap.add_argument("--empty-only", action="store_true")
+    ap.add_argument("--game-name", help="the game's name on either server")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.compare:
@@ -255,7 +280,9 @@ def main(argv=None):
         return 1 if lines or not held else 0
     if not (a.lab and a.launcher and a.server and a.out):
         ap.error("LAB, --launcher, --server and --out are needed to ask")
-    scene(Lobby(a, a.system), a)
+    with (named(a.lab, a.game_name) if a.game_name and a.server == "stock"
+          else contextlib.nullcontext()):
+        scene(Lobby(a, a.system), a)
     return 0
 
 

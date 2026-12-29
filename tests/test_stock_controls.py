@@ -4,7 +4,9 @@ import contextlib
 import copy
 import io
 import json
+import math
 import os
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -21,6 +23,84 @@ world_check.WHOLE = dict.fromkeys(world_check.WHOLE, 4)
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
+
+
+def test_spoiled():
+    """A run something outside it may have hit counts as not flown, at any speed."""
+    assert stock_controls.outside_limit({"speed": None}) is None
+    assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
+
+
+def test_telemetry_is_asked_for_by_a_file():
+    with tempfile.TemporaryDirectory() as folder:
+        a = argparse.Namespace(bin=folder, out=os.path.join(folder, "run7"), build="abc",
+                               scene="controls")
+        ask = stock_controls.telemetry_options
+        assert ask(a, "openbc-server.exe", 0) == []
+        os.makedirs(os.path.join(folder, "data"))
+        with open(os.path.join(folder, "data", "telemetry.on"), "w", encoding="utf-8"):
+            pass
+        first, second = ask(a, "openbc-server.exe", 0), ask(a, "openbc-bot.exe", 1)
+        assert first[:2] == ["--telemetry",
+                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl")]
+        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl"
+        assert first[first.index("--telemetry-run") + 1] == "run7"
+        assert ask(a, "openbc-replay.exe", 0) == []
+
+
+def test_systems():
+    """What steps.json leaves out: each system, as the screen had it when the step was read."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.tsv"), "w", encoding="utf-8") as f:
+            f.write("header\n")
+            for ms, systems in ((1000, "100|100,100"), (2000, "100|40,100"), (9000, "0|0,0")):
+                f.write(f"{ms}\tstock:client\tship\t0x00000001\tBeta\t-\t0\t0\t0\t0\t"
+                        f"100\t100,100,100,100,100,100\t{systems}\t-\n")
+        step = {"ended": 3.0, "beta": None,
+                "alpha": {"ships": {"Beta": {"id": "1", "hull": "*", "shields": ""}}}}
+        stock_controls.with_systems([{"alpha": step["alpha"]}, step], folder)
+        assert step["alpha"]["ships"]["Beta"]["systems"] == [100.0, 40.0, 100.0]
+        found = stock_controls.measured(step, "alpha", "hurt")
+        assert found["Beta's system 1"] == ("system", 40.0, 100.0)
+        assert not stock_controls.measured(step, "alpha", "gear")
+        # A screen without the other ship's settings still has its systems.
+        lacking = {("alpha", "Beta", "gear")}
+        assert stock_controls.known_of(found, "alpha", lacking) == found
+
+
+FAKE_BOT = """
+import os, sys, time
+seen = 0
+while True:
+    with open(sys.argv[1]) as f:
+        lines = f.read().splitlines()
+    for line in lines[seen:]:
+        number, words = line.split(" ", 1)
+        print("chatter")
+        print("order", number, "failed" if words == "fly x" else "done", flush=True)
+        if words == "quit":
+            sys.exit(0)
+    seen = len(lines)
+    time.sleep(0.05)
+"""
+
+
+def test_bot_seat():
+    """What the scene tells Beta's seat reaches a bot, and its answer comes back."""
+    with tempfile.TemporaryDirectory() as top:
+        orders, output = (os.path.join(top, x) for x in ("beta.orders", "bot.out"))
+        open(orders, "w").close()
+        with open(output, "w") as out:
+            process = subprocess.Popen([sys.executable, "-c", FAKE_BOT, orders], stdout=out)
+        seat = stock_controls.BotSeat(process, orders, output)
+        try:
+            assert seat.act("fly 50") == "done"
+            assert seat.act("fly x") == "failed"
+            assert seat.quit() and process.returncode == 0
+            assert seat.act("fly 0", 1) == "no answer"
+        finally:
+            if process.poll() is None:
+                process.kill()
 
 
 def play(name):
@@ -94,7 +174,7 @@ def play(name):
 
 
 def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
-            world=None):
+            world=None, starbase=None):
     """What the comparison says of these runs. Without more of the original's, two more are
     like the first."""
     runs = [original, ours, *(more or [original, original])]
@@ -112,6 +192,10 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                 steps = [{**s, "began": test_world_check.T0 + i * each,
                           "ended": test_world_check.T0 + (i + 1) * each}
                          for i, s in enumerate(steps)]
+            if starbase and starbase(i):        # where Alpha's game says the Starbase is
+                with open(os.path.join(path, "alpha.tsv"), "w", encoding="utf-8") as f:
+                    f.write("1000\tstock:client\tship\t0x3FFFFFFF\tStarbase\t-\t"
+                            + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
             if about:
@@ -124,6 +208,67 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[line])
         return verdict
+
+
+BASES = ([-300.0, -90.0, -240.0], [50.0, 380.0, 60.0], [-190.0, -130.0, -300.0],
+         [-360.0, -110.0, 4.0])
+
+
+def beside(base, moved=True):
+    """A run of starbasecloak with the Starbase there. In the step that puts Alpha beside
+    it, Beta's screen still has Alpha on its way."""
+    steps = play("starbasecloak")
+    at = [a + b for a, b in zip(base, (0.0, -230.0, 0.0))] if moved else [0.0, 0.0, 0.0]
+    for i, step in enumerate(steps):
+        for side in ("alpha", "beta"):
+            if step[side] and "Alpha" in step[side]["ships"]:
+                on_the_way = i == 0 and side == "beta"
+                step[side]["ships"]["Alpha"]["at"] = [x * 0.6 for x in at] if on_the_way else list(at)
+    return steps
+
+
+def astray(steps, by=None, degrees=0.0, sides=("alpha", "beta"), first=2):
+    """The same run with Alpha elsewhere from the Starbase from a step on: moved by so
+    much, or swung round it."""
+    steps = copy.deepcopy(steps)
+    turn = math.radians(degrees)
+    base = [a - b for a, b in zip(steps[1]["alpha"]["ships"]["Alpha"]["at"],
+                                  (0.0, -230.0, 0.0))]
+    for step in steps[first:]:
+        for side in sides:
+            ship = step[side] and step[side]["ships"].get("Alpha")
+            if ship:
+                x, y, z = (a - b for a, b in zip(ship["at"], base))
+                x, y = (x * math.cos(turn) - y * math.sin(turn),
+                        x * math.sin(turn) + y * math.cos(turn))
+                ship["at"] = [a + b for a, b in zip(base, (x, y, z))]
+                ship["at"] = [a + b for a, b in zip(ship["at"], by or (0.0, 0.0, 0.0))]
+    return steps
+
+
+def starbases(results):
+    """Comparisons where the Starbase is elsewhere in every run: (what, got, want)."""
+    place = BASES.__getitem__
+    there = [beside(place(i)) for i in range(4)]        # ours, then three of the original's
+    runs = [there[1], there[0], there[2], there[3]]
+    where = lambda i: place((1, 0, 2, 3)[i])
+    yield ("a ship beside the Starbase is placed from it",
+           compare("starbasecloak", *runs, starbase=where), MATCHED)
+    yield ("one that did not get there still shows",
+           compare("starbasecloak", runs[0], beside(place(0), moved=False), *runs[2:],
+                   starbase=where), DIFFERENT)
+    for what, ours in (("40 units further from it", astray(runs[1], by=(0.0, -40.0, 0.0))),
+                       ("40 units higher", astray(runs[1], by=(0.0, 0.0, 40.0))),
+                       ("20 degrees round it", astray(runs[1], degrees=20.0)),
+                       ("elsewhere on the other screen only",
+                        astray(runs[1], by=(40.0, 0.0, 0.0), sides=("beta",)))):
+        yield (f"beside the Starbase, {what} is still told",
+               compare("starbasecloak", runs[0], ours, *runs[2:], starbase=where), DIFFERENT)
+    yield ("without a record of the Starbase, on every side, nothing matches",
+           compare("starbasecloak", *runs), INCONCLUSIVE)
+    yield ("nor without ours", compare("starbasecloak", *runs,
+                                       starbase=lambda i: None if i == 1 else where(i)),
+           INCONCLUSIVE)
 
 
 def told(name, about):
@@ -227,7 +372,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("no hull damage on ours", "shields", SHIELDS, changed(SHIELDS, ship(hull="*")), (),
      DIFFERENT),
     ("kills 1, 2, 1 against 3", "deaths", kills(1), kills(3), (kills(2), kills(1)),
-     INCONCLUSIVE),
+     DIFFERENT),                    # a value no run of the original showed is a flag
     ("a returning player with another number", "late", LATE,
      changed(LATE, lambda s: s.update(players=s["players"].replace("4:", "3:"))), (),
      DIFFERENT),
@@ -287,7 +432,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("points in a gap of the original's", "deaths", points(1430), points(1560),
      (points(1461), points(1698)), DIFFERENT),
     ("points the original is unsure of", "deaths", points(1430), points(1430),
-     (points(1461), points(1698)), INCONCLUSIVE),
+     (points(1461), points(1698)), MATCHED),
     ("hull a little lower", "shields", SHIELDS, hull(90.5, 90.5, 90.5, 90.5, 90.5), (),
      MATCHED),
     ("95 percent of hull left against 1", "shields", hull(95, 95, 95, 95, 95, 95, 95, 95),
@@ -301,7 +446,7 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("another place on the other screen", "deaths", DEATHS, flips(DEATHS, KILL), (),
      DIFFERENT),
     ("a place the original is unsure of", "deaths", DEATHS, DEATHS,
-     (DEATHS, flips(DEATHS, KILL)), INCONCLUSIVE),
+     (DEATHS, flips(DEATHS, KILL)), MATCHED),
     ("a place no original agrees on", "deaths", *[flips(DEATHS, KILL)] * 2, (),
      INCONCLUSIVE),
     # What the game leaves to chance: whether others hear that a system went off
@@ -321,6 +466,14 @@ CASES = [       # name, scene, original, ours, more of the original's, verdict
     ("a flying ship seen a second earlier", "deaths", flown(KILL, 0), flown(KILL, 9, 1.5), (),
      MATCHED),
     ("a setting only one original has", "shields", SHIELDS, SHIELDS,
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     MATCHED),
+    ("a setting no run of the original has, and they differ", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", gear="ammo=2"), sides=("alpha",)),
+     (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
+     DIFFERENT),
+    ("a setting one original showed once, and they differ", "shields", SHIELDS,
+     changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",)),
      (SHIELDS, changed(SHIELDS, ship("Alpha", gear="ammo=1"), sides=("alpha",))),
      INCONCLUSIVE),
 ]
@@ -525,7 +678,8 @@ def scene_by_itself(name):
     """(name, what a whole run of it is held to be, the steps that may come to nothing on
     both without the comparison noticing; None for a scene judged by its packets alone)."""
     run, steps = play(name), scenes.SCENES[name][0]["steps"]
-    whole = compare(name, run, run)
+    middle = lambda _: (0.0, 0.0, 0.0)      # for the scenes that put a ship beside it
+    whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
     if name == "contribreturns":
@@ -535,7 +689,8 @@ def scene_by_itself(name):
         return name, whole, [
             r["do"] for i, r in enumerate(steps)
             if undone(run, i)[i]["alpha"] != run[i]["alpha"]
-            and compare(name, undone(run, i), undone(run, i), world=lambda _: None) == MATCHED]
+            and compare(name, undone(run, i), undone(run, i), world=lambda _: None,
+                        starbase=middle) == MATCHED]
 
 
 def main():
@@ -549,6 +704,8 @@ def main():
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
         check(name, compare(scene, original, ours, *more), want)
+    for name, got, want in starbases(results):
+        check(name, got, want)
     helped = record()
     said = told("shields", lambda i: {**helped(i), "host_errors": [] if i == 1 else ["boom"]})
     check("a match says that the original's host was helped", "assisted" in said, True)
@@ -563,12 +720,12 @@ def main():
     check("and the groups are counted", "1680 to 1690 (original 2, ours 1)" in said[0], True)
     check("points between the groups",
           compare("deaths", points(1440), points(1560), low[1], *high), DIFFERENT)
-    check("a group seen only once settles nothing",
-          compare("deaths", points(1440), points(1445), low[1], high[0]), INCONCLUSIVE)
+    check("like a run of a group, though the other was seen once",
+          compare("deaths", points(1440), points(1445), low[1], high[0]), MATCHED)
     for step in scenes.SCENES["deaths"][0]["steps"]:
         del step["groups"]
-    check("and without the scene's word, groups are not enough",
-          compare("deaths", points(1440), points(1685), low[1], *high), INCONCLUSIVE)
+    check("and without the scene's word, like one run is like the original",
+          compare("deaths", points(1440), points(1685), low[1], *high), MATCHED)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
     said = []
@@ -749,6 +906,12 @@ def main():
         write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
+
+    test_spoiled()
+    test_telemetry_is_asked_for_by_a_file()
+    test_systems()
+    test_bot_seat()
+    results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
