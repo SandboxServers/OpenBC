@@ -1550,10 +1550,9 @@ int main(int argc, char **argv)
     /* Release Winsock */
     bc_net_shutdown();
 
-#ifdef _WIN32
-    /* Unregister console handler */
-    SetConsoleCtrlHandler(console_handler, FALSE);
-#endif
+    /* The console handler stays: while a window closes it is running, waiting for the
+     * end of this function, and taking it out then does not return until it has given
+     * up, which is when Windows kills the program. */
 
     /* The players are gone; now what is queued gets written. A closing window gives 5 s
      * in all, and the writers share what is left of them. */
