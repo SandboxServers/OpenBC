@@ -641,7 +641,7 @@ We tried a whole row of designs for this bridge. In the end there was only one s
 
 Choose your era at the top of the page: the warm television look, the film look, or the cool blue of the last one. The numbers are the same in all three.
 
-## pr 239 | open | 2026-12-29T08:37Z | Through your eyes
+## pr 239 | merged | 2026-12-29T09:09Z | Through your eyes
 = See a battle as one player saw it, next to what the server knew, and find out why a phaser didn't fire.
 
 "I was nowhere near him!" Every captain has said it. Now we can check. Pick a player in a replay, and the page shows where every ship was for them and where the server had it, and the moments they were furthest apart.
