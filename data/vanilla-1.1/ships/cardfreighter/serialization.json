@@ -51,7 +51,7 @@
     "normal_power": 75,
     "children": [
       {
-        "name": "Warp Drive",
+        "name": "Warp",
         "part": 12,
         "max_condition": 3000.0,
         "position": [
