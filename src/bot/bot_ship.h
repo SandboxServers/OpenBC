@@ -118,6 +118,9 @@ void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);
 bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
                      char whom[34]);
 bool bot_parse_behavior(const char *word, bot_behavior_t *out);
+
+/* "all" (phasers and torpedoes), "full" (pulses too), "phasers", "torpedoes" or "none". */
+bool bot_parse_weapons(const char *word, int *out);
 bool bot_same_word(const char *a, const char *b);      /* but for upper and lower case */
 
 /* A collision as the ship that reports it sees it. */

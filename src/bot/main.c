@@ -829,7 +829,8 @@ static void usage(void)
         "  --behavior LIST      idle, circle, ram, come or attack; one for all, or\n"
         "                       one for each bot (default idle)\n"
         "  --target LIST        Whose ship to go for, by player name\n"
-        "  --weapons LIST       all, phasers, torpedoes or none (default all)\n"
+        "  --weapons LIST       all (phasers and torpedoes), full (pulses too),\n"
+        "                       phasers, torpedoes or none (default all)\n"
         "  --power LIST         Where the power sliders stand, 1-125 percent\n"
         "  --contacts N         Points in a collision report, 1 or 2 (default 1)\n"
         "  --pos X,Y,Z          Where the first bot appears (default 30,0,0), or a\n"
@@ -1034,10 +1035,7 @@ int main(int argc, char **argv)
             return 2;
         }
         pick_name(weapons, i, word, sizeof(word));
-        if (bot_same_word(word, "all")) b->ship.weapons = BOT_PHASERS | BOT_TORPEDOES;
-        else if (bot_same_word(word, "phasers")) b->ship.weapons = BOT_PHASERS;
-        else if (bot_same_word(word, "torpedoes")) b->ship.weapons = BOT_TORPEDOES;
-        else if (!bot_same_word(word, "none")) {
+        if (!bot_parse_weapons(word, &b->ship.weapons)) {
             fprintf(stderr, "openbc-bot: unknown weapons \"%s\"\n", word);
             return 2;
         }

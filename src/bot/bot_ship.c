@@ -465,6 +465,23 @@ bool bot_parse_behavior(const char *word, bot_behavior_t *out)
     return false;
 }
 
+bool bot_parse_weapons(const char *word, int *out)
+{
+    /* "all" stays without the pulses: recorded scenes are flown with it. */
+    static const struct { const char *word; int weapons; } words[] = {
+        { "all", BOT_PHASERS | BOT_TORPEDOES },
+        { "full", BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES },
+        { "phasers", BOT_PHASERS }, { "torpedoes", BOT_TORPEDOES }, { "none", 0 },
+    };
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+        if (bot_same_word(word, words[i].word)) {
+            *out = words[i].weapons;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
                      char whom[34])
 {
