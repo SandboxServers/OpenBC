@@ -1471,6 +1471,15 @@ def test_renewal_draws_starts():
     assert sum(x["server"] == "stock" for x in more) == 12
 
 
+def test_renewal_reads_the_plans_marks():
+    """A scene the plan marks "starts" is flown so, and a dry run says so, as a named one."""
+    plan = {"jobs": [{"scene": "mates", "starts": True}, {"scene": "ram"}, {"scene": "arcs"}]}
+    assert renew.marked(plan) == {"mates"}
+    assert renew.marked(plan, {"ram"}) == {"mates", "ram"}
+    job = {"scene": "mates", "fly with": {"helper": "had"}}
+    assert renew.helper_line(job, renew.marked(plan), None).startswith("the built one")
+
+
 def test_dry_run_names_each_helper():
     """A dry run says which helper a scene flies, and where the farm lacks it."""
     job = {"scene": "ram", "fly with": {"helper": "had"}}
