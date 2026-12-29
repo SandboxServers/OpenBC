@@ -577,6 +577,20 @@ TEST(past_the_first_bank_a_release_goes_through_the_shields)
             ASSERT(ship.subsystem_hp[core] == cls->subsystems[core].max_condition);
         }
     }
+    /* It ends where the beam does: on the hull, if the facing is down or the beam
+     * starts inside the bubble, though the bubble's far side lies further on. */
+    bc_vec3_t core = cls->subsystems[part_named(cls, "Warp Core")].position, hull_at;
+    bc_vec3_t from = { core.x, core.y, -60.0f }, to = { core.x, core.y, 10.0f };
+    ASSERT(bc_hull_trace(cls, from, to, &hull_at));
+    for (int inside = 0; inside < 2; inside++) {
+        bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+        bc_shot_t shot = { from, to, 100.0f, 0.15f, false, true };
+        if (inside) shot.from.z = hull_at.z - 0.2f;
+        else ship.shield_hp[bc_shield_side((bc_vec3_t){ 0.0f, 0.0f, -1.0f })] = 0.0f;
+        ASSERT(!inside || bc_shield_encloses(cls, shot.from));
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT(hits.facing < 0 && bc_vec3_dist(hits.at, hull_at) < 0.01f);
+    }
 }
 
 TEST(shields_are_where_the_original_has_them)

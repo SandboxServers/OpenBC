@@ -64,6 +64,17 @@ class BotProof(unittest.TestCase):
             verdict, lines = self.judge(empty, self.runs("bot", 16))
         self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
 
+    def test_a_spoiled_run_has_no_values(self):
+        about = {"scene": "s", "spoiled": "its game was ended from outside"}
+        with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)):
+            self.assertIsNone(bot_proof.values("anywhere"))
+
+    def test_a_run_outside_its_limit_has_no_values(self):
+        about = {"scene": "s", "speed": 4}
+        with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)), \
+                mock.patch.object(bot_proof.grader, "outside_limit", lambda a: "halted"):
+            self.assertIsNone(bot_proof.values("anywhere"))
+
     def test_one_folder_twice(self):
         client, bot = self.runs("client", 16), self.runs("bot", 16)
         verdict, lines = self.judge(client + client[:1], bot)

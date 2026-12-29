@@ -1,0 +1,372 @@
+"""Which evidence holds for which build: python tests/test_evidence.py"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
+import areas        # noqa: E402
+import atlas        # noqa: E402
+import csource      # noqa: E402
+import history      # noqa: E402
+import recordings   # noqa: E402
+import renew        # noqa: E402
+import scatter      # noqa: E402
+import scenes       # noqa: E402
+import verdicts     # noqa: E402
+import work         # noqa: E402
+
+COMBAT = """#include <math.h>
+#define SHIELD_STEP 2
+typedef struct { int a; } shot_t;
+static int bc_combat_shield_tick(int x) { return x + SHIELD_STEP; }
+void bc_cloak_tick(void) { /* nothing yet */ }
+"""
+DISPATCH = """void bc_handle_payload(int n) { (void)n; }
+"""
+FILES = {"src/shared/game/combat.c": COMBAT,
+         "src/server/server_dispatch.c": DISPATCH,
+         "data/v/ships/sovereign/ship.json": "{}",
+         "data/v/ships/akira/ship.json": "{}"}
+
+
+def git(repo, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True, env=env).stdout
+
+
+def commit(repo, files, message):
+    for path, text in files.items():
+        full = os.path.join(repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        if text is None:
+            os.remove(full)
+        else:
+            with open(full, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", message)
+    return git(repo, "rev-parse", "HEAD").strip()
+
+
+class Records:
+    def __init__(self, checks, runs):
+        self.checks, self.runs, self.closures = checks, runs, {}
+        self.by_case = {c["id"]: [r for r in runs if r["case_id"] == c["id"]] for c in checks}
+
+
+def check(group="Shields", status="Matched"):
+    return {"id": "X-01", "group": group, "milestone": "M3", "status": status, "action": "a", "finding": "",
+            "build": ""}
+
+
+def row(build, ships="Sovereign"):
+    return {"case_id": "X-01", "variant": "v", "status": "Matched", "openbc_build": build, "scene": "",
+            "run_id": "r", "ships": ships, "evidence": ""}
+
+
+def state(repo, base, target, build=None, group="Shields", ships="Sovereign"):
+    with tempfile.TemporaryDirectory() as lab:
+        records = Records([check(group)], [row(base[:9] if build is None else build, ships)])
+        judge = verdicts.Judge(history.Git(repo), records, target, recordings.Recordings([lab]))
+        return judge.all()[0]
+
+
+def case_reading():
+    """What a change is."""
+    def funcs(text):
+        return {n: b for k, n, b in csource.items(text) if k == "func"}
+    assert funcs(COMBAT) == funcs(COMBAT.replace("/* nothing yet */", "// later\n\n").replace("return x", "return  x"))
+    assert funcs(COMBAT) != funcs(COMBAT.replace("x + SHIELD_STEP", "x - SHIELD_STEP"))
+    kinds = {n: k for k, n, _ in csource.items(COMBAT)}
+    assert kinds["SHIELD_STEP"] == "macro" and kinds["shot_t"] == "type", kinds
+    assert ("decl", "table") in [(k, n) for k, n, _ in csource.items("static const int table[] = { 1, 2 };")]
+
+
+def case_dispatcher():
+    """A long switch is judged case by case."""
+    text = """void handle_game_message(int n) { int k = n; switch (n) { case CHAT: k++; break;
+    case A: case B: { if (n) { switch (k) { case 1: break; } } break; } default: break; } tail(k); }"""
+    found = {n: b for _, n, b in csource.items(text)}
+    assert set(found) == {"handle_game_message", "handle_game_message: case CHAT",
+                          "handle_game_message: case A B", "handle_game_message: case default"}, set(found)
+    other = {n: b for _, n, b in csource.items(text.replace("k++", "k--"))}
+    assert [n for n in found if found[n] != other[n]] == ["handle_game_message: case CHAT"]
+    assert areas.of_function("handle_game_message: case CHAT", "src/server/server_dispatch.c") == ["chat"]
+
+
+def case_verdicts(repo, base):
+    """Each kind of change, and what it does to a verdict."""
+    def after(files):
+        git(repo, "checkout", "-q", base)
+        return commit(repo, files, "change")
+
+    def edited(old, new, path="src/shared/game/combat.c"):
+        return after({path: FILES[path].replace(old, new)})
+
+    assert state(repo, base, base)["state"] == "holds"
+    assert state(repo, base, edited("/* nothing yet */", "/* still */"))["state"] == "holds"
+    own = state(repo, base, edited("x + SHIELD_STEP", "x + 1"))
+    assert own["state"] == "old" and own["own"][0]["changes"] == ["bc_combat_shield_tick"], own
+    assert state(repo, base, edited("#define SHIELD_STEP 2", "#define SHIELD_STEP 3"))["state"] == "old"
+    assert state(repo, base, edited("int a; }", "int a, b; }"))["state"] == "holds"
+    cloak = edited("/* nothing yet */", "bc_cloak_tick();")
+    assert state(repo, base, cloak)["state"] == "holds"
+    assert state(repo, base, cloak, group="Cloaking and visibility")["state"] == "old"
+    assert state(repo, base, edited("(void)n;", "n++;", "src/server/server_dispatch.c"))["state"] == "ground"
+    akira = after({"data/v/ships/akira/ship.json": "[1]"})
+    assert state(repo, base, akira)["state"] == "holds"
+    assert state(repo, base, akira, ships="Sovereign and something")["state"] == "old"
+    assert state(repo, base, after({"data/v/ships/sovereign/ship.json": "[1]"}))["state"] == "old"
+    moved = after({"src/shared/game/combat.c": None, "src/shared/game/collision.c": COMBAT})
+    assert state(repo, base, moved)["state"] == "holds"
+
+
+def case_nothing_to_go_by(repo, base):
+    """What is taken away must not pass."""
+    assert state(repo, base, base, build="")["state"] == "unknown"
+    assert state(repo, base, base, build="my branch, the fix")["state"] == "unknown"
+    assert state(repo, base, base, build="0123456789ab")["state"] == "unknown"
+
+
+def case_missing_from_target(repo, base):
+    """A fix the proven build had and the target has not."""
+    git(repo, "checkout", "-q", base)
+    fixed = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x")}, "fix")
+    found = state(repo, fixed, base)
+    assert found["state"] == "old" and found["own"][0]["missing"], found
+
+
+def case_fineness():
+    """Few runs see little."""
+    assert abs(verdicts.fineness(3) - 0.415) < 0.001, verdicts.fineness(3)
+    assert verdicts.fineness(12) < 0.25 < verdicts.fineness(3)
+    assert verdicts.fineness(0) is None
+
+
+def case_renewal(repo, base):
+    """What flying again renews, and what it does not."""
+    git(repo, "checkout", "-q", base)
+    new = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x + 9")}, "change")
+    scene = scenes.name_of("shields", scenes.SCENES["shields"][-1])
+
+    def after(rows, status="Matched"):
+        with tempfile.TemporaryDirectory() as lab:
+            run = dict(row(base[:9]), scene=scene, status=status)
+            judge = verdicts.Judge(history.Git(repo), Records([check(status=status)], [run]), new,
+                                   recordings.Recordings([lab]), renewals=rows)
+            return judge.all()[0]["state"]
+
+    def flown(verdict, count=3, build=new):
+        return [{"scene": scene, "verdict": verdict, "build": build}] * count
+
+    assert after([]) == "old"
+    assert after(flown("MATCHED")) == "holds"
+    assert after(flown("MATCHED", 2)) == "old"
+    assert after(flown("MATCHED", build=base)) == "old"
+    assert after(flown("INCONCLUSIVE")) == "old"
+    assert after(flown("MATCHED", 2) + flown("DIFFERENT", 1)) == "differs"
+    assert after(flown("DIFFERENT"), "Different") == "holds"
+    assert after(flown("MATCHED"), "Different") == "old"
+
+
+def case_judging(repo, base):
+    """The runs that came back are held against the named originals, each once."""
+    with tempfile.TemporaryDirectory() as folder:
+        ours = os.path.join(folder, "r1-shields-ours-client")
+        os.makedirs(ours)
+        with open(os.path.join(ours, "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v"}')
+        jobs, table = os.path.join(folder, "jobs.json"), os.path.join(folder, "renewals.tsv")
+        with open(jobs, "w", encoding="utf-8") as f:
+            f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["a", "b", "c"]}]}')
+        asked, confirm = [], []
+
+        def compared(first, path, more, again):
+            confirm.append(list(again))
+            asked.append((first, sorted(more)))
+            return "MATCHED"
+
+        class Nothing:
+            recorded = recordings.Recordings([folder])
+            records = Records([], [])
+        more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
+        assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
+        lines = renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
+        assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
+        assert renew.judge_runs(jobs, folder, table, str, compared, lambda run: True) == []
+        assert renew.read_table(table)[0]["build"] == "abc"
+        with open(table, encoding="utf-8") as f:
+            text = f.read().replace("MATCHED", "INCONCLUSIVE")
+        with open(table, "w", encoding="utf-8") as f:
+            f.write(text)
+        assert len(renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)) == 1
+        os.remove(table)
+        refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
+        assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+        os.makedirs(os.path.join(folder, "b2"))
+        with open(os.path.join(folder, "b2", "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v"}')
+        os.remove(table)
+        confirm.clear()
+        renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
+        assert sorted(len(a) for a in confirm) == [1, 1], confirm
+        assert renew.verdict_of("x\nTO BE CONFIRMED: give 2 more") == "TO BE CONFIRMED"
+
+
+def case_references_the_grader_takes():
+    """A run at speed that did not keep up is no reference."""
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        assert renew.gradable(run("a", speed=1))
+        assert not renew.gradable(run("b", speed=4, scene="ram 1", **{"kept up": False}))
+        assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
+
+
+def case_variation():
+    """New against what the others showed, and only the builds closest to the target."""
+    def run(x):
+        return {"hull": ("hull", x), "dead": ("", "False")}
+    reference = [run(x) for x in (50, 51, 52, 53, 54, 55)] * 3
+    same = scatter.against(reference, [run(52)] * 8, {"hull": 0})
+    assert same["runs with new"] == 0 and not same["more often"], same
+    other = scatter.against(reference, [run(20)] * 8, {"hull": 0})
+    assert other["runs with new"] == 8 and other["more often"] and other["bigger"][0]["value"] == "hull", other
+    assert scatter.against(reference, [], {})["more often"] is False
+    runs = [("far",)] * 9 + [("near",)] * 7
+    assert {r[0] for r in scatter.nearest({"far": 9, "near": 1}.get, runs)} == {"near"}
+
+
+def case_tried_and_work():
+    """Who fired what; and what does not count as work done."""
+    scene = {"setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7}, "Beta": {"ship": 5}},
+             "steps": [{"do": "fire primary 1"}, {"do": "order Beta torpedoes Alpha"}, {"do": "fire primary 0"}]}
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign"})
+    assert tried["weapon fired"] == {"Vorcha: phasers", "Sovereign: torpedoes"}, tried
+    assert tried["players"] == {"2"} and tried["map"] == {"3"}, tried
+    scene["steps"] += [{"do": "ship Beta 1"}, {"do": "order Beta phasers Alpha"}]
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign", 1: "Akira"})
+    assert tried["ship"] == {"Vorcha", "Sovereign", "Akira"} and "Akira: phasers" in tried["weapon fired"], tried
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "compared.txt"), "w", encoding="utf-8") as f:
+            f.write("DIFFERENT: one pair")
+        assert work.compared(folder) is None
+        jobs = {"a": {"ended": 10, "state": "done", "rc": 0, "folders": [folder, folder], "worker": "m"},
+                "b": {"ended": 11, "state": "failed", "rc": 1, "folders": [], "worker": "m"},
+                "c": {"ended": 1, "state": "done", "rc": 0, "folders": [folder], "worker": "m"}}
+        found = work.per_machine(jobs, set(), 5)[0]
+        assert (found["flights"], found["failed"], found["needed another try"], found["pairs settled"]) == (2, 1, 1, 0)
+
+
+def case_orphans():
+    """A run of ours without a like original is counted, with what differs."""
+    def run(server, pilot="p"):
+        return {"server": server, "scene": "s 1 x", "pilot": pilot, "helper": "h"}
+    found = work.orphans([run("stock"), run("ours"), run("ours", "q")])
+    assert (found["runs"], found["orphans"], found["why"]) == (2, 1, {"pilot": 1}), found
+    assert work.orphans([run("ours")])["orphans"] == 1
+
+
+def case_blind():
+    """A scene that looks at nothing, and a look word nobody reads."""
+    defined = {"a": [{"steps": [{"do": "x"}]}], "b": [{"steps": [{"do": "y", "look": "hurt shields"}]}]}
+    assert atlas.checks_nothing(defined) == ["a"]
+    assert atlas.unread_words(defined, 'if "hurt" in look:') == [("b", "y", "shields")]
+
+
+def case_telemetry_off():
+    """Telemetry added is no change; a real line beside it is."""
+    bodies = lambda text: {name: body for kind, name, body in csource.items(text) if kind == "func"}
+    old = """
+    void hit(ship_t *s, int slot) { int n = 0; if (s->hp > 0) s->hp -= 1; lost(n); }
+    void handle_packet_x(int a);
+    void bc_handle_packet(int a) { seen(a); }
+    """
+    new = """
+    static void tell(int slot) { if (!bc_tel_on) return; TEL("x", slot, TEL_N("a", 1)); }
+    void hit(ship_t *s, int slot) {
+        int n = 0;
+        const int before = s->hp;
+        if (s->hp > 0) s->hp -= 1;
+        if (s->hp != before)
+            TEL("hp", slot, TEL_N("was", before),
+                TEL_S("why", "a; b)"));
+        if (bc_tel_on) { u64 t = bc_us_now(); bc_tel_at(t, 0); }
+        for (int i = 0; bc_tel_on && i < 4; i++) { tell(i); }
+        s->instance = bc_tel_next_ship();
+        bc_stel_part("p");
+        lost(n);
+    }
+    static void handle_packet(int a) { bc_stel_packet_in(a); seen(a); }
+    void bc_handle_packet(int a) { handle_packet(a); bc_stel_done(); }
+    """
+    was, now = bodies(old), bodies(new)
+    assert was == now, (was, now)
+    for real in ("s->hp -= 2;", "s->hp -= 1; count++;"):
+        now = bodies(new.replace("s->hp -= 1;", real))
+        assert now["hit"] != was["hit"] and now["bc_handle_packet"] == was["bc_handle_packet"], now
+    # what cannot be told apart stays: a condition that calls, an "else", a real field
+    for real in ("if (spend(s)) TEL(\"q\", slot);", "if (bc_tel_on) a(); else b();",
+                 "s->hp = bc_tel_next_ship();", "if (bc_tel_on || s->hp) lost(1);"):
+        assert bodies(new.replace("lost(n);", real + " lost(n);"))["hit"] != was["hit"], real
+
+
+def case_machine_of_a_run():
+    """From the run's record, else a listed name in its path, else not recorded."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, scatter.NAMES), "w", encoding="utf-8") as f:
+            f.write("# mine\nanvil\nanvil-2\n")
+        names = scatter.machine_names(folder)
+    assert scatter.machine_of("x/anvil-x4/run", {"machine": "bellows"}, names) == "bellows"
+    assert scatter.machine_of("x/anvil-x4/run", {}, names) == "anvil"
+    assert scatter.machine_of("x/anvil-2-x4/run", {}, names) == "anvil-2"
+    assert scatter.machine_of("x/anvils/run", {}, names) == "not recorded"
+    assert scatter.machine_of("x/run", {}, []) == "not recorded"
+
+
+def case_every_function_has_an_area():
+    """A new function in the server says what it is for."""
+    lost = []
+    for folder, _, names in os.walk(os.path.join(ROOT, "src")):
+        for name in names:
+            if name.endswith(".c"):
+                path = os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/")
+                with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                    lost += [f"{path}: {n}" for k, n, _ in csource.items(f.read())
+                             if k == "func" and not areas.of_function(n, path)]
+    assert not lost, "name these in tools/evidence/areas.py: " + ", ".join(lost)
+
+
+def case_every_group_has_areas():
+    groups = {c["group"] for c in verdicts.Records(history.Git(ROOT)).checks}
+    assert groups <= set(areas.GROUPS), groups - set(areas.GROUPS)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, "init", "-q")
+        base = commit(repo, FILES, "base")
+        cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
+                 (case_missing_from_target, (repo, base)), (case_fineness, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_every_group_has_areas, ())]
+        passed = 0
+        for case, args in cases:
+            try:
+                case(*args)
+                passed += 1
+            except Exception as error:      # noqa: BLE001, a case that breaks has failed
+                print(f"{case.__name__}: {type(error).__name__}: {error}")
+    print(f"{passed}/{len(cases)} passed")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

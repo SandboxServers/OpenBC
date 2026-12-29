@@ -20,19 +20,20 @@ LEAST = 12
 
 
 def values(folder):
-    """(values, run.json, scene) of one run, None if there is no record of it."""
+    """(values, run.json, scene) of one run, None if there is no record of it or it
+    counts neither way (outside_limit: spoiled, halted, too slow)."""
     try:
         steps, about = grader.load(folder)
     except (OSError, ValueError):
         return None
-    if not about or not steps:
+    if not about or not steps or grader.outside_limit(about):
         return None
     scene = scenes.find(about["scene"])
     wide = dict(scene, steps=[dict(rule, look=LOOK) for rule in scene["steps"]])
     bot = about.get("other") == "bot"
     if not bot:     # so that both are asked the same of the run, without Beta's screen
         steps = [{**step, "beta": None} for step in steps]
-    out = group.values_of(steps, dict(about, other="bot"), wide)
+    out = group.values_of(steps, dict(about, other="bot"), wide, folder)
     return out, about, scene
 
 
@@ -49,7 +50,7 @@ def judge(client, bot):
         for folder in folders:
             found = values(folder)
             if not found:
-                lines.append(f"left out: {folder}: no record")
+                lines.append(f"left out: {folder}: no record, or it counts neither way")
             elif number == 0 and found[0]["the run is valid"][1] != "yes":
                 lines.append(f"left out: {folder}: not a valid run")
             else:

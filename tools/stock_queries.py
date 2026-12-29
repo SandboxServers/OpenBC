@@ -18,7 +18,6 @@ numbers. Loopback only.
 
 import argparse
 import json
-import contextlib
 import os
 import re
 import socket
@@ -126,7 +125,9 @@ class Lobby(Table):
             self.dedi = self.start(stock_lab.dedi(
                 a.lab, self.path("server.log"), a.launcher, a.system, f"Mission{a.mission}",
                 time=a.time,
-                frags=a.frags, points=0 if a.kills else 1))
+                frags=a.frags, points=0 if a.kills else 1,
+                settings=({b"Game Name-": a.game_name.encode("utf-16-le")}
+                          if a.game_name else None)))
             if not self.dedi.state("hosting", 60):
                 self.__exit__()
                 raise SystemExit("the original server did not start")
@@ -149,29 +150,6 @@ class Lobby(Table):
             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         time.sleep(1)
         return self
-
-
-def name_set(options, name):
-    """The original host's options file with this game name; the file holds two bytes a
-    letter."""
-    changed, n = re.subn(rb"(?m)^(Game Name-)[^\r\n]*", lambda m: m.group(1) +
-                         name.encode("utf-16-le"), options)
-    if n != 1:
-        raise ValueError("the options file does not say the game's name")
-    return changed
-
-
-@contextlib.contextmanager
-def named(lab, name):
-    """The original host of this lab copy under this game name, and as before after."""
-    path = os.path.join(lab, "dedi", "options.cfg")
-    with open(path, "rb") as f:
-        was = f.read()
-    stock_lab.write_whole(path, name_set(was, name))
-    try:
-        yield
-    finally:
-        stock_lab.write_whole(path, was)
 
 
 def scene(lobby, a):
@@ -280,9 +258,7 @@ def main(argv=None):
         return 1 if lines or not held else 0
     if not (a.lab and a.launcher and a.server and a.out):
         ap.error("LAB, --launcher, --server and --out are needed to ask")
-    with (named(a.lab, a.game_name) if a.game_name and a.server == "stock"
-          else contextlib.nullcontext()):
-        scene(Lobby(a, a.system), a)
+    scene(Lobby(a, a.system), a)
     return 0
 
 
