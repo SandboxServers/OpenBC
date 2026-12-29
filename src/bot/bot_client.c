@@ -48,6 +48,10 @@ static bool elapsed(u32 now, u32 since, i32 ms)
     return (i32)(now - since) >= ms;
 }
 
+/* The original draws this number from a generator its clock seeds, and the clock reads
+ * nought when a game connects: 38, in all but one of 2,977 connects of the lab's games. */
+#define USUAL_CONNECT_KEY 38u
+
 /* --- Addresses --- */
 
 bool bot_resolve(const char *host_port, bc_addr_t *out)
@@ -304,6 +308,7 @@ static void send_connect(bot_client_t *c, u32 now)
     msg[1] = (u8)sizeof(msg);
     msg[2] = 0xC0;                    /* reliable, counter 0 */
     memcpy(msg + 5, &c->local_ip, 4);
+    for (int i = 0; i < 4; i++) msg[9 + i] = (u8)(c->connect_key >> (8 * i));
     put_message(c, msg, (int)sizeof(msg));
     flush_packet(c);
     c->low_counter = 1;               /* this message was 0 */
@@ -541,6 +546,7 @@ bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
     c->out_len = 2;
     c->out_count = 0;
     c->opened_ms = c->heard_ms = bc_ms_now();
+    if (c->connect_key == 0) c->connect_key = USUAL_CONNECT_KEY;
     send_connect(c, c->opened_ms);
     return true;
 }

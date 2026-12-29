@@ -56,6 +56,7 @@ typedef struct {
     const bot_answers_t *answers;     /* file check answers, or NULL */
     const char *game_dir;             /* folder to hash instead, or NULL */
     u32 from_ip;                      /* own address to use, 0 = any */
+    u32 connect_key;                  /* said at connect; 0 = the one games say */
     FILE *capture;                    /* log of every message, or NULL */
     bot_message_fn on_message;
     bool        came_reliably;        /* how the message now with on_message came */
