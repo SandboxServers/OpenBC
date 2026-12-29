@@ -1233,12 +1233,40 @@ def test_dry_run():
         found = dryrun.look(r.state, store, scheduler)
         assert not found["errors"] and len(found["picks"]["kitchen"]) == 2, found
         assert wire.read_json(r.farm.path("queue.json")) == before
+        # asked as of a day later, nothing handed in today counts any more
+        assert not dryrun.look(r.state, store, scheduler, time.time() + 90000)["errors"]
         room = scheduler.Farm.room
         scheduler.Farm.room = lambda *_: [][0]
         try:
             assert dryrun.look(r.state, store, scheduler)["errors"]
         finally:
             scheduler.Farm.room = room
+
+
+def test_roster_names_may_have_capitals():
+    """Players' names are what the check is about, capitals and all; nothing else gets in."""
+    assert wire.CHECK.fullmatch("roster names Rook Rook rook")
+    assert not wire.CHECK.fullmatch("roster names Ro;ok b c")
+    assert not wire.CHECK.fullmatch("Roster")
+
+
+def test_drawn_evidence_flies_quiet():
+    """Marked as evidence, or a renewal's: at most QUIET_BESIDE beside it, both ways."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": True}
+        other = {"state": "leased", "worker": "kitchen", "job": {**JOB, "draw": False}}
+        r.farm.queue.update({"a": dict(other), "b": dict(other)})
+        assert r.farm.room("kitchen", job, evidence=True) == (True, True)
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", job, evidence=True)[0]
+        assert r.farm.room("kitchen", job)[0]
+        assert r.farm.room("kitchen", {**job, "draw": False}, evidence=True)[0]
+        del r.farm.queue["c"]
+        r.farm.queue["b"] = {**other, "job": job, "owner": "renew"}
+        assert r.farm.room("kitchen", other["job"])[0]
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", other["job"])[0]
 
 
 def test_modded_hand_in():
