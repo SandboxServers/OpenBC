@@ -178,6 +178,12 @@ def verdict(late):
             % (ours_is, low, high, len(stock)))
 
 
+def once(runs):
+    """Each folder once, however often and however it was named: one game is one run."""
+    return list({os.path.normcase(os.path.realpath(r)): r.rstrip("/\\")
+                 for r in runs}.values())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -189,10 +195,10 @@ def main():
     late = collections.defaultdict(list)
     print("%-44s %-8s %5s %8s %8s %8s %s" % ("run", "weapon", "hits", "late", "late s",
                                              "|round|", "same face"))
-    for run in a.run:
-        hits = judge(run.rstrip("/\\"), a.target, a.shooter)
-        name = os.path.basename(run.rstrip("/\\"))
-        server = about(run.rstrip("/\\"))["server"]
+    for run in once(a.run):
+        hits = judge(run, a.target, a.shooter)
+        name = os.path.basename(run)
+        server = about(run)["server"]
         mine = [h[5] for h in hits if h[0] == "phaser" and h[5] is not None]
         if mine:
             late[server].append(middle(mine))

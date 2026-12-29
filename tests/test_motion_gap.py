@@ -55,6 +55,21 @@ class MotionGap(unittest.TestCase):
         self.assertEqual(motion_gap.verdict((1.5, 1.5), limit), "MATCHED")
         self.assertEqual(motion_gap.verdict((1.5, 2.1), limit), "DIFFERENT")
 
+    def test_no_cell_lost_in_a_drawing(self):
+        """Nearly all the weight is in one cell of one run. A drawing without that run
+        would leave the small cell's 100 to stand for the whole."""
+        about = {"sa": ("stock", "a"), "sb": ("stock", "b"),
+                 "oa": ("ours", "a"), "ob": ("ours", "b")}
+        one = lambda miss: (1, 5, "turning", miss, 0.0, 2.0)
+        used = [("sa", 0, 0, [one(0.0)] * 980), ("sb", 0, 0, [one(100.0)] * 20),
+                ("oa", 0, 0, [one(50.0)] * 980), ("ob", 0, 0, [one(100.0)] * 20)]
+        limit = motion_gap.limits(used, about)["turning"]
+        self.assertEqual(limit, (0.0, 0.0))
+        self.assertEqual(motion_gap.verdict((50.0, 50.0), limit), "DIFFERENT")
+
+    def test_a_folder_counts_once(self):
+        self.assertEqual(len(motion_gap.once(["x", "x", "./x", "y"])), 2)
+
 
 if __name__ == "__main__":
     done = unittest.main(exit=False).result
