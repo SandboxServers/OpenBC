@@ -228,8 +228,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
-/* Refused: a word that is no option, one without its value, or one with another option
- * where its value belongs. */
+/* Refused: a word that is no option, one without its value, or one with an option where
+ * its value belongs, a misspelt one ("--password --no-mastre") included. */
 static bool options_known(int argc, char **argv)
 {
     const char *names[OPTION_COUNT];
@@ -249,7 +249,7 @@ static bool options_known(int argc, char **argv)
             return false;
         }
         if (!OPTIONS[o].value) continue;
-        bool there = i + 1 < argc;
+        bool there = i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0;
         for (size_t n = 0; there && n < OPTION_COUNT; n++)
             there = strcmp(argv[i + 1], names[n]) != 0;
         if (!there) {

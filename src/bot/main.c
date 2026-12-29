@@ -960,6 +960,7 @@ int main(int argc, char **argv)
             return 2;
         }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
+        if (val && strncmp(val, "--", 2) == 0) val = NULL;      /* an option, or one misspelt */
         for (size_t o = 0; val && o < OPTION_COUNT; o++)
             if (strcmp(val, OPTIONS[o]) == 0) val = NULL;
         if (!val) {
