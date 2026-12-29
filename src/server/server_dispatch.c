@@ -2671,25 +2671,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     case BC_OP_START_WARP:
-        if (g_registry_loaded && peer->has_ship) {
-            /* Verify warp drive subsystem is alive */
-            const bc_ship_class_t *cls =
-                bc_registry_get_ship(&g_registry, peer->class_index);
-            if (cls) {
-                bool warp_alive = false;
-                for (int si = 0; si < cls->subsystem_count; si++) {
-                    if (strcmp(cls->subsystems[si].type, "warp_drive") == 0) {
-                        warp_alive = (peer->ship.subsystem_hp[si] > 0.0f);
-                        break;
-                    }
-                }
-                if (!warp_alive) {
-                    LOG_WARN("cheat", "slot=%d warp with dead drive, dropped",
-                             peer_slot);
-                    break;
-                }
-            }
-        }
+        /* As the original's host: passed on without a look at the drive. That it is
+         * working is for the player's own helm to see to (HelmMenuHandlers.py). */
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
