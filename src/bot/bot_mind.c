@@ -142,10 +142,13 @@ static void set_power(bot_mind_t *m, bot_ship_t *s, int weapons, int engines,
             continue;
         const char *type = e->hp_index >= 0 && e->hp_index < s->cls->subsystem_count
                          ? s->cls->subsystems[e->hp_index].type : "";
+        /* A player's sensors have a slider of their own, and are left alone. */
+        if (strcmp(type, "sensor") == 0) continue;
         int want = e->format == BC_SS_FORMAT_SHIELD ? shields
                  : strstr(type, "engine") ? engines : weapons;
         want += bot_mind_roll(m, 11) - 5;
         if (want > 125) want = 125;
+        bc_ship_set_power(&s->st, s->cls, i, (u8)want);
         pairs[len++] = (u8)i;
         pairs[len++] = (u8)((want * 255 + 124) / 125);
     }
@@ -251,7 +254,9 @@ static void let_go(bot_mind_t *m, bot_ship_t *s, f32 dt, bot_emit_fn emit, void 
     }
     if (m->shields_off_sec > 0.0f && (m->shields_off_sec -= dt) <= 0.0f) {
         int i = part_of(s->cls, "shield");
-        if (i >= 0) emit_switch(s->st.subsys_obj_id[i], true, emit, ctx);
+        /* Not while cloaked: the switch would be refused. */
+        if (s->cloak_on) m->shields_off_sec = dt;
+        else if (i >= 0) emit_switch(s->st.subsys_obj_id[i], true, emit, ctx);
     }
 }
 
@@ -288,7 +293,7 @@ static void roll_toward(bot_ship_t *s, bc_vec3_t want, f32 dt)
     if (bc_vec3_len(want) < 0.05f) return;
     want = bc_vec3_normalize(want);
     f32 angle = atan2f(bc_vec3_dot(bc_vec3_cross(up, want), fwd), bc_vec3_dot(up, want));
-    f32 most = s->cls->max_angular_velocity * dt;
+    f32 most = s->cls->max_angular_velocity * bot_ship_engines(s) * dt;
     angle = fminf(fmaxf(angle, -most), most);
     s->st.up = bc_vec3_normalize(
         bc_vec3_add(bc_vec3_scale(up, cosf(angle)),
@@ -455,6 +460,44 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     if (roll) roll_toward(s, up, dt);
 }
 
+/* A player's sensors identify a ship that stays four seconds behind them once it has
+ * been within half their range, and then show it at any distance outside a nebula. */
+#define IDENTIFY_SEC  4.0f
+
+static int entry_of(const bot_mind_t *m, i32 id)
+{
+    for (int k = 0; k < BOT_KNOWN; k++)
+        if (m->known[k].id == id) return k;
+    return -1;
+}
+
+static void identify(bot_mind_t *m, const bot_ship_t *s, const bot_contact_t *others,
+                     int count, f32 dt)
+{
+    f32 near = 0.5f * bc_ship_sensor_range(&s->st, s->cls);
+    for (int k = 0; k < BOT_KNOWN; k++)
+        if (m->known[k].id) m->known[k].sec += dt;
+    for (int i = 0; i < count; i++) {
+        const bot_contact_t *c = &others[i];
+        if (c->ship.cloaked || entry_of(m, c->ship.object_id) >= 0) continue;
+        if (bc_vec3_dist(s->st.pos, c->ship.pos) > near) continue;
+        m->known[m->known_next].id = c->ship.object_id;
+        m->known[m->known_next].sec = 0.0f;
+        m->known_next = (m->known_next + 1) % BOT_KNOWN;
+    }
+}
+
+static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t *c)
+{
+    bc_ship_state_t it = { 0 };
+    it.pos = c->ship.pos;
+    it.cloak_state = c->ship.cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
+    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula)) return true;
+    if (c->ship.cloaked || c->in_nebula || !bc_ship_sees(&s->st, s->cls)) return false;
+    int k = entry_of(m, c->ship.object_id);
+    return k >= 0 && m->known[k].sec >= IDENTIFY_SEC;
+}
+
 /* The one gone for before; else most often the easiest prey, near and already
  * hurt, so that ships gang up and some die, and now and then anybody. */
 static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
@@ -465,7 +508,7 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
     f32 best = 0.0f;
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
-        if (!c->enemy || c->ship.cloaked || !c->ship.cls) continue;
+        if (!c->enemy || !c->ship.cls || !shows(m, s, c)) continue;
         if (c->ship.object_id == m->target_id && m->look_sec > 0.0f) return c;
         /* Weakness counts for more than distance, so that captains gang up. */
         f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 120.0f) *
@@ -484,6 +527,7 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
                                    const bot_contact_t *others, int count, f32 dt,
                                    bot_emit_fn emit, void *ctx)
 {
+    identify(m, s, others, count, dt);
     const bot_contact_t *target = pick(m, s, others, count);
     m->move_sec -= dt;
     m->threat_sec -= dt;

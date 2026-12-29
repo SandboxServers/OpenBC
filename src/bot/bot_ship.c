@@ -114,13 +114,22 @@ int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
 
 /* --- Flying --- */
 
+f32 bot_ship_engines(const bot_ship_t *s)
+{
+    return bc_ship_engine_power(&s->st, s->cls);
+}
+
+/* `wanted` is what the helm asks of whole engines at the normal setting; damage and
+ * the engine slider scale what they give, and how fast they get there. */
 static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
-    f32 step = s->cls->max_accel * dt;
+    f32 engines = bot_ship_engines(s);
+    wanted *= engines;
+    f32 step = s->cls->max_accel * engines * dt;
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
-    bc_ship_set_speed(&s->st, s->cls, s->st.speed + diff);
+    s->st.speed = fmaxf(s->st.speed + diff, 0.0f);      /* at 125 % past class speed */
 }
 
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
@@ -205,9 +214,9 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
-        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
     } else if (turn) {
-        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
     }
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
