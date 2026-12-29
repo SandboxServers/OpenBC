@@ -2354,6 +2354,7 @@ def test_release():
         assert [os.path.basename(x) for x in farm.release(state, "a", False)["released"]] \
             == ["clean"]
         assert not wire.read_json(os.path.join(t, "clean", "run.json"))["machine trusted"]
+        assert farm.release(state, "a", False, since=1) == {"released": [], "out": []}
         found = farm.release(state, "a")
         assert len(found["out"]) == 3 and len(found["released"]) == 1
         about = wire.read_json(os.path.join(t, "clean", "run.json"))
