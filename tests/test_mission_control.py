@@ -10,6 +10,7 @@ import io
 import ipaddress
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -884,6 +885,35 @@ class Views(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertIn('extra', views.find(c, web.OWN))
             self.assertNotIn('state', views.find(c, web.OWN))
+
+
+class Designs(unittest.TestCase):
+    HERE = os.path.join(ROOT, 'tools', 'mission_control', 'static', 'designs')
+
+    def listed(self):
+        text = flights.read_text(os.path.join(self.HERE, 'frame.js'))
+        return re.findall(r"\['(\w+)', '", text.split('const DESIGNS = ')[1].split('\n')[0])
+
+    def test_every_design_on_the_list_is_there_and_served(self):
+        names = self.listed()
+        self.assertGreater(len(names), 5)
+        self.assertEqual(names[0], 'cockpit')
+        for name in names[1:]:
+            for end in ('.js', '.css'):
+                self.assertIn(f'/designs/{name}{end}', web.FILES)
+            self.assertRegex(flights.read_text(os.path.join(self.HERE, name + '.js')), r'Design\.add\(["\'`]' + name)
+        for name, _ in web.FILES.values():
+            self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
+
+    def test_nothing_is_fetched_from_outside(self):
+        for name in os.listdir(self.HERE):
+            text = flights.read_text(os.path.join(self.HERE, name))
+            self.assertNotRegex(text, r'(?:@import|url\(|src=|href=|fetch\()\s*["\'`]?(?:https?:)?//', name)
+
+    def test_scripts_only_from_here(self):
+        rule = dict(web.HEADERS)['Content-Security-Policy']
+        self.assertIn("script-src 'self' 'wasm-unsafe-eval';", rule)
+        self.assertNotIn("'unsafe-eval'", rule)
 
 
 class Dolls(unittest.TestCase):

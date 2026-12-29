@@ -21,11 +21,14 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/app.css': ('app.css', 'text/css')}
+KINDS = {'.js': 'text/javascript', '.css': 'text/css'}
+FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
+              for n in sorted(os.listdir(os.path.join(STATIC, 'designs'))) if os.path.splitext(n)[1] in KINDS})
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
-           ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+           ('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
 
 

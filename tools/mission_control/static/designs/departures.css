@@ -1,0 +1,55 @@
+/* Departures: a terminal at night. Yellow signs lead, the board tells. */
+:root { --bg: #101112; --card: #191b1c; --card2: #222526; --line: #34383a; --ink: #f4f1e6; --ink2: #b3b1a8; --ink3: #85847d; --blue: #ffce00; --blue2: #8a7000;
+  --good: #35b36a; --goodtext: #59cf8a; --warn: #ffce00; --bad: #ff5a45; color-scheme: dark;
+  --din: Bahnschrift, "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", sans-serif; }
+body { font-family: var(--din); font-size: 15px; background: #101112 linear-gradient(#1b1d1f, #101112 480px) no-repeat; }
+header { background: #0a0b0b; margin: 0 -10px 14px; padding: 8px 14px; border: 0; }
+#headline { font-weight: 600; } button, section, .doll, dialog, .pick select { border-radius: 3px; }
+nav button[aria-current="page"] { background: #ffce00; color: #111; border-color: #ffce00; } nav button[aria-current="page"] kbd { color: #111; }
+section > h2 { font-size: 13px; }
+
+.scene.departures { max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
+.departures .signs { display: flex; flex-wrap: wrap; gap: 8px; }
+.departures .sign { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 18px 8px 12px; border: 0; border-radius: 4px; font-size: 20px; font-weight: 600; text-align: left; line-height: 1.1;
+  background: #202324; color: #f4f1e6; box-shadow: 0 10px 24px #0008, inset 0 1px #ffffff14; max-width: 620px; }
+.departures .sign.head { background: #ffce00; color: #111; font-size: 34px; padding-right: 26px; letter-spacing: -.01em; }
+.departures .sign.head svg { width: 42px; fill: #111; }
+.departures .sign i { font-style: normal; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 4px; background: #111; color: #ffce00; font-size: 20px; }
+.departures .sign.you { background: #ffce00; color: #111; }
+.departures .sign.bad i { background: #e23a26; color: #fff; }
+.departures .sign.info i { background: #f4f1e6; color: #111; border-radius: 50%; }
+.departures button.sign:hover { filter: brightness(1.12); }
+
+.departures .board { background: linear-gradient(#1d1f20, #141516); border: 1px solid #000; border-radius: 6px; padding: clamp(10px, 1.4vw, 20px); container-type: inline-size;
+  box-shadow: 0 24px 60px #000a, inset 0 1px #ffffff1c, inset 0 0 0 5px #0b0c0c; }
+.departures .top { display: flex; align-items: center; gap: 4px 18px; margin-bottom: 10px; flex-wrap: wrap; }
+.departures .top h2 { font-size: 24px; font-weight: 600; color: #ffce00; letter-spacing: 0; text-transform: none; }
+.departures .much { color: #b3b1a8; flex: 1; }
+.departures .line { display: grid; grid-template-columns: 5fr 15fr 8fr 16fr 6fr 15fr; column-gap: calc(1.55cqw); padding: .16em 0; border: 0; --w: calc((100cqw - 5 * 1.55cqw) / 65); font-size: calc(var(--w) * 1.42); }
+.departures .line.titles { font-size: 13px; color: #85847d; padding: 0 0 4px; }
+.departures .line:not(.titles):not(.none):hover i { background-color: #3a3d3e; }
+.departures .f { display: flex; gap: 1px; white-space: pre; min-width: 0; }
+.departures .f i { flex: 1 1 0; min-width: 0; aspect-ratio: .62; display: grid; place-items: center; font-style: normal; font-weight: 500; line-height: 1; color: #f4f1e6; border-radius: .09em; overflow: hidden;
+  background: linear-gradient(#0000 49%, #000 49%, #000 52%, #0000 52%), linear-gradient(#2e3132 50%, #232627 50%); box-shadow: inset 0 1px #ffffff12, 0 1px 1px #000; }
+.departures .f i.mv { color: #cfccc0; background: linear-gradient(#0000 44%, #000 44%, #000 56%, #0000 56%), linear-gradient(#1a1c1d 50%, #35393a 50%); }
+.departures .dimmer i { color: #b3b1a8; }
+.departures .warn .re i { color: #ffce00; } .departures .bad .re i { color: #ff6a55; } .departures .go .re i { color: #6fdc9b; } .departures .off i { color: #7d7c75; }
+.departures .clock { width: 150px; font-size: 40px; display: flex; gap: 2px; } .departures .clock i { flex: 1; aspect-ratio: .66; display: grid; place-items: center; font-style: normal; border-radius: 3px; color: #ffce00; background: linear-gradient(#0000 49%, #000 49%, #000 52%, #0000 52%), linear-gradient(#2e3132 50%, #232627 50%); }
+.departures .pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); align-items: start; }
+.departures .small .line { grid-template-columns: 5fr 15fr 8fr 6fr; --w: calc((100cqw - 3 * 1.55cqw) / 34); font-size: calc(var(--w) * 1.42); }
+.departures .small + .small .line { grid-template-columns: 21fr 5fr 9fr; --w: calc((100cqw - 2 * 1.55cqw) / 35); }
+.departures .gates { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.departures .gate { display: grid; gap: 7px; text-align: left; padding: 12px 14px; background: #ffce00; color: #111; border: 0; align-content: space-between; min-height: 104px; }
+.departures .gate b { font-size: 26px; font-weight: 600; line-height: 1; } .departures .gate em { font-style: normal; font-size: .6em; }
+.departures .gate small { font-size: 13px; }
+.departures .gate .seats { display: flex; flex-wrap: wrap; gap: 3px; } .departures .gate .seats i { width: 10px; height: 13px; border: 2px solid #111; border-radius: 3px 3px 1px 1px; } .departures .gate .seats i.on { background: #111; }
+.departures .gate.lost { background: #e23a26; color: #fff; }
+.departures .gate.far { background: #f4f1e6; } .departures .track { height: 10px; border: 2px solid #111; display: block; } .departures .track i { display: block; height: 100%; background: #111; }
+@media (max-width: 760px) {
+  .departures .line { grid-template-columns: 5fr 12fr 13fr; --w: calc((100cqw - 2 * 1.55cqw) / 30); }
+  .departures .small .line { grid-template-columns: 5fr 12fr 6fr; --w: calc((100cqw - 2 * 1.55cqw) / 23); }
+  .departures .small + .small .line { grid-template-columns: 19fr 9fr; --w: calc((100cqw - 1.55cqw) / 28); }
+  .departures .sign { font-size: 16px; min-height: 46px; } .departures .sign.head { font-size: 26px; } .departures .clock { width: 110px; font-size: 24px; }
+  .departures .line { padding: .22em 0; } .departures .gates { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 2200px) { .scene.departures { zoom: 1.35; } }
