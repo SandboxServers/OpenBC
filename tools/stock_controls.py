@@ -436,7 +436,7 @@ def run(a):
     done = []
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
-    if scenes.find(about["scene"]).get("menus"):
+    if scenes.SCENES[a.scene][-1].get("menus"):
         about["menus"] = True
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
