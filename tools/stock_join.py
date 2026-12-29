@@ -6,7 +6,7 @@ chooses LAN, searches, picks the game it finds and starts; the search stays on
 this PC (tools/steady_clock). Then it takes a ship.
 
     stock_join.py LAB --launcher openbc-play.exe --bin DIR --out DIR
-                      [--server ours|stock] [--port N]
+                      [--server ours|stock] [--port N] [--mission 1|2|3|5]
 
 Run it through the lab's queue for fights, like any other.
 """
@@ -62,17 +62,20 @@ def run(a):
                     [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
                      "-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
                      "--data", os.path.abspath(data), "--log-file", path("server.log"),
-                     "-n", "Cold join", "-v"], cwd=ROOT, stdout=out,
+                     "-n", "Cold join", "-m",
+                     f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}",
+                     "-v"], cwd=ROOT, stdout=out,
                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
         else:
-            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher))
+            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,
+                                        mission=f"Mission{a.mission}"))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         # No -Client and no -IP: the player starts at the main menu. -Name only names them.
         player = start(stock_lab.StockGame(
             os.path.join(a.lab, "client"), ["-Name", "Stock"], path("alpha.log"), a.launcher,
-            join="1", ship=3, do="hold"))
+            join="1", ship=3, do="hold", team=0))
         flew = player.state("flying", a.seconds)
         again, after = None, {}
         if flew and a.again:
@@ -91,7 +94,7 @@ def run(a):
             game.poll()
         done, shown = reached(player.lines)
         listed = [f[3:6] for f in player.lines if f[2] == "listed"]    # mission, ping, players
-        result = dict(server=a.server, reached=done, shown=shown, listed=listed,
+        result = dict(server=a.server, mission=a.mission, reached=done, shown=shown, listed=listed,
                       flew=bool(flew), again=again, after_leaving=after,
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done])
@@ -116,6 +119,8 @@ def main():
     ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--server", choices=("ours", "stock"), default="ours")
+    ap.add_argument("--mission", type=int, choices=(1, 2, 3, 5), default=1,
+                    help="the mission of the game that is joined")
     ap.add_argument("--port", type=int, default=stock_controls.PORT)
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")
