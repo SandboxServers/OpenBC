@@ -218,7 +218,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
 
 /* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
- * that fires but the first. In the original the target holds which facing the line
+ * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line
  * test last found, the first damage done takes it and the next is a hull hit
  * (PhaserBank::ApplyDamage, ShipClass::HandleWeaponHit). Ask before letting go. */
 u32 bc_combat_release_past_shields(const bc_ship_state_t *ship);

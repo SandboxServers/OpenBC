@@ -546,9 +546,15 @@ TEST(past_the_first_bank_a_release_goes_through_the_shields)
     memset(&ship, 0, sizeof(ship));
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
     ship.phaser_firing[2] = true;
+    ship.phaser_lit[2] = 1.0f;
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
     ship.phaser_firing[3] = ship.phaser_firing[5] = true;
+    ship.phaser_lit[3] = ship.phaser_lit[5] = 1.0f;
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+
+    /* A beam still charging up is not the first: the one after it meets the shields. */
+    ship.phaser_lit[2] = 0.1f;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 1 << 5);
 
     /* One gone past them hurts the hull and leaves every facing as it was. */
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
