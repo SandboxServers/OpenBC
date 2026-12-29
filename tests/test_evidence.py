@@ -9,6 +9,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "too
 import areas        # noqa: E402
 import atlas        # noqa: E402
 import csource      # noqa: E402
+import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew        # noqa: E402
@@ -255,6 +256,43 @@ def case_blind():
     assert atlas.unread_words(defined, 'if "hurt" in look:') == [("b", "y", "shields")]
 
 
+def case_telemetry_off():
+    """Telemetry added is no change; a real line beside it is."""
+    bodies = lambda text: {name: body for kind, name, body in csource.items(text) if kind == "func"}
+    old = """
+    void hit(ship_t *s, int slot) { int n = 0; if (s->hp > 0) s->hp -= 1; lost(n); }
+    void handle_packet_x(int a);
+    void bc_handle_packet(int a) { seen(a); }
+    """
+    new = """
+    static void tell(int slot) { if (!bc_tel_on) return; TEL("x", slot, TEL_N("a", 1)); }
+    void hit(ship_t *s, int slot) {
+        int n = 0;
+        const int before = s->hp;
+        if (s->hp > 0) s->hp -= 1;
+        if (s->hp != before)
+            TEL("hp", slot, TEL_N("was", before),
+                TEL_S("why", "a; b)"));
+        if (bc_tel_on) { u64 t = bc_us_now(); bc_tel_at(t, 0); }
+        for (int i = 0; bc_tel_on && i < 4; i++) { tell(i); }
+        s->instance = bc_tel_next_ship();
+        bc_stel_part("p");
+        lost(n);
+    }
+    static void handle_packet(int a) { bc_stel_packet_in(a); seen(a); }
+    void bc_handle_packet(int a) { handle_packet(a); bc_stel_done(); }
+    """
+    was, now = bodies(old), bodies(new)
+    assert was == now, (was, now)
+    for real in ("s->hp -= 2;", "s->hp -= 1; count++;"):
+        now = bodies(new.replace("s->hp -= 1;", real))
+        assert now["hit"] != was["hit"] and now["bc_handle_packet"] == was["bc_handle_packet"], now
+    # what cannot be told apart stays: a condition that calls, an "else", a real field
+    for real in ("if (spend(s)) TEL(\"q\", slot);", "if (bc_tel_on) a(); else b();",
+                 "s->hp = bc_tel_next_ship();", "if (bc_tel_on || s->hp) lost(1);"):
+        assert bodies(new.replace("lost(n);", real + " lost(n);"))["hit"] != was["hit"], real
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -279,7 +317,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
