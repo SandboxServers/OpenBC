@@ -15921,5 +15921,24 @@
       {"do": "beside Beta 0 -2550 0", "watch": 10, "answer": "done", "look": "", "events": []},
       {"do": "beside Beta 0 -2450 0", "watch": 10, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "nebula6": [{
+    "version": 1,
+    "about": "Map 5: the target far out (y 5000). The watcher moves inside the nebula, then out of it, then in again: whether a watcher inside ever loses a ship that is far beyond its range.",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 5000 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is what the watcher's sensors show.",
+    "steps": [
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Beta 0 -4900 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5650 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 1100 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -1100 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta beside Alpha 0 5000 0", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beside Beta 0 -4900 0", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
