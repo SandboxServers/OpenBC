@@ -523,10 +523,11 @@ cleanup:
     FINISH();
 }
 
-/* The others are told 27 characters of a name; the number is among them. */
+/* A game says up to 32 letters, the original passes all on, and a duplicate gets a
+ * digit more. */
 TEST(long_names_stay_apart_too)
 {
-    static const char LONG[] = "Abcdefghijklmnopqrstuvwxyz1";
+    static const char LONG[] = "Abcdefghijklmnopqrstuvwxyz012345";
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 2; i++) {
@@ -536,7 +537,7 @@ TEST(long_names_stay_apart_too)
     lab_pump(500);
     for (int i = 0; i < 2; i++) {
         CHECK(strcmp(g_lab.c[i].known[2], LONG) == 0);
-        CHECK(strcmp(g_lab.c[i].known[3], "Abcdefghijklmnopqrstuvwxyz2") == 0);
+        CHECK(strcmp(g_lab.c[i].known[3], "Abcdefghijklmnopqrstuvwxyz0123451") == 0);
     }
 cleanup:
     FINISH();

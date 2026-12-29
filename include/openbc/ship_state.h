@@ -27,7 +27,7 @@ typedef struct {
     i32        object_id;
     u8         owner_slot;
     u8         team_id;
-    char       player_name[32];
+    char       player_name[34];      /* BC_PLAYER_NAME_SIZE */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
