@@ -52,7 +52,7 @@ ORDER BY run;
 CREATE TABLE IF NOT EXISTS openbc.store_health
 (
     ts         DateTime('UTC'),
-    free_bytes UInt64,          -- on the disk the store lives on
+    room_bytes UInt64,          -- what the disk still takes before the store stops
     ours_bytes UInt64,          -- what the store takes of it
     cap_bytes  UInt64,
     stopped    UInt8
@@ -63,9 +63,10 @@ TTL ts + INTERVAL 90 DAY;
 
 -- The disk as it is now, readable when it is too full to write store_health: the alarm.
 CREATE OR REPLACE VIEW openbc.store_now DEFINER = admin SQL SECURITY DEFINER AS
-SELECT free_space AS free_bytes, keep_free_space AS kept_free_bytes,
+-- free_space already has the reserve taken off: 0 means the reserve has been reached.
+SELECT free_space AS room_bytes, keep_free_space AS kept_free_bytes,
        (SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'openbc' AND active) AS ours_bytes,
-       free_space <= keep_free_space AS stopped
+       free_space < 1000000000 AS stopped
 FROM system.disks WHERE name = 'default';
 
 -- Rows and time taken by minute, which stay when the detail has gone.

@@ -19,7 +19,7 @@ size() { ask "SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'open
 health() {
     ask "INSERT INTO openbc.store_health
          SELECT now(), free_space, (SELECT sum(bytes_on_disk) FROM system.parts
-                WHERE database = 'openbc' AND active), $CAP_BYTES, free_space <= keep_free_space
+                WHERE database = 'openbc' AND active), $CAP_BYTES, free_space < 1000000000
          FROM system.disks WHERE name = 'default'" || echo "$(now) could not tell the health"
 }
 # The oldest day that has this tier, days before today unless $2 says otherwise.

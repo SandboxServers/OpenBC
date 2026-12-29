@@ -43,6 +43,11 @@ CAP_BYTES=1 sh cap.sh >/dev/null
 check "a hard ceiling takes all but what is kept" 20000 "SELECT count() FROM openbc.events WHERE tier != 2"
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 
+# A reserve of more than half the free disk is not yet a full disk.
+free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")
+KEEP_FREE_GB=$((free * 6 / 10)) sh setup.sh >/dev/null
+check "no alarm while the reserve is not reached" 0 "SELECT stopped FROM openbc.store_now"
+
 # A disk with too little left: nothing more is written, what is there can be read.
 KEEP_FREE_GB=1000000 sh setup.sh >/dev/null
 if fill 0 full 2>/dev/null; then echo "  FAIL a full disk still takes rows"; fails=1
