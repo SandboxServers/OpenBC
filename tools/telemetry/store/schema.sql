@@ -21,14 +21,75 @@ CREATE TABLE IF NOT EXISTS openbc.events
     other     Int16 DEFAULT -1,             -- the second player of a thing between two
     conn      UInt32,                       -- one connection, from its first packet to its last
     trace     UInt64,                       -- the cause: what one packet or one shot led to
-    n         Map(LowCardinality(String), Float64) CODEC(ZSTD(1)),
-    s         Map(LowCardinality(String), String) CODEC(ZSTD(1))
+    n         Map(LowCardinality(String), Float64) CODEC(ZSTD(3)),
+    s         Map(LowCardinality(String), String) CODEC(ZSTD(3)),
+    -- How long it is kept. 0: what happened (shots, hits, kills, joins, rounds, warnings),
+    -- dropped only at the ceiling. 1: the detail of every tick and message, kept a few days.
+    -- 2: detail of a flight in openbc.keep, kept like 0 and longer.
+    tier      UInt8 DEFAULT if(event IN ('ship.state', 'ship.systems', 'shot.state',
+        'bot.ship', 'bot.view', 'bot.move', 'tick', 'msg.in', 'msg.out', 'msg.ack',
+        'msg.queued', 'msg.queued.system', 'msg.queued.unreliable', 'net.packet.in',
+        'net.packet.out', 'net.packet.handled', 'game.in', 'game.handled', 'tractor.hold')
+        OR (event = 'log' AND n['level'] > 2), 1, 0)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMMDD(ts)
-ORDER BY (event, run, ts)
-TTL toDateTime(ts) + INTERVAL 90 DAY DELETE
-SETTINGS ttl_only_drop_parts = 1;
+PARTITION BY (toYYYYMMDD(ts), tier)     -- cap.sh drops whole partitions
+ORDER BY (event, run, slot, ts);        -- one ship's states lie together and pack well
+
+-- The flights whose detail is kept: evidence in docs/validation, crashes, differences.
+-- cap.sh adds those the flights and verdicts tables name; anybody who writes may add more.
+CREATE TABLE IF NOT EXISTS openbc.keep
+(
+    run  String,
+    why  String,
+    ts   DateTime('UTC') DEFAULT now()
+)
+ENGINE = ReplacingMergeTree(ts)
+ORDER BY run;
+
+-- How full the store and its disk are, told by cap.sh. stopped = 1 is an alarm: nothing
+-- more is being written.
+CREATE TABLE IF NOT EXISTS openbc.store_health
+(
+    ts         DateTime('UTC'),
+    free_bytes UInt64,          -- on the disk the store lives on
+    ours_bytes UInt64,          -- what the store takes of it
+    cap_bytes  UInt64,
+    stopped    UInt8
+)
+ENGINE = MergeTree
+ORDER BY ts
+TTL ts + INTERVAL 90 DAY;
+
+-- The disk as it is now, readable when it is too full to write store_health: the alarm.
+CREATE OR REPLACE VIEW openbc.store_now DEFINER = admin SQL SECURITY DEFINER AS
+SELECT free_space AS free_bytes, keep_free_space AS kept_free_bytes,
+       (SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'openbc' AND active) AS ours_bytes,
+       free_space <= keep_free_space AS stopped
+FROM system.disks WHERE name = 'default';
+
+-- Rows and time taken by minute, which stay when the detail has gone.
+CREATE TABLE IF NOT EXISTS openbc.event_minute
+(
+    minute  DateTime('UTC'),
+    run     String,
+    source  LowCardinality(String),
+    server  LowCardinality(String),
+    event   LowCardinality(String),
+    slot    Int16,
+    rows    SimpleAggregateFunction(sum, UInt64),
+    took_us SimpleAggregateFunction(sum, Float64)
+)
+ENGINE = AggregatingMergeTree
+PARTITION BY toYYYYMM(minute)
+ORDER BY (run, minute, source, server, event, slot);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.event_minute_fill TO openbc.event_minute AS
+SELECT toStartOfMinute(ts) AS minute, run, source, server, event, slot,
+       count() AS rows, sum(n['took_us']) AS took_us
+FROM openbc.events
+WHERE tier != 2         -- a kept copy was counted when it first came
+GROUP BY minute, run, source, server, event, slot;
 
 -- The server's ticks by minute, for the screens that ask about many flights.
 CREATE TABLE IF NOT EXISTS openbc.tick_minute
@@ -46,15 +107,14 @@ CREATE TABLE IF NOT EXISTS openbc.tick_minute
 )
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(minute)
-ORDER BY (run, minute, machine, server, scene, build)
-TTL minute + INTERVAL 365 DAY;
+ORDER BY (run, minute, machine, server, scene, build);
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.tick_minute_fill TO openbc.tick_minute AS
 SELECT toStartOfMinute(ts) AS minute, run, machine, server, scene, build,
        count() AS ticks, sum(n['took_us']) AS took_us, max(n['took_us']) AS worst_us,
        countIf(n['took_us'] > 33000) AS late
 FROM openbc.events
-WHERE event = 'tick'
+WHERE event = 'tick' AND tier != 2
 GROUP BY minute, run, machine, server, scene, build;
 
 -- One row per flight, the latest telling wins.

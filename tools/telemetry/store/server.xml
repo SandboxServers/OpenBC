@@ -5,11 +5,11 @@
     <max_concurrent_queries>32</max_concurrent_queries>
     <mark_cache_size>536870912</mark_cache_size>
 
-    <!-- Writing stops while the disk has less than 300 GB free: others live on it. -->
+    <!-- Writing stops while the disk has less than 200 GB free: others live on it. -->
     <storage_configuration>
         <disks>
             <default>
-                <keep_free_space_bytes>322122547200</keep_free_space_bytes>
+                <keep_free_space_bytes>214748364800</keep_free_space_bytes>
             </default>
         </disks>
     </storage_configuration>

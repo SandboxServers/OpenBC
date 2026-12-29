@@ -2,6 +2,8 @@
 # Puts the telemetry store (a ClickHouse of its own, in docker) on the machine this runs on,
 # or brings it up to date. Run it from a folder that holds it, server.xml and schema.sql:
 #     sh setup.sh
+# (with cap.sh beside it, which it has cron run every five minutes)
+# NAME, PORT and KEEP_FREE_GB may be set, to make a second store to try things on.
 # The store answers on 127.0.0.1:$PORT only; reach it from elsewhere through ssh. It makes
 # three passwords of its own, in secrets/, readable by this account alone:
 #     admin   - everything, from inside the container only
@@ -10,13 +12,16 @@
 # Remove it, with all it holds:  sh setup.sh remove
 set -eu
 cd "$(dirname "$0")"
-NAME=openbc-clickhouse
+NAME=${NAME:-openbc-clickhouse}
 PORT=${PORT:-18123}
 IMAGE=${IMAGE:-clickhouse/clickhouse-server:26.3.62.3}
 
 if [ "${1:-}" = remove ]; then
     docker rm -f "$NAME" 2>/dev/null || true
     docker volume rm "$NAME-data" 2>/dev/null || true
+    if [ "$NAME" = openbc-clickhouse ]; then
+        crontab -l 2>/dev/null | grep -v openbc-cap | crontab - || true
+    fi
     echo "removed; this folder, with the passwords, is left: rm -r $(pwd)"
     exit 0
 fi
@@ -74,6 +79,9 @@ cat > conf/users.xml <<END
 </clickhouse>
 END
 cp server.xml conf/server.xml
+if [ -n "${KEEP_FREE_GB:-}" ]; then
+    sed -i "s/>214748364800</>$((KEEP_FREE_GB * 1073741824))</" conf/server.xml
+fi
 # The server runs as another user inside; the files hold hashes only, no passwords.
 chmod 755 conf
 chmod 644 conf/users.xml conf/server.xml
@@ -102,4 +110,8 @@ until { cat secrets/admin; echo; } | ask --query 'SELECT 1' >/dev/null 2>&1; do
     sleep 1
 done
 { cat secrets/admin; echo; cat schema.sql; } | ask --multiquery
+if [ "$NAME" = openbc-clickhouse ]; then
+    ( crontab -l 2>/dev/null | grep -v openbc-cap || true
+      echo "*/5 * * * * sh $(pwd)/cap.sh >> $(pwd)/cap.log 2>&1 # openbc-cap" ) | crontab -
+fi
 echo "the store is up on 127.0.0.1:$PORT"

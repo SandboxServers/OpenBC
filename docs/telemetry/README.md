@@ -50,4 +50,20 @@ machine's loopback address only, with a writer and a reader. `tools/telemetry/tu
 reaches it through ssh, `tools/telemetry/store.py` loads files into it and asks it
 questions. `tools/telemetry/store/schema.sql` is the schema.
 
+### How long things are kept
+
+| What | Kept |
+|---|---|
+| Events: shots, hits, kills, joins, leaves, rounds, warnings and errors | until the ceiling |
+| Detail of every tick and message (`tier` 1) | 7 days |
+| Detail of a flight in `openbc.keep` (`tier` 2) | until removed by hand |
+| Sums by minute (`tick_minute`, `event_minute`) | always |
+
+A flight is put in `openbc.keep` by hand (`INSERT INTO openbc.keep (run, why) VALUES (...)`),
+or by the store itself when `flights.result` says `crash` or `difference` or a verdict names
+it as not passed. The store takes at most 300 GB: the oldest detail goes first. It takes
+no rows while its disk has less than 200 GB free; `SELECT stopped FROM openbc.store_now`
+is the alarm for that. A full, stopped or unreachable store costs the game programs rows,
+never time. `test_store.sh` tries all of this on a second store beside the real one.
+
 Remove the store and all it holds with `sh setup.sh remove` on its machine.
