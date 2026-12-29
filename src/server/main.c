@@ -430,8 +430,7 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--telemetry-build") == 0 && i + 1 < argc) {
             tel_build = argv[++i];
         } else if (strcmp(argv[i], "--telemetry-tag") == 0 && i + 1 < argc) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", argv[++i]);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), argv[++i]);
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {

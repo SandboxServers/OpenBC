@@ -950,8 +950,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
         else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
         else if (strcmp(opt, "--telemetry-tag") == 0) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", val);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), val);
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) name = val;
