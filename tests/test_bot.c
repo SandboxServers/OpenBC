@@ -1014,7 +1014,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 95));      /* time for a few rams that hurt nobody */
+    CHECK(bot_start("idle", 180));     /* stays well past the last ram */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -1083,9 +1083,6 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     CHECK(before == 255);
     CHECK(ann_rams_till_it_hurts(ann_ship2, bot_ship2, 3.5f, 400.0f));
 
-    /* Leaves without being timed out. */
-    WITHIN(80000, g_ann.goodbyes[3] == 1);
-    WITHIN(1000, rc_find_ship(&g_world, bot_ship2)->exploding);
     CHECK(g_world.malformed == 0);
     CHECK(track_shows_hull_loss("Rammy") && track_shows_hull_loss("Ann"));
 
@@ -1124,6 +1121,38 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* Its time up, a bot says goodbye and is not left to be timed out, and its ship
+ * goes with it. */
+TEST(a_bot_leaves_when_its_time_is_up)
+{
+    bool failed = false;
+    const i32 bot_ship = bc_make_ship_id(1);
+
+    ASSERT(load_ships());
+    ASSERT(bc_net_init());
+    memset(&g_world, 0, sizeof(g_world));
+    g_srv_up = g_ann_up = false;
+    CHECK(g_srv_up = test_server_start(&g_srv, TB_PORT, TB_MANIFEST));
+    CHECK(g_ann_up = test_client_connect_observed(&g_ann, TB_PORT, "Ann", 0,
+                                                  TB_GAME_DIR, rc_on_message,
+                                                  &g_world));
+    CHECK(bot_start("idle", 8));
+    WITHIN(6000, rc_find_ship(&g_world, bot_ship) != NULL);
+    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
+    CHECK(g_ann.goodbyes[3] == 0);
+
+    WITHIN(12000, g_ann.goodbyes[3] == 1);
+    WITHIN(1000, rc_find_ship(&g_world, bot_ship)->exploding);
+    CHECK(g_world.malformed == 0);
+
+cleanup:
+    test_server_stop(&g_bot);
+    if (g_ann_up) test_client_disconnect(&g_ann);
+    if (g_srv_up) test_server_stop(&g_srv);
+    bc_net_shutdown();
+    if (failed) { test_fail++; return; }
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
@@ -1147,4 +1176,5 @@ TEST_MAIN_BEGIN()
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(a_bot_leaves_when_its_time_is_up);
 TEST_MAIN_END()
