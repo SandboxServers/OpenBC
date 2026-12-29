@@ -19,7 +19,7 @@ Ask for these names; don't invent others.
 | parent event | `parent` | `seq` (same `proc`) of the event this one's `trace` began with; 0 = it is the first, or none |
 | cause | `trace` | what one packet or one shot led to |
 | connection | `conn` | one connection, first packet to last |
-| player | `slot`, `other` | the seat; who sits there: `s['name']` of `player.connect` with the same `conn` |
+| player | `slot`, `other` | the seat; who sits there: `s['name']` of `player.leave` with the same `conn` (told when they go) |
 | ship instance | `ship`, `ship_other` | a ship's own number, never used again in a `proc` (object numbers are) |
 | shot | `shot` | a torpedo's or pulse's own number, on all its launch, flight, hit and damage |
 | tick, game time, wall time | `tick`, `game_time`, `ts` | `ts` is the machine's own clock, UTC |
@@ -34,7 +34,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 |---|---|---|---|
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
 | `bot.ship` | bot | each tick a bot flies | where its ship is, heading, speed, what it is doing |
-| `bot.view` | bot | each tick, for each ship a bot knows of | what that bot believes of the ship |
+| `bot.view` | bot | when what a bot knows of a ship changes; carry the last one forward | what that bot believes of the ship |
 | `checksum.refused` | server | a player's files were refused | what |
 | `checksum.response` | server | a checksum answer came | round |
 | `cloak.shields` | server | shields come back after a cloak | active |

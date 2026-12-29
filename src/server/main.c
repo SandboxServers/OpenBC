@@ -241,6 +241,11 @@ static bool mode_is_team(const char *map_name)
            strstr(map_name, "Mission5") != NULL;
 }
 
+static void stop_telemetry(void)
+{
+    bc_tel_stop(1000);
+}
+
 int main(int argc, char **argv)
 {
     /* Defaults */
@@ -523,12 +528,7 @@ int main(int argc, char **argv)
         if (bc_tel_start(&tel))
             LOG_INFO("init", "Telemetry goes to %s%s", tel.sink,
                      tel.personal ? ", names, addresses and message bytes included" : "");
-        TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-            TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
-            TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
-            TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
-            TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
-            TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
+        atexit(stop_telemetry);     /* also on the exits of a failed start */
     }
 
     /* Places to come back at, and the clocks of the phasers */
@@ -602,6 +602,12 @@ int main(int argc, char **argv)
         LOG_WARN("init", "  Use --manifest <path> to enable checksum validation");
         g_no_checksum = true;
     }
+    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
+        TEL_S("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
+        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
+        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
+        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* Load ship data registry for server-authoritative damage.
      * Accepts both a versioned directory (contains manifest.json) and a
@@ -994,10 +1000,10 @@ int main(int argc, char **argv)
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
+            tick_counter++;
+            bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
-            tick_counter++;
-            bc_stel_tick_start(tick_counter, g_game_time);
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
@@ -1344,7 +1350,8 @@ int main(int argc, char **argv)
 
     LOG_INFO("shutdown", "Server stopped.");
     TEL("server.stop", -1, TEL_N("game_time", g_game_time));
-    bc_tel_stop(3000);
+    /* A closing console gives 5 s in all, of which the goodbyes may take 4. */
+    bc_tel_stop(g_leave_limit_ms == CLOSING_WINDOW_LIMIT_MS ? 0 : 3000);
     if (bc_tel_dropped())
         LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
                  (unsigned long long)bc_tel_dropped());

@@ -29,7 +29,11 @@ fi
 umask 077
 mkdir -p secrets conf
 for who in admin writer reader; do
-    [ -s "secrets/$who" ] || openssl rand -hex 24 | tr -d '\n' > "secrets/$who"
+    if [ ! -s "secrets/$who" ]; then
+        secret=$(openssl rand -hex 24)
+        [ ${#secret} -eq 48 ] || { echo "could not make a password for $who" >&2; exit 1; }
+        printf %s "$secret" > "secrets/$who"
+    fi
 done
 hash() { sha256sum "secrets/$1" | cut -d' ' -f1; }
 
@@ -112,6 +116,6 @@ done
 { cat secrets/admin; echo; cat schema.sql; } | ask --multiquery
 if [ "$NAME" = openbc-clickhouse ]; then
     ( crontab -l 2>/dev/null | grep -v openbc-cap || true
-      echo "*/5 * * * * sh $(pwd)/cap.sh >> $(pwd)/cap.log 2>&1 # openbc-cap" ) | crontab -
+      echo "*/5 * * * * sh '$(pwd)/cap.sh' >> '$(pwd)/cap.log' 2>&1 # openbc-cap" ) | crontab -
 fi
 echo "the store is up on 127.0.0.1:$PORT"

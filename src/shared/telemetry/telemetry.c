@@ -730,9 +730,13 @@ static void *sender(void *unused)
                 b.len = 0;
                 b.rows = 0;
                 tries = 0;
-            } else if (++tries >= TRIES) {
-                lost_rows += b.rows;
-                atomic_fetch_add(&g_undelivered, b.rows);
+            } else if (g_file || ++tries >= TRIES) {
+                if (g_file) {           /* part of it may be there: end that line */
+                    clearerr(g_file);
+                    fputc('\n', g_file);
+                }
+                lost_rows += b.own;
+                atomic_fetch_add(&g_undelivered, b.own);
                 b.len = 0;
                 b.rows = 0;
                 b.own = 0;
@@ -770,6 +774,11 @@ static bool open_sink(const char *sink)
     }
     if (strncmp(sink, "http://", 7) == 0) {
         const char *host = sink + 7, *colon = strrchr(host, ':');
+        if (strchr(host, '@')) {    /* not printed: it may hold a password */
+            LOG_ERROR("telemetry", "No user or password in the address: --telemetry-user, "
+                                   "and OPENBC_TELEMETRY_PASSWORD");
+            return false;
+        }
         if (colon && colon > host && (size_t)(colon - host) < sizeof(g_host) &&
             colon[1] >= '0' && colon[1] <= '9') {
             memcpy(g_host, host, (size_t)(colon - host));
@@ -783,16 +792,36 @@ static bool open_sink(const char *sink)
     return false;
 }
 
+/* The sender has ended: its thread, its sink and its buffer go. */
+static void reap(void)
+{
+#ifdef _WIN32
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+    if (!g_file) WSACleanup();
+#else
+    pthread_join(g_thread, NULL);
+#endif
+    if (g_file) {
+        fclose(g_file);
+        g_file = NULL;
+    }
+    free(g_ring);
+    g_ring = NULL;
+}
+
 bool bc_tel_start(const bc_tel_config_t *c)
 {
-    if (bc_tel_on || !c || !c->sink || !c->sink[0]) return false;
+    if (!bc_tel_on && g_ring && atomic_load(&g_done)) reap();   /* it ended late */
+    /* g_ring still there: a stop gave up on a stuck sender, which still owns it. */
+    if (bc_tel_on || g_ring || !c || !c->sink || !c->sink[0]) return false;
     if (!open_sink(c->sink)) return false;
 
     u32 want = c->ring_bytes ? c->ring_bytes : RING_DEFAULT;
     g_ring_size = 4096;
     while (g_ring_size < want && g_ring_size < (1u << 30)) g_ring_size *= 2;
     g_ring = malloc(g_ring_size);
-    if (!g_ring) return false;
+    if (!g_ring) goto fail;
 
     g_personal = c->personal;
     if (c->key && c->key[0]) {
@@ -852,18 +881,29 @@ bool bc_tel_start(const bc_tel_config_t *c)
 #ifdef _WIN32
     g_teller = GetCurrentThreadId();
     WSADATA wsa;
-    if (!g_file && WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+    if (!g_file && WSAStartup(MAKEWORD(2, 2), &wsa) != 0) goto fail;
     g_thread = CreateThread(NULL, 0, sender, NULL, 0, NULL);
-    if (!g_thread) return false;
+    if (!g_thread) {
+        if (!g_file) WSACleanup();
+        goto fail;
+    }
     SetThreadPriority(g_thread, THREAD_PRIORITY_BELOW_NORMAL);
 #else
     g_teller = pthread_self();
-    if (pthread_create(&g_thread, NULL, sender, NULL) != 0) return false;
+    if (pthread_create(&g_thread, NULL, sender, NULL) != 0) goto fail;
 #endif
     bc_tel_on = true;
     tell_producer(c->tags);
     bc_log_set_hook(log_hook, LOG_DEBUG);
     return true;
+fail:
+    free(g_ring);
+    g_ring = NULL;
+    if (g_file) {
+        fclose(g_file);
+        g_file = NULL;
+    }
+    return false;
 }
 
 void bc_tel_stop(u32 limit_ms)
@@ -875,19 +915,8 @@ void bc_tel_stop(u32 limit_ms)
     atomic_store(&g_stopping, true);
     /* The sender ends itself by the limit; a send it is stuck in may take longer. */
     u32 began = bc_ms_now();
-    while (!atomic_load(&g_done) && bc_ms_now() - began < limit_ms + 1000u) sleep_ms(5);
+    const u32 grace = limit_ms ? 1000u : 100u;     /* 0: there is no time to give */
+    while (!atomic_load(&g_done) && bc_ms_now() - began < limit_ms + grace) sleep_ms(5);
     if (!atomic_load(&g_done)) return;      /* left running; the program is ending */
-#ifdef _WIN32
-    WaitForSingleObject(g_thread, INFINITE);
-    CloseHandle(g_thread);
-    if (!g_file) WSACleanup();
-#else
-    pthread_join(g_thread, NULL);
-#endif
-    if (g_file) {
-        fclose(g_file);
-        g_file = NULL;
-    }
-    free(g_ring);
-    g_ring = NULL;
+    reap();
 }

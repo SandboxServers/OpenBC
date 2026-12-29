@@ -564,10 +564,15 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
 {
     if (g_peers.peers[slot].state == PEER_EMPTY) return;
 
+    u64 trace;
+    u32 conn;
+    bc_tel_cause_get(&trace, &conn);        /* a timeout has no packet to say who */
+    bc_tel_cause(trace, bc_stel_conn(slot));
     TEL("player.leave", slot, TEL_N("timed_out", timed_out),
         TEL_WHO("name", g_peers.peers[slot].name), TEL_N("state", g_peers.peers[slot].state),
         TEL_N("score", g_peers.peers[slot].score), TEL_N("kills", g_peers.peers[slot].kills),
         TEL_N("deaths", g_peers.peers[slot].deaths));
+    bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */

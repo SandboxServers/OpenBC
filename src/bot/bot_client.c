@@ -162,12 +162,16 @@ static void tell_packet(const bot_client_t *c, bool out, const u8 *data, int len
 {
     static bc_packet_t pkt;
     if (!bc_tel_on || !bc_transport_parse(data, len, &pkt)) return;
+    u64 trace;
+    u32 conn;
+    bc_tel_cause_get(&trace, &conn);
     bc_tel_cause(bc_tel_new_trace(), 0);
     TEL(out ? "net.packet.out" : "net.packet.in", c->slot, TEL_WHO("bot", c->name),
         TEL_N("len", len), TEL_N("msgs", pkt.msg_count), TEL_N("direction", pkt.direction),
         TEL_N("wire_slot", c->wire_slot));
     for (int i = 0; i < pkt.msg_count; i++)
         bc_tel_message(out ? "msg.out" : "msg.in", c->slot, &pkt.msgs[i]);
+    if (out) bc_tel_cause(trace, conn);     /* what comes in is the cause of what follows */
 }
 
 /* Whole packets, before encryption, with directions of their own */
