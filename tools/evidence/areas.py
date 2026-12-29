@@ -56,6 +56,7 @@ FILES = {
     'src/shared/game/viewer_update.c': ['updates'],
     'src/shared/game/world.c': ['world'],
     'src/shared/json/*': [SHARED],
+    'src/shared/text/*': [NOTHING],             # "did you mean", for a mistyped option
     'src/shared/protocol/cipher.c': ['transport'],
     'src/shared/protocol/buffer.c': ['transport'],
     'src/shared/protocol/game_builders.c': ['messages'],

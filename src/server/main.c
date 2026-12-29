@@ -35,6 +35,7 @@
 #include "server_track.h"
 #include "server_updates.h"
 #include "openbc/module_loader.h"
+#include "openbc/nearest.h"
 #include "openbc/event_bus.h"
 #include "server_tel.h"
 
@@ -103,8 +104,9 @@ static BOOL WINAPI console_handler(DWORD type)
 #else
 static void posix_signal_handler(int sig)
 {
-    (void)sig;
-    if (!g_running) g_leave_limit_ms = 0;
+    /* A closing terminal may hang up more than once: only Ctrl+C or a kill, asked a
+     * second time, leaves the players untold. */
+    if (!g_running && sig != SIGHUP) g_leave_limit_ms = 0;
     g_running = false;
 }
 #endif
@@ -160,7 +162,9 @@ static void usage(const char *prog)
         "  --telemetry <to>   Tell everything the server does to file:<path> or\n"
         "                     http://<host>:<port> of a ClickHouse (default: off).\n"
         "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
-        "  --telemetry-user, -run, -machine, -scene, -build <text>  Who and what\n"
+        "  --telemetry-user <name>    Whom to tell it as\n"
+        "  --telemetry-run, --telemetry-machine <text>   This session and this machine\n"
+        "  --telemetry-scene, --telemetry-build <text>   What is flown, and which build\n"
         "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"
         "  --telemetry-tag K=V   Said once about this process: campaign, pair, ...\n"
         "  -q                 Shorthand for --log-level quiet\n"
@@ -168,6 +172,88 @@ static void usage(const char *prog)
         "  -vv                Shorthand for --log-level trace\n"
         "  -h, --help         Show this help\n",
         prog);
+}
+
+/* Every option, and whether a value follows it. A word that is not one of these, or one
+ * without its value, ends the server: a mistyped --no-master must not be passed over. */
+static const struct { const char *name; bool value; } OPTIONS[] = {
+    { "-p", true },
+    { "--bind", true },
+    { "-n", true },
+    { "-m", true },
+    { "--password", true },
+    { "--console", false },
+    { "--banlist", true },
+    { "--max", true },
+    { "--system", true },
+    { "--time-limit", true },
+    { "--tick-report", false },
+    { "--telemetry", true },
+    { "--telemetry-user", true },
+    { "--telemetry-run", true },
+    { "--telemetry-machine", true },
+    { "--telemetry-scene", true },
+    { "--telemetry-build", true },
+    { "--telemetry-tag", true },
+    { "--telemetry-personal", false },
+    { "--restart-after", true },
+    { "--frag-limit", true },
+    { "--score-limit", false },
+    { "--kill-limit", false },
+    { "--data", true },
+    { "--manifest", true },
+    { "--collision", false },
+    { "--no-collision", false },
+    { "--keep-wrecks", false },
+    { "--friendly-fire", false },
+    { "--no-checksum", false },
+    { "--no-friendly-fire", false },
+    { "--master", true },
+    { "--no-master", false },
+    { "--no-lan", false },
+    { "--lan-port", true },
+    { "--lab-orders", true },
+    { "--log-level", true },
+    { "--log-file", true },
+    { "--track", true },
+    { "--record", true },
+    { "--no-log-file", false },
+    { "-q", false },
+    { "-vv", false },
+    { "-v", false },
+    { "--config", true },
+    { "-h", false },
+    { "--help", false },
+};
+#define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
+
+/* Refused: a word that is no option, one without its value, or one with another option
+ * where its value belongs. */
+static bool options_known(int argc, char **argv)
+{
+    const char *names[OPTION_COUNT];
+    for (size_t o = 0; o < OPTION_COUNT; o++) names[o] = OPTIONS[o].name;
+    for (int i = 1; i < argc; i++) {
+        size_t o = 0;
+        while (o < OPTION_COUNT && strcmp(argv[i], names[o]) != 0) o++;
+        if (o == OPTION_COUNT) {
+            const char *meant = bc_nearest(argv[i], names, OPTION_COUNT);
+            fprintf(stderr, "openbc-server: unknown option %s%s%s%s (see --help)\n",
+                    argv[i], meant ? ", did you mean " : "", meant ? meant : "",
+                    meant ? "?" : "");
+            return false;
+        }
+        if (!OPTIONS[o].value) continue;
+        bool there = i + 1 < argc;
+        for (size_t n = 0; there && n < OPTION_COUNT; n++)
+            there = strcmp(argv[i + 1], names[n]) != 0;
+        if (!there) {
+            fprintf(stderr, "openbc-server: %s wants a value (see --help)\n", argv[i]);
+            return false;
+        }
+        i++;
+    }
+    return true;
 }
 
 /* The number after an option, when it is one from least to most with nothing after it.
@@ -330,6 +416,8 @@ int main(int argc, char **argv)
     bool tel_personal = false;
     char tel_tags[400] = "";
 
+    if (!options_known(argc, argv)) return 1;
+
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
     bool config_asked_for = false;
@@ -385,6 +473,11 @@ int main(int argc, char **argv)
         log_level = parse_log_level(g_server_cfg.log_level);
     if (g_server_cfg.log_file[0])
         log_file_path = g_server_cfg.log_file;
+
+    /* [gamespy] in server.toml does what --no-master and --no-lan do. */
+    const bool file_no_gamespy = !g_server_cfg.gamespy_enabled;
+    const bool file_no_lan = file_no_gamespy || !g_server_cfg.lan_discovery;
+    bool cli_lan_port_seen = false;
 
     /* Parse args */
     bool score_limit_asked = false;
@@ -485,18 +578,21 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--lan-port", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
             lan_port = (u16)n;
+            cli_lan_port_seen = true;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
             log_file_path = argv[++i];
+            no_log_file = false;
         } else if (strcmp(argv[i], "--track") == 0 && i + 1 < argc) {
             track_path = argv[++i];
         } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {
             record_path = argv[++i];
         } else if (strcmp(argv[i], "--no-log-file") == 0) {
             no_log_file = true;
+            log_file_path = NULL;
         } else if (strcmp(argv[i], "-q") == 0) {
             log_level = LOG_QUIET;
         } else if (strcmp(argv[i], "-vv") == 0) {
@@ -510,6 +606,11 @@ int main(int argc, char **argv)
             return 0;
         }
     }
+
+    /* The command line wins: a master or a LAN port named there switches back on what
+     * the file switched off, and --no-master and --no-lan hold whatever else is said. */
+    if (file_no_gamespy && !cli_master_seen) no_master = true;
+    if (file_no_lan && !cli_lan_port_seen) no_lan = true;
 
     /* Issue #203: configure friendly-fire tracking from config (CLI flags
      * --friendly-fire/--no-friendly-fire only gate whether FF damage applies;
@@ -965,6 +1066,12 @@ int main(int argc, char **argv)
     /* Register POSIX signal handlers */
     signal(SIGINT,  posix_signal_handler);
     signal(SIGTERM, posix_signal_handler);
+    /* A terminal that closes ends the server as Ctrl+C does; nohup's ignoring of it
+     * stands. A pipe that closed with the terminal must not end it before that. */
+    struct sigaction hangup;
+    if (sigaction(SIGHUP, NULL, &hangup) == 0 && hangup.sa_handler != SIG_IGN)
+        signal(SIGHUP, posix_signal_handler);
+    signal(SIGPIPE, SIG_IGN);
 #endif
 
     /* Startup banner (raw printf, not a log message) */

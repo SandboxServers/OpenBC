@@ -10,6 +10,7 @@
 #include "bot/bot_orders.h"
 #include "bot/world_view.h"
 
+#include "openbc/nearest.h"
 #include "openbc/player_ids.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
@@ -864,9 +865,10 @@ static void usage(void)
         "  --duration SEC       Leave after this long\n"
         "  -v                   More output\n"
         "  --telemetry TO       Tell all the bots see and do to file:PATH or\n"
-        "                       http://HOST:PORT (also --telemetry-run, -machine,\n"
-        "                       -scene, -build, -user, -personal,\n"
-        "                       -tag K=V)\n"
+        "                       http://HOST:PORT (also --telemetry-run,\n"
+        "                       --telemetry-machine, --telemetry-scene,\n"
+        "                       --telemetry-build, --telemetry-user,\n"
+        "                       --telemetry-personal, --telemetry-tag K=V)\n"
         "\n"
         "In the game's chat, any player can type stop, circle, ram, come or\n"
         "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n"
@@ -908,6 +910,17 @@ static void stop_telemetry(void)
     bc_tel_stop(1000);
 }
 
+/* Every option: a word that is not one of these ends the bot. */
+static const char *const OPTIONS[] = {
+    "-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal", "--join",
+    "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
+    "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
+    "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
+    "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
+    "--spacing", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+};
+#define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
+
 int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
@@ -938,10 +951,23 @@ int main(int argc, char **argv)
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
         if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
+        size_t known = 0;
+        while (known < OPTION_COUNT && strcmp(opt, OPTIONS[known]) != 0) known++;
+        if (known == OPTION_COUNT) {
+            const char *meant = bc_nearest(opt, OPTIONS, OPTION_COUNT);
+            fprintf(stderr, "openbc-bot: unknown option %s%s%s%s (see --help)\n", opt,
+                    meant ? ", did you mean " : "", meant ? meant : "", meant ? "?" : "");
+            return 2;
+        }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
-        bool ok = val != NULL;
-        if (!val) { /* reported below */ }
-        else if (strcmp(opt, "--join") == 0) join = val;
+        for (size_t o = 0; val && o < OPTION_COUNT; o++)
+            if (strcmp(val, OPTIONS[o]) == 0) val = NULL;
+        if (!val) {
+            fprintf(stderr, "openbc-bot: %s wants a value (see --help)\n", opt);
+            return 2;
+        }
+        bool ok = true;
+        if (strcmp(opt, "--join") == 0) join = val;
         else if (strcmp(opt, "--orders") == 0) g_orders = val;
         else if (strcmp(opt, "--telemetry") == 0) tel.sink = val;
         else if (strcmp(opt, "--telemetry-user") == 0) tel.user = val;
