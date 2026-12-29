@@ -1009,6 +1009,11 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT_EQ_INT(ev.contact_count, 1);
     ASSERT(ev.contacts[0].dir_y > 120 && abs(ev.contacts[0].dir_x) < 3 &&
            abs(ev.contacts[0].dir_z) < 3);
+    /* How far out the hulls meet, not a figure for every ship: that decides what is
+     * reached. */
+    ASSERT(hit.reach > 0.0f && hit.reach <= galaxy.cls->radius);
+    ASSERT(fabsf((f32)ev.contacts[0].distance -
+                 hit.reach / galaxy.cls->radius * 255.0f) <= 1.0f);
     ASSERT(bot_build_collision(&galaxy, &hit, 1, msg, 25) < 0);
     ASSERT_EQ_INT(bot_build_collision(&galaxy, &hit, 2, msg, sizeof(msg)), 30);
     ASSERT(bc_parse_collision_effect(msg, 30, &ev));
