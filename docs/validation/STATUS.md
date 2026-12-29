@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 |  | 20 | 8 |  | 1 |  |  | 6 |
 | M2 World consistency | 102 | 6 | 55 | 1 | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 28 | 53 | 1 |  | 1 |  |  |  |
+| M4 Combat simulation | 83 | 27 | 54 | 1 |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
-| **All** | **344** | **75** | **193** | **13** | **42** | **2** | **1** | **10** | **8** |
+| **All** | **344** | **74** | **194** | **13** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -201,6 +201,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TRACT-04 | Pull across shortest and longest legal range | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | TRACT-05 | Push against opposing thrust and through maximum reach | The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do | #213 |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
+| DAMAGE-06 | Explode beside multiple ships at radius boundaries with shields up and down | Source and scripts: only ships made by loadspacehelper.CreateShip get splash damage, and multiplayer player ships are made by Multiplayer/SpeciesToShip.py, which sets none (stock, and BC Remastered). Original server, 29 Dec: a Sovereign destroying itself 7 and 11 units from another, shields up and down, hurt it in none of 8 runs (scenes splash5 and splash7, version 3, fights-combat SS1 and SS2). The starbase shot down with a ship 160 to 230 units away: in one run (SS1-splashbase) the host's copy of that ship lost 60 of 100 hull at about 10 s, the player's own screen still 100; in the others the recording ended 5 to 14 s after the hull reached zero and showed nothing, and the burning can take 15 s. No score or death changed. To do, if wanted: ours does not apply the starbase's splash |  |
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). Who reports a ram (29 Dec, programs of e72ec1a; scenes ramfast to ramcirclebot): between two original players on an original server a ram is often reported by the rammer alone once the rammed ship is turning: 21 of 70 at a circling ship, 4 of 31 and none of 9 with both ramming each other, 7 of 164 rear-end at half speed; none seen in single straight rams at full speed, head-on or chasing, also with 100 to 140 ms of delay. openbc-bot as the rammed ship: 31 of 74 at a circling ship on the original server and 25 of 72 on ours (two original players on ours: 26 of 75); in straight rams it reported whenever a player in its seat did. So the missed reports of the play of 29 Dec are what the original does. Not told apart: whether the bot misses a little more often than a player (42 against 30 in 100 on the original server could be chance). To do: deduplication, one client alone delayed |  |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
