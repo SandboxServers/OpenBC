@@ -27,10 +27,12 @@ Only pairs that are alike in all of this, see ALIKE, add up to close a check.
 """
 import collections
 import csv
+import functools
 import glob
 import hashlib
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -155,7 +157,36 @@ def summary_problems(check, ids):
     return out
 
 
-def problems(checks, runs, exists=os.path.exists, closures=()):
+# Runs from this day on say which commit of ours they were flown with
+COMMIT_FROM = "2026-12-29"
+
+
+def git(*words):
+    try:
+        return subprocess.run(["git", "-C", ROOT, *words], capture_output=True, text=True)
+    except OSError:
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def is_commit(word):
+    """Is this a commit here? A copy without git or without its history cannot say,
+    and takes the word for it."""
+    shallow = git("rev-parse", "--is-shallow-repository")
+    if not shallow or shallow.returncode or shallow.stdout.strip() != "false":
+        return True
+    return git("cat-file", "-e", word + "^{commit}").returncode == 0
+
+
+def names_no_commit(run, commit):
+    """Does a run that has to name our commit fail to? One of the original alone says
+    "none" for our build."""
+    build = field(run, "openbc_build").strip()
+    return (field(run, "date") >= COMMIT_FROM and not build.startswith("none")
+            and not any(commit(w) for w in re.findall(r"\b[0-9a-f]{7,40}\b", build)))
+
+
+def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit):
     """What is wrong with the records, one line each."""
     out = []
     ids = collections.Counter(c["id"] for c in checks)
@@ -173,6 +204,8 @@ def problems(checks, runs, exists=os.path.exists, closures=()):
             out.append(f"{name}: unknown status {r['status']!r}")
         if not r["evidence"].strip() or not r["openbc_build"].strip():
             out.append(f"{name}: needs its evidence and the build it was made with")
+        if names_no_commit(r, commit):
+            out.append(f"{name}: its openbc_build names no commit of ours")
         if not r["mission"].strip() or not r["system"].strip():
             out.append(f"{name}: needs its mission and map")
         elif "," in r["system"] and r["status"] in ("Matched", "Different"):
