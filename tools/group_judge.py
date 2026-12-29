@@ -66,6 +66,8 @@ def values_of(steps, about, scene, folder=None):
     if why:
         return {"the run is valid": ("", "no")}
     out = {"the run is valid": ("", "yes")}
+    if folder:
+        steps, _ = grader.past_ghosts(steps, scene, about, folder)
     steps = grader.sound(steps, scene)
     if folder:
         steps = grader.from_starbase(steps, scene, folder)
