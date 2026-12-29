@@ -60,7 +60,8 @@ static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
 
 /* Ship 0's hull as Bob was told it, each new value from whole on as it came. A
  * burning hull holds a value for one step only, and one pump may take in two. */
-static struct { int v[16], n; bool after_the_explosion; } g_burn;
+static struct { int v[16], n; u32 at[16]; bool after_the_explosion; } g_burn;
+static u32 g_hit_at;
 
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
@@ -110,6 +111,7 @@ static void on_message(void *ctx, const u8 *msg, int len)
         int hull = first->entry_cond[0][0];
         if (hull != (g_burn.n ? g_burn.v[g_burn.n - 1] : 255)) {
             if (g_burn.n == 0) g_burn.after_the_explosion = first->exploding;
+            g_burn.at[g_burn.n] = bc_ms_now();
             g_burn.v[g_burn.n++] = hull;
         }
     }
@@ -773,8 +775,16 @@ TEST(collision_death_is_told_like_stock)
     lab_pump(WC_HEALTH_CYCLE_MS);
     memset(g_story, 0, sizeof(g_story));
 
+    g_hit_at = bc_ms_now();
     CHECK(test_client_send_reliable(&g_lab.c[0], hit, (int)sizeof(hit)));
     EVENTUALLY(g_burn.n > 0 && g_burn.v[g_burn.n - 1] == 0);
+    if (!g_burn.after_the_explosion || g_burn.v[0] != 0x1C) {
+        printf("\n    after the explosion %d; hull, ms after the hit:",
+               (int)g_burn.after_the_explosion);
+        for (int i = 0; i < g_burn.n; i++)
+            printf(" %d@%u", g_burn.v[i], (unsigned)(g_burn.at[i] - g_hit_at));
+        printf("\n    ");
+    }
     CHECK(g_burn.after_the_explosion && g_burn.v[0] == 0x1C);
     for (int i = 1; i < g_burn.n; i++) CHECK(g_burn.v[i] < g_burn.v[i - 1]);
     CHECK(seen(1, 0)->exploding && seen(1, 0)->present);
@@ -897,6 +907,8 @@ TEST(held_phasers_hurt_until_released)
         int after = stern_loss(2);
         CHECK(after > 0 && after < 255);
         lab_pump(WC_HEALTH_CYCLE_MS);
+        if (stern_loss(2) <= 0 || stern_loss(2) > after)
+            printf("\n    stern loss %d, then %d\n    ", after, stern_loss(2));
         CHECK(stern_loss(2) > 0 && stern_loss(2) <= after);
     }
     CHECK(same_health(0, 2, 1));
