@@ -2,6 +2,7 @@
 // "Still true?": which of the results we rely on still hold on main and on the next batch.
 let holdsData = null, holdsAsked = 0, holdsTarget = 0;
 const HOLDS = {
+  differs: ['bad', '✕', 'flown again: no longer the same'],
   old: ['bad', '▲', 'code it rests on has changed'],
   unknown: ['warn', '?', 'no build recorded'],
   ground: ['dim', '~', 'only common code changed'],
@@ -13,22 +14,28 @@ function holdsFetch() {
   api('api/holds').then(d => { holdsData = d; draw(); }, () => {});
 }
 // A match takes three pairs of runs.
-function holdsNeed(e) {
-  if (e['on disk'] >= 3) return `<span class="good">${e['on disk']} runs of ours already on disk: grade them, don’t fly</span>`;
-  const ours = e['on disk'] ? `fly ${3 - e['on disk']} of ours (${e['on disk']} on disk)` : 'fly ours';
-  return e['originals on disk'] >= 3 ? `${ours}; ${e['originals on disk']} runs of the original are on disk`
-    : `${ours} and the original: it has ${e['originals on disk']} runs of today’s scene`;
+function holdsNeed(j) {
+  if (j['on disk'] >= 3) return `<span class="good">${j['on disk']} runs of ours already on disk: grade them, don’t fly</span>`;
+  return j.originals ? `fly ${j.ours} of ours and ${j.originals} of the original` : `fly ${j.ours} of ours; the original’s runs are on disk`;
 }
 const holdsMark = s => `<span class="${HOLDS[s][0]}">${HOLDS[s][1]}</span>`;
 const holdsChange = c => `<li><code>${esc(c.commit)}</code> ${esc(c.subject)}${c.missing ? ' <span class="warn">(in the proven build, not in this one)</span>' : ''} <span class="faint">${esc(c.changes.join(', '))}${c.count > c.changes.length ? ` and ${c.count - c.changes.length} more` : ''}</span></li>`;
+
+// How fine a match can see: coarse ones look weaker.
+const holdsCoarse = v => v.fineness > 0.25;
+function holdsFine(v) {
+  if (!v.fineness) return '';
+  return `<span class="${holdsCoarse(v) ? 'warn' : 'dim'}">${holdsCoarse(v) ? '◔ coarse: ' : ''}${v.pairs} pairs of runs; a difference that shows in fewer than ${Math.round(100 * v.fineness)}% of games could easily have been missed.</span>`;
+}
 
 function holdsCheck(v, name) {
   const changes = v.own.length ? v.own : v.ground;
   const builds = [...new Set(v.variants.flatMap(x => x.builds))];
   const how = {pairs: 'compared against the original', test: 'by a test of our own', audit: 'by going through everything',
-    source: 'from the original’s source', packets: 'from recorded messages', statistics: 'from many runs', hand: 'looked at by a person'}[v.by] || v.by;
-  return `<details data-k="holds:${name}:${esc(v.id)}"><summary>${holdsMark(v.state)} <b>${esc(v.id)}</b> <span class="dim">${esc(v.action)}</span></summary>
+    source: 'from the original’s source', 'our test': 'a fix that only our own test holds', packets: 'from recorded messages', statistics: 'from many runs', hand: 'looked at by a person'}[v.by] || v.by;
+  return `<details data-k="holds:${name}:${esc(v.id)}"><summary>${holdsMark(v.state)}${holdsCoarse(v) ? '<span class="warn" title="coarse match">◔</span>' : ''} <b>${esc(v.id)}</b> <span class="dim">${esc(v.action)}</span></summary>
     <div style="margin:2px 0 8px 18px"><p class="dim">Recorded as ${esc(v.status)}${v.finding ? ', finding ' + esc(v.finding) : ''}, ${how}${builds.length ? `, on build ${esc(builds.join(', '))}` : ''}. ${esc(v.why.join(' '))} <a href="${toCheck(v.id)}">The check</a></p>
+    <p>${holdsFine(v)}</p>${v.renewed ? `<p class="dim">Flown again: ${esc(v.renewed.map(f => `${f.scene.split(' ')[0]}, ${f.pairs} pairs on ${f.builds.join(' ')}`).join('; '))}.</p>` : ''}
     ${changes.length ? `<ul style="margin-left:16px">${changes.slice(0, 12).map(holdsChange).join('')}</ul>${changes.length > 12 ? `<p class="faint">and ${changes.length - 12} more commits</p>` : ''}` : ''}</div></details>`;
 }
 
@@ -38,21 +45,25 @@ function holdsPage() {
   if (!r) return panel('', 'Still true?', null, `<p class="quiet">${d && d.failed ? 'Cannot be worked out: ' + esc(d.failed === true ? 'sign in to read why' : d.failed) : 'Being worked out, a minute or two the first time.'}</p>`);
   const t = r.targets[holdsTarget] || r.targets[0];
   const n = s => t.checks.filter(v => v.state === s).length;
-  const own = t.checks.filter(v => v.state === 'holds' && ['test', 'audit', 'source'].includes(v.by)).length;
+  const own = t.checks.filter(v => v.state === 'holds' && ['test', 'audit', 'source', 'our test'].includes(v.by)).length;
   const label = x => x.ref === 'origin/main' ? 'main' : `next batch (${x.ref.replace('origin/', '')})`;
   const pick = r.targets.map((x, i) => `<button type="button" data-holds="${i}" ${i === holdsTarget ? 'aria-current="page" style="border-color:var(--blue)"' : ''}>${esc(label(x))} <span class="faint">${esc(x.target.slice(0, 7))}</span></button>`).join(' ');
 
-  const top = `<p style="font-size:17px">On ${esc(label(t))}, <b class="good">${n('holds') + n('ground')}</b> of ${t.checks.length} results we rely on still stand; <b class="bad">${n('old')}</b> were measured before code they rest on changed.</p>
+  const coarse = t.checks.filter(holdsCoarse).length;
+  const top = `<p style="font-size:17px">On ${esc(label(t))}, <b class="good">${n('holds') + n('ground')}</b> of ${t.checks.length} results we rely on still stand; <b class="bad">${n('old')}</b> were measured before code they rest on changed${n('differs') ? `, and <b class="bad">${n('differs')}</b> flown again no longer match` : ''}.</p>
     <p class="dim">That does not make them wrong: nobody has confirmed them on this build.</p>
-    <p style="margin-top:6px">${Object.keys(HOLDS).map(s => `${holdsMark(s)} <span class="num">${n(s)}</span> <span class="dim">${HOLDS[s][2]}</span>`).join(' &nbsp; ')}</p>
-    <p class="faint">${own} of those that hold renew themselves (a test, an audit, or read from the source). Worked out ${age(r.made)} ago from ${esc(r.records)}${d.making ? '; being worked out again' : ''}.</p>`;
+    <details data-k="holds:counts"><summary class="dim">The counts</summary>
+      <p>${Object.keys(HOLDS).map(s => `${holdsMark(s)} <span class="num">${n(s)}</span> <span class="dim">${HOLDS[s][2]}</span>`).join(' &nbsp; ')}</p>
+      ${coarse ? `<p class="dim">${coarse} matches rest on so few runs that they would only notice a frequent difference (<span class="warn">◔</span> below).</p>` : ''}
+      <p class="faint">${own} of those that hold renew themselves (a test, an audit, or read from the source). Worked out ${age(r.made)} ago from ${esc(r.records)}${d.making ? '; being worked out again' : ''}.</p></details>`;
 
-  const scenes = t.renew.filter(e => e.scene), rest = t.renew.filter(e => !e.scene);
-  const flights = scenes.map(e => `<tr><td>${esc(e.scene.split(' ')[0])} <span class="faint">${esc(e.variant)}</span></td><td>${e.checks.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', ')}</td>
-    <td>${holdsNeed(e)}</td></tr>`).join('');
-  const renew = `<p>${scenes.length ? `${scenes.length} scenes renew ${new Set(scenes.flatMap(e => e.checks)).size} of them.` : 'No scene renews any of them.'} ${new Set(rest.flatMap(e => e.checks)).size} more were proven outside a scene and need their own tool run again.</p>
+  const flown = new Set(t.jobs.flatMap(j => j.checks));
+  const rest = [...new Set(t.renew.flatMap(e => e.checks).filter(c => !flown.has(c)))];
+  const flights = t.jobs.map(j => `<tr><td>${esc(j.scene)}</td><td>${j.checks.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', ')}</td>
+    <td>${holdsNeed(j)}${j['also needs'].length ? ` <span class="faint">(${esc(j['also needs'].join(', '))} measures more than a flight’s grade)</span>` : ''}</td></tr>`).join('');
+  const renew = `<p>${t.jobs.length ? `Flying ${t.jobs.length} scenes would renew ${flown.size} of them.` : 'No scene renews any of them.'} ${rest.length} more were proven outside a scene.</p>
     ${flights ? `<div class="scroll"><table><tbody>${flights}</tbody></table></div>` : ''}
-    <details data-k="holds:rest"><summary class="dim">Proven outside a scene</summary><p>${[...new Set(rest.flatMap(e => e.checks))].map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', ')}</p></details>`;
+    <details data-k="holds:rest"><summary class="dim">Proven outside a scene</summary><p>${rest.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', ')}</p></details>`;
 
   const commits = {};
   for (const v of t.checks) if (v.state === 'old') for (const c of v.own) (commits[c.commit] ||= {c, checks: new Set()}).checks.add(v.id);
@@ -62,7 +73,7 @@ function holdsPage() {
 
   const groups = {};
   for (const v of t.checks) (groups[v.group] ||= []).push(v);
-  const order = ['old', 'unknown', 'ground', 'holds'];
+  const order = ['differs', 'old', 'unknown', 'ground', 'holds'];
   const list = Object.entries(groups).sort((a, b) => b[1].filter(v => v.state === 'old').length - a[1].filter(v => v.state === 'old').length).map(([group, vs]) =>
     `<details data-k="holds:g:${esc(group)}"><summary>${esc(group)} <span class="faint">${order.map(s => { const k = vs.filter(v => v.state === s).length; return k ? `${holdsMark(s)} ${k}` : ''; }).join(' ')}</span></summary>
       <div style="margin-left:14px">${vs.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map(v => holdsCheck(v, t.name)).join('')}</div></details>`).join('');

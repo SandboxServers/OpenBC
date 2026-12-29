@@ -10,6 +10,8 @@ import areas        # noqa: E402
 import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
+import renew        # noqa: E402
+import scenes       # noqa: E402
 import verdicts     # noqa: E402
 
 COMBAT = """#include <math.h>
@@ -122,6 +124,61 @@ def case_missing_from_target(repo, base):
     assert found["state"] == "old" and found["own"][0]["missing"], found
 
 
+def case_fineness():
+    """Few runs see little."""
+    assert abs(verdicts.fineness(3) - 0.415) < 0.001, verdicts.fineness(3)
+    assert verdicts.fineness(12) < 0.25 < verdicts.fineness(3)
+    assert verdicts.fineness(0) is None
+
+
+def case_renewal(repo, base):
+    """What flying again renews, and what it does not."""
+    git(repo, "checkout", "-q", base)
+    new = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x + 9")}, "change")
+    scene = scenes.name_of("shields", scenes.SCENES["shields"][-1])
+
+    def after(rows, status="Matched"):
+        with tempfile.TemporaryDirectory() as lab:
+            run = dict(row(base[:9]), scene=scene, status=status)
+            judge = verdicts.Judge(history.Git(repo), Records([check(status=status)], [run]), new,
+                                   recordings.Recordings([lab]), renewals=rows)
+            return judge.all()[0]["state"]
+
+    def flown(verdict, count=3, build=new):
+        return [{"scene": scene, "verdict": verdict, "build": build}] * count
+
+    assert after([]) == "old"
+    assert after(flown("MATCHED")) == "holds"
+    assert after(flown("MATCHED", 2)) == "old"
+    assert after(flown("MATCHED", build=base)) == "old"
+    assert after(flown("INCONCLUSIVE")) == "old"
+    assert after(flown("MATCHED", 2) + flown("DIFFERENT", 1)) == "differs"
+    assert after(flown("DIFFERENT"), "Different") == "holds"
+    assert after(flown("MATCHED"), "Different") == "old"
+
+
+def case_judging(repo, base):
+    """The runs that came back are held against the named originals, each once."""
+    with tempfile.TemporaryDirectory() as folder:
+        ours = os.path.join(folder, "r1-shields-ours-client")
+        os.makedirs(ours)
+        with open(os.path.join(ours, "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v"}')
+        jobs, table = os.path.join(folder, "jobs.json"), os.path.join(folder, "renewals.tsv")
+        with open(jobs, "w", encoding="utf-8") as f:
+            f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["a", "b", "c"]}]}')
+        asked = []
+
+        def compared(first, path, more):
+            asked.append((first, sorted(more)))
+            return "MATCHED"
+
+        lines = renew.judge_runs(jobs, folder, table, str, compared)
+        assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
+        assert renew.judge_runs(jobs, folder, table, str, compared) == []
+        assert renew.read_table(table)[0]["build"] == "abc"
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -145,7 +202,8 @@ def main():
         git(repo, "init", "-q")
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
-                 (case_missing_from_target, (repo, base)), (case_every_function_has_an_area, ()),
+                 (case_missing_from_target, (repo, base)), (case_fineness, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

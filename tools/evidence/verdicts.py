@@ -13,10 +13,11 @@ import subprocess
 
 import areas
 import history
+import renew
 import scenes
 
 FOLDER = 'docs/validation/'
-ORDER = ['holds', 'ground', 'unknown', 'old']
+ORDER = ['holds', 'ground', 'unknown', 'old', 'differs']
 CLOSING = ('Matched', 'Different', 'Deviation')
 PAIRS = 3
 
@@ -50,6 +51,16 @@ class Records:
         return out.decode().strip() or None
 
 
+SURE = 0.8      # how often a difference has to be noticed to count as one that would be
+
+
+def fineness(pairs):
+    """The smallest share of games a difference has to show in for so many pairs of runs
+    to include one of them SURE of the time: each pair is one draw. It says nothing of
+    what the grader does not read, nor of a difference smaller than its tolerances."""
+    return 1 - (1 - SURE) ** (1 / pairs) if pairs else None
+
+
 def judged_areas(check):
     return areas.GROUPS.get(check['group'], ['*'])
 
@@ -65,12 +76,12 @@ def brief(changes, subjects):
 
 
 class Judge:
-    def __init__(self, git, records, target, recorded, builds=None, state=None):
+    def __init__(self, git, records, target, recorded, builds=None, state=None, renewals=()):
         self.git, self.records, self.target = git, records, git.commit(target)
         if not self.target:
             raise ValueError(f'no such commit: {target}')
         self.changes = history.Changes(git, state)
-        self.recorded = recorded
+        self.recorded, self.flown = recorded, list(renewals)
         self.builds = builds or history.Builds(git, [r['openbc_build'] for r in records.runs] + recorded.all_labels())
 
     def against(self, commit, judged, ships=None):
@@ -110,6 +121,10 @@ class Judge:
             result.update(state='holds', by='source', why=[])
             return result
         judged = judged_areas(check)
+        if check['status'] == 'In progress' and check.get('finding') == 'fixed':
+            # by the meaning of 'fixed': a test of our own holds it, and every full check runs it
+            result.update(state='holds', by='our test', own=[], ground=[])
+            return result
         if check['status'] == 'Proven' and closure:
             way = closure['way']
             result['by'] = way
@@ -156,6 +171,17 @@ class Judge:
                 result['renew'].append({'scene': scene, 'variant': variant, 'ships': ships,
                                         'originals too': self.version_changed(scene)})
         result.update(state=max(states, key=ORDER.index), own=own_all, ground=ground_all)
+        if result['by'] == 'pairs' and check['status'] == 'Matched':
+            # the weakest variant speaks for the check; one line of the table is one pair
+            result['pairs'] = min(len({r.get('pair') or r['run_id'] for r in group}) for group in variants.values())
+            result['fineness'] = fineness(result['pairs'])
+        result['judged'] = judged
+        result['ships'] = sorted({s for r in support for s in (self.recorded.ships(r) or ())})
+        state, flown = renew.renewed(self, result, self.flown)
+        if state:
+            result.update(state=state, renewed=flown)
+            if state == 'holds':
+                result['renew'] = []
         return self.told(result)
 
     def told(self, result):

@@ -19,7 +19,7 @@ STATIC = {'/holds.js': 'static/holds.js'}
 LOW = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 _lock = threading.Lock()
-_state = {'running': False, 'asked': 0.0, 'refs': None, 'failed': None, 'read': (0, None)}
+_state = {'running': False, 'asked': 0.0, 'failed': None, 'read': (0, None)}
 
 
 def _git(*args):
@@ -36,18 +36,31 @@ def branches():
     return tuple(found), batches[-1][1] if batches else 'origin/main'
 
 
-def _make(refs, next_ref):
+def _make(next_ref):
     command = [sys.executable, '-B', HERE, 'holds', '--target', 'origin/main', '--also', 'next batch=' + next_ref,
                '--records', next_ref, '--json', MADE]
     try:
         os.makedirs(STATE, exist_ok=True)
         done = subprocess.run(command, capture_output=True, text=True, timeout=1800, creationflags=LOW, cwd=ROOT)
         _state['failed'] = None if done.returncode == 0 else (done.stderr.strip().splitlines() or ['failed'])[-1]
-        _state['refs'] = refs
     except (OSError, subprocess.SubprocessError) as error:
         _state['failed'] = str(error)
     finally:
         _state['running'] = False
+
+
+def _stale(refs, next_ref):
+    """Whether the kept report is old, or was made of other commits than the branches
+    name now."""
+    try:
+        if time.time() - os.path.getmtime(MADE) > 3600:
+            return True
+        with open(MADE, encoding='utf-8') as f:
+            made = {t['ref']: t['target'] for t in json.load(f)['targets']}
+    except (OSError, ValueError, KeyError):
+        return True
+    commits = dict(refs)
+    return made != {ref: commits.get(ref) for ref in ('origin/main', next_ref)}
 
 
 def _keep_fresh():
@@ -60,15 +73,9 @@ def _keep_fresh():
         except (OSError, subprocess.SubprocessError) as error:
             _state['failed'] = str(error)
             return
-        try:
-            old = time.time() - os.path.getmtime(MADE) > 3600
-        except OSError:
-            old = True
-        if old or _state['refs'] not in (None, refs):
+        if _stale(refs, next_ref):
             _state['running'] = True
-            threading.Thread(target=_make, args=(refs, next_ref), daemon=True).start()
-        elif _state['refs'] is None:
-            _state['refs'] = refs
+            threading.Thread(target=_make, args=(next_ref,), daemon=True).start()
 
 
 def answer(query, signed):

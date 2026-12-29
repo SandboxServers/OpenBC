@@ -16,6 +16,14 @@ are on disk already. In mission control it is the tab "Still true?" (`view.py`).
 | old | code in an area the check judges differs. Not wrong: not confirmed on this build |
 | unknown | the record names no build that can be told |
 
+## How fine a match can see
+
+A match by n pairs of runs has seen n games. A difference that shows in a share p of games
+is in at least one of them with probability 1-(1-p)^n; the share that this makes 4 in 5 is
+printed with each match (3 pairs: 42 %, 12 pairs: 13 %). Above 25 % the page calls it
+coarse. It is an upper bound on what was seen: it says nothing of what the grader does not
+read, or of a shift inside a tolerance.
+
 ## How far to trust it
 
 - A change is a function body, a macro or a value that differs between the two builds
