@@ -17,7 +17,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, config, flights, history, records, repo, sessions, web  # noqa: E402, board
+from mission_control import actions, alarms, auth, board, config, flights, history, records, repo, sessions, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
