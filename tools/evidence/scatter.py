@@ -89,7 +89,7 @@ class Values:
             try:
                 steps, about = grader.load(folder)
                 found = None
-                if steps and about and not grader.outside_limit(about):
+                if steps and about and kept_up(about) and not grader.outside_limit(about):
                     values = group_judge.values_of(steps, about, scenes.find(version), folder)
                     if values['the run is valid'][1] == 'yes':
                         found = values, about
@@ -104,6 +104,12 @@ class Values:
             with open(self.path + '.new', 'wb') as f:
                 pickle.dump((self.mark, self.kept), f)
             os.replace(self.path + '.new', self.path)
+
+
+def kept_up(about):
+    """The grader's rule of pace: a run at speed has to say that it kept up."""
+    return about.get('kept up') is not False and (not about.get('speed') or str(about['speed']) == '1'
+                                                 or about.get('kept up') is True)
 
 
 def held(reference, judged, tolerance):

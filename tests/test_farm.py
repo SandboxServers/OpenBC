@@ -1858,6 +1858,11 @@ def test_renew_round():
         sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None]) == \
         ["ours"] + ["stock"] * 3, sets
 
+    some = {"jobs": [{"scene": "time", "ours": 1, "originals": 1, "speed": 1, "drawn": True,
+                      "fly with": {"pilot": "p", "helper": "gone"}}]}
+    sets = renew.sets_of(renew.wanted(some), lambda mark: False, "built")
+    assert sum(x["server"] == "stock" for v in sets.values() for x in v) == 3, sets
+
     held, most = {}, []
 
     def hand_in(records):
