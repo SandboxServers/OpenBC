@@ -21,8 +21,6 @@ Flown as scene roster4 2: every weapon group fired, shot on all six faces and th
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster4 2 8e3c2486 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-y1-roster4-shuttle"></a>y1-roster4-shuttle<br><a id="run-y2-roster4-shuttle"></a>y2-roster4-shuttle<br><a id="run-y3-roster4-shuttle"></a>y3-roster4-shuttle | 2026-12-28 | roster scene | roster4 2 8e3c2486 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |

@@ -25,8 +25,6 @@ tools/stock_host.py --scene ports, three pairs (ports4 to ports6), and the defau
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | custom port, restart at once, port taken |  | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
-| 2026-12-28 | custom port, restart at once, port taken |  | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
-| 2026-12-28 | custom port, restart at once, port taken |  | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-ports4"></a>ports4<br><a id="run-ports5"></a>ports5<br><a id="run-ports6"></a>ports6 | 2026-12-28 | custom port, restart at once, port taken |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |

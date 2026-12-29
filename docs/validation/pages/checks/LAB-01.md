@@ -23,6 +23,6 @@ The original against itself: controls 28 of 34 steps the same at first, 1749 to 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | controls and deaths, original twice |  | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-e-f-stock-scatter"></a>e-f-stock-scatter | 2026-12-27 | controls and deaths, original twice |  | original 1.1 dedicated server | not applicable | Inconclusive | 28 of 34 control steps the same; a kill scored 1767 and 1749 |

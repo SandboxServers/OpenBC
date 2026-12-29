@@ -23,17 +23,11 @@ The settings message (0x00) byte for byte but for the game time: collisions on (
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | renamed players |  | work/m1-host, 532724e | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | renamed players |  | work/m1-host, 532724e | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | renamed players |  | work/m1-host, 532724e | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions on |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions on |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions on |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions off |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions off |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
-| 2026-12-28 | collisions off |  | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-settings-m1"></a>settings-m1<br><a id="run-settings-m2"></a>settings-m2<br><a id="run-settings-m3"></a>settings-m3 | 2026-12-28 | renamed players |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 532724e | Matched | the settings message is the same but for the game time |
+| <a id="run-settings-jr1"></a>settings-jr1<br><a id="run-settings-jr2"></a>settings-jr2<br><a id="run-settings-jr3"></a>settings-jr3 | 2026-12-28 | collisions on |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
+| <a id="run-settings-col1"></a>settings-col1<br><a id="run-settings-col2"></a>settings-col2<br><a id="run-settings-col3"></a>settings-col3 | 2026-12-28 | collisions off |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 17b53c6 | Matched | the settings message is the same but for the game time |
 
 ## What changed since
 

@@ -27,11 +27,9 @@ The points are for the full damage of every hit, also for what a lost system had
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 |  | frags 1 812d0494 | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
-| 2026-12-27 |  | deaths 1 a2e23536 | d751882 (bin26) | Matched | 7 steps. |
-| 2026-12-27 |  | frags 1 812d0494 | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
-| 2026-12-27 |  | deaths 1 a2e23536 | d751882 (bin26) | Matched | 7 steps. |
-| 2026-12-27 |  | frags 1 812d0494 | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
-| 2026-12-27 |  | deaths 1 a2e23536 | d751882 (bin26) | Matched | 7 steps. |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-a3-frags"></a>a3-frags | 2026-12-27 |  | frags 1 812d0494 | original 1.1 dedicated server | d751882 (bin26) | Inconclusive | 9 steps. 11239 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |
+| <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 |  | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | 7 steps. |
+| <a id="run-a2-frags"></a>a2-frags | 2026-12-27 |  | frags 1 812d0494 | original 1.1 dedicated server | d751882 (bin26) | Different | 9 steps, the first that differs is 'do attack until Beta'. 11208 points when the round ends, 11181 to 11254 on the original. Beta was back 8 s after the kill, on the original not: a wreck burns for 5 to 15 s by chance, so version 2 waits longer |
+| <a id="run-a1-frags"></a>a1-frags | 2026-12-27 |  | frags 1 812d0494 | original 1.1 dedicated server | d751882 (bin26) | Inconclusive | 9 steps. 11204 points when the round ends, 11181 to 11254 on the original; its spread is wider than the limit of 35 |

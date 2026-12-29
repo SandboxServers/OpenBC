@@ -21,11 +21,9 @@ Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the o
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | time limit | time 1 7af10c8c | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| 2026-12-27 | time limit | time 1 7af10c8c | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
-| 2026-12-27 | time limit | time 1 7af10c8c | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m0-q1-time"></a>m0-q1-time<br><a id="run-m0-q2-time"></a>m0-q2-time<br><a id="run-m0-q3-time"></a>m0-q3-time | 2026-12-27 | time limit | time 1 7af10c8c | original 1.1 dedicated server 81d884e1922c | 0880846 (m0) 9fa9a59629da | Matched | 3 of 3 steps the same |
 
 ## What changed since
 

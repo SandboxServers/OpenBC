@@ -21,11 +21,9 @@ Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients st
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | two at once for the last seat |  | work/m1-host, a3e0e1a | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| 2026-12-28 | two at once for the last seat |  | work/m1-host, a3e0e1a | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| 2026-12-28 | one vanishes at the connect answer |  | work/m1-host, a3e0e1a | Matched | the seat is held 5 s later and free a minute later |
-| 2026-12-28 | two at once for the last seat |  | work/m1-host, quiet line (likely e36f1a2) | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
-| 2026-12-28 | one vanishes at the connect answer |  | work/m1-host, quiet line (likely e36f1a2) | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
-| 2026-12-28 | one vanishes at the connect answer |  | work/m1-host, quiet line (likely e36f1a2) | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-seats2-r4"></a>seats2-r4<br><a id="run-seats2-r5"></a>seats2-r5 | 2026-12-28 | two at once for the last seat |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
+| <a id="run-seats2-h4"></a>seats2-h4 | 2026-12-28 | one vanishes at the connect answer |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, a3e0e1a | Matched | the seat is held 5 s later and free a minute later |
+| <a id="run-seats-r1"></a>seats-r1 | 2026-12-28 | two at once for the last seat |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, quiet line (likely e36f1a2) | Matched | one of the two gets the seat, the other is told "Disconnected: Too many players." |
+| <a id="run-seats-h2"></a>seats-h2<br><a id="run-seats-h3"></a>seats-h3 | 2026-12-28 | one vanishes at the connect answer |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, quiet line (likely e36f1a2) | Matched | the seat is still taken 5 s later (Too many players) and free a minute later |

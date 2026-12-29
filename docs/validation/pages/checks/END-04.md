@@ -21,8 +21,6 @@ Three pairs (assist 1, read from the wire): two damagers, unequal shares, the vi
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | two-damagers | assist 1 17cd59ff | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
-| 2026-12-28 | two-damagers | assist 1 17cd59ff | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
-| 2026-12-28 | two-damagers | assist 1 17cd59ff | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-wa-two-damagers"></a>wa-two-damagers<br><a id="run-wb-two-damagers"></a>wb-two-damagers<br><a id="run-wc-two-damagers"></a>wc-two-damagers | 2026-12-28 | two-damagers | assist 1 17cd59ff | 81d884e1922c | a705a8d next2 db897f169853 | Inconclusive | Two players damage a third ship, which dies or leaves: no kill for anyone, points split about 364 to 303 on both servers. Which way it went differs from run to run on both, the split does not |

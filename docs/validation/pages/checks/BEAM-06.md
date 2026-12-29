@@ -25,14 +25,7 @@ Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 a
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-mn4"></a>mn4<br><a id="run-mn8"></a>mn8<br><a id="run-mn9"></a>mn9 | 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
+| <a id="run-mn1"></a>mn1<br><a id="run-mn2"></a>mn2<br><a id="run-mn3"></a>mn3<br><a id="run-mn5"></a>mn5<br><a id="run-mn6"></a>mn6<br><a id="run-mn7"></a>mn7 | 2026-12-28 | lowphasers 5 | lowphasers 5 405cbdca | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |

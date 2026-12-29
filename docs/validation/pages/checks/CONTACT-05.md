@@ -27,11 +27,7 @@ Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the pla
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-z1-sun"></a>z1-sun<br><a id="run-z2-sun"></a>z2-sun<br><a id="run-z3-sun"></a>z3-sun | 2026-12-27 |  |  | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | Shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| <a id="run-z1-planet"></a>z1-planet<br><a id="run-z2-planet"></a>z2-planet<br><a id="run-z3-planet"></a>z3-planet | 2026-12-27 |  |  | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | Shots stop at the planet, in the open they hit alike; destroyed 112.7 from its centre on both, a death and nobody's kill |

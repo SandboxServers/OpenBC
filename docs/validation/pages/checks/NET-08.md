@@ -29,8 +29,6 @@
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | a client that sends nothing for 36 s |  | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
-| 2026-12-27 | a client that sends nothing for 36 s |  | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
-| 2026-12-27 | a client that sends nothing for 36 s |  | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-d2-door-NET-08"></a>d2-door-NET-08<br><a id="run-d3-door-NET-08"></a>d3-door-NET-08<br><a id="run-d4-door-NET-08"></a>d4-door-NET-08 | 2026-12-27 | a client that sends nothing for 36 s |  | original 1.1 dedicated server | 91d3d1c (bin22) | Matched | it stays, nobody notices, and the line arrives, on both |

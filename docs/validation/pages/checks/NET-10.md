@@ -29,8 +29,6 @@ Stopping during a game matches in three pairs, without loss on the line. Lobby, 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | the server stops during a game |  | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
-| 2026-12-27 | the server stops during a game |  | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
-| 2026-12-27 | the server stops during a game |  | 91d3d1c (bin22) | Matched | both within 1 s on both servers |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-d2-door-NET-10"></a>d2-door-NET-10<br><a id="run-d3-door-NET-10"></a>d3-door-NET-10<br><a id="run-d4-door-NET-10"></a>d4-door-NET-10 | 2026-12-27 | the server stops during a game |  | original 1.1 dedicated server | 91d3d1c (bin22) | Matched | both within 1 s on both servers |

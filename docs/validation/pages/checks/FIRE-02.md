@@ -21,11 +21,10 @@ Phasers, torpedoes and cannons pressed and let go one by one, then a target chan
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 16 steps, 3 runs of the original |
-| 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 16 steps, 3 runs of the original |
-| 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 16 steps, the first that differs is 'wait', 3 runs of the original |
-| 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 0', 3 runs of the original |
-| 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire primary 1', 3 runs of the original |
-| 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-mp2"></a>mp2<br><a id="run-mp3"></a>mp3 | 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 16 steps, 3 runs of the original |
+| <a id="run-mp1"></a>mp1 | 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 16 steps, the first that differs is 'wait', 3 runs of the original |
+| <a id="run-mi3"></a>mi3 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 0', 3 runs of the original |
+| <a id="run-mi2"></a>mi2 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| <a id="run-mi1"></a>mi1 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 1', 3 runs of the original |

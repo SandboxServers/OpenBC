@@ -27,45 +27,24 @@ Leaving is as on the original in three pairs of late (c-): explosion, death and 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 7 s, player list clean |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 15 s |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 13 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 13 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 13 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 67 s |
-| 2026-12-28 | back through the menus after 10 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
-| 2026-12-28 | back through the menus after 10 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| 2026-12-28 | back through the menus after 10 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
-| 2026-12-28 | back through the menus after 16 s |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| 2026-12-28 | back through the menus after 16 s |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| 2026-12-28 | back through the menus after 16 s |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the return got in after 27 s; ours lets in at once |
-| 2026-12-28 | back through the menus after 5 s |  | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
-| 2026-12-28 | back after 8 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 8 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 8 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 3 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 3 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 3 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 18 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
-| 2026-12-28 | back after 18 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
-| 2026-12-28 | back after 18 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
-| 2026-12-28 | back after 12 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 12 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-28 | back after 12 s, same key |  | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
-| 2026-12-27 | a player quits and comes back | late 1 e1ad5314 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| 2026-12-27 | a player quits and comes back | late 1 e1ad5314 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| 2026-12-27 | a player quits and comes back | late 1 e1ad5314 | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
-| 2026-12-27 | late | late 2 f6b5ccd9 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| 2026-12-27 | late | late 2 f6b5ccd9 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| 2026-12-27 | late | late 2 f6b5ccd9 | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| 2026-12-27 | a player quits and comes back; no host loss |  | fe7caec (bin17) | Different | 11 of 13 steps the same. On ours the leaver stays on the list, the ship vanishes without an explosion or a death, and the number is used again |
-| 2026-12-27 |  | late 2 f6b5ccd9 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| 2026-12-27 |  | late 2 f6b5ccd9 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
-| 2026-12-27 |  | late 2 f6b5ccd9 | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-menu-w13-3"></a>menu-w13-3 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 7 s, player list clean |
+| <a id="run-menu-w10-1"></a>menu-w10-1<br><a id="run-menu-w10-2"></a>menu-w10-2<br><a id="run-menu-w13-2"></a>menu-w13-2 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
+| <a id="run-menu-w13-1"></a>menu-w13-1 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
+| <a id="run-menu-w10-3"></a>menu-w10-3 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 15 s |
+| <a id="run-menu-v13-2"></a>menu-v13-2<br><a id="run-menu-v13-3"></a>menu-v13-3 | 2026-12-28 | back through the menus after 13 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
+| <a id="run-menu-v13-1"></a>menu-v13-1 | 2026-12-28 | back through the menus after 13 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 67 s |
+| <a id="run-menu-v10-1"></a>menu-v10-1<br><a id="run-menu-v10-3"></a>menu-v10-3 | 2026-12-28 | back through the menus after 10 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
+| <a id="run-menu-v10-2"></a>menu-v10-2 | 2026-12-28 | back through the menus after 10 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
+| <a id="run-menu-t1"></a>menu-t1<br><a id="run-menu-t2"></a>menu-t2<br><a id="run-menu-t3"></a>menu-t3 | 2026-12-28 | back through the menus after 16 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
+| <a id="run-menu-f1"></a>menu-f1<br><a id="run-menu-f3"></a>menu-f3 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
+| <a id="run-menu-f2"></a>menu-f2 | 2026-12-28 | back through the menus after 5 s |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the return got in after 27 s; ours lets in at once |
+| <a id="run-again-t8-1"></a>again-t8-1<br><a id="run-again-t8-2"></a>again-t8-2<br><a id="run-again-t8-3"></a>again-t8-3 | 2026-12-28 | back after 8 s, same key |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
+| <a id="run-again-t3-1"></a>again-t3-1<br><a id="run-again-t3-2"></a>again-t3-2<br><a id="run-again-t3-3"></a>again-t3-3 | 2026-12-28 | back after 3 s, same key |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
+| <a id="run-again-t18-1"></a>again-t18-1<br><a id="run-again-t18-2"></a>again-t18-2<br><a id="run-again-t18-3"></a>again-t18-3 | 2026-12-28 | back after 18 s, same key |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in at once |
+| <a id="run-again-t12-1"></a>again-t12-1<br><a id="run-again-t12-2"></a>again-t12-2<br><a id="run-again-t12-3"></a>again-t12-3 | 2026-12-28 | back after 12 s, same key |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c608cce (flown from the tree before it) | Different | the original lets in at 15 s, ours at once |
+| <a id="run-k1-late"></a>k1-late<br><a id="run-k2-late"></a>k2-late<br><a id="run-k3-late"></a>k3-late | 2026-12-27 | a player quits and comes back | late 1 e1ad5314 | original 1.1 dedicated server | 62465f8 with the port helper (bin18) | Different | Beta stays on the list after leaving, and comes back as number 3 instead of 4 |
+| <a id="run-h1-late"></a>h1-late<br><a id="run-h2-late"></a>h2-late<br><a id="run-h3-late"></a>h3-late | 2026-12-27 | late | late 2 f6b5ccd9 | original 1.1 dedicated server 81d884e1922c | 96867fb (m0) 620b82e57ba1 | Different | Leaving and everything else as on the original. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |
+| <a id="run-g2-late"></a>g2-late | 2026-12-27 | a player quits and comes back; no host loss |  | original 1.1 dedicated server | fe7caec (bin17) | Different | 11 of 13 steps the same. On ours the leaver stays on the list, the ship vanishes without an explosion or a death, and the number is used again |
+| <a id="run-c1-late"></a>c1-late<br><a id="run-c2-late"></a>c2-late<br><a id="run-c3-late"></a>c3-late | 2026-12-27 |  | late 2 f6b5ccd9 | original 1.1 dedicated server | 884d789 (bin27) | Different | 13 steps, the first that differs is 'join Beta'. Only the return differs: OpenBC gives the player their old score back, on purpose (JOIN-22) |

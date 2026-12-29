@@ -188,6 +188,8 @@ def release_problems(releases, checks):
         # the status of the release, not of today: a check may be reopened later
         if r["status"] not in validation_pages.CLOSED:
             wrong.append(f"{where}: {r['status']!r} is not a closed status")
+        if not re.fullmatch(r"[0-9a-f]{12}", r["claim"]):
+            wrong.append(f"{where}: claim {r['claim']!r} is not the 12 hex digits validation_pages writes")
         if r["standing"] != "holds":
             wrong.append(f"{where}: standing is {r['standing']!r}, not holds")
         if not re.fullmatch(r"[0-9a-f]{12}", r["commit"]):

@@ -21,10 +21,10 @@ Mission5, the starbase destroyed: end reason 4 after it has burned out and both 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | siege |  | b2e026b (server 002e46f1e233, bot 626b9f898bfd) | Inconclusive | Destroyed and round over on both. Points, attackers against defenders: original 23689 against 2232, ours 24944 against 3244 (round 2 of one session) |
-| 2026-12-29 | siege |  | b2e026b (server 002e46f1e233, bot 626b9f898bfd) | Inconclusive | Destroyed and round over on both. Points, attackers against defenders: original 23389 against 559, ours 22300 against 2874 (round 1 of one session) |
-| 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 500+301 against 500+263 |
-| 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 608+274 against 502+263 |
-| 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | 96cd0e3 (mission5) 790a10b5ca13 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 448+280 against 497+268 |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-siege2"></a>siege2 | 2026-12-29 | siege |  | original 1.1 dedicated server | b2e026b (server 002e46f1e233, bot 626b9f898bfd) | Inconclusive | Destroyed and round over on both. Points, attackers against defenders: original 23689 against 2232, ours 24944 against 3244 (round 2 of one session) |
+| <a id="run-siege1"></a>siege1 | 2026-12-29 | siege |  | original 1.1 dedicated server | b2e026b (server 002e46f1e233, bot 626b9f898bfd) | Inconclusive | Destroyed and round over on both. Points, attackers against defenders: original 23389 against 559, ours 22300 against 2874 (round 1 of one session) |
+| <a id="run-w2-starbaseshared"></a>w2-starbaseshared | 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | original 1.1 dedicated server 81d884e1922c | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 500+301 against 500+263 |
+| <a id="run-w1-starbaseshared"></a>w1-starbaseshared | 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | original 1.1 dedicated server 81d884e1922c | ab43789 (mission5) b3c149a722c4 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 608+274 against 502+263 |
+| <a id="run-u1-starbaseshared"></a>u1-starbaseshared | 2026-12-27 | starbaseshared | starbaseshared 2 64090016 | original 1.1 dedicated server 81d884e1922c | 96cd0e3 (mission5) 790a10b5ca13 | Inconclusive | Same messages and end reason 4. Points of the two attackers, original against ours: 448+280 against 497+268 |

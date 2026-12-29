@@ -27,8 +27,6 @@ Three pairs in one nebula for a minute (z-nebula): the same. To do: going in and
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
-| 2026-12-27 |  |  | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-z1-nebula"></a>z1-nebula<br><a id="run-z2-nebula"></a>z2-nebula<br><a id="run-z3-nebula"></a>z3-nebula | 2026-12-27 |  |  | original 1.1 dedicated server | 3b2e4b5 (bin25) | Matched | Hull and shields after every 5 s for a minute, at most 0.4 percent outside the three originals |

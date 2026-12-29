@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-22
 
 > [!WARNING]
-> **To renew, not final.** This check differs on purpose, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+> **To renew, not final.** This check differs on purpose, but we can't confirm it on the current build.
 
 **How it is known:** Measured in paired games.
 
@@ -21,8 +21,6 @@ The original keeps scores by player number and gives a returning player a new on
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | damager-returns | contribreturns 1 a312f2a6 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A damager back before the victim dies: the original credits the old number (3), ours the new one (4), by the deliberate keeping of scores (JOIN-22); the same points |
-| 2026-12-28 | damager-returns | contribreturns 1 a312f2a6 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A damager back before the victim dies: the original credits the old number (3), ours the new one (4), by the deliberate keeping of scores (JOIN-22); the same points |
-| 2026-12-28 | damager-returns | contribreturns 1 a312f2a6 | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A damager back before the victim dies: the original credits the old number (3), ours the new one (4), by the deliberate keeping of scores (JOIN-22); the same points |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-contribreturns1-damager-returns"></a>contribreturns1-damager-returns<br><a id="run-contribreturns2-damager-returns"></a>contribreturns2-damager-returns<br><a id="run-contribreturns3-damager-returns"></a>contribreturns3-damager-returns | 2026-12-28 | damager-returns | contribreturns 1 a312f2a6 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A damager back before the victim dies: the original credits the old number (3), ours the new one (4), by the deliberate keeping of scores (JOIN-22); the same points |

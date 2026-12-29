@@ -21,8 +21,6 @@ Repeated rams until both die, both clients reporting: deaths, kills and scores t
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | repeated rams until both die, both clients reporting | deaths 1 a2e23536 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
-| 2026-12-27 | repeated rams until both die, both clients reporting | deaths 1 a2e23536 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
-| 2026-12-27 | repeated rams until both die, both clients reporting | deaths 1 a2e23536 | d751882 (bin26) | Matched | Deaths, kills and scores the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 | repeated rams until both die, both clients reporting | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | Deaths, kills and scores the same |

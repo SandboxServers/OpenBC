@@ -21,11 +21,9 @@ Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-j
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-p1-join"></a>p1-join<br><a id="run-p2-join"></a>p2-join<br><a id="run-p3-join"></a>p3-join | 2026-12-27 | join with captured packets | ram 1 dce81ae1 | original 1.1 dedicated server 81d884e1922c | tap 003aecd5d7c4 | Matched | File check, game settings, 0x01 and mission settings the same byte for byte, both players (tools/join_wire.py) |
 
 ## What changed since
 

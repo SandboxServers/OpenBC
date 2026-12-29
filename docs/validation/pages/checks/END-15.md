@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-15
 
 > [!WARNING]
-> **To renew, not final.** This check differs on purpose, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+> **To renew, not final.** This check differs on purpose, but we can't confirm it on the current build.
 
 **How it is known:** Recorded notes, no paired runs.
 

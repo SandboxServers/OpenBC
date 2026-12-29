@@ -25,14 +25,10 @@ Stock clients on a round of two minutes (tools/stock_wait.py, fights-m1-wait). O
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | joins at the results screen and waits |  | work/m1-host, 6bab3c2 | Matched | Connecting, then Disconnected: Timed Out after 45 s; not told to the browser |
-| 2026-12-28 | joins at the results screen and waits |  | work/m1-host, 6bab3c2 | Matched | Connecting, then Disconnected: Timed Out after 45 s; not told to the browser |
-| 2026-12-28 | joins at the results screen and waits |  | work/m1-host, 6bab3c2 | Matched | Connecting, then Disconnected: Timed Out after 45 s; not told to the browser |
-| 2026-12-28 | waits, the host restarts; another joins later |  | work/m1-host, 6bab3c2 | Deviation | ours lets both in; the original times both out |
-| 2026-12-28 | waits, the host restarts; another joins later |  | work/m1-host, 6bab3c2 | Deviation | ours lets both in; the original times both out |
-| 2026-12-28 | waits, the host restarts; another joins later |  | work/m1-host, 6bab3c2 | Deviation | ours lets both in; the original times both out |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-wait-ws4"></a>wait-ws4<br><a id="run-wait-ws5"></a>wait-ws5<br><a id="run-wait-ws6"></a>wait-ws6 | 2026-12-28 | joins at the results screen and waits |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 6bab3c2 | Matched | Connecting, then Disconnected: Timed Out after 45 s; not told to the browser |
+| <a id="run-wait-wr7"></a>wait-wr7<br><a id="run-wait-wr8"></a>wait-wr8<br><a id="run-wait-wr9"></a>wait-wr9 | 2026-12-28 | waits, the host restarts; another joins later |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 6bab3c2 | Deviation | ours lets both in; the original times both out |
 
 ## What changed since
 

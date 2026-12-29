@@ -21,11 +21,9 @@ All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
-| 2026-12-27 | join with captured packets | ram 1 dce81ae1 | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-p1-join"></a>p1-join<br><a id="run-p2-join"></a>p2-join<br><a id="run-p3-join"></a>p3-join | 2026-12-27 | join with captured packets | ram 1 dce81ae1 | original 1.1 dedicated server 81d884e1922c | tap 003aecd5d7c4 | Matched | Every 0x20 and 0x21 the same byte for byte, numbers 0 to 3 and 0xFF, both players (tools/join_wire.py) |
 
 ## What changed since
 

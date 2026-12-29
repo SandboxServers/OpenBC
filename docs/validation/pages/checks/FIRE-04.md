@@ -21,18 +21,13 @@ The three fire buttons with no target and with one 400 units off (scene nolock 3
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | nolock 1 | nolock 1 bb3a881e | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
-| 2026-12-29 | nolock 1 | nolock 1 bb3a881e | work/pr-11 81c5a65 (bin30) | Inconclusive | INCONCLUSIVE: 15 steps, 4 runs of the original |
-| 2026-12-29 | nolock 1 | nolock 1 bb3a881e | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 1', 4 runs of the original |
-| 2026-12-29 | nolock 1 | nolock 1 bb3a881e | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
-| 2026-12-28 | nolock 4 | nolock 4 09fd6cbd | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
-| 2026-12-28 | nolock 4 | nolock 4 09fd6cbd | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
-| 2026-12-28 | nolock 4 | nolock 4 09fd6cbd | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
-| 2026-12-28 | nolock 3 | nolock 3 6172594a | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 21 steps, 3 runs of the original |
-| 2026-12-28 | nolock 3 | nolock 3 6172594a | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 21 steps, the first that differs is 'wait', 3 runs of the original |
-| 2026-12-28 | nolock 3 | nolock 3 6172594a | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 21 steps, the first that differs is 'wait', 3 runs of the original |
-| 2026-12-28 | nolock 1 | nolock 1 bb3a881e | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
-| 2026-12-28 | nolock 1 | nolock 1 bb3a881e | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
-| 2026-12-28 | nolock 1 | nolock 1 bb3a881e | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire tertiary 1', 3 runs of the original |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-nk1"></a>nk1<br><a id="run-nk4"></a>nk4 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
+| <a id="run-nk3"></a>nk3 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | INCONCLUSIVE: 15 steps, 4 runs of the original |
+| <a id="run-nk2"></a>nk2 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 1', 4 runs of the original |
+| <a id="run-mt1"></a>mt1<br><a id="run-mt2"></a>mt2<br><a id="run-mt3"></a>mt3 | 2026-12-28 | nolock 4 | nolock 4 09fd6cbd | original 1.1 dedicated server 81d884e1922c | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
+| <a id="run-mp3"></a>mp3 | 2026-12-28 | nolock 3 | nolock 3 6172594a | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 21 steps, 3 runs of the original |
+| <a id="run-mp1"></a>mp1<br><a id="run-mp2"></a>mp2 | 2026-12-28 | nolock 3 | nolock 3 6172594a | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 21 steps, the first that differs is 'wait', 3 runs of the original |
+| <a id="run-mj2"></a>mj2<br><a id="run-mj3"></a>mj3 | 2026-12-28 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire secondary 1', 3 runs of the original |
+| <a id="run-mj1"></a>mj1 | 2026-12-28 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/combat-damage, ab90c7c (bin17) dba53dd813f8 | Different | DIFFERENT: 15 steps, the first that differs is 'fire tertiary 1', 3 runs of the original |

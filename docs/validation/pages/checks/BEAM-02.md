@@ -21,17 +21,8 @@ Asked an original host what each of the 75 banks of all ships can hit in 2000 di
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | reach 1 | reach 1 e3d1641a | work/pr-8 b33f053 (bin19), b33f053 (bin19) 9a79ea287a54 | Matched | MATCHED: 13 steps, 3 runs of the original |
-| 2026-12-28 | reach 1 | reach 1 e3d1641a | work/pr-8 b33f053 (bin19), b33f053 (bin19) 9a79ea287a54 | Matched | MATCHED: 13 steps, 3 runs of the original |
-| 2026-12-28 | reach 1 | reach 1 e3d1641a | work/pr-8 b33f053 (bin19), b33f053 (bin19) 9a79ea287a54 | Matched | MATCHED: 13 steps, 3 runs of the original |
-| 2026-12-27 |  | arcsbot 1 09f3f853 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
-| 2026-12-27 |  | arcsbot 1 09f3f853 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
-| 2026-12-27 |  | arcsbot 1 09f3f853 | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
-| 2026-12-27 |  | arcs 1 afc8624f | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-mr1"></a>mr1<br><a id="run-mr2"></a>mr2<br><a id="run-mr3"></a>mr3 | 2026-12-28 | reach 1 | reach 1 e3d1641a | original 1.1 dedicated server 81d884e1922c | work/pr-8 b33f053 (bin19), b33f053 (bin19) 9a79ea287a54 | Matched | MATCHED: 13 steps, 3 runs of the original |
+| <a id="run-m1-arcsbot"></a>m1-arcsbot<br><a id="run-n1-arcsbot"></a>n1-arcsbot<br><a id="run-n2-arcsbot"></a>n2-arcsbot | 2026-12-27 |  | arcsbot 1 09f3f853 | original 1.1 dedicated server | 1b76482 (bin28) | Matched | 7 steps. Beta is a bot |
+| <a id="run-e1-arcs"></a>e1-arcs<br><a id="run-e2-arcs"></a>e2-arcs<br><a id="run-e3-arcs"></a>e3-arcs<br><a id="run-f1-arcs"></a>f1-arcs<br><a id="run-f2-arcs"></a>f2-arcs<br><a id="run-f3-arcs"></a>f3-arcs | 2026-12-27 |  | arcs 1 afc8624f | original 1.1 dedicated server | 1b76482 (bin28) | Inconclusive | 9 steps. One event is unclear: the original does not do it in every run |

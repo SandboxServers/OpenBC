@@ -21,14 +21,10 @@ Three pairs (roster p1 to p3 against r3 to r5 of the original): every client is 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | three clients, one name twice |  | work/m1-host, quiet line (likely e36f1a2) | Matched | every message 0 the same: receivers, numbers, names, order and how often |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host, quiet line (likely e36f1a2) | Matched | every message 0 the same: receivers, numbers, names, order and how often |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host, quiet line (likely e36f1a2) | Matched | every message 0 the same: receivers, numbers, names, order and how often |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Different | same names, numbers and order; ours repeats the own name once a second |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Different | same names, numbers and order; ours repeats the own name once a second |
-| 2026-12-28 | three clients, one name twice |  | work/m1-host name fix (likely f54abe2) | Different | same names, numbers and order; ours repeats the own name once a second |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-roster-p1"></a>roster-p1<br><a id="run-roster-p2"></a>roster-p2<br><a id="run-roster-p3"></a>roster-p3 | 2026-12-28 | three clients, one name twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, quiet line (likely e36f1a2) | Matched | every message 0 the same: receivers, numbers, names, order and how often |
+| <a id="run-roster-o1"></a>roster-o1<br><a id="run-roster-o2"></a>roster-o2<br><a id="run-roster-o3"></a>roster-o3 | 2026-12-28 | three clients, one name twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Different | same names, numbers and order; ours repeats the own name once a second |
 
 ## What changed since
 

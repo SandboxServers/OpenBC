@@ -21,8 +21,6 @@ A Vor'cha with two repair crews, its hull, aft torpedo tube and aft tractor hurt
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | repairs 2 | repairs 2 8b0397a4 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
-| 2026-12-28 | repairs 2 | repairs 2 8b0397a4 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
-| 2026-12-28 | repairs 2 | repairs 2 8b0397a4 | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-rh1-repairs"></a>rh1-repairs<br><a id="run-rh2-repairs"></a>rh2-repairs<br><a id="run-rh3-repairs"></a>rh3-repairs | 2026-12-28 | repairs 2 | repairs 2 8b0397a4 | original 1.1 dedicated server 81d884e1922c | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Three things hurt, two crews: the same one waits, the same two are healed, every rate 32 / 2 / complexity |

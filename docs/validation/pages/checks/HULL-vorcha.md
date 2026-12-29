@@ -21,11 +21,7 @@ Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (sce
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-28 | roster scene | roster2 3 c59f4eb3 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
-| 2026-12-27 | fires, dies, respawns | deaths 1 a2e23536 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| 2026-12-27 | fires, dies, respawns | deaths 1 a2e23536 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
-| 2026-12-27 | fires, dies, respawns | deaths 1 a2e23536 | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-y1-roster2-vorcha"></a>y1-roster2-vorcha<br><a id="run-y2-roster2-vorcha"></a>y2-roster2-vorcha<br><a id="run-y3-roster2-vorcha"></a>y3-roster2-vorcha | 2026-12-28 | roster scene | roster2 3 c59f4eb3 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
+| <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 | fires, dies, respawns | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | Kills, deaths and new ships the same |

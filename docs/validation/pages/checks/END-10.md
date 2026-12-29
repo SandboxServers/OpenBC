@@ -21,8 +21,6 @@ Three pairs (results 1): nobody has a ship on the results screen on either serve
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | results-actions | results 1 9ad21cac | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
-| 2026-12-28 | results-actions | results 1 9ad21cac | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
-| 2026-12-28 | results-actions | results 1 9ad21cac | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-qa-results-actions"></a>qa-results-actions<br><a id="run-qb-results-actions"></a>qb-results-actions<br><a id="run-qc-results-actions"></a>qc-results-actions | 2026-12-28 | results-actions | results 1 9ad21cac | 81d884e1922c | b3ff09c starbase-cloak c73f692363da | Inconclusive | On the results screen neither player has a ship on either server: target, fire, alert and power are refused alike and nothing is passed on. Ours then starts the next round by itself (step 8), so the later steps, leaving included, are not compared |

@@ -25,8 +25,6 @@ Original and ours, three pairs (t2 to t4): a connect with another key from a pla
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | connect with another key and a wrong password from a player's own address and port |  | 31c0e1b | Matched | count 1 then 0 on both |
-| 2026-12-28 | connect with another key and a wrong password from a player's own address and port |  | 31c0e1b | Matched | count 1 then 0 on both |
-| 2026-12-28 | connect with another key and a wrong password from a player's own address and port |  | 31c0e1b | Matched | count 1 then 0 on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-t2-takeover"></a>t2-takeover<br><a id="run-t3-takeover"></a>t3-takeover<br><a id="run-t4-takeover"></a>t4-takeover | 2026-12-28 | connect with another key and a wrong password from a player's own address and port |  | original 1.1 dedicated server 81d884e1922c | 31c0e1b | Matched | count 1 then 0 on both |

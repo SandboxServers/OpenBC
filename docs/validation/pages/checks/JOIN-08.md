@@ -25,20 +25,11 @@ Two replayed clients (not game windows: openbc-replay saying what original clien
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 17b53c6 | Different | alike but at the second ready: score messages in the other order, the original sends the new-player notice twice |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 17b53c6 | Different | alike but at the second ready: score messages in the other order, the original sends the new-player notice twice |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 17b53c6 | Different | alike but at the second ready: score messages in the other order, the original sends the new-player notice twice |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
-| 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-ready7-jr1"></a>ready7-jr1<br><a id="run-ready7-jr2"></a>ready7-jr2<br><a id="run-ready7-jr3"></a>ready7-jr3 | 2026-12-28 | ready held back, then said twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 17b53c6 | Different | alike but at the second ready: score messages in the other order, the original sends the new-player notice twice |
+| <a id="run-ready5-jr1"></a>ready5-jr1<br><a id="run-ready5-jr2"></a>ready5-jr2<br><a id="run-ready5-jr3"></a>ready5-jr3<br><a id="run-ready5-os1"></a>ready5-os1<br><a id="run-ready5-os2"></a>ready5-os2<br><a id="run-ready5-os3"></a>ready5-os3 | 2026-12-28 | ready held back, then said twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 532724e | Different | alike before and at the first ready; at the second ready ours sends the mission start and player list only |
+| <a id="run-ready-jr1"></a>ready-jr1<br><a id="run-ready-jr2"></a>ready-jr2<br><a id="run-ready-jr3"></a>ready-jr3 | 2026-12-28 | ready held back, then said twice |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
 
 ## What changed since
 

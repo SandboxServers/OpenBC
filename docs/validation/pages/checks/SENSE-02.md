@@ -21,8 +21,8 @@ Scenes sense1 2 and sense2 6, three pairs each: sensor power 0, 50, 125 percent 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 979 on the original, 1023 on ours |
-| 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 1054 on the original, 1029 on ours |
-| 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 966 on the original, 1042 on ours |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-sv3-sense2"></a>sv3-sense2 | 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 979 on the original, 1023 on ours |
+| <a id="run-sv2-sense2"></a>sv2-sense2 | 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 1054 on the original, 1029 on ours |
+| <a id="run-sv1-sense2"></a>sv1-sense2 | 2026-12-29 | sensors boosted and burned | sense2 6 7c07046c | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 966 on the original, 1042 on ours |

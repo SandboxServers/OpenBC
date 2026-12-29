@@ -23,8 +23,6 @@ Rear-end at low speed, unequal masses: where the ships come to rest and what the
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | rear-end at low speed, unequal masses | ram 1 dce81ae1 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
-| 2026-12-27 | rear-end at low speed, unequal masses | ram 1 dce81ae1 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
-| 2026-12-27 | rear-end at low speed, unequal masses | ram 1 dce81ae1 | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-c1-ram"></a>c1-ram<br><a id="run-c2-ram"></a>c2-ram<br><a id="run-c3-ram"></a>c3-ram | 2026-12-27 | rear-end at low speed, unequal masses | ram 1 dce81ae1 | original 1.1 dedicated server | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |

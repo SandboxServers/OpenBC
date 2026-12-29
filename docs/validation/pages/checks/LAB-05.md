@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Evidence and instrumentation](../categories/evidence-and-instrumentation.md) > LAB-05
 
 > [!WARNING]
-> **To renew, not final.** This check is shown another way, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+> **To renew, not final.** This check is shown another way, but code every game runs through has changed since. It is not known to be wrong; it is not confirmed on the current code.
 
 **How it is known:** Measured: counted over many runs.
 
@@ -23,10 +23,10 @@ compare_battles.py --cut writes the recording up to the first lasting difference
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | a cut of the recorded battle replayed on both |  | 31c0e1b | Different | Valentine battle cut at 39.5 s (compare_battles.py --cut) and flown from a fresh server three times on each, all 597 messages sent with no waiting: the shield facings that part from the recording at 32.0 and 34.4 s part the same way when the original replays it, so they are the replay's; ours destroys the Dauntless's Aft Tractor 1 at 36.2 s (31 percent left in the recording and in all three original replays), and at 34.5 s has 43 percent hull in all three where the original's replays have 26 to 36 and the recording 25, level again by 36.5 s. A replay is to be held against the original's replay, not against the recording alone |
-| 2026-12-27 | two bots replay controls and deaths |  | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-lab05-c1-c3"></a>lab05-c1-c3 | 2026-12-28 | a cut of the recorded battle replayed on both |  | original 1.1 dedicated server 81d884e1922c | 31c0e1b | Different | Valentine battle cut at 39.5 s (compare_battles.py --cut) and flown from a fresh server three times on each, all 597 messages sent with no waiting: the shield facings that part from the recording at 32.0 and 34.4 s part the same way when the original replays it, so they are the replay's; ours destroys the Dauntless's Aft Tractor 1 at 36.2 s (31 percent left in the recording and in all three original replays), and at 34.5 s has 43 percent hull in all three where the original's replays have 26 to 36 and the recording 25, level again by 36.5 s. A replay is to be held against the original's replay, not against the recording alone |
+| <a id="run-f-bots"></a>f-bots | 2026-12-27 | two bots replay controls and deaths |  | original 1.1 dedicated server | e4d2dc3 | Inconclusive | The original reported no ship, no death and no score |
 
 ## What changed since
 

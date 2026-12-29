@@ -25,20 +25,12 @@ One player in, a second with one change under its scripts (tools/stock_files.py,
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | a changed ship script |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | a changed ship script |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | a changed ship script |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | a hardpoint file missing |  | work/m1-host, 4b2a0b3 | Deviation | the original lets the player in, ours refuses |
-| 2026-12-28 | a hardpoint file missing |  | work/m1-host, 4b2a0b3 | Deviation | the original lets the player in, ours refuses |
-| 2026-12-28 | a hardpoint file missing |  | work/m1-host, 4b2a0b3 | Deviation | the original lets the player in, ours refuses |
-| 2026-12-28 | a changed hardpoint file |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | a changed hardpoint file |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | a changed hardpoint file |  | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
-| 2026-12-28 | an extra file |  | work/m1-host, 4b2a0b3 | Matched | let in on both |
-| 2026-12-28 | an extra file |  | work/m1-host, 4b2a0b3 | Matched | let in on both |
-| 2026-12-28 | an extra file |  | work/m1-host, 4b2a0b3 | Matched | let in on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-files-ship1"></a>files-ship1<br><a id="run-files-ship2"></a>files-ship2<br><a id="run-files-ship3"></a>files-ship3 | 2026-12-28 | a changed ship script |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
+| <a id="run-files-missing1"></a>files-missing1<br><a id="run-files-missing2"></a>files-missing2<br><a id="run-files-missing3"></a>files-missing3 | 2026-12-28 | a hardpoint file missing |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Deviation | the original lets the player in, ours refuses |
+| <a id="run-files-hardpoint1"></a>files-hardpoint1<br><a id="run-files-hardpoint2"></a>files-hardpoint2<br><a id="run-files-hardpoint3"></a>files-hardpoint3 | 2026-12-28 | a changed hardpoint file |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Matched | refused with the same text naming the same file; let in once the file is as it was |
+| <a id="run-files-extra1"></a>files-extra1<br><a id="run-files-extra2"></a>files-extra2<br><a id="run-files-extra3"></a>files-extra3 | 2026-12-28 | an extra file |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 4b2a0b3 | Matched | let in on both |
 
 ## What changed since
 

@@ -23,11 +23,7 @@ Scene nebula1 1 and 2 (map 5), three pairs each, every reading alike: at 100 per
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 53602b3 nebula limits bcb8caf17cd7 | Matched | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
-| 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 53602b3 nebula limits bcb8caf17cd7 | Matched | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
-| 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 53602b3 nebula limits bcb8caf17cd7 | Matched | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
-| 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 53602b3 nebula bcb8caf17cd7 | Matched | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |
-| 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 53602b3 nebula bcb8caf17cd7 | Matched | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |
-| 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 53602b3 nebula bcb8caf17cd7 | Matched | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-nf1-nebula1"></a>nf1-nebula1<br><a id="run-nf2-nebula1"></a>nf2-nebula1<br><a id="run-nf3-nebula1"></a>nf3-nebula1 | 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 81d884e1922c | 53602b3 nebula limits bcb8caf17cd7 | Matched | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
+| <a id="run-ne1-nebula1"></a>ne1-nebula1<br><a id="run-ne2-nebula1"></a>ne2-nebula1<br><a id="run-ne3-nebula1"></a>ne3-nebula1 | 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 81d884e1922c | 53602b3 nebula bcb8caf17cd7 | Matched | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |

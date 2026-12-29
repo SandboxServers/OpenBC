@@ -21,11 +21,7 @@ Reversed while engaging and again straight after: every reversal taken and the f
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | cloaks 4 | cloaks 4 f7f7f1dd | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
-| 2026-12-28 | cloaks 4 | cloaks 4 f7f7f1dd | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
-| 2026-12-28 | cloaks 4 | cloaks 4 f7f7f1dd | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
-| 2026-12-28 | reversed while engaging and again straight after | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
-| 2026-12-28 | reversed while engaging and again straight after | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
-| 2026-12-28 | reversed while engaging and again straight after | cloaks 3 853399bb | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-en41-cloaks"></a>en41-cloaks<br><a id="run-en43-cloaks"></a>en43-cloaks<br><a id="run-en45-cloaks"></a>en45-cloaks | 2026-12-28 | cloaks 4 | cloaks 4 f7f7f1dd | original 1.1 dedicated server 81d884e1922c | 5ce8f37 (eng) d91c43c60f5c | Inconclusive | The cloak asked for again while appearing and reversed in a row: cloak state and power settings alike at every step; the other player's lock comes back within a second of the ship appearing on both, in one step a second apart |
+| <a id="run-cn1-cloaks"></a>cn1-cloaks<br><a id="run-cn2-cloaks"></a>cn2-cloaks<br><a id="run-cn3-cloaks"></a>cn3-cloaks | 2026-12-28 | reversed while engaging and again straight after | cloaks 3 853399bb | original 1.1 dedicated server 81d884e1922c | work/combat-damage 15a6f8f (combat8) a477528773c3 | Matched | Every reversal taken and the final state the same on both screens |

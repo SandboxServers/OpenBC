@@ -27,14 +27,14 @@ Hull falls as on the original. In the match, 29 s into the second attack, the wa
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-27 | Sovereign killed from behind, teams and mates |  | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
-| 2026-12-27 | Sovereign killed from behind, enemies |  | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
-| 2026-12-27 | Sovereign killed from behind, same team |  | 9270a89 or earlier (bin15) | Different | Killed after 81 s and 1522 points on the original, 140 s and 2050 points on ours |
-| 2026-12-27 | g-mates replayed with old and finer hull shapes |  | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
-| 2026-12-27 | Sovereign from behind, next round |  | before b143b03 | Inconclusive | 2071 points against 1790 for the kill in the next round |
-| 2026-12-27 | Sovereign from behind |  | before b143b03 | Inconclusive | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-k-teams-k-mates"></a>k-teams, k-mates | 2026-12-27 | Sovereign killed from behind, teams and mates |  | original 1.1 dedicated server | 62465f8 with the port helper (bin18) | Different | Points on the original 1461, 1698, 1428, 1459, 1692, 1701 and on ours 1431, 1429, 1429, 1427, 1430, 1429. Two heavy torpedoes end the fight: ours dies of the first every time, the original of the second in three of six, which is about 240 points more |
+| <a id="run-g2-teams"></a>g2-teams | 2026-12-27 | Sovereign killed from behind, enemies |  | original 1.1 dedicated server | e4d2dc3 (bin16) | Different | 1700 points on the original, 2050 on ours |
+| <a id="run-g-mates"></a>g-mates | 2026-12-27 | Sovereign killed from behind, same team |  | original 1.1 dedicated server | 9270a89 or earlier (bin15) | Different | Killed after 81 s and 1522 points on the original, 140 s and 2050 points on ours |
+| <a id="run-fine-test"></a>fine-test | 2026-12-27 | g-mates replayed with old and finer hull shapes |  | original 1.1 dedicated server | e4d2dc3 (bin16), hull grid 48 x 80 x 48 | Inconclusive | Target dead at 147.4 s and 2050 points with the old shapes, at 88.1 s and 1403 points with the finer ones; in the fight on the original 81 s after its ship appeared, and 1522 points |
+| <a id="run-f-frags"></a>f-frags | 2026-12-27 | Sovereign from behind, next round |  | original 1.1 dedicated server | before b143b03 | Inconclusive | 2071 points against 1790 for the kill in the next round |
+| <a id="run-f-deaths"></a>f-deaths | 2026-12-27 | Sovereign from behind |  | original 1.1 dedicated server | before b143b03 | Inconclusive | 4 of 6 steps the same; 2071 points against 1749 for the torpedo kill |
 
 ## What changed since
 

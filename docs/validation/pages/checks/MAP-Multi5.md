@@ -21,6 +21,6 @@ One pair (map5 1, Mission1): same map number sent, both join and see each other,
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | map5 | map5 1 13b47763 | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 5: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-ua-map5"></a>ua-map5 | 2026-12-28 | map5 | map5 1 13b47763 | 81d884e1922c | b95e7ac starbase-cloak c73f692363da | Inconclusive | Map 5: both clients told the same map number, joined, saw each other, a line said and a death scored with the same messages. One pair |

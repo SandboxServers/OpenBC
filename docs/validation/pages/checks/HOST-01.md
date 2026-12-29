@@ -21,8 +21,6 @@ No clients, no operator (tools/stock_host.py --scene defaults, fights-m1-host, o
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | nothing set, no clients |  | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
-| 2026-12-28 | nothing set, no clients |  | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
-| 2026-12-28 | nothing set, no clients |  | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-defaults1"></a>defaults1<br><a id="run-defaults2"></a>defaults2<br><a id="run-defaults3"></a>defaults3 | 2026-12-28 | nothing set, no clients |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, 880e766 | Matched | the same advertised state at start and end |

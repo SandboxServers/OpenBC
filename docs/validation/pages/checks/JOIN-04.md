@@ -23,11 +23,7 @@ test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of 
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | Rook1,Rook,rook |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
-| 2026-12-28 | Rook1,Rook,rook |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
-| 2026-12-28 | Rook1,Rook,rook |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
-| 2026-12-28 | Rook,rook,ROOK |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
-| 2026-12-28 | Rook,rook,ROOK |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
-| 2026-12-28 | Rook,rook,ROOK |  | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-names-s1"></a>names-s1<br><a id="run-names-s2"></a>names-s2<br><a id="run-names-s3"></a>names-s3 | 2026-12-28 | Rook1,Rook,rook |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
+| <a id="run-names-m1"></a>names-m1<br><a id="run-names-m2"></a>names-m2<br><a id="run-names-m3"></a>names-m3 | 2026-12-28 | Rook,rook,ROOK |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |

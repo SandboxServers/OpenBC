@@ -21,17 +21,11 @@ tools/stock_host.py --scene altered, nine pairs (fights-m1-host/altered3 to alte
 
 ## Paired runs
 
-| Date | Variant | Scene | OpenBC build | Result | What was seen |
-|---|---|---|---|---|---|
-| 2026-12-28 | battery figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | engine figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | engine figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | engine figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | shields figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | shields figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | shields figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | battery figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
-| 2026-12-28 | battery figure changed in flight |  | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-altered10"></a>altered10<br><a id="run-altered11"></a>altered11<br><a id="run-altered9"></a>altered9 | 2026-12-28 | battery figure changed in flight |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| <a id="run-altered6"></a>altered6<br><a id="run-altered7"></a>altered7<br><a id="run-altered8"></a>altered8 | 2026-12-28 | engine figure changed in flight |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| <a id="run-altered3"></a>altered3<br><a id="run-altered4"></a>altered4<br><a id="run-altered5"></a>altered5 | 2026-12-28 | shields figure changed in flight |  | original 1.1 dedicated server 81d884e1922c | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
 
 ## What changed since
 
