@@ -18,7 +18,7 @@
  * manifest with only four leaves that last check unjudged. */
 #define BC_MANIFEST_MAX_DIRS       5
 #define BC_MANIFEST_MULTIPLAYER    4
-/* The original has 51 ships; Orion 451, and 28 folders of missions. */
+/* The original has 51 ship files. A large mod has several hundred, and dozens of missions. */
 #define BC_MANIFEST_MAX_FILES    512
 #define BC_MANIFEST_MAX_SUBDIRS   64
 #define BC_MANIFEST_MAX_SUB_FILES 512

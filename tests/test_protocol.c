@@ -1329,7 +1329,7 @@ TEST(inbox_holds_what_piles_up_behind_a_lost_message)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
-/* A client with Orion lists 895 ship files: 7 KB, in 18 parts of the original's size. */
+/* With some 900 ship files a client's list is 7 KB, in 18 parts of the original's size. */
 TEST(a_large_mods_list_of_files_comes_through)
 {
     static bc_inbox_t in;
