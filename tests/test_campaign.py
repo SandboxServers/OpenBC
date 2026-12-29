@@ -412,10 +412,10 @@ def a_battery_is_run_empty_under_the_cloak():
 def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
     a = argparse.Namespace(siege=True, seed=1)
     attacker = long_run.captain_flying(a, 0, 1)
-    defender = long_run.captain_flying(a, 3, 1)
+    fourth = long_run.captain_flying(a, 3, 1)          # nobody defends in a siege
     a.siege = False
     return (attacker[-2:] == ("--weapons", "full") and "Starbase" in attacker
-            and defender[0] == "--mind" == long_run.captain_flying(a, 0, 1)[0]
+            and "Starbase" in fourth and long_run.captain_flying(a, 3, 1)[0] == "--mind"
             and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
 
 
