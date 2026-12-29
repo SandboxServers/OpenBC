@@ -7,13 +7,80 @@ address only, and this brings it to ours through ssh, and opens it again when it
 
 --lend goes the other way: a machine that flies gets, at its own 127.0.0.1:remote_port,
 what we have at local_port. HOST is a name ssh knows. Nothing is opened to the network:
-both ends listen on 127.0.0.1 only. Start it with pythonw.exe on Windows to have no window."""
+both ends listen on 127.0.0.1 only.
 
+pace() is a relay in front of the store's tunnel that holds what goes through under a
+rate, for a line that is used for other things too: what is over it is answered with 503,
+and the sender keeps that in its file (OPENBC_TELEMETRY_SPOOL). Start it with pythonw.exe on Windows to have no window."""
+
+import http.client
+import http.server
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
+
+
+class Budget:
+    """Bytes that may pass, filled at `rate` a second, two seconds' worth at most. One
+    request may take it below nothing; none passes until that is paid off."""
+
+    def __init__(self, rate, clock=time.monotonic):
+        self.rate, self.clock = rate, clock
+        self.level, self.filled = 2 * rate, clock()
+        self.passed = self.refused = 0
+        self.lock = threading.Lock()
+
+    def take(self, n):
+        with self.lock:
+            now = self.clock()
+            self.level = min(2 * self.rate, self.level + (now - self.filled) * self.rate)
+            self.filled = now
+            if self.level <= 0:
+                self.refused += n
+                return False
+            self.level -= n
+            self.passed += n
+            return True
+
+
+def pace(listen, store, budget):
+    """A server on 127.0.0.1:listen that hands on to 127.0.0.1:store what the budget lets
+    through. serve_forever() is the caller's to call."""
+
+    class Relay(http.server.BaseHTTPRequestHandler):
+        timeout = 60
+
+        def relay(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if body and not budget.take(len(body)):
+                return self.answer(503, b"")
+            to = http.client.HTTPConnection("127.0.0.1", store, timeout=60)
+            try:
+                to.request(self.command, self.path, body or None, dict(self.headers))
+                got = to.getresponse()
+                return self.answer(got.status, got.read())
+            except (OSError, http.client.HTTPException):
+                return self.answer(502, b"")
+            finally:
+                to.close()
+
+        def answer(self, status, body):
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_GET = do_POST = relay
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", listen), Relay)
+    server.daemon_threads = True
+    return server
 
 
 def ssh():
