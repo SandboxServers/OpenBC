@@ -326,6 +326,38 @@ def test_fine_time():
     assert coarse[1] != "1798531968.000" and good[1] == "1798531968.001"
 
 
+def test_quiet_round():
+    """After the round a screen writes nothing: forgiven only if it still takes orders."""
+    screen = {"errors": [], "state": "round over", "silent": 40.0, "map": "Multi1",
+              "players": "1:a", "scores": "x", "ships": {}}
+    step = {"what": "do hold", "answer": "ordered", "alpha": screen}
+    scene = {"steps": [{"do": "do hold", "answer": "ordered"}], "players": ["Alpha"]}
+    def said():
+        return stock_controls.invalid([step], scene) or ""
+    screen["heard"] = True                  # quiet, but still listening
+    assert "wrote nothing" not in said(), said()
+    screen["heard"] = False                 # hung after the round's end
+    assert "wrote nothing" in said()
+    del screen["heard"]                     # an older recording, never asked
+    assert "wrote nothing" in said()
+    screen.update(heard=True, state="flying")
+    assert "wrote nothing" in said()
+
+    class Game:
+        def __init__(self, listens):
+            self.lines, self.listens, self.orders = [["0", "1.0", "state"]], listens, {}
+
+        def order(self, **changes):
+            self.orders.update(changes)
+            if self.listens:
+                self.lines.append(["1", "2.0", "orders", str(changes)])
+
+        def wait(self, test, seconds):
+            return next((f for f in self.lines if test(f)), None)
+
+    assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
+
+
 def test_player_name():
     """A menu join takes the name from options.cfg: it has to be there, and be ours."""
     name = stock_controls.stock_lab.with_player_name
@@ -1180,6 +1212,7 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_quiet_round()
     test_fine_time()
     test_names()
     test_confirm_readings()

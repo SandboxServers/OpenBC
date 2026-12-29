@@ -1,6 +1,7 @@
 {
   "name": "Shuttle",
   "species_id": 15,
+  "data_checksum": 18906,
   "faction": "Federation",
   "hull_hp": 1600.0,
   "radius": 0.1506,

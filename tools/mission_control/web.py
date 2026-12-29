@@ -19,6 +19,7 @@ from .actions import Refused
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+         '/log.js': ('log.js', 'text/javascript'), '/captains-log.md': ('captains-log.md', 'text/plain'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/battle.js': ('battle.js', 'text/javascript'), '/seen.js': ('seen.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
@@ -26,7 +27,7 @@ KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '
 FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
               for n in sorted(os.listdir(os.path.join(STATIC, 'designs'))) if os.path.splitext(n)[1] in KINDS})
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry', 'battle', 'seen', 'handover'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry', 'battle', 'seen', 'handover', 'ships', 'differences'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -66,7 +67,7 @@ def public(snap):
     out['alarms'] = []
     for a in snap.get('alarms', []):
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
-                                     'alarm:', 'paused:', 'campaign:', 'pairs'))
+                                     'alarm:', 'paused:', 'handsout', 'campaign:', 'pairs'))
         title = a['title']
         if a['key'].startswith('decision:'):
             title = f'Decision {a["key"][9:]} waits for you'

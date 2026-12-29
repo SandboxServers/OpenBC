@@ -813,6 +813,55 @@ TEST(a_lan_port_that_is_none_is_refused)
     ASSERT(refuses("-p 29989 --lan-port 6500x", "1 to 65535"));
 }
 
+/* Every other number on the command line is refused the same way. */
+TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
+{
+    static const struct { const char *args, *says; } wrong[] = {
+        { "-p x", "-p wants" },               { "-p 0", "-p wants" },
+        { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
+        { "--max 10", "--max wants" },        { "--max 8x", "--max wants" },
+        { "--system 0", "--system wants" },   { "--system 10", "--system wants" },
+        { "--time-limit 0", "--time-limit wants" },
+        { "--time-limit 255", "--time-limit wants" },
+        { "--frag-limit ten", "--frag-limit wants" },
+        { "--frag-limit 256", "--frag-limit wants" },
+        { "--restart-after -1", "--restart-after wants" },
+    };
+    for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        char args[128];
+        snprintf(args, sizeof(args), "-p 29989 %s", wrong[i].args);
+        ASSERT(refuses(args, wrong[i].says));
+    }
+}
+
+/* The ends of the ranges, and no limit at all, are taken. */
+TEST(settings_at_the_ends_of_their_ranges_are_taken)
+{
+    static const char *const args[] = { "--max", "9", "--system", "9", "--time-limit", "-1",
+                                        "--frag-limit", "254" };
+    bc_test_server_t srv;
+    memset(&srv, 0, sizeof(srv));
+    CHECK(bc_net_init());
+    memcpy(g_test_server_args, args, sizeof(args));
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+done:
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
+TEST(a_wrong_number_in_the_file_is_refused)
+{
+    FILE *f = fopen("test_door_bad.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[game]\nsystem = 12\n", f);
+    fclose(f);
+    bool refused = refuses("-p 29989 --config test_door_bad.toml",
+                           "test_door_bad.toml: [game].system = 12");
+    remove("test_door_bad.toml");
+    ASSERT(refused);
+}
+
 TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
 {
     ASSERT(refuses("--no-lan -p 6500", "takes it"));
@@ -836,6 +885,9 @@ TEST_MAIN_BEGIN()
     RUN(no_lan_leaves_the_query_port_alone);
     RUN(a_lan_port_that_is_none_is_refused);
     RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
+    RUN(a_wrong_number_in_the_file_is_refused);
+    RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);
+    RUN(settings_at_the_ends_of_their_ranges_are_taken);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);
 #endif

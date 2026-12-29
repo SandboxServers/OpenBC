@@ -72,6 +72,27 @@ FLYABLE_SHIPS = [
     (16, "CardFreighter","cardfreighter","Cardassian"),
 ]
 
+# What a stock client sends with each whole position: a checksum of its ship's
+# subsystem figures, by species. Measured, not computed; the freighter is in no
+# player's menu.
+DATA_CHECKSUMS = {
+    1: 0xfb37,
+    2: 0xf242,
+    3: 0x595b,
+    4: 0x040c,
+    5: 0xc544,
+    6: 0xafea,
+    7: 0x0f0f,
+    8: 0x3163,
+    9: 0xe83e,
+    10: 0xa0e9,
+    11: 0xc0fe,
+    12: 0x6f20,
+    13: 0x31ab,
+    14: 0x7c94,
+    15: 0x49da,
+}
+
 # Ships no player may choose: the server flies them (Mission5's starbase).
 SERVER_SHIPS = [
     (30, "FedStarbase", "fedstarbase", "Federation"),
@@ -655,6 +676,8 @@ def scrape_ships(scripts_dir):
         ship = {
             "name": name,
             "species_id": species_id,
+            **({"data_checksum": DATA_CHECKSUMS[species_id]}
+               if species_id in DATA_CHECKSUMS else {}),
             "faction": faction,
             **({"flyable": False} if species_id > 16 else {}),
             "hull_hp": data["hull_hp"],
@@ -1098,7 +1121,7 @@ def split_monolith(monolith_path, output_dir):
 
         # ship.json -- identity + physics (no subsystems, power, or ser list)
         identity_keys = [
-            "name", "species_id", "faction", "flyable",
+            "name", "species_id", "data_checksum", "faction", "flyable",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
@@ -1168,7 +1191,7 @@ def write_registry_dir(ships, projectiles, output_dir):
         ship_dir = os.path.join(output_dir, "ships", folder)
 
         identity_keys = [
-            "name", "species_id", "faction", "flyable",
+            "name", "species_id", "data_checksum", "faction", "flyable",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",

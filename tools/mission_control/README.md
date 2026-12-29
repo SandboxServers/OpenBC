@@ -147,6 +147,23 @@ A change both branches have word for word is no clash, nor is white space or a l
 branch whose code is all in main or the collecting branch already is listed as superseded. Not seen: what is not committed, what
 stands outside every function, and changes in different functions that need each other.
 
+## The captain's log
+
+`static/captains-log.md` is the story of the project, written by hand and shown at `#log`. **Every pull request gets an
+entry there, and so does every real milestone.** An entry is no copy of the pull request: it says what the change means for
+somebody who plays, tells the story from the bridge in a few short paragraphs, and may step out of the part for a
+developers' note. What it claims has to be true; only the scenery is made up. No names of people, machines or places.
+
+    ## pr 7 | merged | 2026-02-21T19:55Z | Three docks instead of one
+    = The one plain line: what it means for a player.
+
+    The log itself, one line a paragraph.
+
+    > A developers' note, where there is something to say.
+
+A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. For a pull request that
+is still open GitHub's word counts, so `open` may stay until the entry is touched again. Merged ones without an entry are listed on the page.
+
 ## Telemetry health
 
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program

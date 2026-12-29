@@ -74,8 +74,17 @@ def of_machines(snap, now):
         yield alarm('broken', 'scheduler', 'The scheduler has stopped writing',
                     f'its status is {ago(now - farm["written"])} old; no machine gets work', farm['written'], 'fleet')
         return                  # what it says of the machines is as old
+    silent = [now - m['heard'] for m in farm['machines']]
+    hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
+    if hush:
+        said = farm.get('refused')
+        said = f'; its last error: {said["said"]}' if said and now - said['at'] < 300 else ''
+        yield alarm('broken', 'handsout', 'The scheduler hands out nothing',
+                    f'it runs, but no machine has had an answer for {ago(min(silent))}{said}', now - min(silent), 'fleet')
     for m in farm['machines']:
         name = m['name']
+        if hush:
+            continue
         if now - m['heard'] > 180:
             yield alarm('broken', f'lost:{name}', f'{name} is not heard from',
                         f'last word {ago(now - m["heard"])} ago', m['heard'], 'fleet')

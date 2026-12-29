@@ -294,6 +294,7 @@ class Original:
 class Watcher:
     """One stock client in a seat, holding still."""
 
+    siege = False       # it goes for the starbase only
     soak = ()           # what is left of running its battery empty under the cloak
 
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
@@ -364,6 +365,8 @@ class Watcher:
         if self.soak and self._soak_on(chance):
             return
         target = chance.choice(captains + ["nearest"])
+        if self.siege:
+            target = "Starbase"
         if self.towing:             # the beam holds only near and in the arc: stay on them
             how, target = "attack", "nearest"
         # Holding its course at full speed is its way of breaking off.
@@ -452,6 +455,8 @@ def parser():
                     help="all but Mission1 are team games: sides by seat")
     ap.add_argument("--bare", action="store_true",
                     help="the original's server with as little of ours in it as it needs")
+    ap.add_argument("--siege", action="store_true",
+                    help="Mission5, every attacker on the starbase: so that a round ends by it")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
     ap.add_argument("--apart", type=float, default=APART,
@@ -467,6 +472,9 @@ def parser():
 def main():
     ap = parser()
     a = ap.parse_args()
+    if a.siege and a.mission != "Mission5":
+        ap.error("--siege is for --mission Mission5")
+    Watcher.siege = a.siege
     if a.original and not a.watch:
         ap.error("--original needs --watch")
     if a.second and not a.watch:
@@ -714,7 +722,9 @@ def run(a):
                         "--data", data, "--answers",
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
-                        "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
+                        *(("--behavior", "attack", "--target", "Starbase")
+                          if a.siege and i % 4 != 3 else
+                          ("--mind", str(a.seed * 1000 + i * 100 + stays[i]))),
                         "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", start_at(i),
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
