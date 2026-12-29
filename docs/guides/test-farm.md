@@ -283,6 +283,21 @@ pilot says so, `--new-pilot` or `OPENBC_NEW_PILOT=1`, and its runs belong in no 
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
 
+## Fights of bots only
+
+Our server and `openbc-bot --mind`, no game client. Such a job needs no copy of the game,
+no screen and no game seat, and no trust: every machine takes it that our programs run on,
+two at once unless its `worker.json` says `"bots"` otherwise.
+
+    python tools/farm/farm.py bots --state S --bin PROGRAMS --out FOLDER TAG --seeds 1-12
+        [--against OTHER_PROGRAMS] [--count 4] [--ships galaxy,warbird,sovereign,vorcha]
+        [--seconds 170] [--owner NAME] [--priority N] [--wait]
+
+The server reads the manifest and data of the worktree that hands the job in. With
+`--against` every seed is flown with both builds on one machine. Each fight's folder gets
+`server.log`, `bot.log` and `run.json`. There is no way to pass other words to the server
+or the bots: a job is data.
+
 ## A new machine is not yet trusted
 
 Its results count only after it has flown known scenes with the known verdicts on both
