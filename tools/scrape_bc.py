@@ -320,7 +320,12 @@ def registered_only(text):
 def scrape_hardpoint(filepath):
     """Parse a single hardpoint .py file and extract all subsystems."""
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-        text = registered_only(f.read())
+        return read_hardpoint(f.read())
+
+
+def read_hardpoint(text):
+    """What a hardpoint file's text says of a ship."""
+    text = registered_only(text)
 
     subsystems = []
     name_to_prop = {}   # prop_name -> subsys dict (for serialization list building)
@@ -658,6 +663,49 @@ def stock_checksum(species_id, stock):
             if stock and species_id in DATA_CHECKSUMS else {})
 
 
+def ship_entry(name, species_id, faction, data, checksum=None, flyable=True, radius=None):
+    """A ship as the data has it. `data` is what read_hardpoint() gave; the rest is what
+    no hardpoint file says."""
+    return {
+        "name": name,
+        "species_id": species_id,
+        **(checksum or {}),
+        "faction": faction,
+        **({} if flyable else {"flyable": False}),
+        "hull_hp": data["hull_hp"],
+        **({} if radius is None else {"radius": radius}),
+        "mass": data["mass"],
+        "rotational_inertia": data["rotational_inertia"],
+        "max_speed": data["max_speed"],
+        "max_accel": data["max_accel"],
+        "max_angular_accel": data["max_angular_accel"],
+        "max_angular_velocity": data["max_angular_velocity"],
+        "shield_hp": data["shield_hp"],
+        "shield_recharge": data["shield_recharge"],
+        "phasers_single": data["phasers_single"],
+        "pulses_single": data["pulses_single"],
+        "can_cloak": data["can_cloak"],
+        "has_tractor": data["has_tractor"],
+        "torpedo_tubes": data["torpedo_tubes"],
+        "phaser_banks": data["phaser_banks"],
+        "pulse_weapons": data["pulse_weapons"],
+        "tractor_beams": data["tractor_beams"],
+        "max_repair_points": data["max_repair_points"],
+        "num_repair_teams": data["num_repair_teams"],
+        "sensor_range": data["sensor_range"],
+        "torpedo_scripts": data["torpedo_scripts"],
+        "torpedo_store": data["torpedo_store"],
+        "power_output": data["power_output"],
+        "main_battery_limit": data["main_battery_limit"],
+        "backup_battery_limit": data["backup_battery_limit"],
+        "main_conduit_capacity": data["main_conduit_capacity"],
+        "backup_conduit_capacity": data["backup_conduit_capacity"],
+        "subsystem_count": len(data["subsystems"]),
+        "subsystems": data["subsystems"],
+        "serialization_list": data["serialization_list"],
+    }
+
+
 def scrape_ships(scripts_dir, stock=False):
     """Scrape all 16 flyable ships."""
     ships = []
@@ -680,45 +728,9 @@ def scrape_ships(scripts_dir, stock=False):
             number_parts(data["subsystems"], parts)
             number_parts(data["serialization_list"], parts)
 
-        ship = {
-            "name": name,
-            "species_id": species_id,
-            **stock_checksum(species_id, stock),
-            "faction": faction,
-            **({"flyable": False} if species_id > 16 else {}),
-            "hull_hp": data["hull_hp"],
-            **({"radius": MEASURED_RADIUS[name]}
-               if name in MEASURED_RADIUS else {}),
-            "mass": data["mass"],
-            "rotational_inertia": data["rotational_inertia"],
-            "max_speed": data["max_speed"],
-            "max_accel": data["max_accel"],
-            "max_angular_accel": data["max_angular_accel"],
-            "max_angular_velocity": data["max_angular_velocity"],
-            "shield_hp": data["shield_hp"],
-            "shield_recharge": data["shield_recharge"],
-            "phasers_single": data["phasers_single"],
-            "pulses_single": data["pulses_single"],
-            "can_cloak": data["can_cloak"],
-            "has_tractor": data["has_tractor"],
-            "torpedo_tubes": data["torpedo_tubes"],
-            "phaser_banks": data["phaser_banks"],
-            "pulse_weapons": data["pulse_weapons"],
-            "tractor_beams": data["tractor_beams"],
-            "max_repair_points": data["max_repair_points"],
-            "num_repair_teams": data["num_repair_teams"],
-            "sensor_range": data["sensor_range"],
-            "torpedo_scripts": data["torpedo_scripts"],
-            "torpedo_store": data["torpedo_store"],
-            "power_output": data["power_output"],
-            "main_battery_limit": data["main_battery_limit"],
-            "backup_battery_limit": data["backup_battery_limit"],
-            "main_conduit_capacity": data["main_conduit_capacity"],
-            "backup_conduit_capacity": data["backup_conduit_capacity"],
-            "subsystem_count": len(data["subsystems"]),
-            "subsystems": data["subsystems"],
-            "serialization_list": data["serialization_list"],
-        }
+        ship = ship_entry(name, species_id, faction, data,
+                          checksum=stock_checksum(species_id, stock),
+                          flyable=species_id <= 16, radius=MEASURED_RADIUS.get(name))
         ships.append(ship)
         ser_count = len(data["serialization_list"])
         print(f"  {name}: hull={data['hull_hp']:.0f}, "
@@ -755,8 +767,12 @@ TORP_TYPES = [
 def scrape_projectile(filepath):
     """Parse a single projectile .py file and extract stats."""
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-        text = f.read()
+        return read_projectile(f.read(), os.path.splitext(os.path.basename(filepath))[0],
+                               {const: number for number, const, _ in TORP_TYPES})
 
+
+def read_projectile(text, script, numbers):
+    """What a projectile file's text says. `numbers` has SpeciesToTorp's constants."""
     def get_return(func_name):
         m = re.search(
             rf'^def {func_name}\s*\(\s*\):\s*\n\s*return\s*\(?\s*([^)\n]+)',
@@ -779,12 +795,11 @@ def scrape_projectile(filepath):
     if name_val:
         name_val = name_val.strip('"').strip("'")
     else:
-        name_val = os.path.splitext(os.path.basename(filepath))[0]
+        name_val = script
 
     # The kind the script names itself, a constant of SpeciesToTorp.py
     named = re.search(r"\.SetNetType\s*\(\s*[\w.]*SpeciesToTorp\.(\w+)\s*\)", text)
-    wire_kind = next((number for number, const, _ in TORP_TYPES
-                      if named and const == named.group(1)), 0)
+    wire_kind = numbers.get(named.group(1), 0) if named else 0
 
     return {
         "wire_kind": wire_kind,
@@ -906,7 +921,7 @@ HASH_TABLE_3 = bytes([
 def string_hash(s):
     """4-lane Pearson hash matching C string_hash()."""
     h0 = h1 = h2 = h3 = 0
-    for c in s.encode("ascii"):
+    for c in s.encode("cp1252", "replace"):
         h0 = HASH_TABLE_0[c ^ h0]
         h1 = HASH_TABLE_1[c ^ h1]
         h2 = HASH_TABLE_2[c ^ h2]
@@ -1183,7 +1198,8 @@ def split_monolith(monolith_path, output_dir):
           file=sys.stderr)
 
 
-def write_registry_dir(ships, projectiles, output_dir):
+def write_registry_dir(ships, projectiles, output_dir, version="vanilla-1.1",
+                       gamemodes=None):
     """
     Write ships and projectiles (as returned by scrape_ships/scrape_projectiles)
     to the versioned directory structure under output_dir.
@@ -1193,7 +1209,8 @@ def write_registry_dir(ships, projectiles, output_dir):
 
     for ship in ships:
         name = ship["name"]
-        folder = SHIP_FOLDER.get(name, name.lower().replace(" ", ""))
+        folder = ship.get("folder") or SHIP_FOLDER.get(
+            name, name.lower().replace(" ", ""))
         ship_dir = os.path.join(output_dir, "ships", folder)
 
         identity_keys = [
@@ -1229,13 +1246,13 @@ def write_registry_dir(ships, projectiles, output_dir):
         proj_files.append(file_base)
 
     manifest = {
-        "version": "vanilla-1.1",
+        "version": version,
         "ships": ship_folders,
         "projectiles": proj_files,
     }
     write_json(os.path.join(output_dir, "manifest.json"), manifest)
 
-    for gm_key, gm_data in GAMEMODES.items():
+    for gm_key, gm_data in (GAMEMODES if gamemodes is None else gamemodes).items():
         write_json(os.path.join(output_dir, "gamemodes", f"{gm_key}.json"), gm_data)
 
 
