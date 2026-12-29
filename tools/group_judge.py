@@ -38,8 +38,6 @@ single run showed is undecided, one that none showed is a flag. How often each c
 asked here, and only here.
 """
 import bisect
-import glob
-import hashlib
 import itertools
 import json
 import math
@@ -59,6 +57,17 @@ EXACT = 20000       # splits counted one by one up to here, drawn beyond
 MATCHED, DIFFERENT, TOO_FEW, NO_COMPARISON = "MATCHED", "DIFFERENT", "TOO FEW", "NO COMPARISON"
 
 
+NO_BASE = "the Starbase's place is not recorded"
+
+
+def without_base(groups):
+    """The folders whose record lacks the Starbase a ship was put beside. The mark is
+    taken out of their values: it is no outcome, but with it nothing may be MATCHED.
+    groups is [[(folder, values)]]."""
+    return [folder for group in groups for folder, values in group
+            if values.pop(NO_BASE, None)]
+
+
 def values_of(steps, about, scene, folder=None):
     """{name of a value: (kind, value)} of one run: "" for an outcome, else what kind of
     number. A run that is not valid has only that."""
@@ -69,6 +78,9 @@ def values_of(steps, about, scene, folder=None):
     steps = grader.sound(steps, scene)
     if folder:
         steps = grader.from_starbase(steps, scene, folder)
+    if any(ship.get("no Starbase") for step in steps for side in grader.SCREENS
+           for ship in (step.get(side) or {}).get("ships", {}).values()):
+        out[NO_BASE] = ("", "yes")
     there = list(grader.present(scene))
     for i, rule in enumerate(scene["steps"]):
         sides = [x for x in grader.SCREENS if steps[i].get(x)]
@@ -261,37 +273,7 @@ def shows(judged, reference):
                  if math.comb(judged, k) / math.comb(judged + reference, k) <= ALPHA), None)
 
 
-def recording(folder):
-    """What tells a recording from every other: its records' contents, which hold their
-    own times. A copy of a folder gives the same, under any name. None for a folder with
-    nothing in its records: two of those are not one recording."""
-    mark, held = hashlib.sha256(), False
-    names = ["run.json", "steps.json"] + sorted(
-        os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(folder), "*.tsv")))
-    for name in names:
-        path = os.path.join(folder, name)
-        if os.path.exists(path):
-            with open(path, "rb") as f:
-                content = f.read()
-            if content:
-                held = True
-                mark.update(name.encode() + b"\0" + content + b"\0")
-    return mark.hexdigest() if held else None
-
-
-def twice(folders):
-    """The first two folders that hold one recording, None if each is its own."""
-    seen = {}
-    for folder in folders:
-        keys = [os.path.normcase(os.path.realpath(folder))]
-        if os.path.isdir(folder):
-            content = recording(folder)
-            keys += [content] if content else []
-        for key in keys:
-            if key in seen:
-                return seen[key], folder
-        seen.update(dict.fromkeys(keys, folder))
-    return None
+recording, twice = grader.recording, grader.twice
 
 
 def judge(reference, runs):
@@ -338,6 +320,8 @@ def judge(reference, runs):
         return NO_COMPARISON, lines + ["NO COMPARISON: a group has runs on both servers"]
     scene = scenes.find(every[0][2]["scene"])
     reference, judged = ([values_of(s, a, scene, f) for f, s, a in g] for g in groups)
+    blind = without_base([[(f, v) for (f, _, _), v in zip(g, values)]
+                          for g, values in zip(groups, (reference, judged))])
     counts = f"{len(judged)} runs against {len(reference)}"
     flown = sittings([a for _, _, a in groups[0]])
     if len(judged) < LEAST or len(reference) < LEAST_REFERENCE or flown < SITTINGS:
@@ -350,6 +334,9 @@ def judge(reference, runs):
     if verdict == MATCHED and (valid[1] < LEAST or valid[0] < LEAST_REFERENCE):
         # Runs that fail hold nothing that could be alike.
         return NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
+    if verdict == MATCHED and blind:
+        return NO_COMPARISON, lines + [f"NO COMPARISON: {NO_BASE} in {len(blind)} runs, "
+                                       f"as {blind[0]}: {counts}"]
     for p, name, column in found[:8]:
         if p > 0.05:
             break
