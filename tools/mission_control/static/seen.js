@@ -87,12 +87,33 @@ function seenFill() {
     <p id="bsnow" class="now"></p><div id="bschart">${seenChart()}</div>
     <p class="blegend"><span><i style="background:${HUE[0]}"></i>other ships, as seen</span><span><i style="background:${HUE[1]}"></i>own ship: pilot’s place to server’s</span>${gone > 1 || E.d.between.length ? `<span><i class="hole"></i>${[gone > 1 && `not on record, ${dur(gone)} in all`, E.d.between.length && 'between rounds'].filter(Boolean).join('; ')}</span>` : ''}</p>
     ${moments.length ? `<h3>Furthest apart</h3><div class="bmoments">${moments.map(x => `<button type="button" data-at="${x.at}" data-s="${x.ship}"><b class="num">${mmss(x.at - B.start)}</b><span>${x.own ? `Own ship: ${units(x.far)} units from the pilot’s place to the server’s` : `${esc(shipName(byKey(x.ship) || {key: x.ship}))} was ${units(x.far)} units from where ${who} saw it`}${x.cloak ? ', cloaked' : ''}<em>${slowWords(x.slow)}</em></span></button>`).join('')}</div>` : '<p class="dim">Never 4 units or more apart.</p>'}
+    ${fireFill(who)}
     <p class="faint">On the stage: filled, where the server had a ship; outlined in white, where ${who} saw it, or flew their own. “Slow just then” means in the two seconds before; it does not prove the cause. “Saw” is the last word a bot had: a person’s game also moves ships on between words, which nobody records yet.</p>`));
 }
 const stay = () => {             // from the player's first word to the last: what the chart spans
   const all = E.d.ships.filter(s => s.rows.length); if (!all.length) return [B.start, B.end];
   return [Math.min(...all.map(s => s.rows[0][0])), Math.max(...all.map(s => s.rows[s.rows.length - 1][0]))];
 };
+// Why a phaser would not fire, as the server and as the pilot's own game decided it.
+const WHY = {'outside arc': 'target outside its arc', charging: 'recharging', empty: 'empty', 'weapon down': 'out of action', hidden: 'target hidden by the hull', 'no power': 'no power', 'out of range': 'too far away', may: 'may fire'};
+function fireFill(who) {
+  const f = E.d.fire, side = f.server.waits.length || f.server.told.length ? f.server : f.pilot;
+  if (!f.server.told.length && !f.pilot.told.length) return '<h3>Why didn’t it fire?</h3><p class="quiet">Nothing told: this player never wanted to fire, or the flight’s build does not tell yet.</p>';
+  const all = {}, long = side.waits.map(w => w[1] - w[0]).sort((a, b) => a - b); let n = 0;
+  side.waits.forEach(w => { for (const k in w[2]) { const as = k === 'empty' ? 'charging' : k; all[as] = (all[as] || 0) + w[2][k]; n += w[2][k]; } });
+  const parts = Object.entries(all).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${Math.round(100 * v / n)} % ${WHY[k] || esc(k)}`).join(', ');
+  return `<h3>Why didn’t it fire?</h3><p>${side.waits.length ? `${plural(side.waits.length, 'time')} not one phaser of ${who}’s could fire when asked; the next yes typically came after ${long[long.length >> 1].toFixed(1)} s. The phasers’ reasons: ${parts}.` : 'Some phaser could always fire, as far as told.'}</p>
+    <div id="bsfire"></div>${side.waits.length ? `<div class="bmoments">${[...side.waits].sort((a, b) => b[1] - b[0] - a[1] + a[0]).slice(0, 6).map(w => `<button type="button" data-at="${w[0] + .1}"><b class="num">${mmss(w[0] - B.start)}</b><span>No phaser could fire; the next yes came after ${(w[1] - w[0]).toFixed(1)} s<em>${Object.entries(w[2]).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${WHY[k] || esc(k)}`).join(', ')}</em></span></button>`).join('')}</div>` : ''}
+    <p class="faint">A phaser is asked only when the player wants to fire, and only a changed answer is told: the table shows the last one. ${side === f.server ? 'Counted from the server’s answers' : 'Counted from the pilot’s own game'}, from half a second on.</p>`;
+}
+function fireNow() {
+  const box = $('#bsfire'); if (!box) return;
+  const last = side => { const m = new Map(); let ship = null; for (const r of side.told) { if (r[0] > B.t) break; if (r[1] !== ship) { m.clear(); ship = r[1]; } m.set(r[3] || 'Phaser ' + r[2], r); } return m; };
+  const a = last(E.d.fire.pilot), b = last(E.d.fire.server), names = [...new Set([...a.keys(), ...b.keys()])].sort();
+  const cell = r => !r ? '<td class="faint">not asked yet</td>' : `<td><span class="${r[4] === 'may' ? 'good' : ''}">${r[4] === 'may' ? '✓ ' : ''}${WHY[r[4]] || esc(r[4])}${r[4] === 'charging' ? `, ${r[5]} of ${r[6]} needed` : r[4] === 'out of range' ? `, ${units(r[7])} of ${units(r[8])}` : ''}</span> <span class="faint num">${mmss(r[0] - B.start)}</span></td>`;
+  const html = names.length ? `<div class="scroll"><table><thead><tr><th>last answer by ${mmss(B.t - B.start)}</th><th>pilot’s own game</th><th>server</th></tr></thead><tbody>${names.map(k => `<tr><td>${esc(k)}</td>${cell(a.get(k))}${cell(b.get(k))}</tr>`).join('')}</tbody></table></div>` : '<p class="quiet">Nobody wanted to fire yet.</p>';
+  if (box.dataset.was !== html) { box.innerHTML = html; box.dataset.was = html; }
+}
 function seenChart() {
   const [from, to] = E.span = stay(), d = E.d, w = 1000, long = Math.max(1, to - from), n = Math.round(Math.min(250, Math.max(20, long / 2))), bin = t => Math.min(n - 1, Math.max(0, Math.floor((t - from) / long * n)));
   const rows = [Array(n).fill(null), Array(n).fill(null), Array(n).fill(null), Array(n).fill(null)], up = (i, t, v) => { if (v == null || t < from || t > to) return; const b = bin(t); rows[i][b] = Math.max(rows[i][b] ?? 0, v); };
@@ -108,6 +129,7 @@ function seenChart() {
     ${label(0, `units apart, up to ${units(top([0, 1], 2))}`)}<span class="when">${mmss(from - B.start)} to ${mmss(to - B.start)}</span>${label(106, `server’s longest wait, up to ${secs(top([2], 100))}`)}${label(168, `line’s longest answer, up to ${secs(top([3], 100))}`)}<output id="bstip" hidden></output>`;
 }
 function seenWords() {          // with the clock of the replay, four times a second
+  if (E.d?.fire) fireNow();
   const say = $('#bsnow'), cur = $('#bscur'); if (!say || !E.d) return;
   const [from, to] = E.span, x = 1000 * (B.t - from) / Math.max(1, to - from); cur.style.display = x < 0 || x > 1000 ? 'none' : ''; cur.setAttribute('x1', x); cur.setAttribute('x2', x);
   const hole = E.d.holes.some(([a, b]) => B.t >= a && B.t <= b), rest = E.d.between.some(([a, b]) => B.t >= a && B.t <= b + 1), at_ = E.d.ships.map(s => [s, seenAt(s, B.t)]).filter(q => q[1]?.far != null), far = at_.filter(q => !q[0].own).sort((a, b) => b[1].far - a[1].far)[0], own = at_.find(q => q[0].own);
@@ -119,7 +141,7 @@ function seenHands(box) {
   const place = e => { const c = e.target.closest('#bschart'); if (!c) return null; const r = c.getBoundingClientRect(); return [c, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))]; };
   const go = t => { B.live = false; B.play = false; B.t = Math.max(B.start, Math.min(B.end, t)); B.cards = 0; };
   const pane = box.querySelector('#bseen');
-  pane.onclick = e => { const b = e.target.closest('[data-at]'); if (b) { go(+b.dataset.at); if (byKey(+b.dataset.s)) { B.follow = +b.dataset.s; B.zoom = Math.max(B.zoom, 4); } $('#stage').scrollIntoView({block: 'nearest', behavior: still() ? 'auto' : 'smooth'}); return; } const p = place(e); if (p) go(E.span[0] + p[1] * (E.span[1] - E.span[0])); };
+  pane.onclick = e => { const b = e.target.closest('[data-at]'); if (b) { go(+b.dataset.at); if (b.dataset.s && byKey(+b.dataset.s)) { B.follow = +b.dataset.s; B.zoom = Math.max(B.zoom, 4); } $('#stage').scrollIntoView({block: 'nearest', behavior: still() ? 'auto' : 'smooth'}); return; } const p = place(e); if (p) go(E.span[0] + p[1] * (E.span[1] - E.span[0])); };
   pane.onpointermove = e => { const p = place(e), tip = $('#bstip'); if (!tip) return; tip.hidden = !p; if (!p) return; const n = E.bins[0].length, i = Math.min(n - 1, Math.floor(p[1] * n)), v = E.bins.map(r => r[i]), u = x => x == null ? '–' : units(x), m = x => x == null ? '–' : secs(x);
     tip.textContent = `${mmss(E.span[0] - B.start + p[1] * (E.span[1] - E.span[0]))} · others ${u(v[0])}, own ${u(v[1])} units · server ${m(v[2])} · line ${m(v[3])}`; tip.style.left = Math.min(72, 100 * p[1]) + '%'; };
   pane.onpointerleave = () => { const t = $('#bstip'); if (t) t.hidden = true; };

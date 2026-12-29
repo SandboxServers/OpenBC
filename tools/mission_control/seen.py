@@ -34,6 +34,9 @@ TICKS = (f"SELECT intDiv({MS}, 1000) AS b, max(n['took_us']), max(n['gap_us']), 
 LINE = f"SELECT intDiv({MS}, 1000) AS b, maxIf(n['rtt_ms'], n['known'] = 1), sum(n['resent'] > 0) {OF} AND conn IN ({{conns}}) {SPAN} GROUP BY b ORDER BY b FORMAT JSONCompact"
 ROUNDS = (f"SELECT event, {MS} FROM openbc.events WHERE event IN ('round.end', 'round.start') AND source = 'server' AND run = '{{run}}' "
           'ORDER BY ts LIMIT 2000 FORMAT JSONCompact')
+# May a phaser fire? It is asked when the player wants to, and told only when the answer changes.
+FIRE = (f"SELECT {MS}, ship, n['bank'], s['weapon'], s['why'], n['charge'], n['least_charge'], n['range'], n['max_range'] {OF} "
+        f"AND mapContains(n, 'bank') AND {{who}} {SPAN} ORDER BY ts LIMIT 20000 FORMAT JSONCompact")
 
 TICK = 33.4             # ms the server has for one tick
 FAR = 4.0               # game units from which a difference is worth a look
@@ -58,6 +61,43 @@ def watchers(own, ships):
             here[0], here[1] = min(here[0], a), max(here[1], b)
             here[2] = here[2] and (machine == best[2] or not machine or not best[2])
     return {conn: [(p, s, *v) for (p, s), v in w.items()] for conn, w in out.items()}
+
+
+def waits(rows, gaps=(), least=500):
+    """When no phaser of a ship could fire, and why not: [from, to, {why: how many}] in ms.
+
+    Only changes are told, so a phaser whose last answer was "may" may still do. None could for
+    certain when every one was asked and the last answer of each was no. Stretches that touch a
+    gap in the record are left out: the yes may be what is missing."""
+    out, ships = [], collections.defaultdict(list)
+    for r in rows:
+        ships[int(r[1])].append((int(r[0]), int(float(r[2])), r[4]))
+    for told in ships.values():
+        banks, last, since, i = {b for _, b, _ in told}, {}, None, 0
+        while i < len(told):
+            at = told[i][0]
+            while i < len(told) and told[i][0] - at <= 20:          # one search goes from phaser to phaser
+                last[told[i][1]] = told[i][2]
+                i += 1
+            if 'may' in last.values():
+                if since and at - since[0] >= least and not any(a < at and b > since[0] for a, b in gaps):
+                    out.append([since[0], at, since[1]])
+                since = None
+            elif not since and len(last) == len(banks):
+                since = (at, dict(collections.Counter(last.values())))
+    return sorted(out)
+
+
+def firing(rows, gaps, game):
+    """One side's answers as the page shows them, and its waits in the flight's time."""
+    return {'told': [[game(int(r[0])), int(r[1]), int(float(r[2])), r[3], r[4], *(round(float(x), 1) for x in r[5:9])] for r in rows],
+            'waits': [[game(a), game(b), why] for a, b, why in waits(rows, gaps)]}
+
+
+def silences(seconds, first, last):
+    """The stretches in ms in which a server told of no tick for a whole second."""
+    have = set(seconds)
+    return [[s * 1000, s * 1000 + 1000] for s in range(first // 1000 + 1, last // 1000) if s not in have]
 
 
 def middle(values, part=.5):
@@ -220,11 +260,16 @@ class Seen:
             view = [pool.submit(ask, VIEW, 'bot.view', 'bot', proc=w[0], slot=w[1], **span) for w in players[conn]]
             heard = [pool.submit(ask, HEARD, proc=w[0], slot=w[1], **span) for w in players[conn]]
             true, ticks = pool.submit(ask, TRUE, 'ship.state', **span), pool.submit(ask, TICKS, 'tick', **span)
+            fire = [pool.submit(ask, FIRE, 'fire.decision', 'bot', who=f'proc = {w[0]} AND slot = {w[1]}', **span) for w in players[conn]]
+            fired = pool.submit(ask, FIRE, 'fire.decision', who=f"ship IN ({', '.join(map(str, sorted(mine[conn])))})", **span)
             pauses = between(pool.submit(ask, ROUNDS).result(), b)
             line = pool.submit(ask, LINE, 'msg.ack', conns=conn, **span)
             seen, holes, game = compare([r for v in view for r in v.result()], true.result(), [r for h in heard for r in h.result()], ms, pauses)
+            quiet = [[b * ms, b * ms + ms] for b in sorted(set(range(a // ms + 1, b // ms)) - {int(r[0]) for h in heard for r in h.result()})]
+            fire = {'pilot': firing(sorted((r for f in fire for r in f.result()), key=lambda r: int(r[0])), quiet + pauses, game),
+                    'server': firing(fired.result(), silences([int(r[0]) for r in ticks.result()], a, b) + pauses, game)}
             server, line = slowness(ticks.result(), line.result(), game)
         own = {k: v for k, v in seen.items() if k in mine[conn]}       # where the player flew, and where the server had it
         return dict(out, by=by, clocks=True, step=ms / 1000, ships=[{'key': k, 'own': k in own, 'rows': v} for k, v in seen.items()], holes=holes, between=[[game(p), game(q)] for p, q in pauses],
-                    server=server, line=line, own=summary(own, server, line),
+                    server=server, line=line, fire=fire, own=summary(own, server, line),
                     others=summary({k: v for k, v in seen.items() if k not in own}, server, line))

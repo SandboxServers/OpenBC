@@ -160,6 +160,10 @@ whether the server or that player's line was slow just then. Served by `/api/see
 - "Slow" is a tick over 33 ms or a pause over 100 ms; an answer over 150 ms or a message sent again, within the
   two seconds before. It stands beside the difference and does not prove the cause.
 
+- "Why didn't it fire?" counts when no phaser could: every one asked, the last answer of each a no, for half
+  a second or more, and no gap in the record. A phaser is asked only when the player wants to fire and tells
+  only a changed answer, so the number of rows is not the number of tries. Torpedoes are not in it.
+
 ## Battles
 
 `#battle`, or `#battle/RUN` for one flight: a flight drawn again from what the server told the store.

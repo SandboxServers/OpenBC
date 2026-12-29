@@ -1083,6 +1083,21 @@ class SeenBy(unittest.TestCase):
         s = seen.summary(rows, server, line)
         self.assertEqual([(m['at'], m['far'], m['was']) for m in s['moments']], [(10.5, 9.0, (True, False))])       # one moment, not its neighbour too
 
+    def test_when_no_phaser_could_fire(self):
+        def row(at, bank, why, ship=1):
+            return [str(at), ship, bank, f'Phaser {bank}', why, 1, 3, 20, 700]
+        rows = [row(0, 0, 'outside arc'),                                       # the other one was not asked yet
+                row(100, 0, 'may'), row(100, 1, 'outside arc'),
+                row(5000, 0, 'charging'), row(7000, 1, 'may'),                  # nothing for two seconds
+                row(9000, 1, 'charging'), row(9100, 0, 'may'),                  # too short to be one
+                row(12000, 0, 'outside arc'), row(15000, 0, 'may'),
+                row(20000, 0, 'charging')]                                      # and never told how it went on
+        self.assertEqual(seen.waits(rows), [[5000, 7000, {'charging': 1, 'outside arc': 1}], [12000, 15000, {'outside arc': 1, 'charging': 1}]])
+        self.assertEqual([w[0] for w in seen.waits(rows, [[13000, 13200]])], [5000])       # a yes may be missing there
+        self.assertEqual(seen.waits(rows + [row(20500, 0, 'may', ship=2)])[-1][0], 12000)       # another ship's phaser is no answer
+        self.assertEqual(seen.silences([1, 2, 4], 0, 6000), [[3000, 4000], [5000, 6000]])
+        self.assertEqual(seen.firing([], [], None), {'told': [], 'waits': []})
+
     def test_nobody_asks_with_other_words(self):
         s = seen.Seen('nowhere', None)
         for run in ("x' OR 1", '', None, 'a b'):
