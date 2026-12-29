@@ -26,6 +26,19 @@ from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # no
 NUMBERS = {"Alpha": 2, "Beta": 3}
 
 
+def test_drop_answers():
+    """A player dropped or closed is answered "gone"; a scene that expects another
+    word can never complete."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs",
+                        "validation", "scenes.json")
+    with open(path, encoding="utf-8") as f:
+        scenes = json.load(f)
+    wrong = [f"{name} {v['version']}: {s['do']} -> {s['answer']}"
+             for name, versions in scenes.items() for v in versions for s in v["steps"]
+             if s["do"].split()[0] in ("drop", "close") and s["answer"] != "gone"]
+    assert not wrong, wrong
+
+
 def test_spoiled():
     """A run something outside it may have hit counts as not flown, at any speed."""
     assert stock_controls.outside_limit({"speed": None}) is None
@@ -1199,6 +1212,7 @@ def main():
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
 
+    test_drop_answers()
     test_spoiled()
     test_telemetry_is_asked_for_by_a_file()
     test_systems()
