@@ -45,9 +45,10 @@ an alarm.
 ## Builds
 
 The Builds view shows main's GitHub results, the open pull requests, the checks run on this PC and
-which build of our server each machine and flight used. A check on this PC is known only from the
-output of `check.sh` as a session saw it (its `CHECK GOOD` or `CHECK NOT GOOD` line); a build made
-another way, or by hand in a terminal, is not listed. What the telemetry store's `builds` table
+which build of our server each machine and flight used. Checks on this PC come from `checks.tsv` in the shared folder, one line a run of
+`check.sh`; only a run of all suites on a committed tree counts as a full check. Who ran it and the
+lines that failed are added when a session saw the run's output. A build made by hand in a
+terminal is not listed. What the telemetry store's `builds` table
 holds is shown beside them.
 
 ## Who may do what

@@ -451,13 +451,23 @@ class Build(unittest.TestCase):
         self.assertIsNone(builds.check_result(source, 'cat check.sh'))
         self.assertIsNone(builds.check_result('CHECK GOOD', 'echo'))
 
+    def test_the_recorded_checks_and_what_a_session_saw(self):
+        text = ('1000\tOBC-wt-combat\tabc1234\tnot good\t57 ok: 56\t36 of 36 run, ok: 36\t90\tall\n'
+                '2000\tOBC-wt-m0\tabc1234+\tgood\t1 ok: 1\t0 of 0 run, ok: 0\t20\ttest_x\nhalf a li')
+        written = builds.recorded_checks(text)
+        self.assertEqual([(c['what'], c['ok'], c['full']) for c in written], [('combat', False, True), ('m0', True, False)])
+        seen = [{'at': 1010, 'ok': False, 'suites': 'suites: 57 ok: 56', 'session': 's', 'lines': ['FAIL'], 'windows': ''},
+                {'at': 10, 'ok': True, 'suites': '', 'session': 'old', 'lines': [], 'windows': ''}]
+        got = builds.joined(written, seen)
+        self.assertEqual([(c['at'], c['session'], c['lines']) for c in got], [(2000, '', []), (1000, 's', ['FAIL']), (10, 'old', [])])
+
     def test_flights_and_machines_by_build(self):
         state = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, state)
         os.makedirs(os.path.join(state, 'f'))
         with open(os.path.join(state, 'f', 'run.json'), 'w', encoding='utf-8') as f:
             json.dump({'server': 'ours', 'openbc_build': 'next 8f663ba 4933502ab806'}, f)
-        b = builds.Builds(type('C', (), {'state': state}))
+        b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
         ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
@@ -466,7 +476,7 @@ class Build(unittest.TestCase):
         one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
         self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
         self.assertEqual(got['machines']['beta']['now'], ['camp-1'])
-        self.assertEqual(len(builds.Builds(type('C', (), {'state': state})).checks), 1)    # kept
+        self.assertEqual(len(builds.Builds(type('C', (), {'state': state, 'shared': state})).checks), 1)    # kept
 
     def test_a_broken_main_is_an_alarm(self):
         snap = {'main': {'commits': [{'sha': 'abc', 'at': 1, 'checks': [{'name': 'Linux', 'state': 'failure'}]}]}}
