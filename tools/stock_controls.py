@@ -53,6 +53,55 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
     "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
 
 
+class BotSeat:
+    """openbc-bot in a captain's seat, told what the scene tells that seat. It reads the
+    orders file as the pilot reads orders.cfg, and answers each on its output:
+    "order N done" or "order N failed"."""
+
+    def __init__(self, process, orders, output):
+        self.process, self.orders, self.output = process, orders, output
+        self.lines = []
+
+    def act(self, what, seconds=8):
+        """"done", "failed" or "no answer"."""
+        self.lines.append(f"{len(self.lines) + 1} {what}")
+        with open(self.orders + ".new", "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(line + "\n" for line in self.lines))
+        for _ in range(50):
+            try:
+                os.replace(self.orders + ".new", self.orders)
+                break
+            except PermissionError:     # the bot is reading it
+                time.sleep(0.02)
+        else:
+            raise RuntimeError(f"cannot write {self.orders}")
+        answer = f"order {len(self.lines)} "
+        until = game_clock.now() + seconds
+        while True:
+            with open(self.output, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith(answer) and line.endswith("\n"):
+                        return line[len(answer):].strip()
+            if game_clock.now() >= until or self.process.poll() is not None:
+                return "no answer"
+            game_clock.sleep(0.1)
+
+    def quit(self):
+        """Leave as a player does; False if it did not go by itself."""
+        self.act("quit", 3)
+        try:
+            self.process.wait(20)
+            return True
+        except subprocess.TimeoutExpired:
+            self.drop()
+            return False
+
+    def drop(self):
+        """Gone without a word, as on a dead line."""
+        self.process.kill()
+        self.process.wait(20)
+
+
 def fight(alpha, ended, until):
     """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
     end up close by with its torpedoes spent, and take minutes to a kill."""
@@ -320,9 +369,9 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
-    def program(name, *options):
+    def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
-        out = open(path(name + ".out"), "w", encoding="utf-8")
+        out = open(path(output or name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
             start = [os.path.abspath(a.launcher)]
@@ -332,6 +381,7 @@ def run(a):
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
+        return programs[-1]
 
     def watch(seconds):
         end = game_clock.now() + seconds
@@ -380,15 +430,24 @@ def run(a):
             if not beta.state("choosing" if choosing else "flying", 40):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             return beta
-        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+        bots.append(None)
+        # What a bot that comes again writes does not go over what it wrote before.
+        again = "" if len(bots) == 1 else str(len(bots))
+        orders, output = path(f"beta{again}.orders"), f"openbc-bot{again}.out"
+        with open(orders, "w", encoding="utf-8"):
+            pass
+        process = program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", "127.0.0.2", "--name", "Beta",
                 "--ship", BOT_SHIPS[setup["Beta"]["ship"]],
-                "--pos", setup["Beta"]["at"].replace(" ", ","), "--behavior", "idle", "--weapons", "none",
-                "--track", path("beta.tsv"), "--capture", path("messages.txt"), "-v",
-                *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []))
-        return None
+                "--pos", setup["Beta"]["at"].replace(" ", ","), "--orders", orders,
+                "--track", path(f"beta{again}.tsv"),
+                "--capture", path(f"messages{again}.txt"), "-v",
+                *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []),
+                output=output)
+        bots[-1] = BotSeat(process, orders, path(output))
+        return bots[-1]
 
     def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
         """Bots, the name and on, that leave by themselves."""
@@ -413,7 +472,7 @@ def run(a):
             raise SystemExit("Gamma got no ship")
         return gamma
 
-    crowds = []
+    crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
     try:
         if a.server == "ours":
             program("openbc-server.exe", "-p", str(a.port), "--no-master",
@@ -446,7 +505,8 @@ def run(a):
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
-        sides = {"alpha": alpha, **({"beta": beta} if beta else {})}
+        # A bot has no game to look into: it is no side.
+        sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
 
         counted = False
         for at, rule in enumerate(scene["steps"]):
@@ -481,10 +541,20 @@ def run(a):
                     alpha = sides["alpha"] = join_alpha()
                 else:
                     beta = join_beta("choosing" in words)
-                    if beta:                    # a bot has no game to look into
+                    if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
                 answer = "joined"
+            elif words[0] == "leave" and words[1] == "Beta" and a.other == "bot":
+                answer = "left" if beta.quit() else "did not leave"
+            elif words[0] == "drop" and words[1] == "Beta" and a.other == "bot":
+                since = game_clock.now()
+                beta.drop()
+                out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
+                                 "Beta" not in f[3], 120)
+                step["gone after"] = round(float(out[1]) - since, 1) if out else None
+                print(f"Beta was out of the list after {step['gone after']} s")
+                answer = "gone" if out else "never gone"
             elif words[0] == "leave":
                 gone = sides.pop(words[1].lower())
                 gone.act("quit", 3)         # killed, it would stay in the game a while
@@ -520,10 +590,15 @@ def run(a):
             elif words[0] == "query":
                 step["reply"] = query(a.port)
                 answer = "answered" if step["reply"] else "silent"
+            elif words[0] == "order" and words[1] == "Beta" and a.other == "bot":
+                done_ = beta.act(f"do {words[2]} {words[3] if words[3:] else 'nearest'}")
+                answer = "ordered" if done_ == "done" else done_
             elif words[0] == "order":       # order NAME WHAT [TARGET]: as "do", for either
                 sides[words[1].lower()].order(do=words[2], target=words[3] if words[3:]
                                               else "nearest")
                 answer = "ordered"
+            elif words[0] in ("ship", "team") and words[1] == "Beta" and a.other == "bot":
+                answer = "not for a bot"   # it has no menu; the run is not valid
             elif words[0] == "ship":        # ship NAME N: what to take at the next menu
                 sides[words[1].lower()].order(ship=int(words[2]))
                 answer = "ordered"
@@ -564,6 +639,8 @@ def run(a):
                 answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
+                if a.other == "bot" and answer == "done":   # the pilot's word for it
+                    answer = rule.get("answer", "done")
             elif a.manual:
                 if not counted:
                     count_down(what, READY, watch)
