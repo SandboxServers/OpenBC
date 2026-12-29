@@ -1882,7 +1882,7 @@ def other_maps(runs, scene):
     return maps if maps != {map_name(scene["setup"]["map"])} else set()
 
 
-def unfit(steps, about, scene):
+def unfit(steps, about, scene, folder=None):
     """Why a run cannot be held to the scene, None if it can: what compare() asks of
     every run it judges, asked of one that is to confirm."""
     if not about or not steps:
@@ -1893,7 +1893,8 @@ def unfit(steps, about, scene):
             return "it does not say its " + ", ".join(lacking)
     if behind(about):
         return "it could not keep up with its speed, or nothing shows that it did"
-    why = outside_limit(about) or invalid(steps, scene, about.get("other") == "bot")
+    why = untrusted(about, folder) or outside_limit(about) \
+        or invalid(steps, scene, about.get("other") == "bot")
     if why:
         return why
     maps = other_maps([steps], scene)
@@ -1918,6 +1919,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     same = twice(names + others)    # a copy under another name is no second flight
     if same:
         return refuse(f"a run is given twice: {same[0]} | {same[1]}")
+    for run, x in zip(names, about):
+        if x and (why := untrusted(x, run)):
+            return refuse(f"{why} in {run}")
     for key in ALIKE_RUNS:
         values = {said(x, key) for x in about}
         if len(values) > 1:
@@ -2031,7 +2035,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
                        if said(x, k) != said(about[-1], k)] if about[0] else []
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
-               unfit(steps, x, scene) if about[0] else
+               unfit(steps, x, scene, run) if about[0] else
                invalid(steps, scene, x.get("other") == "bot"))
         if not why:
             steps, _ = past_ghosts(steps, scene, x, run)
