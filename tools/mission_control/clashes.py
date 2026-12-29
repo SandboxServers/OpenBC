@@ -1,7 +1,8 @@
 """Which branches change the same function, before anybody merges them. git is only read.
 
 Taken from each branch's own commits: those neither in main nor in the newest collecting
-branch (work/pr-N). A change that both have word for word is no clash. Not seen: what is not
+branch (work/pr-N). A change that both have word for word is no clash, nor is white space or
+a line end. Not seen: what is not
 committed yet, and changes in different functions that need each other."""
 import hashlib
 import itertools
@@ -57,6 +58,22 @@ def changes(patch):
     return out
 
 
+def blocks(patch):
+    """A patch's hunks: (file, the lines taken out, the lines put in), without white space."""
+    out, path, inside = [], None, False
+    for line in patch.splitlines():
+        if line.startswith('diff --git '):
+            path, inside = line.rsplit(' b/', 1)[-1], False
+        elif line.startswith('@@ '):
+            inside = True
+            out.append((path, [], []))
+        elif inside and line[:1] in ('+', '-'):
+            bare = ''.join(line[1:].split())
+            if bare:
+                out[-1][1 if line[0] == '-' else 2].append(bare)
+    return [b for b in out if os.path.splitext(b[0])[1] in CODE]
+
+
 def newest_collector(branches):
     """The branch the next pull request is put together on."""
     found = [(int(m[1]), b['name']) for b in branches for m in [re.fullmatch(r'work/pr-(\d+)', b['name'])] if m]
@@ -65,17 +82,44 @@ def newest_collector(branches):
 
 class Clashes:
     def __init__(self, config):
-        self.config, self.own, self.pairs = config, {}, {}
+        self.config, self.own, self.pairs, self.done = config, {}, {}, {}
 
     def of(self, branch, base):
         """A branch's own commits and what they change, kept until it or the base moves."""
         key = (branch['commit'], base)
         if key not in self.own:
             patch = repo.run(
-                ['git', '-c', 'core.attributesFile=' + ATTRIBUTES, 'log', '--no-merges', '-p', '-U0', '--format=commit %H',
+                ['git', '-c', 'core.attributesFile=' + ATTRIBUTES, 'log', '--no-merges', '-p', '-U0', '-w', '--format=commit %H',
                  '--no-color', '--no-ext-diff', '--no-renames', branch['commit'], '--not', *base], self.config.repo)
             self.own[key] = frozenset(re.findall(r'^commit ([0-9a-f]{40,64})$', patch, re.M)), changes(patch)
         return key, self.own[key]
+
+    def superseded(self, commit, base):
+        """Whether all the code a branch puts in stands in main or the collecting branch already,
+        and all it only takes out is gone there: then nothing in it is missing."""
+        key = (commit, base)
+        if key not in self.done:
+            git = lambda *a: repo.run(['git', *a], self.config.repo)
+            self.done[key] = False
+            for b in base:
+                texts, whole = {}, True
+                for path, gone, new in blocks(git('diff', '-U0', '-w', '--no-color', '--no-ext-diff', '--no-renames',
+                                                  f'{b}...{commit}')):
+                    if path not in texts:
+                        try:
+                            text = git('show', f'{b}:{path}')
+                        except subprocess.CalledProcessError:       # not there
+                            text = ''
+                        bare = [''.join(x.split()) for x in text.splitlines()]
+                        texts[path] = '\n' + '\n'.join(x for x in bare if x) + '\n'
+                    there = '\n' + '\n'.join(new or gone) + '\n' in texts[path]
+                    if (new or gone) and there != bool(new):
+                        whole = False
+                        break
+                if whole:
+                    self.done[key] = True
+                    break
+        return self.done[key]
 
     def merges(self, a, b):
         """The files git cannot merge by itself; None where it could not be tried."""
@@ -122,10 +166,13 @@ class Clashes:
                 continue
             asked.add(tuple(sorted((a['commit'], b['commit']))))
             stuck = self.merges(a['commit'], b['commit'])
+            old = [z['name'] for z in (a, b) if self.superseded(z['commit'], base)]
             out.append({'branches': [a['name'], b['name']], 'at': max(a['at'], b['at']),
                         'stuck': stuck and [f for f in stuck if f in {w[0] for w in both}],
-                        'tried': stuck is not None, 'live': a['tree'] and b['tree'],
+                        'tried': stuck is not None, 'live': a['tree'] and b['tree'] and not old,
+                        'superseded': old,
                         'functions': [{'file': f, 'name': n} for f, n in sorted(both)]})
+        self.done = {k: v for k, v in self.done.items() if k in keys}
         self.pairs = {k: v for k, v in self.pairs.items() if k in asked}
         out.sort(key=lambda c: (not c['live'], not c['stuck'], -c['at']))
         return {'pairs': out, 'looked': len(mine), 'since': collector or 'main', 'at': now}

@@ -569,6 +569,24 @@ class Pulls(unittest.TestCase):
         self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
         self.assertEqual(len(repo.unshipped(config_, [branch], [pull('1' * 40)])), 1)
 
+    def test_pushed_under_another_name_is_pushed(self):
+        def git(*args):
+            return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('checkout', '-q', '-b', 'fix/x')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        git('update-ref', 'refs/remotes/origin/work/other', 'HEAD')
+        git('commit', '-q', '--allow-empty', '-m', 'c')
+        try:
+            rows = repo.look(type('C', (), {'repo': self.dir}))['local']
+        except subprocess.CalledProcessError as e:
+            self.assertIn('ahead-behind', e.stderr)         # git before 2.41
+            return
+        self.assertEqual({b['name']: b['unpushed'] for b in rows}, {'main': 0, 'fix/x': 1})
+
     def test_two_branches_that_change_one_function(self):
         def git(*args):
             return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid',
@@ -614,9 +632,25 @@ class Pulls(unittest.TestCase):
         self.assertFalse(quiet['live'])                         # nobody has "end" open
         if line['tried']:                                       # an older git has no trial merge
             self.assertEqual((line['stuck'], quiet['stuck']), (['ship.c'], []))
+        # "same-line" as main took it: moved on around it, and with other line ends.
+        self.assertFalse(any(p['superseded'] for p in got['pairs']))
+        git('checkout', '-q', 'main')
+        with open(os.path.join(self.dir, 'ship.c'), 'w', encoding='utf-8', newline='\r\n') as f:
+            f.write('\n'.join(base).replace('x = 1', 'x = 20').replace('e = 5', 'e = 50'))
+        git('commit', '-q', '-am', 'taken')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        later = clashes.Clashes(type('C', (), {'repo': self.dir})).look(rows)
+        for p in later['pairs']:
+            self.assertEqual(p['superseded'], ['same-line'] if 'same-line' in p['branches'] else [])
+            self.assertFalse(p['live'] and p['superseded'])
+        self.assertTrue(any(p['superseded'] for p in later['pairs']))
         told = list(alarms.of_code({'clashes': got}, time.time()))
         self.assertEqual({a['kind'] for a in told}, {'watch'})
         self.assertEqual(len(told), sum(p['live'] for p in got['pairs']))
+
+    def test_a_hunks_lines_without_white_space(self):
+        patch = 'diff --git a/x.c b/x.c\n--- a/x.c\n+++ b/x.c\n@@ -1,2 +1 @@\n-  a  b;\r\n-\n+\tc d;\n@@ -9 +8,0 @@\n--- x;\n'
+        self.assertEqual(clashes.blocks(patch), [('x.c', ['ab;'], ['cd;']), ('x.c', ['--x;'], [])])
 
     def test_the_function_a_change_is_in(self):
         patch = ('diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1,0 +2 @@\n+import os\n'

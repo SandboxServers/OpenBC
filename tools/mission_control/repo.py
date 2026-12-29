@@ -64,12 +64,13 @@ def look(config):
         there = remote.get(b['name'])
         b['tree'] = os.path.basename(trees[b['name']]) if b['name'] in trees else ''
         b['pushed'] = bool(there)
-        # Commits (merges not counted, as below) that this PC alone has.
+        # Commits (merges not counted, as below) that this PC alone has: on no branch of the server,
+        # whatever its name there.
         if there and there['commit'] == b['commit']:
             b['unpushed'] = 0
         else:
             b['unpushed'] = int(run(['git', 'rev-list', '--count', '--no-merges', b['name'], '--not',
-                                     f'origin/{b["name"]}' if there else 'origin/main'], repo))
+                                     '--remotes=origin'], repo))
     return {'local': local, 'trees': trees, 'main': run(['git', 'log', '-1', '--format=%h%x09%ct%x09%s',
                                                           'origin/main'], repo).strip().split('\t')}
 

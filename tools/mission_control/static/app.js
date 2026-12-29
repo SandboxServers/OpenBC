@@ -238,10 +238,11 @@ function clashPanel() {
   if (!c) return panel('', 'Same function, two branches', 'clashes', 'Not read yet.');
   const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${!p.tried ? 'a trial merge was not possible' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
     p.functions.map(f => `<p>${esc(f.name)} <span class="faint">${esc(f.file)}</span></p>`).join(''));
-  const live = c.pairs.filter(p => p.live), rest = c.pairs.filter(p => !p.live);
+  const live = c.pairs.filter(p => p.live), old = c.pairs.filter(p => p.superseded.length), rest = c.pairs.filter(p => !p.live && !p.superseded.length);
   return panel('', `Same function, two branches${live.length ? ' · ' + live.length : ''}`, 'clashes',
     (live.map(row).join('') || '<p>No two branches in work change the same function.</p>')
     + (rest.length ? det('clash:rest', 'fold', `<span>${rest.length} more with a branch nobody has open</span>`, rest.map(row).join('')) : '')
+    + (old.length ? det('clash:old', 'fold', `<span>${old.length} superseded</span>`, old.map(p => `<p><b>${esc(p.superseded.join(' and '))}</b>: all its code is in main or ${esc(c.since)} already</p>`).join('')) : '')
     + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}.</p>`);
 }
 
@@ -447,7 +448,7 @@ const VIEW = {
     const only = (S.unshipped || []).filter(b => b.unpushed);
     const un = [...only, ...(S.unshipped || []).filter(b => !b.unpushed)].map(b => `<tr><td class="full"><b>${esc(b.name)}</b><div class="faint">${esc(b.tree)}${b.holds.length ? ` · holds also ${esc(b.holds.join(', '))}` : ''}</div></td><td class="num">${b.commits}</td><td class="num">${b.unpushed ? `<span class="warn">${b.unpushed} not pushed</span>` : 'pushed'}</td><td class="num">${age(b.at)}</td></tr>`).join('');
     const all = S.pulls?.pulls || [], done = all.filter(p => p.state !== 'open');
-    const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branches ▸`, esc(p.holds.join(', '))) : '')).join('')
+    const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branch${p.holds.length === 1 ? '' : 'es'} ▸`, esc(p.holds.join(', '))) : '')).join('')
       + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''));
     const l = S.lanes || {held: [], waiting: [], builds: []};
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
