@@ -56,18 +56,10 @@ def gradable(folder):
     return scatter.kept_up(about) and stock_controls.outside_limit(about) is None
 
 
-# these clients do not tell of their shields at alert 0, the others do (tools/set_judge.py)
-SILENT_AT_ALERT_0 = ('node1', 'node2', 'node5')
-
-
 def alerts(current):
     """Whether the scene gives an alert order, where the machine's kind shows."""
     scene = scenes.SCENES.get(current.partition(' ')[0])
     return bool(scene) and any('alert' in step['do'].split() for step in scene[-1]['steps'])
-
-
-def silent(run):
-    return run.get('machine') in SILENT_AT_ALERT_0
 
 
 def references(recorded, current, speed, takes=gradable):
@@ -87,8 +79,8 @@ def references(recorded, current, speed, takes=gradable):
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
     key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
     if alerts(current):     # some of each kind, to hold each run of ours against its own
-        names = sorted(names, key=lambda n: not silent(recorded.runs[n]))    # ours go to the nodes first
-        each = [[n for n in names if silent(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
+        names = sorted(names, key=lambda n: not stock_controls.silent_at_alert_0(recorded.runs[n]))
+        each = [[n for n in names if stock_controls.silent_at_alert_0(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
         names = each[0] + each[1] + [n for n in names if n not in each[0] + each[1]]
     return names, dict(zip(ALIKE, key))
 
@@ -180,7 +172,7 @@ def build_of(label):
 
 def machine_of(folder):
     try:
-        return silent(stock_controls.load(folder)[1])
+        return stock_controls.silent_at_alert_0(stock_controls.load(folder)[1])
     except (OSError, ValueError, TypeError):
         return None
 
@@ -204,7 +196,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
             marks[path] = {k: str(about.get(k)) for k in ALIKE}
-            machines[path] = silent(about)
+            machines[path] = stock_controls.silent_at_alert_0(about)
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:

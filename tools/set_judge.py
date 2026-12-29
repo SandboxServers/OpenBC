@@ -30,8 +30,6 @@ import stock_controls as grader
 ALPHA = 0.05
 LEAST = 12      # runs a side before "as often" is taken for an answer
 NUMBERS = ("hull", "shield", "system", "points")
-# On this Windows the client never sent the switch; on every other it sometimes does.
-SILENT_AT_ALERT_0 = "Windows-10-"
 
 MATCHED, DIFFERENT, UNDECIDED = grader.MATCHED, grader.DIFFERENT, "UNDECIDED"
 NO_COMPARISON = grader.NO_COMPARISON
@@ -142,7 +140,7 @@ def mixed_machines(scene, theirs, ours):
         return None
     systems = [{str((about.get("machine info") or {}).get("system")) for about in side}
                for side in (theirs, ours)]
-    kinds = [{name.startswith(SILENT_AT_ALERT_0) for name in side} for side in systems]
+    kinds = [{grader.silent_at_alert_0(about) for about in side} for side in (theirs, ours)]
     if len(kinds[0]) == len(kinds[1]) == 1 and kinds[0] == kinds[1]:
         return None
     return ("an alert order, and not one kind of machine on both sides: original "

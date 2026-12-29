@@ -291,7 +291,7 @@ def case_alerts_compare_one_kind_of_machine():
 
     class Recorded:
         runs = {f"{m}{i}": dict({k: None for k in recordings.KEPT}, server="stock", scene="S", mtime=i,
-                               machine=m) for m in ("node1", "node3") for i in range(5)}
+                               **{"machine info": {"system": m}}) for m in ("Windows-10-a", "Windows-11-a") for i in range(5)}
 
         def path(self, name):
             return name
@@ -299,12 +299,12 @@ def case_alerts_compare_one_kind_of_machine():
     for run in Recorded.runs.values():
         run["scene"] = version
     names = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
-    assert [n[:5] for n in names[:6]] == ["node1"] * 3 + ["node3"] * 3
+    assert [n[:-1] for n in names[:6]] == ["Windows-10-a"] * 3 + ["Windows-11-a"] * 3
     with tempfile.TemporaryDirectory() as tmp:
-        for name, server, machine in (("a", "stock", "node1"), ("b", "stock", "node3"), ("c", "ours", "node3")):
+        for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
             os.mkdir(os.path.join(tmp, name))
             with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
-                json.dump({"server": server, "scene": version, "rc": 0, "machine": machine}, f)
+                json.dump({"server": server, "scene": version, "rc": 0, "machine info": {"system": machine}}, f)
         jobs = os.path.join(tmp, "plan.json")
         with open(jobs, "w", encoding="utf-8") as f:
             json.dump({"jobs": [{"version": version, "references": []}]}, f)
