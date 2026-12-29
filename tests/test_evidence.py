@@ -1,4 +1,5 @@
 """Which evidence holds for which build: python tests/test_evidence.py"""
+import json
 import os
 import subprocess
 import sys
@@ -8,7 +9,6 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
 import areas        # noqa: E402
 import atlas        # noqa: E402
-import csource      # noqa: E402
 import csource      # noqa: E402
 import history      # noqa: E402
 import recordings   # noqa: E402
@@ -183,9 +183,10 @@ def case_judging(repo, base):
         jobs, table = os.path.join(folder, "jobs.json"), os.path.join(folder, "renewals.tsv")
         with open(jobs, "w", encoding="utf-8") as f:
             f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["a", "b", "c"]}]}')
-        asked = []
+        asked, confirm = [], []
 
-        def compared(first, path, more):
+        def compared(first, path, more, again):
+            confirm.append(list(again))
             asked.append((first, sorted(more)))
             return "MATCHED"
 
@@ -194,15 +195,39 @@ def case_judging(repo, base):
             records = Records([], [])
         more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
         assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
-        lines = renew.judge_runs(jobs, folder, table, str, compared)
+        lines = renew.judge_runs(jobs, folder, table, str, compared, lambda run: True, lambda label: "abc")
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
-        assert renew.judge_runs(jobs, folder, table, str, compared) == []
+        assert renew.judge_runs(jobs, folder, table, str, compared, lambda run: True) == []
         assert renew.read_table(table)[0]["build"] == "abc"
         with open(table, encoding="utf-8") as f:
             text = f.read().replace("MATCHED", "INCONCLUSIVE")
         with open(table, "w", encoding="utf-8") as f:
             f.write(text)
-        assert len(renew.judge_runs(jobs, folder, table, str, compared)) == 1
+        assert len(renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)) == 1
+        os.remove(table)
+        refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
+        assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+        os.makedirs(os.path.join(folder, "b2"))
+        with open(os.path.join(folder, "b2", "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v"}')
+        os.remove(table)
+        confirm.clear()
+        renew.judge_runs(jobs, folder, table, str, compared, lambda run: True)
+        assert sorted(len(a) for a in confirm) == [1, 1], confirm
+        assert renew.verdict_of("x\nTO BE CONFIRMED: give 2 more") == "TO BE CONFIRMED"
+
+
+def case_references_the_grader_takes():
+    """A run at speed that did not keep up is no reference."""
+    with tempfile.TemporaryDirectory() as folder:
+        def run(name, **about):
+            os.makedirs(os.path.join(folder, name))
+            with open(os.path.join(folder, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(about, f)
+            return os.path.join(folder, name)
+        assert renew.gradable(run("a", speed=1))
+        assert not renew.gradable(run("b", speed=4, scene="ram 1", **{"kept up": False}))
+        assert not renew.gradable(run("c", speed=1, spoiled="the PC slept"))
 
 
 def case_variation():
@@ -293,6 +318,114 @@ def case_telemetry_off():
         assert bodies(new.replace("lost(n);", real + " lost(n);"))["hit"] != was["hit"], real
 
 
+def case_machine_of_a_run():
+    """From the run's record, else a listed name in its path, else not recorded."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, scatter.NAMES), "w", encoding="utf-8") as f:
+            f.write("# mine\nanvil\nanvil-2\n")
+        names = scatter.machine_names(folder)
+    assert scatter.machine_of("x/anvil-x4/run", {"machine": "bellows"}, names) == "bellows"
+    assert scatter.machine_of("x/anvil-x4/run", {}, names) == "anvil"
+    assert scatter.machine_of("x/anvil-2-x4/run", {}, names) == "anvil-2"
+    assert scatter.machine_of("x/anvils/run", {}, names) == "not recorded"
+    assert scatter.machine_of("x/run", {}, []) == "not recorded"
+
+
+def case_review_of_238():
+    """Each of these was once "still holds" though it does not."""
+    body = lambda text: [b for kind, name, b in csource.items(text) if name == "f"]
+    assert body('void f(void) { puts("a  b"); }') != body('void f(void) { puts("a b"); }')
+    assert body('void f(void)  {  puts("a b"); }') == body('void f(void) { puts("a b"); }')
+    one = "#ifdef X\nint f = 1;\n#endif\n"
+    assert body(one) != body(one.replace("ifdef", "ifndef"))
+    two = "void f(void) {\n#ifdef X\n a();\n#endif\n}\n"
+    assert body(two) != body(two.replace("ifdef", "ifndef"))
+    off = "void f(void) { b(); if (bc_tel_on == 0) { a(); } }"
+    assert body(off) != body(off.replace("a();", "c();"))
+    off = "void f(void) { b(); if (bc_tel_on && x) { a(); } }"
+    assert body(off) == body(off.replace("a();", "c();"))
+    assert areas.of_function("bot_mind_tick", "src/bot/bot_mind.c") == ["bot"]
+    assert areas.of_function("main", "src/bot/replay.c") == [areas.NOTHING]
+    with tempfile.TemporaryDirectory() as folder:
+        os.makedirs(os.path.join(folder, "a"))
+        with open(os.path.join(folder, "a", "run.json"), "w", encoding="utf-8") as f:
+            f.write('{"server": "ours", "scene": "s v", "openbc_build": "main 1234567"}')
+        jobs = os.path.join(folder, "jobs.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            f.write('{"target": "abc", "jobs": [{"scene": "s", "version": "s v", "references": ["r"]}]}')
+        lines = renew.judge_runs(jobs, folder, os.path.join(folder, "t.tsv"), str, lambda *a: "MATCHED",
+                                 lambda run: True, lambda label: label.split()[-1])
+        assert [x["build"] for x in lines] == ["1234567"], lines
+    assert renew.build_of("no commit here") == ""
+
+
+def case_coderabbit_238(repo, base):
+    """Rules a late review found broken."""
+    items = lambda text: sorted(b for _, _, b in csource.items(text))
+    own = "static void g(int a) { if (bc_tel_on) { TEL(a); } use(a); }\n"
+    wrap = own + "void f(int a) { if (!bc_tel_on) { g(a); return; } bc_tel_x(); }\n"
+    assert items(wrap) != items(wrap.replace("g(a); return", "g(0); return"))
+    loop = "void f(void) { b(); for (g = 0; bc_tel_on && g < 4; g++) { x(); } }"
+    assert items(loop) != items("void f(void) { b(); }")
+    assert items(loop.replace("g = 0", "int g = 0")) == items("void f(void) { b(); }")
+
+    builds = history.Builds(history.Git(repo))
+    for label in (f"before {base[:9]}", f"{base[:9]} or earlier (bin15)"):
+        assert builds.resolve(label)[0] is None, label
+
+    git(repo, "checkout", "-q", base)
+    typed = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("typedef struct { int a; }", "typedef struct { char a; }")
+                          + "int bc_combat_shield_shot(void) { shot_t s = {300}; return s.a; }\n"}, "shot")
+    narrower = commit(repo, {"src/shared/game/combat.c": COMBAT + "int bc_combat_shield_shot(void) { shot_t s = {300}; return s.a; }\n"}, "type")
+    assert state(repo, typed, narrower)["state"] == "old"
+    deep = "#define STEP 2\n#define SHIELD STEP\nint bc_combat_shield_more(int x) { return x + SHIELD; }\n"
+    was = commit(repo, {"src/shared/game/combat.c": COMBAT + deep}, "deep")
+    now = commit(repo, {"src/shared/game/combat.c": COMBAT + deep.replace("STEP 2", "STEP 3")}, "step")
+    assert state(repo, was, now)["state"] == "old"
+
+    assert recordings.names_in("lab: fights-x/a-stock-client and -ours-client") == \
+        ["fights-x/a-stock-client", "fights-x/a-ours-client"]
+    assert work.cited([{"evidence": "a-stock-client and -ours-client"}], []) == {"a-stock-client", "a-ours-client"}
+    assert not scatter.kept_up({"speed": 4}) and scatter.kept_up({"speed": 4, "kept up": True})
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "compared-renewal.txt"), "w", encoding="utf-8") as f:
+            f.write("TO BE CONFIRMED: give 2 more\n")
+        assert work.compared(folder) == "TO BE CONFIRMED"
+    scene = scenes.SCENES["evening"][-1]
+    assert int(max(atlas.of_scene(scene, {})["players"])) > 3
+
+    # renewed, but not by a bot's run of before the bot changed, nor by one flight thrice
+    git(repo, "checkout", "-q", base)
+    new = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x + 9")}, "change")
+    name = scenes.name_of("shields", scenes.SCENES["shields"][-1])
+
+    def after(rows):
+        with tempfile.TemporaryDirectory() as lab:
+            run = dict(row(base[:9]), scene=name)
+            judge = verdicts.Judge(history.Git(repo), Records([check()], [run]), new,
+                                   recordings.Recordings([lab]), renewals=rows)
+            return judge.all()[0]["state"]
+    flown = lambda *ours: [{"scene": name, "verdict": "MATCHED", "build": new, "ours": x} for x in ours]
+    assert after(flown("a", "./a", "a")) == "old"
+    assert after(flown("a", "b", "c")) == "holds"
+
+
+def case_values_beside_the_starbase():
+    """values_of is told the run's folder, so places are read relative to the Starbase."""
+    asked = []
+    saved = scatter.grader.load, scatter.grader.outside_limit, scatter.group_judge.values_of, scatter.scenes.find
+    scatter.grader.load = lambda folder: ([1], {"x": 1})
+    scatter.grader.outside_limit = lambda about: None
+    scatter.scenes.find = lambda version: {}
+    scatter.group_judge.values_of = lambda steps, about, scene, folder=None: (
+        asked.append(folder) or {"the run is valid": ("", "yes")})
+    try:
+        scatter.Values().of("some/run", 1, "s v")
+    finally:
+        scatter.grader.load, scatter.grader.outside_limit, scatter.group_judge.values_of, scatter.scenes.find = saved
+    assert asked == ["some/run"], asked
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -317,7 +450,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_telemetry_off, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

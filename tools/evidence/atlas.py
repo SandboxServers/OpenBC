@@ -45,9 +45,13 @@ def of_scene(version, species):
     seats = {n: setup[n] for n in ('Alpha', 'Beta', 'Gamma') if isinstance(setup.get(n), dict)}
     named = lambda n: species.get(n, f"species {n}")
     ship = {n: named(s.get('ship')) for n, s in seats.items()}
-    flown, fired = set(ship.values()), set()
+    flown, fired, crowd = set(ship.values()), set(), 0
     for step in version['steps']:
         change = step['do'].split()
+        if change[0] == 'crowd':        # crowd COUNT SECONDS [SHIP ...]: that many bots more
+            crowd += int(change[1])
+            kind = change[3] if len(change) > 3 else 'galaxy'
+            flown.add(next((x for x in species.values() if x.lower().replace("'", '') == kind), kind))
         if change[0] == 'ship' and len(change) == 3:     # "ship Beta 2": another ship from here on
             ship[change[1]] = named(int(change[2]))
             flown.add(ship[change[1]])
@@ -59,7 +63,7 @@ def of_scene(version, species):
     return {'ship': flown, 'weapon fired': fired,
             'map': {str(setup['map'])} if 'map' in setup else set(),
             'mode': {setup['mission']} if 'mission' in setup else set(),
-            'players': {str(len(seats))} if seats else set()}
+            'players': {str(len(seats) + crowd)} if seats else set()}
 
 
 def universe(git, ref):

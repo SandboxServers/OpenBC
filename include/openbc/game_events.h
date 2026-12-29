@@ -109,6 +109,8 @@ typedef struct {
     f32 game_time;
     u8  dirty;
     f32 pos_x, pos_y, pos_z;   /* valid when dirty & 0x01 */
+    bool has_data_checksum;    /* a client's whole position carries one */
+    u16  data_checksum;        /* of the figures of its ship's subsystems */
     f32 delta_x, delta_y, delta_z; /* valid when dirty & 0x02 */
     f32 fwd_x, fwd_y, fwd_z;   /* valid when dirty & 0x04 */
     f32 up_x,  up_y,  up_z;    /* valid when dirty & 0x08 */

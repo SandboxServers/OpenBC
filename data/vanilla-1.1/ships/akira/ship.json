@@ -1,6 +1,7 @@
 {
   "name": "Akira",
   "species_id": 1,
+  "data_checksum": 64311,
   "faction": "Federation",
   "hull_hp": 9000.0,
   "radius": 2.7568,

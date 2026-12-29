@@ -889,17 +889,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 damage = shot->damage, radius = shot->damage_radius;
     if (!target->alive || damage <= 0.0f) return false;
 
-    bc_strike_t strike;
-    if (shot->past_shields) {
-        /* A hull hit where the beam meets the bubble, out in front of the hull: the
-         * hull loses it and as a rule no system is near enough to. */
-        bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
-        bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
-        strike = bc_shield_trace(cls, a, b, &at) >= 0 || bc_hull_trace(cls, a, b, &at)
-               ? BC_STRIKE_HULL : BC_STRIKE_NONE;
-    } else {
-        strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
-    }
+    bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    /* Gone past the shields, it is a hull hit at the point the beam ends: where it
+     * meets the bubble, out in front of the hull, as a rule near no system; on the
+     * hull itself where the facing is down or the beam starts inside the bubble. */
+    if (shot->past_shields && strike == BC_STRIKE_SHIELD) strike = BC_STRIKE_HULL;
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;
@@ -911,7 +905,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         damage = through;
         bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
         bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
-        if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
+        if (damage <= 0.0f) return true;
+        if (!bc_hull_trace(cls, a, b, &at)) {
+            if (shot->shrinks) hits->flies_on = damage;
+            return true;
+        }
         hits->at = at;
     }
     hits->hull = damage;
@@ -919,10 +917,10 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f);
 
     /* What lost systems had no health for hits once more, and counts for the points,
-     * even if the ship is lost by then. A beam has two hits, and one that got through
-     * a shield has spent them. A torpedo comes to the hull a moment later than to the
-     * shield, and has two there again. */
-    if ((strike == BC_STRIKE_HULL || shot->shrinks) && left > 0.0f) {
+     * even if the ship is lost by then. A shot has two hits, and one that got through
+     * a shield and on to the hull has spent them. A torpedo that reaches the hull a
+     * moment later than the shield has two there again. */
+    if (strike == BC_STRIKE_HULL && left > 0.0f) {
         hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
         hurt_ship(target, cls, left, radius, at, 1.0f);

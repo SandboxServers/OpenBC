@@ -376,7 +376,7 @@ TEST(player_names_covers_all_slots)
  * Integration tests: server responds to GameSpy queries
  * ====================================================================== */
 
-#define GS_PORT      29877
+#define GS_PORT      29830
 #define GS_TIMEOUT   2000  /* ms */
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 
@@ -548,7 +548,7 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -v --log-file server_test.log "
-             "--master 127.0.0.1:%u --bind 127.0.0.1 -p %u",
+             "--master 127.0.0.1:%u --bind 127.0.0.1 --no-lan -p %u",
              manifest, master_port, game_port);
 
     STARTUPINFO si;
@@ -582,6 +582,7 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
               "--log-file", "server_test.log",
               "--master", arg_master,
               "--bind", "127.0.0.1",
+              "--no-lan",
               "-p", arg_port,
               (char *)NULL);
         _exit(1);

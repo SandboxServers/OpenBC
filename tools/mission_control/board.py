@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, battle, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, seen, sessions
 
 
 class NotYet(Exception):
@@ -71,9 +71,12 @@ class Board:
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),
             ('builds', 'the builds', 15, self.read_builds, 120),
         )]
+        self.battles = battle.Battles(config.telemetry) if config.telemetry else None
+        self.seen = seen.Seen(config.telemetry) if config.telemetry else None
         if config.telemetry:
             self.sources.append(Source('telemetry', 'the telemetry store', 60,
                                        lambda: telemetry.look(config.telemetry), 300))
+            self.sources.append(Source('battles', 'the flights in the telemetry', 10, self.battles.look, 60))
             self.sources.append(Source('sending', 'what the flights send', 60,
                                        lambda: telemetry.health(config.telemetry), 300))
         self.by_name = {s.name: s for s in self.sources}

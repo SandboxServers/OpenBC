@@ -51,6 +51,27 @@ def starbase(views, t):
     return best.at if best else None
 
 
+def base_time(steps):
+    """When to ask where the Starbase was: at the end of the first step that puts a ship
+    beside it. A scene may restart the round before that, and the Starbase moves."""
+    return next((s["ended"] for s in steps if PLACED in s["what"]), steps[0]["ended"])
+
+
+def by_name(ships):
+    """{name: samples} of {(number, name): samples}. A name with a later ship, as after a
+    respawn, stops following the earlier one when the later one appears."""
+    found = {}
+    for (_, name), samples in ships.items():
+        if samples:
+            found.setdefault(name, []).append(sorted(samples, key=lambda s: s.t))
+    out = {}
+    for name, lives in found.items():
+        lives.sort(key=lambda samples: samples[0].t)
+        out[name] = [s for life, after in zip(lives, lives[1:] + [None])
+                     for s in life if after is None or s.t < after[0].t]
+    return out
+
+
 def number(x):
     return None if x is None else round(x, 2)
 
@@ -92,12 +113,12 @@ def record(folder, reference=None):
     to_picture, starts, length = clock(steps, reference)
     views = world_check.views_of(folder)
     beside = placed(steps)
-    base = starbase(views, steps[0]["ended"]) if beside else None
+    base = starbase(views, base_time(steps)) if beside else None
     low, high = steps[0]["began"] - 3, steps[-1]["ended"] + 1
     seen = {}
     for observer, view in views.items():
         ships = {}
-        for (_, name), samples in view.ships.items():
+        for name, samples in by_name(view.ships).items():
             rows = ships.setdefault(name, [])
             for s in samples:
                 if not low <= s.t <= high:

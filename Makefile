@@ -58,7 +58,7 @@ TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
-TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/lz4/lz4.c
+TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
@@ -136,7 +136,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test test-lab server client bot check-client-config
+.PHONY: all clean test tests test-fast test-lab server client bot check-client-config
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -219,6 +219,12 @@ test: $(TEST_BIN)
 	echo "=== $$pass passed, $$fail failed ===";\
 	[ $$fail -eq 0 ]
 
+# The same side by side, in a minute or two instead of ten
+tests: $(TEST_BIN)
+
+test-fast: tests
+	$(PYTHON) -B tools/run_tests.py --build $(BUILD)
+
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
@@ -244,18 +250,24 @@ $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
+# The bot's own program, compiled into the test
+$(BUILD)/tests/test_bot_round$(EXE): tests/test_bot_round.c src/bot/main.c $(LIB_OBJ) $(BOT_LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h src/bot/main.c,$^) $(LDLIBS) $(NET_LIBS)
+
 # Runs the server's own code in the test, all but its main()
 $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ)) $(BUILD)/openbc-server$(EXE)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_telemetry_wire$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own main loop, on the test's clock: its waits are the test's, and so is
-# the time the game goes by. Telemetry keeps the real one.
+# the time the game goes by. Telemetry keeps the real one. Its sockets are the test's too
+# (tests/memory_net.h): net.c is built with its own five renamed out of the way.
 TICKS := $(BUILD)/tests/ticks
 $(TICKS)/main.o: src/server/main.c
 	@mkdir -p $(@D)
@@ -266,9 +278,17 @@ $(TICKS)/log.o: src/server/log.c
 $(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
+$(TICKS)/net.o: src/server/network/net.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
 
-$(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
+# The wire's test takes the same network, and the real clock.
+$(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/net.o $(filter-out %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+$(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(TICKS)/net.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
 
@@ -279,8 +299,15 @@ $(BUILD)/tests/test_%$(EXE): tests/test_%.c $(LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
+# A changed test header builds the tests again (the recipes leave the headers out).
+$(TEST_BIN): $(wildcard tests/*.h)
+
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)
+
+# zstd's compressor is not our code: its warnings are its own (-w), and of its levels only
+# the one the sender uses (1, the "fast" strategy) is built.
+$(BUILD)/src/shared/telemetry/zstd/zstdenc.o: CFLAGS += -w -DZSTD_DISABLE_ASM $(foreach s,DFAST GREEDY LAZY LAZY2 BTLAZY2 BTOPT BTULTRA,-DZSTD_EXCLUDE_$(s)_BLOCK_COMPRESSOR)
 
 # --- Generic object compilation ---
 $(BUILD)/%.o: %.c

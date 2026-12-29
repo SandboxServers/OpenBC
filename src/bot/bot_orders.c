@@ -5,6 +5,7 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include "openbc/ship_power.h"
+#include "openbc/ship_state.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -21,6 +22,7 @@ void bot_orders_new_ship(bot_orders_t *o)
     if (was.doing[0]) {
         memcpy(o->doing, was.doing, sizeof(o->doing));
         memcpy(o->target, was.target, sizeof(o->target));
+        o->nearest = was.nearest;
     }
 }
 
@@ -34,11 +36,13 @@ static const char *nearest(const bot_ship_t *s, const bot_seen_t *seen, int coun
     return best ? best->name : "";
 }
 
-/* A system's name is written with _ for its spaces. */
+/* A system's name is written with _ for its spaces. Pods and nacelles are found too. */
 static int part_named(const bc_ship_class_t *cls, const char *word)
 {
-    for (int i = 0; cls && i < cls->subsystem_count; i++) {
-        const char *a = cls->subsystems[i].name, *b = word;
+    for (int i = 0; cls && i < BC_MAX_SUBSYSTEMS; i++) {
+        const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
+        if (!ss) continue;
+        const char *a = ss->name, *b = word;
         while (*a && (*a == ' ' ? '_' : *a) == *b) { a++; b++; }
         if (!*a && !*b) return i;
     }
@@ -137,8 +141,9 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
                    const bot_seen_t *seen, int count, i32 sender,
                    bot_emit_fn emit, void *ctx)
 {
-    char what[16] = "", a[32] = "", b[32] = "", c[32] = "", d[32] = "", more[2] = "";
-    int n = sscanf(words, "%15s %31s %31s %31s %31s %1s", what, a, b, c, d, more);
+    /* 33 letters, the longest name a server gives. */
+    char what[16] = "", a[34] = "", b[34] = "", c[34] = "", d[34] = "", more[2] = "";
+    int n = sscanf(words, "%15s %33s %33s %33s %33s %1s", what, a, b, c, d, more);
     f32 x, y, z;
 
     if (strcmp(what, "chat") == 0 || strcmp(what, "teamchat") == 0) {
@@ -209,20 +214,26 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
         return true;
     }
     if (strcmp(what, "power") == 0 && n == 3)
-        return number(b, &x) && set_slider(s, a, (int)x, emit, ctx);
+        return number(b, &x) && x >= 0.0f && x <= 125.0f &&
+               set_slider(s, a, (int)x, emit, ctx);
     /* A target named with "hold" means nothing. */
     if (strcmp(what, "do") == 0 && (n == 2 || n == 3) && strcmp(a, "hold") == 0) {
         o->doing[0] = '\0';
+        o->nearest = false;
         return true;
     }
     if (strcmp(what, "do") == 0 && n == 3 &&
         (strcmp(a, "attack") == 0 || strcmp(a, "phasers") == 0 ||
          strcmp(a, "torpedoes") == 0 || strcmp(a, "pulse") == 0)) {
-        /* It stands until there is such a ship. */
-        const char *who = strcmp(b, "nearest") == 0 ? nearest(s, seen, count) : b;
-        if (!who[0]) return false;
+        /* It stands until there is such a ship, and "nearest" is whoever is nearest
+         * at the time, as the pilot looks each tick. */
         snprintf(o->doing, sizeof(o->doing), "%s", a);
-        snprintf(o->target, sizeof(o->target), "%s", who);
+        o->nearest = strcmp(b, "nearest") == 0;
+        const char *who = o->nearest ? nearest(s, seen, count) : b;
+        if ((!o->nearest || who[0]) && strcmp(who, o->target) != 0) {
+            snprintf(o->target, sizeof(o->target), "%s", who);
+            s->aim_sub = -1;        /* a system is picked on one ship */
+        }
         return true;
     }
     return false;
@@ -231,6 +242,11 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
 void bot_orders_tick(bot_orders_t *o, bot_ship_t *s, const bot_seen_t *seen, int count,
                      f32 dt, bot_emit_fn emit, void *ctx)
 {
+    const char *near = o->nearest && o->doing[0] ? nearest(s, seen, count) : "";
+    if (near[0] && strcmp(near, o->target) != 0) {
+        snprintf(o->target, sizeof(o->target), "%s", near);
+        s->aim_sub = -1;            /* a system is picked on one ship */
+    }
     const bot_target_t *t = ship_of(seen, count, o->target);
     const char *doing = t ? o->doing : "";
     f32 engines = bot_ship_engines(s), throttle = o->throttle;

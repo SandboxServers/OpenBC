@@ -108,6 +108,7 @@ Options:
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating
+  --no-lan           Leave the LAN query port 6500 alone
   --log-level <lvl>  quiet|error|warn|info|debug|trace (default: info)
   --log-file <path>  Also write log to file
   -q / -v / -vv      Shorthand for quiet / debug / trace

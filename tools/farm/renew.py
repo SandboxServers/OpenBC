@@ -17,6 +17,8 @@ import argparse
 import importlib
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,16 +79,16 @@ def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
         if lost or mark and mark != built and not helper_of(mark):
             mark, pilot = None, REFERENCE_PILOT if lost else pilot
             key = run["scene"], run["speed"], run["drawn"]
-            if key not in added and not any(
-                    x["server"] == "stock" and x["scene"] == run["scene"] for x in runs):
-                added.add(key)
+            if key not in added:
+                added.add(key)      # older originals cannot stand beside these: fly three in all
+                planned = sum(x["server"] == "stock" and x["scene"] == run["scene"] for x in runs)
                 sets.setdefault((pilot, None), []).extend(
-                    [{**run, "server": "stock"}] * 3)
+                    [{**run, "server": "stock"}] * max(0, 3 - planned))
         sets.setdefault((pilot, None if mark == built else mark), []).append(run)
     return sets
 
 
-def tapped(farm, scenes_, c7, out, marks, lists, say=print):
+def tapped(farm, scenes_, c7, out, marks, lists, say=print, priority=PRIORITY):
     """One run of ours of each scene with its traffic recorded, at speed 1; a scene the
     workers cannot fly is named and left out."""
     records = []
@@ -94,7 +96,7 @@ def tapped(farm, scenes_, c7, out, marks, lists, say=print):
         try:
             records += farm.make_jobs(f"t-{c7}-{scene}-", [f"1:{scene}:ours"], out, marks,
                                       f"main {c7}", 1, tap=True, lists=lists, owner="renew",
-                                      priority=PRIORITY)
+                                      priority=priority)
         except ValueError as error:
             say(f"not tapped: {scene}: {error}")
     return records
@@ -112,12 +114,36 @@ def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
         now = queue()
         for ident in sorted(flying):
             record = now.get(ident)
-            if record and record["state"] in ("done", "failed"):
+            if record and (record["state"] in ("done", "failed") or record.get("held")):
                 flying.discard(ident)
                 ended[ident] = record
                 say(f"{record['name']}: {record['state']} on {record['worker']}, "
                     f"rc={record['rc']} {record['note']}", flush=True)
     return ended
+
+
+CONFIRM = 2         # more runs of ours for one the grader will not judge alone
+
+
+def to_confirm(out, records):
+    """For every run under out that the grader marked TO BE CONFIRMED: CONFIRM more records
+    of the same job. Once for each job: what still asks after that is for a person."""
+    named = {record["name"]: record for record in records}
+    more = {}
+    for folder in sorted(os.listdir(out)):
+        try:
+            with open(os.path.join(out, folder, "compared-renewal.txt"), encoding="utf-8",
+                      errors="replace") as f:
+                asked = any(line.startswith("TO BE CONFIRMED") for line in f)
+        except OSError:
+            continue
+        name = re.sub(r"(-again\d+|-r\d+)+$", "", folder)
+        record = named.get(name)
+        if asked and record and name not in more:
+            more[name] = [{**record, "name": f"{name}-confirm{n}",
+                           "job": {**record["job"], "id": f"{record['job']['id']}-c{n}"}}
+                          for n in range(1, CONFIRM + 1)]
+    return [x for some in more.values() for x in some]
 
 
 def git(*words, **more):
@@ -144,16 +170,17 @@ def build(c7, tree, programs, shared):
         return f"/mnt/{path[0].lower()}{path[2:]}"
 
     work = f"/tmp/obc-renew-{c7}"
-    make = (f"mkdir -p {work} && rsync -a {posix(tree)}/ {work}/ && cd {work} && "
+    source, new = shlex.quote(posix(tree) + "/"), posix(programs) + ".new"
+    make = (f"mkdir -p {work} && rsync -a {source} {work}/ && cd {work} && "
             f"make -j12 PLATFORM=Windows BUILD=build-win all > win.txt 2>&1 && "
-            f"mkdir -p {posix(programs)}.new/data && "
-            f"cp build-win/*.exe build-win/*.dll {posix(programs)}.new/ && "
-            f"cp -r data/vanilla-1.1 {posix(programs)}.new/data/ && "
-            f"cp -r manifests {posix(programs)}.new/ || {{ tail -30 win.txt; exit 1; }}")
+            f"mkdir -p {shlex.quote(new + '/data')} && "
+            f"cp build-win/*.exe build-win/*.dll {shlex.quote(new + '/')} && "
+            f"cp -r data/vanilla-1.1 {shlex.quote(new + '/data/')} && "
+            f"cp -r manifests {shlex.quote(new + '/')} || {{ tail -30 win.txt; exit 1; }}")
     turn = posix(os.path.join(shared, "turn.sh"))[4:]       # as Git Bash names it
     bash = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash"
-    script = (f". {turn}; turn ops-renew; "
-              f"MSYS_NO_PATHCONV=1 wsl.exe -e bash -c '{make}'")
+    script = (f". {shlex.quote(turn)}; turn ops-renew; "
+              f"MSYS_NO_PATHCONV=1 wsl.exe -e bash -c {shlex.quote(make)}")
     subprocess.run([bash, "-c", script], check=True)
     os.replace(programs + ".new", programs)
 
@@ -165,7 +192,7 @@ def round_of(a, commit):
     os.makedirs(out, exist_ok=True)
     plan_file = os.path.join(out, "plan.json")
     subprocess.run([sys.executable, "-B", "tools/evidence", "renew", "--target", commit,
-                    "--json", plan_file,
+                    "--json", plan_file, "--shared", a.shared,
                     *(["--records", a.records] if a.records else []),
                     *(x for scene in a.add for x in ("--add", scene))],
                    cwd=a.evidence, check=True)
@@ -181,10 +208,21 @@ def round_of(a, commit):
 
     export(commit, tree)
     build(c7, tree, programs, a.shared)
-    sys.path[:0] = [os.path.join(tree, "tools", "farm"), os.path.join(tree, "tools")]
-    for name in ("wire", "farm"):       # the commit's own, whose tools fly it
-        sys.modules.pop(name, None)
-    farm, stock_controls = (importlib.import_module(x) for x in ("farm", "stock_controls"))
+    if a.tools:     # the runner and scenes of another commit than the programs'
+        ref = git("rev-parse", "--verify", a.tools + "^{commit}", text=True).stdout.strip()
+        tree = os.path.join(a.root, "build", ref[:7], "src")
+        export(ref, tree)
+        farm = importlib.import_module("farm")      # this worktree's farm
+        farm.ROOT = tree
+        sys.path.insert(0, os.path.join(tree, "tools"))
+        for name in ("scenes", "stock_controls"):
+            sys.modules.pop(name, None)
+        stock_controls = importlib.import_module("stock_controls")
+    else:
+        sys.path[:0] = [os.path.join(tree, "tools", "farm"), os.path.join(tree, "tools")]
+        for name in ("wire", "farm"):       # the commit's own, whose tools fly it
+            sys.modules.pop(name, None)
+        farm, stock_controls = (importlib.import_module(x) for x in ("farm", "stock_controls"))
     store = wire.Store(os.path.join(a.state, "store"))
 
     def helper_of(mark):
@@ -194,7 +232,7 @@ def round_of(a, commit):
         return found(store, (PILOT,), mark, stock_controls.digest)
 
     built = stock_controls.digest(*(os.path.join(programs, x) for x in HELPER))
-    records, pilot_file = [], os.path.join(tree, *PILOT.split("/"))
+    records, skipped, pilot_file = [], 0, os.path.join(tree, *PILOT.split("/"))
     with open(pilot_file, "rb") as f:
         own_pilot = f.read()
     reference = stock_controls.digest(pilot_file)
@@ -206,6 +244,7 @@ def round_of(a, commit):
             if not one:
                 print(f"no pilot {pilot} on the farm: not flown:",
                       sorted({x["scene"] for x in some}))
+                skipped += len(some)
                 continue
             with open(one[0], "rb") as f:
                 text = f.read()
@@ -222,7 +261,7 @@ def round_of(a, commit):
                 (x for x in some if (x["speed"], x["drawn"]) == (speed, drawn)), 1)]
             made = farm.make_jobs(f"r-{c7}-{n}-x{speed}{'d' if drawn else ''}-", words, out,
                                   marks, f"main {c7}", speed, draw=drawn, owner="renew",
-                                  priority=PRIORITY)
+                                  priority=a.priority)
             for record in made:
                 record["new_pilot"] = True      # held against runs flown with this pilot
             records += made
@@ -234,20 +273,31 @@ def round_of(a, commit):
             f.write(text)
         marks = farm.register(a.state, argparse.Namespace(bin=programs))
         records += tapped(farm, a.tapped.split(","), c7, os.path.join(a.root, "tapped", c7),
-                          marks, farm.scene_lists(a.shared))
+                          marks, farm.scene_lists(a.shared), priority=a.priority)
     with open(pilot_file, "wb") as f:
         f.write(own_pilot)
 
     ended = fly(records, a.slots, lambda x: farm.hand_in(a.state, x),
                 lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
-    judged = subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
-                             "--json", plan_file], cwd=a.evidence, check=False).returncode
-    summary = {"commit": commit, "slots": a.slots, "runs": len(records),
+    def judge():
+        return subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
+                               "--json", plan_file, "--shared", a.shared],
+                              cwd=a.evidence, check=False).returncode
+
+    judged = judge()
+    more = to_confirm(out, records)
+    if more:
+        print(len(more), "more runs to confirm what one run cannot say")
+        ended.update(fly(more, a.slots, lambda x: farm.hand_in(a.state, x),
+                         lambda: wire.read_json(os.path.join(a.state, "queue.json"), {})))
+        records += more
+        judged = judge()
+    summary = {"commit": commit, "slots": a.slots, "runs": len(records), "not flown": skipped,
                "flew": sum(x["state"] == "done" for x in ended.values()),
                "minutes": round((time.time() - began) / 60, 1), "judge rc": judged}
     wire.write_json(os.path.join(out, "summary.json"), summary)
     print(json.dumps(summary))
-    return 0 if judged == 0 and summary["flew"] == len(records) else 1
+    return 0 if judged == 0 and not skipped and summary["flew"] == len(records) else 1
 
 
 def main(argv=None):
@@ -255,6 +305,8 @@ def main(argv=None):
     ap.add_argument("commit")
     ap.add_argument("--plan", action="store_true", help="only say what would fly")
     ap.add_argument("--slots", type=int, default=8)
+    ap.add_argument("--priority", type=int, default=PRIORITY, help="of the round's jobs")
+    ap.add_argument("--tools", help="a commit whose tools/ and scenes fly it, not COMMIT's")
     ap.add_argument("--add", action="append", default=[], metavar="SCENE:OURS[:ORIGINALS]",
                     help="a scene to fly besides those the evidence tool names")
     ap.add_argument("--records", help="the commit whose records the evidence tool reads")

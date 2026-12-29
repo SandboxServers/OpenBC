@@ -17,6 +17,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button:hover { border-color: var(--ink3); }
 button.danger { border-color: var(--bad); }
+#skip { position: absolute; top: -100px; left: 8px; z-index: 9; background: var(--bg); padding: 10px; } #skip:focus { top: 6px; }
+#content:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 a { color: var(--blue); }
 
@@ -51,7 +53,7 @@ h3 { font-size: 13px; margin: 10px 0 4px; }
 /* The home view: one screen on a wide desk, two columns on a laptop, one on a phone. */
 .home { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .home > .col { display: contents; }
-.home .p-need { order: 1; } .home .p-since, .home .p-wrong { order: 2; } .home .p-cap { order: 3; } .home .p-sess { order: 4; }
+.home .p-need { order: 1; } .home .p-since, .home .p-wrong { order: 2; } .home .p-cap { order: 3; } .home .p-pulse { order: 3; } .home .p-sess { order: 4; }
 .home .p-code { order: 5; } .home .p-prog { order: 6; } .home .p-log { order: 7; }
 @media (min-width: 1000px) {
   .home { grid-template-columns: minmax(360px, 2fr) minmax(0, 3fr); }
@@ -223,3 +225,5 @@ dl.setup dd { overflow-wrap: anywhere; }
 .holds { padding: 6px 4px; border-top: 1px solid var(--line); }
 .waits { list-style: none; margin: 2px 0 0 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .waits li { padding: 3px 0; }
+
+[data-open] { cursor: pointer; }

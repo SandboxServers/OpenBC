@@ -2,27 +2,33 @@
     python tests/test_mission_control.py
 Each alarm is shown both ways: the trouble raises it, and the same state without the trouble
 does not."""
+import collections
+import concurrent.futures
 import contextlib
 import copy
+import gzip
 import http.client
 import http.server
 import io
 import ipaddress
 import json
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -65,6 +71,25 @@ class Alarms(unittest.TestCase):
 
     def test_machine_lost(self):
         self.raised('lost:alpha', lambda s: s['farm']['machines'][0].update(heard=NOW - 600))
+
+    def test_all_machines_silent_at_once_is_one_alarm_of_the_scheduler(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        m['heard'] = NOW - 200
+        snap['farm']['machines'].append(dict(m, name='beta', heard=NOW - 170))
+        snap['farm']['refused'] = {'at': NOW - 5, 'said': "KeyError('runner')"}
+        self.assertEqual(keys(snap), {'handsout'})
+        self.assertIn("KeyError('runner')", next(a for a in alarms.look(snap, NOW))['detail'])
+        self.assertNotIn('KeyError', json.dumps(web.public(dict(snap, alarms=alarms.look(snap, NOW)))))
+        snap['farm']['machines'][1]['heard'] = NOW - 5
+        self.assertEqual(keys(snap), {'lost:alpha'})
+
+    def test_the_schedulers_last_refusal_is_read_from_its_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(machines.refusal(d))
+            with open(os.path.join(d, 'scheduler.log'), 'w') as f:
+                f.write("2026-01-02 03:04:05 refused POST /v1/poll: KeyError('a')\n2026-01-02 03:04:09 j-1 on alpha: done, rc=0\n")
+            self.assertEqual(machines.refusal(d)['said'], "KeyError('a')")
 
     def test_scheduler_stopped_says_that_and_not_that_all_machines_are_gone(self):
         snap = quiet()
@@ -394,6 +419,55 @@ class Door(unittest.TestCase):
         self.post('/api/signout', {}, Cookie=cookie, **{'X-Token': token})
         self.assertEqual(self.post('/api/act', act, Cookie=cookie, **{'X-Token': token})[0], 403)
 
+    def test_a_refusal_arrives_whatever_was_sent_with_it(self):
+        """Closing with something unread makes Windows reset the connection, and the answer is lost."""
+        cookie, token = self.sign_in()
+        ours = {'Origin': 'http://' + self.host, 'Content-Type': 'application/json'}
+        signed = {**ours, 'Cookie': cookie, 'X-Token': token}
+        long, short = {'fill': 'x' * 10000}, {'fill': 'x' * 3000}
+        asks = {'name': ('POST', '/api/act', long, {**signed, 'Host': 'evil.example'}, 403),
+                'origin': ('POST', '/api/act', long, {**signed, 'Origin': 'http://evil.example'}, 403),
+                'type': ('POST', '/api/act', long, {**signed, 'Content-Type': 'text/plain'}, 403),
+                'size': ('POST', '/api/act', long, signed, 400),
+                'token': ('POST', '/api/act', short, {**signed, 'X-Token': 'no'}, 403),
+                'sign-in': ('POST', '/api/act', short, ours, 403),
+                'no such action': ('POST', '/api/none', short, signed, 404),
+                'a page asked for with a body': ('GET', '/api/none', long, {}, 404),
+                'another method': ('PUT', '/api/act', long, signed, 501)}
+
+        def late(method, path, body, headers):
+            """The body comes in two parts, some time after the head: the server must wait for it."""
+            data = json.dumps(body).encode()
+            head = {'Host': self.host, **headers, 'Content-Length': len(data)}
+            with socket.create_connection(self.server.server_address, timeout=8) as c:
+                c.sendall((f'{method} {path} HTTP/1.0\r\n' + ''.join(f'{k}: {v}\r\n' for k, v in head.items()) + '\r\n').encode())
+                for part in (data[:900], data[900:]):
+                    time.sleep(.03)
+                    c.sendall(part)
+                time.sleep(.03)
+                return int(c.recv(100).split()[1])
+
+        def often(name):
+            method, path, body, headers, want = asks[name]
+            got = collections.Counter()
+            for i in range(300):
+                try:
+                    got[late(method, path, body, headers) if i % 15 == 0 else self.ask(method, path, body, headers)[0]] += 1
+                except OSError as e:
+                    got[type(e).__name__] += 1
+            return name, dict(got), {want: 300}
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            done = list(pool.map(often, asks))
+        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done})
+
+    def test_a_body_that_never_comes_holds_nobody_up(self):
+        for size in ('9999', '99999999999', '-5', 'x'):
+            with socket.create_connection(self.server.server_address, timeout=8) as c:
+                began = time.monotonic()
+                c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
+                self.assertIn(b' 403 ', c.recv(100))
+                self.assertLess(time.monotonic() - began, 5)
+
     def test_no_path_of_this_pc_without_sign_in(self):
         data = self.ask('GET', '/api/state')[1]
         self.assertNotIn(b'somebody', data)
@@ -500,14 +574,32 @@ class Reading(unittest.TestCase):
         t.read()
         self.assertEqual(t.asks, {})
 
-    def test_why_a_seat_is_empty(self):
-        def queue(lanes, *states):
-            return {'lanes': lanes, 'jobs': [{'state': s, 'scene': 'ram'} for s in states]}
-        self.assertEqual(flights.why_empty(7, 7, [], True, []), '')
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [], True, []))
-        self.assertIn('no free lab', flights.why_empty(7, 1, [queue(1, 'run', 'wait')], True, []))
-        self.assertIn('about to start', flights.why_empty(7, 1, [queue(2, 'run', 'wait')], True, []))
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [queue(2, 'wait')], True, ['ram']))
+    def test_a_fight_beyond_the_seats_is_next_and_not_flying(self):
+        jobs = [{'id': str(i), 'state': 'leased', 'runner': 'scene', 'started': 100 - i} for i in range(5)]
+        jobs += [{'id': 'c', 'state': 'leased', 'runner': 'campaign'}, {'id': 'q', 'state': 'queued'}]
+        self.assertEqual(flights.next_up(jobs, 3), {'0', '1'})              # the last that came
+        self.assertEqual(flights.next_up(jobs, 8), set())
+        self.assertEqual(flights.next_up(jobs, 0), set())                   # a machine for drawn fights only
+        self.assertEqual(len(flights.next_up(jobs, 9, 1)), 4)
+
+    def test_every_fight_that_ended_is_counted_once(self):
+        """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            now = time.time()
+            job = {'state': 'done', 'runner': 'scene', 'scene': 'ram', 'server': 'ours', 'machine': 'alpha', 'started': now - 200, 'ended': now - 100}
+            jobs = [dict(job, id='a-0', name='x1-ram-ours'), dict(job, id='a-1', name='x2-ram-ours', state='failed'),
+                    dict(job, id='a-2', name='x3-ram-ours', state='failed', note='cancelled'), dict(job, id='a-3', name='long', runner='campaign', rc=0),
+                    dict(job, id='a-4', name='x4-ram-ours', state='leased', ended=None), dict(job, id='a-5', name='x5-ram-ours', state='leased', started=now - 50, ended=None)]
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            of = flights.Flights(c)
+            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
+            got = of.look({}, [])
+            self.assertEqual((got['per_hour'][-1], got['on_record']), ([2, 1], 3))
+            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            m = machines.farm(c)['machines'][0]
+            self.assertEqual((m['flying'], m['next'], m['done_hour'], m['failed_hour']), (1, 1, 1, 1))
 
     def test_pull_request_waits(self):
         waits, failed = repo.waits_for({'statusCheckRollup': [{'status': 'IN_PROGRESS'},
@@ -650,7 +742,46 @@ class Pulls(unittest.TestCase):
 
     def test_a_hunks_lines_without_white_space(self):
         patch = 'diff --git a/x.c b/x.c\n--- a/x.c\n+++ b/x.c\n@@ -1,2 +1 @@\n-  a  b;\r\n-\n+\tc d;\n@@ -9 +8,0 @@\n--- x;\n'
-        self.assertEqual(clashes.blocks(patch), [('x.c', ['ab;'], ['cd;']), ('x.c', ['--x;'], [])])
+        self.assertEqual(clashes.blocks(patch), [('x.c', ['a b;'], ['c d;']), ('x.c', ['--x;'], [])])
+        only = 'diff --git a/x.%s b/x.%s\n@@ -1 +1 @@\n-  a = 1;\n+      a  =  1;\n'
+        self.assertEqual(clashes.blocks(only % ('c', 'c')), [])
+        self.assertEqual(len(clashes.blocks(only % ('py', 'py'))), 1)       # there it means something
+
+    def test_two_methods_of_one_name(self):
+        lines = ['class A:', '    def go(self):', '        return 1', '', 'class B:', '    def go(self):', '        return 2', 'def go():', '    pass']
+        self.assertEqual([clashes.class_at(lines, n) for n in (1, 3, 7, 9)], ['', 'A.', 'B.', ''])
+        self.assertEqual(clashes.class_at(lines[:2] + ['# at the edge', ''] + lines[2:], 5), 'A.')
+        patch = ('commit ' + 'a' * 40 + '\ndiff --git a/x.py b/x.py\n@@ -3 +3 @@ def go(self):\n-        return 0\n+        return 1\n'
+                 '@@ -7 +7 @@ def go(self):\n-        return 0\n+        return 2\n@@ -9 +9 @@ def go():\n-    x\n+    pass\n')
+        got = clashes.changes(patch, lambda commit, path: lines if (commit, path) == ('a' * 40, 'x.py') else [])
+        self.assertEqual(set(got), {('x.py', 'A.go'), ('x.py', 'B.go'), ('x.py', 'go')})
+
+    def test_a_method_taken_out_is_looked_up_as_it_was(self):
+        """One branch takes A.go out, another changes it: the same function."""
+        before = ['class A:', '    def go(self):', '        return 1', '', '    def stay(self):', '        pass']
+        texts = {('a' * 40 + '^', 'x.py'): before, ('a' * 40, 'x.py'): ['class A:', '    def stay(self):', '        pass']}
+        head = 'commit ' + 'a' * 40 + '\ndiff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n'
+        gone = clashes.changes(head + '@@ -2,3 +1,0 @@ class A:\n-    def go(self):\n-        return 1\n-\n', lambda *of: texts.get(of, []))
+        edited = clashes.changes(head + '@@ -3 +3 @@ def go(self):\n-        return 1\n+        return 2\n',
+                                 lambda c, path: before if c.endswith('^') else before[:2] + ['        return 2'] + before[3:])
+        self.assertEqual((set(gone), set(edited)), ({('x.py', 'A.go')}, {('x.py', 'A.go')}))
+
+    def test_what_stands_in_quotes_keeps_its_spaces(self):
+        self.assertEqual(clashes.bare('  x = a +  b;', 'x.c'), clashes.bare('x=a+b;', 'x.c'))
+        self.assertNotEqual(clashes.bare('return "a b";', 'x.c'), clashes.bare('return "ab";', 'x.c'))
+
+    def test_a_change_counts_as_taken_only_at_its_place(self):
+        old = ['int fly()', '{', 'return 1;', '}']
+        new = ['int fly()', '{', 'return 2;', '}']
+        land = '\nint land()\n{\nreturn 2;\n}\n'
+        self.assertFalse(clashes.taken(land + '\n'.join(old) + '\n', old, new))
+        self.assertTrue(clashes.taken(land + '\n'.join(new) + '\n', old, new))
+        same = ['{', 'return 1;', '}'], ['{', 'return 2;', '}']             # neighbours that are alike everywhere
+        self.assertFalse(clashes.taken(land + '\n'.join(old) + '\n', *same))
+        self.assertTrue(clashes.taken('\na\nb\nc\n', ['a', 'b'], ['a', 'b', 'c']))      # put in at the end
+        self.assertFalse(clashes.taken('\na\nb\n', ['a', 'b'], ['a', 'b', 'c']))
+        self.assertFalse(clashes.taken('\na\nb\n', ['a', 'b'], ['a']))    # taken out, but still there
+        self.assertTrue(clashes.taken('\na\n', ['a', 'b'], ['a']))
 
     def test_the_function_a_change_is_in(self):
         patch = ('diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1,0 +2 @@\n+import os\n'
@@ -726,31 +857,75 @@ class Telemetry(unittest.TestCase):
             json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'hidden-word'}, f)
 
     def test_a_full_store_is_an_alarm(self):
-        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1}
+        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 1, 'hours_left': 5.5}
         got = telemetry.look(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': [row]}).encode()))
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
         self.assertTrue(web.public({'telemetry': got, 'alarms': []})['telemetry']['full'])    # also signed out
         got['full'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:cap'])
+        got['over_cap'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:room'])
+        got['hours_left'] = None
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_a_store_without_the_newest_views_is_read_all_the_same(self):
+        def ask(code):
+            def answer(request, timeout):
+                q = request.data.decode()
+                if 'store_forecast' in q or 'lost_by_session' in q:
+                    raise urllib.error.HTTPError('http://store.invalid', code, 'no', {}, None)
+                row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0'}
+                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED) else [row]}).encode())
+            return answer
+        got = telemetry.look(self.path, ask(404))
+        self.assertIsNone(got['hours_left'])
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
+        self.assertEqual(telemetry.health(self.path, ask(404))['lost'], [])
+        for read in (telemetry.look, telemetry.health):         # any other trouble is told
+            with self.assertRaisesRegex(RuntimeError, '^the store answered 500$'):
+                read(self.path, ask(500))
 
     def test_what_arrived_is_told_by_run(self):
         def sender(run, **more):
             return dict({'run': run, 'source': 'bot', 'server': 'ours', 'machine': 'm', 'build': 'b', 'scene': 's', 'first': 0,
                          'last': 90, 'ended': 1, 'connected': 0, 'told': '100', 'missing': '0', 'lost': 0, 'buffer_worst': 0,
-                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0}, **more)
+                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0, 'ahead': -1}, **more)
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
-                   telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
+                   telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
         got = telemetry.health(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': answers[request.data.decode()]}).encode()))
         runs = {r['run']: r for r in got['runs']}
         self.assertEqual({k: r['state'] for k, r in runs.items()}, {'good': 'whole', 'torn': 'gaps', 'flying': 'sending', 'gone': 'silent'})
         self.assertAlmostEqual(runs['torn']['arrived'], 0.87)
         self.assertIsNone(got['growth']['days_of_room'])
-        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:buffer'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:buffer'])
         self.assertEqual(list(alarms.of_sending({}, 0)), [])
+
+    def test_rows_lost_and_rows_not_arrived_are_two_things(self):
+        def sender(run, **more):
+            return dict({'run': run, 'source': 'bot', 'told': 100, 'missing': 0, 'lost': 0, 'ahead': 0, 'ended': 0,
+                         'connected': 1, 'last': 90, 'buffer': 0}, **more)
+        senders = [sender('quiet', missing=20), sender('quiet', missing=5), sender('told', missing=30, lost=12), sender('good')]
+        told = [{'run': 'told', 'source': 'bot', 'lost': '10', 'last': 80}, {'run': 'old', 'source': 'server', 'lost': '7', 'last': 5}]
+        got = {x['run']: (x['lost'], x['away'], x['share']) for x in telemetry.losses(senders, told)}
+        self.assertEqual(got, {'quiet': (0, 25, .125), 'told': (12, 18, .3), 'old': (7, 0, None)})
+        two = [sender('two', lost=20), sender('two', missing=20)]           # one lost its last rows, the other has a hole
+        self.assertEqual([(x['lost'], x['away']) for x in telemetry.losses(two, [])], [(20, 20)])
+        self.assertEqual([(x['lost'], x['away']) for x in telemetry.losses(two, [{'run': 'two', 'source': 'bot', 'lost': '25', 'last': 1}])], [(25, 15)])
+
+        filed = telemetry.losses(senders, told, [{'run': 'quiet', 'source': 'bot', 'filed': '20'}])
+        self.assertEqual({x['run']: x['filed'] for x in filed}, {'quiet': 20, 'told': None, 'old': None})       # not told is not nought
+
+        def keys(now):
+            runs = [{'run': p['run'], 'last': p['last'], 'senders': [dict(p, state=telemetry.state_of(p))]} for p in senders]
+            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'lost': telemetry.losses(senders, told)}}, now)]
+        self.assertEqual((keys(100), keys(9999)), (['sending:lost'], []))
+        senders[-1]['ahead'] = 4500                                    # it cannot be known whether it still sends
+        self.assertEqual(keys(9999), ['sending:clock'])
+        self.assertEqual(telemetry.state_of(sender('x', ahead=4500, ended=1)), 'whole')
 
     def test_the_password_follows_no_redirect(self):
         asked = []
@@ -885,6 +1060,382 @@ class Views(unittest.TestCase):
             self.assertIn('extra', views.find(c, web.OWN))
             self.assertNotIn('state', views.find(c, web.OWN))
 
+    def test_a_view_with_a_dataclass(self):
+        text = ("from __future__ import annotations\nimport dataclasses\nID='extra'\nLABEL='Extra'\n"
+                "@dataclasses.dataclass\nclass Row:\n    name: str\n    more: dataclasses.KW_ONLY = None\n")
+        path = self.make(text)
+        self.assertEqual(views.load(path)['id'], 'extra')
+        name = next(n for n, m in sys.modules.items() if getattr(m, '__file__', None) == path)
+        self.addCleanup(sys.modules.pop, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('1/0  # broken now')
+        with self.assertRaises(ZeroDivisionError):
+            views.load(path)
+        self.assertEqual(sys.modules[name].ID, 'extra')                     # the one that works is left
+
+    def test_a_view_is_told_where_the_store_is(self):
+        text = "import os\nID='extra'\nLABEL=os.environ.get('OPENBC_TELEMETRY_STORE', 'none')\n"
+        was = os.environ.pop('OPENBC_TELEMETRY_STORE', None)
+        try:
+            for named, label in ((None, 'none'), ('login.json', 'login.json')):
+                c = type('C', (), {'views': [self.make(text)], 'telemetry': named})
+                self.assertEqual(views.find(c, web.OWN)['extra']['label'], label)
+        finally:
+            os.environ.pop('OPENBC_TELEMETRY_STORE', None)
+            if was is not None:
+                os.environ['OPENBC_TELEMETRY_STORE'] = was
+
+
+class SeenBy(unittest.TestCase):
+    """A ship flies 10 units a second along x; what is seen of it lies half a second behind."""
+
+    def rows(self, holes=(), late=.5):
+        view, true = [], []
+        for b in range(100):
+            at, x = b * 200 + 190, (b * .2 + .19) * 10
+            true.append([7, b, 70, at, 100 + at / 1000, 1, 0, 0, 10, x, 0, 0, 1, 0, 0])
+            if b not in holes:
+                view.append([7, b, 0, 0, x - 10 * late, 0, 0, 1, 0, 0])
+        return view, true, [[b] for b in range(100) if b not in holes]
+
+    def test_the_distance_is_taken_at_one_moment(self):
+        ships, holes, game = seen.compare(*self.rows(), 200)
+        self.assertEqual((list(ships), holes, game(1000)), ([70], [], 101.0))
+        self.assertTrue(all(abs(r[7] - 5.1) < .02 for r in ships[70][:-1]), ships[70][:3])
+        s = seen.summary(ships, [], [])
+        self.assertAlmostEqual(s['behind'], .51, 2)
+
+    def test_what_is_not_on_record_is_no_difference(self):
+        """Rows that wait in a file must not look like lag."""
+        view, true, heard = self.rows(holes=range(40, 60))
+        ships, holes, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual(holes, [[108.0, 112.0]])
+        self.assertFalse([r for r in ships[70] if 108.1 < r[0] < 111.9])
+        self.assertLess(max(r[7] for r in ships[70] if r[7] is not None), 5.2)
+        ships, _, _ = seen.compare(self.rows()[0], [r for r in true if not 40 <= r[1] < 60], self.rows()[2], 200)
+        self.assertTrue(all(r[7] is None for r in ships[70] if 108.3 < r[0] < 111.9))      # the server's side is missing
+        self.assertLess(max(r[7] for r in ships[70] if r[7] is not None), 7.2)
+        self.assertEqual(seen.compare([], [], [], 200)[:2], ({}, []))
+
+    def test_a_ship_that_is_gone_or_burns_is_not_compared(self):
+        view, true, heard = self.rows()
+        for r in view[50:]:
+            r[2:] = [1, 0, 0, 0, 0, 0, 0, 0]
+        for r in true[30:]:
+            r[6] = 1
+        ships, _, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual((len(ships[70]), sum(r[7] is not None for r in ships[70])), (50, 30))
+
+    def test_between_two_rounds_nothing_is_compared(self):
+        """Players stop telling where they are there, and drift on: no lag."""
+        rounds = [['round.start', '0'], ['round.end', '5000'], ['round.start', '9000'], ['round.end', '15000']]
+        pauses = seen.between(rounds, 20000)
+        self.assertEqual(pauses, [[5000, 9000], [15000, 20000]])
+        ships, holes, _ = seen.compare(*self.rows(), 200, pauses)
+        self.assertEqual([r[0] for r in ships[70] if r[7] is not None][24:26], [105.0, 110.2])
+        self.assertEqual((holes, max(r[0] for r in ships[70] if r[7] is not None)), ([], 115.0))
+
+    def test_a_player_is_found_by_ship_and_time(self):
+        ships = [[1, 7, 0, 100, 11, 1, 'm'], [2, 7, 200, 300, 12, 1, 'm'], [3, 8, 0, 300, 13, 2, 'm']]     # number 7 is used again
+        own = [['90', 0, 7, 5, 95, ''], ['91', 0, 7, 205, 290, 'm'], ['92', 1, 8, 0, 300, 'other']]
+        got = seen.watchers(own, ships)
+        self.assertEqual({c: [(w[0], w[4]) for w in l] for c, l in got.items()}, {11: [(90, True)], 12: [(91, True)], 13: [(92, False)]})
+
+    def test_slowness_is_told_beside_the_moment(self):
+        server = [[t, 1.0, 31.0, 0.0, 'ships'] for t in range(20)]
+        server[9] = [9, 2.0, 3844.0, 0.0, 'flush']
+        line = [[t, 30, 0] for t in range(20)]
+        self.assertEqual(seen.was_slow(seen.slow(server, line, 10.5)), (True, False))
+        self.assertEqual(seen.was_slow(seen.slow(server, line, 15)), (False, False))
+        self.assertEqual(seen.slow([], [], 5), [None] * 6)
+        rows = {70: [[t + .5, 0, 0, 0, 1, 0, 0, 9.0 if t == 10 else 5.0 if t == 11 else .2, 6, 0] for t in range(20)]}
+        s = seen.summary(rows, server, line)
+        self.assertEqual([(m['at'], m['far'], m['was']) for m in s['moments']], [(10.5, 9.0, (True, False))])       # one moment, not its neighbour too
+
+    def test_when_no_phaser_could_fire(self):
+        def row(at, bank, why, ship=1):
+            return [str(at), ship, bank, f'Phaser {bank}', why, 1, 3, 20, 700]
+        rows = [row(0, 0, 'outside arc'),                                       # the other one was not asked yet
+                row(100, 0, 'may'), row(100, 1, 'outside arc'),
+                row(5000, 0, 'charging'), row(7000, 1, 'may'),                  # nothing for two seconds
+                row(9000, 1, 'charging'), row(9100, 0, 'may'),                  # too short to be one
+                row(12000, 0, 'outside arc'), row(15000, 0, 'may'),
+                row(20000, 0, 'charging')]                                      # and never told how it went on
+        self.assertEqual(seen.waits(rows), [[5000, 7000, {'charging': 1, 'outside arc': 1}], [12000, 15000, {'outside arc': 1, 'charging': 1}]])
+        self.assertEqual([w[0] for w in seen.waits(rows, [[13000, 13200]])], [5000])       # a yes may be missing there
+        self.assertEqual(seen.waits(rows + [row(20500, 0, 'may', ship=2)])[-1][0], 12000)       # another ship's phaser is no answer
+        self.assertEqual(seen.silences([1, 2, 4], 0, 6000), [[3000, 4000], [5000, 6000]])
+        self.assertEqual(seen.firing([], [], None), {'told': [], 'waits': []})
+
+    def test_an_answer_does_not_outlast_a_gap(self):
+        def row(at, bank, why):
+            return [str(at), 1, bank, f'Phaser {bank}', why, 1, 3, 20, 700]
+        rows = [row(0, 0, 'charging'), row(0, 1, 'may'), row(9000, 1, 'outside arc'), row(12000, 1, 'may'),
+                row(13000, 0, 'charging'), row(13000, 1, 'charging'), row(15000, 0, 'may')]
+        self.assertEqual([w[:2] for w in seen.waits(rows)], [[9000, 12000], [13000, 15000]])
+        self.assertEqual([w[:2] for w in seen.waits(rows, [[4000, 5000]])], [[13000, 15000]])       # what the first one said since is not known
+
+    def test_a_number_that_is_another_ships_now_brings_no_old_place_along(self):
+        view, true, heard = self.rows()
+        view = [r for r in view if not 50 <= r[1] < 60]            # nobody saw the new ship for two seconds
+        for r in true[50:]:
+            r[2] = 71
+            r[9] += 500
+        for r in view[50:]:
+            r[4] += 500
+        ships, _, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual((len(ships[70]), len(ships[71])), (50, 40))
+        self.assertLess(max(r[7] for l in ships.values() for r in l if r[7] is not None), 6)
+
+    def test_without_the_servers_rows_there_is_an_empty_answer(self):
+        self.assertEqual(seen.compare(self.rows()[0], [], self.rows()[2], 200), ({}, [], None))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'reader.json')
+            with open(path, 'w') as f:
+                json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'p'}, f)
+
+            def ask(request, timeout):
+                q = request.data.decode()
+                rows = ([{'server': 'ours', 'game': 9, 'first': 0}] if 'AS game' in q else
+                        [['9', 1, 7, 1000, 9000, 'm']] if "event = 'bot.ship'" in q and 'any(machine)' in q else
+                        [[70, 7, 1000, 9000, 11, 1, 'm']] if 'any(conn)' in q else
+                        [[2]] if "'bot.view')" in q else [['3', 9, 9, 9] + [1] * 20] if 'took_us' in q else [])
+                return io.BytesIO(json.dumps({'data': rows}).encode())
+            got = seen.Seen(path, ask).get('run-1', 70)
+            self.assertEqual((got['ships'], got['others']['n'], got['fire']['pilot']['waits']), ([], 0, []))
+
+    def test_the_original_goes_by_the_wall_clock(self):
+        """Its watcher tells no game time that could be used; the battle beside it goes by the wall clock too."""
+        view, true, heard = self.rows()
+        for r in true:
+            r[4] = 0
+        ships, _, game = seen.compare(view, true, heard, 200, first_word=.19)
+        self.assertEqual((game(1190), [r[0] for r in ships[70][:3]]), (1.0, [.01, .21, .41]))
+        self.assertTrue(battle.by_wall({'server': 'stock', 'game': 3}) and battle.by_wall({'server': 'ours', 'game': 0}))
+        self.assertFalse(battle.by_wall({'server': 'ours', 'game': '3.5'}))
+
+    def test_nobody_asks_with_other_words(self):
+        s = seen.Seen('nowhere', None)
+        for run in ("x' OR 1", '', None, 'a b'):
+            self.assertIsNone(s.get(run))
+        self.assertTrue(battle.NAME.fullmatch('c-host-3/try1'))          # flights of the farm
+
+
+class Battle(unittest.TestCase):
+    """A store that answers each kind of question with what is written here."""
+
+    def setUp(self):
+        self.asked, self.last, self.ended, self.name, self.hits = [], 1000.0, 1, '', None
+        self.akiras = (2, 2)                # the connection of each of the two
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.path = os.path.join(self.dir, 'reader.json')
+        with open(self.path, 'w') as f:
+            json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'p'}, f)
+
+    def ask(self, request, timeout):
+        q = request.data.decode()
+        self.asked.append(q)
+        ship = [1, 0, 1, 'Galaxy', self.name, 2, 1] + [0.0] * 9
+        akira = [[2, 'Akira', '', 3, conn] + [0.0] * 9 + [80.0] * 8 for conn in self.akiras]
+        found = (
+            ('max(game_time) AS game', [{'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b',
+                                         'first': 900.0, 'last': self.last, 'game': 100.0}]),
+            ("argMin(n['x'], ts) AS x", [ship + [500.0] + [100.0] * 6 + [50.0],
+                                         [1, 5] + ship[2:] + [250.0, 0.0] + [100.0] * 5 + [50.0],
+                                         [2, 0] + akira[0], [3, 5] + akira[1]]),
+            ('producer_health', [{'run': 'run-1', 'last': self.last, 'ended': self.ended}]),
+            ("s['weapon']", self.hits or [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
+                             [2.0, 1, 3, 'torpedo', 70.0, 20.0, 50.0, 0, 0, 0, 0, 9]]),
+            ("event = 'shot.end'", [[2.0, 9, 1.0, 0, 0, 0], [3.0, 10, 0.0, 0, 0, 0]]),
+            ("'player.leave', 'round.start'", [[50.0, 'ship.lost', 2, 1, '', 0, 'Akira'],
+                                               [99.0, 'player.leave', 1, -1, '', 0, ''],
+                                               [99.0, 'ship.lost', 1, -1, '', 0, 'Galaxy']]),
+            ('AS health', [[1, 0, {'object': 7, 'Hull': 500.0}, 'Galaxy'], [1, 0, {'Bridge': 40.0}, 'Galaxy'],
+                           [1, 2, {'Bridge': 10.0, 'Hull': 500.0}, 'Galaxy']]),
+            ("event = 'player.leave'", [[1, 'Ann'], [7, 'Bert']]),
+            ("event IN ('net.packet.in'", [[1, 'net.packet.in', 500, 5], [1, 'net.packet.out', 900, 5]]),
+            ("event = 'phaser.damage'", [[1, 10, 3]]),
+            ('quantile(0.99)', [[3000, 170.0, 700.0, 40000.0, 12.0]]))
+        rows = next((r for key, r in found if key in q), [])
+        return io.BytesIO(json.dumps({'data': rows}).encode())
+
+    def test_a_flight_is_put_together(self):
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['key'] for p in d['players']], [1, 2])          # the third ship is the second player's next
+        self.assertEqual(d['ships'][0]['rows'][1][10:12], [50.0, 0.0])      # per cent of the most it had
+        self.assertEqual(d['systems'][1], [[0.0, {'Hull': 100.0, 'Bridge': 100.0}], [2.0, {'Bridge': 25.0}]])
+        self.assertEqual(d['tally']['pairs'], [[1, 2, 2, 100, 50, 50]])
+        self.assertEqual(d['tally']['torpedoes'], [2, 1])
+        self.assertEqual([m[1] for m in d['marks']], ['ship.lost', 'player.leave', 'ship.left'])
+        said = ' '.join(f[0] for f in d['findings'])
+        for part in ('Galaxy 1 did the most damage: 100, 100 %', '1 ship lost, the first after 50 s (Akira 2)',
+                     '1 of 2 torpedoes', 'worst took 40 ms'):
+            self.assertIn(part, said)
+
+    def test_one_that_is_over_is_asked_for_once_and_a_live_one_again(self):
+        b = battle.Battles(self.path, self.ask)
+        b.get('run-1')
+        n = len(self.asked)
+        b.get('run-1')
+        self.assertEqual(len(self.asked), n)
+        self.last, self.ended = time.time(), 0
+        self.assertTrue(b.get('run-2')['live'])
+        n = len(self.asked)
+        self.assertNotIn('tally', b.get('run-2', 40.0))
+        self.assertTrue(any('game_time > 40.0' in q for q in self.asked[n:]))
+
+    def test_no_name_from_a_page_gets_into_a_question(self):
+        b = battle.Battles(self.path, self.ask)
+        for bad in ("x' OR 1=1", '', None, 'a b', 'a;b', "a'"):
+            self.assertIsNone(b.get(bad))
+        self.assertEqual(self.asked, [])
+        self.assertEqual(battle.quoted(['good-1', "b'ad"]), "'good-1'")
+
+    def test_a_flight_that_only_went_silent_is_asked_for_again(self):
+        self.last, self.ended = time.time() - 300, 0
+        b = battle.Battles(self.path, self.ask)
+        self.assertEqual([b.get('run-1')[k] for k in ('live', 'over')], [False, False])
+        b.kept = type(b.kept)((k, (at - 20, d)) for k, (at, d) in b.kept.items())
+        n, self.ended = len(self.asked), 1
+        self.assertTrue(b.get('run-1')['over'])
+        self.assertGreater(len(self.asked), n)
+
+    def test_a_seat_taken_by_somebody_else_is_another_player(self):
+        self.akiras = (2, 7)
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['key'] for p in d['players']], [1, 2, 3])
+        self.assertEqual({(p[0], p[1]) for p in d['tally']['pairs']}, {(1, 2), (1, 3)})
+
+    def test_a_system_first_seen_hurt(self):
+        rows = [[1, t, {'Bridge': v}, 'Galaxy'] for t, v in ((0, 40.0), (2, 80.0), (4, 40.0))]
+        self.assertEqual(battle.changes(rows), {1: [[0.0, {'Bridge': 50.0}], [2.0, {'Bridge': 100.0}], [4.0, {'Bridge': 50.0}]]})
+
+    def test_what_is_cut_short_is_said(self):
+        self.assertEqual(battle.Battles(self.path, self.ask).get('run-1')['cut'], [])
+        full = {k: (1 if k in ('marks', 'flying') else most, what) for k, (most, what) in battle.LIMITS.items()}
+        old, battle.LIMITS = battle.LIMITS, full
+        self.addCleanup(setattr, battle, 'LIMITS', old)
+        self.assertEqual(battle.Battles(self.path, self.ask).get('run-1')['cut'], ['comings and goings'])
+        for name in ('TRACK', 'HITS', 'SHOTS', 'FLYING', 'LANDED', 'MARKS', 'SYSTEMS'):
+            key = {'TRACK': 'track'}.get(name, name.lower())
+            self.assertIn(f'LIMIT {old[key][0]} ', getattr(battle, name))   # the limit asked for is the one looked at
+
+    def test_who_flew_and_what_the_line_carried(self):
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['who'] for p in d['players']], ['Ann', ''])
+        for shown in (d, web.scrub(battle.public(d))):
+            self.assertEqual((shown['net'][0]['bytes_in'], shown['net'][0]['bytes_out']), (500.0, 900.0))
+        self.assertNotIn('Ann', json.dumps(battle.public(d)))
+        self.assertIn('3 of 10 phaser hits met nothing or another ship', json.dumps(d['findings']))
+
+    def test_hits_too_small_to_count(self):
+        self.hits = [[1.0, 1, 2, 'phasers', 0.25, 0.25, 0.0, 4, 0, 0, 0, 0]]
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertNotIn('most damage', json.dumps(d['findings']))
+
+    def test_names_of_players_need_a_sign_in(self):
+        self.name = 'Someone'
+        b = battle.Battles(self.path, self.ask)
+        d = b.get('run-1')
+        self.assertIn('Someone 1 did the most damage', d['findings'][0][0])
+        self.assertIn('Galaxy 1 did the most damage', battle.public(d)['findings'][0][0])
+        self.assertNotIn('Someone', json.dumps(battle.public(d)))
+        report = {'run': 'run-1', 'findings': d['findings'], 'plain': battle.public(d)['findings']}
+        snap = {'battles': {'runs': [], 'report': report}}
+        self.assertNotIn('Someone', json.dumps(web.public(snap)))
+        self.assertIn('Someone', json.dumps(snap))                          # the board's own copy is left alone
+
+
+class Designs(unittest.TestCase):
+    HERE = os.path.join(ROOT, 'tools', 'mission_control', 'static', 'designs')
+
+    def test_everything_of_the_design_is_there_and_served(self):
+        for name in ('dauntless.js', 'dauntless.css', 'antonio-latin.woff2', 'antonio-OFL.txt'):
+            self.assertIn('/designs/' + name, web.FILES)
+        self.assertEqual(web.FILES['/designs/antonio-latin.woff2'][1], 'font/woff2')
+        for name, _ in web.FILES.values():
+            self.assertTrue(os.path.isfile(os.path.join(web.STATIC, name)), name)
+        with open(os.path.join(self.HERE, 'antonio-latin.woff2'), 'rb') as f:
+            self.assertEqual(f.read(4), b'wOF2')
+
+    def test_every_display_has_its_colours_and_its_key(self):
+        script, style = (flights.read_text(os.path.join(self.HERE, 'dauntless' + end)) for end in ('.js', '.css'))
+        eras = re.findall(r"\['(\w+)', '", script.split('const ERAS = ')[1].split('];')[0])
+        self.assertEqual(eras, ['tng', 'contact', 'nemesis'])
+        names = [set(re.findall(r'(--lc-\w+):', b)) for b in re.findall(r'html\[data-design="dauntless"\](?:\[data-era="\w+"\])? \{(.*?)\n\}', style, re.S)]
+        self.assertEqual(len(names), 3)
+        for more in names[1:]:                      # the first block is what the others are laid over
+            self.assertLessEqual(more, names[0])
+            self.assertLessEqual({'--lc-a', '--lc-t', '--lc-fg', '--lc-dim', '--lc-off'}, more)
+
+    def test_the_captains_log_can_be_read_by_the_page(self):
+        """Written by hand, so what the page relies on is checked here (static/log.js, readLog)."""
+        text = flights.read_text(os.path.join(web.STATIC, 'captains-log.md'))
+        text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+        chapters = re.split(r'(?m)^# ', text)[1:]
+        names, prs = [], []
+        for chapter in chapters:
+            self.assertRegex(chapter.split('\n')[0], r'^[a-z]+ \| [^|]+ \| [^|]+$')
+            names.append(chapter.split(' | ')[0])
+            entries = re.split(r'(?m)^## ', chapter)[1:]
+            self.assertTrue(entries)
+            for e in entries:
+                head, *lines = [x for x in e.split('\n') if x]
+                m = re.fullmatch(r'(?:pr (\d+) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
+                self.assertTrue(m, head)
+                time.strptime(m[3], '%Y-%m-%dT%H:%MZ')
+                (prs if m[1] else names).append(m[1] or m[2])
+                self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
+                self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
+                self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(len(set(prs)), len(prs))
+        self.assertGreater(len(prs), 90)
+
+    def test_every_page_has_a_key(self):
+        views = re.findall(r"\['(\w+)', '", flights.read_text(os.path.join(web.STATIC, 'app.js')).split('const VIEWS = ')[1].split(';')[0])
+        decks = flights.read_text(os.path.join(self.HERE, 'dauntless.js')).split('const DECKS = ')[1].split('\nconst ')[0]
+        self.assertEqual(sorted(views), sorted(re.findall(r"\['([a-z]+)', '", decks)))
+        self.assertLessEqual(set(views), web.OWN)
+
+    def test_the_plain_page_needs_no_design(self):
+        """It has to work without this folder: the one name of the design is asked for only where it is there."""
+        script = flights.read_text(os.path.join(self.HERE, 'dauntless.js'))
+        self.assertRegex(script, r'(?m)^const Dauntless = \(\(\) => \{$')
+        self.assertRegex(script, r'(?m)^\}\)\(\);$')
+        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js', 'log.js'):
+            for line in flights.read_text(os.path.join(web.STATIC, name)).split('\n'):
+                if 'Dauntless' in line:
+                    self.assertIn("typeof Dauntless !== 'undefined'", line, name)
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_a_name_with_markup_in_it_is_shown_as_text(self):
+        """A scene's name is whatever somebody started the server with; the front page and the list of battles show it."""
+        def line(name, start):
+            return next(x for x in flights.read_text(os.path.join(web.STATIC, name)).split('\n') if x.startswith(start))
+        script = '\n'.join([line('app.js', 'const esc = '), line('app.js', 'const det = '), line('designs/dauntless.js', 'const kind = '),
+                            'const evil = \'"><b>x</b>\';', "console.log(kind({scene: evil}) + det(evil, 'sess ' + evil, '', ''));"])
+        said = subprocess.run(['node', '-'], input=script, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        self.assertIn('&lt;b&gt;x', said)
+        self.assertNotIn('<b>', said)
+
+    def test_no_added_view_can_take_a_place_of_the_page(self):
+        text = flights.read_text(web.__file__)
+        self.assertLessEqual(set(re.findall(r"'/api/(\w+)", text)), web.OWN)
+
+    def test_nothing_is_fetched_from_outside(self):
+        for name in os.listdir(self.HERE):
+            if not name.endswith(('.js', '.css')):
+                continue
+            text = flights.read_text(os.path.join(self.HERE, name))
+            self.assertNotRegex(text, r'(?:@import|url\(|src=|href=|fetch\()\s*["\'`]?(?:https?:)?//', name)
+
+    def test_scripts_only_from_here(self):
+        rule = dict(web.HEADERS)['Content-Security-Policy']
+        self.assertIn("script-src 'self';", rule)
+        self.assertNotIn("'unsafe-eval'", rule)
+
 
 class Dolls(unittest.TestCase):
     """Goal, milestone, area, check, run, step: each with its words and its evidence."""
@@ -915,6 +1466,7 @@ class Dolls(unittest.TestCase):
     def test_every_level_has_its_words(self):
         top = self.of.outline()
         self.assertEqual(top['done_when'], {'M5': 'Every mode'})
+        self.assertEqual(top['say'], {})
         self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
         self.assertTrue(top['areas']['Death, scoring and next round'])
         self.assertIn('Not yet tested against the original', top['cells'][0][6])
@@ -951,11 +1503,134 @@ class Dolls(unittest.TestCase):
         self.assertEqual(web.scrub(self.of.check('END-1'))['rules'][0]['remark'], 'n')
         self.assertIsNone(self.of.check('nobody'))
 
+    def test_what_the_recording_could_not_see_is_empty(self):
+        got = evidence.seen_by({'ships': {'a': {'hull': None, 'shields': None, 'gear': None, 'dead': None, 'at': None}}, 'scores': None, 'state': None})
+        self.assertEqual(set(got.values()), {''})
+
     def test_the_plain_sentence_where_there_is_one(self):
         self.assertEqual(self.of.check('END-1')['summary'], '')         # records from before the column
         self.of.data['rows']['END-1']['summary'] = 'Kills score alike.'
         got = self.of.check('END-1')
         self.assertEqual((got['summary'], got['known']), ('Kills score alike.', 'Known. To do: more'))
+
+
+class Public(unittest.TestCase):
+    """The page for everybody: nothing to sign in to, nothing to do, nothing anybody wrote."""
+
+    SNAP = {'now': 5, 'starting': [], 'sources': {'farm': {'label': 'f', 'at': 1, 'error': 'C:\\Users\\x broke'}},
+            'sessions': [{'id': 'long-id', 'name': 'OpenBC a', 'short': 'a', 'stream': 'a', 'alive': True, 'said': 'SECRET', 'now': 'SECRET', 'file': {'waits': ['SECRET']}}],
+            'findings': [{'text': 'SECRET'}], 'decisions': {'open': [{'id': 'D-1', 'since': 'x', 'question': 'SECRET'}], 'off': [], 'answered': [], 'at': 1},
+            'farm': {'machines': [{'name': 'big', 'system': 'SECRET 10', 'waits': 'asked 192.168.7.9, mail a.b@c.org'}]},
+            'flights': {'loose': [{'pid': 77, 'name': 'game.exe'}]},
+            'alarms': [{'kind': 'you', 'key': 'ask:a', 'title': 'a asks', 'detail': 'SECRET', 'since': 0, 'view': 'now'}]}
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.of = public.Everybody(self.dir.name, hosts=['open.example'])
+        self.server = public.Server(('127.0.0.1', 0), self.of)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def ask(self, path, method='GET', host='open.example', who='1'):
+        c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+        self.addCleanup(c.close)
+        c.request(method, path, headers={'Host': host, 'X-Client-Ip': who})
+        r = c.getresponse()
+        return r.status, r.read()
+
+    def send(self, *frames):
+        public.receive(self.dir.name, io.BytesIO(b''.join(json.dumps(f).encode() + b'\n' for f in frames)))
+
+    def test_what_leaves_holds_nothing_anybody_wrote(self):
+        got = public.outside(self.SNAP, [{'kind': 'session', 'text': 'SECRET'}, {'kind': 'code', 'text': 'merged'}])
+        text = json.dumps(got)
+        for word in ('SECRET', 'long-id', '192.168', 'a.b@c', 'Users', '77', 'sign in'):
+            self.assertNotIn(word, text)
+        self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
+        self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
+
+    def test_the_names_in_a_map_are_words_too(self):
+        """Whoever hands work in is a key in some maps, and may have used an address as a name."""
+        snap = copy.deepcopy(self.SNAP)
+        snap['farm']['queued_by'] = {'a.b@c.org': {'x': 1}}
+        snap['builds'] = {'machines': {'a.b@c.org': {'now': []}, 'd.e@f.org': {'now': ['C:\\Users\\x']}, '(an address)': {'now': [7]}, 3: 4, 'C:\\Users\\x\\y': 1}}
+        got = public.outside(snap, [])
+        self.assertNotIn('queued_by', got['farm'])
+        self.assertEqual(got['builds']['machines'], {'(an address) 2': {'now': []}, '(an address) 3': {'now': ['(a path)']}, '(an address)': {'now': [7]}, 3: 4, '(a path)': 1})
+        self.assertNotRegex(json.dumps(got), r'@|Users')
+
+    def test_what_the_board_sent_is_shown_with_its_age(self):
+        self.assertEqual(json.loads(self.ask('/api/state')[1])['heard'], 0)
+        self.send({'kind': 'state', 'body': {'now': 5, 'alarms': [], 'events': [{'text': 'x'}]}},
+                  {'kind': 'evidence', 'body': {'outline': {'goal': 'g'}, 'checks': {'A-1': {'id': 'A-1'}}}},
+                  {'kind': '../out', 'body': {}}, {'kind': 'state', 'body': 'no object'})
+        self.of.made.clear()
+        got = json.loads(self.ask('/api/state')[1])
+        self.assertEqual(got['heard'], 5)
+        self.assertGreater(got['now'], 1e9)
+        self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+        self.assertEqual(json.loads(self.ask('/api/evidence')[1]), {'goal': 'g'})
+        self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1'})
+        self.assertEqual(self.ask('/api/evidence?check=A-1&run=x')[0], 404)
+        self.assertEqual(sorted(os.listdir(self.dir.name)), ['evidence.json', 'state.json'])
+
+    def test_nothing_can_be_done_there(self):
+        for path in ('/api/act', '/api/signin'):
+            self.assertEqual(self.ask(path, 'POST')[0], 501)
+            self.assertEqual(self.ask(path)[0], 404)
+        self.assertEqual(self.ask('/../config.py')[0], 404)
+        self.assertEqual(self.ask('/', host='other.example')[0], 421)
+        self.assertEqual(self.ask('/')[0], 200)
+        self.assertIs(json.loads(self.ask('/api/me')[1])['signed_in'], False)
+
+    def test_a_cache_between_keeps_the_packed_and_the_plain_apart(self):
+        for coding in ('gzip', 'identity'):
+            c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+            self.addCleanup(c.close)
+            c.request('GET', '/app.js', headers={'Host': 'open.example', 'Accept-Encoding': coding})
+            r = c.getresponse()
+            self.assertEqual((r.getheader('Vary'), r.getheader('Content-Encoding', 'identity')), ('Accept-Encoding', coding))
+            r.read()
+
+    def test_who_asks_too_much_waits_and_others_do_not(self):
+        rate = public.Rate(2, 1)
+        self.assertEqual([rate.allows('a', 0), rate.allows('a', 0), rate.allows('a', 0), rate.allows('b', 0), rate.allows('a', 1.5)], [True, True, False, True, True])
+
+    def test_only_flights_of_the_list_are_asked_of_the_store(self):
+        asked = []
+        of = public.Everybody(self.dir.name, 'store.json', ask=lambda *a, **k: asked.append(a) or [])
+        of.own['battles'] = (0, {'runs': [{'run': 'a/try1'}]}, None)
+        self.assertTrue(of.listed('a/try1'))
+        self.server.of = of
+        self.assertEqual(self.ask('/api/battle?run=other')[0], 404)
+        self.assertEqual(asked, [])
+
+    def test_a_store_that_refuses_is_asked_again_and_then_the_last_answer_serves(self):
+        said, self.of.pause = [RuntimeError('no'), {'a': 1}, RuntimeError('no'), RuntimeError('no'), RuntimeError('no'), RuntimeError('no')], 0
+
+        def make():
+            got = said.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        with contextlib.redirect_stdout(io.StringIO()):
+            first = self.of.once('k', 0, make)
+            self.assertEqual(json.loads(gzip.decompress(first)), {'a': 1})
+            self.assertEqual(self.of.once('k', 0, make), first)
+            self.of.made.clear()
+            with self.assertRaises(RuntimeError):
+                self.of.once('k', 0, make)
+
+    def test_the_board_sends_the_tables_once_and_the_state_each_time(self):
+        class Board:
+            history = type('H', (), {'events': staticmethod(lambda n: [])})
+            evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
+            snapshot = staticmethod(lambda: Public.SNAP)
+        sender, state = public.Sender(Board, {'command': []}), {}
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state', 'evidence'])
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
 
 
 if __name__ == '__main__':

@@ -85,6 +85,7 @@ def run(a):
                 again = bool(player.wait(lambda f: f[2] == kind and f[3] == what
                                          and f in player.lines[mark:], a.seconds))
                 after[step] = round(time.time() - left, 1) if again else None
+            again = None not in after.values()      # a step not seen is not passed over
             flew = again
         for game in games:
             game.poll()

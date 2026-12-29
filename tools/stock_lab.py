@@ -34,6 +34,20 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
+# No window minimized, the host's neither: a drawn game that is, does not get on at the
+# main menu (no tick, so no press) and a drawn host does not answer the search for it.
+SHOWN = False
+
+
+def fine_time(fields):
+    """A drawn game that went through the main menu reckons in single precision from
+    then on: the time of its pilot's lines moves in steps of 128 s. Such a line gets
+    the time it was read instead, a fraction of a second late."""
+    try:
+        if float(fields[1]) % 128 == 0:
+            fields[1] = "%.3f" % game_clock.now()
+    except ValueError:
+        pass
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -105,15 +119,28 @@ def start_with_us(command, **how):
     return process, lambda: kernel.CloseHandle(job)
 
 
+def capturing(launcher):
+    """Whether the games are to keep the step trace and the packet log: a file
+    data/capture.on among the programs, which a farm sends on with them, or the
+    two variables."""
+    if launcher and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                                "data", "capture.on")):
+        return True
+    return os.environ.get("OPENBC_PILOT_TRACE") == "1" \
+        or bool(os.environ.get("OPENBC_PACKET_LOG"))
+
+
 class StockGame:
     """One running copy of the game."""
 
-    def __init__(self, folder, options, log, launcher=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.settings = settings or {}  # lines of options.cfg for as long as it runs
+        self.were = {}
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
         self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
@@ -131,7 +158,8 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
-                             minimize=self.role == "dedi" or MINIMIZE)
+                             minimize=not SHOWN and (self.role == "dedi" or MINIMIZE),
+                             behind=SHOWN)
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
@@ -146,7 +174,10 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
-            self.lock.close()
+            try:
+                self.put_back()
+            finally:
+                self.lock.close()
             raise
         return self
 
@@ -174,8 +205,15 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.orders.get("join") and "-Name" in self.options:
+            with open(path, "rb") as f:
+                named = with_player_name(f.read(),
+                                         self.options[self.options.index("-Name") + 1])
+            write_whole(path, named)
+        if self.settings:
+            self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
-        if os.environ.get("OPENBC_PILOT_TRACE") == "1":
+        if capturing(self.launcher):
             self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
@@ -183,7 +221,7 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
-            if environment.get("OPENBC_PACKET_LOG"):
+            if capturing(self.launcher):
                 environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
                                                   cwd=self.folder, env=environment)
@@ -208,19 +246,37 @@ class StockGame:
             self.let_go()
         try:
             self.keep_device()
+            self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
-            if getattr(self, "lock", None):
-                self.lock.close()
-            self.keep_traces()
-            self.log.close()
-            self.track.close()
+            try:
+                self.keep_traces()      # before the folder is another runner's to use
+            finally:
+                if getattr(self, "lock", None):
+                    self.lock.close()
+                self.log.close()
+                self.track.close()
 
     def keep_traces(self):
         """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
         for name, kind in TRACES.items():
             path = os.path.join(self.folder, name)
-            if os.path.exists(path):
-                shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
+            for wait in range(100):     # the game may not have let go of it yet
+                try:
+                    if os.path.exists(path):
+                        os.replace(path, path + ".kept")
+                        shutil.move(path + ".kept", os.path.splitext(self.log.name)[0] + kind)
+                    break
+                except PermissionError:
+                    if wait == 99:
+                        print(f"kept in the game's folder, still held: {path}")
+                        break
+                    time.sleep(0.2)
+
+    def put_back(self):
+        """The lines set for this game, as they were; the rest is the game's to write."""
+        if self.were:
+            set_options(os.path.join(self.folder, "options.cfg"), self.were, self.settings)
+            self.were = {}
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""
@@ -312,6 +368,7 @@ class StockGame:
         if found and min(found) > self.next:
             self.next = min(found)      # more came than the file holds
         while self.next in found:
+            fine_time(found[self.next])
             new.append(found[self.next])
             self.log.write("\t".join(found[self.next]) + "\n")
             self.track_line(found[self.next])
@@ -353,6 +410,51 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      ["-Dedicated", "-Mission", mission]
                      + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
+
+
+def write_whole(path, data):
+    """The file with these bytes, in one step: it is never left cut short."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+    os.replace(path + ".new", path)
+
+
+def with_player_name(options, name):
+    """options.cfg with this player's name. A game joining through the menus takes it from
+    there, not from -Name, and a farm's copy of the game comes without it."""
+    line = b"Player Name-" + name.encode("utf-16-le") + b"\r\n"
+    found = re.search(rb"(?m)^Player Name-[^\n]*\n", options)
+    if found:
+        return options[:found.start()] + line + options[found.end():]
+    head = re.search(rb"(?m)^\[Multiplayer Options\]\r?\n", options)
+    if head:
+        return options[:head.end()] + line + options[head.end():]
+    return options + b"[Multiplayer Options]\r\n" + line
+
+
+def set_options(path, settings, wrote=None):
+    """Set lines of a game's options file, each named by what it begins with, and say what
+    they held. Every line has to be there once; else the file is left as it was.
+    With wrote, what was set before: a line still holding exactly that is replaced as a
+    whole, even where a byte of it is that of a line's end."""
+    with open(path, "rb") as f:
+        data = f.read()
+    were = {}
+    for start, value in settings.items():
+        line = rb"(?m)^(" + re.escape(start) + rb")([^\r\n]*)"
+        found = re.findall(line, data)
+        if len(found) != 1:
+            raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
+        were[start] = found[0][1]
+        if wrote and start in wrote:
+            exact = rb"(?m)^(" + re.escape(start) + rb")" + re.escape(wrote[start]) \
+                    + rb"(?=\r\n|\n|\Z)"
+            if len(re.findall(exact, data)) == 1:
+                data = re.sub(exact, lambda m, value=value: m.group(1) + value, data)
+                continue
+        data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
+    write_whole(path, data)
+    return were
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",

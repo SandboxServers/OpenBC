@@ -1,6 +1,7 @@
 {
   "name": "KessokHeavy",
   "species_id": 13,
+  "data_checksum": 12715,
   "faction": "Kessok",
   "hull_hp": 18000.0,
   "radius": 6.1742,

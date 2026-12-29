@@ -18,7 +18,16 @@ def load(path):
         sys.path.append(folder)                     # last, so that it hides nothing of ours
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    was = sys.modules.get(name)
+    sys.modules[name] = module                      # dataclasses look their module up while it runs
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        if was is None:
+            del sys.modules[name]
+        else:
+            sys.modules[name] = was
+        raise
     known = module.ID
     if not re.fullmatch(r'[a-z][a-z0-9_]{1,20}', known):
         raise ValueError(f'ID {known!r}: small letters and digits only')
@@ -37,6 +46,8 @@ def load(path):
 
 def find(config, taken=()):
     """All of them; one that cannot be loaded is said in the log and left out."""
+    if getattr(config, 'telemetry', None):          # a view that asks the store itself finds the login here
+        os.environ.setdefault('OPENBC_TELEMETRY_STORE', config.telemetry)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     paths = list(config.views) + [os.path.join(here, d, 'view.py') for d in sorted(os.listdir(here))]
     out = {}

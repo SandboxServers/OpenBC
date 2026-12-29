@@ -14,7 +14,8 @@ SHARED = 'shared'
 
 # Files whose every function is in these areas, unless FUNCTIONS names the function.
 FILES = {
-    'src/bot/*': [NOTHING],
+    'src/bot/replay.c': [NOTHING],              # openbc-replay, another program
+    'src/bot/*': ['bot'],                       # judged only for results flown with a bot in it
     'src/client/*': [NOTHING],
     'src/toml/*': [NOTHING],
     'src/shared/telemetry/*': [NOTHING],        # off unless asked for; that off does nothing
@@ -199,16 +200,10 @@ GROUPS = {
 }
 
 
-BOT = re.compile(r'load_tube|reload_tubes|fire_phasers|tube_bears|fire_torpedo|cannon_reaches|fire_pulses|bot_ship_fire|'
-                 r'identify|shows')
-
-
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
     of_file = next((a for p, a in FILES.items() if fnmatch.fnmatch(path, p)), None)
-    if path.startswith('src/bot/'):     # the bot's seat: judged only for results flown with a bot in it
-        return ['bot'] if BOT.fullmatch(name) else [NOTHING]
-    if of_file == [NOTHING]:
+    if of_file in ([NOTHING], ['bot']):
         return of_file
     for pattern, areas in FUNCTIONS:
         if pattern.fullmatch(name):

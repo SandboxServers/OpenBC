@@ -1,7 +1,6 @@
 #include "test_util.h"
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
-#include "shared/telemetry/lz4/lz4.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +14,24 @@
 #define FILE_OUT "telemetry_test.jsonl"
 
 static char g_text[4 * 1024 * 1024];
+
+static void pause_ms(int ms)
+{
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    usleep((useconds_t)ms * 1000u);
+#endif
+}
+
+static void set_env(const char *name, const char *value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
 
 static const char *read_out(void)
 {
@@ -130,49 +147,139 @@ TEST(the_heartbeat_is_a_whole_row)
 }
 
 /* Nothing takes them: however the stop ends, every row told is counted as lost. */
-/* A sink that ends in .lz4 is written as LZ4 frames; LZ4's own reader gets the rows back. */
-TEST(a_packed_file_unpacks_to_the_rows)
+/* A sink that ends in .zst is written as zstd frames (RFC 8878): whole ones, smaller than
+ * what they hold. The rows themselves are not unpacked here: only zstd's compressor is in
+ * the tree. */
+TEST(a_packed_file_is_whole_zstd_frames)
 {
-    const bc_tel_config_t c = { .sink = "file:telemetry_packed.jsonl.lz4", .run = "r" };
+    const bc_tel_config_t c = { .sink = "file:telemetry_packed.jsonl.zst", .run = "r" };
     static u8 packed[256 * 1024];
-    static char rows[1024 * 1024];
-    remove("telemetry_packed.jsonl.lz4");
+    remove("telemetry_packed.jsonl.zst");
     ASSERT(bc_tel_start(&c));
     for (int i = 0; i < 2000; i++) TEL("packed", -1, TEL_N("i", i));
     bc_tel_stop(3000);
-    FILE *f = fopen("telemetry_packed.jsonl.lz4", "rb");
+    FILE *f = fopen("telemetry_packed.jsonl.zst", "rb");
     ASSERT(f != NULL);
     const size_t len = fread(packed, 1, sizeof(packed), f);
     fclose(f);
-    remove("telemetry_packed.jsonl.lz4");
+    remove("telemetry_packed.jsonl.zst");
     ASSERT(len > 0 && len < sizeof(packed));
 
-    size_t at = 0, got = 0;
-    while (at + 7 <= len) {
-        ASSERT(memcmp(packed + at, "\x04\x22\x4D\x18\x60\x70\x73", 7) == 0);
-        at += 7;
+    size_t at = 0;
+    u64 held = 0;
+    while (at + 6 <= len) {
+        ASSERT(memcmp(packed + at, "\x28\xB5\x2F\xFD", 4) == 0);
+        const u8 flags = packed[at + 4];
+        const int single = flags >> 5 & 1, dict = flags & 3, size = flags >> 6;
+        const int width = size == 0 ? single : 1 << size;
+        at += 5u + (single ? 0u : 1u) + (dict == 3 ? 4u : (size_t)dict);
+        u64 content = 0;
+        for (int i = 0; i < width; i++) content |= (u64)packed[at + (size_t)i] << (8 * i);
+        held += content + (width == 2 ? 256u : 0u);
+        at += (size_t)width;
         for (;;) {
-            u32 n = 0;
-            ASSERT(at + 4 <= len);
-            for (int i = 0; i < 4; i++) n |= (u32)packed[at + (size_t)i] << (8 * i);
-            at += 4;
-            if (!n) break;
-            const u32 size = n & 0x7FFFFFFFu;
-            ASSERT(at + size <= len);
-            int made = (int)size;
-            if (n >> 31) memcpy(rows + got, packed + at, size);
-            else made = LZ4_decompress_safe((const char *)packed + at, rows + got,
-                                            (int)size, (int)(sizeof(rows) - 1 - got));
-            ASSERT(made > 0);
-            got += (size_t)made;
-            at += size;
+            ASSERT(at + 3 <= len);
+            const u32 block = (u32)packed[at] | (u32)packed[at + 1] << 8 |
+                              (u32)packed[at + 2] << 16;
+            at += 3u + ((block >> 1 & 3) == 1 ? 1u : block >> 3);
+            if (block & 1) break;
         }
+        if (flags & 4) at += 4;
     }
     ASSERT_EQ_INT((int)at, (int)len);
-    rows[got] = '\0';
-    ASSERT(got > 3 * len);                      /* it did pack */
-    ASSERT(strstr(rows, "\"i\":1999") != NULL);
-    ASSERT(strstr(rows, "\"event\":\"telemetry.end\"") != NULL);
+    ASSERT(held > 3 * (u64)len);                /* it did pack */
+}
+
+/* A disk with less room than is to be left gets nothing: the program goes on. */
+TEST(a_full_disk_stops_the_file)
+{
+    const bc_tel_config_t c = { .sink = "file:telemetry_full.jsonl", .run = "r" };
+    remove("telemetry_full.jsonl");
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "4000000000");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "0");
+    FILE *f = fopen("telemetry_full.jsonl", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT(fgetc(f), EOF);
+    fclose(f);
+    remove("telemetry_full.jsonl");
+}
+
+/* A store that does not answer: the rows go to the file named for that, none are lost. */
+TEST(a_silent_store_fills_the_spool)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "spooled" };
+    remove("telemetry_spool.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_spool.jsonl.zst");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(20000);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    FILE *f = fopen("telemetry_spool.jsonl.zst", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT(fgetc(f), 0x28);
+    ASSERT_EQ_INT(fgetc(f), 0xB5);
+    fclose(f);
+    remove("telemetry_spool.jsonl.zst");
+}
+
+/* A store that refuses for longer than it rests between tries, while rows keep coming:
+ * the ring does not fill, and every row is handed on, none dropped. */
+TEST(a_long_silent_store_loses_no_row)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "long" };
+    remove("telemetry_long.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_long.jsonl.zst");
+    ASSERT(bc_tel_start(&c));
+    for (int i = 0; i < 700; i++) {             /* 20,000 rows a second for 7 s and more */
+        for (int j = 0; j < 200; j++) TEL("row", -1, TEL_N("i", j));
+        pause_ms(10);
+    }
+    bc_tel_stop(30000);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    ASSERT_EQ_INT((int)bc_tel_dropped(), 0);
+    remove("telemetry_long.jsonl.zst");
+}
+
+static bool logged(const char *path, const char *what)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    const size_t n = fread(g_text, 1, sizeof(g_text) - 1, f);
+    fclose(f);
+    g_text[n] = '\0';
+    return strstr(g_text, what) != NULL;
+}
+
+/* The sending thread writes no log line: what it has to say waits for the telling thread. */
+TEST(the_sender_speaks_through_the_telling_thread)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "said" };
+    remove("telemetry_said.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_said.jsonl.zst");
+    bc_log_init(LOG_WARN, "telemetry_said.log");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bool spooled = false;
+    for (int i = 0; i < 3000 && !spooled; i++) {
+        pause_ms(10);
+        FILE *f = fopen("telemetry_said.jsonl.zst", "rb");
+        spooled = f && fgetc(f) == 0x28;
+        if (f) fclose(f);
+    }
+    ASSERT(spooled);
+    pause_ms(100);                              /* long after the sender had it to say */
+    ASSERT(!logged("telemetry_said.log", "does not answer"));
+    TEL("two", -1, TEL_N("x", 2));
+    ASSERT(logged("telemetry_said.log", "does not answer"));
+    bc_tel_stop(20000);
+    bc_log_shutdown();
+    bc_log_init(LOG_QUIET, NULL);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    remove("telemetry_said.jsonl.zst");
+    remove("telemetry_said.log");
 }
 
 TEST(a_password_stays_on_this_machine)
@@ -249,7 +356,11 @@ TEST_MAIN_BEGIN()
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
-    RUN(a_packed_file_unpacks_to_the_rows);
+    RUN(a_packed_file_is_whole_zstd_frames);
+    RUN(a_full_disk_stops_the_file);
+    RUN(a_silent_store_fills_the_spool);
+    RUN(a_long_silent_store_loses_no_row);
+    RUN(the_sender_speaks_through_the_telling_thread);
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);

@@ -42,7 +42,7 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
 
 PILOT = "tools/stock_pilot/Local.py"
 # The pilot the references were flown with (run.json's "pilot"): it changes when they do.
-REFERENCE_PILOT = "2b178159d35f"
+REFERENCE_PILOT = "d4bc5c6c4127"
 
 
 def discard(path):
@@ -55,6 +55,27 @@ def discard(path):
 
 # Besides jobs and cancellations, the inbox takes these: see order_*.
 ORDERS = (".pause", ".priority", ".again")
+
+
+SLOW_AGAIN = 2      # times a run is flown again that the machine was too slow for
+BROKEN = 3          # polls failed in a row, by any machine, that are an alarm
+QUIET = 300         # seconds without one poll answered while work waits, also one
+DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
+PICTURES = 55       # a drawn game below this in its middle second did not keep up:
+                    # good originals show 59 and more, runs that failed mostly under 40
+
+
+def too_slow(job, about):
+    """Why the machine was too slow for this run, None if it kept up or does not say."""
+    if job["runner"] != "scene" or not isinstance(about, dict):
+        return None
+    if job["speed"] != 1:
+        return "machine too slow: did not keep up with the speed" \
+            if about.get("kept up") is False else None
+    pictures = about.get("pictures") if job["draw"] else None
+    low = [f"{game} {n}" for game, n in (pictures or {}).items()
+           if game != "server" and isinstance(n, (int, float)) and n < PICTURES]
+    return f"machine too slow: pictures a second {', '.join(sorted(low))}" if low else None
 
 
 class Farm(lane.SchedulerLane):
@@ -70,12 +91,14 @@ class Farm(lane.SchedulerLane):
             os.makedirs(self.path(name), exist_ok=True)
         self.started = time.time()
         self.records, self.paged = threading.Lock(), 0
+        self.answered, self.broken, self.fault, self.alarm = time.time(), 0, "", ""
         self.queue = wire.read_json(self.path("queue.json"), {})
         for record in self.queue.values():      # we were away, not they: a whole lease anew
             if record["state"] == "leased":
                 record["heard"] = time.time()
         for record in self.queue.values():      # from before these were asked
-            for key, value in (("draw", False), ("tap", False), ("link", {})):
+            for key, value in (("draw", False), ("tap", False), ("link", {}),
+                               ("runner", "scene")):
                 record["job"].setdefault(key, value)
         self.machines = wire.read_json(self.path("machines.json"), {})
         for machine in self.machines.values():  # paired before newcomers were marked
@@ -173,6 +196,63 @@ class Farm(lane.SchedulerLane):
                 self.log(f"set aside {name}: {error!r}")
                 os.replace(path, path + ".bad")
             self.save_queue()
+        try:        # a fault in this rule must never stop the hand-out
+            if self.drawing_rule():     # the list grows while the scheduler runs
+                self.save_queue()
+        except Exception as error:
+            self.log(f"ALARM: the drawing rule failed: {error!r}")
+
+    def proven(self):
+        """The scenes shown to come out the same undrawn; None if nobody said where the
+        list is (farm.py lists)."""
+        shared = wire.read_json(self.path("lists.json"))
+        if not shared:
+            return None
+        try:
+            with open(os.path.join(shared, "undrawn-scenes"), encoding="utf-8") as f:
+                return {x.split()[0] for x in f if x.split()}
+        except OSError:
+            return None
+
+    def drawing_rule(self):
+        """Undrawn is the rule. A scene on the list is not drawn for a job that does not
+        say why it must be. One not on it is drawn DRAWN times for the same scene, server,
+        tools and, of ours, programs; what else asks to be drawn waits, undrawn, until
+        the scene is on the list. Whether anything changed."""
+        listed = self.proven()
+        if listed is None:
+            return False
+
+        def key(job):
+            return (job["scene"], job["mark"], job["server"], job["tools"],
+                    job["programs"] if job["server"] == "ours" else "")
+
+        used, waiting, changed = {}, [], False
+        for order, record in enumerate(self.queue.values()):
+            job = record["job"]
+            if job["runner"] != "scene" or record.get("drawn why") \
+                    or not (job["draw"] or record.get("held")):
+                continue
+            if record["state"] in ("leased", "done") and job["draw"]:
+                used[key(job)] = used.get(key(job), 0) + 1
+            elif record["state"] == "queued":
+                waiting.append(((-record.get("priority", 0), order), record))
+        for _, record in sorted(waiting, key=lambda x: x[0]):
+            job = record["job"]
+            if job["scene"] in listed:
+                draw, held = False, False
+                record["pin"] = None        # it was kept where the screen is
+            else:
+                used[key(job)] = used.get(key(job), 0) + 1
+                draw = used[key(job)] <= DRAWN
+                held = not draw
+            if (job["draw"], bool(record.get("held"))) != (draw, held):
+                record["job"] = {**job, "draw": draw}
+                record["held"] = held
+                record["note"] = f"waits: {job['scene']} is not proven undrawn, and has " \
+                    f"its {DRAWN} drawn flights" if held else ""
+                changed = True
+        return changed
 
     def pilot_of(self, mark):
         """The mark of the pilot a tools bundle holds, as a recording names it; None if it
@@ -356,20 +436,74 @@ class Farm(lane.SchedulerLane):
         for r in self.queue.values():
             if r["state"] == "leased":
                 flying[r.get("owner")] = flying.get(r.get("owner"), 0) + 1
-        best = None
+        wanted = []
         for order, (ident, record) in enumerate(self.queue.items()):
-            if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
+            if ident in has or record["state"] != "queued" or record.get("held") or record.get("pin") not in (None, worker) \
                     or wire.kind_of(record["job"]) not in kinds \
                     or (record.get("third") and not self.machines.get(worker, {}).get("third")) \
+                    or (record["job"]["runner"] == "check"
+                        and not self.machines.get(worker, {}).get("checks")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
                     or (record.get("grouped") not in (None, worker)
                         and self.alive(record["grouped"], now)):
                 continue
             key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
-            if best is None or key < best[0]:
-                best = (key, record)
-        return best and best[1]
+            wanted.append((key, record))
+        for _, record in sorted(wanted, key=lambda x: x[0]):
+            room, hold = self.room(worker, record["job"])
+            if room:
+                return record
+            if hold:        # nothing less urgent takes its place, or it never gets one
+                break
+        return None
+
+    def room(self, worker, job):
+        """(whether job may start here now, whether the machine waits for it). beside.json:
+        {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
+        a drawn one, and beside one of a scene, as that machine has shown it can."""
+        def one_port(mark):     # its master server, or the LAN search, has one a machine
+            return "join" if mark.startswith("join ") else \
+                mark if mark == "host defaults" else None
+        if job["runner"] == "check" and one_port(job["mark"]) and any(
+                r["state"] == "leased" and r["worker"] == worker
+                and one_port(r["job"]["mark"]) == one_port(job["mark"])
+                for r in self.queue.values()):
+            return False, False
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker)
+        if not limits:
+            return True, False
+        flying = [r["job"] for r in self.queue.values()
+                  if r["state"] == "leased" and r["worker"] == worker]
+        scenes = limits.get("scenes", {})
+        most = [scenes[j["scene"]] for j in [job, *flying] if j["scene"] in scenes]
+        if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
+            most.append(limits["drawn"])
+        return not most or len(flying) <= min(most), job["draw"] or job["scene"] in scenes
+
+    def watch(self, now=None):
+        """Nothing is handed out and nobody is told: say so, in ALARM.txt (there only
+        while it holds), in the log, and on status.json and the fleet page."""
+        now = now or time.time()
+        why = ""
+        if self.broken >= BROKEN:
+            why = f"the last {self.broken} polls failed: {self.fault}"
+        elif now - self.answered > QUIET \
+                and any(r["state"] == "queued" for r in self.queue.values()):
+            why = f"no machine's poll answered for {int(now - self.answered)} s, " \
+                "with work waiting"
+        path = self.path("ALARM.txt")
+        if why:
+            if not self.alarm:
+                self.log(f"ALARM: {why}")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(why + "\n")
+        else:
+            if self.alarm:
+                self.log("alarm over: polls are answered")
+            if os.path.exists(path):
+                os.remove(path)
+        self.alarm = why
 
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
@@ -379,6 +513,7 @@ class Farm(lane.SchedulerLane):
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
             machine["third"] = said.get("third") is True     # it can seat a third client
+            machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             # What it flies and what it has flown and not yet handed over.
             running = [str(x) for x in said.get("running", [])][:1000]
@@ -522,6 +657,9 @@ class Farm(lane.SchedulerLane):
                     shutil.copyfileobj(packed, f)
         run = os.path.join(folder, "run.json")
         about = wire.read_json(run)
+        slow = too_slow(record["job"], about)
+        if slow:        # no grader takes it, and done() hands the job in again
+            about["spoiled"] = slow
         session = os.path.join(folder, "session.json")
         if lane.is_campaign(record) and isinstance(wire.read_json(session), dict):
             wire.write_json(session, {**wire.read_json(session), "machine": worker,
@@ -539,6 +677,7 @@ class Farm(lane.SchedulerLane):
             wire.write_json(run, about)
         with self.lock:
             record.setdefault("folders", []).append(folder)
+            record["slow"] = slow       # of the last try, which is the job's answer
             self.save_queue()
         return {"folder": os.path.basename(folder)}
 
@@ -554,9 +693,30 @@ class Farm(lane.SchedulerLane):
                 return {}
             record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
+            if record.get("slow"):
+                record["note"] = record["slow"]
+                self.again_slow(ident, record)
             self.save_queue()
         self.log(f"{ident} on {worker}: {record['state']}, rc={rc} {record['note']}")
         return {}
+
+    def again_slow(self, ident, record):
+        """The same job once more, the machine having been too slow for it: SLOW_AGAIN
+        times at most."""
+        times = record.get("slow again", 0) + 1
+        if times > SLOW_AGAIN:
+            return
+        base = record.get("slow of", ident)
+        new = f"{base}-s{times}"
+        if new in self.queue or not wire.NAME.fullmatch(new):
+            return
+        kept = {k: v for k, v in record.items() if k not in
+                ("worker", "heard", "started", "ended", "had", "folders", "slow", "grouped")}
+        self.queue[new] = {**kept, "job": {**record["job"], "id": new},
+                           "name": f"{record['name']}-slow{times}", "state": "queued",
+                           "rc": None, "note": "", "lost": 0, "slow again": times,
+                           "slow of": base, "submitted": int(time.time())}
+        self.log(f"{ident}: too slow there, handed in again as {new}")
 
     def tick(self):
         """What is done every few seconds, whether a worker asks or not."""
@@ -590,7 +750,7 @@ class Farm(lane.SchedulerLane):
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")
                 or now - (j["ended"] or now) < 86400]
-        return {"written": now, "machines": said, "jobs": jobs}
+        return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm}
 
     def save_queue(self):
         wire.write_json(self.path("queue.json"), self.queue)
@@ -742,7 +902,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if words[1] == "telemetry":
             return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":
-            return wire.canonical(farm.poll(worker, json.loads(data)))
+            try:
+                out = wire.canonical(farm.poll(worker, json.loads(data)))
+            except Exception as error:
+                farm.broken, farm.fault = farm.broken + 1, f"{worker}: {error!r}"
+                raise
+            farm.broken, farm.answered = 0, time.time()
+            return out
         if words[1] != "done":
             return None
         out = farm.done(worker, words[2], json.loads(data))
@@ -787,6 +953,10 @@ def serve(folder, address, port):
                     farm.fleet_page()
                 except Exception as error:  # nothing handed in is a reason to stop
                     log(f"will try again: {error!r}")
+                try:
+                    farm.watch()        # apart: the fault may be in the tick
+                except Exception as error:
+                    log(f"ALARM: the watch itself failed: {error!r}")
                 time.sleep(2)
         except KeyboardInterrupt:
             pass

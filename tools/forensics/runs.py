@@ -73,13 +73,18 @@ def describe(folder):
 
 
 def stamp(folder):
-    out = []
-    for name in ("run.json", "steps.json"):
-        try:
-            out.append(os.stat(os.path.join(folder, name)).st_mtime_ns)
-        except OSError:
-            out.append(0)
-    return out
+    """Every file of a run the grader reads, and when each was last written."""
+    try:
+        with os.scandir(folder) as files:
+            return sorted([f.name, f.stat().st_mtime_ns] for f in files
+                          if f.name in ("run.json", "steps.json")
+                          or f.name.endswith((".log", ".tsv")))
+    except OSError:
+        return []
+
+
+# What the grader reads besides a run: a change to any of these is another judge.
+RULES = (scenes.FILE, grader.KNOWN_DIFFERENCES, grader.LIMITS)
 
 
 def short(path):
@@ -96,8 +101,8 @@ def index(root, cache=None, also=()):
     """describe() of every run, read again only when its records changed."""
     kept = read_json(cache) if cache else None
     kept, out = kept or {}, {}
-    judge = os.path.getmtime(grader.__file__), os.path.getmtime(scenes.FILE)
-    if kept.get("judge") != list(judge):
+    judge = [os.path.getmtime(path) for path in (grader.__file__, *RULES)]
+    if kept.get("judge") != judge:
         kept = {}
     old = kept.get("runs", {})
     for folder in find(root, also):

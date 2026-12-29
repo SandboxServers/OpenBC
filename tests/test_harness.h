@@ -148,6 +148,10 @@ static const char *g_test_server_mission = NULL;
 /* More arguments for the next servers, up to the first NULL. */
 static const char *g_test_server_args[8];
 
+/* The next servers open the LAN query socket. They do not by default: tests run
+ * side by side, and there is one port 6500 on a machine. */
+static bool g_test_server_lan = false;
+
 /* Start server with manifest for real checksum validation. */
 static bool test_server_start(bc_test_server_t *srv, u16 port,
                                const char *manifest_path)
@@ -160,8 +164,9 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u%s.log"
-             " --no-master --bind 127.0.0.1 -p %u%s%s",
+             " --no-master --bind 127.0.0.1 -p %u%s%s%s",
              manifest_path, port, test_part_tag(), port,
+             g_test_server_lan ? "" : " --no-lan",
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
     for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
@@ -199,6 +204,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
         const char *args[24] = { "build/openbc-server", "-vv", "--log-file", arg_logfile,
                                  "--no-master", "--bind", "127.0.0.1", "-p", arg_port };
         int n = 9;
+        if (!g_test_server_lan) args[n++] = "--no-lan";
         if (manifest_path) {
             args[n++] = "--manifest";
             args[n++] = manifest_path;
@@ -232,7 +238,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_addr_t from;
 
     bool ready = false;
-    for (int attempt = 0; attempt < 80; attempt++) {
+    for (int attempt = 0; attempt < 300; attempt++) {
         bc_socket_send(&probe, &srv_addr, query, sizeof(query) - 1);
 #ifdef _WIN32
         Sleep(100);
@@ -245,7 +251,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_socket_close(&probe);
 
     if (!ready) {
-        fprintf(stderr, "  HARNESS: server didn't respond to probe in 8s\n");
+        fprintf(stderr, "  HARNESS: server didn't respond to probe in 30s\n");
         test_server_stop(srv);
         return false;
     }
@@ -302,8 +308,8 @@ typedef struct {
     int          seen_count; /* Total recorded; ring index is count % window */
     int          dup_count;  /* Retransmitted reliables ignored */
     /* Players the server has introduced, by wire slot (type 0x00 messages) */
-    char         known[16][32];
-    char         first_known[16][32];    /* the name it was first told */
+    char         known[16][34];
+    char         first_known[16][34];    /* the name it was first told */
     int          introductions[16];
     int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
@@ -312,7 +318,7 @@ typedef struct {
     int          strangers;  /* 0x17 joins naming a player not yet introduced */
     bool         skip_game_acks, skip_identity_acks;
     int          boot_reason;      /* sent away: the reason, else 0 */
-    char         name[32];
+    char         name[34];
     u8           recv_buf[2048];
     int          recv_len;
     bool         connected;
@@ -342,7 +348,13 @@ static void tc_keep_line_alive(bc_test_client_t *c)
     tc_send_raw(c, pkt, (int)sizeof(pkt));
 }
 
-/* Internal: receive and decrypt a packet. Returns length, 0 if none. */
+/* How long a step of joining may take. A join that works returns as soon as the server
+ * answers; this only bounds one that does not, on a machine with more to run than
+ * processors to run it. */
+#define TC_HANDSHAKE_MS 10000
+
+/* Internal: receive and decrypt a packet from the server. Returns length, 0 if none.
+ * What others send to this port is not for this client. */
 static int tc_recv_raw(bc_test_client_t *c, int timeout_ms)
 {
     u32 start = bc_ms_now();
@@ -351,6 +363,8 @@ static int tc_recv_raw(bc_test_client_t *c, int timeout_ms)
     tc_keep_line_alive(c);
     while ((int)(bc_ms_now() - start) < timeout_ms) {
         int got = bc_socket_recv(&c->sock, &from, c->recv_buf, sizeof(c->recv_buf));
+        if (got > 0 && (from.ip != c->server_addr.ip || from.port != c->server_addr.port))
+            continue;
         if (got > 0) {
             alby_cipher_decrypt(c->recv_buf, (size_t)got);
             c->recv_len = got;
@@ -388,10 +402,10 @@ static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
     int n = 0;
     if (len < 10 || p[3] >= 16) return;
     c->introductions[p[3]]++;
-    for (int i = 8; i + 1 < len && p[i] != 0 && n < 31; i += 2)
+    for (int i = 8; i + 1 < len && p[i] != 0 && n < 33; i += 2)
         c->known[p[3]][n++] = (char)p[i];
     c->known[p[3]][n] = '\0';
-    if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 32);
+    if (c->introductions[p[3]] == 1) memcpy(c->first_known[p[3]], c->known[p[3]], 34);
 }
 
 /* Internal: record an incoming reliable seq. Returns false if already seen. */
@@ -508,6 +522,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                                          tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
+    c->sock.fd = -1;            /* 0 would be somebody else's to close */
     c->on_msg = on_msg;
     c->on_msg_ctx = ctx;
     c->slot = slot;
@@ -529,7 +544,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     tc_send_raw(c, pkt, len);
 
     /* 2. Wait for ConnectAck + ChecksumReq round 0 (batched in one packet) */
-    if (tc_recv_raw(c, 2000) <= 0) {
+    if (tc_recv_raw(c, TC_HANDSHAKE_MS) <= 0) {
         fprintf(stderr, "  CLIENT %s: no ConnectAck\n", name);
         return false;
     }
@@ -569,7 +584,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
             msg = NULL;
             int dbg_pkts = 0, dbg_parse_fail = 0, dbg_no_reliable = 0;
             u32 round_start = bc_ms_now();
-            while ((int)(bc_ms_now() - round_start) < 2000) {
+            while ((int)(bc_ms_now() - round_start) < TC_HANDSHAKE_MS) {
                 int got = tc_recv_raw(c, 200);
                 if (got <= 0) continue;
                 dbg_pkts++;
@@ -615,6 +630,10 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
             if (!bc_client_parse_checksum_request(msg->payload, msg->payload_len, &req)) {
                 fprintf(stderr, "  CLIENT %s: failed to parse checksum request round %d\n",
                         name, round);
+                fprintf(stderr, "    message of %d bytes:", msg->payload_len);
+                for (int z = 0; z < msg->payload_len; z++)
+                    fprintf(stderr, " %02X", msg->payload[z]);
+                fprintf(stderr, "\n");
                 return false;
             }
 
@@ -691,7 +710,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
     /* 7. Wait for MissionInit (0x35) response */
     bool got_mission = false;
     u32 mi_start = bc_ms_now();
-    while ((int)(bc_ms_now() - mi_start) < 2000) {
+    while ((int)(bc_ms_now() - mi_start) < TC_HANDSHAKE_MS) {
         if (tc_recv_raw(c, 200) <= 0) continue;
 
         bc_packet_t parsed;

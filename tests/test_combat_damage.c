@@ -500,13 +500,14 @@ TEST(the_last_blow_counts_whole)
     ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
 }
 
-/* Through a weak shield, a torpedo still has its second hit at the hull; a beam not. */
+/* Through a weak shield, a torpedo that reaches the hull a step later still has its
+ * second hit there; one that reaches it in the same step has not, and a beam never. */
 TEST(damage_left_over_behind_a_shield)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
     int sensors = part_named(cls, "Sensor Array");
     bc_vec3_t aim = cls->subsystems[sensors].position;
-    for (int torpedo = 0; torpedo < 2; torpedo++) {
+    for (int torpedo = 0; torpedo < 3; torpedo++) {    /* beam, torpedo, one in two steps */
         bc_ship_state_t ship;
         bc_hits_t hits;
         bare_galaxy(&ship, cls);
@@ -514,10 +515,25 @@ TEST(damage_left_over_behind_a_shield)
         ship.subsystem_hp[sensors] = 30.0f;
         bc_shot_t shot = { { aim.x, aim.y, -60.0f }, { aim.x, aim.y, 10.0f },
                            1000.0f, 0.6f, torpedo != 0, false };
+        if (torpedo == 2) {
+            /* The step ends between the bubble and the hull */
+            bc_vec3_t at;
+            ASSERT(bc_shield_trace(cls, shot.from, shot.to, &at) >= 0);
+            shot.to = (bc_vec3_t){ at.x, at.y, at.z + 0.01f };
+            ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+            ASSERT(hits.shields == 1000.0f && hits.hull == 0.0f);
+            ASSERT(fabsf(hits.flies_on - 360.0f) < 0.5f);
+            ASSERT(ship.subsystem_hp[sensors] == 30.0f);
+            shot.from = shot.to;
+            shot.to = (bc_vec3_t){ aim.x, aim.y, 10.0f };
+            shot.damage_radius *= hits.flies_on / shot.damage;
+            shot.damage = hits.flies_on;
+        }
         ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
-        ASSERT(hits.shields == 1000.0f && ship.subsystem_hp[sensors] == 0.0f);
-        printf("    %s: hull %.0f\n", torpedo ? "torpedo" : "beam", hits.hull);
-        ASSERT(fabsf(hits.hull - (torpedo ? 360.0f + 330.0f : 360.0f)) < 0.5f);
+        ASSERT(torpedo == 2 || hits.shields == 1000.0f);
+        ASSERT(ship.subsystem_hp[sensors] == 0.0f);
+        printf("    %d: hull %.0f\n", torpedo, hits.hull);
+        ASSERT(fabsf(hits.hull - (torpedo == 2 ? 360.0f + 330.0f : 360.0f)) < 0.5f);
     }
 }
 
@@ -576,6 +592,20 @@ TEST(past_the_first_bank_a_release_goes_through_the_shields)
             ASSERT(hits.at.z < aim.z - 0.5f);     /* the shot comes from below */
             ASSERT(ship.subsystem_hp[core] == cls->subsystems[core].max_condition);
         }
+    }
+    /* It ends where the beam does: on the hull, if the facing is down or the beam
+     * starts inside the bubble, though the bubble's far side lies further on. */
+    bc_vec3_t core = cls->subsystems[part_named(cls, "Warp Core")].position, hull_at;
+    bc_vec3_t from = { core.x, core.y, -60.0f }, to = { core.x, core.y, 10.0f };
+    ASSERT(bc_hull_trace(cls, from, to, &hull_at));
+    for (int inside = 0; inside < 2; inside++) {
+        bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+        bc_shot_t shot = { from, to, 100.0f, 0.15f, false, true };
+        if (inside) shot.from.z = hull_at.z - 0.2f;
+        else ship.shield_hp[bc_shield_side((bc_vec3_t){ 0.0f, 0.0f, -1.0f })] = 0.0f;
+        ASSERT(!inside || bc_shield_encloses(cls, shot.from));
+        ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
+        ASSERT(hits.facing < 0 && bc_vec3_dist(hits.at, hull_at) < 0.01f);
     }
 }
 
