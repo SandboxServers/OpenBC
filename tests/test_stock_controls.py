@@ -293,6 +293,15 @@ def test_capture():
     assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
 
 
+def test_fine_time():
+    """A pilot's time that only moves in steps of 128 s is replaced, a fine one kept."""
+    fine = stock_controls.stock_lab.fine_time
+    coarse, good = ["1", "1798531968.000", "state"], ["2", "1798531968.001", "state"]
+    fine(coarse)
+    fine(good)
+    assert coarse[1] != "1798531968.000" and good[1] == "1798531968.001"
+
+
 def test_player_name():
     """A menu join takes the name from options.cfg: it has to be there, and be ours."""
     name = stock_controls.stock_lab.with_player_name
@@ -1147,6 +1156,7 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_fine_time()
     test_names()
     test_confirm_readings()
     results.append(True)
