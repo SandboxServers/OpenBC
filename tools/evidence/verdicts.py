@@ -13,10 +13,11 @@ import subprocess
 
 import areas
 import history
+import renew
 import scenes
 
 FOLDER = 'docs/validation/'
-ORDER = ['holds', 'ground', 'unknown', 'old']
+ORDER = ['holds', 'ground', 'unknown', 'old', 'differs']
 CLOSING = ('Matched', 'Different', 'Deviation')
 PAIRS = 3
 
@@ -75,12 +76,12 @@ def brief(changes, subjects):
 
 
 class Judge:
-    def __init__(self, git, records, target, recorded, builds=None, state=None):
+    def __init__(self, git, records, target, recorded, builds=None, state=None, renewals=()):
         self.git, self.records, self.target = git, records, git.commit(target)
         if not self.target:
             raise ValueError(f'no such commit: {target}')
         self.changes = history.Changes(git, state)
-        self.recorded = recorded
+        self.recorded, self.flown = recorded, list(renewals)
         self.builds = builds or history.Builds(git, [r['openbc_build'] for r in records.runs] + recorded.all_labels())
 
     def against(self, commit, judged, ships=None):
@@ -120,6 +121,10 @@ class Judge:
             result.update(state='holds', by='source', why=[])
             return result
         judged = judged_areas(check)
+        if check['status'] == 'In progress' and check.get('finding') == 'fixed':
+            # by the meaning of 'fixed': a test of our own holds it, and every full check runs it
+            result.update(state='holds', by='our test', own=[], ground=[])
+            return result
         if check['status'] == 'Proven' and closure:
             way = closure['way']
             result['by'] = way
@@ -170,6 +175,13 @@ class Judge:
             # the weakest variant speaks for the check; one line of the table is one pair
             result['pairs'] = min(len({r.get('pair') or r['run_id'] for r in group}) for group in variants.values())
             result['fineness'] = fineness(result['pairs'])
+        result['judged'] = judged
+        result['ships'] = sorted({s for r in support for s in (self.recorded.ships(r) or ())})
+        state, flown = renew.renewed(self, result, self.flown)
+        if state:
+            result.update(state=state, renewed=flown)
+            if state == 'holds':
+                result['renew'] = []
         return self.told(result)
 
     def told(self, result):

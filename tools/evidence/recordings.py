@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link')
+KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit')
 SHIP = re.compile(r'ship initialized: (\w+)')
 
 
@@ -51,7 +51,7 @@ class Recordings:
                 path = os.path.join(folder, 'run.json')
                 try:
                     changed = os.path.getmtime(path)
-                    if kept.get(name, {}).get('mtime') == changed and 'ships' in kept[name]:
+                    if kept.get(name, {}).get('mtime') == changed and all(k in kept[name] for k in (*KEPT, 'ships')):
                         self.runs[name] = kept[name]
                         continue
                     with open(path, encoding='utf-8') as f:
