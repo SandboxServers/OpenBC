@@ -27,7 +27,7 @@ class Recordings:
     def __init__(self, labs, state=None):
         self.labs = [os.path.abspath(x) for x in labs]
         self.cache = os.path.join(state, 'recordings.json') if state else None
-        self.runs = {}
+        self.runs, self.folders = {}, {}
         self.scan()
 
     def scan(self):
@@ -48,6 +48,7 @@ class Recordings:
                 name = os.path.relpath(folder, lab).replace(os.sep, '/')
                 if name in self.runs:
                     name = folder.replace(os.sep, '/')
+                self.folders[name] = folder
                 path = os.path.join(folder, 'run.json')
                 try:
                     changed = os.path.getmtime(path)
@@ -65,6 +66,10 @@ class Recordings:
             with open(self.cache + '.new', 'w', encoding='utf-8') as f:
                 json.dump(self.runs, f)
             os.replace(self.cache + '.new', self.cache)
+
+    def path(self, name):
+        """The folder of a recording."""
+        return self.folders.get(name)
 
     def all_labels(self):
         return sorted({r['openbc_build'] for r in self.runs.values() if r['openbc_build']})
@@ -98,6 +103,10 @@ class Recordings:
                 return None     # something is flown that is not named here
             found.update(known)
         return found or None
+
+    def bot(self, row):
+        """True if a bot had the other seat in a recording the line names."""
+        return any(run.get('other') == 'bot' for run in self.named(row))
 
     def labels(self, row):
         """The build labels of the recordings a line of runs.csv names."""

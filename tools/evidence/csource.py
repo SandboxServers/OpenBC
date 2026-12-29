@@ -53,6 +53,40 @@ def _is_type(body):
     return body.startswith(('typedef', 'struct', 'union'))
 
 
+# Functions that are a long switch: each case is judged as a part of its own.
+SPLIT = ('handle_game_message',)
+_LABEL = re.compile(r'\b(?:case\s+(\w+)|default)\s*:(?!:)')
+
+
+def cases(name, text):
+    """[(kind, name, text)] of a function whose first switch is split by its cases."""
+    mask = _mask(text)
+    start = re.search(r'\bswitch\b[^{]*\{', mask)
+    if not start:
+        return [('func', name, norm(text))]
+    depth, end, at = 1, len(text), start.end()
+    depths = {}
+    for i in range(at, len(mask)):
+        depth += {'{': 1, '}': -1}.get(mask[i], 0)
+        depths[i] = depth
+        if not depth:
+            end = i
+            break
+    labels = [m for m in _LABEL.finditer(mask, at, end) if depths.get(m.start()) == 1]
+    if not labels:
+        return [('func', name, norm(text))]
+    out, names, first = [], [], 0
+    for i, m in enumerate(labels):
+        after = labels[i + 1].start() if i + 1 < len(labels) else end
+        names.append(m.group(1) or 'default')
+        first = first if len(names) > 1 else m.start()
+        if mask[m.end():after].strip():     # labels with nothing between them share a body
+            out.append(('func', f"{name}: case {' '.join(names)}", norm(text[first:after])))
+            names = []
+    out.append(('func', name, norm(text[:labels[0].start()] + text[end:])))
+    return out
+
+
 def items(text):
     """[(kind, name, normalised text)], kind 'func', 'macro', 'decl' (holds or names a
     value) or 'type' (only a shape)."""
@@ -99,7 +133,11 @@ def items(text):
                 if head.endswith(')') and '=' not in head.split('(')[0]:
                     before = head.split('(')[0]
                     names = _NAME.findall(before)
-                    found.append(('func', names[-1] if names else '?', norm(text[start:at + 1])))
+                    named = names[-1] if names else '?'
+                    if named in SPLIT:
+                        found += cases(named, text[start:at + 1])
+                    else:
+                        found.append(('func', named, norm(text[start:at + 1])))
                     start = at + 1
         elif depth == 0:        # ';' ends a declaration or a prototype
             body = norm(text[start:at + 1])

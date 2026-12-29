@@ -58,6 +58,40 @@ FILES = {
 
 # By name, over the file's own areas. The first line that matches counts.
 FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
+    # the cases of the dispatcher, by the message they take
+    (r'handle_game_message: case .*CHAT.*', 'chat'),
+    (r'handle_game_message: case .*TEAM_MESSAGE.*', 'chat scoring'),
+    (r'handle_game_message: case .*(TORP|PULSE).*', 'torpedo weapons messages'),
+    (r'handle_game_message: case .*(FIRING|PHASER).*', 'weapons messages'),
+    (r'handle_game_message: case .*CLOAK.*', 'cloak messages'),
+    (r'handle_game_message: case .*REPAIR.*', 'repair messages'),
+    (r'handle_game_message: case .*COLLISION.*', 'collision messages'),
+    (r'handle_game_message: case .*STATE_UPDATE.*', 'updates messages'),
+    (r'handle_game_message: case .*(OBJ|ENTER_SET|WARP).*', 'ships messages'),
+    (r'handle_game_message: case .*NEW_PLAYER.*', 'join messages'),
+    (r'handle_game_message: case .*RESTART.*', 'round messages'),
+    (r'handle_game_message: case .*', 'messages'),
+    (r'handle_game_message', SHARED),
+    # named by their owners (2026-12-28)
+    (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
+     r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
+     r'start_new_round', 'wrecks round ships updates'),
+    (r'bc_seat_wait_tick', 'join ships updates'),
+    (r'bc_send_ship_as_it_is', 'transport ships updates'),
+    (r'bc_server_ships_tell_all', 'ai ships updates'),
+    (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
+    (r'numbers_known|note_numbers', 'ships updates wrecks'),
+    (r'bc_combat_apply_shot', 'hits damage'),
+    (r'shield_weapon', 'shields damage'),
+    (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),
+    (r'bc_torpedo_hit', 'torpedo weapons damage'),
+    (r'load_hull|load_runs|load_digits|load_points', 'hits collision shipdata'),
+    (r'world_to_ship', 'weapons hits shields collision'),
+    (r'find_reconnect_score_by_name|reserve_reconnect_score_slot|store_reconnect_score|bc_try_restore_reconnect_score|'
+     r'name_taken|make_name_unique', 'join scoring'),
+    (r'bc_server_ships_start|bc_server_ships_tick|bc_server_starbase_place', 'ai round'),
+    # the bot's seat: judged only for results flown with a bot in it
+    (r'load_tube|reload_tubes|fire_phasers|tube_bears|fire_torpedo|cannon_reaches|fire_pulses|bot_ship_fire', 'bot'),
     # server_dispatch.c, which does everything
     (r'bc_handle_payload|bc_handle_packet|handle_game_message|peer_name|object_owner_name|find_peer_by_object', SHARED),
     (r'send_answer|bc_handle_gamespy', 'browser'),
@@ -94,7 +128,6 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'find_subsys_by_type|find_ser_entry_by_hp_index|condition', 'damage power'),
     (r'bc_holes_add', 'hits damage'),
     (r'bc_powered_efficiency', 'power'),
-    (r'remove_old_ships', 'wrecks'),
     # ship_state.c and ship_power.c
     (r'bc_ship_start_dying|bc_ship_dying_tick', 'ships wrecks'),
     (r'bc_ship_set_hull_hp|bc_ship_own_part|bc_ship_part|add_slot|bc_ship_hit_order|assign_part', 'ships damage hits'),
@@ -154,7 +187,7 @@ GROUPS = {
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
     of_file = next((a for p, a in FILES.items() if fnmatch.fnmatch(path, p)), None)
-    if of_file == [NOTHING]:
+    if of_file == [NOTHING] and not path.startswith('src/bot/'):
         return of_file
     for pattern, areas in FUNCTIONS:
         if pattern.fullmatch(name):
