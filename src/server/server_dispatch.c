@@ -1490,9 +1490,11 @@ static void note_system_switch(int peer_slot, const u8 *payload, int len)
         release_phasers(peer_slot);
     /* A weapon group has no name of its own: use its first weapon's. */
     const bc_ss_entry_t *e = &cls->ser_list.entries[entry];
-    int named = e->hp_index < cls->subsystem_count ? e->hp_index : e->child_hp_index[0];
+    const bc_subsystem_def_t *named = bc_ship_own_part(cls, e->hp_index);
+    if (!named && e->child_count > 0)
+        named = bc_ship_own_part(cls, e->child_hp_index[0]);
     LOG_INFO("combat", "%s switches %s %s", peer_name(peer_slot),
-             cls->subsystems[named].name, on ? "on" : "off");
+             named ? named->name : "a system", on ? "on" : "off");
 }
 
 void bc_phaser_hold_step(int shooter_slot, f32 dt)

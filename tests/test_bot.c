@@ -836,6 +836,17 @@ TEST(a_tube_holds_its_ready_torpedoes_and_reloads_each_place)
     const f32 slow[] = { 0.0f, 2.31f, 20.13f, 22.44f };
     expect_shots(slow, 4, &ok);
     ASSERT(ok);
+
+    /* Two shots without power to reload: each place still reloads once it has. */
+    s = armed("Warbird", BOT_TORPEDOES);
+    s->st.power_pct[entry] = 0;
+    shoot(s, &t, 3.0f);
+    ASSERT_EQ_INT(g_shots.count, 2);
+    s->st.power_pct[entry] = 100;
+    s->st.efficiency[entry] = 1.0f;
+    shoot(s, NULL, 12.0f);
+    ASSERT_EQ_INT(s->tube[0].ready, 2);
+    ASSERT_EQ_INT(s->tube[1].ready, 2);
 }
 
 /* A shot takes one of the store, and a tube reloads only while one is left that
