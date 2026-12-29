@@ -61,6 +61,38 @@ void bc_tractor_release(bc_ship_state_t *ship)
     ship->tractor_beam = -1;
 }
 
+/* The sensors' place among the systems that are switched, or -1. */
+static int find_sensors(const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        f32 max;
+        const bc_subsystem_def_t *part =
+            bc_ship_part(cls, cls->ser_list.entries[i].hp_index, &max);
+        if (part && strcmp(part->type, "sensor") == 0) return i;
+    }
+    return -1;
+}
+
+f32 bc_ship_sensor_range(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int i = find_sensors(cls);
+    if (i < 0 || !bc_ship_sees(ship, cls)) return 0.0f;
+    return cls->sensor_range * (f32)ship->power_pct[i] / 100.0f *
+           condition(ship, cls, cls->ser_list.entries[i].hp_index);
+}
+
+bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
+                         const bc_ship_state_t *target, bool in_nebula)
+{
+    if (!bc_ship_sees(observer, cls) || target->cloak_state == BC_CLOAK_CLOAKED)
+        return false;
+    int i = find_sensors(cls);
+    if (observer->power_pct[i] > 120 && !in_nebula) return true;
+    if (cls->sensor_range <= 0.0f) return true;
+    return bc_vec3_len(bc_vec3_sub(target->pos, observer->pos)) <=
+           bc_ship_sensor_range(observer, cls);
+}
+
 bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     for (int i = 0; i < cls->ser_list.count; i++) {
@@ -91,7 +123,11 @@ static bool bears(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_vec3_t local = { bc_vec3_dot(off, bc_vec3_cross(ship->fwd, ship->up)),
                         bc_vec3_dot(off, ship->fwd), bc_vec3_dot(off, ship->up) };
     bc_vec3_t d = bc_vec3_sub(local, ss->position);
-    if (bc_vec3_len(d) > fminf(BC_TRACTOR_REACH, ss->max_damage_distance)) return false;
+    /* The original keeps a projector's charge at its maximum and lets the beam reach as
+     * far as that allows, and no further than the projector's own distance. */
+    f32 charge = ss->max_charge > 0.0f ? ss->max_charge : 1.0f;
+    if (bc_vec3_len(d) > fminf(BC_TRACTOR_REACH * charge, ss->max_damage_distance))
+        return false;
 
     f32 ahead = bc_vec3_dot(d, ss->forward);
     if (ahead <= 0.0f) return false;

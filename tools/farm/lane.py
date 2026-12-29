@@ -183,10 +183,18 @@ class WorkerLane:
                         {"rc": rc, "note": note, "tries": tries})
 
     def campaign_port(self):
-        """The lane's own port, or the next one up that nothing holds: see Worker.take_port."""
+        """The lane's own port, or the next one up that nothing holds and no fight was given:
+        noted in the fights' table, under their lock, see Worker.take_port. None free: no
+        session."""
         from worker import port_free
-        return next((p for p in range(PORT, PORT + 10) if port_free(p) and port_free(p + 500)),
-                    PORT)
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != "campaign"}
+            port = next((p for p in range(PORT, PORT + 10)
+                         if p not in taken and port_free(p) and port_free(p + 500)), None)
+            if port is None:
+                raise OSError(f"no port from {PORT} to {PORT + 9} is free")
+            self.ports["campaign"] = port
+            return port
 
     def fly_campaign(self, job, stop, end):
         """One session, for hours. stop: the worker ends; end: the session is to."""
@@ -222,6 +230,8 @@ class WorkerLane:
             note = f"{type(error).__name__}: {error}"[:300]
         finally:
             self.live.pop(ident, None)
+            with self.counting:
+                self.ports.pop("campaign", None)
         if rc != 0:
             note = f"broken off: {note or 'it ended with ' + str(rc)}"[:400]
         self.campaign_close(ident, rc, note, began)

@@ -397,13 +397,13 @@ function draw() {
   document.title = (S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
   $('#view').innerHTML = VIEW[view()]();
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
-  if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   tabs();
+  if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   $('#sign').hidden = false;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
 }
 function tabs() {
-  $('#tabs').innerHTML = VIEWS.map(([id, label], i) => `<button type="button" data-view="${id}" ${view() === id ? 'aria-current="page"' : ''}>${label}<kbd>${i + 1}</kbd></button>`).join('');
+  $('#tabs').innerHTML = VIEWS.map(([id, label], i) => `<button type="button" data-view="${id}" data-f="tab:${id}" ${view() === id ? 'aria-current="page"' : ''}>${label}<kbd>${i + 1}</kbd></button>`).join('');
 }
 // Ages count on between readings, and a lost connection is said loudly.
 function tick() {
@@ -448,8 +448,9 @@ function ask(title, field, secret) {
   return new Promise(done => {
     const d = $('#dialog');
     $('#dialogform').innerHTML = `<h3>${esc(title)}</h3>${field ? `<input id="answer" aria-label="${esc(title)}" type="${secret ? 'password' : 'text'}" autocomplete="${secret ? 'current-password' : 'off'}" autofocus>` : ''}
-      <menu><button value="no">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
+      <menu><button type="button" id="cancel">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
     d.returnValue = 'no';
+    $('#cancel').onclick = () => d.close('no');     // not a submit button: Enter means OK
     d.onclose = () => done(d.returnValue === 'yes' ? (field ? $('#answer').value : true) : null);
     d.showModal();
   });

@@ -414,12 +414,35 @@ static bool idle(const bc_ship_state_t *ship, const bc_ss_entry_t *e)
     return false;
 }
 
+/* Worn below its threshold (at it, still working), or made of parts that all are. */
+static bool part_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                          int i)
+{
+    const bc_subsystem_def_t *ss = &cls->subsystems[i];
+    if (ship->subsystem_hp[i] <= 0.0f ||
+        ship->subsystem_hp[i] < ss->max_condition * ss->disabled_pct)
+        return true;
+    int parts = 0;
+    for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
+        if (j == i || cls->subsystems[j].parent_idx != i) continue;
+        if (!part_disabled(ship, cls, j)) return false;
+        parts++;
+    }
+    return parts > 0;
+}
+
 static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                            const bc_ss_entry_t *e)
 {
-    if (e->hp_index < 0 || e->hp_index >= cls->subsystem_count) return false;
-    const bc_subsystem_def_t *ss = &cls->subsystems[e->hp_index];
-    return ship->subsystem_hp[e->hp_index] <= ss->max_condition * ss->disabled_pct;
+    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count &&
+        part_disabled(ship, cls, e->hp_index)) return true;
+    /* A weapon group has no condition of its own, only its weapons'. */
+    for (int c = 0; c < e->child_count; c++) {
+        int slot = e->child_hp_index[c];
+        if (slot < 0 || slot >= cls->subsystem_count ||
+            !part_disabled(ship, cls, slot)) return false;
+    }
+    return e->child_count > 0;
 }
 
 void bc_ship_power_tick(bc_ship_state_t *ship,
@@ -483,8 +506,11 @@ void bc_ship_power_tick(bc_ship_state_t *ship,
             continue;
         }
         bool on = ship->subsys_enabled[i] && e->normal_power > 0.0f;
-        ship->efficiency[i] = on || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
-        if (on && !idle(ship, e) && !entry_disabled(ship, cls, e))
+        /* A disabled system wants no power and so has none: a cloaking device
+         * then drops the cloak. */
+        bool wants = on && !entry_disabled(ship, cls, e);
+        ship->efficiency[i] = wants || e->format == BC_SS_FORMAT_SHIELD ? 1.0f : 0.0f;
+        if (wants && !idle(ship, e))
             use_power(ship, e->power_mode,
                       e->normal_power * ((f32)ship->power_pct[i] / 100.0f) * dt);
     }
@@ -510,14 +536,14 @@ f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls
     for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
         const bc_subsystem_def_t *ss = &cls->subsystems[i];
         if (strcmp(ss->type, "impulse_engine") != 0) continue;
-        if (ship->subsystem_hp[i] <= ss->max_condition * ss->disabled_pct) return 0.0f;
+        if (part_disabled(ship, cls, i)) return 0.0f;
         f32 whole = 0.0f;
         int engines = 0;
         for (int j = 0; j < cls->subsystem_count && j < BC_MAX_SUBSYSTEMS; j++) {
             const bc_subsystem_def_t *engine = &cls->subsystems[j];
             if (engine->parent_idx != i || engine->max_condition <= 0.0f) continue;
             engines++;
-            if (ship->subsystem_hp[j] > engine->max_condition * engine->disabled_pct)
+            if (!part_disabled(ship, cls, j))
                 whole += ship->subsystem_hp[j] / engine->max_condition;
         }
         return bc_ship_power_to(ship, cls, i) *
@@ -561,6 +587,9 @@ int bc_ship_switch_system(bc_ship_state_t *ship, const bc_ship_class_t *cls,
         if (e->format != BC_SS_FORMAT_POWERED && strcmp(entry_type(cls, e), "shield") != 0)
             return -1;
         if (strcmp(entry_type(cls, e), "cloak") == 0) return -1;
+        /* Shields stay off from the start of a cloak to the end of the decloak. */
+        if (on && strcmp(entry_type(cls, e), "shield") == 0 &&
+            ship->cloak_state != BC_CLOAK_DECLOAKED) return -1;
         ship->subsys_enabled[i] = on;
         return i;
     }

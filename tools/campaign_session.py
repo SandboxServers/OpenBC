@@ -76,6 +76,26 @@ def counted(out):
     return total
 
 
+def seen(out):
+    """What the client that stays saw the second one do, in samples of about a second:
+    proof that it happened, not only that it was ordered."""
+    got = {"second cloaked": 0, "second tractoring": 0, "second power changes": 0}
+    power = None
+    for name in glob.glob(os.path.join(out, "watcher*.log")):
+        with open(name, encoding="latin-1") as f:
+            for line in f:
+                field = line.rstrip("\n").split("\t")
+                if len(field) < 5 or field[2] != "gear" or field[3] != "Second":
+                    continue
+                gear = dict(word.split("=", 1) for word in field[4].split() if "=" in word)
+                got["second cloaked"] += "1" in gear.get("cloak", "")
+                got["second tractoring"] += gear.get("tractor", "/0").endswith("/1")
+                got["second power changes"] += power is not None and \
+                    gear.get("power", power) != power
+                power = gear.get("power", power)
+    return got
+
+
 def pack(out, traffic):
     """Everything but the session's facts and crash reports into records.zip."""
     keep = ("session.json", "state.json", "records.zip", "stop")
@@ -172,6 +192,8 @@ def main(argv=None):
         print("cannot start:", why)
         return 2
     total = counted(a.out)
+    if second:
+        total.update(seen(a.out))
     if not total.get("flights"):
         status = 1 if status == 0 else status
         why = why if status != 1 else f"{why}; no captain ever flew"

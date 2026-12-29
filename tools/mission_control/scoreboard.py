@@ -204,12 +204,14 @@ class Scoreboard:
                 if isinstance(j, dict) and j.get('id'): told[j['id']] = j
         for ident, r in todo:
             said = {**(r.get('live') or {}), **((told.get(ident) or {}).get('live') or {})}
-            home = f"{r['out']}/{r['name']}"
+            up, kept = r['state'] == 'leased', r.get('folders') or []
+            # Where the scheduler put its recording: a second try has a folder of its own.
+            home = kept[-1] if kept else f"{r['out']}/{r['name']}"
             info = {}
             try:
-                with open(home + '/session.json', encoding='utf-8') as f: info = json.load(f)
+                if not (up and kept):       # that would be an earlier try's
+                    with open(home + '/session.json', encoding='utf-8') as f: info = json.load(f)
             except (OSError, ValueError): pass
-            up = r['state'] == 'leased'
             folder = where.get(ident) if up else home
             server = info.get('server') or said.get('server')
             number_of = lambda v: v if isinstance(v, (int, float)) else None

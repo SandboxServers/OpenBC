@@ -546,9 +546,15 @@ TEST(past_the_first_bank_a_release_goes_through_the_shields)
     memset(&ship, 0, sizeof(ship));
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
     ship.phaser_firing[2] = true;
+    ship.phaser_lit[2] = 1.0f;
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
     ship.phaser_firing[3] = ship.phaser_firing[5] = true;
+    ship.phaser_lit[3] = ship.phaser_lit[5] = 1.0f;
     ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+
+    /* A beam still charging up is not the first: the one after it meets the shields. */
+    ship.phaser_lit[2] = 0.1f;
+    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 1 << 5);
 
     /* One gone past them hurts the hull and leaves every facing as it was. */
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
@@ -636,6 +642,17 @@ TEST(a_facing_at_a_tenth_stops_shots_in_and_not_out)
         bc_strike_t out = bc_combat_strike(&ship, &cls, within, far, &facing, &hit);
         ASSERT_EQ_INT(cases[i].out ? BC_STRIKE_SHIELD : BC_STRIKE_NONE, out);
     }
+}
+
+/* A client numbers a freighter's systems as it loads them, its repair system fourth.
+ * Events that name others are about nothing it holds. */
+TEST(a_freighters_systems_have_the_clients_numbers)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 16);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    ASSERT_EQ_INT(ship.object_id + 4, ship.repair_subsys_obj_id);
 }
 
 /* A mod's ship may be larger than the collision grid has room for: it still collides. */
@@ -746,6 +763,7 @@ TEST_MAIN_BEGIN()
     RUN(past_the_first_bank_a_release_goes_through_the_shields);
     RUN(sides_as_near_as_each_other_are_taken_in_order);
     RUN(a_facing_at_a_tenth_stops_shots_in_and_not_out);
+    RUN(a_freighters_systems_have_the_clients_numbers);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);

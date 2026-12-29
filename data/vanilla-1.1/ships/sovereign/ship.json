@@ -27,6 +27,7 @@
     12.0
   ],
   "phasers_single": true,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 6,
@@ -40,5 +41,10 @@
     14,
     3,
     12
+  ],
+  "torpedo_store": [
+    200,
+    60,
+    0
   ]
 }
