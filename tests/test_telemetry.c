@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
+#include "shared/telemetry/lz4/lz4.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,15 @@
 #define FILE_OUT "telemetry_test.jsonl"
 
 static char g_text[4 * 1024 * 1024];
+
+static void set_env(const char *name, const char *value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
 
 static const char *read_out(void)
 {
@@ -109,11 +119,13 @@ TEST(the_heartbeat_is_a_whole_row)
 {
     ASSERT(start(false, 0));
     TEL("one", -1, TEL_N("x", 1));
+    for (int i = 0; i < 600 && !strstr(read_out(), "\"telemetry.heartbeat\""); i++) {
 #ifdef _WIN32
-    Sleep(5600);
+        Sleep(50);
 #else
-    usleep(5600000);
+        usleep(50000);
 #endif
+    }
     bc_tel_stop(3000);
     const char *t = read_out(), *beat = strstr(t, "\"event\":\"telemetry.heartbeat\"");
     ASSERT(beat != NULL);
@@ -127,6 +139,77 @@ TEST(the_heartbeat_is_a_whole_row)
 }
 
 /* Nothing takes them: however the stop ends, every row told is counted as lost. */
+/* A sink that ends in .lz4 is written as LZ4 frames; LZ4's own reader gets the rows back. */
+TEST(a_packed_file_unpacks_to_the_rows)
+{
+    const bc_tel_config_t c = { .sink = "file:telemetry_packed.jsonl.lz4", .run = "r" };
+    static u8 packed[256 * 1024];
+    static char rows[1024 * 1024];
+    remove("telemetry_packed.jsonl.lz4");
+    ASSERT(bc_tel_start(&c));
+    for (int i = 0; i < 2000; i++) TEL("packed", -1, TEL_N("i", i));
+    bc_tel_stop(3000);
+    FILE *f = fopen("telemetry_packed.jsonl.lz4", "rb");
+    ASSERT(f != NULL);
+    const size_t len = fread(packed, 1, sizeof(packed), f);
+    fclose(f);
+    remove("telemetry_packed.jsonl.lz4");
+    ASSERT(len > 0 && len < sizeof(packed));
+
+    size_t at = 0, got = 0;
+    while (at + 7 <= len) {
+        ASSERT(memcmp(packed + at, "\x04\x22\x4D\x18\x60\x70\x73", 7) == 0);
+        at += 7;
+        for (;;) {
+            u32 n = 0;
+            ASSERT(at + 4 <= len);
+            for (int i = 0; i < 4; i++) n |= (u32)packed[at + (size_t)i] << (8 * i);
+            at += 4;
+            if (!n) break;
+            const u32 size = n & 0x7FFFFFFFu;
+            ASSERT(at + size <= len);
+            int made = (int)size;
+            if (n >> 31) memcpy(rows + got, packed + at, size);
+            else made = LZ4_decompress_safe((const char *)packed + at, rows + got,
+                                            (int)size, (int)(sizeof(rows) - 1 - got));
+            ASSERT(made > 0);
+            got += (size_t)made;
+            at += size;
+        }
+    }
+    ASSERT_EQ_INT((int)at, (int)len);
+    rows[got] = '\0';
+    ASSERT(got > 3 * len);                      /* it did pack */
+    ASSERT(strstr(rows, "\"i\":1999") != NULL);
+    ASSERT(strstr(rows, "\"event\":\"telemetry.end\"") != NULL);
+}
+
+/* A disk with less room than is to be left gets nothing: the program goes on. */
+TEST(a_full_disk_stops_the_file)
+{
+    const bc_tel_config_t c = { .sink = "file:telemetry_full.jsonl", .run = "r" };
+    remove("telemetry_full.jsonl");
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "4000000000");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "0");
+    FILE *f = fopen("telemetry_full.jsonl", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT(fgetc(f), EOF);
+    fclose(f);
+    remove("telemetry_full.jsonl");
+}
+
+TEST(a_password_stays_on_this_machine)
+{
+    const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
+    const bc_tel_config_t posing = { .sink = "http://127.example:9", .run = "r", .password = "p" };
+    ASSERT(!bc_tel_start(&elsewhere));
+    ASSERT(!bc_tel_start(&posing));
+    ASSERT(!bc_tel_on);
+}
+
 TEST(what_never_arrives_is_counted)
 {
     const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "lost", .source = "server" };
@@ -192,6 +275,9 @@ TEST_MAIN_BEGIN()
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
+    RUN(a_packed_file_unpacks_to_the_rows);
+    RUN(a_full_disk_stops_the_file);
+    RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
 TEST_MAIN_END()

@@ -5,6 +5,7 @@
 
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
+#include "shared/telemetry/lz4/lz4.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -15,6 +16,9 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#  include <sys/statvfs.h>
+#endif
 #include <time.h>
 
 #ifdef _WIN32
@@ -107,6 +111,10 @@ static u32      g_stop_limit_ms;
 static char g_run[128], g_machine[64], g_scene[64], g_build[64], g_source[32];
 static char g_user[64], g_password[256], g_host[128], g_port[8];
 static FILE *g_file;
+static bool g_file_packed;      /* its name ends in .lz4: each batch is a frame */
+static bool g_file_broken;      /* nothing more goes to it: see deliver */
+static char g_file_path[512];
+static u64  g_keep_free;        /* bytes the file's disk is left with */
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -396,6 +404,7 @@ typedef struct {
     size_t len, size;
     u32    rows;
     u32    own;         /* of them, the program's own numbered rows */
+    bool   cut;         /* no memory for a part of the row being written */
 } buf_t;
 
 static void put(buf_t *b, const char *s, size_t n)
@@ -404,7 +413,10 @@ static void put(buf_t *b, const char *s, size_t n)
         size_t size = b->size ? b->size * 2 : BATCH_BYTES * 2;
         while (size < b->len + n + 1) size *= 2;
         char *data = realloc(b->data, size);
-        if (!data) return;
+        if (!data) {
+            b->cut = true;
+            return;
+        }
         b->data = data;
         b->size = size;
     }
@@ -480,10 +492,21 @@ static void put_row_start(buf_t *b, u64 mono_us, u64 seq, const char *event)
 }
 
 /* One record as one line. */
-static void put_record(buf_t *b, const u8 *rec)
+/* The row begun at `at` is whole, or gone again. */
+static bool whole(buf_t *b, size_t at)
+{
+    if (!b->cut) return true;
+    b->cut = false;
+    b->len = at;
+    if (b->data) b->data[at] = '\0';
+    return false;
+}
+
+static bool put_record(buf_t *b, const u8 *rec)
 {
     rec_head_t h;
     memcpy(&h, rec, sizeof(h));
+    const size_t at = b->len;
     put_row_start(b, h.mono_us, h.seq, h.event);
     putf(b, ",\"tick\":%llu,\"game_time\":%.3f,\"slot\":%d,\"other\":%d",
          (unsigned long long)h.tick, h.game_time, (int)h.slot, (int)h.other);
@@ -518,8 +541,10 @@ static void put_record(buf_t *b, const u8 *rec)
         put(b, "}", 1);
     }
     puts_(b, "}\n");
+    if (!whole(b, at)) return false;
     b->rows++;
     b->own++;
+    return true;
 }
 
 static bool ring_take(u8 *rec)
@@ -603,10 +628,59 @@ static bool send_all(tel_socket_t s, const char *p, size_t n)
     return true;
 }
 
+/* The batch as an LZ4 frame (doc/lz4_Frame_format.md of the LZ4 project): magic, a
+ * descriptor of independent blocks of up to 4 MB without checksums and its check byte,
+ * the blocks, an end mark. NULL without memory: it then goes as it is. */
+#define PACK_BLOCK (4u * 1024u * 1024u)
+
+static void put_le32(char *p, u32 v)
+{
+    for (int i = 0; i < 4; i++) p[i] = (char)(v >> (8 * i));
+}
+
+static const char *pack(const buf_t *b, size_t *len)
+{
+    static char *frame;
+    static size_t size;
+    const size_t need = 11u + b->len + (b->len / PACK_BLOCK + 1u) * 4u;
+    if (need > size) {
+        char *more = realloc(frame, need);
+        if (!more) return NULL;
+        frame = more;
+        size = need;
+    }
+    memcpy(frame, "\x04\x22\x4D\x18\x60\x70\x73", 7);
+    size_t at = 7;
+    for (size_t done = 0; done < b->len;) {
+        const size_t rest = b->len - done;
+        const int n = (int)(rest < PACK_BLOCK ? rest : PACK_BLOCK);
+        /* A block that does not shrink goes as it is, marked by the top bit. */
+        const int made = LZ4_compress_default(b->data + done, frame + at + 4, n, n - 1);
+        if (made > 0) {
+            put_le32(frame + at, (u32)made);
+        } else {
+            put_le32(frame + at, (u32)n | 0x80000000u);
+            memcpy(frame + at + 4, b->data + done, (size_t)n);
+        }
+        at += 4u + (size_t)(made > 0 ? made : n);
+        done += (size_t)n;
+    }
+    put_le32(frame + at, 0);
+    *len = at + 4u;
+    return frame;
+}
+
 static bool http_post(const buf_t *b)
 {
     tel_socket_t s = http_connect();
     if (s == TEL_NO_SOCKET) return false;
+    size_t len = 0;
+    const char *body = pack(b, &len);
+    const char *encoding = body ? "Content-Encoding: lz4\r\n" : "";
+    if (!body) {
+        body = b->data;
+        len = b->len;
+    }
     char head[1024];
     int n = snprintf(head, sizeof(head),
         "POST /?query=INSERT%%20INTO%%20openbc.events%%20FORMAT%%20JSONEachRow"
@@ -614,13 +688,13 @@ static bool http_post(const buf_t *b)
         "&async_insert_deduplicate=1&deduplicate_blocks_in_dependent_materialized_views=1"
         "&insert_deduplication_token=%llu-%llu HTTP/1.1\r\n"
         "Host: %s:%s\r\nX-ClickHouse-User: %s\r\nX-ClickHouse-Key: %s\r\n"
-        "Content-Type: application/x-ndjson\r\nContent-Length: %lu\r\n"
+        "Content-Type: application/x-ndjson\r\n%sContent-Length: %lu\r\n"
         "Connection: close\r\n\r\n",
         (unsigned long long)g_proc, (unsigned long long)g_batch,
         g_host, g_port, g_user[0] ? g_user : "default", g_password,
-        (unsigned long)b->len);
+        encoding, (unsigned long)len);
     bool ok = n > 0 && (size_t)n < sizeof(head) && send_all(s, head, (size_t)n) &&
-              send_all(s, b->data, b->len);
+              send_all(s, body, len);
     if (ok) {
         char reply[64];
         int got = 0;
@@ -635,11 +709,46 @@ static bool http_post(const buf_t *b)
     return ok;
 }
 
+/* What the disk that holds the file still takes; all there could be if that is not told. */
+static u64 room_for_file(void)
+{
+#ifdef _WIN32
+    char folder[sizeof(g_file_path)];
+    memcpy(folder, g_file_path, sizeof(folder));
+    size_t n = strlen(folder);
+    while (n && folder[n - 1] != '\\' && folder[n - 1] != '/') n--;
+    folder[n] = '\0';
+    ULARGE_INTEGER room;
+    return GetDiskFreeSpaceExA(n ? folder : NULL, &room, NULL, NULL) ? room.QuadPart
+                                                                     : UINT64_MAX;
+#else
+    struct statvfs disk;
+    return statvfs(g_file_path, &disk) == 0 ? (u64)disk.f_bavail * disk.f_frsize : UINT64_MAX;
+#endif
+}
+
 static bool deliver(const buf_t *b)
 {
-    if (g_file) {
+    if (g_file && g_file_broken) return false;
+    if (g_file && room_for_file() < g_keep_free) {
+        g_file_broken = true;
+        LOG_ERROR("telemetry", "TELEMETRY STOPPED: the disk of %s has less than %llu MB left",
+                  g_file_path, (unsigned long long)(g_keep_free >> 20));
+        return false;
+    }
+    if (g_file && !g_file_packed) {
         bool ok = fwrite(b->data, 1, b->len, g_file) == b->len;
         return fflush(g_file) == 0 && ok;
+    }
+    if (g_file) {
+        size_t len = 0;
+        const char *frame = pack(b, &len);
+        if (!frame) return false;
+        bool ok = fwrite(frame, 1, len, g_file) == len;
+        if (fflush(g_file) == 0 && ok) return true;
+        g_file_broken = true;
+        LOG_ERROR("telemetry", "Cannot write the file: nothing more is told to it");
+        return false;
     }
     return http_post(b);
 }
@@ -661,7 +770,7 @@ static void *sender(void *unused)
 {
     (void)unused;
     static u8 rec[RECORD_MAX];
-    buf_t b = { NULL, 0, 0, 0, 0 };
+    buf_t b = { NULL, 0, 0, 0, 0, false };
     u32 began = 0, stop_began = 0;
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
@@ -678,7 +787,10 @@ static void *sender(void *unused)
         if (!tries) {
             while (b.len < BATCH_BYTES && ring_take(rec)) {
                 if (!b.len) began = now;
-                put_record(&b, rec);
+                if (!put_record(&b, rec)) {
+                    lost_rows++;
+                    atomic_fetch_add(&g_undelivered, 1);
+                }
                 rec_head_t h;
                 memcpy(&h, rec, sizeof(h));
                 u64 age = bc_us_now() - h.mono_us;
@@ -687,16 +799,18 @@ static void *sender(void *unused)
             u64 dropped = atomic_load(&g_dropped) + lost_rows;
             if (dropped != reported) {
                 if (!b.len) began = now;
+                const size_t at = b.len;
                 put_row_start(&b, bc_us_now(), 0, "telemetry.lost");
                 putf(&b, ",\"n\":{\"rows\":%llu,\"in_all\":%llu}}\n",
                      (unsigned long long)(dropped - reported), (unsigned long long)dropped);
-                b.rows++;
+                if (whole(&b, at)) b.rows++;
                 reported = dropped;
             }
         }
         /* How the telling itself goes. seq 0: not one of the program's own rows. */
         if (!tries && now - beat >= BEAT_MS) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.heartbeat");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu,\"ring\":%llu,\"ring_peak\":%llu,"
                      "\"ring_size\":%u,\"lag_ms\":%.3f,\"sent_rows\":%llu,\"sent_bytes\":%llu,"
@@ -706,7 +820,7 @@ static void *sender(void *unused)
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
                  (unsigned long long)sent_bytes, (now - beat) / 1000.0);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             beat = now;
             lag_us = 0;
             sent_rows = sent_bytes = 0;     /* of each interval, as "seconds" is */
@@ -714,10 +828,11 @@ static void *sender(void *unused)
         bool empty = atomic_load(&g_head) == atomic_load(&g_tail);
         if (stopping && empty && !said_end && !tries) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.end");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu}}\n",
                  (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             said_end = true;
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
@@ -731,7 +846,8 @@ static void *sender(void *unused)
                 b.rows = 0;
                 tries = 0;
             } else if (g_file || ++tries >= TRIES) {
-                if (g_file) {           /* part of it may be there: end that line */
+                if (g_file && !g_file_packed && !g_file_broken) {
+                    /* part of it may be there: end that line */
                     clearerr(g_file);
                     fputc('\n', g_file);
                 }
@@ -765,9 +881,23 @@ static void copy(char *to, size_t size, const char *from)
     snprintf(to, size, "%s", from ? from : "");
 }
 
+/* The connection is not encrypted. */
+static bool this_machine(const char *host)
+{
+    if (!strcmp(host, "localhost") || !strcmp(host, "::1") || !strcmp(host, "[::1]"))
+        return true;
+    return !strncmp(host, "127.", 4) && strspn(host, "0123456789.") == strlen(host);
+}
+
 static bool open_sink(const char *sink)
 {
     if (strncmp(sink, "file:", 5) == 0) {
+        const size_t n = strlen(sink);
+        g_file_packed = n > 4 && !strcmp(sink + n - 4, ".lz4");
+        g_file_broken = false;
+        copy(g_file_path, sizeof(g_file_path), sink + 5);
+        const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
+        g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;
@@ -816,6 +946,13 @@ bool bc_tel_start(const bc_tel_config_t *c)
     /* g_ring still there: a stop gave up on a stuck sender, which still owns it. */
     if (bc_tel_on || g_ring || !c || !c->sink || !c->sink[0]) return false;
     if (!open_sink(c->sink)) return false;
+    const char *plain = getenv("OPENBC_TELEMETRY_PLAIN_PASSWORD");
+    if (!g_file && c->password && c->password[0] && !this_machine(g_host) &&
+        !(plain && !strcmp(plain, "1"))) {
+        LOG_ERROR("telemetry", "The password would cross the network unencrypted: go through "
+                               "a tunnel to 127.0.0.1, or set OPENBC_TELEMETRY_PLAIN_PASSWORD=1");
+        return false;
+    }
 
     u32 want = c->ring_bytes ? c->ring_bytes : RING_DEFAULT;
     g_ring_size = 4096;
