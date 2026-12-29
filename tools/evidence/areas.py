@@ -27,6 +27,7 @@ FILES = {
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
+    'src/shared/log/writer.c': [NOTHING],
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
