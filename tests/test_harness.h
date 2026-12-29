@@ -34,6 +34,10 @@
 #endif
 
 #include "openbc/types.h"
+
+#ifndef TEST_UTIL_H      /* a suite with a runner of its own has no parts */
+#define test_part_tag() ""
+#endif
 #include "openbc/net.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -155,9 +159,9 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 #ifdef _WIN32
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
-             "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u.log"
+             "build\\openbc-server.exe --manifest %s -vv --log-file server_test_%u%s.log"
              " --no-master --bind 127.0.0.1 -p %u%s%s",
-             manifest_path, port, port,
+             manifest_path, port, test_part_tag(), port,
              g_test_server_mission ? " -m " : "",
              g_test_server_mission ? g_test_server_mission : "");
     for (int i = 0; i < 8 && g_test_server_args[i]; i++) {
@@ -181,7 +185,8 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 #else
     char arg_logfile[256];
     char arg_port[32];
-    snprintf(arg_logfile, sizeof(arg_logfile), "server_test_%u.log", port);
+    snprintf(arg_logfile, sizeof(arg_logfile), "server_test_%u%s.log", port,
+             test_part_tag());
     snprintf(arg_port, sizeof(arg_port), "%u", port);
 
     pid_t pid = fork();
