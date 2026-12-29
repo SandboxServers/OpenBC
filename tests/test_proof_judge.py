@@ -131,6 +131,11 @@ def test_untrusted_is_refused():
         assert "not judged" in grader.unfit([{}], {"machine trusted": False}, {"steps": []})
 
 
+def test_old_version_is_left_out():
+    why = proof_judge.not_of_the_scene([{}], {"scene": "late 999 0"})
+    assert "was changed since" in why, why
+
+
 def test_list():
     with tempfile.TemporaryDirectory() as root:
         path = os.path.join(root, "list")
@@ -144,7 +149,8 @@ def test_list():
 
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
-             test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count, test_list]
+             test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
+             test_old_version_is_left_out, test_list]
     for test in tests:
         test()
         print("ok  ", test.__name__)
