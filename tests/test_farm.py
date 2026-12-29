@@ -1162,6 +1162,10 @@ def test_sped_fights_stay_within_the_judged_number():
         r.farm.queue.pop("a")
         r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
         assert r.farm.room("kitchen", job)[0], "a campaign session takes none of the judged"
+        # nor does the number judged for its speed hold the others back
+        r.farm.trusted = lambda worker: {"4": {"game": job["game"], "at once": 4},
+                                         "1": {"game": job["game"], "at once": 2}}
+        assert r.farm.room("kitchen", job)[0]
 
 
 def test_modded_jobs_stay_apart():
@@ -1248,6 +1252,20 @@ def test_roster_names_may_have_capitals():
     assert wire.CHECK.fullmatch("roster names Rook Rook rook")
     assert not wire.CHECK.fullmatch("roster names Ro;ok b c")
     assert not wire.CHECK.fullmatch("Roster")
+    # the whole job, as the scheduler and a worker take it
+    job = {**JOB, "runner": "check", "scene": "check", "speed": 1, "draw": False, "tap": False,
+           "link": {}, "switches": [], "mark": "roster names Rook Rook rook"}
+    assert wire.check_job(dict(job))
+    assert raises(wire.check_job, {**job, "runner": "scene", "scene": "arcs",
+                                   "mark": "Arcs 1 00000000"})
+    with Round() as r:
+        r.join()
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        r.farm.add({**record, "job": {**record["job"], **job, "id": "rooks",
+                                      **{k: record["job"][k] for k in ("programs", "tools", "game")}}})
+        assert r.farm.queue["rooks"]["state"] == "queued", r.farm.queue["rooks"]["note"]
 
 
 def test_drawn_evidence_flies_quiet():

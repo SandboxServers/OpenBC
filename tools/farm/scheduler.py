@@ -642,7 +642,8 @@ class Farm(lane.SchedulerLane):
         # A pinned one is how more gets shown, so it goes as it was asked.
         sped = []
         if not pinned:
-            for j in [job, *flying]:
+            # not a campaign session's: it takes none of the places the number counts
+            for j in [job, *(r["job"] for r in leased if not lane.is_campaign(r))]:
                 said = not j.get("draw") and self.trusts(worker, j)
                 if said and said.get("at once"):
                     sped.append(said["at once"] - 1)

@@ -546,7 +546,8 @@ BUILD = re.compile(r"[A-Za-z0-9 ._()+-]{0,80}")     # a build's name in a job
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
-            "mark": re.compile(r"[a-z0-9 _-]{0,200}"), "server": SERVERS,
+            # capitals: players' names in a roster check; each runner holds its own rule below
+            "mark": re.compile(r"[A-Za-z0-9 _-]{0,200}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": BUILD,
