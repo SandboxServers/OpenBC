@@ -1279,7 +1279,10 @@ def test_renewal_draws_starts():
     runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
                         {"mates"})
     assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
-        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+        [("mates", True, None)] * 4 + [("ram", False, "had")] * 2
+    assert [x["server"] for x in runs[:4]] == ["ours"] + ["stock"] * 3
+    more = renew.wanted({"jobs": [{**job, "scene": "mates", "originals": 12}]}, {"mates"})
+    assert sum(x["server"] == "stock" for x in more) == 12
 
 
 def test_dry_run_names_each_helper():
