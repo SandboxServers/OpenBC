@@ -1122,6 +1122,23 @@ def test_damaged_list_and_shared_room():
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
 
 
+def test_seat_drive_floor():
+    """A worker takes nothing while a drive of its lab_roots is below its floor."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.submit({}, {"scene": "arcs"})
+        w = worker.Worker(folder)
+        root = os.path.join(folder, "other-drive")
+        w.config.update(lab_roots=[root], min_free_lab_gb=10 ** 9)
+        assert "seat drive" in w.paused(), w.paused()      # not made yet: its drive counts
+        w.once()
+        assert not w.running
+        w.config.update(min_free_lab_gb=None, min_free_disk_gb=0)
+        assert w.full_seat_drive() is None
+        w.config.update(lab_roots=[], min_free_lab_gb=10 ** 9)
+        assert w.full_seat_drive() is None
+
+
 def test_lab_roots():
     """Seats are shared among the drives, each with its own copy of the game's files to
     link to; a third client's lab is with its seat; starts keep their gap."""
