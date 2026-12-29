@@ -323,10 +323,22 @@ class Farm(lane.SchedulerLane):
     def alive(self, worker, now):
         return now - max(self.machines.get(worker, {}).get("heard", 0), self.started) < LEASE
 
+    def withdrawn(self, worker, job):
+        """Whether it was said of this machine that its fights of this kind do not come out
+        right, which holds for the reference too."""
+        kind = "drawn" if job.get("draw") else str(job.get("speed"))
+        said = wire.read_json(wire.trust_path(self.folder, worker, kind))
+        return bool(said) and said.get("good") is False \
+            and said.get("paired") == self.machines.get(worker, {}).get("paired")
+
     def may_take(self, worker, record):
         """Nobody's ordinary job goes to a machine that joined and has not shown that its
         fights of this kind come out as this PC's do."""
-        if record.get("pin") == worker or not self.machines.get(worker, {}).get("newcomer") \
+        if record.get("pin") == worker:
+            return True
+        if self.withdrawn(worker, record["job"]):
+            return False
+        if not self.machines.get(worker, {}).get("newcomer") \
                 or os.path.exists(self.path("keys", worker + ".local")):   # the reference
             return True
         return bool(self.trusts(worker, record["job"]))

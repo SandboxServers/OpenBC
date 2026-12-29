@@ -1804,6 +1804,18 @@ def test_no_leftovers_ended_under_wine():
         worker.under_wine = real
 
 
+def test_withdrawn_trust_holds_for_reference():
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(tmp, lambda _: None)
+        sched.machines["here"] = {"paired": 7, "newcomer": True}
+        open(sched.path("keys", "here.local"), "w").close()
+        fast, slow = ({"pin": None, "job": {**JOB, "speed": s}} for s in (4, 1))
+        assert sched.may_take("here", fast)
+        wire.write_json(wire.trust_path(tmp, "here", "4"), {"good": False, "paired": 7})
+        assert not sched.may_take("here", fast) and sched.may_take("here", slow)
+        assert sched.may_take("here", {**fast, "pin": "here"})
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
