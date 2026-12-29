@@ -141,8 +141,9 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
                    const bot_seen_t *seen, int count, i32 sender,
                    bot_emit_fn emit, void *ctx)
 {
-    char what[16] = "", a[32] = "", b[32] = "", c[32] = "", d[32] = "", more[2] = "";
-    int n = sscanf(words, "%15s %31s %31s %31s %31s %1s", what, a, b, c, d, more);
+    /* 33 letters, the longest name a server gives. */
+    char what[16] = "", a[34] = "", b[34] = "", c[34] = "", d[34] = "", more[2] = "";
+    int n = sscanf(words, "%15s %33s %33s %33s %33s %1s", what, a, b, c, d, more);
     f32 x, y, z;
 
     if (strcmp(what, "chat") == 0 || strcmp(what, "teamchat") == 0) {
@@ -213,7 +214,8 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
         return true;
     }
     if (strcmp(what, "power") == 0 && n == 3)
-        return number(b, &x) && set_slider(s, a, (int)x, emit, ctx);
+        return number(b, &x) && x >= 0.0f && x <= 125.0f &&
+               set_slider(s, a, (int)x, emit, ctx);
     /* A target named with "hold" means nothing. */
     if (strcmp(what, "do") == 0 && (n == 2 || n == 3) && strcmp(a, "hold") == 0) {
         o->doing[0] = '\0';
@@ -228,7 +230,10 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
         snprintf(o->doing, sizeof(o->doing), "%s", a);
         o->nearest = strcmp(b, "nearest") == 0;
         const char *who = o->nearest ? nearest(s, seen, count) : b;
-        if (!o->nearest || who[0]) snprintf(o->target, sizeof(o->target), "%s", who);
+        if ((!o->nearest || who[0]) && strcmp(who, o->target) != 0) {
+            snprintf(o->target, sizeof(o->target), "%s", who);
+            s->aim_sub = -1;        /* a system is picked on one ship */
+        }
         return true;
     }
     return false;
