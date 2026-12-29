@@ -351,8 +351,14 @@ function addUp(list, pick) {
   }
   return out;
 }
+const ENDS = {round: 'round over', stopped: 'stopped by us', nobody: '<span class="bad">✕ no more joins</span>', ended: '<span class="bad">✕ ended by itself</span>'};
+const serverEnd = s => ENDS[s.server_end] || (s.rc === 0 ? 'not known' : `<span class="bad" title="${esc(s.note)}">✕ broken off</span>`);
+const times = n => n === 1 ? 'once' : n + ' times';
+const gamesEnd = s => !s.games ? 'not known' : [s.games.lost && `<span class="warn">lost ${times(s.games.lost)}</span>`,
+  s.games.reports && `<span class="warn">${s.games.reports} crash${s.games.reports > 1 ? "es" : ""}</span>`].filter(Boolean).join('<br>') || 'stayed';
 function campaignView() {
   const b = S.scoreboard;
+  if (!b && S.starting?.length) return panel('', 'Campaign', 'scoreboard', '<p class="quiet">Not read yet.</p>');
   if (!b) return panel('', 'Campaign', 'scoreboard', '<p class="quiet">No scoreboard: the configuration names no campaign hosts.</p>');
   const all = b.sessions.filter(s => s.count), ours = all.filter(s => s.count.shots), orig = all.filter(s => !s.count.shots);
   const total = l => ({...addUp(l, c => c.n), time: l.reduce((a, s) => a + s.flown, 0)});
@@ -379,13 +385,12 @@ function campaignView() {
   const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
   const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
   const wsum = weapons.reduce((a, w) => a + w[1], 0);
-  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, `${dur(s.flown)} of ${s.hours || '?'} h`, s.count ? N(s.count.n.losses) : '–',
-    (s.rc === 0 ? 'complete' : `<span class="bad" title="${esc(s.note)}">✕ broken off</span>`) + (s.findings ? `, ${s.findings} to look at` : '')]);
+  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s)]);
   return `<div class="stack">${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
     <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
     <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}
       ${panel('', 'What destroyed them', null, table(['', 'ships', 'share'], weapons.map(([k, v]) => [esc(k), v, pct(v, wsum)])))}
-      ${panel('', 'Sessions that have ended', null, table(['session', 'flown', 'destroyed', 'result'], ended))}</div></div></div>`;
+      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + '<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart.</p>')}</div></div></div>`;
 }
 
 /* ---------- builds ---------- */
