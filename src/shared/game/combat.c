@@ -827,8 +827,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
 
     bc_strike_t strike;
     if (shot->past_shields) {
-        strike = bc_hull_trace(cls, world_to_ship(target, bc_vec3_sub(shot->from, target->pos)),
-                               world_to_ship(target, bc_vec3_sub(shot->to, target->pos)), &at)
+        /* A hull hit where the beam meets the bubble, out in front of the hull: the
+         * hull loses it and as a rule no system is near enough to. */
+        bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
+        bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
+        strike = bc_shield_trace(cls, a, b, &at) >= 0 || bc_hull_trace(cls, a, b, &at)
                ? BC_STRIKE_HULL : BC_STRIKE_NONE;
     } else {
         strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
