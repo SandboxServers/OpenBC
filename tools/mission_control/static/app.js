@@ -102,13 +102,16 @@ function seatsOf(m) {
 }
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
 const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
+// A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
+const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
 function capPanel() {
   const f = S.flights;
   if (!f) return panel('p-cap', 'Test capacity', 'flights', '<p class="quiet">Not read yet.</p>');
   const all = jobs(), flying = all.filter(j => j.state === 'run').length, queued = all.filter(j => j.state === 'wait');
   const hour = f.per_hour[f.per_hour.length - 1], day = f.per_hour.reduce((n, h) => n + h[0], 0), broke = f.per_hour.reduce((n, h) => n + h[1], 0);
-  let body = `<div class="sum"><div class="stat"><b class="num">${flying}</b><span>flying</span></div><div class="stat"><b class="num">${queued.length}</b><span>waiting</span></div>
-    <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span></div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
+  const waits = {}; for (const j of queued) waits[j.kind || ''] = (waits[j.kind || ''] || 0) + 1;
+  let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div><div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
+    <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
   const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
   const idle = [];
@@ -127,6 +130,7 @@ function capPanel() {
   }
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
+  body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
   if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
   else body += '<p class="faint note">Filled: a test fight. Outlined: a long campaign session.</p>';
   return panel('p-cap', 'Test capacity', 'flights', body);

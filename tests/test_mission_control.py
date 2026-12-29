@@ -582,6 +582,10 @@ class Reading(unittest.TestCase):
         self.assertEqual(flights.next_up(jobs, 0), set())                   # a machine for drawn fights only
         self.assertEqual(len(flights.next_up(jobs, 9, 1)), 4)
 
+    def test_how_a_fight_was_flown(self):
+        self.assertEqual([flights.kind_of(*x) for x in ((True, 1), (False, None), (False, 4), (None, '4'), (None, 1))],
+                         ['drawn', 'headless', 'accelerated', 'accelerated', ''])
+
     def test_every_fight_that_ended_is_counted_once(self):
         """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
         with tempfile.TemporaryDirectory() as d:
@@ -593,11 +597,20 @@ class Reading(unittest.TestCase):
                     dict(job, id='a-4', name='x4-ram-ours', state='leased', ended=None), dict(job, id='a-5', name='x5-ram-ours', state='leased', started=now - 50, ended=None)]
             with open(os.path.join(d, 'status.json'), 'w') as f:
                 json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            for j in jobs[:2] + jobs[4:]:
+                j['speed'] = 1
+            jobs[0]['speed'] = 4
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            with open(os.path.join(d, 'queue.json'), 'w') as f:
+                json.dump({j['id']: {'job': {'draw': j['id'] == 'a-5'}} for j in jobs}, f)
             of = flights.Flights(c)
             of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['on_record']), ([2, 1], 3))
             self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            self.assertEqual(got['hour_kinds'], {'accelerated': 1, '': 1})      # the one by hand has no run.json
+            self.assertEqual([j['kind'] for j in got['queues'][0]['jobs']][-2:], ['headless', 'drawn'])
             m = machines.farm(c)['machines'][0]
             self.assertEqual((m['flying'], m['next'], m['done_hour'], m['failed_hour']), (1, 1, 1, 1))
 
