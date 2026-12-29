@@ -2828,7 +2828,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     (bc_vec3_t){ev.vel_x, ev.vel_y, ev.vel_z});
 
                 int target_slot = ev.has_target
-                                ? find_peer_by_object(ev.target_id) : -1;
+                                ? find_hit_ship(ev.target_id) : -1;
                 const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
                     : bc_registry_get_ship(&g_registry,
                                            g_peers.peers[target_slot].class_index);
